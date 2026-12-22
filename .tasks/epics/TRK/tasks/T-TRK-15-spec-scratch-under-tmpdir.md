@@ -3,7 +3,7 @@ id: T-TRK-15
 title: "The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf122-impl-T-TRK-15
 claimed_at: 2026-12-22T03:11Z
 size: S
@@ -63,7 +63,7 @@ relates: [T-TRK-04, T-TRK-08, T-PS-13, T-PS-22]
 - [x] `pnpm vitest run packages/front/test/specs.test.ts packages/front/test/specs-scratch.test.ts tests/test-tree-purity.test.ts` passes; the root-parent mutation fails them
 - [x] `rg -n "ts-lean-specs" tests/test-tree-purity.test.ts` → no exception remains
 - [x] Three consecutive full `pnpm check` runs, or the purity test run beside `analyze-bigint` 10 times, show no flake — recorded in the handoff
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 
 ## Out of scope
@@ -127,3 +127,10 @@ relates: [T-TRK-04, T-TRK-08, T-PS-13, T-PS-22]
 - Regenerated artifacts: none listed, none changed
 - Baseline-only: not established (no full check run here)
 - train: ready
+
+### 2026-12-22T17:32Z · wf122-train-2 · review → done (merge train, PROTOCOL §9.1)
+- full gate: train wf122-train-2, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "run-check: all steps passed"; 17461 tests passed, 3 failed (the 3 known `evaluate-decision.differential` tests). Baseline-only: yes. The profile is the one PROTOCOL §14 requires while mutation is deferred: check-step 68 and the Stryker-starting test files did not run.
+- Tree of the gate: 538afa09a, this task alone on `main` d2bb6faa8, applied without conflict. R4: no regenerated artifact listed.
+- `main` moved during the gate by four plan commits (up to 079691e90: task files and trackers only). Rebased again; `git range-diff` shows all five commits equal. Re-run on that tree, each exit 0: `node scripts/check-plan.mjs`; `--touches-diff T-TRK-15` (6 paths inside); `pnpm typecheck:packages`; `npx vitest run tests/check-plan.test.ts packages/front/test/specs-scratch.test.ts tests/test-tree-purity.test.ts` (265 passed).
+- Flakes: none.
+- Open: the `--check-trackers` acceptance line is left unticked here because it can only be checked on `main` after the merge; the train runs it there under the lock.
