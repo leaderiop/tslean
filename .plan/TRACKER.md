@@ -577,11 +577,3 @@ Sizes: S = 185, M = 237, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-TRK-45](../.tasks/epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `claimed` | wf128-impl-T-TRK-45 | `scripts/drt-mutation.mjs`, `scripts/check-steps/86-drt-mutation-fresh.mjs`, `tests/drt-mutation-fresh.test.ts`, `tests/drt-mutation-post-state.test.ts`, `tests/check-plan.test.ts`, `.plan/PROTOCOL.md`, `.tasks/decisions/D-22-drt-mutation-report-class.md`, `spec/process/definitions-of-done.md`, `spec/README.md` |
