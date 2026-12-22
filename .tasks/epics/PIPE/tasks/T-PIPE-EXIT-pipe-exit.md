@@ -125,9 +125,9 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
   - Report: every check of step 2 recorded with command and result, all PASS. **One needs the reviewer's ruling:** the deletion `rg` prints 5 lines, not zero, all in `packages/cli/test/lean-toolchain.test.ts` (a local variable, and strings the seam gate is tested against); no source file matches (report §7).
   - Glossary: 4 rows, in alphabetical position
   - `pnpm check` exits 0: deferred to §9 step 5 (exit task: reviewer, solo)
-  - `node .tasks/tracker.mjs` → exit 0; C07.1 to C07.16 `closed` in `.tasks/TRACKER.md` §5
+  - `node .tasks/tracker.mjs` → exit 0 on the rebased branch before this commit; C07.1 to C07.16 `closed` in `.tasks/TRACKER.md` §5. Since this commit flips the status, it exits 1 on the branch with only "TRACKER.md is stale" (by design, §2); re-run it on the merge result after `--write`
 - Main results:
-  - `node scripts/check-lean-seam.mjs` → 0; 11 violations of L1 to L5 (8 scratch files, 3 old scripts) → exit 1 each; the allowed L5 import → 0
+  - `node scripts/check-lean-seam.mjs` → 0; 12 violations of L1 to L5 (9 scratch files, 3 old scripts) → exit 1 each; the allowed L5 import → 0
   - the three CLI probes → exit 2 each with the expected message; T-P2-58's reproduction passes
   - `node scripts/lean-scenarios.mjs --check` → 0, 12 scenarios; steps 81, 82, 85 → 0
   - vitest: `pipeline` with `TSL_LAKE=/nonexistent` → 60 passed; the 6 files of report §6 → 249 passed; `verify.test.ts` → 42 passed
