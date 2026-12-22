@@ -14,7 +14,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * `projectRec` / `project` are `fixtures/apps/field-path-project.ts`'s, verbatim: `child`, narrowed to
  * `Record<string, unknown>` by the user predicate `isPlainObject`, is read at the `Record<string, unknown>` parameter
  * through `TsLean.Unknown.asObj` (`sizeIfPlain` is the same read alone, `#guard`ed; `project` reads the ES `Map` of
- * `groupByHead` through the opaque external `Map#get`, so it is elaborated, not evaluated). The emitted Lean is elaborated by
+ * `groupByHead` through `Map#get`; it is elaborated here and evaluated in `proof/TsLeanProofs/FieldPathProject.lean`). The emitted Lean is elaborated by
  * the real compiler and each call is `#guard`ed against the value Node computes by running the fixture, over plain objects
  * with array-index keys, nested objects, `null`, `undefined`, arrays and the empty object. */
 

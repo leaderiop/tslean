@@ -86,7 +86,7 @@ describe("member forms with the receiver first", () => {
   })
   it("only the element forms declare an element result", () => {
     const element = Object.entries(FACADE).filter(([, row]) => row.elementResult === true).map(([form]) => form).sort()
-    expect(element).toEqual(["Array.at", "Array.find", "Array.find:idx"])
+    expect(element).toEqual(["Array.at", "Array.find", "Array.find:idx", "Map.get"])
   })
 })
 

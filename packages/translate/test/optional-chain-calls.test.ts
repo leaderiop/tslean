@@ -16,8 +16,8 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  *
  * The front end selects the call form on the payload of the option receiver (T-BLT-31), so a member that has a form is
  * a `libCall` the `FACADE` row runs on (its argument layout, `slice`'s absent end, a set's key kind); a member no form
- * accepts (`toUpperCase`, `Map#get`, `repeat`, `forEach`) stays an external, implemented here on the library's own
- * functions (the members' models, as `collection-constructors.test.ts` does for `Map#get`). Both run on the extractor's
+ * accepts (`toUpperCase`, `repeat`, `forEach`) stays an external, implemented here on the library's own functions
+ * (the members' models, as `collection-constructors.test.ts` does for `Map#set`). Both run on the extractor's
  * own module: nothing is re-typed. `broad.ts` holds the T-BLT-12 reviewer's probes and the chain-versus-member rows. */
 
 const DIR = "packages/translate/test/fixtures/optional-chain-calls"

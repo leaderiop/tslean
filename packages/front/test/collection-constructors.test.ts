@@ -68,7 +68,7 @@ describe("the constructor argument forms (T-BLT-08)", () => {
 
     it("a read-only entries array of tuples, and a map of a record copied after duplicate-key sets, extract too", () => {
       expect(outcome(OK, "entriesGet")?.status).toBe("extracted")
-      expect(libCalls("entriesGet").map((c) => c.form)).toEqual(["Map.new:entries"])
+      expect(libCalls("entriesGet").map((c) => c.form)).toEqual(["Map.get", "Map.new:entries"])
       expect(libCalls("copyDuplicateSize").map((c) => c.form)).toEqual(["Map.new:copy"])
     })
   })

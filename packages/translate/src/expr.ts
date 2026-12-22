@@ -1973,7 +1973,8 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
 }
 
 /** T-BLT-15, the ONE place a nested option is decided: the element type of an array receiver, the value type of a map
- * receiver (`Map#get`, T-P2-138), aliases followed and an optional-chain receiver looked through, when it is itself an option, as that option; `undefined` for any other receiver.
+ * receiver (`Map#get`, T-P2-138), aliases followed and an optional-chain receiver looked through, when it is itself an
+ * option, as that option; `undefined` for any other receiver.
  * The decision is made from the TSIR type, never from emitted text.
  *
  * JavaScript has one `undefined`: an element `undefined` and an index out of range (or a `find` that misses) are the same

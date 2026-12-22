@@ -288,7 +288,7 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
     const emitted = moduleText(input).join("\n")
     const rows = [...guards(genericOf(emitted)), ...thrownGuards(), ...throwingGuards()]
     expect(rows.length).toBeGreaterThan(300)
-    // `entrySum`/`entryKeys` (`Object.entries`) and `lookupPair` (`Map#get`) read a tuple an opaque external returned: they
+    // `entrySum`/`entryKeys` (`Object.entries`) and `lookupPair` (`Map#get`) read a tuple a library call returned: they
     // must elaborate (no value to compare); so must the opaque-external position of refused.ts (`Array.from(m)`). The
     // `concat` with a tuple argument is no longer one: the catalogue types its argument at the result (T-FLOW-06) and a
     // tuple has no conversion to an array, so it is refused TSL-E512 below.
