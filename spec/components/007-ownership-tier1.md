@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.35 |
+> | Revision | 1.36 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.36 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18 option (a), D-17; EL-COMP-006 §4, EL-COMP-008, EL-COMP-009 §8.1). §10 adds *Clock reads*: `new Date()` and `Date.now()` are inputs of the run, not an assumption about it, so the assumptions stay eight. A function that reads the clock takes the reads of its run as a `TsLean.JsDate.Clock`, one value per position, each a time value and otherwise unconstrained; a read with no position of its own (in a loop, a function value, an Effect computation or a module constant) stays refused `TSL-E214`. The seventh's *Writes* no longer lists `new Date()` and `new Date(s)` among the refused calls. |
 > | Change History | 1.35 (2026-12-22): CCR-EL-357 — T-P6-80 (realm.8). §10 *The window of the table*: the zone of a DRT run is right after 2041. A zone that still changes its offset there is given with the table of the 400 years from 2041, which the oracle repeats, so a drawn instant past the table is no longer a false divergence. *Excluded inputs and a finding* states how a DRT run reports V8's truncated `getTimezoneOffset`: as a divergence that fails the run. realm.8 and every theorem are unchanged. |
 > | Change History | 1.34 (2026-12-22): CCR-EL-356 — T-P6-77 (realm.8). §10 *The DRT rule*: the product run has zones. `ts-lean drt --zone <name>` runs a program that reads local time in one zone of the matrix and `--zones matrix` in each, in processes started with that `TZ` and `TSL_ZONE`, the table derived by `packages/drt/src/zones.ts`; a run that states no zone outside UTC, and a zone for a program that reads no local time, exit 2. The window of the table (1800 to 2041) and what a run reports outside it are stated. |
 > | Change History | 1.33 (2026-12-21): CCR-EL-351 — T-P6-55 (D-17; realm.8). §10 adds *The string parse*: `new Date(s)` and `Date.parse(s)` of a string are the call forms `Date.new:parse` / `Date.parse` over the Date Time String Format (ECMA-262 §21.4.1.32, `lean/TsLean/Lib/DateParse.lean`); a date-time string without an offset is local time over the parametric zone, so each such call carries a located `a:realm.8.<name>.<n>` like a local getter; a string outside the format, a day the month does not have and an offset hour of 24 fail `unsupported`. |
@@ -997,9 +998,8 @@ value typed `Date` HAS the slot and the intrinsic prototype chain those members 
   fresh `new Date(…)`, where its result is the only thing anyone sees, and, since T-P6-53
   (CCR-EL-313), as a statement on an owned local `Date` (§4a, *The `Date` setter*), emitted as the
   local's rebinding; everywhere else `TSL-E313` (`const a = d; a.setTime(5); d.getTime()` is refused,
-  never modelled as a copy). The local-time members are the eighth's (below); `new Date()`,
-  `new Date(s)` and `new Date(y, m, …)` read the clock, a string or local fields and stay refused
-  (`TSL-E214`).
+  never modelled as a copy). The local-time members and `new Date(s)` are the eighth's and `new Date()` is a
+  clock read (both below); `new Date(y, m, …)` reads local fields and stays refused (`TSL-E214`).
 - *Excluded inputs.* At the program's boundary the assumption excludes, in Node: a subclass
   instance whose override is reached without a copy (`class S extends Date { getTime() { return 7 } }`);
   `Object.create(Date.prototype)`, whose `getTime()` throws a `TypeError` (no slot); a cross-realm
@@ -1075,6 +1075,38 @@ the specification's over it.
   comes from the offset. It is recognised by its minimal input, an instant before the zone's first
   standard time, and by its two answers: where the function returns the offset itself, a whole number
   in Node and a fraction (`{"frac": ""}`) in Lean.
+
+**Clock reads (human gate H-18, option (a); D-17 decision 8; T-P6-60, CCR-EL-361).** `new Date()`
+(ECMA-262 §21.4.2.1 step 3) and `Date.now()` (§21.4.3.1) read the host clock. A clock read is an
+INPUT of the run, not an assumption about it: no entry is added to the assumptions above, and none
+is located at a read.
+
+- *One fresh value per read.* A function whose run can read the clock, itself or through a function
+  it calls, takes the reads of the run as its first parameter, a `TsLean.JsDate.Clock`
+  (`lean/TsLean/Lib/Clock.lean`): the sequence of the values read, indexed by position. A position is
+  the path of call sites that leads to the read, then the read's own site. The translator numbers the
+  sites of a function in evaluation order and hands out no number twice: a read at site `n` is
+  `Clock.now c n` or `Clock.date c n`, and a callee at site `n` is given `Clock.sub c n`. The
+  lexicographic order of the positions is the order in which the run reads.
+- *The only constraint.* A read is a time value: an integer at most 8.64e15 in magnitude (TimeClip,
+  §21.4.1.31), never NaN. Nothing relates two reads: they are not equal, not ordered (the host clock
+  can be set back) and not tied to the zone. For any values a run read there is a clock that gives
+  them (`Clock.realize`), so a theorem over every clock covers every run. A single shared `now` is
+  excluded: it would prove `sameDay(null, null)` true, which is false when midnight falls between the
+  two reads.
+- *A place that runs twice is refused.* One place of the program is one position, so a read, or a call
+  of a function that reads, must be evaluated at most once per activation. In the condition, the
+  update or the body of a loop, in a function value (a callback) and in an Effect computation it is
+  refused `TSL-E214`; so is a function that reads the clock used as a function value, whose caller
+  passes no clock, and a read reached by the initialiser of a module constant. The iterable of a
+  `for…of` and the initialiser of a `for` are evaluated once and are admitted, and so is recursion:
+  each activation has positions of its own. The rule is `packages/tsir/src/clock.ts`; the translator
+  applies it again (`TSL-E500`, `TSL-E502`) to a TSIR the front end did not make.
+- *Statements.* A theorem about one call quantifies over its clock. A statement about several calls
+  gives each its own clock (or its own `Clock.sub`): one clock given to two calls says that the two
+  runs read the same values.
+- *The DRT rule.* The oracle's reads are not Node's, so the DRT excludes a case whose run in Node
+  reads the clock and reports those paths as PROVEN-only (EL-COMP-009 §8.1, EL-COMP-013 §7).
 
 `this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
 method body that mutates through `this` is translated only when every call site presents a

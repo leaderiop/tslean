@@ -54,7 +54,7 @@ export class Job {
 export function construct(): number {
   const first = new Job()
   const second = new Job()
-  return first.age() - second.started
+  return first.started - second.started
 }
 export function shapes(t: number | undefined, xs: readonly number[]): number {
   let u = t

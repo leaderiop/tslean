@@ -1465,7 +1465,7 @@ const sortedModules = (modules: readonly DrtModuleHash[]): readonly DrtModuleHas
 
 const byKey = <T extends { readonly key: string }>(a: T, b: T): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 
-/** The report's statement of the paths this run says nothing about (H-18, T-P6-60; EL-COMP-009 §8.1, EL-COMP-013 §3). */
+/** The report's statement of the paths this run says nothing about (H-18, T-P6-60; EL-COMP-009 §8.6, EL-COMP-013 §7). */
 export const clockWarning = (key: string, excluded: number, cases: number): string =>
   `${key}: ${excluded} of ${cases} case(s) read the host clock (\`new Date()\` / \`Date.now()\`) and are excluded from the comparison: those paths are PROVEN-only (a theorem over every clock can cover them, differential testing does not)`
 

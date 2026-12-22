@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.22 |
+> | Revision | 1.23 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.23 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*, EL-COMP-009 §8.1): §7 states the clock-path note of a `tsl-drt-report/1`: a declaration that can read the host clock lists its excluded cases under `outside` (`clock-read`) and in a warning that those paths are PROVEN-only. No key of `tsl-report/1`, `tsl-claims/0` or `tsl-drt-report/1` changes, and a clock read adds no assumption to the register. |
 > | Change History | 1.22 (2026-12-22): CCR-EL-359 — T-P6-79: §4 extends the register id rule to the ids the lowering counts per module (`a:cast.<n>`, `a:nonNull.<n>`): `<id>@<module>` for each module when several carry the id, so only the module-wide `a:realm.<n>` is one entry of several modules. §4 states when `source` is `null`: a located `a:realm.4.<name>` or `a:effect.sequential.<name>` entry now has its declaration's. The keys of `tsl-report/1` do not change. |
 > | Change History | 1.21 (2026-12-22): CCR-EL-356 — T-P6-77 (realm.8, EL-COMP-007 §10): §7 states the `zone` of a `tsl-drt-report/1` and that `ts-lean drt --zones matrix` writes one report per zone, `<out>/<zone>/<profile>.json`. No key of `tsl-report/1` or `tsl-claims/0` changes. |
 > | Change History | 1.20 (2026-12-22): CCR-EL-355 — T-P6-78: §4 states the register id of an assumption id that names its declaration without the module: the TSIR's id when one module carries it, `<id>@<module>` for each module when several do, so every row, theorem and entry carries the reliance of the module's own declaration (before, the second module's row and theorems lost it). The keys of `tsl-report/1` and the corpus report do not change. |
@@ -526,6 +527,17 @@ remaining zones after one fails. `--pin` holds a run to a report of the same
 zone (another `zone`, or a pin with none, is a pin of another run: exit 2) and
 is refused with `--zones matrix`; the replay command of a divergence names the
 `--zone`.
+
+**Clock paths are PROVEN-only (H-18, T-P6-60, EL-COMP-007 §10).** The run of a
+declaration that reads the host clock on some inputs is compared on the others
+only: the DRT report counts the excluded cases under the `outside` reason
+`clock-read` and its `warnings` name the declaration, the count and that those
+paths are PROVEN-only. A `TESTED(K, seed)` of such a declaration therefore says
+nothing about them (K counts agreeing cases), and one whose every run reads the
+clock is `untested` ("every one of … cases was outside the model"). A theorem
+about it quantifies over every clock and is PROVEN as any other: a clock read is
+an input, so it has no entry in the assumption register (§4) and appears in no
+theorem's `assumptions`.
 
 **The analyze bench stays outside the report.** `ts-lean analyze --bench` adds
 `bench.entries[]` to the smt document (EL-COMP-010 section 7): one entry per

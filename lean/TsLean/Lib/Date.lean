@@ -21,9 +21,10 @@ it is one (NaN or an integer within `8.64e15`). `new Date(t)` (`ofTime`),
 `new Date(d)` (`copy`), `getTime`/`valueOf` (`timeValue`), the UTC getters
 and `setTime` / the `setUTC*` setters are modelled, validated against Node by
 `lean/TsLean/Tests/GridDateObjects.lean` (`scripts/grids/date-objects.mjs`).
-What stays refused reads the host: `new Date()` and `Date.now()` read the
-clock, `Date.parse` and `new Date(s)` of a non-ISO string are
-implementation-defined. The local-time getters and setters read the host
+What reads the host is not here: `new Date()` and `Date.now()` read the clock,
+a parameter of the translated function (`lean/TsLean/Lib/Clock.lean`), and
+`Date.parse` and `new Date(s)` of a non-ISO string are
+implementation-defined and fail (`lean/TsLean/Lib/DateParse.lean`). The local-time getters and setters read the host
 time zone (`LocalTime`, §21.4.1.25; realm.8): they are modelled over a
 parametric zone in `lean/TsLean/Lib/DateZone.lean`, never here. The decomposition functions are
 validated against Node by `lean/TsLean/Tests/GridDate.lean`

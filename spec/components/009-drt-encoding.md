@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.29 |
+> | Revision | 1.30 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.30 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*): §8.1 adds the `outside` reason `clock-read`: a case whose run in Node reads the host clock is excluded, for a declaration whose translation reads it, and §8.6 states the report's PROVEN-only warning. No encoding and no report key changes. |
 > | Change History | 1.29 (2026-12-22): CCR-EL-360 — T-P6-57 (EL-COMP-005 revision 1.36, `tsir/0.17`): a union of primitive members with a `Date` member (`string \| Date`) has no `tsl-value/0` form, like one with a `bigint` member: a `Date` has no encoding (§1 is unchanged). A declaration with such a parameter or result has no oracle, and the entry's reason names the member; no case is drawn for it. |
 > | Change History | 1.28 (2026-12-21): CCR-EL-350 — T-P5-19 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §2; follows T-P5-11, which wired Effect functions into the DRT gate without a spec change because T-P5-18 and T-P4-28/T-P4-29 held this file): §8 states how the gate compares an Effect function's run, as `packages/drt/src/effect-gate.ts` and `compare.ts` do; nothing new is specified. §8.1 *Effect functions*: a case is the arguments, one sampled reply per port operation and one value per required data field; Node runs first under one-reply stubs and no Layer and records its port calls; the oracle is asked with the argument-checked script built from them; the runs are compared channel by channel. New divergence kinds: `<node>/<lean>` over the channels (Node `throw`, `error`, `success`, `failure`, `defect`; Lean `throw`, `success`, `failure`, `defect`), `timeout/<lean>` and `unencodable/<lean>` for an Effect channel, the same-channel kinds `success/success`, `failure/failure`, `defect/defect`, and `unscripted` (the model called a declared operation with an argument list Node did not use). An agreement counts `success` with `ok` and `failure`/`defect` with `throw`. Harness rows: an ill-typed reply or data field, an interruption, an empty cause, a runner cause (`uncloneable` is `unencodable`), a call of an operation no stub binds, an `ok`/`okPost`/`throwPost` answer to an Effect request, an Effect answer to a plain request, an `unscripted` call naming no declared operation. *What is judged outside*: the arguments, the data fields and the scripted rows only; a reply of an operation Node did not call is not in the request. §8.3: a port call's arity or argument leaving its declared parameters is `unencodable`, an erased fact under a port-call argument and a cause with further reasons after the first are `shape`. §8.6: the blind spot "Effect functions run under sampled port stubs, never the module's own Layers; …" that every report states. `tsl-drt-report/1` keeps its shape (new divergence kinds and a blind spot only). |
 > | Change History | 1.27 (2026-12-19): CCR-EL-349 — T-P4-29 (ADR-EL-014, TSL-S3; follows T-P4-28, which changed `scripts/drt-mutation.mjs` without a spec change because T-P6-63 held this file): §8.7 states the harness mutation check as the script runs it. Under the PR profile a corpus mutant that survives the PR run is escalated to the nightly profile (the same seed, the case stream extended to the nightly count), judged against an unmutated nightly run of the same modules built from the unmutated sources (a failed rebuild, or an unmutated oracle that fails the nightly gate, is exit 2); a nightly kill or error takes the nightly record with `profile: "nightly"` and the PR run as `pr`, the totals count `killedNightly`, and a mutant the nightly run does not kill stays `survived` with the nightly status as `nightly`; registered equivalences are escalated too, so a claim the nightly run refutes fails the run. `uncompared` for a translator mutant is also judged per declaration: no compared case among its declaration and every corpus declaration whose body names a reaching one (transitively, whole-word match); every other corpus mutant stays at the module level. The score formula, the statuses and `tsl-drt-mutation/0` are unchanged. |
@@ -535,9 +536,23 @@ its instances not exported, listed as not run like any such declaration.
 | Bucket | When | Gate |
 | --- | --- | --- |
 | `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2 and, for a backward-mode declaration, the post-state of every declared-mutated parameter equal under §8.2, and Node showed nothing §8.3 lists; for an Effect function, both runs on the same channel (`success`/`success`, `failure`/`failure`, `defect`/`defect`, or `throw`/`throw` before an Effect exists) with values equal under §8.2 (*Effect functions*, below) | counted |
-| `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4) | counted, never a pass; a count above the outside pin fails (§8.6) |
+| `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4); or Node's run read the host clock (`clock-read`, *Clock reads*, below) | counted, never a pass; a count above the outside pin fails (§8.6) |
 | `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation; for an Effect function, the two runs on different channels, unequal values on one channel, or an `unscripted` answer naming a declared operation (below) | fails |
 | `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below); an Effect run answer (`success`, `failure`, `defect`, `unscripted`) to a plain request; for an Effect function, the harness rows below | fails |
+
+**Clock reads (H-18, T-P6-60).** A declaration whose run can read the host clock
+(`new Date()`, `Date.now()`; EL-COMP-007 §10) has `readsClock` in its oracle
+entry. The oracle runs it with one fixed clock (`TsLean.JsDate.Clock.epoch`),
+whose reads are not Node's, so a case is compared only when its run in Node read
+no clock. The runner observes the reads (`TsRunnerOptions.observeClock`: the
+worker's `Date` reports `new Date()`, `Date()` and `Date.now()`, and is the
+engine's in every other respect the module can see). A case that made one is
+`outside` with the reason `clock-read`, whatever either side answered (a throw
+after the read included), before the other `outside` reasons; every other case
+of the declaration is compared as usual. The rule applies only to a declaration
+with `readsClock`: a clock read that the translation does not have is no reason
+to exclude anything. The reason is held by the outside pin (§8.6): it depends
+only on the inputs. An Effect function that reads the clock has no oracle.
 
 **Effect functions (T-P5-11).** A function or constant whose oracle entry
 carries `effect` (§7.6) is compared by what **running** its Effect produces,
@@ -889,6 +904,11 @@ re-pinned report against the previous one. (Until T-P4-14 a declaration of a
 module whose TSIR changed stayed unpinned across every later change until
 someone re-pinned; a stale pin now fails the gate, so it is unpinned only in
 the change that moves it.)
+
+**Clock paths (T-P6-60).** For each declaration with a `clock-read` count the
+report's `warnings` say how many of its cases read the host clock and that those
+paths are PROVEN-only: a theorem over every clock can cover them, this run does
+not. They are no agreeing cases, so TESTED(K, seed) never counts them.
 
 **The modules.** `modules` is `[{path, tsirHash}]`, sorted by `path`: one entry
 for each TSIR module the run read, whose `tsirHash` is `moduleHash` of that
