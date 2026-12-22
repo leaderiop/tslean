@@ -40,6 +40,7 @@ const FRONT_CORE = front([
   "throws.ts",
   "trust.ts",
   "types/brand.ts",
+  "types/substitution.ts",
   "unknown-holders.ts",
   "value-sources.ts",
 ])
@@ -76,7 +77,6 @@ const FRONT_REST = front([
   "types/naming.ts",
   "types/schema.ts",
   "types/structural.ts",
-  "types/substitution.ts",
   "write.ts",
 ])
 

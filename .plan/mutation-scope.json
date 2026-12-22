@@ -21,6 +21,7 @@
     "packages/front/src/throws.ts",
     "packages/front/src/trust.ts",
     "packages/front/src/types/brand.ts",
+    "packages/front/src/types/substitution.ts",
     "packages/front/src/unknown-holders.ts",
     "packages/front/src/value-sources.ts"
   ],
@@ -54,7 +55,6 @@
     "packages/front/src/types/naming.ts",
     "packages/front/src/types/schema.ts",
     "packages/front/src/types/structural.ts",
-    "packages/front/src/types/substitution.ts",
     "packages/front/src/write.ts"
   ]
 }
