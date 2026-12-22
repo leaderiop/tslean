@@ -25,6 +25,15 @@ touches:
   - ".reports/tsl/verify/report.json"
   - "scripts/drt-mutation.mjs"
   - "tests/drt-mutation-survivors.test.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/model-run.ts"
+  - "packages/tsir/test/map-get-form.test.ts"
+  - "packages/translate/test/map-get-interpreted.test.ts"
+  - "packages/translate/test/fixtures/map-get-interpreted/**"
+  - "spec/components/015-jscollections-semantics.md"
+  - "spec/README.md"
+  - ".reports/tsl/drt/mutation.json"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
