@@ -3,7 +3,7 @@ id: T-P6-65
 title: "A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf125-impl-T-P6-65
 claimed_at: 2026-12-22T08:09:05Z
 size: S
@@ -33,7 +33,7 @@ evidence: []
 
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
@@ -122,3 +122,22 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
   2. Touches at claim: `types.ts` → `types/map-type.ts`; added the T-P6-16 test and fixture (they pinned the old refusal) and `lower-panic.test.ts`.
 - Open: a union with a substitution over an object or a union as one of its members (`NoInfer<Shape> | { k: "c" }`, `NoInfer<Foo | undefined> | null`) stays refused (TSL-E103, TSL-E123) where the erased source extracts. It only refuses more, and the census has no such row, so nothing is filed.
 - Next: reviewer, PROTOCOL §9 (steps 1 to 5; merge train §9.1).
+
+### 2026-12-22T09:37Z · wf125-rev-T-P6-65 · review → in-progress (changes requested)
+- Reviewed: branch head 8bc06507b on main bfc8e0218. The verdict is **changes requested**: one soundness regression (finding 1). Steps 4 (step gates) and 5 were not run, because the outcome is a bounce.
+- Findings:
+  - [ ] **1. An object literal at `NoInfer<RecordClass>` silently drops an own property (the TSL-E214 refusal of T-P6-62 is bypassed).** `recordClassMemberProperty` (`packages/front/src/lower/expr.ts`, about line 2765) reads `contextualType(node)`, its `unionParts` and each part's `typeSymbol`. A substitution type is one part with no symbol, so the guard finds no class and answers "nothing dropped". Before this task the position itself was refused TSL-E111; now it maps to the class, so the guard is needed there and does not fire.
+    Reproduction: `class Rect { readonly w: number; readonly h: number; constructor(w: number, h: number) { this.w = w; this.h = h } get area(): number { return this.w * this.h } }` and `export function lit(n: number): NoInfer<Rect> { return { w: n, h: 2, area: 7 } }`. It type-checks; `ts-lean extract` exits 0 with 0 refused; the Lean text is `let x := { w := n, h := 2, area := 7 }; { w := x.w, h := x.h }`: `area` is lost, and JavaScript keeps it. With `NoInfer` erased the function is refused TSL-E214; with main's `packages/front/src` it is refused TSL-E111.
+    Also extracted and wrong: `const r: NoInfer<Rect> = { …, area: 7 }`; a `NoInfer<Rect | undefined>` result; a `NoInfer<Rect> | undefined` result; and the argument of `take<T>(a: T, b: NoInfer<T>)` called as `take(new Rect(1, 1), { …, area: 7 })`, the task's own target form.
+    Fix that I tried and reverted: replace a substitution by `substitutionBase` on the contextual type **and** on each of its union parts. All five forms are then refused TSL-E214. An unread base must refuse there, not skip the guard. The file is outside `touches` and is a §8.1 hub: amend on `main` first (§6 step 3), with the hub record.
+  - [ ] **2. Tests for finding 1.** Add to the `concrete.ts` / `erased.ts` pair a record class with an accessor or a method and a literal that gives that member (result, `const`, `NoInfer<C | undefined>`, `NoInfer<C> | undefined`), and to `input.ts` the `take` call, each refused TSL-E214. Removing either unwrapping must fail a test.
+  - [ ] **3. Say in the handoff that each remaining reader of a checker type outside `mapType` was checked for a substitution:** the users of `contextualType`, `typeSymbol`, `referenceName` and `unionParts` in `lower/`, `adapters/` and `ownership/`. The earlier soundness probe did not cover a literal at a record class.
+- Differential probe (throwaway): in every fixture directory except the `containment*` and `panic*` ones, each parameter, variable, result and property-signature annotation was wrapped in `NoInfer<…>` (9995 wraps, 5246 outcomes), then every nested type reference, literal, array, union and tuple too (12288 wraps); outcomes and TSIR were compared with the unwrapped source. The rows that go from refused to extracted without TypeScript inferring another `T` are exactly three, all finding 1: `class-member-kinds` `literalRect`, `class-type-positions` `build` and `choose`. The other differences I read come from TypeScript's own inference or from declaration naming. Re-run it on the fix.
+- Checked:
+  - `pnpm vitest run packages/front/test/substitution-base.test.ts packages/front/test/type-parameters-in-bodies.test.ts` → exit 0, 22 passed
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-65` → exit 0; tracker diff empty; `touches` equal to `main`'s
+  - not run: the census acceptance, the front suite, the check-steps
+- Mutations: 5 run, 0 survivors (`substitutionBase` reads the constraint; the formal not unwrapped; the actual not unwrapped; `nameHint` dropped; an unread base answers true).
+- Deviations: 1 (`second(1, 2)` is TS2345) and 2 (touches at claim) accepted. The open item (a union with a substitution member over an object or union stays refused) is accepted: it only refuses more.
+- Baseline-only: n/a (no full run).
+- Next: implementer, findings 1 to 3.
