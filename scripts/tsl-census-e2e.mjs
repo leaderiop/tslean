@@ -47,12 +47,11 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { idModule } from "../packages/tsir/src/index.ts"
-import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
 const CLI = path.join(REPO_ROOT, "packages/cli/src/main.ts")
-const lakeBin = resolveLake().path
 export const E2E_CENSUS_VERSION = "tsl-census-e2e/0"
 
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
@@ -356,9 +355,11 @@ function leanImports(file, root) {
  * Run the end-to-end census on a project (the real CLI) and return the census
  * document. `cacheDir` holds the extract output, the generated workspace (its
  * `.lake` is the build cache) and the verify report. `runCli` runs the CLI
- * (the real one; a test substitutes a failing run).
+ * (the real one; a test substitutes a failing run). Throws when lake is missing
+ * or cannot run: a module that could not be asked about is not a measured "not built".
  */
 export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli = cliRun }) {
+  const toolchain = processToolchain(resolveLake())
   const { translate } = await import(pathToFileURL(path.join(REPO_ROOT, "packages/translate/src/index.ts")).href)
   fs.mkdirSync(cacheDir, { recursive: true })
   const log = []
@@ -386,7 +387,7 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli
   const shared = translation.modules.size === 0 ? [] : translation.modules.values().next().value.imports.slice(2, 4)
   const leanModules = [...shared.map((lean) => ({ m: null, lean })), ...manifest.modules.map((m) => ({ m, lean: translation.modules.get(m).lean }))].map(({ m, lean }) => {
     const file = path.join(workspace, `${lean.split(".").join("/")}.lean`)
-    const built = run(lakeBin, ["build", "--no-build", lean], workspace).status === 0
+    const built = toolchain.build(workspace, ["--no-build", lean]).exit === 0
     return { module: m, lean, built, imports: fs.existsSync(file) ? leanImports(file, namespace) : [] }
   })
   const { census, problems } = e2eCensus({ outcomes, report, tsirModules, leanModules, header })

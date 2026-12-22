@@ -252,6 +252,7 @@ export const SPAWNING_TESTS = [
   "tests/nightly-workflow.test.ts",
   "tests/pipe-11-drt-build.test.ts",
   "tests/pipe-11-lean-run.test.ts",
+  "tests/pipe-12-lean-scripts.test.ts",
   "tests/qadi-snapshot.test.ts",
   "tests/run-check-known-failures.test.ts",
   "tests/run-check.test.ts",

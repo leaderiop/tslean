@@ -12,7 +12,7 @@ import { execSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
-import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 
 const OUT = ".reports/dpg1"
 fs.mkdirSync(OUT, { recursive: true })
@@ -72,11 +72,11 @@ for (const f of FIXTURES) {
 }
 
 // §91.1 — parser + toolchain pinning evidence
-const leanVersionCommand = () => {
+const leanVersion = () => {
   try {
-    return `"${resolveLake().path}" env lean --version`
+    return processToolchain(resolveLake()).version(process.cwd())
   } catch {
-    return "false"
+    return "UNAVAILABLE"
   }
 }
 const tool = (cmd) => {
@@ -94,7 +94,7 @@ const effectVersion = JSON.parse(
 summary.toolchain = {
   node: process.version,
   typescript: tool("npx --no-install tsc --version"),
-  lean: tool(leanVersionCommand()),
+  lean: leanVersion(),
   go: tool("go version"),
   effect: effectVersion,
   leanToolchainPin: fs.existsSync("lean-toolchain") ? fs.readFileSync("lean-toolchain", "utf8").trim() : "(elan default)",

@@ -402,6 +402,42 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     // property names and error command arrays that merely spell "lean"/"lake" are not spawns
     expect(gate(tree({ "packages/translate/test/ok.test.ts": `import { spawnSync } from "node:child_process"\nexpect(r).not.toHaveProperty("lean")\nnew E("m", ["lake", "build"])\nspawnSync(cleanup, [])\n` })).code).toBe(0)
   })
+  it("L1: each of those spellings fails in a script, check step, spec script or root test too (T-PIPE-12)", () => {
+    const cp = `import { spawnSync as run } from "node:child_process"\n`
+    const wrapper = `import { spawn } from "node:child_process"\nconst run = (cmd, args) => spawn(cmd, args)\n`
+    const cases: readonly (readonly [text: string, line: number, reason: string])[] = [
+      // SPAWN_IMPORT_ALIAS
+      [`${cp}run(LAKE, ["build"])\n`, 2, "spawns `LAKE` through the alias `run`"],
+      // OTHER_SPAWNERS
+      [`await execa(lakePath, ["build"])\n`, 1, "spawns `lakePath` (the lake/lean binary)"],
+      // LITERAL_FIRST
+      [`${wrapper}run("lake", ["build"])\n`, 3, "passes the literal lake/lean as a command"],
+      [`${wrapper}tools.run("lean", ["--version"])\n`, 3, "passes the literal lake/lean as a command"],
+      // LAKE_PATH_LEAK: the spellings run-check, tsl-census-e2e and dpg1-pack had
+      [`${wrapper}await run(resolveLake().path, ["build", "EffectLean"])\n`, 3, "takes the resolved lake binary's `.path` out of the module"],
+      [`const lakeBin = resolveLake().path\n`, 1, "takes the resolved lake binary's `.path` out of the module"],
+      ["const command = `\"${resolveLake().path}\" env lean --version`\n", 1, "takes the resolved lake binary's `.path` out of the module"],
+    ]
+    for (const file of ["scripts/tmp.mjs", "scripts/check-steps/99-tmp.mjs", "spec/scripts/tmp.ts", "tests/tmp.test.ts"]) {
+      for (const [text, line, reason] of cases) {
+        const r = gate(tree({ [file]: text }))
+        expect(r.code, `${file}: ${text}`).toBe(1)
+        expect(r.stderr, `${file}: ${text}`).toContain(`${file}:${line}: L1 ${reason}`)
+      }
+    }
+    // the frozen legacy src/ is still exempt from all four
+    for (const [text] of cases) expect(gate(tree({ "src/legacy.ts": text })).code, text).toBe(0)
+  })
+  it("L1: a path built from the lean/ directory is not a command, in a file that spawns (T-PIPE-12)", () => {
+    const cp = `import { spawnSync } from "node:child_process"\n`
+    expect(gate(tree({ "scripts/ok.mjs": `${cp}path.join("lean", "TsLean")\njoin("lean", "TsLean")\npath.resolve("lean", f)\nresolve("lean", f)\n` })).code).toBe(0)
+    // only the path builders: a method of another object, or a longer name, is still a command position
+    for (const call of [`runner.join("lake", ["build"])`, `rejoin("lake", ["build"])`, `my.path.join("lake", [])`, `resolveAndRun("lake", [])`]) {
+      const r = gate(tree({ "scripts/bad.mjs": `${cp}${call}\n` }))
+      expect(r.code, call).toBe(1)
+      expect(r.stderr, call).toContain("scripts/bad.mjs:2: L1 passes the literal lake/lean as a command")
+    }
+  })
   it("L1: the frozen exemption list holds the legacy src/ alone (T-PIPE-06)", async () => {
     const { EXEMPT_UNTIL } = (await import(pathToFileURL(SEAM).href)) as { EXEMPT_UNTIL: ReadonlyMap<string, string> }
     expect([...EXEMPT_UNTIL.keys()]).toEqual(["src/"])

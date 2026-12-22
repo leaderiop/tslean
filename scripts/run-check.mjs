@@ -63,10 +63,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync } 
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, defaultSlotDir, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsStep } from "./lib/check-profile.mjs"
+import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 
@@ -335,6 +336,16 @@ function spawnChild(cmd, args, { capture = false } = {}) {
 const run = async (cmd, args) => {
   console.log(`> ${cmd} ${args.join(" ")}`)
   return (await spawnChild(cmd, args)).status
+}
+
+/** `lake build <targets>` in the worktree through the LeanToolchain port (D-12 L1): lake's own exit code, its output
+ * printed when it fails. The port runs lake in its own process group, so an interrupted run has to kill it: `finish`
+ * aborts the call. A lake that cannot run throws, which `timed` reports as a failed step. */
+async function lakeBuild(targets) {
+  console.log(`> lake build ${targets.join(" ")}`)
+  const interrupt = new AbortController()
+  cleanups.push(() => interrupt.abort())
+  return reportLeanRun(await processToolchain(resolveLake()).buildAsync(ROOT, targets, { signal: interrupt.signal }), `lake build ${targets.join(" ")} failed`)
 }
 
 async function runCheckStep(step) {
@@ -639,7 +650,7 @@ for (const step of EARLY_STEPS.filter((s) => s.kind === "script")) {
 // 2. heavy phase: slot + disk guard, then the Lake group in numeric order (the cheap modules among
 //    them run under the slot too, which costs nothing), then the long vitest run last
 await enterHeavyPhase(runTmp, originalTmp, slotDir)
-await mustPass("lake-build:EffectLean", () => run(resolveLake().path, ["build", "EffectLean"]))
+await mustPass("lake-build:EffectLean", () => lakeBuild(["EffectLean"]))
 for (const step of heavySteps) await runCheckStep(step)
 await mustPass("vitest", () => runVitest(runTmp))
 
