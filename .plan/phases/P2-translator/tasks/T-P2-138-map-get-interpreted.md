@@ -34,6 +34,9 @@ touches:
   - "spec/README.md"
   - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/src/ownership/local.ts"
+  - "packages/front/test/map-get-ownership.test.ts"
+  - "packages/front/test/fixtures/map-get-ownership/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
