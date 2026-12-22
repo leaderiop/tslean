@@ -3,7 +3,7 @@ id: T-P6-57
 title: "`string | Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf128-impl-T-P6-57
 claimed_at: 2026-12-22T16:52Z
 size: M
@@ -73,7 +73,7 @@ D-17: `TSL-E103` refuses about 24 tempo declarations over `string | Date`, inclu
 - [x] `instanceof` on a type that is not `Date` by origin, or on a union holding a record, stays refused with its code
 - [x] the located `a:realm.7.<name>.<n>` appears for each `instanceof Date` test in `report.json`
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -123,3 +123,21 @@ D-17: `TSL-E103` refuses about 24 tempo declarations over `string | Date`, inclu
   6. The cross-realm `Date` is already a canary of T-P6-54 (`packages/drt/test/date-zones.test.ts`).
 - Open: T-P6-81 (filed, 6e79c8634).
 - Next: §7 exception (a) (`schema.ts`), so the review is solo with the full gate. T-P6-79 and T-TRK-45 also list `spec/README.md`: its revision may need a new number on rebase.
+
+### 2026-12-22T18:56Z · wf128-rev-T-P6-57 · review → done
+- Verdict: approved, solo (§7 exception (a): `packages/tsir/src/schema.ts`).
+- Did: reviewed the diff against the task; both TRACKER files untouched; added one killing test for a survivor (below); rebased onto 64a818d13 (T-TRK-45) and resolved the append-only conflict of `spec/README.md` (both entries kept, this one is now revision 1.365).
+- Acceptance:
+  - `npx vitest run string-or-date-union` → exit 0, 4 files, 22 passed (Node-vs-Lean rows, refusals, located reliances, report entries)
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` (once, started at load 10) → exit 0, `run-check: all steps passed`; Test Files 1 failed | 620 passed, Tests 3 failed | 17483 passed, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests
+- Tree: full check on 009f1e2a831b9d6f9c13058034c9c6f91151f841 (base 6e79c8634). `main` then moved by T-TRK-45 (`scripts/drt-mutation.mjs`, check-step 86, its tests, process docs; no package). Re-run after the rebase, all exit 0: `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `drt-mutation.mjs --check-fresh`, check-step 86, the three spec checks, `check-front-hygiene.mjs`, `check-plan.mjs --touches-diff T-P6-57` (39 paths), `pnpm typecheck:packages`, and vitest over `packages/tsir`, `string-or-date-union`, `alias-chains`, `mutation-convert`, `check-plan`, `drt-mutation-fresh`, `vitest-projects` (2511 passed).
+- Baseline-only: yes.
+- Probes:
+  - 21 hand-applied mutants of the reviewer, 19 killed by the `string-or-date-union` files as handed over. Survivor 1: `parts.length !== 1` removed from `mapDateMember`. It is NOT equivalent (`DateInput | RegExpMatchArray` then maps to `StringOrDate` and drops the array); `withArray` never reached it, since the checker lists `string[]` first. Fixed by the reviewer: `dateBeforeArray` in the front fixture kills it. Survivor 2: the array arm of `lowerSharedMemberRead` found by tag, equivalent as the implementer states (F21).
+  - A throwaway module of 71 functions beside the committed fixture: identity, `Object.is`, `indexOf`, JSON, string conversion, 10 setter/alias/closure/fresh-result shapes, casts and subclasses are refused; the admitted ones that take a `string | Date` or an array of it (narrowing, `||`, type predicate, generic, `switch`, `Map`, loops, `filter`/`some`/`find`) agree with Node through the real Lean compiler, over 3 strings and 4 dates. `join` and `sort` of such an array stay opaque externals. A constant initialised by `new Date(…)` is refused TSL-E502, which supports the `false` of `model-run.ts`.
+- Regenerated artifacts: R4: TSIR goldens and Lean corpus byte-identical; digest: `report.sha256` only, claims part unchanged.
+- Flakes: none.
+- Deviations: 1 to 6 accepted. 2: T-P6-81 is filed, depends on this task and T-P6-60, and names both missing statements. 3: decided by realm.7 exactly as the union's test, with its own located reliance.
+- Open: T-P6-81.
+- Next: the tempo declarations now stop at TSL-E217 (T-P6-60).
