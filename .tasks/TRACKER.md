@@ -14,20 +14,22 @@
 | [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 15 | 100 % |
-| [PIPE](epics/PIPE/README.md) | 0 | 1 | 0 | 1 | 0 | 0 | 11 | 0 | 13 | 95 % |
+| [PIPE](epics/PIPE/README.md) | 0 | 0 | 0 | 1 | 0 | 0 | 12 | 0 | 13 | 98 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 6 | 2 | 0 | 1 | 0 | 0 | 255 | 0 | 264 | 97 % |
+| **all** | 6 | 1 | 0 | 1 | 0 | 0 | 256 | 0 | 264 | 98 % |
 
-Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 7 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-46](epics/TRK/tasks/T-TRK-46-check-default-no-stryker.md) | A plain `pnpm check` starts no Stryker while D-21 defers mutation: the default profile skips what the `ci` profile skips |  | S | process | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -241,7 +243,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | C07.13 | Mutations of T-PIPE-05's code survive every test: `runDrtCommand` returns 0 instead of 2 … | T-PIPE-09 (`done`) | closed |
 | C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`done`) | closed |
 | C07.15 | Nine scripts and check steps (`gen-lean-tokens`, `drt-mutation`, `extraction-dashboard`, … | T-PIPE-11 (`done`) | closed |
-| C07.16 | Three scripts still run the resolved `lake` binary outside the toolchain module (`run-che… | T-PIPE-12 (`claimed`) | open |
+| C07.16 | Three scripts still run the resolved `lake` binary outside the toolchain module (`run-che… | T-PIPE-12 (`done`) | closed |
 | C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-06 (`done`) | closed |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`done`) | closed |
 | C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`done`) | closed |
@@ -393,7 +395,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 - **W47** — T-BLT-EXIT ✓
 - **W48** — T-RUN-07 ✓
 - **W49** — T-TRK-09 ✓, T-RUN-EXIT ✓, T-PIPE-11 ✓
-- **W50** — T-TRK-15, T-PIPE-12
+- **W50** — T-TRK-15, T-PIPE-12 ✓
 - **W51** — T-TRK-46, T-PIPE-EXIT
 - **W52** — T-TRK-10
 - **W53** — T-TRK-20, T-TRK-21
@@ -621,7 +623,7 @@ T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
 | [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `done` | wf120-impl-T-PIPE-11 | M |  | W49 | T-PIPE-06, T-RUN-07, T-P4-13, T-P4-28 | D-07, D-12 | C07.15 | — |
-| [T-PIPE-12](epics/PIPE/tasks/T-PIPE-12-last-scripts-through-the-lean-port.md) | The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts | `claimed` | wf123-impl-T-PIPE-12 | S |  | W50 | T-PIPE-11 | D-07, D-12 | C07.16 | — |
+| [T-PIPE-12](epics/PIPE/tasks/T-PIPE-12-last-scripts-through-the-lean-port.md) | The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts | `done` | wf123-impl-T-PIPE-12 | S |  | W50 | T-PIPE-11 | D-07, D-12 | C07.16 | — |
 | [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `blocked` | wf122-impl-T-PIPE-EXIT | S |  | W51 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11, T-PIPE-12 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)
