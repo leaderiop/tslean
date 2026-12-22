@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.34 |
+> | Revision | 1.35 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.35 (2026-12-22): CCR-EL-357 — T-P6-80 (realm.8). §10 *The window of the table*: the zone of a DRT run is right after 2041. A zone that still changes its offset there is given with the table of the 400 years from 2041, which the oracle repeats, so a drawn instant past the table is no longer a false divergence. *Excluded inputs and a finding* states how a DRT run reports V8's truncated `getTimezoneOffset`: as a divergence that fails the run. realm.8 and every theorem are unchanged. |
 > | Change History | 1.34 (2026-12-22): CCR-EL-356 — T-P6-77 (realm.8). §10 *The DRT rule*: the product run has zones. `ts-lean drt --zone <name>` runs a program that reads local time in one zone of the matrix and `--zones matrix` in each, in processes started with that `TZ` and `TSL_ZONE`, the table derived by `packages/drt/src/zones.ts`; a run that states no zone outside UTC, and a zone for a program that reads no local time, exit 2. The window of the table (1800 to 2041) and what a run reports outside it are stated. |
 > | Change History | 1.33 (2026-12-21): CCR-EL-351 — T-P6-55 (D-17; realm.8). §10 adds *The string parse*: `new Date(s)` and `Date.parse(s)` of a string are the call forms `Date.new:parse` / `Date.parse` over the Date Time String Format (ECMA-262 §21.4.1.32, `lean/TsLean/Lib/DateParse.lean`); a date-time string without an offset is local time over the parametric zone, so each such call carries a located `a:realm.8.<name>.<n>` like a local getter; a string outside the format, a day the month does not have and an offset hour of 24 fail `unsupported`. |
 > | Change History | 1.32 (2026-12-19): CCR-EL-314 — T-P6-54 carries out human gate H-17 for its second half (D-17, owner-delegated panel). §10 states an EIGHTH realm assumption verbatim, "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify", and the realm.8 paragraph: the local-time members of `Date` (`getFullYear` … `getMilliseconds`, `getDay`, `getTimezoneOffset`, `setFullYear` … `setMilliseconds`) are the call forms `Date.getLocal` / `Date.setLocal` over the lawful zone `TsLean.JsDate.Zone` of `lean/TsLean/Lib/DateZone.lean`, which every emitted definition that reads local time takes as an instance argument (`variable [TsLean.JsDate.Zone]`), so every theorem quantifies over all zones and only the DRT instantiates one; each such call carries a located `a:realm.8.<name>.<n>`; `process.env.TZ` reassigned mid-run joins the excluded inputs (reported, not enforced); "its offset function is the one the oracle reports" is a DRT rule, never a premise; V8's whole-minute (truncated) `getTimezoneOffset` for an offset with seconds is a finding against the assumption's engine half (the model keeps §21.4.4.11's exact value). The DRT harness runs the zone matrix; the product run (`ts-lean drt`, no zone stated) runs a program that reads local time only in a UTC process with `TSL_ZONE` unset and refuses it elsewhere (the per-zone product run is T-P6-77). Every module now carries `a:realm.1`…`a:realm.8`. §4a: a local-time setter on an owned local `Date` is a rebinding like a UTC one (tempo's `addDay` and `monthEnd` are admitted). `getYear`/`setYear` (Annex B) and `new Date(y, m, …)` stay refused. |
@@ -1055,11 +1056,13 @@ the specification's over it.
   zone as `UTC`; in any other process it is refused (a host in Europe/Berlin would otherwise report
   one spurious divergence per local-time function). `--zone` and `--zones` are refused for a program
   that reads no local time, whose run has no zone. Each refusal exits 2 before the oracle is built.
-- *The window of the table.* The table covers 1800-01-01 to 2041-01-01 (UTC); after its last
-  transition the model keeps the last offset while Node applies the zone's rules for ever. A drawn
-  instant after 2041 in the other half of the zone's year is therefore reported as a divergence that
-  is the table's, not the program's: never a missed one, but a false one, rare at the PR profile's
-  case count and expected at a nightly one (T-P6-80).
+- *The window of the table (T-P6-80, CCR-EL-357).* The table covers 1800-01-01 to 2041-01-01 (UTC).
+  From 2041 only the zone's final rules apply, and they repeat with the Gregorian calendar every 400
+  years (146097 days). For a zone that still changes its offset after 2041, `TSL_ZONE` therefore also
+  holds the table of the 400 years from 2041 (`<table>|<start>|<table>`), and the oracle repeats it
+  (`Zone.withTail`); any other zone keeps its last offset. The offsets agree with Node's in every zone
+  of the matrix up to the last time value (`packages/drt/test/zone-window.test.ts`). Before 1800 the
+  model keeps the table's first offset, as Node does.
 - *Excluded inputs and a finding.* The eighth excludes `process.env.TZ` reassigned during a run
   (unverified code in the same process can do it; reported, not enforced): Node then answers two
   offset functions in one run (`new Date(0).getHours()` is 0, then 19 after
@@ -1067,7 +1070,11 @@ the specification's over it.
   toward zero to whole minutes where the offset has seconds (the local mean time offsets of New York,
   London, Amsterdam and others before their first standard time): §21.4.4.11's value is not an integer there, so the engine departs from the
   assumption's second half; the model keeps the exact value and the grid rows record the difference
-  as a finding.
+  as a finding. A DRT run reports it like any divergence, and the run fails: Node really answers
+  another number than the one the theorems are about, and the run cannot tell which part of a result
+  comes from the offset. It is recognised by its minimal input, an instant before the zone's first
+  standard time, and by its two answers: where the function returns the offset itself, a whole number
+  in Node and a fraction (`{"frac": ""}`) in Lean.
 
 `this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
 method body that mutates through `this` is translated only when every call site presents a
