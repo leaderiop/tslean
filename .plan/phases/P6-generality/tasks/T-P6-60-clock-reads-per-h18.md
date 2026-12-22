@@ -58,6 +58,8 @@ touches:
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
   - "packages/drt/src/effect-gate.ts"
+  - "packages/front/test/date-string-parse.test.ts"
+  - "packages/cli/test/clock-reads.test.ts"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-014]
