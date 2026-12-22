@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -18,6 +17,7 @@ import {
   main as checkPlanMain,
   renderTasksTracker,
   renderTracker,
+  shimCitationErrors,
   touchesDiff,
   validatePlan,
 } from "../scripts/check-plan.mjs"
@@ -1898,12 +1898,18 @@ describe("V12 (T-TRK-10): citations of the retired .tasks tracker shim", () => {
   it("scans the tracked files of a checkout, not its untracked or deleted ones; a plain directory is walked without its caches", () => {
     const root = planWith({ "tracked.md": CITE, "gone.md": CITE, "node_modules/p/x.md": CITE, ".lake/x.md": CITE, ".tmp/x.md": CITE })
     expect(cited(root)).toEqual(["gone.md:1", "tracked.md:1"])
-    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" })
-    git("init", "-q")
-    git("add", "tracked.md", "gone.md")
+    // a linked worktree's `.git` is a file; the real `git ls-files` runs in the real-repository test below
+    writeFileSync(path.join(root, ".git"), "gitdir: elsewhere\n")
     writeFileSync(path.join(root, "untracked.md"), CITE)
     rmSync(path.join(root, "gone.md"))
-    expect(cited(root)).toEqual(["tracked.md:1"])
+    const calls: string[][] = []
+    const git = (args: string[]) => {
+      calls.push(args)
+      return "gone.md\0tracked.md\0"
+    }
+    const errors = shimCitationErrors(loadPlan(root), { git })
+    expect(calls).toEqual([["ls-files", "-z"]])
+    expect(errors.map((error: string) => error.split(": ")[0])).toEqual(["tracked.md:1"])
   })
 
   it("main exits 1 with one error line per citation, and still writes both trackers with --write", () => {

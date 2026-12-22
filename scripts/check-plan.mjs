@@ -1104,8 +1104,8 @@ export const SHIM_CITATION_EXEMPT = [
 
 /** The files V12 scans: the tracked ones (`git ls-files`), so another session's scratch file cannot fail the plan. A root
  * that is not itself a checkout (a test fixture, which may lie inside one) is walked instead. */
-function scannedFiles(root) {
-  if (existsSync(path.join(root, ".git"))) return gitRunner(root)(["ls-files", "-z"]).split("\0").filter((file) => file.length > 0)
+function scannedFiles(root, git) {
+  if (existsSync(path.join(root, ".git"))) return git(["ls-files", "-z"]).split("\0").filter((file) => file.length > 0)
   const skipped = new Set(["node_modules", ".lake", ".tmp"])
   const walk = (dir) =>
     readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -1116,12 +1116,13 @@ function scannedFiles(root) {
 }
 
 /** V12 (T-TRK-10): one `path:line` error per citation of the retired shim outside SHIM_CITATION_EXEMPT. Inert while the
- * shim exists. A handoff log runs from the exact heading `## Handoff log` to the next `## ` heading. */
-export function shimCitationErrors(plan) {
+ * shim exists. A handoff log runs from the exact heading `## Handoff log` to the next `## ` heading.
+ * `git` is injectable (`gitRunner(plan.root)` by default). */
+export function shimCitationErrors(plan, { git = gitRunner(plan.root) } = {}) {
   if (existsSync(path.join(plan.root, RETIRED_SHIM))) return []
   const taskByFile = new Map(plan.tasks.map((task) => [task.file, task]))
   const errors = []
-  for (const file of scannedFiles(plan.root)) {
+  for (const file of scannedFiles(plan.root, git)) {
     const absolute = path.join(plan.root, file)
     // a tracked file the working tree has deleted has no text to judge
     if (!statSync(absolute, { throwIfNoEntry: false })?.isFile()) continue
