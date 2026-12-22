@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-60]
+depends_on: [T-P6-60, T-P6-84]
 human_gate: null
 touches:
   - "packages/translate/src/translation.ts"

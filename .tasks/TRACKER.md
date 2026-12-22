@@ -44,6 +44,8 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 |---|---|---|---|
 | T-P6-60 | `claimed` | wf128-impl-T-P6-60 | T-TRK-47, T-TRK-48 |
 | T-P6-82 | `claimed` | wf131-impl-T-P6-82 | T-TRK-48 |
+| T-P6-83 | `todo` | — | T-TRK-48 |
+| T-P6-84 | `todo` | — | T-TRK-47 |
 
 ## 4. Fulfils ledger
 
@@ -458,8 +460,8 @@ T-TRK-47 → T-TRK-EXIT
 | [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `done` | wf124-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
 | [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `done` | wf128-impl-T-TRK-45 | M |  | W1 | T-TRK-44, T-P2-138 | D-11, D-14 | T45 | — |
 | [T-TRK-46](epics/TRK/tasks/T-TRK-46-check-default-no-stryker.md) | A plain `pnpm check` starts no Stryker while D-21 defers mutation: the default profile skips what the `ci` profile skips | `done` | wf126-impl-T-TRK-46 | S |  | W51 | T-PIPE-12 | D-21 | T46 | — |
-| [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) ★ | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60 | D-05, D-10 | C05.3 | — |
-| [T-TRK-48](epics/TRK/tasks/T-TRK-48-one-declaration-lens-again.md) | The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60, T-P6-82 | D-09, D-10 | C11.3, C11.5 | — |
+| [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) ★ | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60, T-P6-84 | D-05, D-10 | C05.3 | — |
+| [T-TRK-48](epics/TRK/tasks/T-TRK-48-one-declaration-lens-again.md) | The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60, T-P6-82, T-P6-83 | D-09, D-10 | C11.3, C11.5 | — |
 | [T-TRK-49](epics/TRK/tasks/T-TRK-49-one-owner-alias-site.md) | No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one | `claimed` | wf131-impl-T-TRK-49 | S |  | W0 | — | D-03 | C03.3 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `blocked` | wf130-impl-T-TRK-EXIT | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49 | D-01, D-10, D-11, D-12 | — | — |
 
