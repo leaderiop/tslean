@@ -55,6 +55,7 @@
  *   typeSymbol / aliasSymbol / stringLiteralText / literalTypeIds / intersectionParts   the type mapper (types.ts, T-CHK-03): a type's own and alias symbols,
  *                                 the lossy checker text of a string literal and the ids of its fresh/regular twins (exact string recovery)
  *   conditionalCheckType          the type mapper (types.ts, T-P6-15): the check type a TSL-E105 refusal names
+ *   substitutionBase              the type mapper (types/map-type.ts) and mono.ts (T-P6-65): the type a substitution type stands for
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
  *   unionParts / typeArguments / tupleElements / indexInfos / referenceName / literalValue / typeFacts / typeId
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
@@ -228,6 +229,9 @@ export interface CheckerAdapter {
   aliasTypeArguments(type: TypeRef): readonly TypeRef[] | undefined
   /** The check type of a conditional type (`T` of `T extends U ? X : Y`, T-P6-15), `undefined` for any other type and for a panic. */
   conditionalCheckType(type: TypeRef): TypeRef | undefined
+  /** The base type of a substitution type (`T` of `NoInfer<T>` and of the `T` a conditional's true branch reads, T-P6-65), never its
+   * constraint; `undefined` for any other type and for a panic. */
+  substitutionBase(type: TypeRef): TypeRef | undefined
   /** The checker's own text of a string literal type, lossy: a lone surrogate arrives as U+FFFD (what `literalValue` hides as a typed miss). `undefined` for any other type. */
   stringLiteralText(type: TypeRef): string | undefined
   /** The ids of a literal type and of its fresh and regular twins (a literal expression has the fresh type, a declared member the regular one); `[typeId]` for a type with no twins. */
@@ -290,6 +294,7 @@ interface TypeView {
   getAliasSymbol(): (TsSymbol & { readonly declarations?: readonly { resolve(): Node | undefined }[] }) | undefined
   getAliasTypeArguments?(): readonly (Type | undefined)[]
   getCheckType?(): Type | undefined
+  getBaseType?(): Type | undefined
   getTarget?(): TypeView | undefined
   getFreshType?(): { readonly id: number } | undefined
   getRegularType?(): { readonly id: number } | undefined
@@ -654,6 +659,8 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     },
     // Only a conditional type carries a check-type handle; any other type answers `undefined` without a native round trip.
     conditionalCheckType: (ref) => wrapType(contain(() => view(unwrapType(ref)).getCheckType?.(), undefined)),
+    // Only a substitution type carries a base-type handle (a class instance type's bases are another read, `getBaseTypes`).
+    substitutionBase: (ref) => wrapType(contain(() => view(unwrapType(ref)).getBaseType?.(), undefined)),
     stringLiteralText: (ref) => {
       const type = unwrapType(ref)
       if (!contain(() => view(type).isLiteralType(), false)) return undefined

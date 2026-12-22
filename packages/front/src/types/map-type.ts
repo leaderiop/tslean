@@ -128,11 +128,18 @@ export function mapType(
     return typeDiagnostic(ctx, "TSL-E116", at, "unresolved indexed-access type")
   }
   if (facts.has("conditional")) return mapConditional(ctx, type, at, depth, nameHint)
-  if (facts.has("substitution") || facts.has("typeParameter")) {
+  // A substitution type (`NoInfer<T>`; the checker's form of `T` in a conditional's true branch) is its base type (T-P6-65): a
+  // bound base gives its binding, an unbound one refuses naming itself. Its constraint would widen it, so an unread base refuses.
+  if (facts.has("substitution")) {
+    const base = certain(() => adapter.substitutionBase(type))
+    if (base !== undefined) return mapType(ctx, base, at, depth + 1, nameHint)
+    return typeDiagnostic(ctx, "TSL-E111", at, "the base type of a substitution type is unreadable")
+  }
+  if (facts.has("typeParameter")) {
     const symbolId = typeSymbol === undefined ? undefined : adapter.symbolId(typeSymbol)
     const bound = symbolId === undefined ? undefined : ctx.typeBindings?.get(symbolId)
     if (bound !== undefined) return bound
-    return typeDiagnostic(ctx, "TSL-E111", at, unboundTypeParameterDetail(ctx, type, typeSymbol, at))
+    return typeDiagnostic(ctx, "TSL-E111", at, unboundTypeParameterDetail(ctx, typeSymbol))
   }
 
   if (facts.has("literal")) {
@@ -220,17 +227,11 @@ const OWNER_TEXT_LIMIT = 80
 /**
  * The detail of a TSL-E111 refusal (T-P6-16): the type parameter no binding in force answers, and the generic it belongs to
  * (`type parameter \`U\` of method \`map\``; an anonymous generic is quoted, `of function type \`<T>(a: T) => T\``), so a
- * user sees which binding is missing. A substitution type (`NoInfer<T>`; the checker's form of `T` in a conditional's true
- * branch) has no symbol of its own: it is named by its text, and refused, never mapped through its constraint, which would
- * widen it (the task's pitfall). `symbol` is the type's own symbol: a type parameter's, and `undefined` for a substitution
- * (the checker gives a substitution type none).
+ * user sees which binding is missing. `symbol` is the type parameter's own.
  */
-function unboundTypeParameterDetail(ctx: TypeMapContext, type: CheckerType, symbol: SymbolRef | undefined, at: Node): string {
+function unboundTypeParameterDetail(ctx: TypeMapContext, symbol: SymbolRef | undefined): string {
   const adapter = ctx.adapter
-  if (symbol === undefined) {
-    // Its base is not read yet (T-P6-65 adds the adapter read): refused even where the base is bound, never widened.
-    return `substitution type \`${certain(() => adapter.typeText(type, at))}\` is not mapped: its base type parameter is not read through a binding, and its constraint would widen it`
-  }
+  if (symbol === undefined) return "a type parameter without a symbol is not bound here"
   const name = adapter.symbolName(symbol)
   const declaration = certain(() => adapter.primaryDeclaration(symbol))
   const owner = declaration === undefined ? undefined : certain(() => adapter.parentOf(declaration))

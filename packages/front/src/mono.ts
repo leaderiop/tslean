@@ -106,9 +106,16 @@ function typeArgumentsOf(adapter: CheckerAdapter, type: CheckerType): readonly C
   return certain(() => adapter.typeArguments(type)) ?? []
 }
 
+/** What a type stands for: the base of a substitution type (`T` of `NoInfer<T>`, however nested), never its constraint; any other
+ * type itself. `undefined` = the base is unread, and the type matches nothing (T-P6-65). */
+function standsFor(adapter: CheckerAdapter, type: CheckerType): CheckerType | undefined {
+  if (!adapter.typeFacts(type).has("substitution")) return type
+  const base = certain(() => adapter.substitutionBase(type))
+  return base === undefined ? undefined : standsFor(adapter, base)
+}
+
 function isTypeParameter(adapter: CheckerAdapter, type: CheckerType): boolean {
-  const facts = adapter.typeFacts(type)
-  return facts.has("typeParameter") || facts.has("substitution")
+  return adapter.typeFacts(type).has("typeParameter")
 }
 
 /** Candidates per type parameter, resolved after all call arguments are
@@ -163,8 +170,8 @@ const UNIFY_MAX_DEPTH = 16
 
 function unifyAgainst(
   adapter: CheckerAdapter,
-  formal: CheckerType,
-  actual: CheckerType,
+  declaredFormal: CheckerType,
+  givenActual: CheckerType,
   candidates: Candidates,
   mapArg: PlanMonomorphizationInputs["mapArg"],
   file: SourceFile,
@@ -176,6 +183,10 @@ function unifyAgainst(
   // types, and an unbounded structural walk spun for minutes on Qadi.ts
   // (T-P1-14 class 2). Beyond the bound the tuple is honestly unresolvable.
   if (depth > UNIFY_MAX_DEPTH) return false
+  // `NoInfer<T>` unifies as `T`: the actual is what TypeScript inferred, already substituted, so no inference is added (T-P6-65).
+  const formal = standsFor(adapter, declaredFormal)
+  const actual = standsFor(adapter, givenActual)
+  if (formal === undefined || actual === undefined) return false
   // Keyed by type id, never by handle identity (D-09 Open risks).
   const formalId = adapter.typeId(formal)
   if (seen.has(formalId)) return true

@@ -35,8 +35,8 @@ export function wrapNumber(): number {
   return wrap(1).value
 }
 
-/** `NoInfer<T>`, the checker's substitution type over `T`, in a generic function's body: refused (TSL-E111), never mapped
- * through its constraint (`unknown`). */
+/** `NoInfer<T>`, the checker's substitution type over `T`, in a generic function's body: mapped through `T`'s binding
+ * (T-P6-65), never through its constraint (`unknown`). */
 export function keep<T>(value: T): T {
   const kept: NoInfer<T> = value
   return kept
@@ -45,7 +45,7 @@ export function keepNumber(): number {
   return keep(3)
 }
 
-/** `NoInfer<T>` over a constrained `T extends string`: refused (TSL-E111), never mapped through its constraint (`string`). */
+/** `NoInfer<T>` over a constrained `T extends string`: mapped through `T`'s binding, never through its constraint (`string`). */
 export function keepStr<T extends string>(value: T): T {
   const kept: NoInfer<T> = value
   return kept

@@ -20,7 +20,7 @@ const field = (name: string, type: TsirType) => ({ name, type, optional: false }
  * a union member, a function type's parameter, a conditional's branch, and in a generic function's body through the
  * instance's binding). A type parameter no binding answers is refused TSL-E111 at the use, and the detail names it and the
  * generic it belongs to. On `main` 6b759d860 the detail was "unresolved substitution or type parameter", naming neither.
- * A substitution type (`NoInfer<T>`) is refused, never mapped through its constraint; T-P6-65 maps it through its base. */
+ * A substitution type (`NoInfer<T>`) maps through its base, never through its constraint (T-P6-65). */
 describe("type parameters in bodies (T-P6-16)", () => {
   const load = memoInTests(() => extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
   let outcomes!: Extraction["outcomes"]
@@ -127,17 +127,14 @@ describe("type parameters in bodies (T-P6-16)", () => {
     ])
   })
 
-  it("a substitution type is refused TSL-E111 naming it, never mapped through its constraint", () => {
-    expect(outcome(INPUT, "keep__lit(3)")).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
-    expect(outcome(INPUT, "keepNumber")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
-    // Over a constrained `T extends string`: its constraint `string` would widen it.
-    expect(outcome(INPUT, 'keepStr__lit("hi")')).toMatchObject({ status: "refused", codes: ["TSL-E111"] })
-    expect(outcome(INPUT, "keepHi")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
-    const detail =
-      "This type parameter is not instantiated: substitution type `NoInfer<T>` is not mapped: its base type parameter is not read through a binding, and its constraint would widen it"
-    expect(e111(INPUT)).toEqual([
-      { line: 41, message: detail },
-      { line: 50, message: detail },
-    ])
+  it("a substitution type maps through its base's binding, never through its constraint", () => {
+    // Refused TSL-E111 until T-P6-65 read the base (`substitution-base.test.ts` pins the rest).
+    for (const name of ["keep__lit(3)", "keepNumber", 'keepStr__lit("hi")', "keepHi"]) {
+      expect(outcome(INPUT, name), name).toMatchObject({ status: "extracted", codes: [] })
+    }
+    // The constraint of `NoInfer<T>` is `unknown`, and `T extends string`'s is `string`: either would widen the binding.
+    expect(fn("keep__lit(3)")?.body[0]).toMatchObject({ k: "let", type: { k: "lit", value: 3 } })
+    expect(fn('keepStr__lit("hi")')?.body[0]).toMatchObject({ k: "let", type: lit("hi") })
+    expect(e111(INPUT)).toEqual([])
   })
 })

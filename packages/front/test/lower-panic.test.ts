@@ -136,13 +136,16 @@ const FIXTURES: readonly Target[] = [
   // lost read of a call's signature never resolves a conditional the checker did not answer.
   { fixture: "conditional-types" },
   // T-P6-16: type parameters in instantiated bodies (a field, a union member, a function type's parameter, an instance's body) and the
-  // TSL-E111 refusals that name an unbound parameter, its generic, or a substitution type, so a lost read of the parameter's declaration
+  // TSL-E111 refusals that name an unbound parameter and its generic, and a substitution type mapped through its base, so a lost read of the parameter's declaration
   // or of its owner never maps an unbound parameter.
   { fixture: "type-parameters-in-bodies" },
   // T-P6-71: nominal brands on a string (Effect `Brand.Brand`, `Schema.brand`, a unique-symbol key) and the intersections that stay
   // TSL-E108 (a string or extra key, a call or index signature, a local interface spelled like Effect's), so a lost read of a
   // brand member's origin, signatures or key never admits a non-brand intersection as `str`.
   { fixture: "branded-string-intersection" },
+  // T-P6-65: substitution types (`NoInfer<T>`) in a formal the monomorphizer unifies, so a lost read of a substitution's base never
+  // binds a type parameter to another type.
+  { fixture: "substitution-base" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -358,7 +361,7 @@ function picks(keys: readonly string[], swept: Set<string>): Map<string, string[
 }
 
 /** Every line of the three swept files that asks the adapter for a contained read or wraps one in `certain`. */
-const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|aliasTypeArguments|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter|conditionalCheckType"
+const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|aliasTypeArguments|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter|conditionalCheckType|substitutionBase"
 /** Lazy reads too: a signature shape's fields and the `tuple`/`array` facts cost a native round trip when first asked for. */
 const LAZY = String.raw`\bshape\.(?:parameters|typeParameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|typeParameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
 const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)
@@ -545,8 +548,9 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol", "typeText"],
   "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
-  "type-parameters-in-bodies": ["typeText"],
+  "type-parameters-in-bodies": ["substitutionBase"],
   "branded-string-intersection": ["typeAt"],
+  "substitution-base": ["substitutionBase"],
 }
 
 afterAll(() => {
@@ -1049,6 +1053,11 @@ const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
     site: "src/mono.ts|const defaultType = certain(() => adapter.typeAt(defaultNode))",
     reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
     text: "a default whose checker type is lost: unresolved (`the default of type parameter T has no checker type`). Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const base = certain(() => adapter.substitutionBase(type))",
+    reached: { target: "substitution-base", decl: "input.ts#second__num", outcome: "extracted:" },
+    text: `T-P6-65, the base of a substitution type (\`NoInfer<T>\`): a miss is \`undefined\`, and \`unifyAgainst\` answers false at that position (a failed member attempt of a union formal, or an unresolved call), never the constraint: ${LOST_CANDIDATE}. Every read: no violation`,
   },
 ]
 
