@@ -3,7 +3,7 @@ id: T-TRK-20
 title: "PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf129-impl-T-TRK-20
 claimed_at: 2026-12-22T21:16Z
 size: S
@@ -131,3 +131,9 @@ Documentation only.
 - Next: the merge train (§9.1).
 
 train: ready
+
+### 2026-12-22T22:13Z · wf129-train-1 · review → done (merge train, PROTOCOL §9.1)
+- full gate: train wf129-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "run-check: all steps passed"; 17521 tests passed, 3 failed (the 3 known `evaluate-decision.differential` tests). Baseline-only: yes. The profile is the one PROTOCOL §14 requires: check-step 68 and the Stryker-starting test files did not run.
+- Tree of the gate: ec1a6fa87 (T-TRK-21, T-TRK-20, in that order) on `main` c9639a925, applied without conflict; run once, 1-minute load 12.63 at the start. `main` did not move during the gate. After it, only the two task files changed (these entries). R4: no regenerated artifact listed.
+- Flakes: none.
+- Open: none. The task has no "`pnpm check` exits 0" acceptance line to tick.
