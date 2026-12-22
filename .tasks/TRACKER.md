@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 39 | 0 | 45 | 84 % |
+| [TRK](epics/TRK/README.md) | 5 | 2 | 0 | 0 | 0 | 0 | 39 | 0 | 46 | 81 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 4 | 3 | 0 | 1 | 0 | 0 | 254 | 0 | 262 | 98 % |
+| **all** | 5 | 3 | 0 | 1 | 0 | 0 | 254 | 0 | 263 | 97 % |
 
-Sizes: S = 158, M = 81, L = 23 · remaining effort ≈ 6 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 158, M = 82, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -40,7 +40,9 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > `.plan` tasks that `.tasks` work depends on and that are not done.
 
-_None._
+| .plan task | Status | Owner | Waiting |
+|---|---|---|---|
+| T-P2-138 | `claimed` | wf122-impl-T-P2-138 | T-TRK-45 |
 
 ## 4. Fulfils ledger
 
@@ -107,6 +109,7 @@ _None._
 | T42 | Needless serialisation and unsound eligibility: PROTOCOL §3 rule 4 compared whole paths a… | T-TRK-42 (`done`) | closed |
 | T43 | Stale hub: `packages/front/src/types.ts` stays in the closed D-19 `HUBS` list (`scripts/c… | T-TRK-43 (`done`) | closed |
 | T44 | Unrecorded regenerated artifact: since T-RUN-07 (82708ab17) check-step 86 (`node scripts/… | T-TRK-44 (`claimed`) | open |
+| T45 | The DRT mutation report gate accepts a report that is not a complete run: `checkFresh` (c… | T-TRK-45 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -340,7 +343,7 @@ _None._
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
 - **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37 ✓, T-TRK-38 ✓, T-TRK-39 ✓, T-TRK-42 ✓, T-TRK-43 ✓, T-TRK-44, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-FLOW-37 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
-- **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-TRK-40 ✓, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
+- **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-TRK-40 ✓, T-TRK-45, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
 - **W4** — T-FLOW-03 ✓, T-VAL-03 ✓, T-CHK-02 ✓, T-CHK-09 ✓, T-SRC-03 ✓
@@ -397,9 +400,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **4.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **5.5 agent-days** (★ in the tables).
 
-T-PIPE-12 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-TRK-44 → T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -416,7 +419,7 @@ T-PIPE-12 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-TRK-07](epics/TRK/tasks/T-TRK-07-steps-mutate-copies.md) | BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/ | `done` | claude-impl7 | S |  | W0 | — | D-01 | T8 | — |
 | [T-TRK-08](epics/TRK/tasks/T-TRK-08-scripts-mutate-copies.md) | scripts/mutation-demo.mjs mutates a temp copy, not fixtures/apps/permission-key.ts; the purity pin covers scripts/** mutation demos; el-check scratch dir investigated; static-tripwire survivors hardened | `done` | impl-T-TRK-08 | S |  | W1 | T-TRK-07 | D-01 | T9 | — |
 | [T-TRK-09](epics/TRK/tasks/T-TRK-09-wire-mutation-demo-poller.md) | Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json | `done` | wf120-impl-T-TRK-09 | S |  | W49 | T-TRK-08, T-PIPE-07, T-RUN-07 | D-01 | T10 | — |
-| [T-TRK-10](epics/TRK/tasks/T-TRK-10-delete-tracker-shim.md) ★ | Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate | `todo` | — | M |  | W52 | T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32, T-TRK-39, T-TRK-40, T-P2-96, T-P2-101, T-TRK-42, T-TRK-43, T-TRK-44 | D-01 | T11 | — |
+| [T-TRK-10](epics/TRK/tasks/T-TRK-10-delete-tracker-shim.md) ★ | Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate | `todo` | — | M |  | W52 | T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32, T-TRK-39, T-TRK-40, T-P2-96, T-P2-101, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45 | D-01 | T11 | — |
 | [T-TRK-11](epics/TRK/tasks/T-TRK-11-step10-checks-trackers-on-main.md) | Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true | `done` | claude-impl-TRK11 | S |  | W0 | — | D-01 | T12 | — |
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
@@ -450,8 +453,9 @@ T-PIPE-12 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-TRK-41](epics/TRK/tasks/T-TRK-41-qadi-e2e-census-at-pin.md) | Regenerate the end-to-end qadi census qadi-e2e.json at the qadi pin (it records qadi dd4d2479; the pin is a3ac039a) | `done` | wf33-impl-T-TRK-41 | S |  | W45 | T-TRK-29 | D-01 | T41 | — |
 | [T-TRK-42](epics/TRK/tasks/T-TRK-42-touches-granularity-and-hub-tooling.md) | check-plan enforces D-19: V11 (file-granular touches, PROTOCOL §5.1), `--touches-diff <id>` against the task file on `main`, the closed HUBS list with the cap of 2 and `hub_exclusive` in "Eligible now", and the V8/V10 hub exemption within the cap | `done` | wf85-impl-T-TRK-42 | M | soundness | W0 | — | D-19 | T42 | — |
 | [T-TRK-43](epics/TRK/tasks/T-TRK-43-drop-split-front-types-from-hub-list.md) | Drop `packages/front/src/types.ts` from the §8.1 shared-hub list: after the T-P0-80 split it is a 13-line re-export entry, not a hub | `done` | wf106-impl-T-TRK-43 | S |  | W0 | — | D-19 | T43 | — |
-| [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `claimed` | wf122-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) ★ | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `claimed` | wf122-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
+| [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) ★ | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `todo` | — | M |  | W1 | T-TRK-44, T-P2-138 | D-11, D-14 | T45 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -615,8 +619,8 @@ T-PIPE-12 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
 | [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `done` | wf120-impl-T-PIPE-11 | M |  | W49 | T-PIPE-06, T-RUN-07, T-P4-13, T-P4-28 | D-07, D-12 | C07.15 | — |
-| [T-PIPE-12](epics/PIPE/tasks/T-PIPE-12-last-scripts-through-the-lean-port.md) ★ | The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts | `claimed` | wf123-impl-T-PIPE-12 | S |  | W50 | T-PIPE-11 | D-07, D-12 | C07.16 | — |
-| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `blocked` | wf122-impl-T-PIPE-EXIT | S |  | W51 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11, T-PIPE-12 | D-07, D-10, D-12 | — | — |
+| [T-PIPE-12](epics/PIPE/tasks/T-PIPE-12-last-scripts-through-the-lean-port.md) | The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts | `claimed` | wf123-impl-T-PIPE-12 | S |  | W50 | T-PIPE-11 | D-07, D-12 | C07.16 | — |
+| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `blocked` | wf122-impl-T-PIPE-EXIT | S |  | W51 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11, T-PIPE-12 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)
 
