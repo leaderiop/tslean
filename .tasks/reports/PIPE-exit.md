@@ -1,7 +1,7 @@
 # PIPE exit report
 
 > **Task:** T-PIPE-EXIT · **Measured:** 2026-12-22 on branch `tsl/T-PIPE-EXIT-pipe-exit`, cut from `main` `b2c623999` (this branch changes only this report, `.plan/GLOSSARY.md` and the task file) · **Author:** wf122-impl-T-PIPE-EXIT
-> **Verdict: not closed (draft).** Every command listed in the task gives the expected result, but D-12's rule L1 (one spawner) does not hold: three scripts still run the resolved `lake` outside the toolchain module, and check step 82 does not see them (section 2). Filed as **T-PIPE-12** (C07.16); this task is blocked on it. After it merges, sections 1 to 8 are measured again.
+> **Verdict: not closed (draft).** The commands listed in the task give the expected result, with one reading note (section 7), but D-12's rule L1 (one spawner) does not hold: three scripts still run the resolved `lake` outside the toolchain module, and check step 82 does not see them (section 2). Filed as **T-PIPE-12** (C07.16); this task is blocked on it. After it merges, sections 1 to 8 are measured again.
 
 All commands ran from the worktree `../tsl-T-PIPE-EXIT` with `TMPDIR=$PWD/.tmp`, ripgrep, node 26.13.0, lean 4.34.0 and unpiped exit codes. Nothing was fixed here.
 
