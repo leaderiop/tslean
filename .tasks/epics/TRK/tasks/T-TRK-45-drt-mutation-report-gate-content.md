@@ -3,7 +3,7 @@ id: T-TRK-45
 title: "Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out`"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf128-impl-T-TRK-45
 claimed_at: 2026-12-22T16:51Z
 size: M
@@ -80,12 +80,12 @@ checkFresh(root: string, out?: string, prog?: Program): { code: 0 | 1 | 2; messa
 - **Kept unchanged (regression guards):** `tests/drt-mutation-survivors.test.ts`, `tests/drt-mutation-survivors-nightly-baseline.test.ts`.
 
 ## Acceptance criteria
-- [ ] The committed report passes: `node scripts/drt-mutation.mjs --check-fresh` → exit 0, in a few seconds at most
-- [ ] A partial report fails: `node scripts/drt-mutation.mjs --only no-such-id --out .tmp/partial.json; node scripts/drt-mutation.mjs --check-fresh --out .tmp/partial.json` → the second command exits 1
-- [ ] `node scripts/drt-mutation.mjs --only no-such-id` → exit 2, and `git status --short .reports/tsl/drt/mutation.json` prints nothing
-- [ ] `npx vitest run tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts tests/drt-mutation-survivors.test.ts tests/check-plan.test.ts` → exit 0
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The committed report passes: `node scripts/drt-mutation.mjs --check-fresh` → exit 0, in a few seconds at most
+- [x] A partial report fails: `node scripts/drt-mutation.mjs --only no-such-id --out .tmp/partial.json; node scripts/drt-mutation.mjs --check-fresh --out .tmp/partial.json` → the second command exits 1
+- [x] `node scripts/drt-mutation.mjs --only no-such-id` → exit 2, and `git status --short .reports/tsl/drt/mutation.json` prints nothing
+- [x] `npx vitest run tests/drt-mutation-fresh.test.ts tests/drt-mutation-post-state.test.ts tests/drt-mutation-survivors.test.ts tests/check-plan.test.ts` → exit 0
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
 
 ## Pitfalls
@@ -98,3 +98,36 @@ checkFresh(root: string, out?: string, prog?: Program): { code: 0 | 1 | 2; messa
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T18:55Z · wf128-impl-T-TRK-45 · claimed → in-progress → review
+- Did: `checkFresh` accepts only the report of one complete, passing, default run over the current corpus and mutant list. `main` and `checkFresh` share one enumeration (`enumerateMutants`) and one totals function (`totalsOf`). A run with `--only`, `--profile nightly`, any `--seed`, or `--cases` other than 200 is refused (exit 2, before any build) while `--out` is the root's committed report, however the path is spelled; `--list` is exempt. Step 86 header and title, merge-gate 54 (CCR-EL-358), PROTOCOL §8 M1 and M5, and D-22 M1, M5 and Open risks say what the gate now checks. Commits f564aeb89, e707ea07f.
+- Choices to review:
+  - Any explicit `--seed` is refused, also with the default value: it replaces the synthetic program's own seed (`0x5eed4061`), so the run differs from the default one although its `seed` field is the same.
+  - The ids are compared only when the corpus digest is equal; for another corpus text the digest failure is the message.
+  - M1 is edited too (not in the Deliverables): exit 1 can now also mean a changed mutant list, and the old text said the gate does not see one.
+  - The four clauses of the D-22 note that the T-TRK-44 review found unpinned (one each in M2, M3, M4, M5) are pinned in `tests/check-plan.test.ts`.
+- Acceptance:
+  - `node scripts/drt-mutation.mjs --check-fresh` → exit 0, 0.3 s
+  - `--only no-such-id --out .tmp/partial.json`, then `--check-fresh --out .tmp/partial.json` → the second exits 1 (600 missing ids, selection, seed, casesPerFunction)
+  - `node scripts/drt-mutation.mjs --only no-such-id` → exit 2; `git status --short` clean
+  - `npx vitest run` on fresh, survivors, survivors-nightly-baseline, check-plan, pipe-11-drt-build, run-check, vitest-projects and `packages/drt/test/mutation.test.ts` → 328 passed. `TSL_CHECK_PROFILE=local npx vitest run tests/drt-mutation-post-state.test.ts` → 45 passed (146 s)
+  - `check-registries`, `check-links`, `check-ccr` → exit 0; `node scripts/check-plan.mjs` → exit 0
+  - `pnpm check` line: the reviewer's (deferred to §9 step 5). Implementer run under §7 exception (a), on e707ea07f: `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed", 17476 passed, 3 failed, all three the KNOWN-FAILURE `evaluate-decision.differential` tests. `baseline-only: yes`
+- Nothing the generator writes changed: `--list` is byte-identical before and after (`cmp`, 600 mutants); `git diff main -- .reports` is empty; the same 38-mutant run (`label-lattice`, `post-`, `model:emod`) with the script of `main` and of this branch wrote byte-identical reports; `totalsOf` over the committed entries gives the committed `totals` byte for byte (a test). `EQUIVALENT` is untouched, so no full DRT mutation run is needed.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan.mjs --touches-diff T-TRK-45`, check-steps 10 and 86 → exit 0. No tracker edit on the branch. No §8.1 hub, no `packages/` file in the diff.
+- `check-plan.test.ts` was run before (passed) and after the PROTOCOL edit (passed).
+- Mutations: 47 hand-applied, 47 killed (45 on the first pass; two got a test).
+  - `checkFresh`, each comparison removed → the case of that field in `drt-mutation-fresh.test.ts`: digest; missing, extra and duplicate ids; selection; profile; seed; cases; totals comparison; the zero check as a whole and each of its four fields.
+  - `malformed`, each shape check removed or narrowed (corpus, selection, totals, mutants, entry object, id, status, equivalence for killed and for survived) → "a report without one of its parts..." and "a malformed report...". The not-an-object check survived first; killed by the added `null` report.
+  - Refusal: removed, applied to `--list`, to every run or to every `--out`; `--out` compared as text; no `realpath`; no `existsSync` guard; each option allowed; `--seed` with the default value allowed; `--cases 200` refused → the cases of "a run that is not the default one may not write the committed report".
+  - Enumeration without post-state mutants → "the committed report of this repository is fresh". Enumeration that ignores the passed program survived first; killed by the added id assertions in "the digest is the one of the program passed in".
+  - Step 86 returns 0 always → "check-step 86 fails on a stale report...".
+  - PROTOCOL: M2, M3, M4 and M5 clauses, the M5 field list and the M5 refusal → "names the DRT mutation report in §8...".
+- Residual, not closed here: a hand edit that keeps every field consistent passes, for example a survivor given an invented `equivalence` text. Comparing each claim with the current `EQUIVALENT` register would catch that one, and would also make a register change fail the step; it is a small follow-up if wanted. The derived lists (`byOperator`, `survivors`, `uncompared`, `outsideOnly`, `postState`) are not compared either.
+- Instruction 3 (harness digest), measured with `git log` on this branch, commits since 2026-12-10 / since 2026-12-15: `packages/drt`, `drt.ts`, `drt-corpus.ts` and `lean/TsLean` 90 / 66 (without tests 61 / 44; the drt sources alone 26 / 23); corpus `Oracle.lean` files 20 / 13; the corpus text the digest covers today 21 / 10. **Recommendation: do not add it.** It would void a run of hours several times a day. If it is wanted, a decision superseding D-22 M4 is needed, and the `Oracle.lean` files alone are the cheapest part to add.
+- Mutants that never terminate (`apps/iterative-role-names.ts#roleNames:rel-flip:gt->ge:0`, `#roleNames:const-1:0`): the cost is in `runFunction` (`packages/drt/src/run.ts`), which retries each timed-out case one after another with 6 × 5 s, so 200 cases take about 100 minutes. Read from the code, not tried:
+  - Sound: run those retries in parallel (each already has its own fresh processes), and reuse the verdict of an identical request within one plain function. Each case keeps the same budget and rule; at 8 in parallel the bound falls to about 13 minutes.
+  - Not sound: stopping after K timeouts, or skipping the retry. A later case can still kill the mutant, and the retry is what separates load from non-termination.
+- For the reviewer: neither the mutants nor the register changed, so the §9 sample applies, not its full-run exception. Merge solo (§7 exception (a)). `main` moved after the claim by plan commits only (T-P6-79, T-P6-57).
+- Seen, not touched: `.git/tsl-train` still names `wf122-train-2` with T-TRK-15 at c73e7eab1.
+- Open: none. / Next: T-TRK-10 once this merges.
