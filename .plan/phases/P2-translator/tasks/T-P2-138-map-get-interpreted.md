@@ -44,6 +44,7 @@ touches:
   - "packages/translate/test/cast-option-unwrap.test.ts"
   - "packages/translate/test/callee-option-unwrap.test.ts"
   - "packages/translate/test/collection-constructors.test.ts"
+  - ".reports/tsl/drt/divergences.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
