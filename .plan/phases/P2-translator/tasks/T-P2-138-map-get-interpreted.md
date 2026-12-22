@@ -37,6 +37,13 @@ touches:
   - "packages/front/src/ownership/local.ts"
   - "packages/front/test/map-get-ownership.test.ts"
   - "packages/front/test/fixtures/map-get-ownership/**"
+  - "packages/translate/test/nested-option.test.ts"
+  - "packages/translate/test/fixtures/nested-option/externals/input.ts"
+  - "packages/translate/test/optional-chain-calls.test.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "packages/translate/test/cast-option-unwrap.test.ts"
+  - "packages/translate/test/callee-option-unwrap.test.ts"
+  - "packages/translate/test/collection-constructors.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-012]
 evidence: []
