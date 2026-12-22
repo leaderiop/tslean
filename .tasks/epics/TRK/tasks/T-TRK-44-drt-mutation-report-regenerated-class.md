@@ -3,7 +3,7 @@ id: T-TRK-44
 title: "Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf124-impl-T-TRK-44
 claimed_at: 2026-12-22T03:10Z
 size: S
@@ -67,7 +67,7 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 - [x] `.tasks/decisions/D-22-drt-mutation-report-class.md` exists, is Decided, and names the report, its generator and check-step 86
 - [x] `node scripts/check-plan.mjs` exits 0; `npx vitest run tests/check-plan.test.ts` exits 0
 - [x] PROTOCOL §8 and `.tasks/README.md` agree with D-22 (`rg -n 'drt/mutation.json' .plan/PROTOCOL.md .tasks/README.md`)
-- [ ] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
+- [x] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
 
 ## Pitfalls
 - Do not change `scripts/drt-mutation.mjs`, the report or check-step 86 here.
@@ -138,3 +138,19 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 - Regenerated artifacts: unchanged; the report, its generator and check-step 86 are untouched. Hubs: none held. Flakes: none.
 - Deviations: none open; the first entry's deviation 1 (no panel) is resolved. The demand figure in D-22 (37 commits) is this agent's own `git log` count over slightly different paths than the judge's "about 30"; both are given.
 - Next: reviewer, short re-review of the new diff, then solo (§7 exception (a), §9 step 5).
+
+### 2026-12-22T09:19Z · wf124-rev-T-TRK-44 · review → done
+- Verdict: **approved**, solo (§7 exception (a)). Reviewed head bc226d098 (tree 7779c025ae98e4a375036c707208593e89c95a99), base 659921aea.
+- The blocker is resolved. Checked against the panel's own result file, not the handoff: run wf_5aace77a-2e9 holds three votes (soundness, throughput, consistency), all for Option B. D-22's vote table, the "Where the judges differ" notes, the M4 dissent with its path list and cost, and the recorded risks match it. The amended M1 to M5 agree in D-22, PROTOCOL §8 and the `.tasks/README.md` row.
+- Facts re-measured: the report has 600 mutants, `--list` enumerates 600; `selection` `[]`, `profile` `pr`, 200 cases, `errors` 0, `survived` 0; five mutants carry `div?` (4 iterative-role-names, 1 volume-quote); 86 commits since 2026-12-10 on the harness and model paths; T-P2-138 is the only other active task that lists the report. My `git log` count of corpus commits is 36 where D-22 says 37 (date bounds); not material.
+- T-TRK-45 on `main` (659921aea): finding row, epic README, T-TRK-10 and T-TRK-EXIT edges present; it covers the M5 gap.
+- Acceptance: `node scripts/check-plan.mjs` → 0; `npx vitest run tests/check-plan.test.ts` → 0, 222 passed; the `rg` line → PROTOCOL 219, README 103; D-22 exists, decided, names the report, its generator and check-step 86; `pnpm check` → **exit 0**, "all steps passed", vitest 17657 passed, 3 failed (the known `evaluate-decision.differential` tests). Load 21.8 at start, up to 38 during the run.
+- Baseline-only: yes.
+- Cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `--touches-diff T-TRK-44` → 0 (6 paths); tracker diff empty; check-steps 10 and 86 → ok; `vitest-projects`, `drt-mutation-fresh`, `drt-mutation-survivors` → 37 passed.
+- Probes (`tests/check-plan.test.ts`, each restored): 10 run, 6 killed, 4 survived.
+  - Killed: M1 line deleted; the note names step 88; the README clause removed; the README says "commits no" run; the report in `APPEND_ONLY`; `.reports/tsl/drt/**` in `REGENERATED`.
+  - Survived, all clauses of PROTOCOL §8 prose: M2 "depends_on that task and block" dropped; M3 the repeat sentence dropped; M4 "a red step 86 stays on the train"; M5 "any agent writes the report". Accepted: D-22 records that the tests pin the main clauses, not every sentence, and the list behaviour is covered. T-TRK-45 edits this note and its test and can pin them then.
+- Deviations: accepted. No second implementer full run (this run covers it); T-TRK-45 cites D-11 and D-14 in front matter because D-22 was not on `main` at filing.
+- After the full run `main` moved by one plan commit (86205ad23: a new `.plan` task file and the tracker). Rebased without conflict; re-ran `check-plan`, `tests/check-plan.test.ts`, typecheck and `--touches-diff` → all 0.
+- Regenerated artifacts: none listed, none changed. Hubs: none held. Flakes: none.
+- Open: none beyond T-TRK-45.
