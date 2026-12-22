@@ -123,6 +123,7 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     expect(checkFresh(makeRoot(json(noCorpus))).code).toBe(2)
     expect(checkFresh(makeRoot(`${JSON.stringify({ corpus: "XYZ" })}\n`)).code).toBe(2)
     expect(checkFresh(makeRoot("[]\n")).code).toBe(2)
+    expect(checkFresh(makeRoot("null\n")).code).toBe(2)
   })
 
   it("a hex corpus of the wrong length (15, 17 or 6 digits) is malformed, exit 2, not stale (review F2)", () => {
@@ -143,6 +144,10 @@ describe("drt-mutation --check-fresh (T-RUN-07)", () => {
     const r = checkFresh(root, DEFAULT_OUT, custom)
     expect(r.code).toBe(1)
     expect(r.message).toContain(customDigest)
+    // The mutant ids are the passed program's too: `custom` has no backward function, the default program has some.
+    const postIds = (r: Report): string[] => r.mutants.map((m) => m.id).filter((id) => id.startsWith("post-"))
+    expect(postIds(completeReport(root)).length).toBeGreaterThan(0)
+    expect(postIds(completeReport(root, custom))).toEqual([])
     writeFileSync(join(root, DEFAULT_OUT), json(completeReport(root, custom)))
     expect(checkFresh(root, DEFAULT_OUT, custom).code).toBe(0)
     expect(checkFresh(root).code).toBe(1)
