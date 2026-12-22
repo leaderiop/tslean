@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "@ts-lean/front"
 import type { ModuleSourceMap } from "@ts-lean/translate"
@@ -12,9 +13,13 @@ import type { ReportStep } from "../src/commands/verify.ts"
 /* T-P6-78: a TSIR assumption id names its declaration without the module, so two modules that declare the same name
  * locate the same id. Each declaration row, each theorem and the register of the report must carry the reliance of
  * the module's own declaration (EL-COMP-013 §4). The project is really extracted and translated; only the Lean
- * introspection is a stand-in, so no Lean process runs. */
+ * introspection is a stand-in, so no Lean process runs. T-P6-79: the same holds of the ids the lowering counts per
+ * module (`a:cast.1`), and only a module-wide entry (`a:realm.<n>`) has no source. */
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..")
 
 const A = [
+  'import { Effect } from "effect"',
   "export interface Rec { readonly x: number; readonly y: number }",
   "export function at(d: Date): number {",
   "  return d.getTime()",
@@ -34,6 +39,14 @@ const A = [
   "}",
   "export function cast(xs: number[], i: number): number {",
   "  return xs[i] as number",
+  "}",
+  "export function first(xs: readonly number[]): number {",
+  "  return xs[0]!",
+  "}",
+  "export const eff = (n: number): Effect.Effect<number> => Effect.succeed(n)",
+  "//@ requires xs[0]! > 0",
+  "export function sp(xs: readonly number[]): number {",
+  "  return xs.length",
   "}",
   "export function onlyA(d: Date): number {",
   "  return d.getTime()",
@@ -66,6 +79,8 @@ beforeAll(async () => {
     compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [], allowImportingTsExtensions: true },
     include: ["src/**/*.ts"],
   }))
+  mkdirSync(join(dir, "node_modules"))
+  symlinkSync(join(ROOT, "node_modules/effect"), join(dir, "node_modules/effect"))
   writeFileSync(join(dir, "src/a.ts"), A)
   writeFileSync(join(dir, "src/b.ts"), B)
   const { program, realmReliances } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -94,25 +109,29 @@ afterAll(() => {
   if (dir !== "") rmSync(dir, { recursive: true, force: true })
 })
 
-describe("located reliances of same-named declarations of two modules (T-P6-78)", () => {
+describe("located reliances of same-named declarations of two modules (T-P6-78, T-P6-79)", () => {
   it("the front end locates the same id in both modules: the premise", () => {
     expect(ctx.manifest.realmReliances.filter((r) => r.id === "a:realm.7.at.1").map((r) => r.decl)).toEqual(["v:src/a.ts#at", "v:src/b.ts#at"])
     expect(validateReport(report)).toEqual([])
   })
 
-  // A located realm.4 entry has no source (`assembleReport` clears it for every `realm` kind): its line is not checked.
+  // The line in `a.ts`; `b.ts` is `a.ts` two lines down.
   it.each([
-    ["at", "a:realm.7.at.1", "realm-reliance", 3],
-    ["copy", "a:realm.6.copy.1", "realm-reliance", 6],
-    ["hour", "a:realm.8.hour.1", "realm-reliance", 16],
-    ["keys", "a:exact.keys.r", "exact-boundary", 8],
-    ["quote", "a:realm.4.quote", "realm", null],
+    ["at", "a:realm.7.at.1", "realm-reliance", 4],
+    ["copy", "a:realm.6.copy.1", "realm-reliance", 7],
+    ["hour", "a:realm.8.hour.1", "realm-reliance", 17],
+    ["keys", "a:exact.keys.r", "exact-boundary", 9],
+    ["quote", "a:realm.4.quote", "realm", 13],
+    ["cast", "a:cast.1", "cast", 20],
+    ["first", "a:nonNull.2", "nonNull", 23],
+    ["eff", "a:effect.sequential.eff", "realm", 25],
+    ["sp", "a:spec.sp.requires0.nonNull.1", "nonNull", 26],
   ])("`%s`: each module's row and register entry carry its own %s", (name, id, kind, line) => {
     for (const [module, offset] of [["src/a.ts", 0], ["src/b.ts", 2]] as const) {
       const decl = `v:${module}#${name}`
       const own = `${id}@${module}`
       expect(located(report, decl)).toEqual([own])
-      expect(entry(report, own)).toMatchObject({ kind, level: "ASSUMED", scope: "declaration", modules: [module], decls: [decl], ...(line === null ? {} : { source: { file: `fixtures/${module}`, line: line + offset } }) })
+      expect(entry(report, own)).toMatchObject({ kind, level: "ASSUMED", scope: "declaration", modules: [module], decls: [decl], source: { file: `fixtures/${module}`, line: line + offset } })
     }
     expect(entry(report, id)).toBeUndefined()
   })
@@ -138,14 +157,10 @@ describe("located reliances of same-named declarations of two modules (T-P6-78)"
     expect(entry(report, "a:realm.7")).toMatchObject({ kind: "realm", scope: "module", modules: ["src/a.ts", "src/b.ts"], decls: [], source: null })
   })
 
-  it("a counted id (`a:cast.1`) carries no name: each row keeps it, and the entry lists both declarations", () => {
-    for (const module of ["src/a.ts", "src/b.ts"]) expect(located(report, `v:${module}#cast`)).toEqual(["a:cast.1"])
-    expect(entry(report, "a:cast.1")).toMatchObject({ kind: "cast", decls: ["v:src/a.ts#cast", "v:src/b.ts#cast"] })
-  })
-
   it("the report does not depend on the module order", () => {
     const reversed = assembleReport({ ...ctx, modules: [...ctx.modules].reverse(), manifest: { ...ctx.manifest, realmReliances: [...ctx.manifest.realmReliances].reverse() } }, steps) as Report
-    const named = (r: Report): unknown => ({ assumptions: r.assumptions.filter((a) => a.id !== "a:cast.1"), declarations: r.declarations, theorems: r.theorems })
-    expect(named(reversed)).toEqual(named(report))
+    expect(reversed.assumptions).toEqual(report.assumptions)
+    expect(reversed.declarations).toEqual(report.declarations)
+    expect(reversed.theorems).toEqual(report.theorems)
   })
 })

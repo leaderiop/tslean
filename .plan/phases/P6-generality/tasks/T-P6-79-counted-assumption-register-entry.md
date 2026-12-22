@@ -3,7 +3,7 @@ id: T-P6-79
 title: "The register entry of a counted assumption id (`a:cast.1`) states only the first module's trust point, and a located realm.4 or Effect entry has no source"
 phase: P6
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf128-impl-T-P6-79
 claimed_at: 2026-12-22T16:51Z
 size: S
@@ -26,7 +26,7 @@ ccr: CCR-EL-359
 
 # T-P6-79 — Counted assumption ids and the source of located realm entries in the register
 
-> **Status:** `todo` · **Size:** S · **Lane:** evidence · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** evidence · **Priority:** normal
 > **Depends on:** [T-P6-78](T-P6-78-located-reliance-id-collision.md) (the register id rule this extends)
 > **Filed by:** wf122-impl-T-P6-78 (found while checking the other per-declaration ids, 2026-12-22).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)

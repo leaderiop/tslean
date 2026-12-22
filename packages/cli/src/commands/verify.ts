@@ -311,20 +311,21 @@ export function fixtureDeviations(root: string, file: string): { module: string;
   return out
 }
 
-/** An assumption id that carries a number and no name: `a:realm.7` (module-wide), `a:cast.1`. */
-const COUNTED_ID = /^a:[A-Za-z]+\.\d+$/
+/** A module-wide realm assumption, `a:realm.<n>`: every module carries it, and it is located nowhere. Every other
+ * assumption is one trust point of one module, `a:realm.4.<name>` included. */
+const MODULE_WIDE_ID = /^a:realm\.\d+$/
 
-/** The register id of a module's TSIR assumption (EL-COMP-013 §4, T-P6-78). An id that names a declaration
- * (`a:realm.7.<name>.<n>`, `a:exact.<fn>.<param>`, …) does not name its module: when several modules carry the same
- * one, each gets an entry of its own, `<id>@<module>`, so no entry states another declaration's trust point. Every
- * other id is the TSIR's. */
+/** The register id of a module's TSIR assumption (EL-COMP-013 §4, T-P6-78, T-P6-79). An id that names a declaration
+ * (`a:realm.7.<name>.<n>`, `a:exact.<fn>.<param>`, …) or counts within its module (`a:cast.<n>`) does not name the
+ * module: when several modules carry the same one, each gets an entry of its own, `<id>@<module>`, so no entry states
+ * another module's trust point. A module-wide id is one entry of every module. */
 function registerIds(modules: readonly TsirModule[]): (module: string, id: string) => string {
   const carriers = new Map<string, Set<string>>()
   for (const mod of modules) for (const a of mod.assumptions) {
     const paths = carriers.get(a.id) ?? new Set<string>()
     carriers.set(a.id, paths.add(mod.path))
   }
-  return (module, id) => (!COUNTED_ID.test(id) && carriers.get(id)!.size > 1 ? `${id}@${module}` : id)
+  return (module, id) => (!MODULE_WIDE_ID.test(id) && carriers.get(id)!.size > 1 ? `${id}@${module}` : id)
 }
 
 export interface BuildContext {
@@ -421,21 +422,17 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     const owners = [...mod.functions, ...mod.constants].map((f) => ({ id: f.id as string, span: f.span, text: JSON.stringify(f) }))
     for (const a of mod.assumptions) {
       const reliance = ctx.manifest.realmReliances.find((r) => r.id === a.id && moduleOf(r.decl) === mod.path)
+      const moduleWide = MODULE_WIDE_ID.test(a.id)
       let decl: string | null = reliance?.decl ?? null
       const exact = /^a:exact\.([^.]+)\./.exec(a.id)
       if (decl === null && exact !== null) decl = `v:${mod.path}#${exact[1]}`
-      if (decl === null && !/^a:realm\.\d+$/.test(a.id)) {
+      if (decl === null && !moduleWide) {
         const inside = owners.filter((o) => spanContains(o.span, a.span)).sort((x, y) => (x.span.end - x.span.start) - (y.span.end - y.span.start))[0]
         const naming = owners.find((o) => o.text.includes(JSON.stringify(a.id)))
         decl = inside?.id ?? naming?.id ?? null
       }
-      const kind = /^a:realm\.\d+$/.test(a.id) ? "realm" : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
-      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.note, scope: decl === null ? "module" : "declaration", source: a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decl)
-      if (kind === "realm") {
-        // Module-wide: a single register row lists the modules; the per-module
-        // source location of the first one is kept (every module carries it).
-        register.get(id)!.source = null
-      }
+      const kind = moduleWide ? "realm" : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
+      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.note, scope: decl === null ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decl)
       for (const row of rows) {
         if (row.module !== mod.path) continue
         if (decl === null ? true : row.id === decl) row.assumptions.push(id)

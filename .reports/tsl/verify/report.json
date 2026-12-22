@@ -2,16 +2,13 @@
   "assumptions": [
     {
       "decls": [
-        "v:apps/json-parse.ts#settingsRetries",
-        "v:apps/workflow-effect-rows.ts#lookup"
+        "v:apps/json-parse.ts#settingsRetries"
       ],
-      "id": "a:cast.1",
+      "id": "a:cast.1@apps/json-parse.ts",
       "kind": "cast",
       "level": "ASSUMED",
       "modules": [
-        "apps/json-parse.ts",
-        "apps/matcher-union.ts",
-        "apps/workflow-effect-rows.ts"
+        "apps/json-parse.ts"
       ],
       "scope": "declaration",
       "source": {
@@ -22,16 +19,48 @@
       "statement": "`as` cast recorded for TSL-S4"
     },
     {
-      "decls": [
-        "v:apps/json-parse.ts#settingsLabel",
-        "v:apps/workflow-effect-rows.ts#failRow"
-      ],
-      "id": "a:cast.2",
+      "decls": [],
+      "id": "a:cast.1@apps/matcher-union.ts",
       "kind": "cast",
       "level": "ASSUMED",
       "modules": [
-        "apps/json-parse.ts",
+        "apps/matcher-union.ts"
+      ],
+      "scope": "module",
+      "source": {
+        "column": 33,
+        "file": "fixtures/apps/matcher-union.ts",
+        "line": 153
+      },
+      "statement": "`as` cast recorded for TSL-S4"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#lookup"
+      ],
+      "id": "a:cast.1@apps/workflow-effect-rows.ts",
+      "kind": "cast",
+      "level": "ASSUMED",
+      "modules": [
         "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 29
+      },
+      "statement": "`as` cast recorded for TSL-S4"
+    },
+    {
+      "decls": [
+        "v:apps/json-parse.ts#settingsLabel"
+      ],
+      "id": "a:cast.2@apps/json-parse.ts",
+      "kind": "cast",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-parse.ts"
       ],
       "scope": "declaration",
       "source": {
@@ -43,21 +72,55 @@
     },
     {
       "decls": [
-        "v:apps/json-parse.ts#tagCount",
-        "v:apps/workflow-effect-rows.ts#genRow"
+        "v:apps/workflow-effect-rows.ts#failRow"
       ],
-      "id": "a:cast.3",
+      "id": "a:cast.2@apps/workflow-effect-rows.ts",
       "kind": "cast",
       "level": "ASSUMED",
       "modules": [
-        "apps/json-parse.ts",
         "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 89,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 36
+      },
+      "statement": "`as` cast recorded for TSL-S4"
+    },
+    {
+      "decls": [
+        "v:apps/json-parse.ts#tagCount"
+      ],
+      "id": "a:cast.3@apps/json-parse.ts",
+      "kind": "cast",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-parse.ts"
       ],
       "scope": "declaration",
       "source": {
         "column": 13,
         "file": "fixtures/apps/json-parse.ts",
         "line": 97
+      },
+      "statement": "`as` cast recorded for TSL-S4"
+    },
+    {
+      "decls": [
+        "v:apps/workflow-effect-rows.ts#genRow"
+      ],
+      "id": "a:cast.3@apps/workflow-effect-rows.ts",
+      "kind": "cast",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/workflow-effect-rows.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 33,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 61
       },
       "statement": "`as` cast recorded for TSL-S4"
     },
@@ -90,7 +153,11 @@
         "apps/class-service-port.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 30,
+        "file": "fixtures/apps/class-service-port.ts",
+        "line": 26
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -104,7 +171,11 @@
         "apps/signature-history.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 35,
+        "file": "fixtures/apps/signature-history.ts",
+        "line": 40
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -118,7 +189,11 @@
         "apps/service-port.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/service-port.ts",
+        "line": 44
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -132,7 +207,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 54
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -146,7 +225,11 @@
         "apps/authorization-service.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/authorization-service.ts",
+        "line": 31
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -160,7 +243,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 48
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -174,7 +261,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 45
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -188,7 +279,11 @@
         "apps/payment-port.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/payment-port.ts",
+        "line": 63
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -202,7 +297,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 36
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -216,7 +315,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 42
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -230,7 +333,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 57
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -244,7 +351,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 27
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -258,7 +369,11 @@
         "apps/class-service-port.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/class-service-port.ts",
+        "line": 29
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -272,7 +387,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 23,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 40
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -286,7 +405,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 52
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -300,7 +423,11 @@
         "apps/payment-service.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 31,
+        "file": "fixtures/apps/payment-service.ts",
+        "line": 61
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -314,7 +441,11 @@
         "apps/decisions-fail-closed.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 33,
+        "file": "fixtures/apps/decisions-fail-closed.ts",
+        "line": 47
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -328,7 +459,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 50
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -342,7 +477,11 @@
         "apps/signature-history.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 31,
+        "file": "fixtures/apps/signature-history.ts",
+        "line": 82
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -356,7 +495,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 34
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -370,7 +513,11 @@
         "apps/workflow-effect-rows.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/workflow-effect-rows.ts",
+        "line": 38
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -384,7 +531,11 @@
         "apps/ledger-service.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/ledger-service.ts",
+        "line": 48
+      },
       "statement": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread."
     },
     {
@@ -407,21 +558,37 @@
     },
     {
       "decls": [
-        "v:apps/json-get-by-path.ts#getByPathAt",
-        "v:apps/simplify-policy.ts#simplify"
+        "v:apps/json-get-by-path.ts#getByPathAt"
       ],
-      "id": "a:nonNull.1",
+      "id": "a:nonNull.1@apps/json-get-by-path.ts",
       "kind": "nonNull",
       "level": "ASSUMED",
       "modules": [
-        "apps/json-get-by-path.ts",
-        "apps/simplify-policy.ts"
+        "apps/json-get-by-path.ts"
       ],
       "scope": "declaration",
       "source": {
         "column": 20,
         "file": "fixtures/apps/json-get-by-path.ts",
         "line": 43
+      },
+      "statement": "`!` non-null assertion recorded for TSL-S4"
+    },
+    {
+      "decls": [
+        "v:apps/simplify-policy.ts#simplify"
+      ],
+      "id": "a:nonNull.1@apps/simplify-policy.ts",
+      "kind": "nonNull",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 11,
+        "file": "fixtures/apps/simplify-policy.ts",
+        "line": 118
       },
       "statement": "`!` non-null assertion recorded for TSL-S4"
     },
@@ -706,7 +873,11 @@
         "apps/volume-quote.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 10
+      },
       "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
     },
     {
@@ -720,7 +891,11 @@
         "apps/volume-quote.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 36
+      },
       "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
     },
     {
@@ -734,7 +909,11 @@
         "apps/volume-quote.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 15
+      },
       "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
     },
     {
@@ -748,7 +927,11 @@
         "apps/volume-quote.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 22,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 17
+      },
       "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
     },
     {
@@ -762,7 +945,11 @@
         "apps/volume-quote.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 22,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 22
+      },
       "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
     },
     {
@@ -776,7 +963,11 @@
         "apps/volume-quote.ts"
       ],
       "scope": "declaration",
-      "source": null,
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 27
+      },
       "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
     },
     {
@@ -5273,7 +5464,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5304,7 +5495,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5335,7 +5526,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5366,7 +5557,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5397,7 +5588,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5574,7 +5765,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5617,7 +5808,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5672,7 +5863,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5703,7 +5894,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5766,7 +5957,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5797,7 +5988,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5828,7 +6019,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5866,7 +6057,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5921,7 +6112,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5952,7 +6143,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -5983,7 +6174,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -6014,7 +6205,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -6045,7 +6236,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -6076,7 +6267,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -6142,7 +6333,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -15743,7 +15934,7 @@
     },
     {
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -16546,7 +16737,7 @@
     },
     {
       "assumptions": [
-        "a:cast.2",
+        "a:cast.2@apps/json-parse.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -16584,7 +16775,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/json-parse.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -16622,7 +16813,7 @@
     },
     {
       "assumptions": [
-        "a:cast.3",
+        "a:cast.3@apps/json-parse.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -17742,7 +17933,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -17825,7 +18016,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -17899,7 +18090,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -17952,7 +18143,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18034,7 +18225,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18104,7 +18295,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18167,7 +18358,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18249,7 +18440,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18303,7 +18494,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18393,7 +18584,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18467,7 +18658,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18521,7 +18712,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -18591,7 +18782,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23388,7 +23579,7 @@
     },
     {
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -24452,7 +24643,7 @@
     },
     {
       "assumptions": [
-        "a:cast.2",
+        "a:cast.2@apps/workflow-effect-rows.ts",
         "a:effect.sequential.failRow",
         "a:realm.1",
         "a:realm.2",
@@ -24538,7 +24729,7 @@
     },
     {
       "assumptions": [
-        "a:cast.3",
+        "a:cast.3@apps/workflow-effect-rows.ts",
         "a:effect.sequential.genRow",
         "a:realm.1",
         "a:realm.2",
@@ -24582,7 +24773,7 @@
     },
     {
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/workflow-effect-rows.ts",
         "a:effect.sequential.lookup",
         "a:realm.1",
         "a:realm.2",
@@ -36020,7 +36211,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36062,7 +36253,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36104,7 +36295,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36146,7 +36337,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36179,7 +36370,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36213,7 +36404,7 @@
         "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36263,7 +36454,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36305,7 +36496,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36355,7 +36546,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36429,7 +36620,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36487,7 +36678,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36537,7 +36728,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36579,7 +36770,7 @@
         "v:apps/json-get-by-path.ts#getByPath"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36612,7 +36803,7 @@
         "v:apps/json-get-by-path.ts#getByPath"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36645,7 +36836,7 @@
         "v:apps/json-get-by-path.ts#getByPath"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36679,7 +36870,7 @@
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36721,7 +36912,7 @@
         "v:apps/json-get-by-path.ts#getByPath"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36754,7 +36945,7 @@
         "v:apps/json-get-by-path.ts#getByPath"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/json-get-by-path.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42489,7 +42680,7 @@
         "v:apps/matcher-union.ts#eq"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42520,7 +42711,7 @@
         "v:apps/matcher-union.ts#everyMatch"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42548,7 +42739,7 @@
         "t:apps/matcher-union.ts#Matcher"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42577,7 +42768,7 @@
         "v:apps/matcher-union.ts#fieldMatchField"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42614,7 +42805,7 @@
         "v:apps/matcher-union.ts#fieldMatchField"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42649,7 +42840,7 @@
         "v:apps/matcher-union.ts#fieldMatchField"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42683,7 +42874,7 @@
         "v:apps/matcher-union.ts#fieldMatchField"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42717,7 +42908,7 @@
         "v:apps/matcher-union.ts#fieldMatch"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42746,7 +42937,7 @@
         "v:apps/matcher-union.ts#gte"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42778,7 +42969,7 @@
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42813,7 +43004,7 @@
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42846,7 +43037,7 @@
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42880,7 +43071,7 @@
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42914,7 +43105,7 @@
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42948,7 +43139,7 @@
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -42983,7 +43174,7 @@
         "v:apps/matcher-union.ts#someMatch"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43018,7 +43209,7 @@
         "v:apps/matcher-union.ts#matcherDepth"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43053,7 +43244,7 @@
         "v:apps/matcher-union.ts#matcherDepth"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43087,7 +43278,7 @@
         "v:apps/matcher-union.ts#matcherDepth"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43121,7 +43312,7 @@
         "v:apps/matcher-union.ts#matcherDepth"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43155,7 +43346,7 @@
         "v:apps/matcher-union.ts#matcherDepth"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43188,7 +43379,7 @@
         "v:apps/matcher-union.ts#matcherDepth"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43247,7 +43438,7 @@
         "v:apps/matcher-union.ts#someMatch"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43281,7 +43472,7 @@
         "v:apps/matcher-union.ts#matcherDepth"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43352,7 +43543,7 @@
         "v:apps/matcher-union.ts#someMatch"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43388,7 +43579,7 @@
         "v:apps/matcher-union.ts#matcherKind"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43423,7 +43614,7 @@
         "v:apps/matcher-union.ts#matcherKind"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43456,7 +43647,7 @@
         "v:apps/matcher-union.ts#matcherKind"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43490,7 +43681,7 @@
         "v:apps/matcher-union.ts#matcherKind"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43523,7 +43714,7 @@
         "v:apps/matcher-union.ts#matcherKind"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -43557,7 +43748,7 @@
         "v:apps/matcher-union.ts#someMatch"
       ],
       "assumptions": [
-        "a:cast.1",
+        "a:cast.1@apps/matcher-union.ts",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55605,7 +55796,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55651,7 +55842,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55698,7 +55889,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55743,7 +55934,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55779,7 +55970,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55815,7 +56006,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55852,7 +56043,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55888,7 +56079,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55925,7 +56116,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -55972,7 +56163,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56017,7 +56208,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56053,7 +56244,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56089,7 +56280,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56125,7 +56316,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56161,7 +56352,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56197,7 +56388,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56241,7 +56432,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56277,7 +56468,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56313,7 +56504,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56358,7 +56549,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56394,7 +56585,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56438,7 +56629,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56475,7 +56666,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56513,7 +56704,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
@@ -56557,7 +56748,7 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
-        "a:nonNull.1",
+        "a:nonNull.1@apps/simplify-policy.ts",
         "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
