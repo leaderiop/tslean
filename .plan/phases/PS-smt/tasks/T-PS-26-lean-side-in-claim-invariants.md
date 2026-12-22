@@ -3,9 +3,9 @@ id: T-PS-26
 title: "claimInvariants refuses an smt-analyze/4 REFUTED or unconfirmed row whose Lean side (`lean`) is missing or malformed, so the ADR-EL-015 audit is enforced and not only measured"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf122-impl-T-PS-26
+claimed_at: 2026-12-22T03:09Z
 size: S
 priority: normal
 depends_on: [T-PS-25]

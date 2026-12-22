@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 27 |
-| `claimed` | 5 |
+| `todo` | 26 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
@@ -432,7 +432,7 @@ Sizes: S = 183, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-PS-23](phases/PS-smt/tasks/T-PS-23-specs-sigkill-test-race.md) | specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory | smt | S |  | — |  | `done` | wf9-impl-T-PS-23 |
 | [T-PS-24](phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md) | Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010) | smt | M |  | T-PS-09 |  | `done` | wf17-impl-T-PS-24 |
 | [T-PS-25](phases/PS-smt/tasks/T-PS-25-smt-row-confirmation-from-verdict.md) | smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label) | smt | M |  | T-PS-24 |  | `done` | wf43-impl-T-PS-25 |
-| [T-PS-26](phases/PS-smt/tasks/T-PS-26-lean-side-in-claim-invariants.md) | claimInvariants refuses an smt-analyze/4 REFUTED or unconfirmed row whose Lean side (`lean`) is missing or malformed, so the ADR-EL-015 audit is enforced and not only measured | smt | S |  | T-PS-25 |  | `todo` | — |
+| [T-PS-26](phases/PS-smt/tasks/T-PS-26-lean-side-in-claim-invariants.md) | claimInvariants refuses an smt-analyze/4 REFUTED or unconfirmed row whose Lean side (`lean`) is missing or malformed, so the ADR-EL-015 audit is enforced and not only measured | smt | S |  | T-PS-25 |  | `claimed` | wf122-impl-T-PS-26 |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-PS-24, T-PS-25, T-PS-26, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02 |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
