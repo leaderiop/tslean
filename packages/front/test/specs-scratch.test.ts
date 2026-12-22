@@ -5,25 +5,23 @@
 import * as fs from "node:fs"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import * as crypto from "node:crypto"
+import * as nodeModule from "node:module"
 import * as os from "node:os"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { sweepStaleSpecDirs } from "../src/specs.ts"
 
-/** Called with the path of every file the code under test has just written. */
-const observer = vi.hoisted(() => ({ written: (_path: string): void => {} }))
-vi.mock("node:fs", async (original) => {
-  const real = await original<typeof import("node:fs")>()
-  const writeFileSync = (path: string, data: string, encoding?: "utf8"): void => {
-    real.writeFileSync(path, data, encoding)
-    observer.written(path)
-  }
-  return { ...real, writeFileSync }
-})
+/** Called with the path of every file the code under test has just written. The builtin itself is wrapped (its ESM
+ * exports are live bindings), not mocked with `vi.mock`: test files share a worker's module cache, so a mock would
+ * miss a `specs.ts` that an earlier file has loaded. */
+let written = (_path: string): void => {}
+const builtinFs = (fs as unknown as { readonly default: { writeFileSync: (path: string, ...rest: readonly unknown[]) => void } }).default
+const realWriteFileSync = builtinFs.writeFileSync
+const { syncBuiltinESMExports } = nodeModule as unknown as { syncBuiltinESMExports(): void }
 
 const nodeFs = fs as unknown as { symlinkSync(target: string, path: string): void; readlinkSync(path: string): string }
 const env = (globalThis as unknown as { readonly process: { readonly env: Record<string, string | undefined> } }).process.env
@@ -38,9 +36,16 @@ beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), "tslean-specs-scratch-"))
   mkdirSync(join(work, "tmp"))
   env["TMPDIR"] = join(work, "tmp")
+  builtinFs.writeFileSync = (path, ...rest) => {
+    realWriteFileSync(path, ...rest)
+    written(path)
+  }
+  syncBuiltinESMExports()
 })
 afterEach(() => {
-  observer.written = () => {}
+  written = () => {}
+  builtinFs.writeFileSync = realWriteFileSync
+  syncBuiltinESMExports()
   if (outerTmpdir === undefined) delete env["TMPDIR"]
   else env["TMPDIR"] = outerTmpdir
   rmSync(work, { recursive: true, force: true })
@@ -74,7 +79,7 @@ describe("the spec pass writes under os.tmpdir(), never in the project root (T-T
     const root = tree({ "tsconfig.json": tsconfig(OPTIONS), "index.ts": SOURCE })
     const before = readdirSync(root)
     const seen: { readonly path: string; readonly root: readonly string[]; readonly tmp: readonly string[] }[] = []
-    observer.written = (path) => { seen.push({ path, root: readdirSync(root), tmp: readdirSync(tmpdir()) }) }
+    written = (path) => { seen.push({ path, root: readdirSync(root), tmp: readdirSync(tmpdir()) }) }
     expectAttached(await extract(root))
     expect(seen.map(({ path }) => path.split("/").pop())).toEqual(["specs.ts", "package.json", "tsconfig.json"])
     for (const { path, root: during, tmp } of seen) {
