@@ -92,3 +92,15 @@ Reproduced on `main` at 587e3202b's `verify.ts` with `a.ts` and `b.ts`, each `ex
 - Deviations: none.
 - Open: T-P6-79 (filed on main, in the depends_on of T-P6-EXIT).
 - Next: a consumer that looks a register id up by a TSIR id must use the row's `assumptions`, which are register ids.
+
+### 2026-12-22T03:44Z · wf122-rev-T-P6-78 · review → approved (train)
+- Did: reviewed the diff against the Instructions, Pitfalls and Out of scope; no deviation. Tracker diff empty; paths inside `touches` on `main` (`--touches-diff` exit 0). Rebased onto `main` 506196ac3, no conflict.
+- Acceptance: `npx vitest run packages/cli/test/reliance-id-collision.test.ts packages/cli/test/verify.test.ts` → exit 0, 54 passed; digest unchanged. `pnpm check` → the merge train (§9.1).
+- Pre-merge gate on the rebased tree, all exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`; `npx vitest run packages/cli` 943 of 943 (the implementer's `analyze.test.ts` timeout did not recur); `npx vitest run packages/tsir` 2109 of 2109; the eight train-bounce guard files 312 of 312. No check-step 71 to 76 input changes.
+- Baseline-only: no full check run (train).
+- Probes: 10 mutations of `verify.ts`, 10 killed, 0 survivors: rows get the raw id; carriers stop at the first module; reliance of another module; last matching reliance by id only; counted form admits `a:realm.4.<name>`; qualified by basename; counted form realm only; counted form cast only; entry module not recorded; exact owner lost.
+- Throwaway probe (not committed): two modules with a same-named Effect function and a same-named `//@ requires xs[0]! > 0` function. `a:effect.sequential.eff` and `a:spec.sp.requires0.nonNull.1` split into `@src/a.ts` and `@src/b.ts` with the right `decls`, every row and theorem id is in the register, `validateReport` is empty. This runs what the implementer had checked by reading only.
+- Regenerated artifacts (R4): none listed; the digest gate is green after the rebase.
+- Open: T-P6-79 (non-blocking): add a committed test for the two ids of the probe when it edits the same test file.
+
+train: ready
