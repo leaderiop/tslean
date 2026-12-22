@@ -55,7 +55,7 @@
  *   typeSymbol / aliasSymbol / stringLiteralText / literalTypeIds / intersectionParts   the type mapper (types.ts, T-CHK-03): a type's own and alias symbols,
  *                                 the lossy checker text of a string literal and the ids of its fresh/regular twins (exact string recovery)
  *   conditionalCheckType          the type mapper (types.ts, T-P6-15): the check type a TSL-E105 refusal names
- *   substitutionBase              the type mapper (types/map-type.ts) and mono.ts (T-P6-65): the type a substitution type stands for
+ *   substitutionBase              the type mapper (types/map-type.ts), mono.ts and types/substitution.ts (T-P6-65): the type a substitution type stands for
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
  *   unionParts / typeArguments / tupleElements / indexInfos / referenceName / literalValue / typeFacts / typeId
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)

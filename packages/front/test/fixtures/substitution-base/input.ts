@@ -73,3 +73,35 @@ export function withRest<T extends Foo>(first: T, other: NoInfer<T>): { readonly
 export function restOf(foo: { readonly a: number; readonly b: string }): string {
   return withRest(foo, foo).other.b
 }
+
+/** Refused: a literal at the parameter `NoInfer<T>` with `T` a record class, whose own `area` is an accessor of the class. */
+export class Rect {
+  readonly w: number
+  readonly h: number
+  constructor(w: number, h: number) {
+    this.w = w
+    this.h = h
+  }
+  get area(): number {
+    return this.w * this.h
+  }
+}
+export function take<T>(first: T, other: NoInfer<T>): T {
+  return other
+}
+export function takeLiteral(r: Rect, n: number): number {
+  return take(r, { w: n, h: 2, area: 7 }).w
+}
+export function takeFields(r: Rect): number {
+  return take(r, r).w
+}
+
+/** Refused TSL-E108: an optional field whose `NoInfer` type admits `undefined` or `null` (the absent key would be confused with it). */
+export type HeldUndef = { readonly k?: NoInfer<Foo | undefined> }
+export type HeldNull = { readonly k?: NoInfer<Foo | null> }
+export function mergeUndef(a: { readonly z: number }, b: HeldUndef): { readonly z: number; readonly k?: Foo | undefined } {
+  return { ...a, ...b }
+}
+export function isAbsent(b: HeldNull): boolean {
+  return b.k === undefined
+}

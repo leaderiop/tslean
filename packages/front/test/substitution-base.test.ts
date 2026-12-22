@@ -1,11 +1,14 @@
-import { readFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { planMonomorphization, type MonoPlan } from "../src/mono.ts"
 import { withProject, type LoadedProject } from "../src/project.ts"
-import { SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type TypeRef } from "../src/tsapi.ts"
+import { CheckerPanicError, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type TypeRef } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, mapType } from "../src/types.ts"
+import { throughSubstitution, unionMembers } from "../src/types/substitution.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -108,10 +111,54 @@ describe("a substitution type maps through its base (T-P6-65)", () => {
       return JSON.parse(text.replaceAll(rel, "FILE"))
     }
     expect(read(CONCRETE)).toEqual(read(ERASED))
-    for (const name of ["held", "area", "maybe", "field", "total", "tag", "bump"]) expect(outcome(CONCRETE, name), name).toMatchObject({ status: "extracted", codes: [] })
+    for (const name of ["held", "area", "maybe", "field", "total", "tag", "bump", "absent", "defaulted", "texts", "wideMake"]) expect(outcome(CONCRETE, name), name).toMatchObject({ status: "extracted", codes: [] })
     expect(outcome(CONCRETE, "alias")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
     expect(outcome(CONCRETE, "narrow")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
     expect(outcome(CONCRETE, "same")).toMatchObject({ status: "refused", codes: ["TSL-E303"] })
+    expect(moduleOf(CONCRETE)?.functions.find((f) => f.name === "absent")?.params[0]?.type).toMatchObject({ k: "option", some: { k: "ref" }, none: "undef" })
+  })
+
+  it.each(["litResult", "litConst", "litInner", "litOuter", "litAsync", "litMethod"])("a literal at a substitution over a record class that gives a member the record drops is refused TSL-E214: %s", (name) => {
+    expect(outcome(CONCRETE, name)).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+  })
+
+  it.each(["wideTarget", "wideValue"])("a value with a key beyond the record class, its type or the position's a substitution over a union, is refused TSL-E214: %s", (name) => {
+    expect(outcome(CONCRETE, name)).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+  })
+
+  it("the argument at `NoInfer<T>` of a generic call is judged at the record class `T` stands for", () => {
+    expect(outcome(INPUT, "takeLiteral")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    expect(outcome(INPUT, "takeFields")).toMatchObject({ status: "extracted", codes: [] })
+    expect(messages(INPUT, "TSL-E214").map((d) => d.message)).toEqual([expect.stringContaining("object literal of class type Rect with its own property `area`, a get accessor of the class")])
+  })
+
+  it("an optional field whose `NoInfer` type admits `undefined` or `null` is refused with its record", () => {
+    expect(outcome(INPUT, "mergeUndef")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+    expect(outcome(INPUT, "isAbsent")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+  })
+})
+
+describe("the readers of a checker type outside the mapper see through a substitution (T-P6-65)", () => {
+  it("key presence of a value typed `NoInfer` of a union with an optional property is refused TSL-E246 (exactOptionalPropertyTypes off)", async () => {
+    const { outcomes } = await extractProgram(`${DIR}/loose/tsconfig.json`, { repoRoot: root })
+    const found = Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
+    expect(found).toMatchObject({ make: "extracted:", keysOf: "refused:TSL-E246" })
+  })
+
+  it("a package callee's `NoInfer` parameter is related through the constraint of its type parameter", async () => {
+    const source = `${root}/${DIR}/package`
+    const dir = mkdtempSync(join(tmpdir(), "tsl-substitution-"))
+    try {
+      mkdirSync(join(dir, "node_modules/tsl-shapes"), { recursive: true })
+      writeFileSync(join(dir, "node_modules/tsl-shapes/package.json"), JSON.stringify({ name: "tsl-shapes", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+      writeFileSync(join(dir, "node_modules/tsl-shapes/index.d.ts"), readFileSync(`${source}/index.d.ts`, "utf8"))
+      for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(`${source}/${file}`, "utf8"))
+      const { outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const found = Object.fromEntries(outcomes.filter((o) => o.decl.startsWith("v:")).map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
+      expect(found).toEqual({ direct: "refused:TSL-E305", orNone: "refused:TSL-E305", lazy: "refused:TSL-E305", lazySymbol: "refused:TSL-E305", either: "extracted:" })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -182,6 +229,20 @@ describe("the checker adapter's read, and an unread base (T-P6-65)", () => {
     })
   })
 
+  it("a reader outside the mapper sees the base and the members of both sides, and throws on an unread base", () => {
+    inProject((project, _file, typeOf) => {
+      const { adapter } = project
+      const texts = (declaration: string) => unionMembers(adapter, typeOf(declaration).type).map((type) => adapter.typeText(type)).sort()
+      expect(adapter.typeText(throughSubstitution(adapter, typeOf("kept: NoInfer<T>").type))).toBe("T")
+      expect(texts("other: NoInfer<T> | undefined")).toEqual(["T", "undefined"])
+      expect(texts("n: number")).toEqual(["number"])
+      const unread: CheckerAdapter = { ...adapter, substitutionBase: () => undefined }
+      expect(() => throughSubstitution(unread, typeOf("kept: NoInfer<T>").type)).toThrow(CheckerPanicError)
+      expect(() => unionMembers(unread, typeOf("other: NoInfer<T> | undefined").type)).toThrow(CheckerPanicError)
+      expect(throughSubstitution(unread, typeOf("n: number").type)).toBe(typeOf("n: number").type)
+    })
+  })
+
   it("a type parameter the checker gives no symbol is refused TSL-E111", () => {
     inProject((project, file, typeOf) => {
       const { type, at } = typeOf("value: T")
@@ -193,7 +254,7 @@ describe("the checker adapter's read, and an unread base (T-P6-65)", () => {
   it("the monomorphizer gives no instance to a call whose formal or actual has an unread base", () => {
     inProject((project, file) => {
       const { adapter } = project
-      expect(planned(planWith(project, file, adapter))).toEqual(["alone", "defaulted", "defaultedList", "either", "keep", "lastOf", "orElse", "second", "unbox", "withRest"])
+      expect(planned(planWith(project, file, adapter))).toEqual(["alone", "defaulted", "defaultedList", "either", "keep", "lastOf", "orElse", "second", "take", "unbox", "withRest"])
       // No base at all: `keep` meets no substitution, and `either` and `orElse` bind `T` from the rest of the union or call.
       expect(planned(planWith(project, file, { ...adapter, substitutionBase: () => undefined }))).toEqual(["either", "keep", "orElse"])
       // The formal's base (`T`) is read, the actual's (a record) is not.

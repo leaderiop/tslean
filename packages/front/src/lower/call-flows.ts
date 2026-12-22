@@ -2,6 +2,7 @@ import { fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, t
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
+import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
@@ -189,9 +190,11 @@ const residualOf = (walk: Walk, type: CheckerType, kind: string = residualKind(w
 /** Relate `site` to the parameter type `param`: the rules in order; the first that applies decides. In the declared reading a substituted
  * type parameter is related as what it stands for (with no substitution below: a constraint is related as declared, as at the top),
  * except a recursive constraint (`T extends Sized<T>`), which mentions a substituted type parameter itself and keeps the substitution
- * below it (T-FLOW-34, C01.28). */
-function relate(walk: Walk, site: Site, param: CheckerType, depth: number): Settled {
-  if (depth > MAX_DEPTH) return residualOf(walk, param, `type nested deeper than ${MAX_DEPTH} levels`)
+ * below it (T-FLOW-34, C01.28). `NoInfer<X>` is related as `X`: no rule takes a substitution type apart, so a flow into one was lost
+ * in the declared reading, whose residual gives way to the instantiated one (T-P6-65). */
+function relate(walk: Walk, site: Site, declared: CheckerType, depth: number): Settled {
+  if (depth > MAX_DEPTH) return residualOf(walk, declared, `type nested deeper than ${MAX_DEPTH} levels`)
+  const param = throughSubstitution(walk.adapter, declared)
   const substitute = walk.substitution?.get(walk.adapter.typeId(param))
   if (substitute !== undefined) {
     if (substitute.k === "unanswered") return residualOf(walk, param, UNANSWERED)
@@ -739,8 +742,9 @@ const UNMAPPED = "type an argument the mapper does not map cannot be related to"
  *  - a tuple against a tuple parameter of the same slots (the literal `[a, b]` of `Promise.all([a, b])`) slot by slot (R5, at `[]`);
  *  - a parameter type that holds no declared record (R8, outside the declared reading: a substituted type parameter holds one);
  *  - anything else is a residual (R9b): the checker type does not say that no value in it is a non-record, so R9a never relates it. */
-function relateUnmapped(walk: Walk, arg: CheckerType, param: CheckerType, depth: number): Settled {
-  if (depth > MAX_DEPTH) return residualOf(walk, param, `type nested deeper than ${MAX_DEPTH} levels`)
+function relateUnmapped(walk: Walk, arg: CheckerType, declared: CheckerType, depth: number): Settled {
+  if (depth > MAX_DEPTH) return residualOf(walk, declared, `type nested deeper than ${MAX_DEPTH} levels`)
+  const param = throughSubstitution(walk.adapter, declared)
   const mapped = walk.scratch.map(arg, walk.at)
   if (mapped !== undefined) return relateSite(walk, { mapped, source: arg }, param, depth)
   const substitute = walk.substitution?.get(walk.adapter.typeId(param))

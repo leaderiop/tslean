@@ -23,6 +23,7 @@ import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
+import { unionMembers } from "../types/substitution.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -915,7 +916,7 @@ function keyPresenceRefusal(ctx: LowerContext, node: Node, ref: BuiltinRef | und
 function optionalPropertyName(ctx: LowerContext, node: Node): string | undefined {
   const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) return undefined
-  for (const part of certain(() => ctx.adapter.unionParts(type)) ?? []) {
+  for (const part of unionMembers(ctx.adapter, type)) {
     for (const property of certain(() => ctx.adapter.properties(part)) ?? []) {
       if (ctx.adapter.symbolFacts(property).has("optional")) return ctx.adapter.symbolName(property)
     }
@@ -2759,14 +2760,14 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
  * member, so TypeScript's excess-property check does not fire, and the record of the class would drop the own property
  * JavaScript keeps (`{ w: 1, h: 2, area: 7 }` returned as a `Rect` keeps `area`). Refused TSL-E214, located at the
  * property. The classes are the record-class parts of the literal's contextual type (`Rect`, `Rect | undefined`, an async
- * result's `Rect | PromiseLike<Rect>`, `TagA | TagC`); a key is judged by the members of the class's shape, so a literal
+ * result's `Rect | PromiseLike<Rect>`, `TagA | TagC`, and `NoInfer` of or in any of them, T-P6-65); a key is judged by the members of the class's shape, so a literal
  * of another part of a union is not refused for a key that class does not declare. `undefined` when the literal gives no
  * such property. */
 function recordClassMemberProperty(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): Diagnostic | undefined {
   const contextual = certain(() => ctx.adapter.contextualType(node))
   if (contextual === undefined) return undefined
   const keys = ownKeysOf(sources)
-  for (const part of certain(() => ctx.adapter.unionParts(contextual))) {
+  for (const part of unionMembers(ctx.adapter, contextual)) {
     const symbol = certain(() => ctx.adapter.typeSymbol(part))
     // The symbol of a type is its declaration's own (an import binding is an alias of it only at a reference).
     const program = symbol === undefined ? undefined : programClassOf(ctx, symbol)
@@ -2876,8 +2877,8 @@ function widerRecordClassFlows(ctx: LowerContext, node: Node): readonly (WiderRe
   if (value === undefined) return []
   return withDetachedMapper(ctx.types, (scratch): (WiderRecordFlow & { readonly type: string })[] => {
     const found: (WiderRecordFlow & { readonly type: string })[] = []
-    const targets = certain(() => ctx.adapter.unionParts(contextual))
-    for (const part of certain(() => ctx.adapter.unionParts(value))) {
+    const targets = unionMembers(ctx.adapter, contextual)
+    for (const part of unionMembers(ctx.adapter, value)) {
       for (const target of targets) {
         if (certain(() => ctx.adapter.isAssignable(part, target)) !== true) continue
         const to = scratch.map(target, node) ?? elementwiseTarget(ctx, scratch, target, node)

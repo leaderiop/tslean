@@ -13,6 +13,7 @@ import { callableObjectRefusal, callableShape, mapObject, mapTuple, namedUnionOf
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
 import { schemaMemberShape } from "./schema.ts"
 import { brandedStringBase } from "./brand.ts"
+import { flatMembers } from "./substitution.ts"
 
 /** mapType: checker type → TsirType, or a registered E1xx refusal. */
 export function mapType(
@@ -270,12 +271,17 @@ function checkTypeText(ctx: TypeMapContext, type: CheckerType, at: Node): string
 
 export function mapUnion(
   ctx: TypeMapContext,
-  parts: readonly CheckerType[],
+  given: readonly CheckerType[],
   at: Node,
   depth: number,
   nameHint?: string,
-  memberNodes?: readonly Node[],
+  givenNodes?: readonly Node[],
 ): TsirType | Diagnostic {
+  // The checker does not distribute `NoInfer` into a union: `NoInfer<A | undefined> | undefined` has the members `A` and
+  // `undefined`, and mapped member by member it would be an option of an option, which no Lean type stands for (T-P6-65).
+  const parts = flatMembers(ctx.adapter, given)
+  // The nodes are read by position: a member that became several has none.
+  const memberNodes = parts.length === given.length ? givenNodes : undefined
   const rest: CheckerType[] = []
   let none: "undef" | "null" | "both" | undefined
   for (const part of parts) {
