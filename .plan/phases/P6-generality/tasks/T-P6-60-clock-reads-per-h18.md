@@ -3,7 +3,7 @@ id: T-P6-60
 title: "Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf128-impl-T-P6-60
 claimed_at: 2026-12-22T19:38Z
 size: M
@@ -176,3 +176,19 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
 - Baseline-only: no full check was run.
 - Note, not this task's: `performance.now()` is an opaque external, so `performance.now() - performance.now()` is 0 in the model. It is out of scope here and was so before; it needs a task of its own.
 - Next: fix F1 and F2; the next review covers the new diff, re-applies the two mutants, and runs the pre-merge gate.
+
+### 2026-12-22T22:05Z · wf128-impl-T-P6-60 · in-progress → review
+- Did: fixed the two findings of the review; the only `src` change is the position of a comment.
+  - [x] **F1.** Each layer now has a refused function whose first read is admitted and a later one is not. Front: `onceThenLoop` and `onceThenCallback` in the fixture, `TSL-E214` at the line of the second read (`packages/front/test/clock-reads.test.ts`). Translator: `probe([read, loop])` → `TSL-E500`, "in a loop" (`packages/translate/test/clock-reads.test.ts`).
+  - [x] **F2.** The clock rows of `packages/translate/src/facade.ts` and their comment now precede the comment of `Date.new:copy`, which heads its own row again.
+- Mutations: 2 hand-applied, each alone, 2 killed (both survived before this change):
+  - `packages/front/src/effects.ts`, `clockRefusals`: `if (problem === null) continue` → `break` → `packages/front/test/clock-reads.test.ts`, "a read (or a call of a reader) in a loop, …" (`onceThenLoop` is extracted) and "the readers are the functions that read, …".
+  - `packages/translate/src/funs.ts`, `emitFunction`: `break` after the first iteration of `for (const use of clockUses(…))` → `packages/translate/test/clock-reads.test.ts`, "a TSIR that reads the clock in a loop, …" (the probe is emitted).
+- Pre-review gate on 7b818a4672862accc0386ed5043d5ce955cc621c:
+  - `npx vitest run packages/front packages/translate` → exit 0, 404 files, 12459 passed (the new cases are rows of existing tests, so the count is unchanged).
+  - `npx vitest run packages/{drt,cli,tsir}/test/clock-reads.test.ts` → exit 0. The whole tsir, drt and cli suites were not re-run: this change edits no file of theirs, and in `packages/translate/src` it moves one comment.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one module each: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean → all exit 0. The Lean and DRT steps (75, 76, 80 to 89) were not re-run: the emitted corpus is unchanged (74) and no Lean file changed.
+- Cheap gates, all exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-60`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `drt-mutation --check-fresh`, `tsl-census --corpus generality --check`, `check-registries`, `check-links`, `check-ccr`.
+- `pnpm check` exits 0: deferred to §9 step 5. Baseline-only: no full check was run.
+- Not rebased onto `main` (§9 step 5).
+- Next: review of this diff. The open points of the first handoff (tempo's `date()` chain, no task yet) stand.
