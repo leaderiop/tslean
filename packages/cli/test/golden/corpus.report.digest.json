@@ -1,9 +1,13 @@
 {
   "format": "tsl-report-digest/0",
   "register": {
-    "a:cast.1": "cast",
-    "a:cast.2": "cast",
-    "a:cast.3": "cast",
+    "a:cast.1@apps/json-parse.ts": "cast",
+    "a:cast.1@apps/matcher-union.ts": "cast",
+    "a:cast.1@apps/workflow-effect-rows.ts": "cast",
+    "a:cast.2@apps/json-parse.ts": "cast",
+    "a:cast.2@apps/workflow-effect-rows.ts": "cast",
+    "a:cast.3@apps/json-parse.ts": "cast",
+    "a:cast.3@apps/workflow-effect-rows.ts": "cast",
     "a:cast.4": "cast",
     "a:effect.sequential.Directory.findUser": "realm",
     "a:effect.sequential.SignatureHistory.signaturesFor": "realm",
@@ -28,7 +32,8 @@
     "a:effect.sequential.syncRow": "realm",
     "a:effect.sequential.transfer": "realm",
     "a:external.1": "external",
-    "a:nonNull.1": "nonNull",
+    "a:nonNull.1@apps/json-get-by-path.ts": "nonNull",
+    "a:nonNull.1@apps/simplify-policy.ts": "nonNull",
     "a:nonNull.2": "nonNull",
     "a:realm.1": "realm",
     "a:realm.2": "realm",
@@ -122,9 +127,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1738495,
+    "bytes": 1745875,
     "format": "tsl-report/1",
-    "sha256": "0774680078dede97606c5c82a03d167d9a5bbea3f96d45a73191b59926d3658f"
+    "sha256": "eb36642de1ffcec0c563e4c74bb72485675ade3359814145125924c8ff3a99ea"
   },
   "steps": {
     "audit": "pass",
