@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 25 |
-| `claimed` | 8 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 7 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 445 |
+| `done` | 447 |
 | `dropped` | 18 |
 | **total** | **503** |
 
@@ -432,7 +432,7 @@ Sizes: S = 184, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-PS-23](phases/PS-smt/tasks/T-PS-23-specs-sigkill-test-race.md) | specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory | smt | S |  | — |  | `done` | wf9-impl-T-PS-23 |
 | [T-PS-24](phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md) | Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010) | smt | M |  | T-PS-09 |  | `done` | wf17-impl-T-PS-24 |
 | [T-PS-25](phases/PS-smt/tasks/T-PS-25-smt-row-confirmation-from-verdict.md) | smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label) | smt | M |  | T-PS-24 |  | `done` | wf43-impl-T-PS-25 |
-| [T-PS-26](phases/PS-smt/tasks/T-PS-26-lean-side-in-claim-invariants.md) | claimInvariants refuses an smt-analyze/4 REFUTED or unconfirmed row whose Lean side (`lean`) is missing or malformed, so the ADR-EL-015 audit is enforced and not only measured | smt | S |  | T-PS-25 |  | `claimed` | wf122-impl-T-PS-26 |
+| [T-PS-26](phases/PS-smt/tasks/T-PS-26-lean-side-in-claim-invariants.md) | claimInvariants refuses an smt-analyze/4 REFUTED or unconfirmed row whose Lean side (`lean`) is missing or malformed, so the ADR-EL-015 audit is enforced and not only measured | smt | S |  | T-PS-25 |  | `done` | wf122-impl-T-PS-26 |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-PS-24, T-PS-25, T-PS-26, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02 |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
@@ -551,7 +551,7 @@ Sizes: S = 184, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-75](phases/P6-generality/tasks/T-P6-75-call-result-provenance.md) | The result of a user call as an owned local: a callee whose every return is a fresh, unshared value hands the caller an owned `Date` (tempo's `const d = date(x); d.setDate(…)`) | front | M |  | T-P6-53 |  | `done` | wf114-impl-T-P6-75 |
 | [T-P6-76](phases/P6-generality/tasks/T-P6-76-unknown-object-narrowing.md) | An `unknown` value narrowed to `Record<string, unknown>` (a user type predicate `isPlainObject(v)`, or `typeof v === "object" && v !== null && !Array.isArray(v)`) read as the plain object: the carrier's `obj` extracted to `TsLean.JsMap TsLean.Unknown` (TSL-E512) | translate | M |  | T-P6-74 |  | `dropped` | — |
 | [T-P6-77](phases/P6-generality/tasks/T-P6-77-per-zone-product-drt.md) | The per-zone product DRT: `ts-lean drt --zone <name>` (and a `--zones matrix` mode) runs a program that reads local time in each zone of the pinned matrix, the offset table derived in `@ts-lean/drt`, one child process per zone with `TZ` and `TSL_ZONE` set, one report per zone | drt | M |  | T-P6-54 |  | `todo` | — |
-| [T-P6-78](phases/P6-generality/tasks/T-P6-78-located-reliance-id-collision.md) | A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>` | evidence | S | ★ | T-P6-59 |  | `claimed` | wf122-impl-T-P6-78 |
+| [T-P6-78](phases/P6-generality/tasks/T-P6-78-located-reliance-id-collision.md) | A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>` | evidence | S | ★ | T-P6-59 |  | `done` | wf122-impl-T-P6-78 |
 | [T-P6-79](phases/P6-generality/tasks/T-P6-79-counted-assumption-register-entry.md) | The register entry of a counted assumption id (`a:cast.1`) states only the first module's trust point, and a located realm.4 or Effect entry has no source | evidence | S |  | T-P6-78 |  | `todo` | — |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79 |  | `todo` | — |
 
