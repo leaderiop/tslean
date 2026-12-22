@@ -179,6 +179,16 @@ describe("the two relations of exact.ts on types TypeScript does not reach", () 
     expect(nonRecordFlow(ref("From"), ref("To"), decls)).toEqual(flow)
   })
 
+  it.each([
+    ["an option on both sides", option, option, "next.extra"],
+    ["an array", array, array, "next.[].extra"],
+    ["a value into an option", (t: TsirType) => t, option, "next.extra"],
+    ["an option narrowed to its payload", option, (t: TsirType) => t, "next.extra"],
+  ] as const)("missingOnWidening finds the field below the value when a record recurs through %s", (_, from, to, path) => {
+    const decls = table({ Bare: { next: from(ref("Bare")) }, Extra: { next: to(ref("Extra")), extra: option(NUM) } })
+    expect(missingOnWidening(ref("Bare"), ref("Extra"), decls)).toEqual({ path, nested: true })
+  })
+
   it("two cycles of different lengths end, and a flow at the last pair they form is found", () => {
     const cycle = (prefix: string, length: number, last: Readonly<Record<string, TsirType>>) =>
       Object.fromEntries(Array.from({ length }, (_, i) => [`${prefix}${i}`, { next: option(ref(`${prefix}${(i + 1) % length}`)), ...(i === length - 1 ? last : {}) }]))
