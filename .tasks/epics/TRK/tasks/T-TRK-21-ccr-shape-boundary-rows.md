@@ -3,7 +3,7 @@ id: T-TRK-21
 title: "Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf129-impl-T-TRK-21
 claimed_at: 2026-12-22T21:15:52Z
 size: S
@@ -46,7 +46,7 @@ The T-TRK-18 test covers `CCR-EL-1234` and the boundary `CCR-EL-999`, and the re
 - If a row shows `checkCcr` is wrong, fix `scripts/check-plan.mjs` with the row as its regression (add it to `touches` in the claim commit and order by V8).
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run tests/check-plan.test.ts` passes; the mutations `\d{3}` -> `\d{2,3}` and `\d{3}` -> `\d{3,5}` each fail it (recorded in the handoff)
+- [x] `pnpm vitest run tests/check-plan.test.ts` passes; the mutations `\d{3}` -> `\d{2,3}` and `\d{3}` -> `\d{3,5}` each fail it (recorded in the handoff)
 - [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 - [ ] `pnpm check` exits 0 (three known failures only)
 
@@ -55,3 +55,23 @@ The T-TRK-18 test covers `CCR-EL-1234` and the boundary `CCR-EL-999`, and the re
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T21:16Z · wf129-impl-T-TRK-21 · in-progress → review
+- Did: `tests/check-plan.test.ts`: two rows in the V1 rejection `it.each`, `CCR-EL-99` and `CCR-EL-12345`. Both passed at once: `checkCcr` is right and `scripts/check-plan.mjs` is unchanged.
+- Acceptance:
+  - `npx vitest run tests/check-plan.test.ts` → exit 0, 235 passed
+  - `node scripts/check-plan.mjs --check-trackers` on `main` after the merge → the merger's (it exited 0 after the claim commit 3c7187690)
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Gates (each exit 0): `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs` (769 tasks valid); `node scripts/check-plan.mjs --touches-diff T-TRK-21` (2 paths, all inside); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint`. No package is touched, so there is no package suite to run.
+- Tree: 7b8af0cf82efbe8d381a3cc0f5aa65e9d9a38a16 (the test commit, before this entry); base 3c7187690
+- Baseline-only: not measured (the implementer runs no full check; no §7 exception applies).
+- Probes: 3 hand-applied mutants of the `checkCcr` regex, 3 killed, each reverted:
+  - `\d{3}` → `\d{2,3}` → "ccr with two digits" (the only killer)
+  - `\d{3}` → `\d{3,5}` → "ccr with five digits", plus the two existing four-digit tests
+  - `\d{3}` → `\d{3}(\d{2})?` → "ccr with five digits" (the only killer; shows that the row adds something to the four-digit one)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this branch
+- Deviations: 1. Claimed fresh: the task was `todo`, no worktree existed and there were no reviewer findings. 2. `.lake` was not copied into the worktree: nothing here runs Lean.
+- Open: none
+- Next: eligible for the train (§9.1): the diff matches neither §7 exception.
