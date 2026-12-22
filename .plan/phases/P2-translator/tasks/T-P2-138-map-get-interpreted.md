@@ -3,7 +3,7 @@ id: T-P2-138
 title: "Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf122-impl-T-P2-138
 claimed_at: 2026-12-22T03:10:12Z
 size: S
@@ -152,3 +152,32 @@ T-P2-31 extracts the get-then-push builder but keeps `Map.prototype.get` opaque:
   - Probe of `Map.get` over aliased, nested, field and chained number / boolean / `V | undefined` maps: right key constructor, `getM` over number keys, joined; elaborates in Lean.
 - Mutations: 8 independent, 8 killed (local.ts: slot sharing inverted, `libCall` not read as a row, discard check dropped, arguments not scanned; facade.ts: `getM`/`get` swapped, `elementResult` dropped; model-run.ts: first entry returned; forms.ts: null values admitted). The discard and argument mutants survive the task's own tests and are killed by `packages/front/test/ownership-local.test.ts`.
 - Not run (a bounce, §9): check-step 80, the full `node scripts/drt-mutation.mjs` run and the full `pnpm check`. The next review owes the first two; the diff changes `scripts/drt-mutation.mjs`, so it is a solo exception (§7 (a), §9 step 5), not a train task.
+
+### 2026-12-22T08:38Z · wf122-impl-T-P2-138 · in-progress → review
+- Did (commit 5f75d4568):
+  - F1: `packages/front/src/ownership/local.ts`, `scanExpr`, the `extCall` / ES `libCall` branch: a receiver rooted at a local now goes through `scanCalls(expr.receiver, except)` before the conditional escape, for both kinds of call and also when the result is discarded.
+  - F2: `packages/front/test/map-get-ownership.test.ts` and its fixture: raw `TSL-E300` for `t[cb(y)]?.slice(0)`, `?.get(k)` (both `libCall`) and `?.findLast(...)` (`extCall`) followed by `y.n = 9`; `useUser` refused `TSL-E313` in the normal run.
+  - F3: gates and the second full check below.
+- Acceptance:
+  - acceptance lines 1 to 3: not re-run by separate commands; the fix changes no golden, Lean file, proof, digest or DRT pin, and the full check below re-checked them. Their results are in the first entry.
+  - `pnpm check` exits 0: box left to §9 step 5 (run below)
+- Pre-review gate:
+  - `npx vitest run packages/front` → exit 0, 187 files, 9048 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` for 71-census-freshness, 72-tsir-goldens, 88-census-generality-fresh → exit 0 each
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P2-138`, `check-registries`, `check-links`, `check-ccr`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each
+- Full check (§7 exception (a), second and last run, on commit 5f75d4568): `pnpm check` → exit 0, `run-check: all steps passed`; vitest 17680 passed, 3 failed, all three the known `evaluate-decision.differential` tests
+- Tree: 2f6b1e5d93eed923d5b524a0fdd7f7ecca21c145 (before this entry, which changes only this file); base c1be267bb, not rebased: `main` has moved since
+- Baseline-only: yes
+- Probes: 4 hand-applied mutants of the changed branch, 4 killed, 0 survivors.
+  - `scanCalls` of the receiver removed → `map-get-ownership.test.ts`, "the calls in the receiver's index key are examined" and "a local kept by a call in the receiver's index key is no fresh result"
+  - conditional escape removed → `map-get-ownership.test.ts` ("a value the builder holds may not", "a kept result hands out a part") and `ownership-local.test.ts`
+  - primitive-receiver guard removed → `map-get-ownership.test.ts`, "a kept result hands out a part"
+  - discard guard removed → `ownership-local.test.ts`, "a kept built-in result that may hold the receiver's values"
+  - throwaway probes, not committed: `t[cb(y)]?.sort()` kept (operand scanned twice) and `t[cb(y)]?.slice(0)` discarded, each then `y.n = 9` → exactly one `TSL-E300` each
+- Regenerated artifacts: unchanged by this fix
+- Hubs: not touched by this fix; merge-tree check not repeated
+- Flakes: none
+- Evidence: commit 5f75d4568
+- Deviations: none new
+- Open: none
+- Next: the reviewer still owes check-step 80 and the full `node scripts/drt-mutation.mjs` run (solo exception).
