@@ -537,7 +537,8 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
   "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol"],
-  "flag-dependent-types": ["parentOf", "typeAt", "unionParts", "properties"],
+  // T-P6-65: its `unionParts` read is the shared one of `types/substitution.ts` (`unionMembers`), swept in an earlier target.
+  "flag-dependent-types": ["parentOf", "typeAt", "properties"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
   "literal-union-keyed-record-access/refused": ["typeText"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "symbolAt", "primaryDeclaration", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
