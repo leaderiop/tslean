@@ -3,7 +3,7 @@ id: T-P2-160
 title: "Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13)"
 phase: P2
 lane: front
-status: claimed
+status: blocked
 owner: wf90-impl-T-P2-160
 claimed_at: 2026-12-16T05:24:15Z
 size: M
@@ -82,3 +82,7 @@ D-20 expected cost: the front-core area surveys and attestations are dominated b
 ### 2026-12-16 · plan-editor-d20 · created
 - Filed from [D-20](../../../../.tasks/decisions/D-20-front-core-cost-calibration.md) decision 3 (owner-delegated agent panel, 2026-12-16).
 - No `depends_on` on T-P2-159, so the code can proceed in parallel; instruction 1 gives the equivalence job's stop line under either cost model.
+
+### 2026-12-22 · orchestrator · claimed -> blocked (owner kept)
+- `main` catches up with the branch (56ff88c4b), which has been `blocked` since its handoff: the code is done and the task waits only for the runner equivalence job `T-P2-160-equiv-1`, deferred by D-21.
+- Unblocking condition: the mutation runner restarts and that job publishes on `mutation-ledger`. On resume, rebase onto `main`; T-P6-65 may have changed `packages/front/src/tsapi.ts` meanwhile.

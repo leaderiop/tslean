@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-16, T-P2-160]
+depends_on: [T-P6-16]
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
@@ -26,7 +26,7 @@ evidence: []
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
 > **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
-> **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md), [T-P2-160](../../P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) (holds `packages/front/src/tsapi.ts` at filing)
+> **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
 ## Goal
@@ -78,3 +78,7 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 
 ### 2026-12-16 · wf90-impl-T-P6-16 · created (filed, PROTOCOL §6 step 5)
 - Filed from T-P6-16's Instruction 2: the substitution base needs `packages/front/src/tsapi.ts`, held by T-P2-160 (claimed) at filing, so T-P6-16 refuses a substitution (never widens it) and this task maps it.
+
+### 2026-12-22 · orchestrator · depends_on -T-P2-160
+- The edge existed only because T-P2-160 held `packages/front/src/tsapi.ts`. T-P2-160 is `blocked` on a runner job deferred by D-21 and no longer holds the file, so waiting would park this task until the final mutation pass. No output of T-P2-160 is needed here.
+- T-P2-160 rebases over this task's `tsapi.ts` change when it resumes: keep the edit to the one adapter read.

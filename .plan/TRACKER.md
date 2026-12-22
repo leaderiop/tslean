@@ -7,9 +7,9 @@
 | Status | Count |
 |---|---|
 | `todo` | 24 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
-| `blocked` | 7 |
+| `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 447 |
@@ -339,7 +339,7 @@ Sizes: S = 184, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-157](phases/P2-translator/tasks/T-P2-157-verify-shared-matcher-deps.md) | `ts-lean verify` dependency closure: a Lean matcher shared by two declarations (`<decl>.match_N`) is not a corpus dependency of the declaration that reuses it | evidence | S |  | T-P0-76 |  | `done` | wf91-impl-T-P2-157 |
 | [T-P2-158](phases/P2-translator/tasks/T-P2-158-record-plain-object-map.md) | TSIR tells a `Record<string, V>` plain object from an ES `Map` (a marker on the `map` type): DRT decodes and encodes it as a plain object, and the translator models its own-property reads (a prototype-chain key a model failure) | translate | L |  | T-P2-143, T-BLT-22 |  | `done` | wf107-impl-T-P2-158 |
 | [T-P2-159](phases/P2-translator/tasks/T-P2-159-mutation-runner-cost-calibration.md) | Mutation runner cost calibration (D-20): a measured cost model replaces SURVEY_COST_FACTOR = 2, a hard in-run worker-h budget, measured manifest fields, concurrency up to 6 at load ≤ 6, and job use of an idle attestation slot | process | M | ★ | T-P2-156 |  | `done` | wf87-impl-T-P2-159 |
-| [T-P2-160](phases/P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) | Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13) | front | M |  | — |  | `claimed` | wf90-impl-T-P2-160 |
+| [T-P2-160](phases/P2-translator/tasks/T-P2-160-front-harness-per-test-cost.md) | Front per-test cost (D-20): filter default-library file names before getSourceFile in project.ts and reuse one tsgo API session per worker in tsapi.ts, admitted only on identical mutant statuses (D-15 decision 13) | front | M |  | — |  | `blocked` | wf90-impl-T-P2-160 |
 | [T-P2-161](phases/P2-translator/tasks/T-P2-161-mutation-killer-first-sequencer.md) | Killer-first vitest sequencer for mutation runs only (D-20, optional lever): cheapest and smallest test files first, admitted only on identical mutant statuses; dropped, not forced, if order dependence breaks identity | process | S |  | T-P2-159 |  | `blocked` | wf89-impl-T-P2-161 |
 | [T-P2-162](phases/P2-translator/tasks/T-P2-162-front-guard-census-record.md) | Front refusal-guard census record at a main commit (100 %) and the kills of its survivors (split from T-P2-155, reviewer F4) | front | M | ★ | T-P2-155 |  | `blocked` | wf94-impl-T-P2-162 |
 | [T-P2-163](phases/P2-translator/tasks/T-P2-163-drt-plain-object-record-parts.md) | DRT's record walk (`recordParts`, `packages/drt/src/compare.ts`) descends into the values of a string-keyed plain object (the `map` marked `plain`), as it does into an ES `Map` | drt | S |  | T-P2-158, T-P5-11 |  | `done` | wf109-impl-T-P2-163 |
@@ -538,7 +538,7 @@ Sizes: S = 184, M = 236, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-62](phases/P6-generality/tasks/T-P6-62-record-class-literal-extra-members.md) | An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record | front | M | ★ | T-P6-49 |  | `done` | wf95-impl-T-P6-62 |
 | [T-P6-63](phases/P6-generality/tasks/T-P6-63-runner-walks-inside-record-class-instance.md) | The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none | drt | S | ★ | T-P6-49 |  | `done` | wf95-impl-T-P6-63 |
 | [T-P6-64](phases/P6-generality/tasks/T-P6-64-union-value-binding-type.md) | A `const` holding a fallible `&&`/`\|\|` VALUE over a union, tested later (`const u = x && (s \|\| f(n)); if (u)`), builds in Lean | translate | S |  | T-P6-61 |  | `done` | wf94-impl-T-P6-64 |
-| [T-P6-65](phases/P6-generality/tasks/T-P6-65-substitution-type-maps-through-its-base.md) | A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it | front | S |  | T-P6-16, T-P2-160 |  | `todo` | — |
+| [T-P6-65](phases/P6-generality/tasks/T-P6-65-substitution-type-maps-through-its-base.md) | A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it | front | S |  | T-P6-16 |  | `todo` | — |
 | [T-P6-66](phases/P6-generality/tasks/T-P6-66-own-nested-class-types.md) | A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name | front | S |  | T-P6-47 |  | `done` | wf93-impl-T-P6-66 |
 | [T-P6-67](phases/P6-generality/tasks/T-P6-67-record-class-wider-value.md) | A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record | front | M | ★ | T-P6-62 |  | `done` | wf98-impl-T-P6-67 |
 | [T-P6-68](phases/P6-generality/tasks/T-P6-68-loose-equality-same-type.md) | Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality | front | S |  | T-P6-58 |  | `done` | wf105-impl-T-P6-68 |
