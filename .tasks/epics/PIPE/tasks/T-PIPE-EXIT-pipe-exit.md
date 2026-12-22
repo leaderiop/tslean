@@ -3,9 +3,9 @@ id: T-PIPE-EXIT
 title: "Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: PIPE
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf122-impl-T-PIPE-EXIT
+claimed_at: 2026-12-22T03:09Z
 size: S
 priority: normal
 depends_on: [T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11]
