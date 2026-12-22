@@ -205,7 +205,7 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
   - `pnpm check` exits 0: the merge train's (§9.1), left unticked.
 - Pre-merge gate (on c9639a925):
   - `npx vitest run packages/tsir packages/front packages/translate packages/drt packages/cli tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/t-p5-08-adapter-boundary.test.ts` → exit 0, 522 files, 16095 passed. It holds every train-bounce guard of the wave.
-  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one module each, all exit 0: 49, 51, 52, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 80-lake-oracle, 80-drt-pr, 81, 82, 83, 84, 85, 86, 88, 89, 90. This covers the steps the implementer had not re-run (75, 76, 80 to 89).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one module each, all exit 0: 49, 51, 52, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 80-lake-oracle, 80-drt-pr, 81, 82, 83, 84, 85, 86, 87 (on the final tree), 88, 89, 90. This covers the steps the implementer had not re-run (75, 76, 80 to 89).
 - Cheap gates (final tree), all exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-60`, the five `--check` commands of the §7 generator map, `drt-mutation --check-fresh`, `check-registries`, `check-links`, `check-ccr`. Tracker diff empty.
 - R4: the TSIR goldens, the Lean corpus and the generality census were regenerated after the first rebase: no change. The corpus digest is unchanged (`packages/cli` green).
 - Baseline-only: no full check was run (train); the package run above has no failure at all.
