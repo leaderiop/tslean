@@ -3,9 +3,9 @@ id: T-P6-87
 title: "A module constant regular expression that no code can write is not module state: tempo's `iso8601Match`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf132-impl-T-P6-87
+claimed_at: 2026-12-22T23:25Z
 size: S
 priority: critical-path
 depends_on: [T-P6-60]
@@ -14,10 +14,15 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/test/regexp-constants.test.ts"
   - "packages/front/test/fixtures/regexp-constants/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+  - ".reports/tsl/census/generality/census.json"
+  - ".reports/tsl/census/generality/report.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-365
 ---
 
 # T-P6-87 — regexp constants are not writable state
