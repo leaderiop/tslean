@@ -218,3 +218,21 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 - Tree: not rebased (base ed0e9be12; `main` was at 57186b069 at the review).
 - Baseline-only: n/a (no full run).
 - Next: reviewer, PROTOCOL §9: this diff, the rebase and the pre-merge gate.
+
+### 2026-12-22T11:29Z · wf125-rev-T-P6-65 · review: approved (train)
+- Verdict: **approved (train)**. Finding 4 is fixed: `types/substitution.ts` is in `front-core` and `FRONT_CORE`, and in neither rest list. The diff since the reviewed head 3e876861e is that move and handoff text only.
+- Tree: rebased onto main 57186b069 without a conflict; `git range-diff` shows all 11 commits unchanged. Head before this entry: 07df3d62c.
+- Acceptance: `pnpm vitest run packages/front/test/substitution-base.test.ts` → exit 0, 25 passed. `node scripts/tsl-census.mjs --corpus generality` → exit 0, no file changed (R4: nothing to commit), then `--check` → exit 0. `pnpm check` exits 0 → the merge train (§9.1).
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-65` → exit 0; tracker diff empty.
+- Pre-merge gate, with `TSL_CHECK_PROFILE=ci`:
+  - `npx vitest run packages/front` → exit 0, 187 files, 9066 passed. This is the first whole run since the two `lower-panic` failures were fixed; it has one test fewer than that run because the fix removed one sweep entry.
+  - `npx vitest run packages/tsir` → exit 0, 2109 passed.
+  - Steps 65, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 85, 86, 88 → exit 0.
+  - Train-bounce guards (the 8 files the wave names) → exit 0, 312 passed.
+- Mutations on the rebased tree: 8 run, 0 survivors (the scope entry deleted; the scope entry back in `front-rest`; the literal guard, the wider targets and `optionalPropertyName` reading `unionParts`; an unread base answering the type; `mapUnion` not flattened; the formal not unwrapped). The 15 of the previous review stand: no source changed.
+- Hub: `hub packages/front/src/lower/expr.ts: clean` (no co-holder). `git merge-tree` against `tsl/T-P2-160-front-per-test-cost` conflicts only in that task's own file.
+- Deviations: none new.
+- Flakes: none. The 1-minute load rose to about 80 during the gate, from other work on the machine.
+- Baseline-only: n/a (no full run).
+
+train: ready
