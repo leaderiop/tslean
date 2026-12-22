@@ -3,7 +3,7 @@ id: T-P6-65
 title: "A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf125-impl-T-P6-65
 claimed_at: 2026-12-22T08:09:05Z
 size: S
@@ -33,7 +33,7 @@ evidence: []
 
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
@@ -68,8 +68,8 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 
 ## Acceptance criteria
 
-- [ ] tests: `pnpm vitest run packages/front/test/substitution-base.test.ts` → exit 0
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88); the handoff lists every group that moved
+- [x] tests: `pnpm vitest run packages/front/test/substitution-base.test.ts` → exit 0
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88); the handoff lists every group that moved
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -90,3 +90,35 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 ### 2026-12-22 · orchestrator · depends_on -T-P2-160
 - The edge existed only because T-P2-160 held `packages/front/src/tsapi.ts`. T-P2-160 is `blocked` on a runner job deferred by D-21 and no longer holds the file, so waiting would park this task until the final mutation pass. No output of T-P2-160 is needed here.
 - T-P2-160 rebases over this task's `tsapi.ts` change when it resumes: keep the edit to the one adapter read.
+
+### 2026-12-22T09:33Z · wf125-impl-T-P6-65 · in-progress → review
+- Did: `CheckerAdapter.substitutionBase(type)` (`tsapi.ts`, one contained read, like `conditionalCheckType`); `mapType` maps a substitution as its base under the bindings in force, and an unread base refuses TSL-E111 (`types/map-type.ts`); `unifyAgainst` replaces a substitution by its base in the formal and in the actual (`mono.ts` `standsFor`), and `isTypeParameter` is now the type-parameter fact alone. New `substitution-base.test.ts` and fixture; the T-P6-16 test that pinned the refusal now pins the binding; `lower-panic.test.ts` lists the new query, the fixture as a sweep target, and the argument for the new `certain` wrap of `mono.ts`.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/substitution-base.test.ts` → exit 0, 12 passed
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no file changed; then `--check` → exit 0. **Groups that moved: none** (the output is byte-identical, so TSL-C3 does not move)
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-65` 0 (all inside); `npx vitest run tests/vitest-projects.test.ts` 0 (the new test spawns nothing).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 187 files, 9054 tests, 778 s. Steps 65 (consistency only, no Stryker), 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 85, 88, each `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → 0. These ran on base 86205ad23; the branch was then rebased onto bfc8e0218 (T-TRK-44: plan, `check-plan.mjs` and its test only, no front input).
+- Tree: base commit bfc8e0218
+- Baseline-only: n/a (no full run; §9 step 5). The front suite had no failure.
+- Probes (mutation → killing test; `S` = substitution-base.test.ts, `B` = type-parameters-in-bodies.test.ts):
+  - `substitutionBase` returns the constraint → S "in a generic function's body", B "maps through its base's binding" (Instruction 4)
+  - `substitutionBase` always `undefined` → same two
+  - `mapType` substitution branch off; base test inverted → same two
+  - unread base gives `unknown` instead of TSL-E111 → S "an unread base is refused"
+  - `nameHint` dropped → S "over a concrete type the TSIR … `NoInfer` erased"
+  - guard for a type parameter without a symbol removed → S "a type parameter the checker gives no symbol"
+  - `standsFor` is the identity; the actual not unwrapped → S "a `NoInfer` position adds no inference"
+  - `standsFor` falls back to the type; formal guard off; actual guard off; guard answers true → S "no instance to a call whose formal or actual has an unread base"
+  - `isTypeParameter` still counts a substitution → S "a `NoInfer` member the two unions share"
+  - `certain` removed from the `mono.ts` read → equivalent, argued in `MONO_EQUIVALENT`; census `PANIC_FIXTURES=substitution-base PANIC_SITE=src/mono.ts:<line> PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0`: no violation
+  - not mutated: `depth + 1` in the substitution branch (it only moves the depth bound by one)
+- Soundness probe: about 110 functions using `NoInfer` over concrete and generic types (union switches, options, truthiness, spreads, aliasing, exactness, identity, callbacks) extracted beside the same source with `NoInfer` erased. TSIR and refusals were equal, except where TypeScript itself infers another `T`, and the refusals under Open. A reduced form is the committed `concrete.ts` / `erased.ts` pair.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Hubs: none held. `git merge-tree` against `tsl/T-P2-160-front-per-test-cost`: `tsapi.ts` merges cleanly (its only conflict is its own task file).
+- Deviations:
+  1. The task's `second(1, 2)` does not compile: TypeScript infers `T = 1` and rejects `2` (TS2345). The fixture calls `second(a, 2)` with `a: number`, which gives `T := num`. `keep(3)` is the instance `lit(3)` (TypeScript keeps the literal); `keep(n)` gives `num`.
+  2. Touches at claim: `types.ts` → `types/map-type.ts`; added the T-P6-16 test and fixture (they pinned the old refusal) and `lower-panic.test.ts`.
+- Open: a union with a substitution over an object or a union as one of its members (`NoInfer<Shape> | { k: "c" }`, `NoInfer<Foo | undefined> | null`) stays refused (TSL-E103, TSL-E123) where the erased source extracts. It only refuses more, and the census has no such row, so nothing is filed.
+- Next: reviewer, PROTOCOL §9 (steps 1 to 5; merge train §9.1).
