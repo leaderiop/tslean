@@ -3,7 +3,7 @@ id: T-PS-26
 title: "claimInvariants refuses an smt-analyze/4 REFUTED or unconfirmed row whose Lean side (`lean`) is missing or malformed, so the ADR-EL-015 audit is enforced and not only measured"
 phase: PS
 lane: smt
-status: in-progress
+status: review
 owner: wf122-impl-T-PS-26
 claimed_at: 2026-12-22T03:09Z
 size: S
@@ -52,9 +52,9 @@ Observed: `[]`, for the bench, corpus and `--project` reports; also `[]` with `l
 2. If the spec allows a REFUTED or unconfirmed row without `lean` in some mode, stop and report it (§10): spec 010 §7 states no exception, and `--lean-replay off` records `skipped` with its reason.
 
 ## Acceptance criteria
-- [ ] the probe above prints one violation per tampered row, naming the row; the untampered report prints `[]`
-- [ ] `npx vitest run packages/cli` → exit 0
-- [ ] `node scripts/check-report-claims.mjs` → exit 0
+- [x] the probe above prints one violation per tampered row, naming the row; the untampered report prints `[]`
+- [x] `npx vitest run packages/cli` → exit 0
+- [x] `node scripts/check-report-claims.mjs` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -66,3 +66,22 @@ Observed: `[]`, for the bench, corpus and `--project` reports; also `[]` with `l
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T03:32Z · wf122-impl-T-PS-26 · in-progress → review
+- Did: `packages/cli/src/claims.ts` gains `leanReplayProblem` (the one shape check) and `leanSideViolations` (which rows need it), called for the function rows and the bench entries. A REFUTED or unconfirmed one without `lean`, or with a malformed one, is one located violation; no level changes. `claims.test.ts`: new "the Lean side of a counterexample row (T-PS-26)" block (5 well-formed and 14 missing/malformed values, each at both places and both verdicts; the combined report). Fixture rows without `lean` gained one there and in `report.test.ts`. The rejection tests were red (5 failed) before the check existed.
+- Acceptance:
+  - probe (the *Why* commands; the tamper filter also selects `unconfirmed`), on fresh reports with the real oracle: untampered bench, `--project packages/cli/test/fixtures/analyze-lean-replay/tsconfig.json` and corpus → `[]` each. `lean` deleted → bench 5 (`functions[163]` and the four bench entries), project 2, corpus 1 violation(s), one per tampered row (`functions[163]: REFUTED without its Lean side (lean)`; a bench entry also names `v:bench.ts#<fn>`). `lean: {"k":"nonsense"}` → the same rows and counts
+  - `npx vitest run packages/cli` → exit 0, 42 files, 941 passed
+  - `node scripts/check-report-claims.mjs` → exit 0 (409 declarations, 1 intended refutation)
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-PS-26` → 0 (4 paths, all inside); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → 0
+- Tree: 8a07034a4aa373a0f16a00b0c931729c68ce5d89 (the implementation commit); base bdf53ab5c01c0b1dfae9279ba1261997fbc49731
+- Baseline-only: not measured (no full check run by the implementer; the touched package has no failure)
+- Probes: 18 hand-applied mutants, 18 killed, 0 survivors, by `npx vitest run packages/cli/test/claims.test.ts`. In the T-PS-26 block, "missing or malformed" kills: {k}-record guard removed; non-object guard dropped; diverge `kind` / `ts` / `lean` each unchecked; outside reason unchecked; harness detail unchecked; skipped reason type unchecked; skipped reason may be empty; unknown `k` accepted; REFUTED exempt; unconfirmed exempt; missing `lean` accepted; problem ignored; bench call removed; row call removed. "every well-formed LeanReplay passes" kills: `agree` refused. "accepts a consistent document" kills: verdict guard removed (BOUNDED/unknown rows asked for a `lean`)
+- Regenerated artifacts: unchanged (none is an input or output of the diff)
+- Hubs: none
+- Flakes: none
+- Evidence: none committed (the probe reports are scratch)
+- Deviations: 1. The `oracle[i].lean` check of `tsl-claims/0` was left as it is, not moved onto the shared function: that document is `ts-lean report`'s own output, so refusing an unknown `k` there would turn a malformed smt input into "internal error … nothing written" instead of a written report whose verdict fails with `smt input: functions[i]: …` (tested). It therefore still accepts an unknown `k`, and `outside`/`skipped` without a reason; the report's verdict is already `fail` in those cases.
+- Open: as before this task, a `diverge` or `harness` smt row missing its fields makes `ts-lean report` stop with that internal error; not changed and not filed.
+- Next: a function row's violation locates it by index (`functions[i]`), like every other function-row message.
