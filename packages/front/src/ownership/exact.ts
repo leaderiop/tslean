@@ -605,6 +605,26 @@ function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>)
  * the same Lean type, and the translator converts neither). */
 const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
 
+/** The pairs of types one walk of a flow relation has related (T-P6-82), and the answer to "is this one new?". A walk stops
+ * at a pair it met before, never at a depth: the first visit relates everything below the pair, so a second one finds
+ * nothing more, and a counter would answer "nothing found" for a flow below it. The pairs are finite, so every walk ends:
+ * each side is a part of the type the walk began at or of a declaration, or a type built once from such a part (a field's
+ * option, `fieldValueType`; a variant's reference; the entry tuple of a `Map` read as an iterable), and none is built from
+ * a built one. A pair is ordered: a function's parameters are related from the target's to the value's. `position` separates
+ * visits whose findings mean different things. One value per walk: a finding is reported once per walk, so a value shared by
+ * two walks would hide the second one's. */
+export class RelatedPairs {
+  private readonly seen = new Set<string>()
+
+  firstVisit(from: TsirType, to: TsirType, position = ""): boolean {
+    // A line feed cannot occur in JSON text, so the key determines its parts.
+    const key = `${typeKey(from)}\n${typeKey(to)}\n${position}`
+    if (this.seen.has(key)) return false
+    this.seen.add(key)
+    return true
+  }
+}
+
 /** Where converting a value of type `from` to type `to` would read a field
  * the value's declared type does not have (T-P3-11). The translator rebuilds
  * a record assigned to a record of another declaration field by field
@@ -625,17 +645,25 @@ const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key 
  * is converted from the target's parameter type to the value's: contravariant;
  * the result from the value's to the target's: covariant). Aliases are
  * resolved on both sides. T-FLOW-05's `convert.test.ts` pairs every absent-field
- * fill with this predicate. */
-export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): { readonly path: string; readonly nested: boolean } | undefined {
-  if (depth > 16 || typeKey(from) === typeKey(to)) return undefined
+ * fill with this predicate.
+ *
+ * A walk relates a pair of types once at the value itself and once below it (T-P6-82): a recursive record met again below
+ * the value has its missing field there too, where shallow exactness does not excuse it. */
+export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly path: string; readonly nested: boolean } | undefined {
+  return missingField(from, to, decls, new RelatedPairs(), false)
+}
+
+/** `missingOnWidening` for one pair of its walk; `inside`: the pair is below the value. */
+function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, inside: boolean): { readonly path: string; readonly nested: boolean } | undefined {
+  if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
-  if (typeKey(src) === typeKey(dst)) return undefined
+  if (typeKey(src) === typeKey(dst) || !pairs.firstVisit(src, dst, inside ? "inside" : "value")) return undefined
   const below = (a: TsirType, b: TsirType, step: string): { readonly path: string; readonly nested: boolean } | undefined => {
-    const inner = missingOnWidening(a, b, decls, depth + 1)
+    const inner = missingField(a, b, decls, pairs, true)
     return inner === undefined ? undefined : { path: `${step}.${inner.path}`, nested: true }
   }
-  if (src.k === "ref" && dst.k === "ref") return widenDeclaration(src, dst, decls, depth)
+  if (src.k === "ref" && dst.k === "ref") return widenDeclaration(src, dst, decls, pairs)
   if (src.k === "array" && dst.k === "array") return below(src.elem, dst.elem, "[]")
   // A tuple lands in a tuple of the same arity member by member, or in an array in each member (T-FLOW-21: a `flatMap`
   // callback returning a tuple). The translator has no tuple conversion, so a member that needs one is refused here
@@ -654,9 +682,9 @@ export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyM
     }
     return below(src.result, dst.result, "(result)")
   }
-  if (dst.k === "option" && src.k === "option") return missingOnWidening(src.some, dst.some, decls, depth + 1)
-  if (dst.k === "option") return missingOnWidening(src, dst.some, decls, depth + 1)
-  if (src.k === "option") return missingOnWidening(src.some, dst, decls, depth + 1)
+  if (dst.k === "option" && src.k === "option") return missingField(src.some, dst.some, decls, pairs, inside)
+  if (dst.k === "option") return missingField(src, dst.some, decls, pairs, inside)
+  if (src.k === "option") return missingField(src.some, dst, decls, pairs, inside)
   return undefined
 }
 
@@ -664,14 +692,14 @@ type RecordTypeDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
 /** The target record's fields the source record lacks (an optional one is a path), then the fields both have. */
-function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, depth: number): { readonly path: string; readonly nested: boolean } | undefined {
+function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): { readonly path: string; readonly nested: boolean } | undefined {
   for (const slot of target.fields) {
     const own = source.fields.find((f) => f.name === slot.name)
     if (own === undefined) {
       if (fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
       continue
     }
-    const inner = missingOnWidening(fieldValueType(own), fieldValueType(slot), decls, depth + 1)
+    const inner = missingField(fieldValueType(own), fieldValueType(slot), decls, pairs, true)
     if (inner !== undefined) return { path: `${slot.name}.${inner.path}`, nested: true }
   }
   return undefined
@@ -694,12 +722,12 @@ function widenDeclaration(
   src: Extract<TsirType, { readonly k: "ref" }>,
   dst: Extract<TsirType, { readonly k: "ref" }>,
   decls: ReadonlyMap<string, TsirTypeDecl>,
-  depth: number,
+  pairs: RelatedPairs,
 ): { readonly path: string; readonly nested: boolean } | undefined {
   const source = decls.get(src.decl)
   const target = decls.get(dst.decl)
   if (source === undefined || target === undefined) return undefined
-  if (target.k === "record") return source.k === "record" ? widenRecord(source, target, decls, depth) : undefined
+  if (target.k === "record") return source.k === "record" ? widenRecord(source, target, decls, pairs) : undefined
   if (target.k !== "union") return undefined
   // The variant injection (`coerceValue`): a record of ANOTHER declaration lands in the union by the variant its
   // discriminant names, which is rebuilt field by field; the variant record of this very union is only wrapped.
@@ -716,7 +744,7 @@ function widenDeclaration(
     for (const variant of (target as UnionTypeDecl).variants) {
       if (tag !== undefined && variant.tag !== tag) continue
       const into = decls.get(variant.record)
-      const found = into?.k === "record" ? widenRecord(record, into, decls, depth) : undefined
+      const found = into?.k === "record" ? widenRecord(record, into, decls, pairs) : undefined
       if (found !== undefined) return found
     }
   }
@@ -776,21 +804,27 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
  * static types relate: records field by field (union variants each), arrays
  * and tuples element-wise, options, Map / Set components, functions
  * (parameters contravariantly, the result covariantly), library type
- * arguments. */
-export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): { readonly path: string; readonly kind: string } | undefined {
-  if (depth > 16 || typeKey(from) === typeKey(to)) return undefined
+ * arguments. A walk relates a pair of types once (T-P6-82). */
+export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly path: string; readonly kind: string } | undefined {
+  return nonRecordPart(from, to, decls, new RelatedPairs())
+}
+
+/** `nonRecordFlow` for one pair of its walk. */
+function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): { readonly path: string; readonly kind: string } | undefined {
+  if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
+  if (!pairs.firstVisit(src, dst)) return undefined
   const inner = (a: TsirType, b: TsirType, step: string): { readonly path: string; readonly kind: string } | undefined => {
-    const found = nonRecordFlow(a, b, decls, depth + 1)
+    const found = nonRecordPart(a, b, decls, pairs)
     return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }
   }
   if (dst.k === "option") {
     if (NIL_KINDS.has(src.k)) return undefined
-    return nonRecordFlow(src.k === "option" ? src.some : src, dst.some, decls, depth + 1)
+    return nonRecordPart(src.k === "option" ? src.some : src, dst.some, decls, pairs)
   }
   // An option narrowed away (`r!`, a checked `r !== undefined`): its payload.
-  if (src.k === "option") return nonRecordFlow(src.some, dst, decls, depth + 1)
+  if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs)
   const targetDecl = dst.k === "ref" ? decls.get(dst.decl) : undefined
   if (targetDecl?.k === "record" || targetDecl?.k === "union") {
     const kind = nonRecordKind(src, decls)
@@ -799,7 +833,7 @@ export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<s
     const sourceDecl = decls.get(src.decl)
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
-        const found = nonRecordFlow({ k: "ref", decl: variant.record }, dst, decls, depth + 1)
+        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs)
         if (found !== undefined) return found
       }
       return undefined
