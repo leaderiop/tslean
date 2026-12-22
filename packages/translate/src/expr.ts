@@ -1,4 +1,4 @@
-import { fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
+import { clockFormOf, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -176,6 +176,20 @@ function bindMonadic(base: string, doc: string, ctx: DeclarationScope): { readon
  * nullary constructor, so it is a complete term; it is parenthesised like the
  * other constructors so it is a valid application argument. */
 const numLit = (value: number): LeanDoc => raw(leanNumLiteral(value))
+
+/** A read of the host clock (T-P6-60, H-18): the value at the read's own site of the function's clock. */
+function emitClockRead(form: string, ctx: DeclarationScope): Emission {
+  if (ctx.clock === null) throw new Error(`ts-lean internal error: a clock read (${form}) in a declaration with no clock`)
+  return pure(app(form === "Date.now" ? ident("TsLean.JsDate.Clock.now") : ident("TsLean.JsDate.Clock.date"), ident(ctx.clock.name), raw(String(ctx.clock.site()))))
+}
+
+/** The clock argument of a call: the reads below the call's own site for a callee that reads the clock (its first
+ * parameter), nothing for any other. Taken after the arguments are emitted: they are evaluated first. */
+function clockArgument(callee: string, ctx: DeclarationScope): readonly string[] {
+  if (!ctx.program.clockReaders.has(callee)) return []
+  if (ctx.clock === null) throw new Error(`ts-lean internal error: a call of \`${callee}\`, which reads the clock, in a declaration with no clock`)
+  return [`(TsLean.JsDate.Clock.sub ${ctx.clock.name} ${ctx.clock.site()})`]
+}
 
 /** The value of `undefined` at a type position. */
 function undefinedDoc(type: TsirType): LeanDoc {
@@ -997,7 +1011,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return refuse("TSL-E500", `a call of the backward function \`${callee}\` inside an Effect computation has no emission (its written-back parameters cannot ride the effect's channels)`)
       }
       const unit = expr.args.length === 0 && omitted.length === 0 && callee.startsWith("l:") ? ["()"] : []
-      const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...argDocs.map(arg), ...omitted, ...unit].join(" ")
+      const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...clockArgument(callee, ctx), ...argDocs.map(arg), ...omitted, ...unit].join(" ")
       // A callee emitted in backward mode returns its mutated parameters: settle the call, write them back (T-OUT-03).
       if (backwardCallee(callee, ctx.program) !== undefined) {
         return emitSettledCall(applied, name, [...bindings, ...calleeBindings], writeBacksOf(expr, ctx.program), ctx)
@@ -1012,6 +1026,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const rebinding = ctx.rebindings.get(expr)
       if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
       refuseDroppedLocalWrite(expr, ctx)
+      const clockForm = clockFormOf(expr)
+      if (clockForm !== undefined) return emitClockRead(clockForm, ctx)
       // An Effect row (EL-COMP-011 §4, §10): the adapter's emission (`effect.ts`, T-P5-03b).
       if (expr.model.startsWith("pkg:effect/")) return emitEffectCall(expr, ctx)
       // The form is the front end's recorded decision (`libCall.form`); the translator only looks its row up. `null`

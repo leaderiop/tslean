@@ -3,7 +3,7 @@ import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
 import { libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
+import { clockReaders, idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
  *
@@ -97,6 +97,9 @@ export interface ProgramIndex {
   meetsFunctionField(fn: string): boolean
   /** An `extCall` reachable over call and value edges, across modules. */
   reachesExternal(fn: string): boolean
+  /** The functions whose run can read the host clock (T-P6-60, `@ts-lean/tsir` `clockReaders`): each takes the reads of its
+   * run as its first parameter, a `TsLean.JsDate.Clock`. */
+  readonly clockReaders: ReadonlySet<string>
   /** Every `extCall` of the module's functions and constants. */
   externalUses(module: string): readonly ExternalUse[]
   /** The emitter-facing view (types, constant types, signatures, throwers by id) a `DeclarationScope` reads. */
@@ -506,6 +509,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     fixedError: (fn) => fixed.has(fn),
     meetsFunctionField: (fn) => fieldFixed.has(fn),
     reachesExternal: (fn) => reach.has(fn),
+    clockReaders: clockReaders(sorted),
     externalUses,
     facts,
     link,

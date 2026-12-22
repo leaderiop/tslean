@@ -10,7 +10,7 @@ import type { SchemaParam } from "./schema.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
-import { classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLabel } from "./compare.ts"
+import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, undeclaredFields, verdictLabel } from "./compare.ts"
 import { openDifferentialProbe } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
@@ -98,6 +98,10 @@ export interface DrtFunction {
    * zone from `TSL_ZONE` (UTC when unset) and Node reads the process's, so a run without a stated zone is admitted only
    * in UTC ({@link zonelessProblem}). Absent: the program reads no zone. */
   readonly readsLocalTime?: boolean
+  /** The declaration's run can read the host clock (the oracle entry's `readsClock`, H-18, T-P6-60): its oracle runs with
+   * one fixed clock, so a case whose run in Node reads the clock is excluded (`clock-read`) and the others are compared.
+   * Absent: no clock is read. */
+  readonly readsClock?: boolean
 }
 
 /** A {@link DrtFunction} the gate runs as an Effect. */
@@ -659,6 +663,9 @@ function recordClassInstance(e: Erased, fn: DrtFunction, r: { readonly value: un
  * reads an Effect `Option`/`Result` as the tagged record the runner captured (T-P5-18, EL-COMP-009 §7.6). The
  * arguments and the post-state are always `codec.encodeAt`'s. */
 export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec, encodeValue: (x: unknown, ty: TsirType) => EncodeResult = (x, ty) => codec.encodeAt(x, ty)): NodeCapture {
+  // The oracle's clock is not Node's (T-P6-60): nothing such a run gives (a value, a throw, a post-state) is comparable.
+  // Read only for a declaration whose translation reads the clock: a read the model does not have is never excused.
+  if (fn.readsClock === true && "clockRead" in outcome && outcome.clockRead === true) return { k: "clock" }
   switch (outcome.k) {
     case "timeout": return { k: "timeout", ms: outcome.ms }
     case "stack": return { k: "stack" }
@@ -888,10 +895,11 @@ interface Lane {
   readonly ledgers: Map<string, CallLedger>
 }
 
-const laneWorker = (lane: Lane, fn: DrtFunction, timeoutMs: number, isolateModules: ReadonlySet<string>): TsRunner => {
+const laneWorker = (lane: Lane, fn: DrtFunction, opts: DrtOptions, isolateModules: ReadonlySet<string>): TsRunner => {
   let w = lane.workers.get(fn.module)
   if (w === undefined) {
-    w = openTsRunner(fn.modulePath, { timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module" })
+    const observeClock = opts.functions.some((f) => f.module === fn.module && f.readsClock === true)
+    w = openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module", observeClock })
     lane.workers.set(fn.module, w)
   }
   return w
@@ -1029,7 +1037,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   const seed = functionSeed(opts.seed, fn.key)
   const n = casesFor(fn, opts.casesPerFunction)
   const cases = generateCases(fn, seed, n, opts.codec, opts.literals?.get(fn.module))
-  const worker = laneWorker(lane, fn, opts.timeoutMs, isolateModules)
+  const worker = laneWorker(lane, fn, opts, isolateModules)
   const outside = new Map<string, number>()
   const divergent = new Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>()
   const harness: HarnessRecord[] = []
@@ -1115,6 +1123,7 @@ export const describeNode = (n: NodeCapture): string => {
     case "throw": return `throw ${JSON.stringify(toJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "error": return `threw ${n.error.ctor}: ${JSON.stringify(n.error.message)}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "stack": return "RangeError: call stack exhausted"
+    case "clock": return "(the run read the host clock: not compared)"
     case "timeout": return `timeout after ${n.ms} ms`
     case "unencodable": return `unencodable ${n.what}: ${n.message}`
     case "harness": return `runner error: ${n.message}`
@@ -1456,6 +1465,10 @@ const sortedModules = (modules: readonly DrtModuleHash[]): readonly DrtModuleHas
 
 const byKey = <T extends { readonly key: string }>(a: T, b: T): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 
+/** The report's statement of the paths this run says nothing about (H-18, T-P6-60; EL-COMP-009 §8.1, EL-COMP-013 §3). */
+export const clockWarning = (key: string, excluded: number, cases: number): string =>
+  `${key}: ${excluded} of ${cases} case(s) read the host clock (\`new Date()\` / \`Date.now()\`) and are excluded from the comparison: those paths are PROVEN-only (a theorem over every clock can cover them, differential testing does not)`
+
 /** The report from its parts: totals, warnings and the verdict are derived,
  * never carried, so a merged report equals the single-process one. */
 function finalizeReport(
@@ -1472,6 +1485,8 @@ function finalizeReport(
   const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)
   const warnings: string[] = []
   for (const f of functions) {
+    const clock = f.outside[CLOCK_READ] ?? 0
+    if (clock > 0) warnings.push(clockWarning(f.key, clock, f.cases))
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
     if (f.ok + f.throw === 0) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }

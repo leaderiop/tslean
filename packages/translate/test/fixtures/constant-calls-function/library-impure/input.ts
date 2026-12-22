@@ -1,8 +1,8 @@
 // T-OUT-19 (C10.16): a callee whose library call has no value Lean can compute stays refused, and the detail names the call.
 export const roll = (): number => Math.random()
 export const ROLL: number = roll()
-// `Date.now()` reads the clock: refused by the front end since T-P6-32 (TSL-E214), so `stamp` and `STAMP` never reach the
-// translator (`STAMP` depends on a declaration that is not extracted, TSL-E217)
+// `Date.now()` reads the clock (T-P6-60): `stamp` takes its reads as a parameter, and the front end refuses `STAMP`
+// (TSL-E214: the module's load reads the clock), which never reaches the translator
 export const stamp = (): number => Date.now()
 export const STAMP: number = stamp()
 // partial in the model (T-OUT-17's class): a library call whose run leaves the model stays a located refusal

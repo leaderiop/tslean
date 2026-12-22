@@ -83,7 +83,14 @@ export interface OracleEntry {
    * the zone and its `main` instantiates it from `TSL_ZONE` (UTC when unset), while Node answers in the process's zone,
    * so a DRT run must state its zone or run in UTC (`zonelessProblem` in `@ts-lean/drt`). Absent: no zone is read. */
   readonly readsLocalTime?: true
+  /** Present when the declaration's run can read the host clock (T-P6-60, H-18; `ProgramIndex.clockReaders`): the oracle
+   * runs it with one fixed clock (`TsLean.JsDate.Clock.epoch`), whose reads are not Node's, so the DRT compares only the
+   * cases whose run in Node reads no clock and excludes the others (EL-COMP-009 §8.1). Absent: no clock is read. */
+  readonly readsClock?: true
 }
+
+/** The oracle refusal of an Effect function that reads the clock before its Effect exists (T-P6-60). */
+export const EFFECT_CLOCK = "an Effect function that reads the host clock has no oracle: the DRT's Effect run does not observe clock reads, so it could not exclude the cases that reach one (T-P6-60)"
 
 /** The Effect channels and the services record of an answered Effect entry (T-P5-14): what the DRT samples stub replies
  * from (an operation's `success`/`failure` channels) and the order the services script binds the ports in. */
@@ -389,16 +396,18 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     const base: OracleEntry = {
       key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported && !isClassMember(fn),
       params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
+      ...(view.index.clockReaders.has(fn.id as string) ? { readsClock: true as const } : {}),
     }
     try {
       translatorRefused(item.id)
       const params = fn.params.map((p) => codecOf(p.type, ctx))
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codecOf(thrown, ctx).enc
-      const call = `${ctx.view.names.ref(fn.id as string)}${thrown === null ? " (ε := Empty)" : ""}${params.map((_, i) => ` x${i}`).join("")}`
+      const call = `${ctx.view.names.ref(fn.id as string)}${thrown === null ? " (ε := Empty)" : ""}${base.readsClock === true ? " TsLean.JsDate.Clock.epoch" : ""}${params.map((_, i) => ` x${i}`).join("")}`
       const external = view.index.reachesExternal(fn.id as string) ? "true" : "false"
       // An Effect function (T-P5-14): the entry answers the RUN of the Effect it returns, under the services script.
       const channels = effectChannelsOf(fn.result, ctx)
       if (channels !== undefined) {
+        if (base.readsClock === true) throw new Refused(EFFECT_CLOCK)
         if (backwardModeOf(fn).k === "backward") throw new Refused("a backward-mode Effect function: the answer has no post-state form for an Effect run")
         const rendered = effectEntryLines(name, params, channels, encErr, external, call, ctx)
         out.push({

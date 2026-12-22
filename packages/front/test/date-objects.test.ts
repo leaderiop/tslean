@@ -109,12 +109,12 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     }
   })
 
-  it("the clock and the field constructor stay refused TSL-E214, located, never an external; local time is a form under realm.8 (T-P6-54), a string the parse form (T-P6-55)", () => {
+  it("the field constructor stays refused TSL-E214, located, never an external; `new Date()` is a clock read (T-P6-60); local time is a form under realm.8 (T-P6-54), a string the parse form (T-P6-55)", () => {
     // local time reads the run's one host offset function (realm.8): the members are forms over the parametric zone
     expect(outcome("localGet")).toMatchObject({ status: "extracted" })
     expect(outcome("localSetFresh")).toMatchObject({ status: "extracted" })
+    expect(outcome("clock")).toMatchObject({ status: "extracted" })
     const refused: Record<string, string> = {
-      clock: "`new Date()` reads the host clock",
       fields: "`new Date(year, month, …)` reads its fields in the host time zone",
     }
     for (const [name, text] of Object.entries(refused)) {
@@ -182,13 +182,15 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
     const str: TsirType = { k: "str" }
     const identity = { resolve: (t: TsirType) => t }
     const ctor = builtinRow(builtinRef("lib:es/Date#constructor")!)
-    expect(ctor.forms.map((f) => f.id)).toEqual(["Date.new:time", "Date.new:copy", "Date.new:parse"])
+    expect(ctor.forms.map((f) => f.id)).toEqual(["Date.new:now", "Date.new:time", "Date.new:copy", "Date.new:parse"])
     const construct = (args: readonly TsirType[], result: TsirType = DATE_VALUE_TYPE) => selectForm(ctor, { receiver: null, args, result }, identity)
     expect(construct([num])).toMatchObject({ k: "form", form: { id: "Date.new:time" } })
     expect(construct([{ k: "lit", value: 0 }])).toMatchObject({ k: "form", form: { id: "Date.new:time" } })
     expect(construct([DATE_VALUE_TYPE])).toMatchObject({ k: "form", form: { id: "Date.new:copy" } })
     expect(construct([ERROR_VALUE_TYPE]).k).not.toBe("form")
-    expect(construct([]).k).not.toBe("form")
+    // no argument is a clock read (T-P6-60)
+    expect(construct([])).toMatchObject({ k: "form", form: { id: "Date.new:now" } })
+    expect(construct([], str).k).not.toBe("form")
     expect(construct([str])).toMatchObject({ k: "form", form: { id: "Date.new:parse" } })
     expect(construct([num, num]).k).not.toBe("form")
     expect(construct([num], str).k).not.toBe("form")

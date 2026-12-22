@@ -1,5 +1,5 @@
-// T-P6-32: the `Date` and `Intl` members @formkit/tempo reaches. `Date.UTC` is the modelled form; every member that reads
-// host state (the clock, the host time zone, locale data) or a `Date` object stays refused, located.
+// T-P6-32: the `Date` and `Intl` members @formkit/tempo reaches. `Date.UTC` is the modelled form; locale data stays
+// refused, located; the clock (T-P6-60), the host time zone and `Date` objects are forms of later tasks.
 
 // `Date.UTC` with one, three and seven plain-number arguments, and with literal ones: the form `Date.UTC`.
 export function utc1(y: number): number {
@@ -24,7 +24,7 @@ export function utcMaybe(y: number, m: number | undefined): number {
   return Date.UTC(y, m)
 }
 
-// The clock: refused, never an external. `Date.parse(s)` of a string: the form `Date.parse` (T-P6-55).
+// The clock: the form `Date.now` (T-P6-60), never an external. `Date.parse(s)` of a string: the form `Date.parse` (T-P6-55).
 export function now(): number {
   return Date.now()
 }

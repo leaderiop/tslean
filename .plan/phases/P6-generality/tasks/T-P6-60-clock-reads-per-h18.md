@@ -3,7 +3,7 @@ id: T-P6-60
 title: "Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only)"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf128-impl-T-P6-60
 claimed_at: 2026-12-22T19:38Z
 size: M

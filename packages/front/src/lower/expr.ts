@@ -1586,24 +1586,20 @@ function unknownCallbackParam(ctx: LowerContext, lambda: Node, parameter: { read
   return yieldsUnknownElements(ctx, (view.expression as unknown as { expression: Node }).expression) ? UNKNOWN_TYPE : undefined
 }
 
-/** The `Date` statics that read host state (T-P6-32), with the reason each is refused: `Date.now` reads the clock
- * (ECMA-262 §21.4.3.1). `Date.UTC` is the form `Date.UTC`, which reads neither clock nor zone; `Date.parse(s)` of a string
- * is the form `Date.parse` (T-P6-55: the Date Time String Format, a local date-time over the parametric zone, realm.8),
- * and of any other argument is refused below with the form's reason. */
-const DATE_HOST_STATICS: ReadonlyMap<string, string> = new Map([
-  ["now", "`Date.now()` reads the host clock: two calls can differ, so no model value stands for it (T-P6-32)"],
-])
+/** The `Date` statics a call of which no form accepts is refused, never an opaque external (T-P6-32): an external is one
+ * fixed function of its arguments, which neither the host clock (`Date.now`, ECMA-262 §21.4.3.1; the form `Date.now` since
+ * T-P6-60) nor the conversion of an argument that is no string (`Date.parse`, T-P6-55) is. `Date.UTC` reads no host state. */
+const DATE_HOST_STATICS: ReadonlySet<string> = new Set(["now", "parse"])
 
 /** The `Date` instance members that read the host time zone (LocalTime, ECMA-262 §21.4.1.25) and have no form: Annex B's
  * two-digit-year pair (§B.2.3.1-2). The other local-time members are the forms `Date.getLocal` / `Date.setLocal` over the
  * parametric zone (realm.8, T-P6-54); a call of one that its form does not accept is refused with the form's reason. */
 const DATE_LOCAL_TIME_MEMBERS: ReadonlySet<string> = new Set(["getYear", "setYear"])
 
-/** Why a `Date` call that selects no form is refused (T-P6-52), by what the call would read: the host time zone, the
- * clock, a string parse, an implementation-defined string, or an operand the form does not take. */
+/** Why a `Date` call that selects no form is refused (T-P6-52), by what the call would read: the host time zone,
+ * a string parse, an implementation-defined string, or an operand the form does not take. */
 function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], reason: string): string {
   if (ref.placement === "constructor") {
-    if (arity === 0) return "`new Date()` reads the host clock: no model value stands for it (H-18, T-P6-60)"
     if (arity >= 2) return "`new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8, T-P6-54)"
     return `\`new Date(v)\`: ${reason}`
   }
@@ -1614,7 +1610,9 @@ function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], 
 }
 
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
-  const view = node as unknown as { expression: Node; arguments: readonly Node[] }
+  const call = node as unknown as { expression: Node; arguments?: readonly Node[] }
+  // `new Date` without an argument list is `new Date()` (ECMA-262 §13.3.5.1.1 step 4.a): its node has no `arguments`.
+  const view = { expression: call.expression, arguments: call.arguments ?? [] }
   const callee = view.expression
   const isNew = node.kind === SyntaxKind.NewExpression
 
@@ -1658,12 +1656,6 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (ref !== undefined && builtinRow(ref).facts.realm === "refused") {
     return refuseExpr(ctx, "TSL-E310", node, realmOperationRefusal(ref))
   }
-
-  // A `Date` static that reads host state is refused, never an opaque external (T-P6-32): an external is one fixed
-  // function of its arguments, so `Date.now() - Date.now()` would be `0` in the model while the clock moves between the two
-  // reads. By resolved origin, like the realm rows.
-  const hostRead = ref !== undefined && ref.owner === "Date" && ref.placement === "static" ? DATE_HOST_STATICS.get(ref.member) : undefined
-  if (hostRead !== undefined) return refuseExpr(ctx, "TSL-E214", node, hostRead)
 
   const model = origin === undefined ? undefined : ctx.registry.lookup(origin)
 
@@ -1793,7 +1785,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           if (errorValue) {
             return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: canonicalModelId(ref), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
           }
-          // `new Date(t)` / `new Date(d)` (T-P6-52, realm.7): a fresh `Date` cell. `Date(…)` without `new` returns a string
+          // `new Date(t)` / `new Date(d)` (T-P6-52, realm.7), `new Date()` (a clock read, T-P6-60): a fresh `Date` cell. `Date(…)` without `new` returns a string
           // (§21.4.2.1 step 1), never the cell: it selects no form (its result is no `Date`).
           if (ref.owner === "Date" && isNew) {
             return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: canonicalModelId(ref), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
@@ -1814,7 +1806,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // A `Date` no form models (T-P6-52) is refused, located, by what it reads (`TSL-E214`): never an opaque external,
       // which would be one fixed function of its arguments.
       // `Date.parse` of an argument that is not a string (T-P6-55) is refused too: its `ToString` runs a conversion.
-      if (ref.owner === "Date" && (ref.placement === "instance" || (ref.placement === "constructor" && isNew) || (ref.placement === "static" && ref.member === "parse"))) {
+      if (ref.owner === "Date" && (ref.placement === "instance" || (ref.placement === "constructor" && isNew) || (ref.placement === "static" && DATE_HOST_STATICS.has(ref.member)))) {
         return refuseExpr(ctx, "TSL-E214", node, dateRefusal(ref, view.arguments.length, args, selected.reason))
       }
       // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).

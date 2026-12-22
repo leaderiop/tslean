@@ -62,6 +62,8 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       ...(e.effect !== undefined && e.refused === null && runEffects ? { effect: e.effect } : {}),
       // realm.8 (T-P6-54): the oracle reads its zone from TSL_ZONE, Node from the process (`zonelessProblem`).
       ...(e.readsLocalTime === true ? { readsLocalTime: true } : {}),
+      // H-18 (T-P6-60): the oracle's clock is not Node's, so the cases that read it are excluded.
+      ...(e.readsClock === true ? { readsClock: true } : {}),
     }
   })
   const literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))

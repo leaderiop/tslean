@@ -55,6 +55,23 @@ export interface DeclarationScope {
    * a read of the local at that constructor's kind is the arm's payload. Shared by a lambda's scope (the arm is in its
    * lexical scope); set and undone only by `withMatched`. */
   readonly matched: Map<string, MatchedCarrier>
+  /** The clock of a function that reads the host clock (T-P6-60, H-18): `null` for every other declaration. A lambda's
+   * scope shares it, but no lambda reads it (`emitFunction` refuses the function, `clockUseProblem`). */
+  readonly clock: ClockScope | null
+}
+
+/** The clock parameter of a function and the supply of its sites (`lean/TsLean/Lib/Clock.lean`). */
+export interface ClockScope {
+  /** The parameter's Lean name (a reserving fresh name, so no local of the function shadows it). */
+  readonly name: string
+  /** The next site: every emission of a read, or of a call of a reader, takes one, in evaluation order, and none is
+   * handed out twice, so two emitted reads never share a value. */
+  site(): number
+}
+
+function clockScope(names: DeclarationNames): ClockScope {
+  let sites = 0
+  return { name: names.fresh("clock"), site: () => sites++ }
 }
 
 /** What a function's `JsResult` is parameterised by: `generic` (the function never throws: `{ε : Type}`), `opaque`
@@ -105,14 +122,15 @@ export function writtenBackOf(fn: TsirFunction, program: ProgramIndex): Set<stri
  * - A module constant: `ε`, or `TsLean.TslValue` when it meets a function-typed record field (T-OUT-11); forward; a
  *   `void` result (a constant has no enclosing function to `return` from); its flow sites.
  *
- * It reads `names` but hands out no fresh name, so building the scope does not move the declaration's fresh supply.
+ * It hands out a fresh name only for the clock parameter of a function that reads the clock (T-P6-60); building any other
+ * scope does not move the declaration's fresh supply.
  * A function whose mode is refused is the caller's to refuse first (`emitFunction`); here it is read as forward. */
 export function declarationScope(names: DeclarationNames, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): DeclarationScope {
   const source = names.source
   if (!("params" in source)) {
     const constant = source as TsirConst
     const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : "ε"
-    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map() }
+    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
@@ -141,5 +159,6 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     locals: new Map(),
     flows: functionFlows(fn, flowContext, BUILTIN_FLOW_FACTS),
     matched: new Map(),
+    clock: program.clockReaders.has(fn.id as string) ? clockScope(names) : null,
   }
 }

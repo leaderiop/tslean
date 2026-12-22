@@ -22,6 +22,7 @@ import TsLean.Tests.GridDateObjects
 import TsLean.Tests.GridDateZones
 import TsLean.Tests.DateZone
 import TsLean.Tests.DateParse
+import TsLean.Tests.Clock
 
 /-!
 Import-only aggregator for TsLean test modules.

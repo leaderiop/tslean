@@ -479,6 +479,8 @@ export function describeEffectNode(node: EffectNode): string {
   if (node.k === "other") {
     switch (node.node.k) {
       case "stack": return "RangeError: call stack exhausted"
+      // Never built for an Effect run: an Effect function that reads the clock has no oracle entry (`EFFECT_CLOCK`, T-P6-60).
+      case "clock": return "the run read the host clock"
       case "timeout": return `timeout after ${node.node.ms} ms`
       case "unencodable": return `unencodable ${node.node.what}: ${node.node.message}`
       case "harness": return `runner error: ${node.node.message}`

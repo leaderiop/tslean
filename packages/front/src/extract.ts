@@ -19,7 +19,7 @@ import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM
 import { asyncAssumptions } from "./adapters/async.ts"
 import { effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
-import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
+import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
@@ -149,6 +149,10 @@ export async function extractProgram(
       // whole program's fact re-judges them here, before any pass reads the program as final.
       // (TEST ONLY `keepReceiverMutation` keeps every declaration `TSL-E313` would refuse, these included.)
       if (options.keepReceiverMutation !== true) refuseAfterLowering(program, outcomes, provisionalRefusals(program))
+      // Clock reads (H-18, T-P6-60): each is one fresh value of the run, so one where a place of the program can run twice, or
+      // where no clock reaches, is refused. Judged on the program before the ownership refusals, which only remove
+      // declarations: a use of a reader removed later is refused anyway (`TSL-E217`).
+      refuseAfterLowering(program, outcomes, clockRefusals(program).map((r) => ({ decl: r.decl, code: "TSL-E214", message: `line ${r.span.line}: ${r.message}`, span: r.span })))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const boundaries = collectExactBoundaries(program, options.repoRoot)

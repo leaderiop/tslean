@@ -1,4 +1,4 @@
-import { exprParts, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { clockConstantProblem, clockUseProblem, clockUses, exprParts, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
 import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
@@ -72,6 +72,11 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const mutated = mode.k === "backward" ? mode.mutated : []
   // A lambda that can throw carries the post-state at its creation: refused when a write can come after it.
   if (mode.k === "backward") refuseLateWriteLambdas(fn, mutated, program)
+  // A clock read with no position of its own (T-P6-60, H-18): the front end refuses it; a TSIR from elsewhere may hold one.
+  for (const use of clockUses(fn.body, program.clockReaders)) {
+    const problem = clockUseProblem(use)
+    if (problem !== null) refuse("TSL-E500", problem)
+  }
   // The locals a call of a backward function writes back to (the caller's `let mut`s), and the parameters among them:
   // a parameter the function writes back to but does not return would lose the update to its own caller.
   const writtenBack = writtenBackOf(fn, program)
@@ -95,7 +100,8 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     scope.locals.set(String(p.id), p.type)
     return { name, text: `(${mangleIdent(name)} : ${tyOf(p.type, scope)})` }
   })
-  const binder = kind === "generic" ? "{ε : Type} " : ""
+  // A function that reads the clock takes the reads of its run first (T-P6-60): every theorem about it quantifies over them.
+  const binder = `${kind === "generic" ? "{ε : Type} " : ""}${scope.clock === null ? "" : `(${scope.clock.name} : TsLean.JsDate.Clock) `}`
   const resultType = tyOf(fn.result, scope)
   const signature = backward === null
     ? `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} ${resultType} :=`
@@ -388,12 +394,13 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
 
 /** T-OUT-19 (C10.16, D-05): the library calls a callee may hold in a constant's initialiser are the catalogue's facade forms
  * (`@ts-lean/tsir/builtins#FORM_IDS`: `Math.floor`, `reduce`, `filter`, `some`, `sort`, `new Set`, …). Each is a
- * deterministic function of its operands, with no randomness, clock or I/O, and is modelled by a `TsLean` row, so in a
+ * deterministic function of its operands, with no randomness or I/O, and is modelled by a `TsLean` row (a clock read is not:
+ * a constant that reaches one, `Date.now` or `new Date()`, is refused before, {@link emitConstant}, T-P6-60), so in a
  * callee it is judged exactly as when the same call is written directly in the initialiser: the reference run
  * ({@link checkConstant}, T-OUT-17) decides whether the run stays inside the model, and Lean's `rfl` checks it completes.
  * A write a form performs (`sort` of a parameter) is a parameter write, refused on its own (`mutatesParams`). A library
  * call with no facade form (`form: null`: an adapter operation, such as the Effect library's) has no row and no value
- * Lean can compute; an opaque external (`Math.random`, `Date.now`, an unmodelled member) is an `extCall`, judged by
+ * Lean can compute; an opaque external (`Math.random`, an unmodelled member) is an `extCall`, judged by
  * {@link firstExternal}. */
 const PURE_LIBRARY_FORMS: ReadonlySet<string> = new Set(FORM_IDS)
 
@@ -509,6 +516,8 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // coerces to is nothing), exactly the "no result type" an unset field used to mean.
   // A constant that meets a function-typed record field is typed under `TslValue`, not an auto-bound `ε` (T-OUT-11).
   const fixed = program.fixedError(constant.id as string)
+  const clockUse = clockUses(value, program.clockReaders)[0]
+  if (clockUse !== undefined) refuse("TSL-E502", clockConstantProblem(clockUse))
   const scope = declarationScope(names, program, lean, flowContext)
   const emitted = emitExpr(value, scope)
   const name = lean.site(constant.id as string)

@@ -1,4 +1,4 @@
-import { exprParts, isPrimitiveType, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirVisitor } from "@ts-lean/tsir"
+import { clockConstantProblem, clockReaders, clockUseProblem, clockUses, exprParts, isPrimitiveType, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirVisitor } from "@ts-lean/tsir"
 import { programFreshResults } from "./ownership/local.ts"
 import { isFreshStorage, NO_FRESH_RESULTS, valueRoots, writeCallOf, type FreshResults, type ValueRoots } from "./value-sources.ts"
 
@@ -60,6 +60,37 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
     ;(fn.effects as unknown as { throws: boolean }).throws = throwsOf.get(fn.id) === true
   }
   return program
+}
+
+/** A declaration whose use of the host clock has no position of its own, with where and why. */
+export interface ClockRefusal {
+  readonly decl: DeclId
+  readonly message: string
+  readonly span: SourceSpan
+}
+
+/** The declarations that read the clock where a read cannot be one fresh value of the model (H-18 option (a), T-P6-60; the
+ * rule is `@ts-lean/tsir` (`clock.ts`)): in a loop, in a function value or an Effect computation, through a function
+ * value, and in a module constant. Each names its first such use. A constant is judged before a function that reads it,
+ * whose own refusal is then the use of a refused declaration (`TSL-E217`). */
+export function clockRefusals(program: TsirProgram): readonly ClockRefusal[] {
+  const readers = clockReaders(program.modules)
+  const out: ClockRefusal[] = []
+  for (const module of program.modules) {
+    for (const constant of module.constants) {
+      const use = clockUses(constant.value, readers)[0]
+      if (use !== undefined) out.push({ decl: constant.id, message: clockConstantProblem(use), span: use.span })
+    }
+    for (const fn of module.functions) {
+      for (const use of clockUses(fn.body, readers)) {
+        const problem = clockUseProblem(use)
+        if (problem === null) continue
+        out.push({ decl: fn.id, message: problem, span: use.span })
+        break
+      }
+    }
+  }
+  return out
 }
 
 /** One total walk (`@ts-lean/tsir` (`walk.ts`), T-P0-33): object/spread fields, spread

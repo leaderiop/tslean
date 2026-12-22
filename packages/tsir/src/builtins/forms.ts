@@ -95,6 +95,8 @@ export const FORM_IDS = [
   "Date.setLocal",
   "Date.new:parse",
   "Date.parse",
+  "Date.now",
+  "Date.new:now",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
@@ -1263,6 +1265,23 @@ const FORMS: Record<FormId, CallForm> = {
     accepts: (call, types) => {
       if (call.receiver !== null) return "`Date.parse` is a static of `Date`, not called on a receiver"
       return call.args[0] !== undefined && isStrType(types.resolve(call.args[0])) ? undefined : "a `Date.parse` argument that is not a string (`ToString` of another value runs its own conversion)"
+    },
+  },
+  // `Date.now()` (§21.4.3.1) and `new Date()` (§21.4.2.1 step 3): a read of the host clock (T-P6-60, H-18 option (a)). Each
+  // evaluation is a fresh time value, an input of the run: never a function of the call's (empty) arguments. The
+  // translator emits it as `clock.now n` / `clock.date n`, a position in the function's `TsLean.JsDate.Clock` parameter
+  // (`lean/TsLean/Lib/Clock.lean`), and refuses it where one position would stand for two reads (`../clock.ts`).
+  "Date.now": {
+    id: "Date.now",
+    args: { min: 0, max: 0 },
+    accepts: (call) => (call.receiver === null ? undefined : "`Date.now` is a static of `Date`, not called on a receiver"),
+  },
+  "Date.new:now": {
+    id: "Date.new:now",
+    args: { min: 0, max: 0 },
+    accepts: (call) => {
+      if (call.receiver !== null) return "a `Date` is constructed with `new`, not on a receiver"
+      return isDateValueType(call.result) ? undefined : "the constructed value is not the modelled `Date`"
     },
   },
   // `new Date(d)` of a `Date` (§21.4.2.1 step 4.a: a value with a [[DateValue]] slot is read directly, `thisTimeValue`,

@@ -61,7 +61,7 @@ export function iso(d: Date): string {
   return d.toISOString()
 }
 
-// Local time is a form under realm.8 (T-P6-54), a string the parse form (T-P6-55); refused: the clock (H-18).
+// Local time is a form under realm.8 (T-P6-54), a string the parse form (T-P6-55), `new Date()` a clock read (T-P6-60).
 export function localGet(d: Date): number {
   return d.getHours()
 }

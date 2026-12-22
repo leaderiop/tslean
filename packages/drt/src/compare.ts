@@ -93,6 +93,8 @@ export type NodeCapture =
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
    * exceeded`): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }
+  /** The run of a declaration whose model reads the clock read the host's (`new Date()`, `Date.now()`; H-18, T-P6-60). */
+  | { readonly k: "clock" }
   | { readonly k: "timeout"; readonly ms: number }
   /** The result/thrown value, or the post-state of a mutated parameter, has no `tsl-value/0` form at its declared
    * type (a `num`-typed result that is a string, a record missing a required field, a function value): the program
@@ -377,6 +379,10 @@ export type OutsideReason =
   | "div?"
   | "crash"
   | "node-stack"
+  | typeof CLOCK_READ
+
+/** The outside reason of a case whose run in Node read the host clock (H-18, T-P6-60): the path is PROVEN-only. */
+export const CLOCK_READ = "clock-read"
 
 /** The kind of a real mismatch: the Node/Lean outcome pair, or a Node-side
  * observation the model has no counterpart for. Shrinking preserves it. */
@@ -503,6 +509,8 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (lean.k === "garbled") return { bucket: "harness", detail: `oracle protocol violation (${lean.problem}): ${lean.line.slice(0, 200)}` }
   if (lean.k === "error") return { bucket: "harness", detail: `oracle request error: ${lean.message}` }
   if (node.k === "harness") return { bucket: "harness", detail: `node runner: ${node.message}` }
+  // The run read the host clock (T-P6-60, H-18): the two sides had different reads, so nothing they answered is comparable.
+  if (node.k === "clock") return { bucket: "outside", reason: CLOCK_READ }
   // An Effect function's answer to a declaration compared as a plain one: the request and the entry disagree.
   if (lean.k === "success" || lean.k === "failure" || lean.k === "defect" || lean.k === "unscripted") return { bucket: "harness", detail: `the oracle answered an Effect run (${lean.k}) to a request compared as a plain call (EL-COMP-009 §7.6)` }
   // 2. The Lean side left the verified model (§7.2): outside, whatever Node did.

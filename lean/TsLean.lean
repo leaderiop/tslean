@@ -22,6 +22,7 @@ import TsLean.Regex
 import TsLean.Lib.Date
 import TsLean.Lib.DateZone
 import TsLean.Lib.DateParse
+import TsLean.Lib.Clock
 import TsLean.Nullish
 
 /-!

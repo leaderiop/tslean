@@ -66,11 +66,16 @@ export type Thrown =
   | { readonly k: "error"; readonly error: JsErrorInfo }
   | { readonly k: "value"; readonly value: unknown }
 
+/** Present when the runner observes the clock (`TsRunnerOptions.observeClock`) and the call read it before it completed. */
+interface ClockFact {
+  readonly clockRead?: true
+}
+
 export type TsOutcome =
-  | { readonly k: "returned"; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] }
-  | { readonly k: "threw"; readonly thrown: Thrown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] }
+  | ({ readonly k: "returned"; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
+  | ({ readonly k: "threw"; readonly thrown: Thrown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] } & ClockFact)
   /** The engine's own call-stack limit: not ECMAScript semantics. */
-  | { readonly k: "stack" }
+  | ({ readonly k: "stack" } & ClockFact)
   | { readonly k: "timeout"; readonly ms: number }
   | { readonly k: "runner"; readonly cause: "load" | "load-timeout" | "not-callable" | "uncloneable" | "died"; readonly message: string }
 
@@ -84,6 +89,10 @@ export interface TsRunnerOptions {
   /** The settle bound (ms, default `DEFAULT_SETTLE_MS`): how long a module's pending timers and I/O requests are
    * waited for after a call returned, so that a fault they raise is observed. See `TsRunner.faults` for the exact limit. */
   readonly settleMs?: number
+  /** Observe the module's reads of the host clock (T-P6-60, H-18): the worker's `Date` reports `new Date()`, `Date()` and
+   * `Date.now()`, and a call's outcome says whether it made one (`clockRead`). `Date` keeps its behaviour and its
+   * identity for the module (`instanceof`, `d.constructor === Date`, subclasses). Absent: `Date` is the engine's own. */
+  readonly observeClock?: boolean
 }
 
 /** A fault the user's module raised that belongs to no call: an unhandled rejection or an uncaught exception
@@ -230,6 +239,25 @@ function ensureHandlers() {
   } catch {}
 }
 ensureHandlers()
+// The clock observer (T-P6-60): installed before the module is imported, so a \`const D = Date\` of the module is observed too.
+let clockRead = false
+if (workerData.observeClock === true) {
+  const HostDate = Date
+  const { construct, apply } = Reflect
+  const hostNow = HostDate.now
+  const observed = new Proxy(HostDate, {
+    construct(target, args, newTarget) {
+      if (args.length === 0) clockRead = true
+      return construct(target, args, newTarget === observed ? target : newTarget)
+    },
+    // \`Date(…)\` without \`new\` is the current time as a string, whatever its arguments (ECMA-262 §21.4.2.1 step 1).
+    apply(target, self, args) { clockRead = true; return apply(target, self, args) },
+  })
+  const hidden = { writable: true, enumerable: false, configurable: true }
+  Object.defineProperty(HostDate, "now", { ...hidden, value: { now() { clockRead = true; return hostNow() } }.now })
+  Object.defineProperty(HostDate.prototype, "constructor", { ...hidden, value: observed })
+  Object.defineProperty(globalThis, "Date", { ...hidden, value: observed })
+}
 // The settle (T-RUN-03 review F1): after the user's code returned, wait until the worker holds no pending timer, immediate or I/O request, or until \`ms\` have passed. A fault raised by anything armed in time is then reported before the reply, not lost with the worker. It looks at what is armed, not at the clock: only a timer within the poll granularity of the bound is scheduling-dependent.
 // The worker's own port (the one the calls arrive on) is always held and is not the module's.
 const pending = () => resourcesOf().filter((kind) => kind !== "MessagePort").length
@@ -274,6 +302,7 @@ async function drain() {
           else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
           else {
             const last = call.args[call.args.length - 1]
+            clockRead = false
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
             const r = call.rest === true && Array.isArray(last) ? target(...call.args.slice(0, -1), ...last) : target(...call.args)
             outcome = { ok: true, value: call.async ? await r : r }
@@ -283,6 +312,7 @@ async function drain() {
           else if (thrown instanceof Error) outcome = { ok: false, error: errorInfo(thrown) }
           else outcome = { ok: false, value: thrown }
         }
+        if (clockRead && call.kind !== "constant") outcome.clockRead = true
         const erased = []
         if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased)
         call.args.forEach((a, i) => walk(a, "$arg" + i, erased))
@@ -338,6 +368,7 @@ interface WorkerReply {
   readonly value?: unknown
   readonly args?: readonly unknown[]
   readonly erased?: readonly Erased[]
+  readonly clockRead?: boolean
   /** An Effect run's Exit (T-P5-03c), its further reasons and its recorded port calls. */
   readonly exit?: EffectExit
   readonly others?: number
@@ -370,13 +401,14 @@ const messageOf = (failure: unknown): string => (failure instanceof Error ? fail
 /** Map one worker reply to an outcome; a malformed reply is a `died`, never a throw. */
 function outcomeOf(reply: WorkerReply): AnyOutcome {
   if (reply.runner !== undefined) return { k: "runner", cause: reply.runner, message: reply.message ?? "unknown runner error" }
-  if (reply.stack === true) return { k: "stack" }
+  const clock: ClockFact = reply.clockRead === true ? { clockRead: true } : {}
+  if (reply.stack === true) return { k: "stack", ...clock }
   const argsAfter = reply.args ?? []
   const erased = reply.erased ?? []
   if (reply.exit !== undefined) return { k: "exit", exit: reply.exit, others: reply.others ?? 0, portCalls: reply.portCalls ?? [], argsAfter, erased }
-  if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased }
-  if (reply.error !== undefined) return { k: "threw", thrown: { k: "error", error: reply.error }, argsAfter, erased }
-  if (reply.ok === false) return { k: "threw", thrown: { k: "value", value: reply.value }, argsAfter, erased }
+  if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased, ...clock }
+  if (reply.error !== undefined) return { k: "threw", thrown: { k: "error", error: reply.error }, argsAfter, erased, ...clock }
+  if (reply.ok === false) return { k: "threw", thrown: { k: "value", value: reply.value }, argsAfter, erased, ...clock }
   return { k: "runner", cause: "died", message: "the worker sent a reply the runner does not know" }
 }
 
@@ -397,6 +429,7 @@ class Runner implements TsRunner {
   private readonly loadTimeoutMs: number
   private readonly perCall: boolean
   private readonly settleMs: number
+  private readonly observeClock: boolean
   private nextSettleId = -1
   /** The finished outcome of the head call of a per-call worker, waiting for the end of its settle (F6). */
   private held: AnyOutcome | null = null
@@ -408,6 +441,7 @@ class Runner implements TsRunner {
     this.loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS
     this.perCall = options.isolation === "per-call"
     this.settleMs = options.settleMs ?? DEFAULT_SETTLE_MS
+    this.observeClock = options.observeClock === true
   }
 
   faults(): readonly TsFault[] {
@@ -432,7 +466,7 @@ class Runner implements TsRunner {
     this.ready = false
     let worker: Worker
     try {
-      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl, settleMs: this.perCall ? this.settleMs : 0 } })
+      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl, settleMs: this.perCall ? this.settleMs : 0, observeClock: this.observeClock } })
     } catch (failure) {
       this.worker = null
       this.failAll({ k: "runner", cause: "died", message: `cannot start the worker: ${messageOf(failure)}` })

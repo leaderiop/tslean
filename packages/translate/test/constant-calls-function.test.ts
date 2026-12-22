@@ -572,9 +572,10 @@ describe("a constant that calls a module function using a modelled, pure library
       expect(of(name).detail, name).toMatch(detail)
     }
     for (const name of ["roll", "viaRoll", "floorHalf", "sorted"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
-    // `Date.now()` reads the clock: the front end refuses `stamp` (TSL-E214, T-P6-32) and `STAMP` with it, so neither is a
-    // translator outcome (an external would be one fixed value, the clock is not)
-    for (const name of ["stamp", "STAMP"]) expect({ name, outcome: of(name) }).toEqual({ name, outcome: undefined })
+    // `Date.now()` reads the clock (T-P6-60): `stamp` is emitted over a clock parameter, and the front end refuses `STAMP`
+    // (TSL-E214), so it is no translator outcome (the translator's own refusal: `clock-reads.test.ts`)
+    expect(of("stamp").status).toBe("emitted")
+    expect(of("STAMP")).toBeUndefined()
     // Node loads it: the refusals are coverage (no value Lean can compute, or one the model erases), not a defect of the source.
     expect((await nodeLoad(impure)).status).toBe(0)
   })

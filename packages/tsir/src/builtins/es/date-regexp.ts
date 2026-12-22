@@ -5,8 +5,9 @@ import { classified, VALUE_OF_OPERAND } from "./members.ts"
 // host state. `Date` objects (T-P6-52, realm.7): `new Date(t)`, `new Date(d)`, the time value, the UTC getters, `setTime`
 // and the `setUTC*` setters run the time-value cell of the same module. The local-time getters, `getTimezoneOffset` and
 // the local setters (T-P6-54, realm.8) run over the parametric zone of `lean/TsLean/Lib/DateZone.lean`. The rest stays
-// refused: `new Date(y, m, …)` reads its fields in the host zone, `new Date()` / `Date.now()` the clock (T-P6-60), and the
-// string conversions carry an implementation-defined format. `new Date(s)` and `Date.parse(s)` of a string (T-P6-55) read
+// refused: `new Date(y, m, …)` reads its fields in the host zone, and the string conversions carry an
+// implementation-defined format. `new Date()` and `Date.now()` (T-P6-60, H-18) read the clock: each evaluation is a fresh
+// input of the run (`lean/TsLean/Lib/Clock.lean`). `new Date(s)` and `Date.parse(s)` of a string (T-P6-55) read
 // the Date Time String Format (§21.4.1.32) of `lean/TsLean/Lib/DateParse.lean`, local time over the same zone. `RegExp` (T-P6-07): the literal (the constructor row's
 // `RegExp.literal` form, built only by the front end's literal lowering; `new RegExp(…)` itself stays refused) and
 // `RegExp#test` (`RegExp.test`, selected only where `lastIndex` is unobservable, `LASTINDEX_FREE_FORMS`) run the
@@ -31,10 +32,12 @@ registerArea(
       // §21.4.2.1 step 4.a), the time value, the UTC fields and the setters that read no host time zone, over the
       // time-value cell of `lean/TsLean/Lib/Date.lean`. A setter writes its receiver (the `Date#set*` row of `catalogue.ts`'s
       // writers): R-ReceiverMutation admits it on fresh storage only (`TSL-E313`).
-      { owner: "Date", member: "constructor", placement: "constructor", facts: {}, forms: ["Date.new:time", "Date.new:copy", "Date.new:parse"], spec: "ECMA-262 §21.4.2.1 Date ( ...values ) (step 4.a reads a Date argument's [[DateValue]] slot; step 4.b.ii parses a string as Date.parse does, §21.4.1.32; step 4.b-c TimeClip(ToNumber(v)))" },
+      { owner: "Date", member: "constructor", placement: "constructor", facts: {}, forms: ["Date.new:now", "Date.new:time", "Date.new:copy", "Date.new:parse"], spec: "ECMA-262 §21.4.2.1 Date ( ...values ) (step 3: no argument reads the clock; step 4.a reads a Date argument's [[DateValue]] slot; step 4.b.ii parses a string as Date.parse does, §21.4.1.32; step 4.b-c TimeClip(ToNumber(v)))" },
       // T-P6-55 (realm.8 for a local date-time, spec 007 §10): `Date.parse(s)` of a string, the Date Time String Format
       // (§21.4.1.32) of `lean/TsLean/Lib/DateParse.lean`; a string outside the format fails `unsupported` at run time.
       { owner: "Date", member: "parse", placement: "static", facts: {}, forms: ["Date.parse"], spec: "ECMA-262 §21.4.3.2 Date.parse ( string ) (the Date Time String Format, §21.4.1.32; no implementation-specific fallback)" },
+      // T-P6-60 (H-18 option (a)): a read of the host clock, a fresh input of the run at every evaluation (`../../clock.ts`).
+      { owner: "Date", member: "now", placement: "static", facts: {}, forms: ["Date.now"], spec: "ECMA-262 §21.4.3.1 Date.now ( ) (the time value of the current time)" },
       { owner: "Date", member: "getTime", placement: "instance", facts: TIME_VALUE_RESULT, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.10 Date.prototype.getTime" },
       { owner: "Date", member: "valueOf", placement: "instance", facts: VALUE_OF_OPERAND, forms: ["Date.timeValue"], spec: "ECMA-262 §21.4.4.44 Date.prototype.valueOf" },
       ...["FullYear", "Month", "Date", "Day", "Hours", "Minutes", "Seconds", "Milliseconds"].map((field) => ({ owner: "Date", member: `getUTC${field}`, placement: "instance" as const, facts: TIME_VALUE_RESULT, forms: ["Date.getUTC" as const], spec: `ECMA-262 §21.4.4 Date.prototype.getUTC${field}` })),

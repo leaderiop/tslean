@@ -82,10 +82,13 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
   let attributed = 0 // stray oracle lines already reported on an earlier run
 
   const runnerOf = (fn: DrtFunction): TsRunner => {
-    let runner = runners.get(fn.modulePath)
+    // A declaration that reads the clock runs on a runner that observes it (T-P6-60); the module's others keep the engine's `Date`.
+    const observeClock = fn.readsClock === true
+    const key = `${observeClock ? "clock" : "plain"}:${fn.modulePath}`
+    let runner = runners.get(key)
     if (runner === undefined) {
-      runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation })
-      runners.set(fn.modulePath, runner)
+      runner = openTsRunner(fn.modulePath, { timeoutMs: env.timeoutMs, isolation, observeClock })
+      runners.set(key, runner)
     }
     return runner
   }

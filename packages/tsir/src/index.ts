@@ -10,5 +10,6 @@ export * from "./flows.ts"
 export * from "./goldens.ts"
 export * from "./ids.ts"
 export * from "./unknown.ts"
+export * from "./clock.ts"
 
 export const VERSION = "0.0.0" as const
