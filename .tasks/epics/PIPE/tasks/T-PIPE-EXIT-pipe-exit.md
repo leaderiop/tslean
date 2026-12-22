@@ -102,3 +102,19 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 - Why: D-12 L1 (one spawner) does not hold. `scripts/run-check.mjs:642`, `scripts/tsl-census-e2e.mjs:389` and `scripts/dpg1-pack.mjs:77` run the resolved `lake` outside the toolchain module, and check step 82 passes on them. This task may not change code (Pitfalls).
 - Every command listed in Instructions step 2 was run; the measurements and the draft report are on the branch `tsl/T-PIPE-EXIT-pipe-exit`.
 - Next: after T-PIPE-12 merges, rebase the branch, re-run the exit checks, finish the report.
+
+### 2026-12-22T03:22Z · wf122-impl-T-PIPE-EXIT · blocked (measurements)
+- Did: `.tasks/reports/PIPE-exit.md` (draft, verdict "not closed"), `.plan/GLOSSARY.md` (four terms). No code changed. This was a new claim: no earlier branch or reviewer finding existed.
+- Acceptance (left unticked while blocked; detail in the report):
+  - exit checks of step 2: all give the expected result except the literal deletion pattern (four matches, all in `lean-toolchain.test.ts`, none the deleted code). D-12 L1 fails outside the listed commands (report §2)
+  - glossary: four rows, alphabetical
+  - `node .tasks/tracker.mjs` → exit 0 on `main` before the filing; C07.16 is now open
+  - `pnpm check` → deferred to §9 step 5, after the unblock
+- Commands: `check-lean-seam` → 0; `lean-scenarios --check` → 0 (12 equal); steps 81, 82, 85 → 0; the six seam and pipeline test files → 247 passed; `verify.test.ts` → 42 passed; `pipeline.test.ts` with `TSL_LAKE=/nonexistent` → 60 passed; four probes → as specified; red proofs of L1 to L5 → exit 1 each, scratch files removed
+- Cheap gates (rebased on c0d58a1ea): `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff` (2 paths), `tests/check-plan.test.ts` → 0
+- Baseline-only: n/a (no full check)
+- Probes: no implementation, so no implementer mutations
+- Regenerated artifacts: unchanged
+- Flakes: none (1-minute load 17 to 41 during the runs)
+- Deviations: the T-PIPE-06 review entry names a T-PIPE-11 amendment that is in no commit; the append-only entry was left as it is
+- Next: T-PIPE-12, then rebase, re-measure and finish the report; `train: solo` (epic exit)
