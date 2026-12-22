@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 41 | 0 | 47 | 82 % |
+| [TRK](epics/TRK/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 41 | 0 | 47 | 82 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 5 | 1 | 0 | 0 | 0 | 0 | 258 | 0 | 264 | 98 % |
+| **all** | 4 | 2 | 0 | 0 | 0 | 0 | 258 | 0 | 264 | 98 % |
 
 Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 6 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 6 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` |  | M | process | — |
+_None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -109,7 +107,7 @@ _None._
 | T42 | Needless serialisation and unsound eligibility: PROTOCOL §3 rule 4 compared whole paths a… | T-TRK-42 (`done`) | closed |
 | T43 | Stale hub: `packages/front/src/types.ts` stays in the closed D-19 `HUBS` list (`scripts/c… | T-TRK-43 (`done`) | closed |
 | T44 | Unrecorded regenerated artifact: since T-RUN-07 (82708ab17) check-step 86 (`node scripts/… | T-TRK-44 (`done`) | closed |
-| T45 | The DRT mutation report gate accepts a report that is not a complete run: `checkFresh` (c… | T-TRK-45 (`todo`) | open |
+| T45 | The DRT mutation report gate accepts a report that is not a complete run: `checkFresh` (c… | T-TRK-45 (`claimed`) | open |
 | T46 | A plain local `pnpm check` still starts Stryker while D-21 defers mutation: step 68 and t… | T-TRK-46 (`done`) | closed |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
@@ -455,7 +453,7 @@ T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-TRK-42](epics/TRK/tasks/T-TRK-42-touches-granularity-and-hub-tooling.md) | check-plan enforces D-19: V11 (file-granular touches, PROTOCOL §5.1), `--touches-diff <id>` against the task file on `main`, the closed HUBS list with the cap of 2 and `hub_exclusive` in "Eligible now", and the V8/V10 hub exemption within the cap | `done` | wf85-impl-T-TRK-42 | M | soundness | W0 | — | D-19 | T42 | — |
 | [T-TRK-43](epics/TRK/tasks/T-TRK-43-drop-split-front-types-from-hub-list.md) | Drop `packages/front/src/types.ts` from the §8.1 shared-hub list: after the T-P0-80 split it is a 13-line re-export entry, not a hub | `done` | wf106-impl-T-TRK-43 | S |  | W0 | — | D-19 | T43 | — |
 | [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `done` | wf124-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
-| [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) ★ | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `todo` | — | M |  | W1 | T-TRK-44, T-P2-138 | D-11, D-14 | T45 | — |
+| [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) ★ | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `claimed` | wf128-impl-T-TRK-45 | M |  | W1 | T-TRK-44, T-P2-138 | D-11, D-14 | T45 | — |
 | [T-TRK-46](epics/TRK/tasks/T-TRK-46-check-default-no-stryker.md) | A plain `pnpm check` starts no Stryker while D-21 defers mutation: the default profile skips what the `ci` profile skips | `done` | wf126-impl-T-TRK-46 | S |  | W51 | T-PIPE-12 | D-21 | T46 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46 | D-01, D-10, D-11, D-12 | — | — |
 
