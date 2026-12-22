@@ -21,6 +21,16 @@ touches:
   - "spec/README.md"
   - "fixtures/README.md"
   - "spec/components/013-tsl-report.md"
+  - "packages/front/src/registry/index.ts"
+  - "packages/front/test/external-and-callback-mutation.test.ts"
+  - "packages/front/test/externals-params.test.ts"
+  - "packages/front/test/class-member-kinds.test.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/substitution-base.test.ts"
+  - "packages/front/test/throws.test.ts"
+  - "packages/front/test/effects-trust.test.ts"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
