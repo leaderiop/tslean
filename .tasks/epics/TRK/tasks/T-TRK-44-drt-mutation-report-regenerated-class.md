@@ -3,8 +3,8 @@ id: T-TRK-44
 title: "Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision"
 phase: TRK
 lane: process
-status: blocked
-owner: wf122-impl-T-TRK-44
+status: review
+owner: wf124-impl-T-TRK-44
 claimed_at: 2026-12-22T03:10Z
 size: S
 priority: normal
@@ -64,7 +64,7 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 - **Deleted:** none. **Kept unchanged:** `tests/drt-mutation-fresh.test.ts` and check-step 86.
 
 ## Acceptance criteria
-- [ ] `.tasks/decisions/D-22-drt-mutation-report-class.md` exists, is Decided, and names the report, its generator and check-step 86
+- [x] `.tasks/decisions/D-22-drt-mutation-report-class.md` exists, is Decided, and names the report, its generator and check-step 86
 - [x] `node scripts/check-plan.mjs` exits 0; `npx vitest run tests/check-plan.test.ts` exits 0
 - [x] PROTOCOL §8 and `.tasks/README.md` agree with D-22 (`rg -n 'drt/mutation.json' .plan/PROTOCOL.md .tasks/README.md`)
 - [ ] `pnpm check` exits 0 (§7 exception (a): the diff touches `scripts/**`)
@@ -117,3 +117,24 @@ A decision `D-22` says whether `.reports/tsl/drt/mutation.json` is a D-11 regene
 - Deviations: 1 (no panel) not accepted, it is the blocker; 2 (supersedes nothing) accepted if the panel keeps Option B.
 - Open: T-TRK-10 waits on this task. T-P2-138 is not affected: the report is exclusive under §3 rule 4 and step 86 is strict on `main` today, whatever D-22 says.
 - Next: after the panel, a short re-review of the new diff, then solo (§7 exception (a)).
+
+### 2026-12-22T08:11Z · wf124-impl-T-TRK-44 · blocked → in-progress → review
+- Unblocked: the panel met. Workflow run wf_5aace77a-2e9, 2026-12-22, three independent judges (soundness, throughput, consistency), convened by the orchestrator: **Option B, 3 to 0**, with M1 to M5 amended.
+- Reviewer checklist:
+  - [x] D-22 `decided_by` and "Panel record" cite the panel: run id, judges, votes, where they differ, the soundness dissent on M4 with its risk, and the risks each judge recorded.
+  - [x] D-22 M1 to M5, PROTOCOL §8, `.tasks/README.md`, the `check-plan.mjs` comment and the tests follow the amended ruling. D-22's "Demand is low" sentence is qualified, and its second Open risks row now records a residual risk (the §9 exceptions apply only when the full run is an acceptance command).
+  - [x] status `review`; acceptance line 1 ticked.
+- Tests: the §8 test now pins one or more clauses of each of M1 to M5; a new test pins the `.tasks/README.md` row (the reviewer's fourth survivor).
+- Filed: **T-TRK-45** (finding T45) on `main`, 659921aea: `--check-fresh` enforces the M5 fields and id completeness, and `--only` refuses the default `--out`. Edges: it depends on T-TRK-44 and T-P2-138; T-TRK-10 and T-TRK-EXIT depend on it. Reproduced before filing: `node scripts/drt-mutation.mjs --only no-such-id --out .tmp/partial.json` → exit 0 with 0 mutants, then `--check-fresh --out .tmp/partial.json` → "is fresh", exit 0.
+- Acceptance (branch rebased onto 659921aea, no conflict; tree before this entry 0eb90a890e8c6845d85d500d10850611066fe22e):
+  - `npx vitest run tests/check-plan.test.ts` → 221 passed before the PROTOCOL edit, 222 after; `node scripts/check-plan.mjs` → exit 0 (766 tasks valid).
+  - `rg -n 'drt/mutation.json' .plan/PROTOCOL.md .tasks/README.md` → PROTOCOL line 219, README line 103, both agreeing with D-22.
+  - `pnpm check` exits 0: deferred to §9 step 5. Not re-run here: the one implementer run of §7 exception (a) is recorded in the first entry (before this rebase and these edits), and it had no failure to confirm a fix for. Since then `scripts/**` changed in comment text only.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-TRK-44` → 0 (6 paths, all inside); check-steps `10-plan-lint` and `86-drt-mutation-fresh` → ok; `npx vitest run tests/check-plan.test.ts tests/vitest-projects.test.ts tests/drt-mutation-fresh.test.ts` → 242 passed. Load 16.3. No package touched.
+- Probes (`mutation → killing test`, `tests/check-plan.test.ts`, each restored): 13/13 killed.
+  - README: report "is in it"; `--out` optional; "may commit a partial" run → "says in the .tasks README regenerated row …" (3).
+  - PROTOCOL §8: exit 2 is fresh; amend after the generator; implementer "never" commits; "any generator exit"; "a merge train runs the generator"; "or a hand merge"; "or with `--only`"; `selection` anything; "shared" for "exclusive" → "names the DRT mutation report in §8 …" (9).
+  - `REGENERATED` gains the report → "does not exempt the DRT mutation report …" and "lists exactly the seven regenerated globs …" (1).
+- Regenerated artifacts: unchanged; the report, its generator and check-step 86 are untouched. Hubs: none held. Flakes: none.
+- Deviations: none open; the first entry's deviation 1 (no panel) is resolved. The demand figure in D-22 (37 commits) is this agent's own `git log` count over slightly different paths than the judge's "about 30"; both are given.
+- Next: reviewer, short re-review of the new diff, then solo (§7 exception (a), §9 step 5).
