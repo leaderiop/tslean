@@ -3,7 +3,7 @@ id: T-P6-85
 title: "An overloaded function is extracted through its implementation: `sameDay` and `diffDays` of tempo"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf132-impl-T-P6-85
 claimed_at: 2026-12-22T23:24Z
 size: M
