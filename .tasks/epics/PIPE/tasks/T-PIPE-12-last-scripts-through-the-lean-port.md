@@ -3,7 +3,7 @@ id: T-PIPE-12
 title: "The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts"
 phase: PIPE
 lane: evidence
-status: in-progress
+status: review
 owner: wf123-impl-T-PIPE-12
 claimed_at: 2026-12-22T08:06Z
 size: S
@@ -64,10 +64,10 @@ No file under `scripts/`, `spec/scripts/` or `tests/` runs `lake` or `lean` exce
 - **New:** the red cases and `tests/pipe-12-*.test.ts`. **Deleted:** nothing. **Kept unchanged:** `tests/run-check.test.ts`, `tests/tsl-census-e2e.test.ts`, `tests/pipe-11-*.test.ts`.
 
 ## Acceptance criteria
-- [ ] `rg -n 'resolveLake\([^)]*\)\s*\.\s*path|lakeBin' scripts spec/scripts tests -g '!scripts/check-lean-seam.mjs'` → no match.
-- [ ] `node scripts/check-lean-seam.mjs` → exit 0; with each of the three old spellings restored in turn → exit 1, `L1`.
-- [ ] `pnpm vitest run packages/cli/test/lean-toolchain.test.ts tests/pipe-12-*.test.ts tests/run-check.test.ts tests/tsl-census-e2e.test.ts` → passes.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `rg -n 'resolveLake\([^)]*\)\s*\.\s*path|lakeBin' scripts spec/scripts tests -g '!scripts/check-lean-seam.mjs'` → no match.
+- [x] `node scripts/check-lean-seam.mjs` → exit 0; with each of the three old spellings restored in turn → exit 1, `L1`.
+- [x] `pnpm vitest run packages/cli/test/lean-toolchain.test.ts tests/pipe-12-*.test.ts tests/run-check.test.ts tests/tsl-census-e2e.test.ts` → passes.
+- [x] `node scripts/check-plan.mjs` exits 0.
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo, §7 exception (a)).
 
 ## Pitfalls
@@ -81,3 +81,25 @@ No file under `scripts/`, `spec/scripts/` or `tests/` runs `lake` or `lean` exce
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T09:25Z · wf123-impl-T-PIPE-12 · in-progress → review
+- Did: `run-check.mjs` builds EffectLean with `buildAsync` + `reportLeanRun`, `tsl-census-e2e.mjs` asks `build(workspace, ["--no-build", lean])`, `dpg1-pack.mjs` asks `version(process.cwd())`; none reads `.path`. The four `packages/`-only L1 scans now apply to every file outside the module; `EXEMPT_UNTIL` is still `src/` alone. `LITERAL_FIRST` skips a path builder (`path.join`, `path.resolve`, bare `join`/`resolve`), so check step 52 passes without an exemption.
+- Choices recorded:
+  - **Census, lake cannot run: fail loudly** (Instructions 2). `measureE2e` throws when lake is missing (before the CLI runs) or is killed; the old wrapper turned both into `built: false`, a measurement nobody made. The module no longer resolves lake at import.
+  - **run-check, interrupt.** `buildAsync` puts lake in its own process group, so Ctrl-C no longer reaches it. `finish` aborts the call, which kills lake; a test pins it with SIGTERM.
+  - **run-check, visible changes.** Lake's output is printed only when the build fails (it was streamed). A lake that cannot be started fails the step with exit 1; it was exit 4.
+- Acceptance:
+  - `rg -n 'resolveLake\([^)]*\)\s*\.\s*path|lakeBin' scripts spec/scripts tests -g '!scripts/check-lean-seam.mjs'` → no match (exit 1)
+  - `node scripts/check-lean-seam.mjs` → exit 0. With `main`'s copy of each script restored in turn → exit 1, `L1`: `run-check.mjs:642`, `tsl-census-e2e.mjs:55`, `dpg1-pack.mjs:77`
+  - `pnpm vitest run packages/cli/test/lean-toolchain.test.ts tests/pipe-12-lean-scripts.test.ts tests/run-check.test.ts tests/tsl-census-e2e.test.ts` (plus both `pipe-11` files and `tests/vitest-projects.test.ts`) → 7 files, 109 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - `pnpm check` exits 0: the reviewer's line, deferred to §9 step 5. The implementer's one run under §7 exception (a), on the code commit → exit 0, 17668 tests, 0 unexpected failures, the 3 known `evaluate-decision.differential` failures. `baseline-only: yes`. It contains the whole `packages/cli` suite and every check step.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-PIPE-12` → 0. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 82-lean-seam` → 0; `--step 52-lake-tslean-examples` → 0.
+- Red first: `tests/pipe-12-lean-scripts.test.ts` against `main`'s three scripts → 7 of 9 fail (the two dpg1-pack tests pass on both: its behaviour is unchanged).
+- Mutations (30 of 30 killed), by killing test:
+  - `run-check.mjs` → pipe-12 "a failing build fails the gate…": result swallowed; `reportLeanRun` dropped; target dropped. "a passing build is one…": wrong workspace. "a lake killed by a signal, or missing…": the throw read as status 0. "an interrupted run (SIGTERM)…": the abort cleanup removed; the signal not passed.
+  - `tsl-census-e2e.mjs` → pipe-12 "asks lake about every generated module…": `=== 0` → `>= 0`, → `!== 0`; `--no-build` dropped; wrong workspace. "a lake that cannot run is an error…": the throw caught as not built. "a missing lake is an error before the CLI runs": lake resolved late.
+  - `dpg1-pack.mjs` → pipe-12 "records UNAVAILABLE…": the fallback removed. "records `lake env lean --version`…": wrong workspace.
+  - `check-lean-seam.mjs` → lean-toolchain "L1: each of those spellings fails in a script…": the `packages/` restriction restored; the exemption check removed; each of the 4 scans disabled. "L1: a path built from the lean/ directory…": the path-builder test removed, inverted, unanchored at either end, without `join`, without `resolve`, without the bare form; the callee captured without its dots. "the repository passes": the module itself scanned.
+- Touches: the glob was narrowed to `tests/pipe-12-lean-scripts.test.ts` in the claim commit. `vitest.config.ts` gains one `SPAWNING_TESTS` entry (§8). No §8.1 hub, no `spec/` change, no regenerated artifact.
+- Open: none. Review solo (§7 exception (a)).
