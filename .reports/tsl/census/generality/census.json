@@ -83,9 +83,9 @@
       "problem": null,
       "declarations": 220,
       "extracted": 15,
-      "typeOnly": 17,
+      "typeOnly": 19,
       "reexport": 72,
-      "refused": 116,
+      "refused": 114,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
@@ -102,10 +102,10 @@
         },
         "types": {
           "declarations": 25,
-          "typeOnly": 17,
+          "typeOnly": 19,
           "translated": 5,
           "endToEnd": 5,
-          "refused": 8
+          "refused": 6
         }
       },
       "verifyAgrees": true,
@@ -118,7 +118,7 @@
           "realm.8": 1
         }
       },
-      "errorDiagnostics": 122,
+      "errorDiagnostics": 119,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
@@ -127,7 +127,7 @@
           "refused": 0
         },
         "types": {
-          "typeOnly": 17,
+          "typeOnly": 19,
           "emitted": 5,
           "refused": 0
         },
@@ -197,16 +197,16 @@
     "measured": 3,
     "declarations": 637,
     "extracted": 48,
-    "typeOnly": 133,
+    "typeOnly": 135,
     "reexport": 112,
-    "refused": 344,
+    "refused": 342,
     "values": {
       "extracted": 48,
       "emitted": 48,
       "refused": 0
     },
     "types": {
-      "typeOnly": 133,
+      "typeOnly": 135,
       "emitted": 23,
       "refused": 0
     },
@@ -226,22 +226,22 @@
       },
       "types": {
         "declarations": 229,
-        "typeOnly": 134,
+        "typeOnly": 136,
         "translated": 24,
         "endToEnd": 24,
-        "refused": 95
+        "refused": 93
       }
     },
     "endToEndLibraries": 3,
     "valueTranslationRate": 1,
     "codeRanking": [
       {
-        "code": "TSL-E103",
+        "code": "TSL-E217",
         "declarations": 62,
         "libraries": {
-          "std-semver@f834d02": 1,
-          "tempo@e80e7f2": 52,
-          "zod@ca42965": 9
+          "std-semver@f834d02": 28,
+          "tempo@e80e7f2": 33,
+          "zod@ca42965": 1
         }
       },
       {
@@ -270,15 +270,6 @@
         }
       },
       {
-        "code": "TSL-E217",
-        "declarations": 32,
-        "libraries": {
-          "std-semver@f834d02": 28,
-          "tempo@e80e7f2": 3,
-          "zod@ca42965": 1
-        }
-      },
-      {
         "code": "TSL-E230",
         "declarations": 27,
         "libraries": {
@@ -296,12 +287,29 @@
         }
       },
       {
+        "code": "TSL-E103",
+        "declarations": 15,
+        "libraries": {
+          "std-semver@f834d02": 1,
+          "tempo@e80e7f2": 5,
+          "zod@ca42965": 9
+        }
+      },
+      {
         "code": "TSL-E214",
-        "declarations": 11,
+        "declarations": 14,
         "libraries": {
           "std-semver@f834d02": 5,
-          "tempo@e80e7f2": 5,
+          "tempo@e80e7f2": 8,
           "zod@ca42965": 1
+        }
+      },
+      {
+        "code": "TSL-E117",
+        "declarations": 10,
+        "libraries": {
+          "tempo@e80e7f2": 7,
+          "zod@ca42965": 3
         }
       },
       {
@@ -319,11 +327,11 @@
         }
       },
       {
-        "code": "TSL-E117",
+        "code": "TSL-E313",
         "declarations": 9,
         "libraries": {
-          "tempo@e80e7f2": 6,
-          "zod@ca42965": 3
+          "std-semver@f834d02": 1,
+          "tempo@e80e7f2": 8
         }
       },
       {
@@ -337,9 +345,9 @@
       },
       {
         "code": "TSL-E246",
-        "declarations": 6,
+        "declarations": 7,
         "libraries": {
-          "tempo@e80e7f2": 5,
+          "tempo@e80e7f2": 6,
           "zod@ca42965": 1
         }
       },
@@ -353,9 +361,9 @@
       },
       {
         "code": "TSL-E123",
-        "declarations": 4,
+        "declarations": 5,
         "libraries": {
-          "tempo@e80e7f2": 1,
+          "tempo@e80e7f2": 2,
           "zod@ca42965": 3
         }
       },
@@ -381,14 +389,6 @@
         }
       },
       {
-        "code": "TSL-E313",
-        "declarations": 3,
-        "libraries": {
-          "std-semver@f834d02": 1,
-          "tempo@e80e7f2": 2
-        }
-      },
-      {
         "code": "TSL-E108",
         "declarations": 2,
         "libraries": {
@@ -407,6 +407,13 @@
         "declarations": 2,
         "libraries": {
           "zod@ca42965": 2
+        }
+      },
+      {
+        "code": "TSL-E232",
+        "declarations": 2,
+        "libraries": {
+          "tempo@e80e7f2": 2
         }
       },
       {
@@ -438,6 +445,13 @@
         }
       },
       {
+        "code": "TSL-E302",
+        "declarations": 1,
+        "libraries": {
+          "tempo@e80e7f2": 1
+        }
+      },
+      {
         "code": "TSL-E309",
         "declarations": 1,
         "libraries": {
@@ -456,29 +470,6 @@
   "gaps": [
     {
       "stage": "extract",
-      "code": "TSL-E103",
-      "construct": "union of object, primitive members",
-      "class": "construct",
-      "declarations": 49,
-      "diagnostics": 49,
-      "libraries": {
-        "tempo@e80e7f2": 48,
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "t:src/types.ts#DateInput",
-          "message": "The union is not discriminated: Date | string"
-        },
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#ArrayKeys",
-          "message": "The union is not discriminated: number | \"at\" | \"concat\" | \"copyWithin\" | \"entries\" | \"every\" | \"fill\" | \"filter\" | \"find\" | \"findIndex\" | \"findLast\" | \"findLastIndex\" | \"flat\" | \"flatMap\" | \"forEach\" | \"includes\" | \"indexOf\" | \"join\" | \"keys\" | \"lastIndexOf\" | \"length\" | \"map\" | \"pop\" | \"push\" | \"reduce\" | \"reduceRight\" | \"reverse\" | \"shift\" | \"slice\" | \"some\" | \"sort\" | \"splice\" | \"toLocaleString\" | \"toReversed\" | \"toSorted\" | \"toSpliced\" | \"toString\" | \"unshift\" | \"values\" | \"with\" | unique symbol | unique symbol"
-        }
-      },
-      "rank": 1
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E107",
       "construct": "class <name>",
       "class": "construct",
@@ -493,7 +484,7 @@
           "message": "Class types are outside the verified subset: class ZodError: TSL-E122 is generic — monomorphization lands in T-P0-19"
         }
       },
-      "rank": 2
+      "rank": 1
     },
     {
       "stage": "extract",
@@ -511,7 +502,7 @@
           "message": "Class is outside the v0 record+methods shape: class ZodAny has heritage — it extends a generic base (type arguments), which the record model does not instantiate"
         }
       },
-      "rank": 3
+      "rank": 2
     },
     {
       "stage": "extract",
@@ -546,7 +537,7 @@
           "message": "union ZodIssueOptionalMessage is refused, member custom, field params: A value typed `any` cannot be verified: `any` reached through another declaration"
         }
       },
-      "rank": 4
+      "rank": 3
     },
     {
       "stage": "extract",
@@ -569,7 +560,7 @@
           "message": "This statement form is outside the verified subset: function createZodEnum is overloaded: 2 call signatures and an implementation (lines 4166-4174); an overload set is outside v0 (one signature per function)"
         }
       },
-      "rank": 5
+      "rank": 4
     },
     {
       "stage": "extract",
@@ -593,10 +584,10 @@
       "code": "TSL-E117",
       "construct": "union mixes literal and object members",
       "class": "construct",
-      "declarations": 9,
-      "diagnostics": 9,
+      "declarations": 10,
+      "diagnostics": 10,
       "libraries": {
-        "tempo@e80e7f2": 6,
+        "tempo@e80e7f2": 7,
         "zod@ca42965": 3
       },
       "examples": {
@@ -609,7 +600,7 @@
           "message": "This union mixes literal and object members: union mixes literal and object members"
         }
       },
-      "rank": 6
+      "rank": 5
     },
     {
       "stage": "extract",
@@ -627,7 +618,7 @@
           "message": "A value typed `any` cannot be verified: explicit `any`"
         }
       },
-      "rank": 7
+      "rank": 6
     },
     {
       "stage": "extract",
@@ -655,7 +646,7 @@
           "message": "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)"
         }
       },
-      "rank": 8
+      "rank": 7
     },
     {
       "stage": "extract",
@@ -673,7 +664,7 @@
           "message": "Generic declaration is outside the verified subset: DIRTY is generic — no monomorphic call site resolved a type-argument tuple (a type argument is not inferable or does not map to a verified type)"
         }
       },
-      "rank": 9
+      "rank": 8
     },
     {
       "stage": "extract",
@@ -696,7 +687,7 @@
           "message": "Constructor call is outside the registry: new RegExp: RegExp.literal expects 2 argument(s)"
         }
       },
-      "rank": 10
+      "rank": 9
     },
     {
       "stage": "extract",
@@ -722,6 +713,29 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E246",
+      "construct": "an index read whose use needs the element, with `<name>` off",
+      "class": "construct",
+      "declarations": 6,
+      "diagnostics": 6,
+      "libraries": {
+        "tempo@e80e7f2": 5,
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#escapeTokens",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
+        },
+        "zod@ca42965": {
+          "decl": "v:src/types.ts#floatSafeRemainder",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
+        }
+      },
+      "rank": 10
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E244",
       "construct": "<name> holds module state that the function <name>, which is not extracted",
       "class": "consequence",
@@ -744,29 +758,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E246",
-      "construct": "an index read whose use needs the element, with `<name>` off",
-      "class": "construct",
-      "declarations": 5,
-      "diagnostics": 5,
-      "libraries": {
-        "tempo@e80e7f2": 4,
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#escapeTokens",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
-        },
-        "zod@ca42965": {
-          "decl": "v:src/types.ts#floatSafeRemainder",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
-        }
-      },
-      "rank": 11
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E107",
       "construct": "type <name> depends on the refused class <name>",
       "class": "construct",
@@ -781,7 +772,7 @@
           "message": "Class types are outside the verified subset: type AnyZodObject depends on the refused class ZodObject (t:src/types.ts#ZodObject)"
         }
       },
-      "rank": 12
+      "rank": 11
     },
     {
       "stage": "extract",
@@ -804,7 +795,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: optional field `precision` also admits null"
         }
       },
-      "rank": 13
+      "rank": 12
     },
     {
       "stage": "extract",
@@ -827,7 +818,7 @@
           "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
-      "rank": 14
+      "rank": 13
     },
     {
       "stage": "extract",
@@ -850,7 +841,7 @@
           "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
         }
       },
-      "rank": 15
+      "rank": 14
     },
     {
       "stage": "extract",
@@ -868,7 +859,7 @@
           "message": "This expression form is outside the verified subset: a read of `.groups` of a match array: the model carries the matched substring and the captures, not the array's `index`, `input`, `groups` and `indices` properties"
         }
       },
-      "rank": 16
+      "rank": 15
     },
     {
       "stage": "extract",
@@ -886,7 +877,7 @@
           "message": "Switch fall-through with a non-empty case body: a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-` or `+`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
         }
       },
-      "rank": 17
+      "rank": 16
     },
     {
       "stage": "extract",
@@ -904,7 +895,7 @@
           "message": "Module-level code the model does not run: the namespace errorUtil runs its body when the module loads, and the model does not run it"
         }
       },
-      "rank": 18
+      "rank": 17
     },
     {
       "stage": "extract",
@@ -922,7 +913,7 @@
           "message": "Malformed spec annotation: `//@ts-ignore` — the keyword must be `requires`, `ensures` or `exact`, not `ts-ignore`"
         }
       },
-      "rank": 19
+      "rank": 18
     },
     {
       "stage": "extract",
@@ -940,7 +931,7 @@
           "message": "Spec annotation is not attached to a function: no declaration follows the `//@` block"
         }
       },
-      "rank": 20
+      "rank": 19
     },
     {
       "stage": "extract",
@@ -956,6 +947,29 @@
         "std-semver@f834d02": {
           "decl": "v:semver/compare.ts#compare",
           "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
+        }
+      },
+      "rank": 20
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E103",
+      "construct": "union of object, primitive members",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "tempo@e80e7f2": 1,
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/formatDuration.ts#formatDuration",
+          "message": "The union is not discriminated: number | Partial<Record<DurationUnit, number>>"
+        },
+        "zod@ca42965": {
+          "decl": "t:src/types.ts#ArrayKeys",
+          "message": "The union is not discriminated: number | \"at\" | \"concat\" | \"copyWithin\" | \"entries\" | \"every\" | \"fill\" | \"filter\" | \"find\" | \"findIndex\" | \"findLast\" | \"findLastIndex\" | \"flat\" | \"flatMap\" | \"forEach\" | \"includes\" | \"indexOf\" | \"join\" | \"keys\" | \"lastIndexOf\" | \"length\" | \"map\" | \"pop\" | \"push\" | \"reduce\" | \"reduceRight\" | \"reverse\" | \"shift\" | \"slice\" | \"some\" | \"sort\" | \"splice\" | \"toLocaleString\" | \"toReversed\" | \"toSorted\" | \"toSpliced\" | \"toString\" | \"unshift\" | \"values\" | \"with\" | unique symbol | unique symbol"
         }
       },
       "rank": 21
@@ -1125,6 +1139,24 @@
     {
       "stage": "extract",
       "code": "TSL-E214",
+      "construct": "`<name>` reads the host clock",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/date.ts#date",
+          "message": "This expression form is outside the verified subset: `new Date()` reads the host clock: no model value stands for it (H-18, T-P6-60)"
+        }
+      },
+      "rank": 31
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E214",
       "construct": "element access key on a record whose value is not fixed by the program's constants",
       "class": "construct",
       "declarations": 2,
@@ -1138,7 +1170,7 @@
           "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys"
         }
       },
-      "rank": 31
+      "rank": 32
     },
     {
       "stage": "extract",
@@ -1156,7 +1188,7 @@
           "message": "This statement form is outside the verified subset: a default value in a destructuring declaration applies only when the read is `undefined` — read the element, then apply the default with `??`"
         }
       },
-      "rank": 32
+      "rank": 33
     },
     {
       "stage": "extract",
@@ -1174,7 +1206,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 33
+      "rank": 34
     },
     {
       "stage": "extract",
@@ -1192,7 +1224,79 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 34
+      "rank": 35
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E232",
+      "construct": "function <name> inside blocks hoist unpredictably",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#createPartMap",
+          "message": "Function declaration inside a block: function declarations inside blocks hoist unpredictably — declare at module level (P0-08) or bind an arrow to a const"
+        }
+      },
+      "rank": 36
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E313",
+      "construct": "`Date#setDate` mutates its receiver, the local `<name>`",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/handleDateOverflow.ts#handleOverflow",
+          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setDate` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
+        }
+      },
+      "rank": 37
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E313",
+      "construct": "`Date#setFullYear` mutates its receiver, the local `<name>`",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/addYear.ts#addYear",
+          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setFullYear` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
+        }
+      },
+      "rank": 38
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E313",
+      "construct": "`Date#setMonth` mutates its receiver, the local `<name>`",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/addMonth.ts#addMonth",
+          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setMonth` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
+        }
+      },
+      "rank": 39
     },
     {
       "stage": "extract",
@@ -1210,7 +1314,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setUTCFullYear` mutates its receiver, the local `wall`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 35
+      "rank": 40
     },
     {
       "stage": "extract",
@@ -1228,7 +1332,7 @@
           "message": "A call hands a value to an external without the matching contract clause: calendarDiff hands the parameter `current` to the function value `addUnit`, whose body is not in the program: a write by it would not reach the model (spec 007 R-External)"
         }
       },
-      "rank": 36
+      "rank": 41
     },
     {
       "stage": "extract",
@@ -1246,7 +1350,7 @@
           "message": "union ZodIssueOptionalMessage is refused, member invalid_union, field unionErrors: Class types are outside the verified subset: class ZodError: TSL-E122 is generic — monomorphization lands in T-P0-19"
         }
       },
-      "rank": 37
+      "rank": 42
     },
     {
       "stage": "extract",
@@ -1264,7 +1368,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with a rest member (member index 1)"
         }
       },
-      "rank": 38
+      "rank": 43
     },
     {
       "stage": "extract",
@@ -1282,7 +1386,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with an optional member (member index 2)"
         }
       },
-      "rank": 39
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1300,7 +1404,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with rest or optional member"
         }
       },
-      "rank": 40
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1318,7 +1422,7 @@
           "message": "This type reference does not resolve to a declared type: `never` is unresolvable in v0"
         }
       },
-      "rank": 41
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1336,7 +1440,7 @@
           "message": "Constructor call is outside the registry: new Intl.DateTimeFormat"
         }
       },
-      "rank": 42
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1354,12 +1458,12 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 43
+      "rank": 48
     },
     {
       "stage": "extract",
       "code": "TSL-E214",
-      "construct": "`<name>` reads the host clock",
+      "construct": "`<name>` reads its fields in the host time zone",
       "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
@@ -1368,11 +1472,11 @@
       },
       "examples": {
         "tempo@e80e7f2": {
-          "decl": "v:src/fourDigitYear.ts#fourDigitYear",
-          "message": "This expression form is outside the verified subset: `new Date()` reads the host clock: no model value stands for it (H-18, T-P6-60)"
+          "decl": "v:src/weekNumber.ts#weekNumber",
+          "message": "This expression form is outside the verified subset: `new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8, T-P6-54)"
         }
       },
-      "rank": 44
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1390,7 +1494,25 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 45
+      "rank": 50
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E214",
+      "construct": "unsupported expression form",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/tzDate.ts#tzDate",
+          "message": "This expression form is outside the verified subset: unsupported expression form (SyntaxKind 231)"
+        }
+      },
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -1408,7 +1530,92 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 46
+      "rank": 52
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "addDay uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/addDay.ts#addDay",
+          "message": "This declaration depends on a declaration that is not extracted: addDay uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "addHour uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/addHour.ts#addHour",
+          "message": "This declaration depends on a declaration that is not extracted: addHour uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "addMillisecond uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/addMillisecond.ts#addMillisecond",
+          "message": "This declaration depends on a declaration that is not extracted: addMillisecond uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "addMinute uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/addMinute.ts#addMinute",
+          "message": "This declaration depends on a declaration that is not extracted: addMinute uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "addSecond uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/addSecond.ts#addSecond",
+          "message": "This declaration depends on a declaration that is not extracted: addSecond uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
     },
     {
       "stage": "extract",
@@ -1424,6 +1631,23 @@
         "tempo@e80e7f2": {
           "decl": "v:src/relative.ts#amount",
           "message": "This declaration depends on a declaration that is not extracted: amount uses v:src/relative.ts#wall, and it is refused (TSL-E313)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "applyOffset uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/applyOffset.ts#applyOffset",
+          "message": "This declaration depends on a declaration that is not extracted: applyOffset uses v:src/date.ts#date, and it is refused (TSL-E214)"
         }
       }
     },
@@ -1492,6 +1716,57 @@
         "std-semver@f834d02": {
           "decl": "v:semver/range_intersects.ts#comparatorsSatisfiable",
           "message": "This declaration depends on a declaration that is not extracted: comparatorsSatisfiable uses v:semver/range_intersects.ts#comparatorIntersects, and it is refused (TSL-E217)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "dayEnd uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/dayEnd.ts#dayEnd",
+          "message": "This declaration depends on a declaration that is not extracted: dayEnd uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "dayOfYear uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/dayOfYear.ts#dayOfYear",
+          "message": "This declaration depends on a declaration that is not extracted: dayOfYear uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "dayStart uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/dayStart.ts#dayStart",
+          "message": "This declaration depends on a declaration that is not extracted: dayStart uses v:src/date.ts#date, and it is refused (TSL-E214)"
         }
       }
     },
@@ -1702,6 +1977,40 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
+      "construct": "hourEnd uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/hourEnd.ts#hourEnd",
+          "message": "This declaration depends on a declaration that is not extracted: hourEnd uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "hourStart uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/hourStart.ts#hourStart",
+          "message": "This declaration depends on a declaration that is not extracted: hourStart uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
       "construct": "increment uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -1713,6 +2022,40 @@
         "std-semver@f834d02": {
           "decl": "v:semver/increment.ts#increment",
           "message": "This declaration depends on a declaration that is not extracted: increment uses v:semver/_shared.ts#parseBuild, and it is refused (TSL-E213)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "isFuture uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/isFuture.ts#isFuture",
+          "message": "This declaration depends on a declaration that is not extracted: isFuture uses v:src/isAfter.ts#isAfter, and it is refused (TSL-E230)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "isPast uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/isPast.ts#isPast",
+          "message": "This declaration depends on a declaration that is not extracted: isPast uses v:src/isBefore.ts#isBefore, and it is refused (TSL-E230)"
         }
       }
     },
@@ -1804,6 +2147,108 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
+      "construct": "minuteEnd uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/minuteEnd.ts#minuteEnd",
+          "message": "This declaration depends on a declaration that is not extracted: minuteEnd uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "minuteStart uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/minuteStart.ts#minuteStart",
+          "message": "This declaration depends on a declaration that is not extracted: minuteStart uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "monthDays uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/monthDays.ts#monthDays",
+          "message": "This declaration depends on a declaration that is not extracted: monthDays uses v:src/monthEnd.ts#monthEnd, and it is refused (TSL-E217)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "monthEnd uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/monthEnd.ts#monthEnd",
+          "message": "This declaration depends on a declaration that is not extracted: monthEnd uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "monthStart uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/monthStart.ts#monthStart",
+          "message": "This declaration depends on a declaration that is not extracted: monthStart uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "nearestDay uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/nearestDay.ts#nearestDay",
+          "message": "This declaration depends on a declaration that is not extracted: nearestDay uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
       "construct": "notEquals uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -1815,6 +2260,23 @@
         "std-semver@f834d02": {
           "decl": "v:semver/not_equals.ts#notEquals",
           "message": "This declaration depends on a declaration that is not extracted: notEquals uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "offset uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/offset.ts#offset",
+          "message": "This declaration depends on a declaration that is not extracted: offset uses v:src/deviceTZ.ts#deviceTZ, and it is refused (TSL-E230)"
         }
       }
     },
@@ -1872,6 +2334,23 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
+      "construct": "removeOffset uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/removeOffset.ts#removeOffset",
+          "message": "This declaration depends on a declaration that is not extracted: removeOffset uses v:src/applyOffset.ts#applyOffset, and it is refused (TSL-E217)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
       "construct": "satisfies uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -1883,6 +2362,74 @@
         "std-semver@f834d02": {
           "decl": "v:semver/satisfies.ts#satisfies",
           "message": "This declaration depends on a declaration that is not extracted: satisfies uses v:semver/_test_comparator_set.ts#testComparatorSet, and it is refused (TSL-E217)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "setHour uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/setHour.ts#setHour",
+          "message": "This declaration depends on a declaration that is not extracted: setHour uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "setMilliseconds uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/setMilliseconds.ts#setMilliseconds",
+          "message": "This declaration depends on a declaration that is not extracted: setMilliseconds uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "setMinutes uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/setMinutes.ts#setMinutes",
+          "message": "This declaration depends on a declaration that is not extracted: setMinutes uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "setSeconds uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/setSeconds.ts#setSeconds",
+          "message": "This declaration depends on a declaration that is not extracted: setSeconds uses v:src/date.ts#date, and it is refused (TSL-E214)"
         }
       }
     },
@@ -1956,6 +2503,91 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "weekEnd uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/weekEnd.ts#weekEnd",
+          "message": "This declaration depends on a declaration that is not extracted: weekEnd uses v:src/weekStart.ts#weekStart, and it is refused (TSL-E217)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "weekStart uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/weekStart.ts#weekStart",
+          "message": "This declaration depends on a declaration that is not extracted: weekStart uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "yearDays uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/yearDays.ts#yearDays",
+          "message": "This declaration depends on a declaration that is not extracted: yearDays uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "yearEnd uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/yearEnd.ts#yearEnd",
+          "message": "This declaration depends on a declaration that is not extracted: yearEnd uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "yearStart uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/yearStart.ts#yearStart",
+          "message": "This declaration depends on a declaration that is not extracted: yearStart uses v:src/date.ts#date, and it is refused (TSL-E214)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E219",
       "construct": "the implicit ToString of a union of primitive members depends on the kind of value it holds",
       "class": "construct",
@@ -1970,7 +2602,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 47
+      "rank": 53
     },
     {
       "stage": "extract",
@@ -1988,7 +2620,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 48
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -2023,7 +2655,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 49
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -2041,7 +2673,25 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 50
+      "rank": 56
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E302",
+      "construct": "the lambda assigns the captured local \"d\"",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/add.ts#add",
+          "message": "A closure mutates a captured local, or the capture is observed through another path: the lambda assigns the captured local \"d\" (line 25): JS mutates the shared binding, the model would mutate a copy inside the callback"
+        }
+      },
+      "rank": 57
     },
     {
       "stage": "extract",
@@ -2059,7 +2709,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 51
+      "rank": 58
     },
     {
       "stage": "extract",
@@ -2077,7 +2727,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 52
+      "rank": 59
     }
   ],
   "typeInput": [
@@ -2160,7 +2810,7 @@
       },
       "clauseE": {
         "exactOptionalPropertyTypes": 1,
-        "noUncheckedIndexedAccess": 4
+        "noUncheckedIndexedAccess": 5
       },
       "uncheckedExtracted": 0
     },

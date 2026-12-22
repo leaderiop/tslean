@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.35 |
+> | Revision | 1.36 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.36 (2026-12-22): CCR-EL-360 — T-P6-57 (D-17; TSL-C3; ADR-EL-005; EL-COMP-008 revision 1.97, EL-COMP-009 revision 1.29) lets the member of tag `object` of a `typeofUnion` be the ES-lib `Date` and adds the `typeTest` operation `instanceof`; the spelling moves to `tsir/0.17` (§3, §6, §8.1, §8.2). A union of primitive members and a `Date` (`string \| Date`, tempo's `DateInput`), which the front end refused `TSL-E103`, is a `typeofUnion` whose last member is the `opaque` type of origin `es/Date`. `x instanceof Date` lowers to `typeTest` with `op: "instanceof"`, `value: "Date"`, and relies on realm assumption 7 (EL-COMP-007 §10): each test carries a located `a:realm.7.<name>.<n>`. The decoder refuses both in a document declaring `tsir/0.16` or older. The goldens differ from their `tsir/0.16` form only by the manifest's `schemaVersion`. |
 > | Change History | 1.35 (2026-12-19): CCR-EL-347 — T-P6-22 (TSL-C3; ADR-EL-001, ADR-EL-009; EL-COMP-009 revision 1.26) lets a `typeofUnion` hold one array member and moves the spelling to `tsir/0.16` (§3, §8.1, §8.2). A union of a string and arrays of strings (`string \| string[]`, the compare-versions `string \| string[] \| RegExpMatchArray`), which the front end refused `TSL-E103`, is a `typeofUnion` whose last member is an `array` whose element is of tag `string` (or the `undefined` option of one: the match array), of `typeof` tag `object`; `string[]` and the match array are ONE member (`Array.isArray` cannot tell them apart at run time), the match array's `(string \| undefined)[]`. No key, node or kind is added; the decoder refuses such a member in a document declaring `tsir/0.15` or older. The reads both kinds have (`x.length`, `x[i]`) are lowered with existing nodes, a `cond` over `typeTest typeof "string"` whose arms read the variable at each member's type. The goldens differ from their `tsir/0.15` form only by the manifest's `schemaVersion`. |
 > | Change History | 1.34 (2026-12-18): CCR-EL-346 — T-P6-56 (TSL-C3, TSL-S3; ADR-EL-001, ADR-EL-004; EL-COMP-009 revision 1.25, EL-COMP-008 revision 1.95) makes the front end write the option of both nils and moves the spelling to `tsir/0.15` (§3, §8.1, §8.2). `T \| null \| undefined` (an optional parameter `x?: T \| null`, a written `T \| null \| undefined`, a defaulted `x: T \| null = d` at the call) maps to `{ k: "option", some: T, none: "both" }`, which the front end refused before (`TSL-E123`, CCR-EL-148): the translator carries it as `TsLean.Nilable T` (`undef`, `null`, `val`), so `x === null` and `x === undefined` stay distinct, truthiness and `??` treat both nils as absent, and a read the checker narrowed away one nil is a narrowing of the carrier; the value codec has the form `nilable` (EL-COMP-009 §1). No key, node or kind is added: `both` was schema-valid in every version and reads in every version; the bump makes a `tsir/0.14` consumer, whose translator refused to emit it, refuse a document that may carry it by its version. A defaulted parameter of that type binds `x' === undefined ? d : x'` at `T \| null` (only `undefined` selects a default). Still `TSL-E123`: an optional field that also admits `null`, and a nil beneath the option's nils (an instantiated type parameter, `void`). The goldens differ from their `tsir/0.14` form only by the manifest's `schemaVersion` (no corpus module has such a type). |
 > | Change History | 1.33 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-009 revision 1.24, EL-COMP-011 revision 1.14, EL-COMP-013 revision 1.17) states the golden manifest's optional `schemaDomains` key, which T-P5-12 added without a spec change (§8.2): one row `{decl, param, paramName, schema: {module, name, exported}, span}` per parameter of an extracted function declared with an Effect schema's decoded type, sorted by declaration then parameter, decoded strictly. It is a manifest key, not a TSIR shape: no node, key or kind of a module document changes and the spelling stays `tsir/0.14`. |
@@ -245,7 +246,7 @@ them all finds the same writers (a function nothing calls included).
 | `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. `tagField` is the property every member declares with its own literal (the discriminant, EL-COMP-018); a variant's `tag` is that literal, a string or (from `tsir/0.8`) a boolean. The tags of one union are pairwise distinct and all strings or all booleans. <!-- k:union --> |
 | `enum` | `id`, `name`, `members` | String-literal union. <!-- k:enum --> |
 | `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |
-| `typeofUnion` | `id`, `name`, `members` | From `tsir/0.7`: a union of members of distinct primitive kinds, discriminated by `typeof` at run time (`string \| number`). Each member is `str`, `num`, `bigint` or `bool`, a `lit` of one of them, or a `ref` to a string `enum` (kind `string`); there are at least two, their `typeof` tags (`string`, `number`, `bigint`, `boolean`) are pairwise distinct and the members are in that tag order. A value is a value of exactly one member, the one its `typeof` names. From `tsir/0.16` (T-P6-22, CCR-EL-347) a member may also be an `array` whose element is of kind `string` (or the `undefined` option of one, the match array's `(string \| undefined)[]`), of tag `object`, last: at most one, so `string[]` and `RegExpMatchArray` in one union are one member, the match array; its value is the one `Array.isArray` holds. A union that also admits `null` or `undefined` is an `option` of it (one nil only, `TSL-E123`); a union of string literals alone is an `enum`. <!-- k:typeofUnion --> |
+| `typeofUnion` | `id`, `name`, `members` | From `tsir/0.7`: a union of members of distinct primitive kinds, discriminated by `typeof` at run time (`string \| number`). Each member is `str`, `num`, `bigint` or `bool`, a `lit` of one of them, or a `ref` to a string `enum` (kind `string`); there are at least two, their `typeof` tags (`string`, `number`, `bigint`, `boolean`) are pairwise distinct and the members are in that tag order. A value is a value of exactly one member, the one its `typeof` names. From `tsir/0.16` (T-P6-22, CCR-EL-347) a member may also be an `array` whose element is of kind `string` (or the `undefined` option of one, the match array's `(string \| undefined)[]`), of tag `object`, last: at most one, so `string[]` and `RegExpMatchArray` in one union are one member, the match array; its value is the one `Array.isArray` holds. From `tsir/0.17` (T-P6-57, CCR-EL-360) the member of tag `object` may instead be the ES-lib `Date` (`opaque` of origin `es/Date`, `string \| Date`); its value is the one `x instanceof Date` holds. A union that also admits `null` or `undefined` is an `option` of it (one nil only, `TSL-E123`); a union of string literals alone is an `enum`. <!-- k:typeofUnion --> |
 
 Every kind may also carry `span` (from `tsir/0.10`, §2).
 
@@ -386,9 +387,22 @@ Every expression carries `type: TsirType` from the checker and a `span`.
 | `spreadMerge` | `sources` | Object literal with several sources in JavaScript order; see below. <!-- k:spreadMerge --> |
 | `array` | `items` | Array construction. |
 | `lambda` | `params`, `body`, `captures` | Resolved lambda. <!-- k:lambda --> |
-| `typeTest` | `op`, `arg`, `value` | Type/narrowing test. <!-- k:typeTest --> |
+| `typeTest` | `op`, `arg`, `value` | Type/narrowing test: `typeof` (`value` the compared tag, or `null` for the tag itself), `isArray`, `tagEq`, `isUndef`, `isNull`, and from `tsir/0.17` `instanceof`; see below. <!-- k:typeTest --> |
 | `assumeCast` | `arg`, `to`, `assumption` | Cast/non-null assertion linked to an assumption. <!-- k:assumeCast --> |
 | `yieldStar` | `arg` | Adapter-owned generator yield. <!-- k:yieldStar --> |
+
+A `typeTest` whose `op` is `instanceof` (`tsir/0.17`) is `x instanceof Date`: its
+`value` is the constructor's name, always `"Date"`, the ES-lib constructor by
+origin (ADR-EL-005). The operand is typed `Date`, or a `typeofUnion` with a `Date`
+member, or an option of either. The test is `false` for a primitive, `undefined`
+and `null` (ECMA-262 §7.3.21 step 3) and `true` for the `Date` value: that value has
+this realm's %Date.prototype% on its prototype chain by realm assumption 7
+(EL-COMP-007 §10), so the declaration carries a located `a:realm.7.<name>.<n>` at
+each such test, counted in source order with those of its `Date` member calls. A
+`Date` of another realm, for which Node answers `false`, is an input the assumption
+excludes. `typeof x === "string"` and `typeof x === "object"` on the same union read
+its members' tags and rely on nothing. Every other `instanceof` is refused
+(`TSL-E213`: its constructor is no value of the program).
 
 `spreadMerge.sources` is an ordered list of `props` (a group of explicit
 `fields`), `spread` (a `value` of a record type) and `when` (the spread of a
@@ -627,6 +641,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.17` | The `Date` member of a `typeofUnion` (§3): the ES-lib `Date`, of tag `object`, in the place of the array member, where the front end refused `TSL-E103` (`string \| Date`); and the `typeTest` operation `instanceof` (§6), `value` `"Date"`. Both are refused in a `tsir/0.16` (or older) document; an `instanceof` test of another constructor is refused in every version. A union with a `Date` member has no `tsl-value/0` form (EL-COMP-009). The goldens differ from their `tsir/0.16` form only by the manifest's `schemaVersion`. | CCR-EL-360 |
 | `tsir/0.16` | The array member of a `typeofUnion` (§3): an `array` of `string`-kind elements (or of the `undefined` option of one), of tag `object`, last and at most one, where the front end refused `TSL-E103` (`string \| string[] \| RegExpMatchArray`). No key, node or kind is added; the decoder refuses such a member in a `tsir/0.15` (or older) document, and the bump keeps a `tsir/0.15` consumer, whose translator and value codec have no array member, from reading such a document. The goldens differ from their `tsir/0.15` form only by the manifest's `schemaVersion`. | CCR-EL-347 |
 | `tsir/0.15` | The option of both nils (§3): the front end writes `{ k: "option", some, none: "both" }` for `T \| null \| undefined` (an optional parameter `x?: T \| null`), where it refused `TSL-E123`. No key, node or kind is added (`both` reads in every version); the bump keeps a `tsir/0.14` consumer, whose translator refused to emit it, from reading such a document. The goldens differ from their `tsir/0.14` form only by the manifest's `schemaVersion`. | CCR-EL-346 |
 | `tsir/0.14` | The plain-object marker of a `map` type (§3): an optional `plain: true` on a `map` whose value is a string-keyed plain object (`Record<string, V>`, an index signature), absent on an ES `Map`; the key of a plain `map` is a string in every version. The value codec decodes and encodes a plain `map` as a plain object (own keys in [[OwnPropertyKeys]] order), and its property reads are modelled own-property reads. Refused on a `tsir/0.13` (or older) document. The goldens differ from their `tsir/0.13` form by the marker on the `Record`-typed types of two corpus modules and the manifest's `schemaVersion`. | CCR-EL-328 |
@@ -662,15 +677,15 @@ recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`,
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.16`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.17`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.16`, `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.17`, `tsir/0.16`, `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.16`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.18`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -699,6 +714,10 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.16` as `tsir/0.17` is lossless.** The schema differs by one operation of `typeTest` (§6) and one more
+  admitted member of `typeofUnion` (§3). A `tsir/0.16` document carries neither (its producer refused such a union,
+  `TSL-E103`, and every `instanceof`, `TSL-E213`), so it decodes to the same value, keeps its `schemaVersion` and
+  re-encodes to the same bytes. The decoder refuses both in a document that declares `tsir/0.16` or older.
 - **Reading `tsir/0.15` as `tsir/0.16` is lossless.** The schema is the same; the member rule of `typeofUnion` (§3) admits
   one more member. A `tsir/0.15` document never carries an array member (its producer refused such a union, `TSL-E103`),
   so it decodes to the same value, keeps its `schemaVersion` and re-encodes to the same bytes. The decoder refuses an
