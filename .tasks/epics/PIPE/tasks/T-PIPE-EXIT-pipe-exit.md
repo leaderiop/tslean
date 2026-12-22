@@ -3,7 +3,7 @@ id: T-PIPE-EXIT
 title: "Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: PIPE
 lane: process
-status: in-progress
+status: review
 owner: wf126-impl-T-PIPE-EXIT
 claimed_at: 2026-12-22T03:09Z
 size: S
@@ -83,10 +83,10 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 - **Kept unchanged (regression guards):** everything the PIPE tasks left.
 
 ## Acceptance criteria
-- [ ] `.tasks/reports/PIPE-exit.md` exists, with every check of Instructions step 2 recorded as pass (command + output).
-- [ ] `.plan/GLOSSARY.md` has the four new rows, in alphabetical position.
+- [x] `.tasks/reports/PIPE-exit.md` exists, with every check of Instructions step 2 recorded as pass (command + output).
+- [x] `.plan/GLOSSARY.md` has the four new rows, in alphabetical position.
 - [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0, and every C07.* finding shows `closed`.
+- [x] `node .tasks/tracker.mjs` exits 0, and every C07.* finding shows `closed`.
 
 ## Pitfalls
 - **Fix nothing here.** A failing check reopens the task that owns it (PROTOCOL §9 changes-requested). Record it in the report and set this task `blocked`.
@@ -118,3 +118,20 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 - Flakes: none (1-minute load 17 to 41 during the runs)
 - Deviations: the T-PIPE-06 review entry names a T-PIPE-11 amendment that is in no commit; the append-only entry was left as it is
 - Next: T-PIPE-12, then rebase, re-measure and finish the report; `train: solo` (epic exit)
+
+### 2026-12-22T13:02Z · wf126-impl-T-PIPE-EXIT · in-progress → review
+- Did: unblocked on `main` (a3f36ebc2, T-PIPE-12 `done`), rebased, ran every check of Instructions step 2 again, and rewrote `.tasks/reports/PIPE-exit.md` with the new results. The four glossary rows are unchanged.
+- Acceptance:
+  - Report: every check of step 2 recorded with command and result, all PASS. **One needs the reviewer's ruling:** the deletion `rg` prints 5 lines, not zero, all in `packages/cli/test/lean-toolchain.test.ts` (a local variable, and strings the seam gate is tested against); no source file matches (report §7).
+  - Glossary: 4 rows, in alphabetical position
+  - `pnpm check` exits 0: deferred to §9 step 5 (exit task: reviewer, solo)
+  - `node .tasks/tracker.mjs` → exit 0; C07.1 to C07.16 `closed` in `.tasks/TRACKER.md` §5
+- Main results:
+  - `node scripts/check-lean-seam.mjs` → 0; 11 violations of L1 to L5 (8 scratch files, 3 old scripts) → exit 1 each; the allowed L5 import → 0
+  - the three CLI probes → exit 2 each with the expected message; T-P2-58's reproduction passes
+  - `node scripts/lean-scenarios.mjs --check` → 0, 12 scenarios; steps 81, 82, 85 → 0
+  - vitest: `pipeline` with `TSL_LAKE=/nonexistent` → 60 passed; the 6 files of report §6 → 249 passed; `verify.test.ts` → 42 passed
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-PIPE-EXIT` → 0; `tests/check-plan.test.ts` → 222 passed. The diff touches no package, `spec/` or `scripts/` file.
+- Tree before this commit: 71196f1d9; base a3f36ebc2. Regenerated artifacts: none. Mutations: none to run (no code changed); the red proofs above stand for them. Flakes: none.
+- Deviations: D-07 §Verification (not in step 2) expects every test that fails without Lean to name the missing toolchain; one test of `verify.test.ts` fails without naming it (report §5).
+- Open: none.
