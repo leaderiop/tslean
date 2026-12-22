@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 24 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 447 |
+| `done` | 448 |
 | `dropped` | 18 |
 | **total** | **504** |
 
@@ -538,7 +538,7 @@ Sizes: S = 184, M = 237, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-62](phases/P6-generality/tasks/T-P6-62-record-class-literal-extra-members.md) | An object literal of a record class type that carries members beyond the record's fields is refused, not silently narrowed to the record | front | M | ★ | T-P6-49 |  | `done` | wf95-impl-T-P6-62 |
 | [T-P6-63](phases/P6-generality/tasks/T-P6-63-runner-walks-inside-record-class-instance.md) | The DRT runner looks inside an instance of a class for erased facts (an accessor, symbol keys, a hole, a nested instance), so an instance compared by its record hides none | drt | S | ★ | T-P6-49 |  | `done` | wf95-impl-T-P6-63 |
 | [T-P6-64](phases/P6-generality/tasks/T-P6-64-union-value-binding-type.md) | A `const` holding a fallible `&&`/`\|\|` VALUE over a union, tested later (`const u = x && (s \|\| f(n)); if (u)`), builds in Lean | translate | S |  | T-P6-61 |  | `done` | wf94-impl-T-P6-64 |
-| [T-P6-65](phases/P6-generality/tasks/T-P6-65-substitution-type-maps-through-its-base.md) | A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it | front | S |  | T-P6-16 |  | `claimed` | wf125-impl-T-P6-65 |
+| [T-P6-65](phases/P6-generality/tasks/T-P6-65-substitution-type-maps-through-its-base.md) | A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it | front | S |  | T-P6-16 |  | `done` | wf125-impl-T-P6-65 |
 | [T-P6-66](phases/P6-generality/tasks/T-P6-66-own-nested-class-types.md) | A class type of the module's own namespace or function maps by its declaration, never to the top-level class record of the same name | front | S |  | T-P6-47 |  | `done` | wf93-impl-T-P6-66 |
 | [T-P6-67](phases/P6-generality/tasks/T-P6-67-record-class-wider-value.md) | A value of a wider record type that flows to a record class type is refused, not silently narrowed to the class's record | front | M | ★ | T-P6-62 |  | `done` | wf98-impl-T-P6-67 |
 | [T-P6-68](phases/P6-generality/tasks/T-P6-68-loose-equality-same-type.md) | Loose equality between two operands of one primitive type (`r == 0` with `r: number`) lowers as strict equality | front | S |  | T-P6-58 |  | `done` | wf105-impl-T-P6-68 |
