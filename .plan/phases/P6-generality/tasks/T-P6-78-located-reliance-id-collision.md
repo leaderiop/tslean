@@ -69,7 +69,7 @@ Reproduced on `main` at 587e3202b's `verify.ts` with `a.ts` and `b.ts`, each `ex
 
 ### 2026-12-22T03:31Z · wf122-impl-T-P6-78 · in-progress → review
 - Did: `assembleReport` (`packages/cli/src/commands/verify.ts`) resolves a reliance by id and module; `registerIds` gives an assumption id that names a declaration one register entry per module, `<id>@<module>`, when several modules carry it, and leaves every other id the TSIR's. EL-COMP-013 1.20 §4 states the rule (CCR-EL-355; spec/README 1.360). New `packages/cli/test/reliance-id-collision.test.ts` (12 tests, real extraction and translation, stand-in Lean introspection), classified in `SPAWNING_TESTS`.
-- Reproduced first: before the fix 9 of the 12 tests failed (three of them also on test expectations corrected afterwards: the `fixtures/` source prefix, the `a:trust-<n>` ids, the realm.4 source); `v:src/b.ts#at`, `#copy`, `#hour` and the theorem about `b.ts#at` had no located reliance.
+- Reproduced first, with a failing test. The committed test file against `main`'s `verify.ts`: 8 of 12 fail; `v:src/b.ts#at`, `#copy`, `#hour` and the theorem about `b.ts#at` had no located reliance.
 - Instruction 2, split: yes. One shared entry would show `a.ts`'s statement and source for `b.ts`'s trust point (`getTime` against `getUTCDay` in the test). Qualified only on a collision, so an uncontested id, and the corpus digest, do not move. No TSIR id changes.
 - Instruction 3, other ids with a bare name:
   - `a:exact.<fn>.<param>`, `a:realm.4.<name>`: no row lost them (the declaration was found within its module), but two modules shared one register entry with the first one's source. Now split, tested.
