@@ -3,7 +3,7 @@ id: T-TRK-20
 title: "PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf129-impl-T-TRK-20
 claimed_at: 2026-12-22T21:16Z
 size: S
@@ -69,12 +69,12 @@ Documentation only.
 - None. `tests/check-plan.test.ts` unchanged.
 
 ## Acceptance criteria
-- [ ] every `scripts/gen-*.mjs` with a `--check` appears in §7 — `for f in scripts/gen-*.mjs; do grep -q "$(basename $f)" .plan/PROTOCOL.md || echo MISSING $f; done` prints nothing
-- [ ] each listed command exits 0 on a clean tree
-- [ ] §14 carries both notes (skipped full check is stated and blocks the merge; worktree hygiene and the orchestrator's stale `tsl-*` listing) — `grep -n 'TSL_MIN_FREE_GB\|stale' .plan/PROTOCOL.md` shows them in §14
-- [ ] §7 and §9 carry the three evidence rules (ticks cite a run and exit code; delete/rewire tasks run the full gate; load flakes record load averages) — `grep -n 'exit code\|DELETES or REWIRES\|load average' .plan/PROTOCOL.md` shows each in §7 or §9
-- [ ] §9 carries the post-rebase rule — `grep -n 'post-rebase failure stops the merge' .plan/PROTOCOL.md` shows it in §9
-- [ ] `pnpm vitest run tests/check-plan.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0
+- [x] every `scripts/gen-*.mjs` with a `--check` appears in §7 — `for f in scripts/gen-*.mjs; do grep -q "$(basename $f)" .plan/PROTOCOL.md || echo MISSING $f; done` prints nothing
+- [x] each listed command exits 0 on a clean tree
+- [x] §14 carries both notes (skipped full check is stated and blocks the merge; worktree hygiene and the orchestrator's stale `tsl-*` listing) — `grep -n 'TSL_MIN_FREE_GB\|stale' .plan/PROTOCOL.md` shows them in §14
+- [x] §7 and §9 carry the three evidence rules (ticks cite a run and exit code; delete/rewire tasks run the full gate; load flakes record load averages) — `grep -n 'exit code\|DELETES or REWIRES\|load average' .plan/PROTOCOL.md` shows each in §7 or §9
+- [x] §9 carries the post-rebase rule — `grep -n 'post-rebase failure stops the merge' .plan/PROTOCOL.md` shows it in §9
+- [x] `pnpm vitest run tests/check-plan.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
 - T-TRK-12 also edits PROTOCOL.md (§5/§6.5/§9 snippets); the order is by `depends_on` if check-plan reports V8.
@@ -84,3 +84,28 @@ Documentation only.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T21:20Z · wf129-impl-T-TRK-20 · in-progress → review
+- Did: `.plan/PROTOCOL.md` only. §7: ticks cite a run and its exit code; the cheap-gate bullet points to a new generator map (five commands, what each reads, its gate, and "what you changed → which to run"); exception (c), DELETES or REWIRES → full check; the load-flake record. §9: step 2 treats a tick with no exit code as unticked; step 3 gains three merge preconditions (post-rebase failure, disk-skipped check, flake record). §11 rule 10 points at the flake record. §14: the skipped-full-check and worktree-hygiene notes.
+- Acceptance (tree below, 1-minute load 16.27):
+  - `for f in scripts/gen-*.mjs; do grep -q "$(basename $f)" .plan/PROTOCOL.md || echo MISSING $f; done` → exit 0, prints nothing (5 generators, all with `--check`)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0
+  - `node --experimental-strip-types scripts/gen-lean-grids.mjs --check` → exit 0
+  - `node --experimental-strip-types scripts/gen-lean-tokens.mjs --check` → exit 0, 223 tokens
+  - `grep -n 'TSL_MIN_FREE_GB\|stale' .plan/PROTOCOL.md` → exit 0, §14 lines 353 and 354
+  - `grep -n 'exit code\|DELETES or REWIRES\|load average' .plan/PROTOCOL.md` → exit 0, §7 lines 171, 172, 197; §9 lines 260, 268
+  - `grep -n 'post-rebase failure stops the merge' .plan/PROTOCOL.md` → exit 0, §9 line 268
+  - `pnpm vitest run tests/check-plan.test.ts` → exit 0, 233 passed (also 233 passed before the edit)
+  - `node scripts/check-plan.mjs` → exit 0, 769 tasks valid
+- Gates: `node scripts/check-plan.mjs --touches-diff T-TRK-20` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `pnpm typecheck:packages` → exit 0. No package touched, so no package suite. Full `pnpm check`: not run, deferred to §9 step 5 (no §7 exception matches).
+- Tree: 9dabf046b91a181555302ce6abb17073ddeb60da (commit 85e89e10e, before this handoff); base c9639a925
+- Baseline-only: not measured (no full run)
+- Probes: no code, so no implementation mutations. The map was derived by recording every module load and file read of each `--check` (in-process preload), then probed by hand, each edit reverted: a new `notation` in `lean/TsLean/Value.lean` → tokens exit 1, grids exit 0; a changed row value in `zones.json` → grids exit 1. A first `zones.json` edit left grids at exit 0: it had hit the `range` header, which the grid does not render. The other rows rest on the recorded reads alone.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: commit 85e89e10e.
+- Deviations: (1) the task's example "Lean-library changes: grids and tokens" is not what the inputs say: `gen-lean-grids` reads no Lean library file (only its own `Grid*.lean` outputs), so the map sends library changes to tokens only, and front, tsir and translate changes to goldens/corpus/loops rather than "all of them"; it closes with "in doubt, run all five". (2) §11 rule 10 got a cross-reference that the Deliverables do not name, so it cannot contradict §7. (3) Exception (c) reinstates an implementer full run for deleting or rewiring tasks, as this task orders, on top of the 2026-12-01 amendment; the §9 solo exceptions still name (a) and (b) only, so such a task may ride a train.
+- Open: `gen-lean-tokens --check` has no check-step; its gate is the vitest file `packages/translate/test/lean-reserved-names.test.ts` (the map says so). None filed.
+- Next: review; the diff is process text only.
