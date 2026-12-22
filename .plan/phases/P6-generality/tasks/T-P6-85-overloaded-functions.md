@@ -23,6 +23,8 @@ touches:
   - "spec/README.md"
   - "fixtures/README.md"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/src/adapters/async.ts"
+  - "packages/drt/test/schema.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
