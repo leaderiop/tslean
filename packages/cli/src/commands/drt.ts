@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { ZONES, ZONE_ENV, hostZoneName, isObservabilityWarning, mergeReports, offsetTable, outsideDrift, runDrt, tableText, zoneDataVersions, zoneOf, zoneProblem, zonelessProblem } from "@ts-lean/drt"
+import { ZONES, ZONE_ENV, hostZoneName, isObservabilityWarning, mergeReports, outsideDrift, runDrt, zoneDataVersions, zoneOf, zoneProblem, zoneText, zonelessProblem } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
@@ -289,7 +289,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     return 2
   }
   // The zone is settled before the oracle is built: a refused run builds and writes nothing.
-  const shardZone: DrtZone | undefined = args.shard !== null && args.zone !== null ? { name: args.zone, table: tableText(offsetTable()) } : undefined
+  const shardZone: DrtZone | undefined = args.shard !== null && args.zone !== null ? { name: args.zone, table: zoneText() } : undefined
   const refusal = zoneRefusal(args, selected, shardZone)
   if (refusal !== null) {
     console.error(`drt: ${refusal}`)

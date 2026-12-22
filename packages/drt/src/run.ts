@@ -120,7 +120,8 @@ export interface DrtModuleHash {
 }
 
 /** The variable the translated oracle's `main` reads its zone from (`TsLean.JsDate.Zone.ofEnv`,
- * `lean/TsLean/Lib/DateZone.lean`): an offset table `o0;t1:o1;…` (ms), UTC when unset. */
+ * `lean/TsLean/Lib/DateZone.lean`): an offset table `o0;t1:o1;…` (ms), followed by `|start|table` when the zone still
+ * changes its offset after the table ends (`zoneText`, `./zones.ts`); UTC when unset. */
 export const ZONE_ENV = "TSL_ZONE"
 
 /** The zone of a run (realm.8, spec 007 §10, T-P6-54): its IANA name, which is the Node side's (`TZ`), and its offset

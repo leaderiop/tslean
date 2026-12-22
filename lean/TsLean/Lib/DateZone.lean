@@ -501,9 +501,42 @@ theorem clampOff_bound (o : Int) : -msPerDay < clampOff o ∧ clampOff o < msPer
   next_gt := tableNext_gt ts
   next_const := fun t v h1 h2 => tableOff_const o0 ts t v h1 h2
 
+/-- The 400-year cycle of the Gregorian calendar in ms (146097 days, a whole number of weeks): a daylight-saving rule
+"the last Sunday of March" falls on the same instants, shifted, in every cycle. -/
+def gregorianCycle : Int := 146097 * msPerDay
+
+/-- The instant of the cycle starting at `s` that `t` falls on. -/
+def cycleAt (s t : Int) : Int := s + (t - s) % gregorianCycle
+
+/-- `z` before the instant `s`, and from `s` on the offsets `tail` has in `[s, s + gregorianCycle)`, repeated for ever:
+a host zone after the last instant its table spans, where only its final rules apply (T-P6-80). -/
+@[instance_reducible] def Zone.withTail (z : Zone) (s : Int) (tail : Zone) : Zone where
+  off t := if t < s then z.off t else tail.off (cycleAt s t)
+  off_bound t := by
+    split
+    · exact z.off_bound t
+    · exact tail.off_bound _
+  next t := if t < s then min (z.next t) s
+    else t + (min (tail.next (cycleAt s t)) (s + gregorianCycle) - cycleAt s t)
+  next_gt t := by
+    split
+    · have := z.next_gt t; omega
+    · have := tail.next_gt (cycleAt s t)
+      have : cycleAt s t < s + gregorianCycle := by unfold cycleAt gregorianCycle msPerDay; omega
+      omega
+  next_const t v h1 h2 := by
+    split at h2
+    · rename_i ht
+      rw [if_pos ht, if_pos (by omega)]
+      exact z.next_const t v h1 (by omega)
+    · rename_i ht
+      rw [if_neg ht, if_neg (by omega)]
+      have hv : cycleAt s v = cycleAt s t + (v - t) := by unfold cycleAt gregorianCycle msPerDay at *; omega
+      exact tail.next_const _ _ (by omega) (by omega)
+
 /-- The zone of an offset table written `o0;t1:o1;t2:o2;…` (integral ms: the initial offset, then each transition's
 instant and new offset). -/
-def Zone.parse (s : String) : Option Zone :=
+def Zone.parseTable (s : String) : Option Zone :=
   match s.splitOn ";" with
   | [] => none
   | first :: rest => do
@@ -514,15 +547,24 @@ def Zone.parse (s : String) : Option Zone :=
       | _ => none
     pure (Zone.ofTable o0 ts)
 
-/-- The zone a DRT oracle runs in (realm.8, T-P6-54): the offset table in the environment variable `TSL_ZONE`, or UTC
-when it is unset. Only the DRT instantiates a zone; every theorem quantifies over all of them. -/
+/-- The zone a DRT run states: an offset table (`Zone.parseTable`), or `table|s|tail`, the table up to the instant `s`
+and the table `tail` of the 400 years from `s`, repeated (`Zone.withTail`). -/
+def Zone.parse (s : String) : Option Zone :=
+  match s.splitOn "|" with
+  | [table] => Zone.parseTable table
+  | [table, start, tail] => do
+    pure (Zone.withTail (← Zone.parseTable table) (← start.toInt?) (← Zone.parseTable tail))
+  | _ => none
+
+/-- The zone a DRT oracle runs in (realm.8, T-P6-54): the zone written in the environment variable `TSL_ZONE`
+(`Zone.parse`), or UTC when it is unset. Only the DRT instantiates a zone; every theorem quantifies over all of them. -/
 def Zone.ofEnv : IO Zone := do
   match (← IO.getEnv "TSL_ZONE") with
   | none => pure (Zone.ofTable 0 [])
   | some s =>
     match Zone.parse s with
     | some z => pure z
-    | none => throw (IO.userError "TSL_ZONE is not an offset table `o0;t1:o1;…`")
+    | none => throw (IO.userError "TSL_ZONE is not an offset table `o0;t1:o1;…`, or `table|start|tail`")
 
 end JsDate
 

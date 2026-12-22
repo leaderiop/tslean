@@ -4,7 +4,7 @@ import TsLean.Lib.DateZone
 The parametric zone of `lean/TsLean/Lib/DateZone.lean` (realm.8, spec 007 §10, T-P6-54) on hand-built offset
 tables: §21.4.1.26's disambiguation in a gap (the offset before the transition) and an overlap (the earliest
 instant), the round trip `LocalTime (UTC x) = x` failing in a gap (so no lemma states it without a hypothesis), a
-table whose offset has seconds (`getTimezoneOffset` exact, not rounded), the `TSL_ZONE` text form, and the theorems
+table whose offset has seconds (`getTimezoneOffset` exact, not rounded), the `TSL_ZONE` text form with its repeated tail (T-P6-80), and the theorems
 instantiated at a zone, which they quantify over. The Node-derived rows of every zone of the matrix are
 `GridDateZones.lean`.
 -/
@@ -79,6 +79,27 @@ end utc
   | some z => (@utcOfLocal z 1800000) == 1800000 | none => false)
 #guard (Zone.parse "0;x").isNone
 #guard (Zone.parse "1;2").isNone
+
+-- a zone after its table (T-P6-80): offset 0, then from the instant 1000 the 400 years from there, repeated: +1 h from
+-- 5000 to 9000, else 0
+def tailText : String := "0;500:60000|1000|0;5000:3600000;9000:0"
+def offIn (text : String) (t : Int) : Option Int := (Zone.parse text).map (·.off t)
+-- the table before 1000, the tail from it
+#guard [499, 500, 999, 1000, 4999, 5000, 8999, 9000].map (offIn tailText) ==
+  [0, 60000, 60000, 0, 0, 3600000, 3600000, 0].map some
+-- the same offsets one cycle later, and 700 cycles later (past the last time value)
+#guard [1, 700].all fun k => [1000, 4999, 5000, 8999, 9000].map (fun t => offIn tailText (t + k * gregorianCycle)) ==
+  [0, 0, 3600000, 3600000, 0].map some
+-- the last instant of a cycle has the tail's last offset
+#guard offIn "0|0|0;5000:3600000" (gregorianCycle - 1) == some 3600000
+#guard offIn "0|0|0;5000:3600000" gregorianCycle == some 0
+-- the segments stop at the start of the tail and at the end of a cycle
+#guard (Zone.parse tailText).map (fun z => [z.next 600, z.next 5000]) == some [1000, 9000]
+#guard (Zone.parse "0|0|0;5000:3600000").map (·.next (3 * gregorianCycle - 7)) == some (3 * gregorianCycle)
+-- 400 years are 146097 days, whole weeks
+#guard gregorianCycle == timeFromYear 2400 - timeFromYear 2000 && gregorianCycle % (7 * msPerDay) == 0
+-- a malformed tail is no zone
+#guard ["0|0", "0|x|0", "0|0|x", "x|0|0", "0|0|0|0", ""].all fun text => (Zone.parse text).isNone
 
 -- the theorems hold in every zone; instantiated, they speak of that zone
 example : @localTime overlapZone (@utcOfLocal overlapZone 1800000) = 1800000 :=

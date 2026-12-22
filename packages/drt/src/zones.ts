@@ -21,12 +21,15 @@ export const ZONES: readonly string[] = [
   "Antarctica/Troll",
 ]
 
-/** The table spans [1800-01-01, 2041-01-01) UTC. */
+/** The table spans [1800-01-01, 2041-01-01) UTC. After it a DRT run's zone repeats {@link GREGORIAN_CYCLE}. */
 export const RANGE_START = Date.UTC(1800, 0, 1)
 export const RANGE_END = Date.UTC(2041, 0, 1)
+/** The 400 years (146097 days, a whole number of weeks) after which the Gregorian calendar, and so every
+ * daylight-saving rule stated in it, repeats. The years after {@link RANGE_END} follow a zone's final rules only. */
+export const GREGORIAN_CYCLE = 146097 * 86400000
 const STEP = 6 * 3600000
 
-/** An offset table: the offset (ms) at {@link RANGE_START}, and each (instant, new offset) after it. */
+/** An offset table: the offset (ms) at the start of its span, and each (instant, new offset) after it. */
 export interface OffsetTable {
   readonly o0: number
   readonly transitions: readonly (readonly [number, number])[]
@@ -39,14 +42,15 @@ export function offsetAt(t: number): number {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()) - t
 }
 
-/** The offset table of this process's zone: a 6-hour scan, each transition bisected to the millisecond. */
-export function offsetTable(): OffsetTable {
-  const o0 = offsetAt(RANGE_START)
+/** The offset table of this process's zone from `start` to `end`: a 6-hour scan, each transition bisected to the
+ * millisecond. */
+export function offsetTable(start: number = RANGE_START, end: number = RANGE_END): OffsetTable {
+  const o0 = offsetAt(start)
   const transitions: [number, number][] = []
-  let t = RANGE_START
+  let t = start
   let o = o0
-  while (t < RANGE_END) {
-    const u = Math.min(t + STEP, RANGE_END)
+  while (t < end) {
+    const u = Math.min(t + STEP, end)
     if (offsetAt(u) !== o) {
       // the first instant in (t, u] whose offset differs from o
       let lo = t
@@ -64,8 +68,17 @@ export function offsetTable(): OffsetTable {
   return { o0, transitions }
 }
 
-/** A table in the form the oracle reads from `TSL_ZONE` (`ZONE_ENV`): `o0;t1:o1;…`. */
+/** A table in the form `TsLean.JsDate.Zone.parseTable` reads: `o0;t1:o1;…`. */
 export const tableText = (table: OffsetTable): string => [String(table.o0), ...table.transitions.map(([t, o]) => `${t}:${o}`)].join(";")
+
+/** This process's zone in the form the oracle reads from `TSL_ZONE` (`ZONE_ENV`, `TsLean.JsDate.Zone.parse`): its table,
+ * and, when the zone still changes its offset after {@link RANGE_END}, `|RANGE_END|` and the table of the
+ * {@link GREGORIAN_CYCLE} from there, which the oracle repeats for ever. */
+export function zoneText(): string {
+  const table = tableText(offsetTable())
+  const tail = offsetTable(RANGE_END, RANGE_END + GREGORIAN_CYCLE)
+  return tail.transitions.length === 0 ? table : `${table}|${RANGE_END}|${tableText(tail)}`
+}
 
 const host = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly env: Readonly<Record<string, string | undefined>>; readonly versions: Readonly<Record<string, string | undefined>> } }).process
 
@@ -78,8 +91,8 @@ export function zoneOf(name: string): Promise<DrtZone> {
   // `Intl` throws on an unknown name; both sides are canonicalized, so an alias (`Asia/Kathmandu`) compares equal.
   const script = `const zone = new Intl.DateTimeFormat("en", { timeZone: process.env.TZ }).resolvedOptions().timeZone
 if (new Intl.DateTimeFormat().resolvedOptions().timeZone !== zone) throw new RangeError("TZ is not in force: " + process.env.TZ)
-const { offsetTable, tableText } = await import(${JSON.stringify(import.meta.url)})
-process.stdout.write(tableText(offsetTable()))`
+const { zoneText } = await import(${JSON.stringify(import.meta.url)})
+process.stdout.write(zoneText())`
   return new Promise((done, fail) => {
     const start = spawn as unknown as (command: string, args: readonly string[], options: { readonly env: Readonly<Record<string, string | undefined>>; readonly stdio: readonly ["pipe", "pipe", "pipe"] }) => DrtChild & { on(event: "close", listener: (code: number | null) => void): unknown }
     const child = start(host.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script], { env: { ...host.env, TZ: name }, stdio: ["pipe", "pipe", "pipe"] })
