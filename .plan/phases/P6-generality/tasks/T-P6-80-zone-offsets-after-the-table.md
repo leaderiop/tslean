@@ -3,7 +3,7 @@ id: T-P6-80
 title: "The DRT's zone is right after 2041: the oracle's zone of an offset table repeats the zone's final rules over the 400-year Gregorian cycle, so an instant past the table is no false divergence"
 phase: P6
 lane: lean
-status: claimed
+status: in-progress
 owner: wf127-impl-T-P6-80
 claimed_at: 2026-12-22T13:08Z
 size: M
