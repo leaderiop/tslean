@@ -3,7 +3,7 @@ id: T-TRK-46
 title: "A plain `pnpm check` starts no Stryker while D-21 defers mutation: the default profile skips what the `ci` profile skips"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf126-impl-T-TRK-46
 claimed_at: 2026-12-22T12:51Z
 size: S
@@ -61,7 +61,7 @@ relates: [T-P4-22, T-TRK-20]
 - [x] `npx vitest run tests/run-check.test.ts tests/mutation-gate.test.ts tests/mutation-equivalents.test.ts` → exit 0
 - [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` with `TSL_CHECK_PROFILE` unset → exit 0, prints the skip line with the D-21 reason and starts no Stryker
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `pnpm check` exits 0 with `TSL_CHECK_PROFILE` unset, and its log shows step 68 and each `CI_EXCLUDED_TESTS` file skipped (§7 exception (a): the diff touches `scripts/**`)
+- [x] `pnpm check` exits 0 with `TSL_CHECK_PROFILE` unset, and its log shows step 68 and each `CI_EXCLUDED_TESTS` file skipped (§7 exception (a): the diff touches `scripts/**`)
 
 ## Pitfalls
 - `vitest.config.ts` applies the exclusion through the same module: do not add a second switch.
@@ -99,3 +99,20 @@ relates: [T-P4-22, T-TRK-20]
   2. The `local` side is asserted by selection only (`vitest list`, a scratch step directory, a throwing `runStryker`); no Stryker, step 68 or excluded file was run.
 - Open: `.reports/tsl/ci/README.md` (T-P4-22's evidence, outside touches) still says "Locally (`local`, the default) nothing is skipped"; true when it was written, stale while the constant is true. Not edited.
 - Next: solo review (§7 exception (a)). An excluded file run directly now needs `TSL_CHECK_PROFILE=local`, or vitest finds no test file; this concerns any task that touches `scripts/drt-mutation.mjs` (T-P2-138 is active) and must run `tests/drt-mutation-post-state.test.ts` (§14).
+
+### 2026-12-22T14:39Z · wf126-rev-T-TRK-46 · review → done
+- Verdict: **approved**, train: solo (§7 exception (a): `scripts/**`). Rebased without conflict; `git range-diff` shows the four commits unchanged.
+- Diff: matches the Deliverables; one switch, read by `scripts/run-check.mjs`, `vitest.config.ts` and step 65. Tracker diff empty; `--touches-diff T-TRK-46` exit 0 (7 paths). Deviation 1 (step 65) accepted: amended on `main` before the edit, and needed for D-21 item 6. Deviation 2 accepted: the task asks for selection only.
+- Acceptance, re-run with `TSL_CHECK_PROFILE` unset on 6e8880fea:
+  - the 3 vitest files → exit 0, 147 passed
+  - `--step 68-test-time-budget` → exit 0, prints the D-21 skip line, the only timed step is slot-wait
+  - `node scripts/check-plan.mjs` → exit 0
+- Full gate, once, on 6e8880fea (tree ef84ed3f3, base c99ea4d7b): `TSL_CHECK_PROFILE=ci pnpm check` (the §14 command, which satisfies a task's `pnpm check`) → exit 0; ratchet 17428 tests, 0 unexpected failures, 3 known failures; 98 steps; step 68 and the 6 excluded files each have their skip line. Started at 1-minute load 23.95.
+- What ticks the last box for the unset profile: I did **not** run a second full check with it unset. The implementer's unset log (worktree scratch, removed with the worktree; exit 0) shows the D-21 line for step 68 and for each of the 6 files, and I checked that unset and `ci` select the same: `vitest list --filesOnly` is byte-identical (612 files; `local` has 618, the difference being exactly the 6 files), and step 68 is skipped under both.
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `--step 65-mutation 66-mutation-attestation 67-mutation-policy` → exit 0.
+- Probes: `TSL_MUTATION=pr` and `nightly` through `run-check.mjs --step 65-mutation`, profile unset → exit 2 naming D-21, no Stryker; `TSL_CHECK_PROFILE=deferred` → refused, exit 2.
+- Mutations: 14 hand-applied, 14 killed, 0 survivors, all by `tests/run-check.test.ts`: `skipsStep` or `excludedTests` for `ci` only; any truthy `GITHUB_ACTIONS`; the deferral beating an explicit `local`; the deferral beating `GITHUB_ACTIONS`; `run-check.mjs` or `vitest.config.ts` ignoring the constant; the reason without its way out; skipped step or excluded file not recorded; step 65 not refusing `nightly`, or refusing with exit 0; a second step in the skip list; the banner saying `local`.
+- `main` moved during the gate to 7c81febbb (T-PIPE-EXIT: plan, glossary and report files only, no code); re-run after the rebase: `node scripts/check-plan.mjs`, `tests/check-plan.test.ts` and `tests/run-check.test.ts`, exit 0.
+- Baseline-only: yes
+- Regenerated artifacts: none listed, none changed (R4 not applicable)
+- Open: `.reports/tsl/ci/README.md` still says a local run skips nothing by default; stale while the constant is true, outside touches, not blocking.
