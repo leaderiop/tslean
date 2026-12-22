@@ -382,12 +382,7 @@ function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolea
  * function whose result is `unknown`). Parentheses are looked through. Any other read (a return at the narrowed type, a
  * binding, an argument of a typed parameter, a numeric or string operand) is a value read. */
 function inspectionOperand(ctx: LowerContext, node: Node): boolean {
-  let site = node
-  let parent = certain(() => ctx.adapter.parentOf(site))
-  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
-    site = parent
-    parent = certain(() => ctx.adapter.parentOf(site))
-  }
+  const { site, parent } = useOf(ctx, node)
   if (parent === undefined) return false
   if (parent.kind === SyntaxKind.TypeOfExpression) return true
   if (parent.kind === SyntaxKind.BinaryExpression) {
@@ -400,7 +395,23 @@ function inspectionOperand(ctx: LowerContext, node: Node): boolean {
     const facts = ctx.adapter.typeFacts(otherType)
     return facts.has("null") || facts.has("undefined")
   }
-  if (!contextualTypeIsTheRead(parent, site)) return false
+  return contextualTypeIsTheRead(parent, site) && contextTakesAnyValue(ctx, site)
+}
+
+/** The use of the value of `node`: the outermost parentheses around it (the node itself when there are none), and their
+ * parent. */
+function useOf(ctx: LowerContext, node: Node): { readonly site: Node; readonly parent: Node | undefined } {
+  let site = node
+  let parent = certain(() => ctx.adapter.parentOf(site))
+  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
+    site = parent
+    parent = certain(() => ctx.adapter.parentOf(site))
+  }
+  return { site, parent }
+}
+
+/** The contextual type of `site` is `unknown` or `any`: it takes every value, `undefined` included. */
+function contextTakesAnyValue(ctx: LowerContext, site: Node): boolean {
   const contextual = certain(() => ctx.adapter.contextualType(site))
   if (contextual === undefined) return false
   const facts = ctx.adapter.typeFacts(contextual)
@@ -829,19 +840,26 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
 }
 
 /** The use of an index read takes the absent value `undefined` as JavaScript produces it, so the option-typed read means
- * what JavaScript does: the left operand of `??`, an operand of a strict comparison `===`/`!==`, the
- * operand of a non-null assertion `!` (recorded as an assumption, as with the flag on), or a position whose contextual
- * type admits `undefined` (a returned value, an argument, an arrow body; not an item of an enclosing literal or conditional). Not the initializer of a declaration nor the value
- * of an assignment, even when the declared type admits `undefined`: the checker narrows the variable to the value's
+ * what JavaScript does. The rule (T-P6-27, T-P6-88): JavaScript defines the use on `undefined` without the element, and
+ * no checker type around the read is computed from the (weakened) element. So: the left operand of `??`; an operand of a
+ * strict comparison `===`/`!==`; the operand of a non-null assertion `!` (recorded as an assumption, as with the flag on);
+ * the operand of `typeof` (typed by the operator alone); an interpolation of a template literal typed `string`; a test of
+ * truthiness ({@link isTested}, {@link negationTakesAbsent}); or a position whose contextual type admits `undefined` (a
+ * returned value, an argument, an arrow body; not an item of an enclosing literal or conditional), an argument whose
+ * parameter is declared `any` or `unknown` included (`Number(value?: any)`). Not the initializer of a declaration nor the
+ * value of an assignment, even when the declared type admits `undefined`: the checker narrows the variable to the value's
  * (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
 function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
-  let site = node
-  let parent = certain(() => ctx.adapter.parentOf(site))
-  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
-    site = parent
-    parent = certain(() => ctx.adapter.parentOf(site))
+  const { site, parent } = useOf(ctx, node)
+  if (parent?.kind === SyntaxKind.NonNullExpression || parent?.kind === SyntaxKind.TypeOfExpression) return true
+  // A template literal is typed `string`, or a literal type built from the element's (`as const`, a contextual literal
+  // union: `x-${ks[i]}` is `"x-a" | "x-b"`), which is then the weakened type.
+  if (parent?.kind === SyntaxKind.TemplateSpan) {
+    const template = useOf(ctx, parent).parent
+    return template !== undefined && mappedKind(typeAt(ctx, template)) === "str"
   }
-  if (parent?.kind === SyntaxKind.NonNullExpression) return true
+  if (isTested(ctx, node)) return true
+  if (parent?.kind === SyntaxKind.PrefixUnaryExpression) return negationTakesAbsent(ctx, parent)
   if (parent?.kind === SyntaxKind.BinaryExpression) {
     const view = parent as unknown as { operatorToken: { kind: SyntaxKind }; left: Node; right: Node }
     const operator = view.operatorToken.kind
@@ -861,10 +879,72 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   // other enclosing expression, the checker types the enclosing expression from the weakened element (`[xs[i]]` is
   // `number[]` even into `(number | undefined)[]`), so an option-typed item would sit in a weakened TSIR type: refused.
   if (!contextualTypeIsTheRead(parent, site)) return false
+  // A parameter declared `any` or `unknown` says that it takes `undefined`. A type parameter is not one: the checker
+  // instantiates it with the weakened element.
+  if (isArgument(parent, site) && contextTakesAnyValue(ctx, site)) return true
   const contextual = contextualType(ctx, site)
   if (contextual === undefined) return false
   const resolved = unaliased(contextual, declarations(ctx.types))
   return resolved.k === "option" && resolved.none === "undef"
+}
+
+/** The kind of the TSIR type a checker type maps to, or `undefined` when it does not map. */
+function mappedKind(typed: ReturnType<typeof typeAt>): TsirType["k"] | undefined {
+  return "type" in typed ? typed.type.k : undefined
+}
+
+/** Is only the truthiness of `node` read (ECMA-262 ToBoolean, defined on `undefined`), its value never an operand's or a
+ * result's (T-P6-88)? The test of `if`, `while`, `do`, `for` and `?:`, and an operand of `!`, `&&` and `||` that is itself
+ * tested. The value of `xs[i] || d` is not a test: the checker types it from the weakened element (`O`, never `O | D`). */
+function isTested(ctx: LowerContext, node: Node): boolean {
+  const { site, parent } = useOf(ctx, node)
+  switch (parent?.kind) {
+    case SyntaxKind.IfStatement:
+    case SyntaxKind.WhileStatement:
+    case SyntaxKind.DoStatement:
+      return sameNode((parent as unknown as { expression: Node }).expression, site)
+    case SyntaxKind.ForStatement:
+    case SyntaxKind.ConditionalExpression: {
+      const condition = (parent as unknown as { condition?: Node }).condition
+      return condition !== undefined && sameNode(condition, site)
+    }
+    case SyntaxKind.PrefixUnaryExpression:
+      return (parent as unknown as { operator: SyntaxKind }).operator === SyntaxKind.ExclamationToken && isTested(ctx, parent)
+    case SyntaxKind.BinaryExpression: {
+      const operator = (parent as unknown as { operatorToken: { kind: SyntaxKind } }).operatorToken.kind
+      return (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken) && isTested(ctx, parent)
+    }
+    default:
+      return false
+  }
+}
+
+/** Does the test `e` (through `!`, `&&` and `||`) read an element that may be absent (T-P6-88)? With
+ * `noUncheckedIndexedAccess` off the checker types an enclosing `&&` / `||` from the weakened element (`xs[i] || c` of an
+ * object element is typed as the element alone), so that type is no evidence, and {@link truthOf} replaces it. */
+function testsElementOption(e: TsirExpr): boolean {
+  if (e.k === "not") return testsElementOption(e.arg)
+  if (e.k === "logic" && e.op !== "nullish") return testsElementOption(e.l) || testsElementOption(e.r)
+  // A read of a union of a string and an array of strings is a `cond` over the two member reads (T-P6-22).
+  return e.type.k === "option" && (e.k === "index" || e.k === "field" || e.k === "cond")
+}
+
+/** ToBoolean of an operand of a tested `&&` / `||` (T-P6-88): JavaScript reads nothing else of it (ECMA-262 §13.13.1, the
+ * test's own ToBoolean), so `a && b` tested is `!!a && !!b`, typed `boolean` with no part of the checker's type. */
+function truthOf(e: TsirExpr): TsirExpr {
+  if (e.type.k === "bool") return e
+  const bool: TsirType = { k: "bool" }
+  return { k: "not", arg: { k: "not", arg: e, type: bool, span: e.span }, type: bool, span: e.span }
+}
+
+/** A `!e` that is not tested takes the absent value of `e` where it is a `boolean` (T-P6-88). For an element that is always
+ * truthy (an object) the checker types `!xs[i]` as the literal `false`, a type computed from the weakened element: it is
+ * taken only at a returned value or an argument declared `boolean`, where nothing else is typed from it. */
+function negationTakesAbsent(ctx: LowerContext, negation: Node): boolean {
+  if ((negation as unknown as { operator: SyntaxKind }).operator !== SyntaxKind.ExclamationToken) return false
+  if (mappedKind(typeAt(ctx, negation)) === "bool") return true
+  const { site, parent } = useOf(ctx, negation)
+  return contextualTypeIsTheRead(parent, site) && contextualType(ctx, site)?.k === "bool"
 }
 
 /** The parent takes the read's value at its contextual type without typing an enclosing expression from it (T-P6-27,
@@ -872,11 +952,15 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
 function contextualTypeIsTheRead(parent: Node | undefined, site: Node): boolean {
   if (parent === undefined) return false
   if (parent.kind === SyntaxKind.ReturnStatement) return true
-  if (parent.kind === SyntaxKind.CallExpression || parent.kind === SyntaxKind.NewExpression) {
-    return !sameNode((parent as unknown as { expression: Node }).expression, site)
-  }
+  if (isArgument(parent, site)) return true
   if (parent.kind === SyntaxKind.ArrowFunction) return sameNode((parent as unknown as { body: Node }).body, site)
   return false
+}
+
+/** `site` is an argument of the call or `new` that is its parent, not the callee. */
+function isArgument(parent: Node | undefined, site: Node): boolean {
+  if (parent?.kind !== SyntaxKind.CallExpression && parent?.kind !== SyntaxKind.NewExpression) return false
+  return !sameNode((parent as unknown as { expression: Node }).expression, site)
 }
 
 /** The ES members that observe which keys an object has (static members of `Object` read their arguments, the instance
@@ -1699,6 +1783,9 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
   }
 
+  // T-P6-88: `Number(o)` of an option: the absent value converts to NaN before the form is selected.
+  if (!isNew && ref?.owner === GLOBAL_OWNER && ref.member === "Number" && args[0] !== undefined) args[0] = numberArgument(ctx, args[0])
+
   // T-P6-58: `Math[k](…)`, the library's own `Math` by symbol and a key that is not a constant: a match on the key whose
   // arms call the modelled `Math` rows (`lowerMathKeyedCall`). Such a callee has no origin (the checker gives a computed
   // member no symbol), so it never reaches the library path below.
@@ -2123,6 +2210,27 @@ function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", 
   return refuseExpr(ctx, "TSL-E219", node, `\`${name}(…)\` of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
 }
 
+/** The global `NaN` (`lib:es/NaN#value`). */
+const GLOBAL_NAN = "lib:es/NaN#value" as const
+
+/** The argument of `Number(v)` with its absent value converted (T-P6-88): ToNumber(`undefined`) is NaN (ECMA-262 §7.1.4), so
+ * a number that may be `undefined` is `v ?? NaN`, and a string that may be is `v ?? "NaN"` (StringToNumber, §7.1.4.1.1),
+ * exactly the reads a program writes by hand. Any other argument is returned as it is: `Number(null)` is 0, and a boolean
+ * that may be `undefined` has no absent value of its own kind (the form refuses both, `TSL-E214`). */
+function numberArgument(ctx: LowerContext, value: TsirExpr): TsirExpr {
+  if ("code" in value.type) return value
+  const decls = declarations(ctx.types)
+  const option = unaliased(value.type, decls)
+  if (option.k !== "option" || option.none !== "undef") return value
+  const some = unaliased(option.some, decls)
+  if (some.k !== "num" && some.k !== "str") return value
+  const absent: TsirExpr =
+    some.k === "num"
+      ? { k: "libConst", model: GLOBAL_NAN, type: { k: "num" }, span: value.span }
+      : { k: "lit", value: "NaN", type: { k: "lit", value: "NaN" }, span: value.span }
+  return { k: "logic", op: "nullish", l: value, r: absent, type: some, span: value.span }
+}
+
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric
  * comparisons become `num` relations; strict equality keeps operand types
  * only primitive-typed operands pass (R-Identity, TSL-E303). Loose equality
@@ -2345,6 +2453,9 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     const op =
       operator === SyntaxKind.AmpersandAmpersandToken ? "and" :
       operator === SyntaxKind.BarBarToken ? "or" : "nullish"
+    if (op !== "nullish" && !flagEvidence(ctx).indexReads && (testsElementOption(l) || testsElementOption(r)) && isTested(ctx, node)) {
+      return { k: "logic", op, l: truthOf(l), r: truthOf(r), type: { k: "bool" }, span: ctxSpan(ctx, node) }
+    }
     return { k: "logic", op, l, r, type, span: ctxSpan(ctx, node) }
   }
   if (operator === SyntaxKind.AsteriskAsteriskEqualsToken) {
@@ -2487,7 +2598,10 @@ function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
   if (view.operator === SyntaxKind.ExclamationToken) {
     const operand = lowerExpr(ctx, view.operand)
     if (isDiagnostic(operand)) return operand
-    const type = deferredType(typeAt(ctx, node))
+    const checked = deferredType(typeAt(ctx, node))
+    // T-P6-88: `!xs[i]` of an object element, which the checker types `false` from the weakened element (and `!!xs[i]`,
+    // `true`), is a `boolean`.
+    const type: TsirType = checked.k === "lit" && testsElementOption(operand) ? { k: "bool" } : checked
     return { k: "not", arg: operand, type, span: ctxSpan(ctx, node) }
   }
   if (view.operator === SyntaxKind.PlusPlusToken || view.operator === SyntaxKind.MinusMinusToken) {

@@ -3,7 +3,7 @@ id: T-P6-88
 title: "With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf132-impl-T-P6-88
 claimed_at: 2026-12-22T23:24:45Z
 size: S
