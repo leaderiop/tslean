@@ -3,7 +3,7 @@ id: T-P6-80
 title: "The DRT's zone is right after 2041: the oracle's zone of an offset table repeats the zone's final rules over the 400-year Gregorian cycle, so an instant past the table is no false divergence"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: wf127-impl-T-P6-80
 claimed_at: 2026-12-22T13:08Z
 size: M
@@ -58,7 +58,7 @@ offset with seconds (the finding spec 007 §10 already records). Decide how the 
 - [x] every zone of the matrix agrees at 5000 cases per function on the date-zones fixture, seeds 2, 3 and 4 included,
       but for the `getTimezoneOffset` finding as decided — `npx vitest run packages/drt/test/zone-window.test.ts` → pass
 - [x] `node scripts/check-lean-axioms.mjs TsLean` exits 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - The statement of realm.8.
@@ -146,3 +146,14 @@ offset with seconds (the finding spec 007 §10 already records). Decide how the 
 - Next: T-P2-138, if it lands second, keeps both entries in `spec/README.md` (append-only).
 
 train: ready
+
+### 2026-12-22T14:57Z · wf127-train-1 · review → done (merge train, §9.1)
+- full gate: train wf127-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "run-check: all steps passed"; 17422 tests passed, 3 failed
+  (the 3 known `evaluate-decision.differential` tests). Baseline-only: yes.
+- Tree of the gate: ad52e2873, this task alone rebased onto main 7c81febbb without conflict.
+- `main` moved during the gate (T-TRK-46, 51e67b4a4: `scripts/run-check.mjs`, `scripts/lib/check-profile.mjs`, check-step 65, `tests/run-check.test.ts`;
+  no package of this task). Rebased again, `git range-diff` shows all six commits equal. Re-run on that tree (§9 step 3), each exit 0:
+  `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-80`, `check-registries`, `check-links`,
+  `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `drt-mutation --check-fresh`, check-steps 10 and 65, and ten test files of `tests/`
+  that read the changed scripts (488 passed).
+- Regenerated artifacts: none listed, none changed (R4: nothing to run).
