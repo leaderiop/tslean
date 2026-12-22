@@ -3,7 +3,7 @@ id: T-P6-80
 title: "The DRT's zone is right after 2041: the oracle's zone of an offset table repeats the zone's final rules over the 400-year Gregorian cycle, so an instant past the table is no false divergence"
 phase: P6
 lane: lean
-status: in-progress
+status: review
 owner: wf127-impl-T-P6-80
 claimed_at: 2026-12-22T13:08Z
 size: M
@@ -55,9 +55,9 @@ offset with seconds (the finding spec 007 §10 already records). Decide how the 
 3. Decide and state how the truncated `getTimezoneOffset` of an offset with seconds is reported.
 
 ## Acceptance criteria
-- [ ] every zone of the matrix agrees at 5000 cases per function on the date-zones fixture, seeds 2, 3 and 4 included,
+- [x] every zone of the matrix agrees at 5000 cases per function on the date-zones fixture, seeds 2, 3 and 4 included,
       but for the `getTimezoneOffset` finding as decided — `npx vitest run packages/drt/test/zone-window.test.ts` → pass
-- [ ] `node scripts/check-lean-axioms.mjs TsLean` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLean` exits 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -65,3 +65,48 @@ offset with seconds (the finding spec 007 §10 already records). Decide how the 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T13:41Z · wf127-impl-T-P6-80 · in-progress → review
+- Did: `Zone.withTail` (`lean/TsLean/Lib/DateZone.lean`) is a zone up to an instant and, from there, a table of 400 years
+  repeated (146097 days); its `next` law is proved, so it is a lawful `Zone`. `Zone.parse` reads `table|start|tail` as well as
+  the old `table`. `zoneText()` (`packages/drt/src/zones.ts`) writes that form for a zone that still changes its offset after
+  2041 (New York, London, Lord Howe, Amsterdam, Troll: 800 transitions, the whole variable under 32 KiB); the other four keep
+  their table. `zoneOf` and the shards of `ts-lean drt` use it. `Zone.ofTable`, `offsetTable()` and the grid snapshot are unchanged.
+- Decision (instruction 3): V8's truncated `getTimezoneOffset` stays an ordinary confirmed divergence and fails the run. Node
+  really answers another number than the theorems state, and the DRT cannot tell which part of a result comes from the offset,
+  so a filter could hide a real miss. Spec 007 §10 says how to recognise it. No corpus program reads local time, so no gate or
+  nightly run changes.
+- Acceptance:
+  - `npx vitest run packages/drt/test/zone-window.test.ts` → exit 0, 3 passed. The third test runs the nine zones at 5000 cases per
+    function with seeds 2, 3 and 4: every reported divergence is the finding. The second compares Lean's offsets with Node's
+    `getTimezoneOffset` from 2041 to 8.64e15, at both sides of each transition in three cycles and at 2000 spread instants.
+  - `node scripts/check-lean-axioms.mjs TsLean` → exit 0, clean
+  - `pnpm check` exits 0: deferred to §9 step 5
+- The filed counts, through `ts-lean drt --zone … --cases 5000` on the fixture as `apps/local.ts`: with the tail removed, New York (seed 2) 1,
+  London (3) 4, Troll (4) 1, as filed; with it 0, 3 and 0. London's 3 are one record of `offsetOf`, minimal input
+  -3638047262068901, the finding.
+- Cheap gates, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-80`,
+  `check-registries`, `check-links`, `check-ccr`, `check-lean-seam`, `gen-lean-grids --check`.
+- Pre-review gate:
+  - `npx vitest run packages/drt packages/cli packages/translate/test/date-local-time.test.ts packages/translate/test/date-string-parse.test.ts tests/vitest-projects.test.ts`
+    → exit 0, 76 files, 1496 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one at a time, each exit 0: 10, 11, 49, 50, 51, 52, 70, 73, 75, 76,
+    80-lake-oracle, 80-drt-pr, 82, 84, 86
+- Tree: 0f31f2b6a80b3eb0a4a2a7838c5eb8dab25510c0 (before this entry); base c99ea4d7b3df4c397bc33417f40da84acf127036
+- Baseline-only: not run here (reviewer's full check)
+- Probes: 14 mutations, all killed.
+  - no tail in `zoneText` → all three tests of `zone-window.test.ts`
+  - always a tail → "has a tail exactly where…"; cycle a year short; tail table from 1800 (2) → that test and "gives Node's offset…"
+  - a shard's zone without the tail; `zoneOf` without it (2) → `packages/cli/test/drt-zones.test.ts` "a local-time program agrees…" and others
+  - `gregorianCycle` a day short; the tail dropped by `Zone.parse`; a malformed tail accepted (3) → guards of `lean/TsLean/Tests/DateZone.lean`
+  - tail not repeated; `t ≤ s` for `t < s` in `off`, and in `off` and `next`; `next` past the start of the tail, and past the end of a cycle
+    (5) → the law proofs of `Zone.withTail` no longer compile
+- Regenerated artifacts: none listed, none changed. DRT mutation report (D-22): `node scripts/drt-mutation.mjs --check-fresh` → exit 0,
+  so the corpus text is unchanged and no new run is owed (M1).
+- Flakes: none
+- Evidence: the commits of this branch
+- Deviations: 1. touches amended on `main` before the edits (§6 step 3): `packages/cli/src/commands/drt.ts`, `lean/TsLean/Tests/DateZone.lean`,
+  `packages/drt/src/run.ts` (one comment). 2. One `SPAWNING_TESTS` entry (§8).
+- Open: a report holds one record per function and kind, so in the third test a second `offsetOf` divergence of another cause
+  would show only in the count; the second test covers the offsets directly.
+- Next: no §7 exception applies (no `scripts/**` change), so the train can carry it. The new test takes about a minute.
