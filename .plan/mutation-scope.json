@@ -54,6 +54,7 @@
     "packages/front/src/types/naming.ts",
     "packages/front/src/types/schema.ts",
     "packages/front/src/types/structural.ts",
+    "packages/front/src/types/substitution.ts",
     "packages/front/src/write.ts"
   ]
 }

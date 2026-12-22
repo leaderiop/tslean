@@ -17,7 +17,7 @@ const TEXT = readFileSync(path.join(ROOT, SCOPE_PATH), "utf8")
 const front = (files: string[]): string[] => files.map((file) => `packages/front/src/${file}`)
 
 /** The D-16 front-core members (decision 2a), expanded, plus every later new front source file (core by default, decision 2a):
- * `types/brand.ts` (T-P6-71, new code, not part of the `types.ts` split). */
+ * `types/brand.ts` (T-P6-71, new code, not part of the `types.ts` split), `types/substitution.ts` (T-P6-65, new code). */
 const FRONT_CORE = front([
   "adapters/effect.ts",
   "effects.ts",
@@ -76,6 +76,7 @@ const FRONT_REST = front([
   "types/naming.ts",
   "types/schema.ts",
   "types/structural.ts",
+  "types/substitution.ts",
   "write.ts",
 ])
 
