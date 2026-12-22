@@ -3,7 +3,7 @@ id: T-RUN-EXIT
 title: "Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: RUN
 lane: process
-status: review
+status: done
 owner: wf120-impl-T-RUN-EXIT
 claimed_at: 2026-12-21T19:57:30Z
 size: S
@@ -102,7 +102,7 @@ None directly. This exit verifies that B1 (the patched path is deleted, and the 
 - [x] `pnpm vitest run packages/cli/test/drt-post-state.test.ts` → agreement plus both seeded post-state bugs caught
 - [x] `node scripts/drt-mutation.mjs` → 100 % detected against the unified runner
 - [x] `.tasks/reports/RUN-exit.md` written; five glossary terms appended
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `node .tasks/tracker.mjs` exits 0 (§5 shows B1 and C06.1–C06.7 closed)
 
 ## Pitfalls
@@ -142,3 +142,26 @@ None directly. This exit verifies that B1 (the patched path is deleted, and the 
   4. The nightly DRT profile was not re-run; report §8 cites the T-RUN-01 and T-RUN-03 handoffs.
 - Open: **T-PS-26** filed (66b233ecc; T-PS-EXIT depends on it): `claimInvariants` accepts a REFUTED row with no Lean side. **T-TRK-44** filed earlier (2f82b02a8).
 - Next: reviewer, solo. §9 step 2 makes an epic exit re-run the full `drt-mutation` command: about 2 h 15 min at `--jobs 6`, with long silent stretches (the `iterative-role-names` and `volume-quote` mutants loop until each case times out).
+
+### 2026-12-22T03:08Z · wf121-rev-T-RUN-EXIT · review → done
+- Verdict: APPROVED, `train: solo` (epic exit). The diff is three files, all inside touches; no tracker edit; no code. The report's facts were re-checked against the tree (ledger files exist, 14 RUN tasks `done`, T-RUN-02 timings, T-RUN-01/03 nightly `cmp` lines, one `new Worker(`).
+- Acceptance, re-run on f720ac771:
+  - `npx vitest run` over `analyze-bigint`, `tsrunner.property` and `drt-post-state` → exit 0, 3 files, 10 passed; repeated after the first rebase, same result
+  - `rg` deletion patterns → no match; `rg -c 'WORKER_SOURCE' packages/drt/src` → two files (Deviation 1); `packages/smt/package.json` → `@ts-lean/tsir`, `z3-solver` only
+  - `analyze` corpus, `--bench`, `--project` → exit 0 each, byte-identical to the implementer's reports. Own row walker (not the implementer's jq): 1, 5 and 2 REFUTED rows, all `agree`, 0 without a valid `lean`; `claimInvariants` → `[]` on each. Repeated on the rebased tree: same counts
+  - `node scripts/drt-mutation.mjs --jobs 6` → exit 0 (22:57Z to 01:11Z, full command, epic exit): 600 mutants, killed 413 (4 nightly), survived 0, equivalent 9, uncompared 171, outside-only 5, unreachable 2, errors 0; score 100 %, kill rate 70.12 %; `cmp` with the committed report → identical
+  - `node .tasks/tracker.mjs` → exit 0 on `main`; stale-tracker error only on the branch (§5). B1 and C06.1 to C06.14 `closed`
+  - `pnpm check` (once, solo, on 6a954634c, base fb7907c3e, 01:20Z to 03:02Z) → exit 0, "all steps passed"; 17625 passed, 3 failed, all three the KNOWN-FAILURE `evaluate-decision.differential` tests
+- Baseline-only: yes
+- Main moved twice:
+  - during the mutation run, T-PIPE-11 changed `scripts/drt-mutation.mjs` (`buildTree` only: lake through the port; mutants, equivalence register and scoring unchanged). After the rebase `--list` is byte-identical, `--check-fresh` ok, and 40 mutants (all 15 `post-*` plus 25 by sha256, slow families left out) → exit 0, 0 disagreements with the full run. The full command was not repeated on the new script.
+  - during the full check, T-P6-59 (cli `verify`, census). After the rebase: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `--check-fresh`, `check-registries`/`check-links`/`check-ccr` → 0; `npx vitest run packages/cli` → 42 files, 931 passed; `census-generality`, `check-plan`, `drt-mutation-fresh` tests → pass. The full check was not repeated.
+- Probes: 7 hand-applied mutants at the seams this gate vouches for, 7 killed, 0 survivors: stack overflow confirms → `replay-target`; skipped Lean side read as agree → `analyze-bigint`; divergence read as agree → `replay-target`; post-state never differs → `drt-post-state`; missing post-state agrees → `compare`; worker's pre-reply macrotask dropped → `tsrunner`; smt `outside` confirms → `replay-rules`. T-PS-26 reproduced independently: `lean` stripped from every REFUTED row, `claimInvariants` still `[]`.
+- Regenerated artifacts: unchanged (R4: none listed)
+- Flakes: none
+- Deviations judged:
+  1. `WORKER_SOURCE` in two files: **accepted**. `EFFECT_WORKER_SOURCE` is a fragment spliced at `tsrunner.ts:247`; there is one worker program and one constructor call, which is what D-06 asks for. The literal criterion does not hold and the report says so.
+  2. smt test time not shown to drop: accepted. Exit-gate item 5 of the epic README is therefore **not demonstrated**; it is not an acceptance line, and the report records it openly.
+  3. Short commands during the mutation run: accepted (reports reproduced byte-identical).
+  4. Nightly DRT profile not re-run: accepted; not an acceptance line, cited handoffs verified.
+- Open: T-PS-26, T-TRK-44 (both filed).
