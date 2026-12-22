@@ -57,6 +57,15 @@ describe("R-Escape reads a modelled call as its catalogue row does (T-P2-138)", 
     expect(of("readBox").ownership).toEqual({ ownedLocals: [], borrowedLocals: ["l:box"], escapingLocals: [] })
   })
 
+  it("the calls in the receiver's index key are examined: what an unknown callee may keep escapes (TSL-E300)", async () => {
+    const of = await analyzed()
+    const kinds = { keyThenSlice: "libCall Array.slice", keyThenGet: "libCall Map.get", keyThenFindLast: "extCall x:es/ReadonlyArray#prototype.findLast" }
+    for (const [name, call] of Object.entries(kinds)) {
+      expect([name, of(name).calls]).toEqual([name, [call]])
+      expect([name, of(name).violations]).toEqual([name, ["TSL-E300"]])
+    }
+  })
+
   it("a library model that is no ES built-in may keep its receiver: the receiver escapes whole", () => {
     const rows: TsirType = { k: "array", elem: { k: "ref", decl: "t:input.ts#Rec" as never }, readonly: false }
     const out = { k: "var", ref: "l:f_out" as never, type: rows, span } as TsirExpr
@@ -77,5 +86,10 @@ describe("R-Escape reads a modelled call as its catalogue row does (T-P2-138)", 
     const of = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
     expect(of("counted")).toMatchObject({ status: "extracted" })
     expect(of("entryKept")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+  })
+
+  it("a local kept by a call in the receiver's index key is no fresh result: its caller may not write it (TSL-E313)", async () => {
+    const { outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: decodeURIComponent(new URL("../../..", import.meta.url).pathname) })
+    expect(outcomes.find((o) => o.decl === `v:${REL}#useUser`)).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
   })
 })

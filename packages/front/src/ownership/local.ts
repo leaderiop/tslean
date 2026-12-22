@@ -647,9 +647,13 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       if (expr.receiver !== undefined && expr.receiver !== null) {
         const receiverRoot = exprRoot(expr.receiver)
         if (receiverRoot === undefined) scanExpr(expr.receiver, except)
-        // A kept live view (`xs.values()`) or `xs.valueOf()` sees the receiver's own slots; a primitive receiver
-        // (`s.split(".")`) holds no storage a result could keep.
-        else if (!resultDiscarded && !isPrimitiveExpr(expr.receiver) && receiverRoot !== except && call?.returnsOperand !== true) escape(receiverRoot, expr, !sharesReceiverSlots(expr))
+        else {
+          // The calls in the receiver's index keys still run and may keep their arguments (`ts[f(y)]?.slice(0)`).
+          scanCalls(expr.receiver, except)
+          // A kept live view (`xs.values()`) or `xs.valueOf()` sees the receiver's own slots; a primitive receiver
+          // (`s.split(".")`) holds no storage a result could keep.
+          if (!resultDiscarded && !isPrimitiveExpr(expr.receiver) && receiverRoot !== except && call?.returnsOperand !== true) escape(receiverRoot, expr, !sharesReceiverSlots(expr))
+        }
       }
       // A writer that returns its operand (`arr.sort()`, `m.set(k, v)`,
       // the catalogue's `returnsOperand`) hands the operand ITSELF to

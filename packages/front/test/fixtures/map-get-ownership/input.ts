@@ -69,3 +69,44 @@ export function readBox(box: { readonly path: string }): readonly string[] {
 export function firstRow(rows: readonly (readonly number[])[]): readonly number[] | undefined {
   return rows.at(0)
 }
+
+/** A callee that keeps its argument in its result, and says which index to read. */
+function keepIn(r: readonly number[], n: number): { readonly held: readonly number[]; readonly at: number } {
+  return { held: r, at: n }
+}
+
+/** The call in a receiver's index key runs, and an unknown callee may keep `y`: the later write may be seen. */
+export function keyThenSlice(t: readonly (readonly number[])[], cb: (r: Row) => number): readonly number[] | undefined {
+  const y: Row = { n: 1 }
+  const kept = t[cb(y)]?.slice(0)
+  y.n = 9
+  return kept
+}
+
+export function keyThenGet(t: readonly ReadonlyMap<string, Row>[], k: string, cb: (r: Row) => number): Row | undefined {
+  const y: Row = { n: 1 }
+  const kept = t[cb(y)]?.get(k)
+  y.n = 9
+  return kept
+}
+
+export function keyThenFindLast(t: readonly (readonly Row[])[], cb: (r: Row) => number): Row | undefined {
+  const y: Row = { n: 1 }
+  const kept = t[cb(y)]?.findLast((r) => r.n > 0)
+  y.n = 9
+  return kept
+}
+
+/** `y` was handed to a callee that keeps it, so the result of `mkUser` is not fresh and its caller may not write it. */
+function mkUser(ts: readonly (readonly number[])[]): number[] {
+  const y: number[] = [1]
+  const kept = ts[keepIn(y, 0).at]?.slice(0)
+  if (kept === undefined) return [2]
+  return y
+}
+
+export function useUser(ts: readonly (readonly number[])[]): number {
+  const d = mkUser(ts)
+  d.push(7)
+  return d.length
+}
