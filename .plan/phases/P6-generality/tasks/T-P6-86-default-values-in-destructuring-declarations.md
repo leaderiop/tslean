@@ -3,9 +3,9 @@ id: T-P6-86
 title: "A default value in a destructuring declaration is lowered: `const [, Y, M, D = d] = m`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf132-impl-T-P6-86
+claimed_at: 2026-12-22T23:26Z
 size: S
 priority: critical-path
 depends_on: [T-P6-60]
@@ -18,7 +18,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-366
 ---
 
 # T-P6-86 — default values in destructuring declarations
