@@ -3,9 +3,9 @@ id: T-P6-84
 title: "The thrown-type fixpoint runs until it is stable: no call chain is long enough to lose a thrown type"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf132-impl-T-P6-84
+claimed_at: 2026-12-22T23:24Z
 size: S
 priority: critical-path
 depends_on: []
