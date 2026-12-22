@@ -21,7 +21,7 @@ export const ZONES: readonly string[] = [
   "Antarctica/Troll",
 ]
 
-/** The table covers [1800-01-01, 2041-01-01) UTC. */
+/** The table spans [1800-01-01, 2041-01-01) UTC. */
 export const RANGE_START = Date.UTC(1800, 0, 1)
 export const RANGE_END = Date.UTC(2041, 0, 1)
 const STEP = 6 * 3600000
