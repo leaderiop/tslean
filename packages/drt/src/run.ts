@@ -153,13 +153,13 @@ const UTC_ZONES: ReadonlySet<string> = new Set(["UTC", "Etc/UTC", "Etc/GMT", "GM
 export function zonelessProblem(functions: readonly DrtFunction[], env: Readonly<Record<string, string | undefined>>, hostZone: string): string | null {
   const local = functions.find((f) => f.readsLocalTime === true)
   if (local === undefined) return null
-  if (env[ZONE_ENV] !== undefined) return `${local.key} reads local time (realm.8) and the run states no zone, but ${ZONE_ENV} is set: the oracle would read that table while nothing checks that Node's zone is its; state the run's zone (DrtOptions.zone) or unset ${ZONE_ENV} and run in UTC`
-  if (!UTC_ZONES.has(hostZone)) return `${local.key} reads local time (realm.8) and the run states no zone: the oracle answers in UTC (${ZONE_ENV} unset) while Node answers in the process's zone ${hostZone}; run it in a process with TZ=UTC, or state the zone (DrtOptions.zone with TZ and ${ZONE_ENV} set)`
+  if (env[ZONE_ENV] !== undefined) return `${local.key} reads local time (realm.8) and the run states no zone, but ${ZONE_ENV} is set: the oracle would read that table while nothing checks that Node's zone is its; state the run's zone (ts-lean drt --zone, DrtOptions.zone) or unset ${ZONE_ENV} and run in UTC`
+  if (!UTC_ZONES.has(hostZone)) return `${local.key} reads local time (realm.8) and the run states no zone: the oracle answers in UTC (${ZONE_ENV} unset) while Node answers in the process's zone ${hostZone}; run it in a process with TZ=UTC, or state the zone (ts-lean drt --zone <name>; DrtOptions.zone with TZ and ${ZONE_ENV} set)`
   return null
 }
 
 /** The zone Node resolves for this process (`TZ`, or the host's). */
-const hostZoneName = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone
+export const hostZoneName = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const hostEnv = (): Readonly<Record<string, string | undefined>> => (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
@@ -1216,7 +1216,7 @@ function openEffectProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): C
  * leaves the same runner fault (`faultMessage`) on the re-run. */
 async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions, faultMessage: string | null): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
-  const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}`
+  const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}${opts.zone === undefined ? "" : ` --zone ${opts.zone.name}`}`
   const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: inputOf(fn, first), detail, replay }
   const env = (factor: number): ProbeEnv => ({ codec: opts.codec, timeoutMs: opts.timeoutMs * factor, oracle: opts.oracle })
   const sameKind = (r: CaseRun): boolean => (kind === "fault"
@@ -1581,6 +1581,8 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
   for (const field of ["profile", "seed", "casesPerFunction", "timeoutMs"] as const) {
     if (pin[field] !== report[field]) return `the pin is of another run: ${field} ${String(pin[field])}, this run ${String(report[field])}`
   }
+  // Another zone is another offset function (realm.8): its outside counts are not this run's.
+  if (pin.zone !== report.zone) return `the pin is of another run: zone ${pin.zone ?? "none"}, this run ${report.zone ?? "none"}`
   const pinnedHash = new Map(pin.modules.map((m) => [m.path, m.tsirHash] as const))
   const hash = new Map(report.modules.map((m) => [m.path, m.tsirHash] as const))
   const pinned = new Map(pin.functions.map((f) => [f.key, f] as const))

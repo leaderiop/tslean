@@ -45,6 +45,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/drt-post-state.test.ts",
   "packages/cli/test/drt-primitive-unions.test.ts",
   "packages/cli/test/drt-local-time.test.ts",
+  "packages/cli/test/drt-zones.test.ts",
   "packages/cli/test/drt-record-wider-value-plain.test.ts",
   "packages/cli/test/drt.test.ts",
   "packages/cli/test/effect-gate-corpus.test.ts",

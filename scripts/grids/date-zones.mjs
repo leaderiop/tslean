@@ -22,61 +22,17 @@ import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+// The matrix and the offset-table derivation are the DRT's (T-P6-77): the grid, its snapshot and `ts-lean drt --zone`
+// read one definition.
+import { RANGE_END, RANGE_START, ZONES, offsetAt, offsetTable } from "../../packages/drt/src/zones.ts"
 
-/** The pinned TZ matrix (D-17 decision 10). */
-export const ZONES = [
-  "UTC",
-  "America/New_York",
-  "Europe/London",
-  "Australia/Lord_Howe",
-  "Asia/Kathmandu",
-  "Pacific/Apia",
-  "America/Sao_Paulo",
-  "Europe/Amsterdam",
-  "Antarctica/Troll",
-]
-
-/** The table covers [1800-01-01, 2041-01-01) UTC; every row instant lies inside it. */
-export const RANGE_START = Date.UTC(1800, 0, 1)
-export const RANGE_END = Date.UTC(2041, 0, 1)
-const STEP = 6 * 3600000
+export { ZONES }
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 export const SNAPSHOT = path.join(ROOT, "packages/translate/test/fixtures/date-local-time/zones.json")
 
 const check = (condition, message) => {
   if (!condition) throw new Error(`grid consistency: ${message}`)
-}
-
-/** `Date.UTC(local fields of t) - t`: the offset at `t`, in ms. */
-function offsetAt(t) {
-  const d = new Date(t)
-  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()) - t
-}
-
-/** The offset table of the current `TZ`: the offset at `RANGE_START`, and each (instant, new offset) after it. */
-export function offsetTable() {
-  const o0 = offsetAt(RANGE_START)
-  const transitions = []
-  let t = RANGE_START
-  let o = o0
-  while (t < RANGE_END) {
-    const u = Math.min(t + STEP, RANGE_END)
-    if (offsetAt(u) !== o) {
-      // the first instant in (t, u] whose offset differs from o
-      let lo = t
-      let hi = u
-      while (hi - lo > 1) {
-        const mid = lo + Math.floor((hi - lo) / 2)
-        if (offsetAt(mid) === o) lo = mid
-        else hi = mid
-      }
-      o = offsetAt(hi)
-      transitions.push([hi, o])
-      t = hi
-    } else t = u
-  }
-  return { o0, transitions }
 }
 
 /** The local fields of a local time value `x` (its UTC fields), as the local `Date` constructor takes them. */

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.20 |
+> | Revision | 1.21 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.21 (2026-12-22): CCR-EL-356 — T-P6-77 (realm.8, EL-COMP-007 §10): §7 states the `zone` of a `tsl-drt-report/1` and that `ts-lean drt --zones matrix` writes one report per zone, `<out>/<zone>/<profile>.json`. No key of `tsl-report/1` or `tsl-claims/0` changes. |
 > | Change History | 1.20 (2026-12-22): CCR-EL-355 — T-P6-78: §4 states the register id of an assumption id that names its declaration without the module: the TSIR's id when one module carries it, `<id>@<module>` for each module when several do, so every row, theorem and entry carries the reliance of the module's own declaration (before, the second module's row and theorems lost it). The keys of `tsl-report/1` and the corpus report do not change. |
 > | Change History | 1.19 (2026-12-21): CCR-EL-353 — T-P6-59 (D-17, H-15): §4 states the realm-reliance count the text summary prints after its TSL-C3 line: the extracted declarations with a located `a:realm.6`, `a:realm.7` or `a:realm.8` reliance, once per realm and once in the total, the figure the generality census shows per library. No field of `tsl-report/1` changes and TSL-C3 does not move. |
 > | Change History | 1.17 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-011 revision 1.14) states the register kind `input-domain` that T-P5-12 added without a spec change (§4): id `s:<module>#<fn>.<param name>`, scope the declaration, one entry per manifest `schemaDomains` row of an extracted declaration, with an optional `discharge` `{before, after, reason, schema, evidence}` that only `input-domain` entries carry; `after` and `reason` are `claims.judgeInputDomain` of the recorded `evidence` (for the corpus, `.reports/tsl/drt/pr.json`), the level stays ASSUMED; §6: `validateReport` admits the key and `claimInvariants` re-judges every discharge. |
@@ -509,6 +510,20 @@ claim, and the verdict fails). The DRT report records every `apps/` module
 even when the run used `--only` (EL-COMP-009 §8.6: `--only` narrows the
 declarations run, never the scope), so freshness is judged against all of
 them.
+
+**One DRT report per zone (T-P6-77, EL-COMP-007 §10).** The DRT report of a
+program that reads local time has a `zone`, the IANA name of the one zone its
+run was in; the report of any other program has no such key. `ts-lean drt
+--zone <name>` writes the report of that zone where a run without the option
+writes its own, `<out>/<profile>.json`. `ts-lean drt --zones matrix` writes one
+report per zone of the pinned matrix, `<out>/<zone>/<profile>.json` (with its
+`divergences.json`), and none over them: a zone's report is an ordinary
+`tsl-drt-report/1`, so every reader takes one, and its verdict is about that
+zone only. The command exits 0 only when every zone passes, and runs the
+remaining zones after one fails. `--pin` holds a run to a report of the same
+zone (another `zone`, or a pin with none, is a pin of another run: exit 2) and
+is refused with `--zones matrix`; the replay command of a divergence names the
+`--zone`.
 
 **The analyze bench stays outside the report.** `ts-lean analyze --bench` adds
 `bench.entries[]` to the smt document (EL-COMP-010 section 7): one entry per

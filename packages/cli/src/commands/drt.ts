@@ -1,12 +1,12 @@
 import { spawn } from "node:child_process"
-import type { DrtSpawn } from "node:child_process"
+import type { DrtChild } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { GoldenSchemaDomain, TsirModule } from "@ts-lean/tsir"
-import { isObservabilityWarning, mergeReports, outsideDrift, runDrt } from "@ts-lean/drt"
-import type { DrtReport, OutsideDrift } from "@ts-lean/drt"
+import { ZONES, ZONE_ENV, hostZoneName, isObservabilityWarning, mergeReports, offsetTable, outsideDrift, runDrt, tableText, zoneDataVersions, zoneOf, zoneProblem, zonelessProblem } from "@ts-lean/drt"
+import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
 import { CORPUS } from "../pipeline/layout.ts"
@@ -34,9 +34,15 @@ import type { InterruptGuard } from "../pipeline/oracle-build.ts"
  * TSIR changed, a new module or a removed one fails the gate (`STALE PIN`)
  * until the change that made it re-pins; there is no flag that waives it.
  *
+ * `--zone <name>` (T-P6-77, EL-COMP-007 §10 *The DRT rule*) runs a program that reads local time in one zone of the
+ * pinned matrix: the zone is the PROCESS's (realm.8), so the run is its shard processes (one, or `--jobs`), started
+ * with `TZ` = the zone and `TSL_ZONE` = its offset table, and the merged report records the zone. `--zones matrix`
+ * does so for every zone, one report per zone under `<out>/<zone>/`. A program that reads no local time has no zone:
+ * both options are refused for it. Without them a program that reads local time runs only in UTC (`zonelessProblem`).
+ *
  * Exit codes: 0 the gate passes (no divergence, no flaky divergence, no
  * harness error, no outside count above the pin, a fresh pin, and the nightly
- * case floor is met); 1 it fails; 2 usage error, unreadable TSIR or pin, a pin of other
+ * case floor is met), in every zone run; 1 it fails; 2 usage error, a zone refusal, unreadable TSIR or pin, a pin of other
  * run parameters, or the oracle does not build (or its build outlived the
  * bound: `oracle build timed out after <N>s`).
  *
@@ -65,6 +71,10 @@ export interface DrtArgs {
   oracleBuildTimeout: number | null
   /** `--pin`: the committed report whose outside counts this run may not exceed (EL-COMP-009 §8.6); `null`: no pin. */
   pin: string | null
+  /** `--zone`: the one zone of the matrix the run is in; `null`: the run states no zone. */
+  zone: string | null
+  /** `--zones matrix`: one run per zone of the matrix. */
+  zones: boolean
   help: boolean
 }
 
@@ -80,7 +90,7 @@ const parseInteger = (v: string | undefined): number | null => {
 export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
   const args: DrtArgs = {
     profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, oracle: null, build: true,
-    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, pin: null, help: false,
+    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, pin: null, zone: null, zones: false, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
@@ -122,6 +132,13 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
       const v = value()
       if (v === undefined || v === "") return "--pin needs a report file (a tsl-drt-report/1 of the same run parameters)"
       args.pin = v
+    } else if (a === "--zone") {
+      const v = value()
+      if (v === undefined || !ZONES.includes(v)) return `--zone needs a zone of the matrix: ${ZONES.join(", ")}`
+      args.zone = v
+    } else if (a === "--zones") {
+      if (value() !== "matrix") return "--zones must be matrix (every zone of the matrix; one zone is --zone <name>)"
+      args.zones = true
     } else if (a === "--no-build") args.build = false
     else if (a === "--out") {
       const v = value()
@@ -144,6 +161,11 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
     }
     else if (a === "--help" || a === "-h") args.help = true
     else return `unknown option ${a}`
+  }
+  if (args.zones) {
+    if (args.zone !== null) return "--zones matrix and --zone exclude each other"
+    if (args.pin !== null) return "--zones matrix writes one report per zone and --pin is one report: pin a --zone run"
+    if (args.shard !== null) return "--zones matrix and --shard exclude each other (a shard is of one zone's run)"
   }
   return args
 }
@@ -178,14 +200,25 @@ Options:
                         re-pin by regenerating it); timeouts, crashes and Node stack
                         overflows are not held; a pin whose modules' TSIR is not the
                         run's (a changed, new or removed module) fails: re-pin
+  --zone <name>         run a program that reads local time in this zone of the matrix
+                        (${ZONES.slice(0, 3).join(", ")},
+                        ${ZONES.slice(3, 6).join(", ")},
+                        ${ZONES.slice(6).join(", ")}): in processes whose TZ is the
+                        zone and whose ${ZONE_ENV} is its offset table; the report records
+                        the zone. Without it such a program runs only in UTC. Refused for a
+                        program that reads no local time
+  --zones matrix        the same in every zone of the matrix, one report per zone in
+                        <out>/<zone>/ (not with --pin)
   --bench               also measure throughput (cases/s per lane, TSL-P4) into <out>/bench.json
   --help, -h            Show this help
 
 Exit codes:
   0  pass: 0 divergences, 0 flaky, 0 harness errors, no outside count above
-     the --pin and the --pin's TSIR is the run's (nightly: the case floor met)
+     the --pin and the --pin's TSIR is the run's (nightly: the case floor met);
+     with --zones matrix, in every zone
   1  fail
-  2  usage error, unreadable TSIR or --pin, a --pin of other run parameters,
+  2  usage error, a program that reads local time outside UTC with no --zone,
+     a --zone for a program that reads none, unreadable TSIR or --pin, a --pin of other run parameters,
      or the oracle does not build (or timed out)
 
 SIGINT/SIGTERM kill the lake build and the --jobs shard processes, remove the
@@ -246,6 +279,22 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
       return 2
     }
   }
+  // The gate's view: an answered Effect function runs through its Effect path (T-P5-11, EL-COMP-009 §7.6).
+  const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot), { effects: "run" })
+  const selected = args.only.length === 0
+    ? corpus.functions
+    : corpus.functions.filter((f) => args.only.some((o) => f.key === o || f.key.startsWith(`${o}#`)))
+  if (selected.length === 0) {
+    console.error(`drt: --only matches no declaration`)
+    return 2
+  }
+  // The zone is settled before the oracle is built: a refused run builds and writes nothing.
+  const shardZone: DrtZone | undefined = args.shard !== null && args.zone !== null ? { name: args.zone, table: tableText(offsetTable()) } : undefined
+  const refusal = zoneRefusal(args, selected, shardZone)
+  if (refusal !== null) {
+    console.error(`drt: ${refusal}`)
+    return 2
+  }
   let oracle = args.oracle === null ? null : resolve(args.oracle)
   if (oracle === null) {
     if (args.build) {
@@ -266,17 +315,8 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
       oracle = built.command
     } else oracle = join(root, ".lake/build/bin/tsl-oracle")
   }
-  // The gate's view: an answered Effect function runs through its Effect path (T-P5-11, EL-COMP-009 §7.6).
-  const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot), { effects: "run" })
-  const selected = args.only.length === 0
-    ? corpus.functions
-    : corpus.functions.filter((f) => args.only.some((o) => f.key === o || f.key.startsWith(`${o}#`)))
   // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
   const functions = await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot))
-  if (functions.length === 0) {
-    console.error(`drt: --only matches no declaration`)
-    return 2
-  }
   const runnable = functions.filter((f) => f.exported && f.refused === null)
   // From the whole corpus, not the `--only` selection: a replay runs exactly
   // the cases the full run gave that declaration.
@@ -297,18 +337,44 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   }
   if (args.shard !== null) {
     // A `--jobs` child: run one shard, write its report, print nothing.
-    const part = await runDrt({ ...options, shard: args.shard })
+    const part = await runDrt({ ...options, shard: args.shard, ...(shardZone === undefined ? {} : { zone: shardZone }) })
     const out = resolve(root, args.out)
     mkdirSync(out, { recursive: true })
     writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(part)}\n`)
     return 0
   }
-  console.log(`drt: profile ${args.profile}, seed ${args.seed} (0x${args.seed.toString(16)}), ${casesPerFunction} cases per function, ${runnable.length} functions, ${args.jobs} process(es), timeout ${args.timeoutMs} ms`)
+  if (args.zone === null && !args.zones) return await runAndReport(args, argv, root, options, runnable.length, pin, guard, null, resolve(root, args.out))
+  let exit = 0
+  for (const name of args.zones ? ZONES : [args.zone!]) {
+    let zone: DrtZone
+    try {
+      zone = await zoneOf(name)
+    } catch (error) {
+      console.error(`drt: ${error instanceof Error ? error.message : String(error)}`)
+      return 2
+    }
+    const code = await runAndReport(args, argv, root, options, runnable.length, pin, guard, zone, args.zones ? resolve(root, args.out, name) : resolve(root, args.out))
+    if (code === 2) return 2
+    if (code !== 0) exit = 1
+  }
+  return exit
+}
+
+/** Why the run cannot be in the zone it asks for, or states none and needs one; `null`: it can (EL-COMP-007 §10). */
+function zoneRefusal(args: DrtArgs, selected: readonly DrtFunction[], shardZone: DrtZone | undefined): string | null {
+  if (args.zone === null && !args.zones) return zonelessProblem(selected, process.env, hostZoneName())
+  if (!selected.some((f) => f.readsLocalTime === true)) return `${args.zones ? "--zones" : "--zone"}: the program reads no local time, so its run has no zone: run it without the option`
+  return shardZone === undefined ? null : zoneProblem(shardZone, process.env)
+}
+
+/** One run in this process, or (`--jobs`, or a stated `zone`) in shard processes; its reports go to `out`. */
+async function runAndReport(args: DrtArgs, argv: readonly string[], root: string, options: DrtOptions, functions: number, pin: DrtReport | null, guard: InterruptGuard, zone: DrtZone | null, out: string): Promise<number> {
+  console.log(`drt: profile ${args.profile}, seed ${args.seed} (0x${args.seed.toString(16)}), ${options.casesPerFunction} cases per function, ${functions} functions, ${args.jobs} process(es), timeout ${args.timeoutMs} ms${zone === null ? "" : `, zone ${zone.name} (${zoneDataVersions()})`}`)
   const started = performance.now()
   let report: DrtReport
-  if (args.jobs === 1) report = await runDrt(options)
+  if (args.jobs === 1 && zone === null) report = await runDrt(options)
   else {
-    const merged = await runShards(args, argv, root, oracle, guard)
+    const merged = await runShards(args, argv, root, options.oracle.command, guard, zone)
     if (typeof merged === "string") {
       console.error(`drt: ${merged}`)
       return 2
@@ -317,7 +383,6 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   }
   const seconds = (performance.now() - started) / 1000
   const floorMet = args.profile !== "nightly" || args.cases !== null || args.only.length > 0 || report.totals.cases >= NIGHTLY_MIN_TOTAL
-  const out = resolve(root, args.out)
   mkdirSync(out, { recursive: true })
   writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(report, null, 2)}\n`)
   writeFileSync(join(out, "divergences.json"), `${JSON.stringify({ format: "tsl-drt-divergences/0", profile: report.profile, seed: report.seed, divergences: report.divergences, harness: report.harness }, null, 2)}\n`)
@@ -351,11 +416,14 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   return report.verdict === "pass" && floorMet && (drift === null || pinHolds(drift)) ? 0 : 1
 }
 
+type ShardSpawn = (command: string, args: readonly string[], options: { readonly cwd: string; readonly env: Readonly<Record<string, string | undefined>>; readonly stdio: readonly ["pipe", "pipe", "pipe"] }) => DrtChild
+
 /** `--jobs N`: N child processes of this command, one shard of the modules
  * each (`--shard i/N`), their reports merged into the report one process
  * would have written (the per-declaration seeds make the partition
- * irrelevant to the result). */
-async function runShards(args: DrtArgs, argv: readonly string[], root: string, oracle: string, guard: InterruptGuard): Promise<DrtReport | string> {
+ * irrelevant to the result). A `zone` is the environment they start in (`TZ` and its offset table, which the oracle
+ * inherits), never this process's: each shard derives the table again and refuses to run when it is not the one it got. */
+async function runShards(args: DrtArgs, argv: readonly string[], root: string, oracle: string, guard: InterruptGuard, zone: DrtZone | null): Promise<DrtReport | string> {
   const tmp = mkdtempSync(join(tmpdir(), "tsl-drt-shards-"))
   // An interrupt kills the shard processes first (a terminal signals the whole group, a `kill` only this process;
   // SIGKILL, since they hold nothing to clean up), then removes the directory they write into.
@@ -368,13 +436,15 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
     const forwarded: string[] = []
     for (let i = 0; i < argv.length; i += 1) {
       const a = argv[i]!
-      if (a === "--jobs" || a === "--out" || a === "--oracle" || a === "--root" || a === "--shard" || a === "--pin") i += 1
+      if (a === "--jobs" || a === "--out" || a === "--oracle" || a === "--root" || a === "--shard" || a === "--pin" || a === "--zone" || a === "--zones") i += 1
       else if (a !== "--bench" && a !== "--no-build") forwarded.push(a)
     }
+    if (zone !== null) forwarded.push("--zone", zone.name)
+    const env = zone === null ? process.env : { ...process.env, TZ: zone.name, [ZONE_ENV]: zone.table }
     const main = join(import.meta.dirname, "..", "main.ts")
     const children = Array.from({ length: args.jobs }, (_, i) => new Promise<string | null>((done) => {
       const out = join(tmp, String(i))
-      const child = (spawn as unknown as DrtSpawn)(process.execPath, ["--experimental-strip-types", main, "drt", ...forwarded, "--root", root, "--oracle", oracle, "--no-build", "--out", out, "--shard", `${i}/${args.jobs}`], { cwd: root, stdio: ["pipe", "pipe", "pipe"] })
+      const child = (spawn as unknown as ShardSpawn)(process.execPath, ["--experimental-strip-types", main, "drt", ...forwarded, "--root", root, "--oracle", oracle, "--no-build", "--out", out, "--shard", `${i}/${args.jobs}`], { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] })
       running.add(child)
       child.stdin.end()
       child.stdout.setEncoding("utf8")
@@ -442,7 +512,7 @@ function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly f
   if (!floorMet) console.log(`drt: FAIL: the nightly profile needs at least ${NIGHTLY_MIN_TOTAL} cases, ran ${t.cases}`)
   if (pinned !== null) for (const line of pinLines(pinned.file, pinned.drift)) console.log(line)
   const drifted = pinned !== null && !pinHolds(pinned.drift)
-  console.log(`drt: ${report.verdict === "pass" && floorMet && !drifted ? "PASS" : "FAIL"} (seed ${report.seed})`)
+  console.log(`drt: ${report.verdict === "pass" && floorMet && !drifted ? "PASS" : "FAIL"} (seed ${report.seed}${report.zone === undefined ? "" : `, zone ${report.zone}`})`)
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). */

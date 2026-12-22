@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.33 |
+> | Revision | 1.34 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.34 (2026-12-22): CCR-EL-356 — T-P6-77 (realm.8). §10 *The DRT rule*: the product run has zones. `ts-lean drt --zone <name>` runs a program that reads local time in one zone of the matrix and `--zones matrix` in each, in processes started with that `TZ` and `TSL_ZONE`, the table derived by `packages/drt/src/zones.ts`; a run that states no zone outside UTC, and a zone for a program that reads no local time, exit 2. The window of the table (1800 to 2041) and what a run reports outside it are stated. |
 > | Change History | 1.33 (2026-12-21): CCR-EL-351 — T-P6-55 (D-17; realm.8). §10 adds *The string parse*: `new Date(s)` and `Date.parse(s)` of a string are the call forms `Date.new:parse` / `Date.parse` over the Date Time String Format (ECMA-262 §21.4.1.32, `lean/TsLean/Lib/DateParse.lean`); a date-time string without an offset is local time over the parametric zone, so each such call carries a located `a:realm.8.<name>.<n>` like a local getter; a string outside the format, a day the month does not have and an offset hour of 24 fail `unsupported`. |
 > | Change History | 1.32 (2026-12-19): CCR-EL-314 — T-P6-54 carries out human gate H-17 for its second half (D-17, owner-delegated panel). §10 states an EIGHTH realm assumption verbatim, "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify", and the realm.8 paragraph: the local-time members of `Date` (`getFullYear` … `getMilliseconds`, `getDay`, `getTimezoneOffset`, `setFullYear` … `setMilliseconds`) are the call forms `Date.getLocal` / `Date.setLocal` over the lawful zone `TsLean.JsDate.Zone` of `lean/TsLean/Lib/DateZone.lean`, which every emitted definition that reads local time takes as an instance argument (`variable [TsLean.JsDate.Zone]`), so every theorem quantifies over all zones and only the DRT instantiates one; each such call carries a located `a:realm.8.<name>.<n>`; `process.env.TZ` reassigned mid-run joins the excluded inputs (reported, not enforced); "its offset function is the one the oracle reports" is a DRT rule, never a premise; V8's whole-minute (truncated) `getTimezoneOffset` for an offset with seconds is a finding against the assumption's engine half (the model keeps §21.4.4.11's exact value). The DRT harness runs the zone matrix; the product run (`ts-lean drt`, no zone stated) runs a program that reads local time only in a UTC process with `TSL_ZONE` unset and refuses it elsewhere (the per-zone product run is T-P6-77). Every module now carries `a:realm.1`…`a:realm.8`. §4a: a local-time setter on an owned local `Date` is a rebinding like a UTC one (tempo's `addDay` and `monthEnd` are admitted). `getYear`/`setYear` (Annex B) and `new Date(y, m, …)` stay refused. |
 > | Change History | 1.31 (2026-12-18): CCR-EL-345 — T-P6-75 states when the result of a user call is fresh storage (§1 *Fresh result*): a call of a function of the program whose every own `return` hands back a uniquely owned value (or `undefined`), or a bare local it owns and only returns (locally allocated, no escape anywhere in its body, holding nothing another name reaches), a call of such a function counting as uniquely owned: the greatest fixpoint over the program, sound by induction on the depth of the calls that return; never an async function, a function value or a function the program does not hold. Such a call allocates and holds nothing, so a local it initialises is locally allocated (§1, §3) and its arguments are no part of its result (the parameter-mutation summary). `new Date(x)` holds no reference to its operand (ECMA-262 §21.4.2.1 reads a `Date` argument's slot): uniquely owned. §4a *A user call's fresh result*: such a local is an owned local builder (tempo's `const d = date(x); d.setUTCDate(n); return d`, `const xs = range(n); xs.push(m)`); the lowering reads every user call's result as fresh provisionally and the extraction re-judges every body on the whole program's fact (`TSL-E313` when the callee is not fresh). Refused rows: a callee returning a parameter (on any path, nested blocks included), a module constant, a captured, aliased, thrown or stored value, fresh storage holding an argument, an async callee, a function value; a record field write on a call result stays `TSL-E314`. Tests: `packages/front/test/call-result-provenance.test.ts`; Node-vs-Lean and the alias grid: `packages/translate/test/call-result-provenance.test.ts`. |
@@ -1042,15 +1043,23 @@ the specification's over it.
   builds the oracle's zone from that zone's offset table, exported at millisecond precision as
   `Date.UTC(local fields of t) - t` (never from `getTimezoneOffset`'s minutes), with the Node, ICU and
   tzdata versions recorded. "Its offset function is the one the oracle reports" is this rule for
-  building the test model, never a proof premise: no theorem depends on a zone. Today the per-zone
-  runs are the DRT harness's (`runDrt` with `DrtOptions.zone`, checked against the process's `TZ` and
-  `TSL_ZONE` and recorded as the report's `zone`; `packages/drt/test/date-zones.test.ts` runs the
-  matrix). The product run, `ts-lean drt`, states no zone: it runs a program that reads local time
-  (the oracle entry's `readsLocalTime`) only in a process whose zone is UTC with `TSL_ZONE` unset,
-  where the oracle's `main` also answers in UTC, reports that run's zone as `UTC`, and refuses the
-  run before anything runs in any other process (a host in Europe/Berlin would otherwise report one
-  spurious divergence per local-time function). The per-zone product run (a `--zone` of the matrix,
-  its offset table derived by the DRT package) is T-P6-77.
+  building the test model, never a proof premise: no theorem depends on a zone. The matrix and the
+  derivation are `packages/drt/src/zones.ts`. `ts-lean drt --zone <name>` runs a program that reads
+  local time (the oracle entry's `readsLocalTime`) in one zone of the matrix, and `--zones matrix` in
+  every one: the command derives the zone's table in a child Node whose `TZ` is the zone, and runs
+  the program in shard processes (one, or `--jobs`) started with that `TZ` and with `TSL_ZONE` set to
+  the table. Each shard derives the table again and refuses to run when its environment is not the
+  zone's (`zoneProblem`); the report records the zone (EL-COMP-013 §7), and the command prints the
+  Node, ICU and tzdata versions. A run that states no zone runs such a program only in a process whose
+  zone is UTC with `TSL_ZONE` unset, where the oracle's `main` also answers in UTC, and reports the
+  zone as `UTC`; in any other process it is refused (a host in Europe/Berlin would otherwise report
+  one spurious divergence per local-time function). `--zone` and `--zones` are refused for a program
+  that reads no local time, whose run has no zone. Each refusal exits 2 before the oracle is built.
+- *The window of the table.* The table covers 1800-01-01 to 2041-01-01 (UTC); after its last
+  transition the model keeps the last offset while Node applies the zone's rules for ever. A drawn
+  instant after 2041 in the other half of the zone's year is therefore reported as a divergence that
+  is the table's, not the program's: never a missed one, but a false one, rare at the PR profile's
+  case count and expected at a nightly one (T-P6-80).
 - *Excluded inputs and a finding.* The eighth excludes `process.env.TZ` reassigned during a run
   (unverified code in the same process can do it; reported, not enforced): Node then answers two
   offset functions in one run (`new Date(0).getHours()` is 0, then 19 after
