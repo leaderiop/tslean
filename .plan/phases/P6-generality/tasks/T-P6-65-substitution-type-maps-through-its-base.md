@@ -23,6 +23,8 @@ touches:
   - "packages/front/test/fixtures/type-parameters-in-bodies/input.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "fixtures/README.md"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-003]
