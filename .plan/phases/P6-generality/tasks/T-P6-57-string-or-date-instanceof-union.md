@@ -3,34 +3,44 @@ id: T-P6-57
 title: "`string | Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf128-impl-T-P6-57
+claimed_at: 2026-12-22T16:52Z
 size: M
 priority: normal
 depends_on: [T-P6-52]
 human_gate: null
 touches:
-  - "packages/front/src/types.ts"
+  - "packages/front/src/types/map-type.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/ownership/realm.ts"
   - "packages/front/src/extract.ts"
-  - "packages/tsir/src/**"
-  - "packages/translate/src/**"
-  - "packages/drt/src/arbitrary.ts"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/typeof-unions.ts"
+  - "packages/translate/src/model-run.ts"
   - "packages/front/test/string-or-date-union.test.ts"
   - "packages/front/test/fixtures/string-or-date-union/**"
   - "packages/translate/test/string-or-date-union.test.ts"
   - "packages/translate/test/fixtures/string-or-date-union/**"
+  - "packages/tsir/test/string-or-date-union.test.ts"
+  - "packages/tsir/test/string-or-array-unions.test.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "fixtures/golden/tsir/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
-  - "spec/components/016-construct-coverage.md"
+  - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-360
 ---
 
 # T-P6-57 — `string | Date` union discriminated by `instanceof Date` / `typeof`
