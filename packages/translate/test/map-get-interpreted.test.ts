@@ -1,13 +1,14 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
+import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { BIND_COST, ELEMENT_COST, FRAME_COST } from "../src/model-run.ts"
 import { arrayOf, body, fails, letOf, libCall, lit, local, one, outcome, ret, undef } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 /** T-P2-138: `Map#get` / `ReadonlyMap#get` is the library form `Map.get`: `TsLean.JsMap.get` over string and boolean keys,
  * the fallible `getM` over number keys (two erased `frac` keys cannot be told apart, T-P1-21), the key wrapped in the
@@ -113,6 +114,24 @@ describe("Map#get is a library row (T-P2-138)", () => {
   it("control: a guard that contradicts Node fails (a stored `undefined` is not a present value)", { timeout: 600000 }, async () => {
     const wrong = ok(`maybeStr ⟨[(.str ${S("a")}, some ${N(1)})]⟩ ${S("a")}`, "none")
     expect((await lean(program(await fixture(), [wrong]))).status).not.toBe(0)
+  })
+})
+
+describe("a map of options read by a hand-written Map.get (the form never selects it): refused, never a wrong value", () => {
+  const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+  const opt = (some: TsirType, none: "undef" | "null" | "both" = "undef"): TsirType => ({ k: "option", some, none })
+  const refusal = (value: TsirType): unknown => {
+    const m = { k: "map", key: { k: "str" }, value } as TsirType
+    const v = (name: string, type: TsirType): TsirExpr => ({ k: "var", ref: `l:${name}`, type, span }) as unknown as TsirExpr
+    const expr = { k: "libCall", model: "lib:es/Map#prototype.get", form: "Map.get", receiver: v("m", m), args: [v("k", { k: "str" })], type: opt({ k: "num" }), span } as unknown as TsirExpr
+    return translateOne({ expr }, { params: { m, k: { k: "str" } } }).outcome
+  }
+  it.each([
+    [opt({ k: "num" }, "null"), "over a map whose values are `T | null` has no emission"],
+    [opt({ k: "num" }, "both"), "over a map whose values are `T | null | undefined` has no emission"],
+    [opt(opt({ k: "num" })), "over a map whose values are options of options has a nested option type"],
+  ])("%j", (value, detail) => {
+    expect(refusal(value)).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(detail) })
   })
 })
 

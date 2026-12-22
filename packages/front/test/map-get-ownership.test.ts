@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { analyzeLocalMutation } from "../src/ownership/local.ts"
+import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { lit, meta, span, syntheticProgram } from "../../tsir/test/support/positions.ts"
 
 /** T-P2-138: R-Escape (spec 007 §3) reads a call from its catalogue row, whether the translator models the call (a
  * `libCall`: `find`, `Map#get`) or not (an `extCall`: `findLast`). Before, only an `extCall`'s receiver was read: a
@@ -53,6 +55,21 @@ describe("R-Escape reads a modelled call as its catalogue row does (T-P2-138)", 
     expect(of("firstRow").ownership).toEqual({ ownedLocals: [], borrowedLocals: [], escapingLocals: ["l:rows"] })
     expect(of("parts").ownership).toEqual({ ownedLocals: [], borrowedLocals: ["l:path"], escapingLocals: [] })
     expect(of("readBox").ownership).toEqual({ ownedLocals: [], borrowedLocals: ["l:box"], escapingLocals: [] })
+  })
+
+  it("a library model that is no ES built-in may keep its receiver: the receiver escapes whole", () => {
+    const rows: TsirType = { k: "array", elem: { k: "ref", decl: "t:input.ts#Rec" as never }, readonly: false }
+    const out = { k: "var", ref: "l:f_out" as never, type: rows, span } as TsirExpr
+    const slotAfter = (model: string): readonly string[] => {
+      const body: TsirStmt[] = [
+        { k: "let", id: "l:f_out" as never, name: "out", type: rows, mutable: false, init: { k: "array", items: [], type: rows, span } },
+        { k: "let", id: "l:f_kept" as never, name: "kept", type: rows.k === "array" ? rows.elem : rows, mutable: false, init: { k: "libCall", model: model as never, form: null, receiver: out, args: [], ...meta, type: rows.k === "array" ? rows.elem : rows } as TsirExpr },
+        { k: "assign", target: { k: "index", base: { k: "local", local: "l:f_out" as never }, index: lit(0) }, value: { k: "object", decl: "t:input.ts#Rec" as never, fields: [], type: rows.k === "array" ? rows.elem : rows, span } } as TsirStmt,
+      ]
+      return analyzeLocalMutation(syntheticProgram([{ name: "f", body }])).violations.map((v) => v.code)
+    }
+    expect(slotAfter("lib:es/Array#prototype.at")).toEqual([])
+    expect(slotAfter("pkg:some/Lib#at")).toEqual(["TSL-E300"])
   })
 
   it("the get-then-push idiom whose entry is kept elsewhere stays refused in a normal run (T-P2-31's conditions are unchanged)", async () => {

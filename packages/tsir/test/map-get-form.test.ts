@@ -47,6 +47,7 @@ describe("the Map.get form (T-P2-138)", () => {
   it("over values `V | undefined` the result is that one option (an alias of it too)", () => {
     expect(get(map(str, opt(num)), [str], opt(num))).toBe("Map.get")
     expect(get(map(str, ref("t:a.ts#Maybe")), [str], opt(num))).toBe("Map.get")
+    expect(get(map(str, num), [str], ref("t:a.ts#Maybe"))).toBe("Map.get")
   })
 
   it("refuses values that may be null, whatever the result says", () => {
