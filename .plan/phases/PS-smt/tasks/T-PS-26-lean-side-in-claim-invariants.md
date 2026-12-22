@@ -3,7 +3,7 @@ id: T-PS-26
 title: "claimInvariants refuses an smt-analyze/4 REFUTED or unconfirmed row whose Lean side (`lean`) is missing or malformed, so the ADR-EL-015 audit is enforced and not only measured"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: wf122-impl-T-PS-26
 claimed_at: 2026-12-22T03:09Z
 size: S
@@ -55,7 +55,7 @@ Observed: `[]`, for the bench, corpus and `--project` reports; also `[]` with `l
 - [x] the probe above prints one violation per tampered row, naming the row; the untampered report prints `[]`
 - [x] `npx vitest run packages/cli` → exit 0
 - [x] `node scripts/check-report-claims.mjs` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - No format change: `smt-analyze/4` stays (D-10 §8).
@@ -106,3 +106,8 @@ Observed: `[]`, for the bench, corpus and `--project` reports; also `[]` with `l
 - Next: the train runs the full gate.
 
 train: ready
+
+### 2026-12-22T05:17Z · wf122-train-1 · review → done (merge train §9.1)
+- full gate: train wf122-train-1, `pnpm check` → exit 0 (99 steps passed; ratchet: 17657 tests, 0 unexpected failures, 3 known failures still failing)
+- Stack: T-P6-78, T-PS-26 on `main` a6443ee17; gated commit 17641fdcf. Both rebased without conflict; only task-file commits follow the gated tree. R4: neither task lists a regenerated artifact.
+- Flakes: this was the train's second full run. The first (same code, base 506196ac3) exited 1 at check-step 68, before steps 70 to 90 and vitest ran: `packages/front/test/lower-panic.test.ts` "panic: typeOfSymbol" was over its time budget, 25825 ms against 24141 ms allowed in the step's own rerun (load 28.94). The train changes no file of `packages/front`. Re-run alone (§11.10): 14528 ms on the stack (load 23.8), 17223 ms on `main` a6443ee17 (load 24.2), both within 20020 ms. The second run judged 14064 tests, 0 over budget.
