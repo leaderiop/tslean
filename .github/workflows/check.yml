@@ -16,7 +16,7 @@ jobs:
       # step 65 refuse TSL_MUTATION=pr|nightly. Mutation testing runs on the owner's machine (the T-P2-101 runner).
       TSL_CHECK_PROFILE: ci
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # The whole history: tests read fixed past commits (tests/census-generality.test.ts reads 11abcc5b,
           # tests/mutation-ledger.test.ts reads 4fd0090b); a depth-1 clone failed both on every run (T-P4-22 census).
@@ -30,9 +30,9 @@ jobs:
       # TSL-M4 = 0: the legacy parse bridge runs on the lockfile's TS 7 API
       # (T-P0-15); no Go toolchain, no microsoft/TypeScript clone, no
       # tsgoparse binary. The bridge sources stay in tools/tsgoparse until P7.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           # H-8 pins Node to the version in .node-version; CI must match local.
           node-version-file: .node-version
@@ -44,7 +44,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Cache Lean toolchains
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.elan/toolchains
           key: lean-${{ hashFiles('lean-toolchain') }}
