@@ -3,7 +3,7 @@ id: T-P6-87
 title: "A module constant regular expression that no code can write is not module state: tempo's `iso8601Match`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf132-impl-T-P6-87
 claimed_at: 2026-12-22T23:25Z
 size: S
