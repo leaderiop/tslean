@@ -3,7 +3,7 @@ id: T-P6-65
 title: "A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf125-impl-T-P6-65
 claimed_at: 2026-12-22T08:09:05Z
 size: S
@@ -33,7 +33,7 @@ evidence: []
 
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
@@ -141,3 +141,48 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 - Deviations: 1 (`second(1, 2)` is TS2345) and 2 (touches at claim) accepted. The open item (a union with a substitution member over an object or union stays refused) is accepted: it only refuses more.
 - Baseline-only: n/a (no full run).
 - Next: implementer, findings 1 to 3.
+
+### 2026-12-22T10:38Z · wf125-impl-T-P6-65 · in-progress → review
+- Did, finding 1: new `packages/front/src/types/substitution.ts`: `throughSubstitution` (a type, or the base of a substitution; an unread base **throws** `CheckerPanicError`, so the declaration is refused TSL-E241) and `unionMembers` / `flatMembers` (union members with every substitution, whole or member, replaced by the members of its base). `recordClassMemberProperty` (`lower/expr.ts`) reads the contextual type through it. All five forms of the review, an async result and a class with a method are refused TSL-E214.
+- Did, finding 3 (the audit) found **four more defects**, fixed here:
+  - `widerRecordClassFlows` (`lower/expr.ts`, T-P6-67): a value with an extra key at `NoInfer<CaseA | CaseB>` was extracted and the key dropped. Now TSL-E214. The value's own type is read the same way.
+  - `optionalPropertyName` (`lower/expr.ts`, T-P6-27, `exactOptionalPropertyTypes` off): `Object.keys(make())` with `make(): NoInfer<Shape>`, `Shape` a union with an optional property, was extracted. Now TSL-E246.
+  - `relate` / `relateUnmapped` (`lower/call-flows.ts`, T-FLOW-29/33): a package callee's `<T extends Rec>(x: NoInfer<(() => T) | undefined>)` given `() => xs` lost the flow through the constraint and was extracted (its siblings fell to a later TSL-E309, which a contract lifts). Now TSL-E305, as erased.
+  - `mapUnion` (`types/map-type.ts`): `NoInfer<Foo | undefined> | undefined`, also as a default parameter's boundary type, mapped to an option of an option (TSL-E500, or an emitted body that reads a field of an `Option`). The members are flattened, so the TSIR is the erased one. This also lifts the refusals the first handoff listed under Open.
+- Did, finding 2: `concrete.ts` / `erased.ts` gain `litResult`, `litConst`, `litInner`, `litOuter`, `litAsync`, `litMethod`, `wideTarget`, `wideValue`, `absent`, `defaulted`, `texts`; `input.ts` gains `takeLiteral` (refused) and `takeFields` (extracted); new fixtures `loose/` (TSL-E246) and `package/` (TSL-E305).
+- Audit, finding 3. Every use of `contextualType`, `typeSymbol`, `referenceName` and `unionParts` in `lower/`, `adapters/` and `ownership/` was read, and the other direct readers of a checker type there. What is not changed:
+  - `ownership/`: none reads a checker type (only TSIR).
+  - `lower/expr.ts`: `contextualType` (the mapped one) goes through `mapType`. `inspectionOperand`, `primitiveUnion`, `literalUnionMembers`, `literalKeyOf`: TypeScript makes no substitution over a primitive, `unknown`, `any` or a union of primitives; over a type parameter each falls to its refusal or keeps the carrier. `elementwiseTarget` receives unwrapped targets. `callShapeFacts` and `functionFieldCallee`: signatures are read through the apparent type, else a refusal. `typeNodeMayBeUndefined` would miss `k?: NoInfer<X | undefined>`, but a record with such a field is refused TSL-E108 before it (pinned: `mergeUndef`, `isAbsent`).
+  - `lower/module-init.ts`: `isPrimitive` and `computedKey` answer the conservative side. `callable` can miss a function member of `NoInfer<Foo | (() => X)>`, but only for a table that is an object literal, or a value whose type is refused, so no declaration is extracted by it. I found this by reading; no test pins it.
+  - `lower/module.ts` `externalParameters`: a `NoInfer` rest tuple is recorded as one list, not by position; the calls probed gave the same call nodes.
+  - `lower/call-flows.ts`: the argument side (`argumentConstituents`, `elementSource`, `keyedArgument`, `sameReference`) and `holdsNoRecord` give a residual on a substitution, which refuses more.
+  - `adapters/async.ts`: `NoInfer<Promise<T>>` is refused (TSL-E406 or TSL-E103). `adapters/json.ts`: reads only the `unknown` fact. `adapters/effect.ts`: inside `mapType` the base is mapped next; the port, requirement and schema readers find no identity and refuse.
+  - `stmt.ts` `logicalProperty`: no property found refuses TSL-E215.
+- Touches (amended on `main` first, §6 step 3): 44d6d3c51 (+`types/substitution.ts`, `lower/expr.ts`, `lower/call-flows.ts`) and ed0e9be12 (+`.plan/mutation-scope.json`, `tests/mutation-scope.test.ts`: a new front source file is front-core by default, step 67).
+- Hub: `packages/front/src/lower/expr.ts` shared 1/2, no co-holder, local edits only: `hub packages/front/src/lower/expr.ts: clean`. `git merge-tree` against `tsl/T-P2-160-front-per-test-cost`: only its own task file conflicts.
+- Acceptance:
+  - `npx vitest run packages/front/test/substitution-base.test.ts` → exit 0, 25 passed
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no file changed; `--check` → exit 0. Groups that moved: none
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-65` → 0. `npx vitest run tests/mutation-scope.test.ts tests/vitest-projects.test.ts` with the substitution-base, type-parameters-in-bodies and call-flows files → 398 passed.
+- Pre-review gate: `npx vitest run packages/front` → exit 1, 9065 passed, **2 failed**, both in `lower-panic.test.ts` and caused by this change: its sweep list named a `unionParts` read of `flag-dependent-types` that is now the shared read of `substitution.ts`. The list was corrected, and `lower-panic.test.ts` with `substitution-base.test.ts` → exit 0, 376 passed. The whole suite was not run again; the later commits change only that test file and the mutation-scope list. Steps 65, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 85, 86, 88 (`TSL_CHECK_PROFILE=ci TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`) → 0; step 67 failed once, before the mutation-scope entry.
+- Tree: base commit ed0e9be12.
+- Baseline-only: n/a (no full run).
+- Probes (mutation → killing test; `S` = substitution-base.test.ts):
+  - the literal guard reads `unionParts` → S, the six `lit*` cases
+  - `unionMembers` without unwrapping the whole type → S `litConst`, `litInner`, `litResult`, `litMethod` and others
+  - `flatMembers` without unwrapping the parts → S `litOuter`, `litAsync`; unwrapped but not split → S the erased comparison
+  - wider flow, targets → S `wideTarget`; value parts → S `wideValue`
+  - `optionalPropertyName` reads `unionParts` → S the TSL-E246 test
+  - `relate`, and `relateUnmapped`, not unwrapped → S the package callee test (each alone)
+  - `mapUnion` not flattened → S the erased comparison
+  - an unread base answers the type → S "throws on an unread base"
+  - `certain` off the `unionParts` read → lower-panic, substitution-base sweep (`PANIC_SITE` on that line)
+  - `certain` off the `substitutionBase` read → survives the sweep, equivalent there: a miss throws anyway
+  - `mapUnion` keeps the member nodes when the count changed → **survives**, argued equivalent: a node is read by position only for a member without a visible tag, to find a schema constant; the shifted node names a later member, whose tag then repeats, and the union is refused either way
+- Differential probe (throwaway, a rebuild of the reviewer's): every annotation of every fixture except `containment*` and `panic*` wrapped in `NoInfer` (outermost, then nested), 5758 outcomes each. The three rows of finding 1 are gone. Every row left that goes from refused to extracted was refused TSL-E217: a caller of a generic whose `T` TypeScript now infers as `unknown`, so another instance is used.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations: `mapUnion` goes beyond the finding (the nested option it removes was introduced by this task).
+- Open: `NoInfer<A> & B`, `NoInfer<A> | A` and an optional field whose `NoInfer` type admits `undefined` or `null` stay refused where the erased source may extract. They only refuse more; nothing is filed.
+- Next: reviewer, PROTOCOL §9 (full checks run as `TSL_CHECK_PROFILE=ci pnpm check`, §14).
