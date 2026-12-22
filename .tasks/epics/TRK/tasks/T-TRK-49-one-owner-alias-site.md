@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "scripts/check-builtin-ids.mjs"
   - "tests/check-builtin-ids.test.ts"
+  - "packages/front/test/t-trk-49-map-read.test.ts"
 kpis: []
 adrs: []
 evidence: []
