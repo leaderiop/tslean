@@ -3,7 +3,7 @@ id: T-P2-138
 title: "Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf122-impl-T-P2-138
 claimed_at: 2026-12-22T03:10:12Z
 size: S
@@ -80,7 +80,7 @@ T-P2-31 extracts the get-then-push builder but keeps `Map.prototype.get` opaque:
 - [x] `rg MapGetSpec proof/ lean/` prints nothing; `lake build TsLeanCorpus TsLeanProofs` exit 0; `check-lean-axioms` clean on the three libraries
 - [x] digest claims part: `theoremsWithExternalHypotheses` back to 0, no theorem leaves `PROVEN`; every change justified in the handoff (§8 R3)
 - [x] DRT re-pin after the other generators: check-step 80 exit 0, `group-by-head#groupByHead` has no `none:external` case
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - `Map#get` returns the STORED value (the same array): interpreting it must not change the T-P2-31 write-back conditions (spec 007 §4a, the holder rule).
@@ -181,3 +181,24 @@ T-P2-31 extracts the get-then-push builder but keeps `Map.prototype.get` opaque:
 - Deviations: none new
 - Open: none
 - Next: the reviewer still owes check-step 80 and the full `node scripts/drt-mutation.mjs` run (solo exception).
+
+### 2026-12-22T12:23Z · wf122-rev-T-P2-138 · review → done (approved, train: solo)
+- Solo exception: the diff touches `scripts/drt-mutation.mjs` (§7 (a)).
+- F1, F2, F3 of the previous review: resolved by the `scanCalls(expr.receiver, except)` call and its two tests. Tracker diff empty; `--touches-diff` clean.
+- Acceptance, re-run:
+  - `rg MapGetSpec proof/ lean/` → prints nothing; `lake build TsLeanCorpus TsLeanProofs` → exit 0; `check-lean-axioms` on `TsLean`, `TsLeanCorpus`, `TsLeanProofs` → clean
+  - digest against `main`: `theoremsWithExternalHypotheses` 15 → 0; `theorems` / `proven` 958 → 956, the two deleted `…_satisfiable` lemmas; the two `h:…MapGetSpec` register entries gone; no other claims change
+  - check-step `80-drt-pr` → exit 0; `group-by-head#groupByHead` 200 cases, ok 200; no `none:external` in the pin
+  - full gate, once, on tree c7bd72e76c3d9d74f6bf6b9b459d8d9dec67fba1 (rebased onto 57186b069): `TSL_CHECK_PROFILE=ci pnpm check` (§14, owner 2026-12-22) → exit 0, `run-check: all steps passed`; vitest 17408 passed, 3 failed, all three the known `evaluate-decision.differential` tests
+  - `npx vitest run tests/drt-mutation-post-state.test.ts` (excluded by that profile, owed because `scripts/drt-mutation.mjs` changes) → 45 passed
+- DRT mutation (full command, §9 exception): `node scripts/drt-mutation.mjs --jobs 6` → exit 0, `600 mutants: killed 416 (4 by the nightly profile), survived 0, equivalent 6, uncompared 171, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %`; the report it wrote is byte-identical to the committed one. Run before the last rebase; that rebase brought only T-PIPE-12, T-TRK-44 and plan commits, and `--check-fresh` exits 0 after it. D-22 M5 fields checked: `selection` [], `pr`, 200 cases, errors 0, survived 0, ids equal to `--list`.
+- Cheap gates on the rebased tree: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr` → exit 0
+- R4: TSIR goldens, Lean corpus and digest regenerated after the rebase → no change
+- Mutations (fix branch of `local.ts`): 7 run, 5 killed, 2 survived.
+  - killed: receiver `scanCalls` removed; run for `libCall` only; run for `extCall` only; conditional escape removed; `pkg:` models read as rows
+  - survived, equivalent: `returnsOperand` guard dropped (that operand is scanned whole just below)
+  - survived, **not equivalent, test gap**: `scanCalls` run only when the result is kept. The whole `packages/front` suite passes with it. The committed code is right: a probe with `t[cb(y)]?.slice(0)`, `?.get("a")` and `?.findLast(…)` discarded, then `y.n = 9`, gives raw `TSL-E300` for all three, and none under the mutant. No committed test pins the discarded form. Not blocking: the behaviour is correct and at least as strict as `main`'s; a discarded-result case in `map-get-ownership.test.ts` closes it.
+- Probe against `main`'s `local.ts` (8 functions): the same raw results but two. `findLast` discarded is now refused (the old `extCall` hole). A nested `g.get("a")?.get("b")` followed by a `set` on `g` is now admitted, which is sound (the write replaces a slot, not the row read).
+- Hubs: `expr.ts`, `facade.ts`, `forms.ts` clean against T-P6-65; T-P6-77 conflicts only in `spec/README.md` (append-only)
+- Baseline-only: yes
+- Flakes: none. One reviewer run of the `packages/front` suite hit its own 590 s limit at load 28; repeated without the limit it finished.
