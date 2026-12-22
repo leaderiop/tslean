@@ -3,8 +3,8 @@ id: T-PIPE-EXIT
 title: "Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: PIPE
 lane: process
-status: blocked
-owner: wf122-impl-T-PIPE-EXIT
+status: in-progress
+owner: wf126-impl-T-PIPE-EXIT
 claimed_at: 2026-12-22T03:09Z
 size: S
 priority: normal

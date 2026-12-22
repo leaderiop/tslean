@@ -14,12 +14,12 @@
 | [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 15 | 100 % |
-| [PIPE](epics/PIPE/README.md) | 0 | 0 | 0 | 1 | 0 | 0 | 12 | 0 | 13 | 98 % |
+| [PIPE](epics/PIPE/README.md) | 0 | 0 | 1 | 0 | 0 | 0 | 12 | 0 | 13 | 98 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 5 | 2 | 0 | 1 | 0 | 0 | 256 | 0 | 264 | 98 % |
+| **all** | 5 | 2 | 1 | 0 | 0 | 0 | 256 | 0 | 264 | 98 % |
 
 Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 7 agent-days (S = ½, M = 1½, L = 4).
 
@@ -622,7 +622,7 @@ T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
 | [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `done` | wf120-impl-T-PIPE-11 | M |  | W49 | T-PIPE-06, T-RUN-07, T-P4-13, T-P4-28 | D-07, D-12 | C07.15 | — |
 | [T-PIPE-12](epics/PIPE/tasks/T-PIPE-12-last-scripts-through-the-lean-port.md) | The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts | `done` | wf123-impl-T-PIPE-12 | S |  | W50 | T-PIPE-11 | D-07, D-12 | C07.16 | — |
-| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `blocked` | wf122-impl-T-PIPE-EXIT | S |  | W51 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11, T-PIPE-12 | D-07, D-10, D-12 | — | — |
+| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `in-progress` | wf126-impl-T-PIPE-EXIT | S |  | W51 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11, T-PIPE-12 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)
 
