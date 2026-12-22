@@ -3,7 +3,7 @@ import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
 import { libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { clockReaders, idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
+import { CLOCK_FORMS, idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
  *
@@ -97,8 +97,9 @@ export interface ProgramIndex {
   meetsFunctionField(fn: string): boolean
   /** An `extCall` reachable over call and value edges, across modules. */
   reachesExternal(fn: string): boolean
-  /** The functions whose run can read the host clock (T-P6-60, `@ts-lean/tsir` `clockReaders`): each takes the reads of its
-   * run as its first parameter, a `TsLean.JsDate.Clock`. */
+  /** The functions whose run can read the host clock (T-P6-60): a `CLOCK_FORMS` call in the body, closed over call and
+   * value edges across modules (the set `@ts-lean/tsir`'s `clockReaders` gives). Each takes the reads of its run as its
+   * first parameter, a `TsLean.JsDate.Clock`. */
   readonly clockReaders: ReadonlySet<string>
   /** Every `extCall` of the module's functions and constants. */
   externalUses(module: string): readonly ExternalUse[]
@@ -413,8 +414,10 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
       }
     }
   }
+  const clockReaders = new Set(sorted.flatMap((m) => m.functions.filter((f) => callsForm(f.body, CLOCK_FORMS)).map((f) => f.id as string)))
   close(throwers)
   close(reach)
+  close(clockReaders)
 
   const types: TypeDecls = new Map(sorted.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
   // Fixed error type: a thrower, or a declaration (function or constant) that meets a function-typed record field,
@@ -509,7 +512,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     fixedError: (fn) => fixed.has(fn),
     meetsFunctionField: (fn) => fieldFixed.has(fn),
     reachesExternal: (fn) => reach.has(fn),
-    clockReaders: clockReaders(sorted),
+    clockReaders,
     externalUses,
     facts,
     link,
@@ -638,14 +641,17 @@ const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.se
  * quantifies over all zones (realm.8, spec 007 §10), and only the DRT oracle supplies one. A program that reads no local
  * time is emitted byte for byte as before. */
 export function programReadsLocalTime(modules: readonly TsirModule[]): boolean {
-  const walk = (value: unknown): boolean => {
-    if (value === null || typeof value !== "object") return false
-    if (Array.isArray(value)) return value.some(walk)
-    const node = value as Record<string, unknown>
-    if (node["k"] === "libCall" && typeof node["form"] === "string" && LOCAL_TIME_FORMS.has(node["form"])) return true
-    return Object.keys(node).some((key) => walk(node[key]))
-  }
-  return modules.some((m) => m.functions.some(walk) || m.constants.some(walk))
+  const reads = (decl: Declaration): boolean => callsForm(decl, LOCAL_TIME_FORMS)
+  return modules.some((m) => m.functions.some(reads) || m.constants.some(reads))
+}
+
+/** Whether a TSIR value holds a library call of one of `forms`, at any depth. */
+function callsForm(value: unknown, forms: ReadonlySet<string>): boolean {
+  if (value === null || typeof value !== "object") return false
+  if (Array.isArray(value)) return value.some((item) => callsForm(item, forms))
+  const node = value as Record<string, unknown>
+  if (node["k"] === "libCall" && typeof node["form"] === "string" && forms.has(node["form"])) return true
+  return Object.keys(node).some((key) => callsForm(node[key], forms))
 }
 
 /** The line that binds the zone in a function block or an oracle of a program that reads local time (T-P6-54). */

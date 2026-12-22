@@ -2,14 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
-import { corpusFunctions } from "../../cli/src/pipeline/drt-corpus.ts"
 import { openDifferentialProbe } from "../src/probe.ts"
 import { describeEffectNode } from "../src/effect-gate.ts"
-import { clockWarning, describeNode, mergeReports, runDrt } from "../src/run.ts"
+import { clockWarning, describeNode, literalPools, mergeReports, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport, FunctionReport, LiteralPools, OracleCommand } from "../src/index.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 
@@ -35,9 +35,16 @@ beforeAll(async () => {
   const { program, outcomes } = await extractTypeValid(`${REPO}/${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const modules: readonly TsirModule[] = program.modules.filter((m) => m.path === REL)
-  ;({ functions, codec, literals } = corpusFunctions(modules, REPO))
   const translation = translate(modules, { root: ROOT })
   expect(translation.projectRefusals).toEqual([])
+  codec = valueCodec(programTypeTable(modules))
+  literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
+  functions = translation.oracle.map((e) => ({
+    key: e.key, module: e.module, name: e.name, exportName: e.exportName, kind: e.kind, exported: e.exported, params: e.params,
+    result: e.result, throws: e.throws, refused: e.refused, modulePath: join(REPO, e.module), mutatesParams: [], mutatesCaptures: false, async: false,
+    // as `corpusFunctions` (packages/cli/src/pipeline/drt-corpus.ts) maps it; `packages/cli/test/clock-reads.test.ts` checks that
+    ...(e.readsClock === true ? { readsClock: true } : {}),
+  }))
   const dir = mkdtempSync(join(tmpdir(), "tsl-clock-reads-"))
   dirs.push(dir)
   expect(prepareWorkspace(dir, { repository: REPO, packageName: readLakefile(REPO).name!, root: ROOT, proofs: null, oracle: { exe: "tsl-oracle", root: `${ROOT}.Oracle` } })).toBeNull()

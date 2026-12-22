@@ -92,7 +92,7 @@ describe("the Date Time String Format parse (T-P6-55)", () => {
     expect(selectForm(parseRow, { receiver: str, args: [str], result: num }, identity).k).not.toBe("form")
     expect(selectForm(parseRow, { receiver: null, args: [], result: num }, identity).k).not.toBe("form")
     const ctorRow = builtinRow(builtinRef("lib:es/Date#constructor")!)
-    expect(ctorRow.forms.map((f) => f.id)).toEqual(["Date.new:time", "Date.new:copy", "Date.new:parse"])
+    expect(ctorRow.forms.map((f) => f.id)).toEqual(["Date.new:now", "Date.new:time", "Date.new:copy", "Date.new:parse"])
     const date = module.functions.find((f) => f.name === "parsed")!.result
     const parse = formById("Date.new:parse")
     expect(parse.accepts({ receiver: null, args: [str], result: date }, identity)).toBeUndefined()

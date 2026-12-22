@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { clockReaders } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { EFFECT_CLOCK } from "../src/oracle.ts"
+import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { C, COUNTER, NUM, REL as BACKWARD_REL, TYPES, assign, at, call, cn, counterOf, e, fn, let_, lit, local, num as numOp, ret, sub } from "./support/backward-module.ts"
@@ -93,6 +95,8 @@ describe("clock reads in the real Lean compiler (T-P6-60)", () => {
       expect(new Set(sites).size, `${name}: a site used twice`).toBe(sites.length)
     }
     for (const name of ["weigh", "pure'"]) expect(def(name), name).not.toContain("JsDate.Clock")
+    // the translator's readers are the front end's (`clockReaders`), whose misuse refusals it repeats
+    expect([...indexProgram([mod]).clockReaders].sort()).toEqual([...clockReaders([mod])].sort())
     const oracle = translate([mod]).oracle
     const reading = oracle.filter((e) => e.readsClock === true).map((e) => e.name).sort()
     expect(reading).toEqual(["branch", "date", "elapsed", "now", "order", "plusNow", "recursive", "sameDay", "sameDayNow", "shifted", "short", "stamped", "today"])

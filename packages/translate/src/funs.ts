@@ -72,11 +72,6 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const mutated = mode.k === "backward" ? mode.mutated : []
   // A lambda that can throw carries the post-state at its creation: refused when a write can come after it.
   if (mode.k === "backward") refuseLateWriteLambdas(fn, mutated, program)
-  // A clock read with no position of its own (T-P6-60, H-18): the front end refuses it; a TSIR from elsewhere may hold one.
-  for (const use of clockUses(fn.body, program.clockReaders)) {
-    const problem = clockUseProblem(use)
-    if (problem !== null) refuse("TSL-E500", problem)
-  }
   // The locals a call of a backward function writes back to (the caller's `let mut`s), and the parameters among them:
   // a parameter the function writes back to but does not return would lose the update to its own caller.
   const writtenBack = writtenBackOf(fn, program)
@@ -130,6 +125,12 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
       refuse("TSL-E500", `has a body too deep for Lean to elaborate: its \`do\` block nests ${depth} elaboration steps deep, over the budget of ${elaboration.budget} (Lean's \`maxRecDepth\`); split it into smaller functions`)
     }
     for (const line of all.length === 0 ? ["pure ()"] : all) lines.push(`    ${line}`)
+  }
+  // A clock read with no position of its own (T-P6-60, H-18): the front end refuses it; a TSIR from elsewhere may hold one.
+  // Judged after the emission, so a node the emitter does not know is reported by the emitter.
+  for (const use of clockUses(fn.body, program.clockReaders)) {
+    const problem = clockUseProblem(use)
+    if (problem !== null) refuse("TSL-E500", problem)
   }
   if (recursive) lines.push("partial_fixpoint")
   return { name: fn.name, lines, errorType: kind, backward: backward === null ? null : mutated, invented: [...names.invented] }
