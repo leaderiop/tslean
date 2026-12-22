@@ -72,7 +72,7 @@ D-17: every report, including semver and zod, gains two module-wide assumptions;
 - Cheap gates (after the rebase onto fb7907c3e): `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-59` (12 paths, all inside), `check-registries`, `check-links`, `check-ccr` → exit 0
 - Tree: c358111d0103c5ced803adf774a07a9f5d87eafb (before this entry); base fb7907c3e
 - Baseline-only: yes
-- Mutations (hand-applied; 21 distinct, all killed; one survived first: "realm.8 left out of the total", killed after a realm.8-only declaration was added to both suites). Census = `tests/census-generality.test.ts` "the realm-reliance column (T-P6-59)"; verify = `packages/cli/test/verify.test.ts` "prints the located realm reliances next to TSL-C3 … (T-P6-59)":
+- Mutations (hand-applied; 20 distinct, all killed; one survived first: "realm.8 left out of the total", killed after a realm.8-only declaration was added to both suites). Census = `tests/census-generality.test.ts` "the realm-reliance column (T-P6-59)"; verify = `packages/cli/test/verify.test.ts` "prints the located realm reliances next to TSL-C3 … (T-P6-59)":
   - `tsl-c3.ts`: `v:` filter dropped, `extracted` filter dropped → census "adds the column and never moves the score"
   - `tsl-c3.ts`: unknown realm not refused, non-extracted declaration not refused → census "refuses a reliance it cannot count"
   - `tsl-c3.ts`: reliances counted instead of declarations, total = sum of the realms, realm.6 out of the total, realm.8 out of the total → census "counts declarations, not reliances"
