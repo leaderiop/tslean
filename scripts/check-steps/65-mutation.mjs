@@ -17,7 +17,8 @@
 //
 // T-P4-22 (owner decision 2026-12-13, "do not run mutation tests on ci"): under the `ci` check profile
 // (scripts/lib/check-profile.mjs: TSL_CHECK_PROFILE=ci, or GITHUB_ACTIONS=true) the pr and nightly modes refuse to start
-// (exit 2, before any Stryker run); the unset mode's consistency check runs there as everywhere.
+// (exit 2, before any Stryker run); the unset mode's consistency check runs there as everywhere. While mutation testing
+// is deferred (D-21 item 6, T-TRK-46) they refuse locally too, unless TSL_CHECK_PROFILE=local.
 //
 // T-P2-95 (D-15 decisions 8-10): after every run this step reads the report and prints Stryker's standard score next
 // to the strict full-denominator score (fullDenominatorScore, stryker.config.gate.mjs) and the Timeout split (Hit limit
@@ -62,7 +63,7 @@ import {
 } from "../../stryker.config.gate.mjs"
 import { FORMAT } from "../mutation-enumerate.mjs"
 import { applicableEntries, gitSource, packageOf, readRegister, registerFailures, shareFailure } from "../mutation-equivalents.mjs"
-import { checkProfile } from "../lib/check-profile.mjs"
+import { checkProfile, skipsMutation } from "../lib/check-profile.mjs"
 
 export const title = "mutation gate (stryker, DoD 45)"
 
@@ -123,6 +124,10 @@ export function run({ root = process.cwd(), runStryker = stryker } = {}) {
         `mutation gate: TSL_MUTATION=${mode} refuses to start on CI (owner decision 2026-12-13: do not run mutation tests on ci); ` +
           "mutation testing runs on the owner's machine (the T-P2-101 runner attests into mutation-ledger, and a local pnpm check keeps this step)",
       )
+      return 2
+    }
+    if (skipsMutation(profile)) {
+      console.error(`mutation gate: TSL_MUTATION=${mode} refuses to start while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)`)
       return 2
     }
   }

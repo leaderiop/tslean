@@ -3,16 +3,18 @@
  *
  * Mutation testing runs only on the owner's machine: the T-P2-101 runner (systemd timer, H-16 option 2) attests into
  * `mutation-ledger`, and a local `pnpm check` keeps every mutation step and test. On GitHub Actions `pnpm check` runs
- * none of it. Two profiles:
+ * none of it. While MUTATION_DEFERRED is true (D-21 item 6, T-TRK-46) a local run starts none of it by default either.
  *
- * - `local` (the default): nothing is skipped.
+ * - `local`: nothing is skipped. The default outside CI once the deferral ends; until then it has to be asked for.
  * - `ci`: the check-steps in CI_SKIPPED_STEPS are skipped by scripts/run-check.mjs, the test files in
  *   CI_EXCLUDED_TESTS are excluded by vitest.config.ts, and check-step 65 refuses its Stryker modes
  *   (TSL_MUTATION=pr|nightly). Each skip prints one line ending in CI_SKIP_REASON.
+ * - `deferred` (the default outside CI while MUTATION_DEFERRED is true; not a TSL_CHECK_PROFILE value): skips, excludes
+ *   and refuses exactly what `ci` does. Each skip prints one line ending in DEFERRED_SKIP_REASON.
  *
  * The profile is TSL_CHECK_PROFILE (`ci` or `local`; .github/workflows/check.yml sets `ci`), or, when it is unset or
- * empty, `ci` exactly when GITHUB_ACTIONS is "true" (GitHub sets it in every job). Any other TSL_CHECK_PROFILE value
- * is an error: refuse, never guess.
+ * empty, `ci` exactly when GITHUB_ACTIONS is "true" (GitHub sets it in every job), else the default above. Any other
+ * TSL_CHECK_PROFILE value is an error: refuse, never guess.
  *
  * What is NOT skipped on CI, and why: step 65's consistency check (no Stryker run, seconds); steps 66 and 67 (they read
  * and re-verify the `mutation-ledger` attestations and run no mutant; a CI checkout has no local `mutation-ledger`
@@ -26,14 +28,21 @@
  * are ordinary tests that kill mutants).
  */
 
+/**
+ * Mutation testing is deferred (D-21, .tasks/decisions/D-21-defer-mutation-runs.md). Ending the deferral means setting
+ * this to false: an unset TSL_CHECK_PROFILE is then `local` again.
+ */
+export const MUTATION_DEFERRED = true
+
 export const CI_SKIP_REASON = "skipped on CI (owner decision 2026-12-13)"
+export const DEFERRED_SKIP_REASON = "skipped while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)"
 
 /** Check-steps whose work is mutation testing or its cost control: step 68 runs the three mutation-run suites against their budgets (T-P2-104). */
 export const CI_SKIPPED_STEPS = Object.freeze(["68-test-time-budget"])
 
 /**
  * Test files that start a Stryker run, a mutant run, a dry run or a mutation enumeration (the audit of T-P4-22). The
- * whole file is excluded on CI, its pure tests included; all of them still run in a local `pnpm check`.
+ * whole file is excluded on CI and while mutation is deferred, its pure tests included; all of them run under `local`.
  */
 export const CI_EXCLUDED_TESTS = Object.freeze([
   // the last three describes start scripts/drt-mutation.mjs, which builds the oracle once per DRT mutant
@@ -52,21 +61,25 @@ export const CI_EXCLUDED_TESTS = Object.freeze([
 
 const PROFILES = ["ci", "local"]
 
-/** The profile of this process's environment: "ci" or "local". Throws on a TSL_CHECK_PROFILE that is neither. */
-export function checkProfile(env = process.env) {
+/** The profile of this process's environment: "ci", "local" or "deferred". Throws on a TSL_CHECK_PROFILE that is neither "ci" nor "local". */
+export function checkProfile(env = process.env, mutationDeferred = MUTATION_DEFERRED) {
   const explicit = env.TSL_CHECK_PROFILE ?? ""
   if (explicit !== "") {
     if (!PROFILES.includes(explicit)) throw new Error(`TSL_CHECK_PROFILE must be unset, "ci" or "local"; got "${explicit}"`)
     return explicit
   }
-  return env.GITHUB_ACTIONS === "true" ? "ci" : "local"
+  if (env.GITHUB_ACTIONS === "true") return "ci"
+  return mutationDeferred ? "deferred" : "local"
 }
 
+/** Whether `profile` runs no mutation testing. */
+export const skipsMutation = (profile) => profile !== "local"
+
 /** Whether `name` (a check-step module name without .mjs) is skipped under `profile`. */
-export const skipsStep = (profile, name) => profile === "ci" && CI_SKIPPED_STEPS.includes(name)
+export const skipsStep = (profile, name) => skipsMutation(profile) && CI_SKIPPED_STEPS.includes(name)
 
 /** The test files vitest excludes under `profile`. */
-export const excludedTests = (profile) => (profile === "ci" ? [...CI_EXCLUDED_TESTS] : [])
+export const excludedTests = (profile) => (skipsMutation(profile) ? [...CI_EXCLUDED_TESTS] : [])
 
-/** The one line a skipped step or an excluded test file prints. */
-export const skipLine = (name) => `${name}: ${CI_SKIP_REASON}`
+/** The one line a skipped step or an excluded test file prints under `profile`. */
+export const skipLine = (name, profile = "ci") => `${name}: ${profile === "deferred" ? DEFERRED_SKIP_REASON : CI_SKIP_REASON}`

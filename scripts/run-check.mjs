@@ -47,7 +47,8 @@
  * ci"): under the `ci` profile (TSL_CHECK_PROFILE=ci, or GITHUB_ACTIONS=true when it is unset) the check-steps in
  * CI_SKIPPED_STEPS are skipped, each with one line, in the full run and in `--step`; vitest.config.ts excludes the
  * Stryker-launching test files, which this script names before the vitest phase. The summary counts both apart from
- * the steps that ran. Under `local` (the default) nothing is skipped.
+ * the steps that ran. While mutation testing is deferred (MUTATION_DEFERRED, D-21 item 6, T-TRK-46) an unset
+ * TSL_CHECK_PROFILE skips the same locally, naming D-21. Under TSL_CHECK_PROFILE=local nothing is skipped.
  *
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
@@ -66,7 +67,7 @@ import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
 import { acquireSlot, defaultSlotDir, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
-import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsStep } from "./lib/check-profile.mjs"
+import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
@@ -265,11 +266,11 @@ function printSummary() {
   const sorted = [...timings].sort((a, b) => b.ms - a.ms)
   const width = Math.max(0, ...sorted.map((t) => t.name.length))
   const total = timings.reduce((sum, t) => sum + t.ms, 0)
-  const skipped = skippedSteps.length > 0 || excludedFiles.length > 0 ? `; ${skippedSteps.length} step(s) skipped and ${excludedFiles.length} test file(s) excluded on CI` : ""
+  const skipped = skippedSteps.length > 0 || excludedFiles.length > 0 ? `; ${skippedSteps.length} step(s) skipped and ${excludedFiles.length} test file(s) excluded ${profile === "deferred" ? "while mutation testing is deferred (D-21)" : "on CI"}` : ""
   console.log(`\nSTEP-SUMMARY (${timings.length} steps, ${(total / 1000).toFixed(1)} s of step time, slowest first${skipped})`)
   for (const t of sorted) console.log(`  ${t.name.padEnd(width)}  ${String(t.ms).padStart(8)} ms  ${t.status === 0 ? "ok" : `FAILED (${t.status})`}`)
-  for (const name of skippedSteps) console.log(`  ${skipLine(name)}`)
-  for (const file of excludedFiles) console.log(`  ${skipLine(file)}`)
+  for (const name of skippedSteps) console.log(`  ${skipLine(name, profile)}`)
+  for (const file of excludedFiles) console.log(`  ${skipLine(file, profile)}`)
 }
 
 /** The only exit path: summary, then cleanup (slot, TMPDIR), then exit. Idempotent. */
@@ -352,7 +353,7 @@ async function runCheckStep(step) {
   const name = step.file.replace(/\.mjs$/, "")
   console.log(`> check-step ${step.file}: ${step.title}`)
   if (skipsStep(profile, name)) {
-    console.log(skipLine(name))
+    console.log(skipLine(name, profile))
     skippedSteps.push(name)
     return
   }
@@ -536,7 +537,7 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null) {
 async function runVitest(runTmp, extraArgs = []) {
   // vitest.config.ts applies the exclusion (same environment, same profile); this names each file once.
   for (const file of excludedTests(profile)) {
-    console.log(skipLine(file))
+    console.log(skipLine(file, profile))
     excludedFiles.push(file)
   }
   const reportPath = path.join(runTmp, "vitest-report.json")
@@ -585,9 +586,13 @@ try {
   console.error(`run-check: ${error.message}`)
   finish(2)
 }
+const profileReason =
+  profile === "deferred"
+    ? "profile deferred (the default): mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs everything)"
+    : `profile ci (${process.env.TSL_CHECK_PROFILE ? "TSL_CHECK_PROFILE=ci" : "GITHUB_ACTIONS=true"}): no mutation testing on CI (owner decision 2026-12-13)`
 console.log(
-  profile === "ci"
-    ? `run-check: profile ci (${process.env.TSL_CHECK_PROFILE ? "TSL_CHECK_PROFILE=ci" : "GITHUB_ACTIONS=true"}): no mutation testing on CI (owner decision 2026-12-13): skips ${CI_SKIPPED_STEPS.join(", ")} and excludes ${excludedTests(profile).length} Stryker-launching test file(s)`
+  skipsMutation(profile)
+    ? `run-check: ${profileReason}: skips ${CI_SKIPPED_STEPS.join(", ")} and excludes ${excludedTests(profile).length} Stryker-launching test file(s)`
     : "run-check: profile local: nothing is skipped",
 )
 

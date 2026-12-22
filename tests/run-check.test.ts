@@ -3,7 +3,8 @@
  *
  * Under the `ci` profile `pnpm check` skips exactly the listed check-steps (CI_SKIPPED_STEPS, each with its line),
  * vitest excludes exactly the listed Stryker-launching test files (CI_EXCLUDED_TESTS), and step 65 refuses its Stryker
- * modes; under the `local` profile nothing is skipped. Both sides are proven here, on the real run-check.mjs (its
+ * modes; under the `local` profile nothing is skipped. While mutation testing is deferred (D-21 item 6, T-TRK-46) the
+ * default skips, excludes and refuses the same, naming D-21. All sides are proven here, on the real run-check.mjs (its
  * `--step` mode over a scratch step directory), the real vitest config (`vitest list`) and the real step 65.
  */
 import { spawnSync } from "node:child_process"
@@ -11,23 +12,39 @@ import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
-import { CI_EXCLUDED_TESTS, CI_SKIP_REASON, CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsStep } from "../scripts/lib/check-profile.mjs"
+import { CI_EXCLUDED_TESTS, CI_SKIP_REASON, CI_SKIPPED_STEPS, MUTATION_DEFERRED, checkProfile, excludedTests, skipLine, skipsStep } from "../scripts/lib/check-profile.mjs"
 import { run as mutationGate } from "../scripts/check-steps/65-mutation.mjs"
 import { ECHO_LINE_MAX, capMarker, lineCapper } from "../scripts/lib/line-cap.mjs"
 import { TEST_INCLUDE } from "../vitest.config.ts"
 
 const ROOT = process.cwd()
+const D21_LINE = "68-test-time-budget: skipped while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)"
 const scratch = mkdtempSync(path.join(os.tmpdir(), "tsl-run-check-profile-"))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 afterEach(() => vi.unstubAllEnvs())
 
 describe("checkProfile: TSL_CHECK_PROFILE, else GITHUB_ACTIONS", () => {
-  it("is local by default and ci exactly when GITHUB_ACTIONS is \"true\"", () => {
-    expect(checkProfile({})).toBe("local")
-    expect(checkProfile({ GITHUB_ACTIONS: "true" })).toBe("ci")
-    expect(checkProfile({ GITHUB_ACTIONS: "false" })).toBe("local")
-    expect(checkProfile({ GITHUB_ACTIONS: "1" })).toBe("local")
-    expect(checkProfile({ TSL_CHECK_PROFILE: "" , GITHUB_ACTIONS: "true" })).toBe("ci")
+  it("is ci exactly when GITHUB_ACTIONS is \"true\", else deferred while mutation is deferred and local once it is not", () => {
+    for (const [mutationDeferred, fallback] of [[true, "deferred"], [false, "local"]] as const) {
+      expect(checkProfile({}, mutationDeferred)).toBe(fallback)
+      expect(checkProfile({ TSL_CHECK_PROFILE: "" }, mutationDeferred)).toBe(fallback)
+      expect(checkProfile({ GITHUB_ACTIONS: "true" }, mutationDeferred)).toBe("ci")
+      expect(checkProfile({ GITHUB_ACTIONS: "false" }, mutationDeferred)).toBe(fallback)
+      expect(checkProfile({ GITHUB_ACTIONS: "1" }, mutationDeferred)).toBe(fallback)
+      expect(checkProfile({ TSL_CHECK_PROFILE: "" , GITHUB_ACTIONS: "true" }, mutationDeferred)).toBe("ci")
+    }
+  })
+
+  it("mutation is deferred today (D-21 item 6): the default is deferred", () => {
+    expect(MUTATION_DEFERRED).toBe(true)
+    expect(checkProfile({})).toBe("deferred")
+  })
+
+  it("an explicit ci or local keeps its meaning whether or not mutation is deferred", () => {
+    for (const mutationDeferred of [true, false]) {
+      expect(checkProfile({ TSL_CHECK_PROFILE: "local" }, mutationDeferred)).toBe("local")
+      expect(checkProfile({ TSL_CHECK_PROFILE: "ci" }, mutationDeferred)).toBe("ci")
+    }
   })
 
   it("an explicit TSL_CHECK_PROFILE wins over GITHUB_ACTIONS, both ways", () => {
@@ -37,7 +54,7 @@ describe("checkProfile: TSL_CHECK_PROFILE, else GITHUB_ACTIONS", () => {
   })
 
   it("refuses any other value (refuse, never guess)", () => {
-    for (const value of ["CI", "github", "1", "true", " ci"]) expect(() => checkProfile({ TSL_CHECK_PROFILE: value }), value).toThrow(`TSL_CHECK_PROFILE must be unset, "ci" or "local"; got "${value}"`)
+    for (const value of ["CI", "github", "1", "true", " ci", "deferred"]) expect(() => checkProfile({ TSL_CHECK_PROFILE: value }), value).toThrow(`TSL_CHECK_PROFILE must be unset, "ci" or "local"; got "${value}"`)
   })
 })
 
@@ -59,6 +76,14 @@ describe("the listed set (the audit of T-P4-22)", () => {
     for (const kept of ["65-mutation", "66-mutation-attestation", "67-mutation-policy", "80-drt-pr"]) expect(skipsStep("ci", kept), kept).toBe(false)
     expect(skipLine("68-test-time-budget")).toBe("68-test-time-budget: skipped on CI (owner decision 2026-12-13)")
     expect(CI_SKIP_REASON).toBe("skipped on CI (owner decision 2026-12-13)")
+  })
+
+  it("the deferred profile skips the same step and files, each line naming D-21", () => {
+    expect(excludedTests("deferred")).toEqual([...CI_EXCLUDED_TESTS])
+    expect(skipsStep("deferred", "68-test-time-budget")).toBe(true)
+    for (const kept of ["65-mutation", "66-mutation-attestation", "67-mutation-policy", "80-drt-pr"]) expect(skipsStep("deferred", kept), kept).toBe(false)
+    expect(skipLine("68-test-time-budget", "deferred")).toBe(D21_LINE)
+    expect(skipLine("68-test-time-budget", "ci")).toBe("68-test-time-budget: skipped on CI (owner decision 2026-12-13)")
   })
 
   it("every listed step and test file exists", () => {
@@ -93,7 +118,7 @@ describe("the listed set (the audit of T-P4-22)", () => {
   })
 })
 
-describe("run-check.mjs skips the listed steps on CI only (full run and --step share runCheckStep)", () => {
+describe("run-check.mjs skips the listed steps on CI and while mutation is deferred (full run and --step share runCheckStep)", () => {
   const stepsDir = mkdtempSync(path.join(scratch, "check-steps-"))
   const modules: Record<string, string> = {
     "11-beta.mjs": `export const title = "scratch beta"\nexport function run() { console.log("RAN 11-beta"); return 0 }\n`,
@@ -135,13 +160,26 @@ describe("run-check.mjs skips the listed steps on CI only (full run and --step s
     expect(result.out).toContain("68-test-time-budget: skipped on CI (owner decision 2026-12-13)")
   }, 90_000)
 
-  it("local (default, and TSL_CHECK_PROFILE=local over GITHUB_ACTIONS=true): every step runs, nothing is skipped", () => {
-    for (const env of [{}, { TSL_CHECK_PROFILE: "local", GITHUB_ACTIONS: "true" }]) {
+  it("the default while mutation is deferred: 68 prints its D-21 line and does not run; the others run; no line blames CI", () => {
+    const result = step(all, {})
+    expect(result.status).toBe(0)
+    expect(result.ran).toEqual(["RAN 11-beta", "RAN 65-mutation"])
+    expect(result.out).toContain(
+      "run-check: profile deferred (the default): mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs everything): skips 68-test-time-budget and excludes 6 Stryker-launching test file(s)",
+    )
+    // once where the step is skipped, once (indented) in the summary
+    expect(result.out.split("\n").filter((line) => line.trim() === D21_LINE)).toEqual([D21_LINE, `  ${D21_LINE}`])
+    expect(result.out).toContain("; 1 step(s) skipped and 0 test file(s) excluded while mutation testing is deferred (D-21))")
+    expect(result.out).not.toContain("on CI")
+  }, 90_000)
+
+  it("local (TSL_CHECK_PROFILE=local, also over GITHUB_ACTIONS=true), with mutation deferred: every step runs, nothing is skipped", () => {
+    for (const env of [{ TSL_CHECK_PROFILE: "local" }, { TSL_CHECK_PROFILE: "local", GITHUB_ACTIONS: "true" }]) {
       const result = step(all, env)
       expect(result.status, JSON.stringify(env)).toBe(0)
       expect(result.ran, JSON.stringify(env)).toEqual(["RAN 11-beta", "RAN 65-mutation", "RAN 68-test-time-budget"])
       expect(result.out).toContain("run-check: profile local: nothing is skipped")
-      expect(result.out).not.toContain("skipped on CI")
+      expect(result.out).not.toMatch(/skipped on CI|D-21/)
       expect(result.out).toContain("STEP-SUMMARY (4 steps, ")
     }
   }, 90_000)
@@ -154,7 +192,7 @@ describe("run-check.mjs skips the listed steps on CI only (full run and --step s
   }, 90_000)
 })
 
-describe("vitest.config.ts excludes exactly CI_EXCLUDED_TESTS on CI, nothing locally", () => {
+describe("vitest.config.ts excludes exactly CI_EXCLUDED_TESTS on CI and while mutation is deferred, nothing under local", () => {
   const list = (profile: string): string[] => {
     const result = spawnSync(path.join(ROOT, "node_modules/.bin/vitest"), ["list", "--filesOnly"], {
       cwd: ROOT,
@@ -170,16 +208,17 @@ describe("vitest.config.ts excludes exactly CI_EXCLUDED_TESTS on CI, nothing loc
       .sort()
   }
 
-  it("the ci file set is the local one minus the listed files", () => {
+  it("the ci file set, and the default one while mutation is deferred, is the local one minus the listed files", () => {
     const local = list("local")
     const ci = list("ci")
     for (const file of CI_EXCLUDED_TESTS) expect(local, file).toContain(file)
     expect(local.length).toBeGreaterThan(100)
     expect(ci).toEqual(local.filter((file) => !CI_EXCLUDED_TESTS.includes(file)))
+    expect(list("")).toEqual(ci)
   }, 300_000)
 })
 
-describe("step 65 refuses its Stryker modes on CI (and only there)", () => {
+describe("step 65 refuses its Stryker modes on CI and while mutation is deferred", () => {
   const noStryker = () => {
     throw new Error("a Stryker run started")
   }
@@ -194,6 +233,22 @@ describe("step 65 refuses its Stryker modes on CI (and only there)", () => {
         expect(mutationGate({ root: ROOT, runStryker: noStryker }), mode).toBe(2)
         expect(errors.pop()).toMatch(new RegExp(`^mutation gate: TSL_MUTATION=${mode} refuses to start on CI \\(owner decision 2026-12-13: do not run mutation tests on ci\\)`))
         vi.unstubAllEnvs()
+      }
+    } finally {
+      spy.mockRestore()
+    }
+  }, 60_000)
+
+  it("TSL_MUTATION=pr or nightly with the profile unset while mutation is deferred: exit 2 naming D-21, before any Stryker run", () => {
+    const errors: string[] = []
+    const spy = vi.spyOn(console, "error").mockImplementation((line: string) => void errors.push(line))
+    try {
+      for (const mode of ["pr", "nightly"]) {
+        vi.stubEnv("TSL_MUTATION", mode)
+        vi.stubEnv("TSL_CHECK_PROFILE", "")
+        vi.stubEnv("GITHUB_ACTIONS", "")
+        expect(mutationGate({ root: ROOT, runStryker: noStryker }), mode).toBe(2)
+        expect(errors.pop()).toBe(`mutation gate: TSL_MUTATION=${mode} refuses to start while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)`)
       }
     } finally {
       spy.mockRestore()
