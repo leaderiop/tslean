@@ -16,6 +16,7 @@ touches:
   - "packages/front/test/fixtures/unchecked-index-uses/**"
   - "packages/translate/test/unchecked-index-uses.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/006-jsnum-semantics.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
