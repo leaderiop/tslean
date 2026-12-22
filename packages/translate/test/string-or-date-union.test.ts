@@ -60,6 +60,7 @@ const ROWS: readonly Row[] = [
   ...["", "a", 0, 7, ...DATES].flatMap((x) => ["threeKinds", "dropText"].map((fn) => ({ fn, args: [x] }))),
   ...SD.flatMap((x) => ["", "ab", [], ["a", "b", "c"]].map((y) => ({ fn: "arrayOrDate", args: [x, y] }))),
   { fn: "loaded", args: [] },
+  { fn: "loadedLength", args: [] },
 ]
 
 const num = (v: number): string => {
@@ -181,6 +182,12 @@ describe("the translator refuses what has no emission, whatever the front end ad
     const outcome = await altered((l, r, fn) => ({ k: "eq", strict: true, negate: false, l, r, type: { k: "bool" }, span: fn.span }))
     expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500" })
     expect((outcome as { detail: string }).detail).toContain("object identity")
+  })
+
+  it("the truthiness of an opaque value that is no `Date` (TSL-E500); a `Date`'s is `true`", async () => {
+    const negated = (arg: TsirExpr, _: TsirExpr, fn: TsirModule["functions"][number]): TsirExpr => ({ k: "not", arg, type: { k: "bool" }, span: fn.span })
+    expect(await altered(negated, ERROR_VALUE_TYPE)).toMatchObject({ status: "refused", code: "TSL-E500" })
+    expect(await altered(negated, DATE_VALUE_TYPE)).toMatchObject({ status: "emitted" })
   })
 
   it("`instanceof` of a value that holds no `Date`: a string, another opaque value, a union with an array (TSL-E500)", async () => {

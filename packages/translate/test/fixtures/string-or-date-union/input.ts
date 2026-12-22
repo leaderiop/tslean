@@ -159,3 +159,8 @@ export function loaded(): boolean {
 export function arrayOrDate(x: DateInput, y: string | string[]): number {
   return timeOrLength(x) + (typeof y === "string" ? 1 : y.length)
 }
+/** Evaluated at load through the test's `else` branch. */
+export const LOADED_LENGTH: number = timeOrLength(LOADED)
+export function loadedLength(): number {
+  return LOADED_LENGTH
+}

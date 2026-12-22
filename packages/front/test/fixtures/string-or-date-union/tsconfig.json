@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "files": ["input.ts", "local.ts", "own-type.ts", "shadowed.ts"]
+  "files": ["input.ts", "local.ts", "own-generic.ts", "own-type.ts", "shadowed.ts"]
 }

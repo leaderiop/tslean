@@ -61,6 +61,9 @@ describe("`string | Date` maps to a typeofUnion with a `Date` member (T-P6-57)",
     const e = await extracted()
     for (const name of ["withRecord", "dateOrRecord", "withArray", "ofRegExp"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
     expect(outcome(e, "localUnion", `${DIR}/own-type.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
+    // The mapping tried for the member is rolled back: no instantiated `Date<number>` record stays declared.
+    expect(outcome(e, "genericUnion", `${DIR}/own-generic.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
+    expect(moduleOf(e, `${DIR}/own-generic.ts`).types).toEqual([])
     expect(outcome(await augmented(), "isDate", `${DIR}/augmented/input.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
   })
 })
