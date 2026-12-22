@@ -14,6 +14,8 @@ touches:
   - "lean/TsLean/Lib/DateZone.lean"
   - "packages/drt/src/zones.ts"
   - "packages/drt/test/zone-window.test.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "lean/TsLean/Tests/DateZone.lean"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
 kpis: []
