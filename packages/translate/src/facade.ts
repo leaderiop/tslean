@@ -58,7 +58,7 @@ export interface FacadeRow {
   readonly names: readonly string[]
   readonly emit: (call: FacadeCall) => FacadeEmission | TranslatorRefusal
   /** The Lean result is `Option E` for `E` the receiver's ELEMENT (`xs.find(f)`, `xs.at(i)`: an element of the receiver or
-   * absent). When `E` is itself an option (`(W | undefined)[]`) that is `Option (Option W)` while an element `undefined`
+   * absent; `m.get(k)`: a value of the map or absent). When `E` is itself an option (`(W | undefined)[]`) that is `Option (Option W)` while an element `undefined`
    * and an absent one are one JavaScript value, so the emitter joins it (`flattenOption`, T-BLT-15). Whether the row's
    * result is an option under an optional chain is `memberResultOf`'s (`@ts-lean/tsir/builtins`, T-BLT-31); `String.at` is not one (a string's element is a string, never an option). */
   readonly elementResult?: true
@@ -96,7 +96,7 @@ export function setKey(elem: TsirType): string {
   return elem.k === "num" ? JS_KEY_NUM : elem.k === "bool" ? JS_KEY_BOOL : JS_KEY_STR
 }
 
-/** The `JsKey` constructor a map keyed by the RESULT's key type holds. */
+/** The `JsKey` constructor a map of this type holds. */
 const mapKey = (type: TsirType): string => (type.k === "map" ? setKey(type.key) : JS_KEY_STR)
 
 const setElemKey = (type: TsirType | null): string => (type !== null && type.k === "set" ? setKey(type.elem) : JS_KEY_STR)
@@ -296,6 +296,19 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
     emit: (call) => {
       const key = setElemKey(call.receiverType)
       return { fn: key === JS_KEY_NUM ? "TsLean.JsSet.hasM" : "TsLean.JsSet.has", monadic: key === JS_KEY_NUM, args: [...recv(call), ...call.args.map((a) => `(${key} ${a})`)] }
+    },
+  },
+  // `m.get(k)` (ECMA-262 §24.1.3.6, T-P2-138): the value at the first entry whose key is SameValueZero to `k`, `none`
+  // (`undefined`) when there is none. The argument is wrapped in the key the map's key type names; a map keyed by numbers
+  // uses the fallible `getM` (two erased `frac` keys cannot be told apart, T-P1-21). The option is the map's VALUE or
+  // absent, so a value `V | undefined` is joined (`elementResult`).
+  "Map.get": {
+    names: ["TsLean.JsMap.get", "TsLean.JsMap.getM", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
+    elementResult: true,
+    emit: (call) => {
+      const key = call.receiverType === null ? JS_KEY_STR : mapKey(call.receiverType)
+      const numeric = key === JS_KEY_NUM
+      return { fn: numeric ? "TsLean.JsMap.getM" : "TsLean.JsMap.get", monadic: numeric, args: [...recv(call), ...call.args.map((a) => `(${key} ${a})`)] }
     },
   },
   "Map.new": pureFirst("TsLean.JsMap.empty"),

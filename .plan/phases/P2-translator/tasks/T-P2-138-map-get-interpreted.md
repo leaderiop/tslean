@@ -3,7 +3,7 @@ id: T-P2-138
 title: "Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf122-impl-T-P2-138
 claimed_at: 2026-12-22T03:10:12Z
 size: S

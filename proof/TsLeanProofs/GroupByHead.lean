@@ -16,13 +16,11 @@ existing.push(rest)`) is the update of the map it writes through,
 `groups := JsMap.set groups head (existing ++ [rest])`.  Before T-P2-31 the declaration was refused (TSL-E313,
 T-P0-47; see `.plan/reports/P2-proof-port/T-P2-11k.md` for the history).
 
-## The one assumption: `MapGetSpec`
+## No assumption
 
-`Map.prototype.get` is still an opaque external of the corpus
-(`TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786`): no facade row identifies it with the model's
-`JsMap.get`.  The theorems that run a `get` take the named hypothesis `MapGetSpec` (the external is `JsMap.get` on a
-string key, without fault); `mapGetSpec_satisfiable` shows the equation has a solution (the model itself), and
-`groupByHead_nil` and `groupByHead_drops_empty` need no hypothesis.
+`groups.get(head)` is the library's `JsMap.get` on a string key (the facade form `Map.get`, T-P2-138), so every theorem
+below holds of the emitted function with no hypothesis.  T-P2-31 had left the call an opaque external and taken its
+specification as a named hypothesis.
 
 ## Legacy counterparts (`proof/Proof/GroupByHead.lean`)
 
@@ -32,14 +30,14 @@ string key, without fault); `mapGetSpec_satisfiable` shows the equation has a so
 | `mem_mapUpsertAppend_mono` | `mem_step_mono` |
 | `groupByFirstGo_mono` | `foldl_step_mono` |
 | `groupByFirstGo_mem` | `foldl_step_mem` |
-| `groupByFirst_nil` | `groupByHead_nil` (no hypothesis) |
-| `groupByFirst_drops_empty` | `groupByHead_drops_empty` (no hypothesis) |
+| `groupByFirst_nil` | `groupByHead_nil` |
+| `groupByFirst_drops_empty` | `groupByHead_drops_empty` |
 | `groupByFirst_mem` | `model_mem` |
 | `groupByHead_mem` | `groupByHead_mem` |
 | `groupByHead_witness` | `groupByHead_witness` |
 
 The legacy `mapUpsertAppend`/`groupByFirstGo` were an emitter-internal primitive; here `step` is the loop body's
-meaning and `model` the loop's, and `groupByHead_eq` proves that the emitted loop IS `model` (under `MapGetSpec`), so
+meaning and `model` the loop's, and `groupByHead_eq` proves that the emitted loop IS `model`, so
 every statement about `model` is one about the emitted function.  Membership is read through `JsMap.get`, the
 JavaScript `Map#get` (SameValueZero on string keys), not through `List` membership of an association list.
 -/
@@ -49,17 +47,6 @@ open TsLean TsLeanCorpus.Apps.GroupByHead
 
 /-- The map the builder fills. -/
 abbrev Groups := JsMap (List (List JsString))
-
-/-- The `Map.prototype.get` external over this map type is the model's `JsMap.get` on a string key, without fault. -/
-def MapGetSpec : Prop :=
-  ∀ {ε : Type} (m : Groups) (k : JsString),
-    TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786 (ε := ε) m k = pure (m.get (.str k))
-
-/-- `mapGetSpec`'s equation has a solution: the model's own `get`. -/
-theorem mapGetSpec_satisfiable :
-    ∃ g : ∀ {ε : Type}, Groups → JsString → JsResult ε (Option (List (List JsString))),
-      ∀ {ε : Type} (m : Groups) (k : JsString), g (ε := ε) m k = pure (m.get (.str k)) :=
-  ⟨fun m k => pure (m.get (.str k)), fun _ _ => rfl⟩
 
 /-- One iteration of the loop: an empty tail is skipped (`continue`); a tail `h :: t` appends `t` to the group of
 `h`, creating it at the end of the map when absent. -/
@@ -92,7 +79,7 @@ theorem forIn_step {ε : Type} (f : List JsString → Groups → JsResult ε (Fo
   | cons tail rest ih => intro m; simp [List.forIn_cons, hf, ih]
 
 /-- The emitted function is the model. -/
-theorem groupByHead_eq (hget : MapGetSpec) (tails : List (List JsString)) :
+theorem groupByHead_eq (tails : List (List JsString)) :
     groupByHead tails = pure (model tails) := by
   unfold groupByHead model
   simp only []
@@ -103,7 +90,6 @@ theorem groupByHead_eq (hget : MapGetSpec) (tails : List (List JsString)) :
     | nil => simp [Array.getIndex, Array.canonicalIndex?, step]
     | cons h t =>
       simp only [getIndex_zero_cons, Option.isNone_some, slice_one, Option.getDM, pure_bind, Bool.false_eq_true, ite_false]
-      rw [hget]
       cases hm : m.get (.str h) <;> simp [step, hm, List.ofArray]
 
 theorem svz_str (k : JsKey) (b : JsString) : k.sameValueZero (.str b) = true ↔ k = .str b := by
@@ -213,29 +199,29 @@ theorem groupByHead_drops_empty (rest : List (List JsString)) :
   simp [List.forIn_cons, Array.getIndex, Array.canonicalIndex?]
 
 /-- The load-bearing promise at the entry point: every non-empty tail `h :: t` is reachable in the group of `h`. -/
-theorem groupByHead_mem (hget : MapGetSpec) (tails : List (List JsString)) (h : JsString) (t : List JsString)
+theorem groupByHead_mem (tails : List (List JsString)) (h : JsString) (t : List JsString)
     (hin : (h :: t) ∈ tails) :
     ∃ m vs, groupByHead tails = pure m ∧ m.get (.str h) = some vs ∧ t ∈ vs := by
   obtain ⟨vs, hk, hx⟩ := foldl_step_mem tails JsMap.empty h t hin
-  exact ⟨_, vs, groupByHead_eq hget tails, hk, hx⟩
+  exact ⟨_, vs, groupByHead_eq tails, hk, hx⟩
 
 /-- A string literal. -/
 def sx (x : String) : JsString := JsString.ofUtf16 x
 
 /-- Node: `groupByHead([["a","x"],["b","y"],["a","z"]])` is `Map {"a" => [["x"],["z"]], "b" => [["y"]]}`: the shared
 head accumulates both tails in encounter order, the new head is appended after it. -/
-theorem groupByHead_witness (hget : MapGetSpec) :
+theorem groupByHead_witness :
     groupByHead [[sx "a", sx "x"], [sx "b", sx "y"], [sx "a", sx "z"]] =
       pure ⟨[(.str (sx "a"), [[sx "x"], [sx "z"]]), (.str (sx "b"), [[sx "y"]])]⟩ := by
-  rw [groupByHead_eq hget]
+  rw [groupByHead_eq]
   congr 1
 
 
 /-- Node: `groupByHead([["a"],[],["a","q"]])` is `Map {"a" => [[], ["q"]]}`: a one-segment tail groups the empty rest,
 the empty tail is dropped. -/
-theorem groupByHead_witness_empty_rest (hget : MapGetSpec) :
+theorem groupByHead_witness_empty_rest :
     groupByHead [[sx "a"], [], [sx "a", sx "q"]] = pure ⟨[(.str (sx "a"), [[], [sx "q"]])]⟩ := by
-  rw [groupByHead_eq hget]
+  rw [groupByHead_eq]
   congr 1
 
 end TsLeanProofs.GroupByHead

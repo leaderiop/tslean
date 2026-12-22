@@ -35,7 +35,7 @@ whose input reaches exactly that branch:
 | a non-object child with deeper tails is dropped | `project_non_object_dropped` |
 | a plain-object child is projected recursively | `project_recurse` (through `projectRec_one_segment`) |
 
-`grantsWhole` is proved completely (`grantsWhole_eq`, no hypothesis).  `groupByHead` is the same emitted body as
+`grantsWhole` is proved completely (`grantsWhole_eq`).  `groupByHead` is the same emitted body as
 `TsLeanCorpus.Apps.GroupByHead.groupByHead` (`groupByHead_eq_app`), so the port of the legacy `GroupByHead` theorems in
 `TsLeanProofs.GroupByHead` carries over (`groupByHead_mem`, `groupByHead_witness`).
 
@@ -46,14 +46,9 @@ as a rebinding; the analysis is kept in `.plan/reports/P2-proof-port/T-P2-11m.md
 
 ## Assumptions
 
-None for `grantsWhole`, `projectRec_of_grantsWhole`, `project_starstar` and `project_nil_empty_data`.  Two opaque
-externals stay unmodelled by the facade, so the theorems that run them take named hypotheses, each satisfiable by the
-model's own `JsMap.get`:
-
-- `TsLeanProofs.GroupByHead.MapGetSpec`: `Map.prototype.get` inside `groupByHead` (`mapGetSpec_satisfiable`);
-- `ReadonlyMapGetSpec`: `ReadonlyMap.prototype.get` (`deeper.get(key)` in `projectRec`), the external
-  `ext_es_ReadonlyMap_prototype_get_f5d10786` is the model's `JsMap.get` on a string key, without fault
-  (`readonlyMapGetSpec_satisfiable`).
+None.  `Map.prototype.get` (in `groupByHead`) and `ReadonlyMap.prototype.get` (`deeper.get(key)` in `projectRec`) are the
+library's `JsMap.get` on a string key (the facade form `Map.get`, T-P2-138); before it both were opaque externals, whose
+specifications the theorems that run them took as named hypotheses.
 -/
 namespace TsLeanProofs.FieldPathProject
 
@@ -97,7 +92,7 @@ theorem someM_pure {α : Type} (p : α → JsResult ε Bool) (q : α → Bool)
 
 /-- `grantsWhole` is total and pure, for every list of tails: `true` exactly
 when some tail is empty (the spec ended here) or some tail is `["**"]`
-(recursive wildcard).  No faults, no hypothesis. -/
+(recursive wildcard).  No faults. -/
 theorem grantsWhole_eq (tails : List (List JsString)) :
     grantsWhole (ε := ε) tails = pure (tails.any isEmptyTail || tails.any isStarStarTail) := by
   unfold grantsWhole
@@ -163,37 +158,25 @@ theorem grantsWhole_append (a b : List (List JsString)) :
 theorem groupByHead_eq_app : groupByHead = TsLeanCorpus.Apps.GroupByHead.groupByHead := rfl
 
 /-- Every non-empty tail `h :: t` is reachable in the group of `h`. -/
-theorem groupByHead_mem (hget : TsLeanProofs.GroupByHead.MapGetSpec) (tails : List (List JsString)) (h : JsString)
+theorem groupByHead_mem (tails : List (List JsString)) (h : JsString)
     (t : List JsString) (hin : (h :: t) ∈ tails) :
     ∃ m vs, groupByHead tails = pure m ∧ m.get (.str h) = some vs ∧ t ∈ vs := by
-  rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_mem hget tails h t hin
+  rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_mem tails h t hin
 
-/-- An empty tail is dropped (no hypothesis). -/
+/-- An empty tail is dropped. -/
 theorem groupByHead_drops_empty (rest : List (List JsString)) :
     groupByHead ([] :: rest) = groupByHead rest := by
   rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_drops_empty rest
 
 /-- Node: `groupByHead([["a","x"],["b","y"],["a","z"]])` is `Map {"a" => [["x"],["z"]], "b" => [["y"]]}`. -/
-theorem groupByHead_witness (hget : TsLeanProofs.GroupByHead.MapGetSpec) :
+theorem groupByHead_witness :
     groupByHead [[JsString.ofUtf16 "a", JsString.ofUtf16 "x"], [JsString.ofUtf16 "b", JsString.ofUtf16 "y"],
         [JsString.ofUtf16 "a", JsString.ofUtf16 "z"]] =
       pure ⟨[(.str (JsString.ofUtf16 "a"), [[JsString.ofUtf16 "x"], [JsString.ofUtf16 "z"]]),
         (.str (JsString.ofUtf16 "b"), [[JsString.ofUtf16 "y"]])]⟩ := by
-  rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_witness hget
+  rw [groupByHead_eq_app]; exact TsLeanProofs.GroupByHead.groupByHead_witness
 
 /-! ## `projectRec` and `project` (T-P2-28) -/
-
-/-- `ReadonlyMap.prototype.get` (the `deeper.get(key)` of `projectRec`) is the model's `JsMap.get` on a string key,
-without fault. The external is opaque in the corpus; this is the one hypothesis the `projectRec` theorems add. -/
-def ReadonlyMapGetSpec : Prop :=
-  ∀ {ε : Type} (m : JsMap (List (List JsString))) (k : JsString),
-    TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 (ε := ε) m k = pure (m.get (.str k))
-
-/-- `ReadonlyMapGetSpec`'s equation has a solution: the model's own `get`. -/
-theorem readonlyMapGetSpec_satisfiable :
-    ∃ g : ∀ {ε : Type}, JsMap (List (List JsString)) → JsString → JsResult ε (Option (List (List JsString))),
-      ∀ {ε : Type} (m : JsMap (List (List JsString))) (k : JsString), g (ε := ε) m k = pure (m.get (.str k)) :=
-  ⟨fun m k => pure (m.get (.str k)), fun _ _ => rfl⟩
 
 /-- `TsLean.Array.mapM` with a callback that returns a pure value is the pure `List.map`. -/
 theorem mapM_pure {α β : Type} (f : α → JsResult ε β) (g : α → β) (h : ∀ x, f x = pure (g x)) :
@@ -223,14 +206,14 @@ theorem mapM_getDM_filter_isSome {β : Type} (e : JsResult ε β) :
       rw [hf]; simp only [TsLean.Array.mapM]; rw [ih]; simp [Option.getDM]
 
 /-- The first branch: when the tails grant the whole value, `projectRec` returns it unchanged, before any entry is
-read. No hypothesis. -/
+read. -/
 theorem projectRec_of_grantsWhole (value : JsMap Unknown) (tails : List (List JsString))
     (h : grantsWhole (ε := TslValue) tails = pure true) : projectRec value tails = pure (some value) := by
   rw [projectRec.eq_1, h]; rfl
 
 /-- No tails: nothing is granted, every entry is dropped (its `childTails` is `undefined` and no `*` is present), so
 `projectRec` returns `undefined`, for every value. -/
-theorem projectRec_nil (hget : ReadonlyMapGetSpec) (value : JsMap Unknown) :
+theorem projectRec_nil (value : JsMap Unknown) :
     projectRec value [] = pure none := by
   rw [projectRec.eq_1, grantsWhole_nil]
   simp only [pure_bind, Bool.false_eq_true, ite_false]
@@ -241,23 +224,21 @@ theorem projectRec_nil (hget : ReadonlyMapGetSpec) (value : JsMap Unknown) :
     have : (value.ownEntries.map (fun _ => (none : Option (JsString × Unknown)))).filter Option.isSome = [] := by
       simp [List.filter_map, Function.comp_def]
     rw [this]; rfl
-  · intro x; rw [hget]; simp [JsMap.get, JsMap.empty]
+  · intro x; simp [JsMap.get, JsMap.empty]
 
-/-- An empty object needs no hypothesis: no entry, so no `get` runs. -/
+/-- An empty object: no entry, so no `get` runs. -/
 theorem projectRec_nil_empty_data : projectRec JsMap.empty [] = pure none := by
   rw [projectRec.eq_1]; rfl
 
 /-- One single-segment spec `k` (neither `*` nor `**`) keeps exactly the entries with key `k`, each whole (its
 `childTails` is `[[]]`, which `grantsWhole` grants), in their order; `undefined` when there is none. -/
-theorem projectRec_one_segment (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.GroupByHead.MapGetSpec)
+theorem projectRec_one_segment
     (v : JsMap Unknown) (k : JsString) (h1 : k ≠ JsString.ofUtf16 "*") (h2 : k ≠ JsString.ofUtf16 "**") :
     projectRec v [[k]] =
       pure (if (v.ownEntries.filter (fun p => p.1.units == k.units)).isEmpty then none
         else some (JsMap.fromEntries (v.ownEntries.filter (fun p => p.1.units == k.units)))) := by
-  have hg : ∀ m k, TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 (ε := TslValue) m k
-      = pure (m.get (.str k)) := fun m k => hget m k
   rw [projectRec.eq_1]
-  simp [hg, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq hm, grantsWhole_eq, isEmptyTail,
+  simp [groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq, grantsWhole_eq, isEmptyTail,
     isStarStarTail, h1, h2, TsLean.Array.filterM, TsLean.Array.someM, JsNum.strictEq, Array.length, getIndex_zero,
     TsLeanProofs.GroupByHead.model, TsLeanProofs.GroupByHead.step, JsMap.get, JsMap.empty, JsMap.set, JsMap.has,
     JsKey.sameValueZero]
@@ -285,17 +266,17 @@ theorem projectRec_one_segment (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.Gr
 
 /-- Legacy `project_empty_specs`, for every object: `project(data, [])` is `Object.fromEntries([])`, the empty
 object (`projectRec` returns `undefined`). -/
-theorem project_nil (hget : ReadonlyMapGetSpec) (data : JsMap Unknown) :
+theorem project_nil (data : JsMap Unknown) :
     project data [] = pure JsMap.empty := by
   unfold project
-  simp [TsLean.Array.mapM, projectRec_nil hget]
+  simp [TsLean.Array.mapM, projectRec_nil]
 
 /-- Legacy `project_empty_specs`: `project({a: "x"}, [])` is `{}`. -/
-theorem project_empty_specs (hget : ReadonlyMapGetSpec) :
+theorem project_empty_specs :
     project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x"))]⟩ [] = pure JsMap.empty :=
-  project_nil hget _
+  project_nil _
 
-/-- `project({}, [])` is `{}`, with no hypothesis (no entry, no `get`). -/
+/-- `project({}, [])` is `{}` (no entry, no `get`). -/
 theorem project_nil_empty_data : project JsMap.empty [] = pure JsMap.empty := by
   unfold project
   simp [TsLean.Array.mapM, projectRec_nil_empty_data]
@@ -313,7 +294,7 @@ theorem split_starstar : JsString.split (ε := TslValue) (JsString.ofUtf16 "**")
     = pure [JsString.ofUtf16 "**"] := by rfl
 
 /-- `project(data, ["**"])` is `data`, whatever `data` is: the recursive wildcard grants the whole value in the first
-branch. No hypothesis. -/
+branch. -/
 theorem project_starstar (data : JsMap Unknown) : project data [JsString.ofUtf16 "**"] = pure data := by
   unfold project
   simp only [TsLean.Array.mapM, split_starstar, pure_bind]
@@ -322,71 +303,61 @@ theorem project_starstar (data : JsMap Unknown) : project data [JsString.ofUtf16
 
 /-- `project({a: "x", b: "y"}, ["a"])` is `{a: "x"}`: `b`'s `childTails` is `undefined` (dropped, no `*`), `a`'s
 is `[[]]` (granted whole). -/
-theorem project_drops_unrequested (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.GroupByHead.MapGetSpec) :
+theorem project_drops_unrequested :
     project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x")),
         (.str (JsString.ofUtf16 "b"), Unknown.str (JsString.ofUtf16 "y"))]⟩ [JsString.ofUtf16 "a"]
       = pure (JsMap.fromEntries [(JsString.ofUtf16 "a", Unknown.str (JsString.ofUtf16 "x"))]) := by
-  have hg : ∀ m k, TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 (ε := TslValue) m k
-      = pure (m.get (.str k)) := fun m k => hget m k
   unfold project
   simp only [TsLean.Array.mapM, split_a, pure_bind]
   rw [projectRec.eq_1]
-  simp only [hg, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq hm]
+  simp only [groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq]
   rfl
 
 /-- `project({a: {b: "x"}}, ["a"])` is `{a: {b: "x"}}`: `grantsWhole(childTails)` is tested before the object test,
 so an object child is kept whole, not projected. -/
-theorem project_grant_before_object (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.GroupByHead.MapGetSpec) :
+theorem project_grant_before_object :
     project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))])]⟩
         [JsString.ofUtf16 "a"]
       = pure (JsMap.fromEntries
           [(JsString.ofUtf16 "a", Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))])]) := by
-  have hg : ∀ m k, TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 (ε := TslValue) m k
-      = pure (m.get (.str k)) := fun m k => hget m k
   unfold project
   simp only [TsLean.Array.mapM, split_a, pure_bind]
   rw [projectRec.eq_1]
-  simp only [hg, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq hm]
+  simp only [groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq]
   rfl
 
 /-- `project({a: "x"}, ["a.b"])` is `{}`: a non-object child asked for deeper is dropped (no `*`), so `projectRec`
 returns `undefined` and `project` falls back to `Object.fromEntries([])`. -/
-theorem project_non_object_dropped (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.GroupByHead.MapGetSpec) :
+theorem project_non_object_dropped :
     project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.str (JsString.ofUtf16 "x"))]⟩ [JsString.ofUtf16 "a.b"]
       = pure (JsMap.fromEntries []) := by
-  have hg : ∀ m k, TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 (ε := TslValue) m k
-      = pure (m.get (.str k)) := fun m k => hget m k
   unfold project
   simp only [TsLean.Array.mapM, split_ab, pure_bind]
   rw [projectRec.eq_1]
-  simp only [hg, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq hm]
+  simp only [groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq]
   rfl
 
 /-- `project({a: {b: "x"}, c: "y"}, ["*"])` is `{a: {}, c: "y"}`: under `*` every key's `childTails` is `undefined`;
 a plain-object child becomes the empty object, any other child is kept. -/
-theorem project_star (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.GroupByHead.MapGetSpec) :
+theorem project_star :
     project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))]),
         (.str (JsString.ofUtf16 "c"), Unknown.str (JsString.ofUtf16 "y"))]⟩ [JsString.ofUtf16 "*"]
       = pure (JsMap.fromEntries
           [(JsString.ofUtf16 "a", Unknown.obj (JsMap.fromEntries ([] : List (JsString × Unknown))).ownEntries),
            (JsString.ofUtf16 "c", Unknown.str (JsString.ofUtf16 "y"))]) := by
-  have hg : ∀ m k, TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 (ε := TslValue) m k
-      = pure (m.get (.str k)) := fun m k => hget m k
   unfold project
   simp only [TsLean.Array.mapM, split_star, pure_bind]
   rw [projectRec.eq_1]
-  simp only [hg, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq hm]
+  simp only [groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq]
   rfl
 
 /-- `project({a: {b: "x", c: "y"}}, ["a.b"])` is `{a: {b: "x"}}`: a plain-object child with deeper tails is projected
 by the recursive `projectRec` call (the last branch), here `projectRec_one_segment`. -/
-theorem project_recurse (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.GroupByHead.MapGetSpec) :
+theorem project_recurse :
     project ⟨[(.str (JsString.ofUtf16 "a"), Unknown.obj [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x")),
         (JsString.ofUtf16 "c", Unknown.str (JsString.ofUtf16 "y"))])]⟩ [JsString.ofUtf16 "a.b"]
       = pure (JsMap.fromEntries [(JsString.ofUtf16 "a",
           Unknown.obj (JsMap.fromEntries [(JsString.ofUtf16 "b", Unknown.str (JsString.ofUtf16 "x"))]).ownEntries)]) := by
-  have hg : ∀ m k, TsLeanCorpus.External.ext_es_ReadonlyMap_prototype_get_f5d10786 (ε := TslValue) m k
-      = pure (m.get (.str k)) := fun m k => hget m k
   -- the inner call `projectRec child [["b"]]`, by `projectRec_one_segment`; every other call unchanged
   have hrec : projectRec = fun v t => if t = [[JsString.ofUtf16 "b"]] then
       pure (if (v.ownEntries.filter (fun p => p.1.units == (JsString.ofUtf16 "b").units)).isEmpty then none
@@ -394,12 +365,12 @@ theorem project_recurse (hget : ReadonlyMapGetSpec) (hm : TsLeanProofs.GroupByHe
       else projectRec v t := by
     funext v t
     split
-    · subst t; exact projectRec_one_segment hget hm v _ (by decide) (by decide)
+    · subst t; exact projectRec_one_segment v _ (by decide) (by decide)
     · rfl
   unfold project
   simp only [TsLean.Array.mapM, split_ab, pure_bind]
   rw [projectRec.eq_1]
-  simp only [hg, groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq hm]
+  simp only [groupByHead_eq_app, TsLeanProofs.GroupByHead.groupByHead_eq]
   rw [hrec]
   rfl
 

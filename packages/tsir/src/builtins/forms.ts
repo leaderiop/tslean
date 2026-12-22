@@ -62,6 +62,7 @@ export const FORM_IDS = [
   "Number.isFinite",
   "Number.isNaN",
   "Set.has",
+  "Map.get",
   "Map.new",
   "Map.new:copy",
   "Map.new:entries",
@@ -479,6 +480,22 @@ function entriesOf(arg: TsirType, result: Extract<TsirType, { readonly k: "map" 
   if (entry.k !== "tuple" || entry.elems.length !== 2) return "mismatch"
   if (!sameType(entry.elems[0]!, result.key, types) || !sameType(entry.elems[1]!, result.value, types)) return "mismatch"
   return MAP_KEY_KINDS.has(types.resolve(result.key).k) ? "ok" : "mismatch"
+}
+
+/** Why a `Map#get` call is not the `Map.get` form, or `undefined` (T-P2-138). The key is one the facade wraps (`JsKey`) and
+ * the argument a value of that kind (a literal of it or a string enum included: the same Lean carrier). The result is
+ * the value type or `undefined`, one option: a value `V | undefined` has one absent value in JavaScript, so its option is
+ * the result (the emitter joins the two), and a value holding `null` stays opaque (`null` and the absent `undefined`
+ * would become one value). */
+function mapGetRejection(call: FormCall, types: TypeResolver): string | undefined {
+  const map = call.receiver === null ? undefined : types.resolve(call.receiver)
+  if (map === undefined || map.k !== "map") return "the receiver is not a map value"
+  if (!MAP_KEY_KINDS.has(map.key.k)) return "a `Map.prototype.get` over a key type that is not string, number or boolean"
+  if (call.args[0] === undefined || conversionKind(call.args[0], types) !== map.key.k) return "a `Map.prototype.get` argument of another kind than the key type"
+  const value = types.resolve(map.value)
+  if (value.k === "option" && value.none !== "undef") return "a `Map.prototype.get` over values that may be `null` (`null` and the absent `undefined` would become one value)"
+  const result = types.resolve(call.result)
+  return result.k === "option" && result.none === "undef" && sameType(result.some, value.k === "option" ? value.some : value, types) ? undefined : "a `Map.prototype.get` result that is not the map's value type or `undefined`"
 }
 
 /** The name of an argument's kind in a refusal detail (D-03 §4): a string, an iterator, a non-array iterable. */
@@ -1148,6 +1165,8 @@ const FORMS: Record<FormId, CallForm> = {
       return call.args[0]?.k === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
     },
   },
+  // `m.get(k)` (ECMA-262 §24.1.3.6; T-P2-138): the value stored at the entry with key `k` (SameValueZero), or `undefined`.
+  "Map.get": { id: "Map.get", args: { min: 1, max: 1 }, accepts: mapGetRejection },
   "Map.new": { id: "Map.new", args: { min: 0, max: 0 }, accepts: () => undefined },
   // `new Map(m)`, `new Map(entries)`, `new Set(s)` (D-03 §4; T-BLT-08): every argument that is not exactly the form's
   // shape is refused with the argument's KIND in the reason (a string, an iterator, a non-array iterable, a mismatched

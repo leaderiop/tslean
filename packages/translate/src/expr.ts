@@ -1037,7 +1037,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
-      // An element-reading row (`find`, `at`) over `(W | undefined)[]` returns `Option (Option W)`: joined (T-BLT-15).
+      // An element-reading row (`find`, `at`, `Map#get`) over `(W | undefined)[]` returns `Option (Option W)`: joined (T-BLT-15).
       const elementOption = FACADE[form].elementResult === true && expr.receiver !== null ? elementOptionOf(expr.receiver.type, types, `the library call \`${expr.model}\``) : undefined
       // The row's result type: on a chain the node's type is `U | undefined`, and the member's own result is decided once,
       // by `memberResultOf` (T-BLT-31): the chain wraps a member result that is no option and flattens one that is.
@@ -1972,8 +1972,8 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   return { bindings: [...bindings, some.binding], doc: ident(some.name) }
 }
 
-/** T-BLT-15, the ONE place a nested option is decided: the element type of an array receiver (aliases followed, an
- * optional-chain receiver looked through), when it is itself an option, as that option; `undefined` for any other receiver.
+/** T-BLT-15, the ONE place a nested option is decided: the element type of an array receiver, the value type of a map
+ * receiver (`Map#get`, T-P2-138), aliases followed and an optional-chain receiver looked through, when it is itself an option, as that option; `undefined` for any other receiver.
  * The decision is made from the TSIR type, never from emitted text.
  *
  * JavaScript has one `undefined`: an element `undefined` and an index out of range (or a `find` that misses) are the same
@@ -1983,14 +1983,15 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
  * no path may emit a nested option. */
 function elementOptionOf(receiver: TsirType, types: TypeResolver, construct: string): Extract<TsirType, { readonly k: "option" }> | undefined {
   const resolved = types.resolve(receiver)
-  const array = resolved.k === "option" ? types.resolve(resolved.some) : resolved
-  if (array.k !== "array") return undefined
-  const element = types.resolve(array.elem)
+  const container = resolved.k === "option" ? types.resolve(resolved.some) : resolved
+  if (container.k !== "array" && container.k !== "map") return undefined
+  const element = types.resolve(container.k === "array" ? container.elem : container.value)
   if (element.k !== "option") return undefined
+  const holds = container.k === "array" ? "an array whose elements" : "a map whose values"
   if (element.none !== "undef") {
-    return refuse("TSL-E500", `${construct} over an array whose elements are \`T | ${element.none === "null" ? "null" : "null | undefined"}\` has no emission: \`null\` and the absent \`undefined\` would become one value`)
+    return refuse("TSL-E500", `${construct} over ${holds} are \`T | ${element.none === "null" ? "null" : "null | undefined"}\` has no emission: \`null\` and the absent \`undefined\` would become one value`)
   }
-  assertNoNestedOption(element, types, `${construct} over an array whose elements are options of options`)
+  assertNoNestedOption(element, types, `${construct} over ${holds} are options of options`)
   return element
 }
 

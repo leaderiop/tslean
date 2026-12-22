@@ -17,6 +17,8 @@ const GET_OR_INSERT_COMPUTED = {
 const rows: RowSeed[] = [
   { owner: "Set", member: "has", placement: "instance", facts: {}, forms: ["Set.has"], spec: "ECMA-262 §24.2.3.7" },
   { owner: "ReadonlySet", member: "has", placement: "instance", facts: {}, forms: ["Set.has"], spec: "ECMA-262 §24.2.3.7" },
+  { owner: "Map", member: "get", placement: "instance", facts: {}, forms: ["Map.get"], spec: "ECMA-262 §24.1.3.6" },
+  { owner: "ReadonlyMap", member: "get", placement: "instance", facts: {}, forms: ["Map.get"], spec: "ECMA-262 §24.1.3.6" },
   // The row-level `throws` is the old `THROWING_READS`' (`MapConstructor` / `SetConstructor` `new`: a
   // non-iterable argument is a TypeError). A `libCall` is judged by its selected FORM (`libCallThrows`),
   // and the modelled forms cannot throw: `new Map()`, `new Map(m)` (a Map of the same key and value types),

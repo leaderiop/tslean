@@ -1347,6 +1347,16 @@ class Run {
         if (!isSet(src)) throw new Undecided("`new Set` of a value that is not a set")
         return src
       }
+      case "Map.get": {
+        const map = receiver
+        if (!isMap(map)) throw new Undecided("`get` on a value that is not a map")
+        for (let i = 0; i < map.e.length; i++) {
+          this.note(fr.depth + reference.elementCost * (i + 1))
+          const [key, value] = map.e[i]!
+          if (keyEq(key, args[0])) return value
+        }
+        return undefined
+      }
       case "Map.new":
         return { k: "map", e: [] }
       case "Map.new:copy": {

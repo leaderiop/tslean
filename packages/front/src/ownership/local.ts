@@ -634,7 +634,9 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       scanCalls(expr.index, except)
       return
     }
-    if (expr.k === "extCall") {
+    // Whether the translator models the call (`libCall`) or not (`extCall`) does not change what the member does: both are
+    // read through the same catalogue row (T-P2-138). A library model that is no ES built-in (`pkg:`) is scanned below.
+    if (expr.k === "extCall" || (expr.k === "libCall" && builtinCallOf(expr) !== undefined)) {
       // A receiver rooted at a local is read, not stored: its own storage is
       // not aliased (exactly like `out.length`). A kept non-primitive result
       // may still hold what the receiver holds (`xs.find(p)`, `m.get(k)`,
@@ -642,11 +644,12 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       // call returns (T-P0-44). Any other receiver expression (a call result, a
       // lambda-bearing chain) is scanned like an argument.
       const call = writeCallOf(expr)
-      if (expr.receiver !== undefined) {
+      if (expr.receiver !== undefined && expr.receiver !== null) {
         const receiverRoot = exprRoot(expr.receiver)
         if (receiverRoot === undefined) scanExpr(expr.receiver, except)
-        // A kept live view (`xs.values()`) or `xs.valueOf()` sees the receiver's own slots.
-        else if (!resultDiscarded && receiverRoot !== except && call?.returnsOperand !== true) escape(receiverRoot, expr, !sharesReceiverSlots(expr))
+        // A kept live view (`xs.values()`) or `xs.valueOf()` sees the receiver's own slots; a primitive receiver
+        // (`s.split(".")`) holds no storage a result could keep.
+        else if (!resultDiscarded && !isPrimitiveExpr(expr.receiver) && receiverRoot !== except && call?.returnsOperand !== true) escape(receiverRoot, expr, !sharesReceiverSlots(expr))
       }
       // A writer that returns its operand (`arr.sort()`, `m.set(k, v)`,
       // the catalogue's `returnsOperand`) hands the operand ITSELF to

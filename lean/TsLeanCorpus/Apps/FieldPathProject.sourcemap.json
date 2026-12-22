@@ -59,7 +59,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathProject.isPlainObject",
-      "leanLine": 62,
+      "leanLine": 61,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
@@ -73,7 +73,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathProject.project",
-      "leanLine": 117,
+      "leanLine": 115,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -87,7 +87,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathProject.projectRec",
-      "leanLine": 65,
+      "leanLine": 64,
       "spanSource": "tsir",
       "ts": {
         "column": 20,

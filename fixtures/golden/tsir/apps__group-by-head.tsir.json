@@ -100,34 +100,6 @@
   "constants": [],
   "externals": [
     {
-      "id": "x:es/Map#prototype.get",
-      "origin": {
-        "k": "lib",
-        "name": "es/Map#prototype.get"
-      },
-      "params": [
-        {
-          "k": "str"
-        }
-      ],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "elem": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          },
-          "k": "array",
-          "readonly": false
-        }
-      },
-      "throws": null
-    },
-    {
       "id": "x:es/Map#prototype.set",
       "origin": {
         "k": "lib",
@@ -435,8 +407,9 @@
                     }
                   }
                 ],
-                "ext": "x:es/Map#prototype.get",
-                "k": "extCall",
+                "form": "Map.get",
+                "k": "libCall",
+                "model": "lib:es/Map#prototype.get",
                 "receiver": {
                   "k": "var",
                   "ref": "l:groups",
@@ -894,7 +867,8 @@
         "async": false,
         "libEffects": [
           "lib:es/Map#constructor",
-          "lib:es/ReadonlyArray#prototype.slice"
+          "lib:es/ReadonlyArray#prototype.slice",
+          "lib:es/Map#prototype.get"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
