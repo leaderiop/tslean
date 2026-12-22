@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/lib/check-profile.mjs"
   - "scripts/run-check.mjs"
+  - "scripts/check-steps/65-mutation.mjs"
   - "scripts/check-steps/README.md"
   - "tests/run-check.test.ts"
   - ".tasks/decisions/D-21-defer-mutation-runs.md"
