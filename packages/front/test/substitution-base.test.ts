@@ -57,6 +57,9 @@ describe("a substitution type maps through its base (T-P6-65)", () => {
   it("a `NoInfer` position adds no inference: `T` is its default, or `unknown`, as TypeScript infers it", () => {
     expect(outcome(INPUT, "defaulted__num")).toMatchObject({ status: "extracted", codes: [] })
     expect(outcome(INPUT, "defaulted__lit(3)")).toBeUndefined()
+    // The formal and the actual are both substitutions here, over `readonly T[]` and `readonly number[]`.
+    expect(outcome(INPUT, "defaultedList__num")).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcome(INPUT, "defaultedListOf")).toMatchObject({ status: "extracted", codes: [] })
     expect(fn("alone__opaque(lib;unknown)")?.params[0]?.type).toEqual(UNKNOWN)
     expect(outcome(INPUT, "aloneThree")).toMatchObject({ status: "extracted", codes: [] })
   })
@@ -190,7 +193,7 @@ describe("the checker adapter's read, and an unread base (T-P6-65)", () => {
   it("the monomorphizer gives no instance to a call whose formal or actual has an unread base", () => {
     inProject((project, file) => {
       const { adapter } = project
-      expect(planned(planWith(project, file, adapter))).toEqual(["alone", "defaulted", "either", "keep", "lastOf", "orElse", "second", "unbox", "withRest"])
+      expect(planned(planWith(project, file, adapter))).toEqual(["alone", "defaulted", "defaultedList", "either", "keep", "lastOf", "orElse", "second", "unbox", "withRest"])
       // No base at all: `keep` meets no substitution, and `either` and `orElse` bind `T` from the rest of the union or call.
       expect(planned(planWith(project, file, { ...adapter, substitutionBase: () => undefined }))).toEqual(["either", "keep", "orElse"])
       // The formal's base (`T`) is read, the actual's (a record) is not.

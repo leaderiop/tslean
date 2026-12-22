@@ -106,12 +106,11 @@ function typeArgumentsOf(adapter: CheckerAdapter, type: CheckerType): readonly C
   return certain(() => adapter.typeArguments(type)) ?? []
 }
 
-/** What a type stands for: the base of a substitution type (`T` of `NoInfer<T>`, however nested), never its constraint; any other
- * type itself. `undefined` = the base is unread, and the type matches nothing (T-P6-65). */
+/** What a type stands for: the base of a substitution type (`T` of `NoInfer<T>`), never its constraint; any other type itself.
+ * `undefined` = the base is unread, and the type matches nothing (T-P6-65). */
 function standsFor(adapter: CheckerAdapter, type: CheckerType): CheckerType | undefined {
   if (!adapter.typeFacts(type).has("substitution")) return type
-  const base = certain(() => adapter.substitutionBase(type))
-  return base === undefined ? undefined : standsFor(adapter, base)
+  return certain(() => adapter.substitutionBase(type))
 }
 
 function isTypeParameter(adapter: CheckerAdapter, type: CheckerType): boolean {

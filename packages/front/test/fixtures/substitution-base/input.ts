@@ -45,6 +45,12 @@ export function defaulted<T = number>(x: NoInfer<T>): T {
 export function defaultedThree(): number {
   return defaulted(3)
 }
+export function defaultedList<T = number>(xs: NoInfer<readonly T[]>): number {
+  return xs.length
+}
+export function defaultedListOf(ns: readonly number[]): number {
+  return defaultedList(ns)
+}
 export function alone<T>(x: NoInfer<T>): number {
   return 1
 }

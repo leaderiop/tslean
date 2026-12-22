@@ -1055,7 +1055,7 @@ const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
     text: "a default whose checker type is lost: unresolved (`the default of type parameter T has no checker type`). Every read: no violation",
   },
   {
-    site: "src/mono.ts|const base = certain(() => adapter.substitutionBase(type))",
+    site: "src/mono.ts|return certain(() => adapter.substitutionBase(type))",
     reached: { target: "substitution-base", decl: "input.ts#second__num", outcome: "extracted:" },
     text: `T-P6-65, the base of a substitution type (\`NoInfer<T>\`): a miss is \`undefined\`, and \`unifyAgainst\` answers false at that position (a failed member attempt of a union formal, or an unresolved call), never the constraint: ${LOST_CANDIDATE}. Every read: no violation`,
   },
