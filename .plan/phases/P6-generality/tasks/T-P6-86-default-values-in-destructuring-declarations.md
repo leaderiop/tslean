@@ -15,6 +15,12 @@ touches:
   - "packages/front/test/destructuring-defaults.test.ts"
   - "packages/front/test/fixtures/destructuring-defaults/**"
   - "packages/translate/test/destructuring-defaults.test.ts"
+  - "packages/translate/test/fixtures/destructuring-defaults/**"
+  - "packages/front/src/lower/default-params.ts"
+  - "packages/front/test/destructuring-declarations.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
