@@ -57,6 +57,7 @@ touches:
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+  - "packages/drt/src/effect-gate.ts"
 hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-014]
