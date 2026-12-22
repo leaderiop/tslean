@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.36 |
+> | Revision | 1.37 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.37 (2026-12-23): CCR-EL-365 — T-P6-87 (TSL-C3) narrows the taint of §2.1, module initialization, once more: a `const` bound to a regular-expression literal without `g` and `y` is not state for a writing reach that can only match with it or read a primitive out of it. A match writes `lastIndex` only under those flags (ECMA-262 §22.2.7.2), so what can change a later match is a write to the expression itself (an own `exec`, `flags` or `[Symbol.match]`, `compile`, a `lastIndex` whose conversion throws), and that code has an escaping use. The new uses that are none: the receiver of a called `test` / `exec`, and the first argument of a built-in member of a primitive string (`match`, `matchAll`, `search`, `replace`, `replaceAll`, `split`). Found on tempo@e80e7f2: `iso8601Match` was refused `TSL-E244` because the refused `add` reaches it through `addDay` and `date`, and `addDay` calls `setDate`. No code, node or version is added. |
 > | Change History | 1.36 (2026-12-22): CCR-EL-360 — T-P6-57 (D-17; TSL-C3; ADR-EL-005; EL-COMP-008 revision 1.97, EL-COMP-009 revision 1.29) lets the member of tag `object` of a `typeofUnion` be the ES-lib `Date` and adds the `typeTest` operation `instanceof`; the spelling moves to `tsir/0.17` (§3, §6, §8.1, §8.2). A union of primitive members and a `Date` (`string \| Date`, tempo's `DateInput`), which the front end refused `TSL-E103`, is a `typeofUnion` whose last member is the `opaque` type of origin `es/Date`. `x instanceof Date` lowers to `typeTest` with `op: "instanceof"`, `value: "Date"`, and relies on realm assumption 7 (EL-COMP-007 §10): each test carries a located `a:realm.7.<name>.<n>`. The decoder refuses both in a document declaring `tsir/0.16` or older. The goldens differ from their `tsir/0.16` form only by the manifest's `schemaVersion`. |
 > | Change History | 1.35 (2026-12-19): CCR-EL-347 — T-P6-22 (TSL-C3; ADR-EL-001, ADR-EL-009; EL-COMP-009 revision 1.26) lets a `typeofUnion` hold one array member and moves the spelling to `tsir/0.16` (§3, §8.1, §8.2). A union of a string and arrays of strings (`string \| string[]`, the compare-versions `string \| string[] \| RegExpMatchArray`), which the front end refused `TSL-E103`, is a `typeofUnion` whose last member is an `array` whose element is of tag `string` (or the `undefined` option of one: the match array), of `typeof` tag `object`; `string[]` and the match array are ONE member (`Array.isArray` cannot tell them apart at run time), the match array's `(string \| undefined)[]`. No key, node or kind is added; the decoder refuses such a member in a document declaring `tsir/0.15` or older. The reads both kinds have (`x.length`, `x[i]`) are lowered with existing nodes, a `cond` over `typeTest typeof "string"` whose arms read the variable at each member's type. The goldens differ from their `tsir/0.15` form only by the manifest's `schemaVersion`. |
 > | Change History | 1.34 (2026-12-18): CCR-EL-346 — T-P6-56 (TSL-C3, TSL-S3; ADR-EL-001, ADR-EL-004; EL-COMP-009 revision 1.25, EL-COMP-008 revision 1.95) makes the front end write the option of both nils and moves the spelling to `tsir/0.15` (§3, §8.1, §8.2). `T \| null \| undefined` (an optional parameter `x?: T \| null`, a written `T \| null \| undefined`, a defaulted `x: T \| null = d` at the call) maps to `{ k: "option", some: T, none: "both" }`, which the front end refused before (`TSL-E123`, CCR-EL-148): the translator carries it as `TsLean.Nilable T` (`undef`, `null`, `val`), so `x === null` and `x === undefined` stay distinct, truthiness and `??` treat both nils as absent, and a read the checker narrowed away one nil is a narrowing of the carrier; the value codec has the form `nilable` (EL-COMP-009 §1). No key, node or kind is added: `both` was schema-valid in every version and reads in every version; the bump makes a `tsir/0.14` consumer, whose translator refused to emit it, refuse a document that may carry it by its version. A defaulted parameter of that type binds `x' === undefined ? d : x'` at `T \| null` (only `undefined` selects a default). Still `TSL-E123`: an optional field that also admits `null`, and a nil beneath the option's nils (an instantiated type parameter, `void`). The goldens differ from their `tsir/0.14` form only by the manifest's `schemaVersion` (no corpus module has such a type). |
@@ -216,8 +217,26 @@ arguments are all primitives (a function, or an object holding a method at any
 depth, could be called with the table as an argument or as `this`), and that returns a primitive or an array of primitives (a namespace object the
 code uses as a value is a use of every declaration of its module that is none
 of these). The object is new and is never handed to the code, so no write of it can change
-the table; a reach that builds code at run time taints it all the same. A
-declaration holds state when it is a module variable whose type is not primitive (or which is a `let`,
+the table; a reach that builds code at run time taints it all the same.
+
+The second exception is a constant regular expression (T-P6-87): a `const`
+whose initializer is a regular-expression literal without the flags `g` and
+`y`, every use of which in the code of the reach is one of the uses above, the
+receiver of a called `test` or `exec`, or the first argument of a call of a
+built-in member of a primitive string (`s.match(R)`, `matchAll`, `search`,
+`replace`, `replaceAll`, `split`). The realm's matching methods keep no
+reference to the expression, hand it to no code (a replacement function gets
+strings) and, without those flags, write nothing to it (ECMA-262 §22.2.7.2). A
+later match or read can be changed only by a write to the expression itself: an
+own `exec`, `flags` or `[Symbol.match]`, `compile` (§B.2.4.1), or a `lastIndex`
+that is no number, whose conversion runs under any flags and can throw. Each of
+these needs a use that is not in the list, and so does handing the expression
+on (an alias, an argument of a program function, a field, a returned value, a
+later argument of a string member, which a user `[Symbol.replace]` receives, or
+a receiver typed `any`). Under `g` or `y` a match writes `lastIndex`: such a
+constant is state.
+
+A declaration holds state when it is a module variable whose type is not primitive (or which is a `let`,
 `var` or `using`), a class, a non-`const` enum, a namespace, a default-exported
 value. A tainted declaration is refused `TSL-E244`, located at its statement,
 and every declaration whose SOURCE names a tainted one or such a reader —

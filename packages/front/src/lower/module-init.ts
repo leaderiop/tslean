@@ -859,8 +859,9 @@ class ModuleInitAnalysis {
    * declared name, `typeof`, the right of `in`, the base of a read whose value is a primitive
    * (no write target), or an argument of a lib or package function value (`inertCall`) that
    * returns a primitive or an array of primitives, is no mutator, and whose other arguments are
-   * primitives. Anything else is an
-   * escape: the code can hand the object to a write. */
+   * primitives; for a constant regular expression also the match itself (T-P6-87): the receiver of
+   * a called `test` / `exec` (`lastIndexFreeCall`) or the pattern of a string member (`patternOf`).
+   * Anything else is an escape: the code can hand the object to a write. */
   private inertUse(identifier: Node): boolean {
     const parent = identifier.parent
     if (parent === undefined) return false
@@ -881,9 +882,9 @@ class ModuleInitAnalysis {
       }
       case SyntaxKind.PropertyAccessExpression:
       case SyntaxKind.ElementAccessExpression:
-        return same((at as unknown as { readonly expression: Node }).expression, use) && this.primitiveRead(at)
+        return same((at as unknown as { readonly expression: Node }).expression, use) && (this.primitiveRead(at) || this.lastIndexFreeCall(at))
       case SyntaxKind.CallExpression:
-        return (at as unknown as { readonly arguments: readonly Node[] }).arguments.some((arg) => same(arg, use)) && this.inertCall(at, use)
+        return (at as unknown as { readonly arguments: readonly Node[] }).arguments.some((arg) => same(arg, use)) && (this.inertCall(at, use) || this.patternOf(at, use))
       default:
         return false
     }
@@ -965,6 +966,19 @@ class ModuleInitAnalysis {
     if (!this.hasFact(result, "array")) return false
     const elements = certain(() => this.adapter.typeArguments(result))
     return elements !== undefined && elements.length === 1 && this.isPrimitive(elements[0] as TypeRef)
+  }
+
+  /** `use` is a constant regular expression given as the FIRST argument of a built-in member of a primitive string
+   * (`s.match(R)`, `search`, `replace`, `split`, …, T-P6-87). The member calls the realm's own method of the expression
+   * (`RegExp.prototype[@@match]`, ECMA-262 §22.2.6), which keeps no reference to it, hands it to no code (a replacement
+   * function gets strings) and returns strings; what it can write is `lastIndex`, which `regexConstant` rules out. A
+   * later argument is not covered: the first one can be an object whose `[Symbol.replace]` user code wrote, and it gets them. */
+  private patternOf(call: Node, use: Node): boolean {
+    const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+    const callee = strip(view.expression)
+    if (callee.kind !== SyntaxKind.PropertyAccessExpression || !same(view.arguments[0], use) || regexSourceAt(this.adapter, use) !== "stateless") return false
+    const receiver = certain(() => this.adapter.typesAt([strip((callee as unknown as { readonly expression: Node }).expression)]))[0]
+    return receiver !== undefined && this.isPrimitive(receiver) && this.isBuiltin(callee)
   }
 
   /** A name user code cannot rebind to its own value: a lib global (`libGlobal`), or a name that
@@ -1115,6 +1129,20 @@ class ModuleInitAnalysis {
     }
   }
 
+  /** A `const` whose initializer is a regular-expression literal without `g` and `y` (T-P6-87): the object is new, and
+   * matching with it writes nothing (RegExpBuiltinExec, ECMA-262 §22.2.7.2, sets `lastIndex` only under those flags).
+   * What changes a later match or read of it is a write TO it, which needs the object: an own `exec`, `flags` or
+   * `[Symbol.match]`, `compile` (§B.2.4.1), or a `lastIndex` that is no number (its conversion runs even without the
+   * flags, and can throw). Code that can do any of these has an escaping use (`inertUse`). */
+  private regexConstant(unit: Unit): boolean {
+    if (unit.statement.kind !== SyntaxKind.VariableStatement || bindingKind((unit.statement as VariableStatement).declarationList) !== "const") return false
+    const init = (unit.node as unknown as { readonly initializer?: Node }).initializer
+    const literal = init === undefined ? undefined : strip(init)
+    if (literal === undefined || literal.kind !== SyntaxKind.RegularExpressionLiteral) return false
+    const text = textOf(literal) ?? "/g"
+    return !/[gy]/.test(text.slice(text.lastIndexOf("/") + 1))
+  }
+
   /** Whether a unit holds state an unmodelled write can change. */
   private holdsState(unit: Unit): boolean {
     try {
@@ -1227,9 +1255,9 @@ class ModuleInitAnalysis {
         for (const key of reach.units) {
           const target = this.unitByKey.get(key)
           if (target === undefined || tainted.has(key) || !this.holdsState(target)) continue
-          // A lookup table no code of the reach can hand to a write keeps its value (T-P0-69). A reach that
-          // builds code at run time taints every declaration below, this exception aside.
-          if (!reach.escapes.has(key) && this.inertTable(target)) continue
+          // A lookup table (T-P0-69) or a constant regular expression (T-P6-87) no code of the reach can hand to a write
+          // keeps its value. A reach that builds code at run time taints every declaration below, this exception aside.
+          if (!reach.escapes.has(key) && (this.inertTable(target) || this.regexConstant(target))) continue
           tainted.set(key, unit)
         }
       }
