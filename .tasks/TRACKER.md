@@ -33,8 +33,8 @@ Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 4 agent-days (S = ½, M =
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-57)
-- `packages/translate/src/expr.ts`: 1/2 (T-P6-57)
+- `packages/front/src/lower/expr.ts`: 0/2
+- `packages/translate/src/expr.ts`: 0/2
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
 

@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 22 |
-| `claimed` | 6 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 451 |
+| `done` | 452 |
 | `dropped` | 18 |
 | **total** | **505** |
 
@@ -530,7 +530,7 @@ Sizes: S = 185, M = 237, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-54](phases/P6-generality/tasks/T-P6-54-local-time-parametric-zone-realm-8.md) | Local time behind a parametric `Zone` (realm.8): `TsLean.JsDate.Zone` with law fields, LocalTime and UTC per ECMA-262 §21.4.1.25-26, local get*/set*, `getTimezoneOffset` as an exact JsNum; multi-zone Node grids and a per-zone DRT | lean | L |  | T-P6-52, T-P6-53 |  | `done` | wf118-impl-T-P6-54 |
 | [T-P6-55](phases/P6-generality/tasks/T-P6-55-date-time-string-format-parse.md) | Date Time String Format parse (ECMA-262 §21.4.1.32) for `new Date(str)`: a date-only string is UTC, a date-time without offset is local (realm.8), a string outside the format fails `unsupported` | front | M |  | T-P6-54, T-P6-44 |  | `done` | wf119-impl-T-P6-55 |
 | [T-P6-56](phases/P6-generality/tasks/T-P6-56-optional-parameter-including-null.md) | Optional parameter whose type includes null (`x?: T \| null`): lower the null-and-undefined option that `TSL-E123` refuses today (29 tempo declarations, including every core `inputDate`) | front | M |  | T-P6-01b |  | `done` | wf115-impl-T-P6-56 |
-| [T-P6-57](phases/P6-generality/tasks/T-P6-57-string-or-date-instanceof-union.md) | `string \| Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations) | front | M |  | T-P6-52 |  | `claimed` | wf128-impl-T-P6-57 |
+| [T-P6-57](phases/P6-generality/tasks/T-P6-57-string-or-date-instanceof-union.md) | `string \| Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations) | front | M |  | T-P6-52 |  | `done` | wf128-impl-T-P6-57 |
 | [T-P6-58](phases/P6-generality/tasks/T-P6-58-math-member-over-literal-union-key.md) | Computed `Math` member call over a literal-union key (`Math[method](value)` in tempo's `diffRound`) | front | M |  | T-P6-23 |  | `done` | wf97-impl-T-P6-58 |
 | [T-P6-59](phases/P6-generality/tasks/T-P6-59-realm-reliance-census-column.md) | Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged | evidence | S |  | T-P6-33, T-P6-52, T-P6-54 |  | `done` | wf121-impl-T-P6-59 |
 | [T-P6-60](phases/P6-generality/tasks/T-P6-60-clock-reads-per-h18.md) | Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only) | translate | M |  | T-P6-52 |  | `todo` | — |
