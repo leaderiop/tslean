@@ -3,7 +3,7 @@ id: T-P6-60
 title: "Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf128-impl-T-P6-60
 claimed_at: 2026-12-22T19:38Z
 size: M
@@ -97,10 +97,10 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
 
 ## Acceptance criteria
 
-- [ ] two clock reads in one function are independent in the Lean model: a probe proof that they are equal fails, and the `sameDay(null, null)` shape is not provable as `true` — `packages/translate/test/clock-reads.test.ts`
-- [ ] every read is TimeClip-valid and no monotonicity lemma exists — `~/.elan/bin/lake build TsLean`, `node scripts/check-lean-axioms.mjs TsLean` → exit 0
-- [ ] the DRT excludes clock-path inputs and reports them PROVEN-only — `pnpm vitest run packages/drt/test/clock-reads.test.ts` → exit 0
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
+- [x] two clock reads in one function are independent in the Lean model: a probe proof that they are equal fails, and the `sameDay(null, null)` shape is not provable as `true` — `packages/translate/test/clock-reads.test.ts`
+- [x] every read is TimeClip-valid and no monotonicity lemma exists — `~/.elan/bin/lake build TsLean`, `node scripts/check-lean-axioms.mjs TsLean` → exit 0
+- [x] the DRT excludes clock-path inputs and reports them PROVEN-only — `pnpm vitest run packages/drt/test/clock-reads.test.ts` → exit 0
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -115,3 +115,42 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T21:12Z · wf128-impl-T-P6-60 · in-progress → review
+- Did:
+  - Design: a function whose run can read the clock takes the reads of the run as its first parameter, a `TsLean.JsDate.Clock` (`lean/TsLean/Lib/Clock.lean`): one time value per position. A position is the path of call sites, then the read's own site; sites are numbered in evaluation order and never reused (`Clock.now c n`, `Clock.date c n`, a callee gets `Clock.sub c n`). TimeClip validity is the only constraint. `Clock.realize`: any values a run read, in any order, are given by some clock, so "for every clock" is "for every read sequence". No shared `now`, no order.
+  - One place of the program is one position, so a place that can run twice is refused `TSL-E214`: the condition, update or body of a loop, a function value, an Effect computation, a reader used as a function value, a module constant. The rule is one module, `packages/tsir/src/clock.ts`; the front applies it in `effects.ts` / `extract.ts`, the translator again (`TSL-E500`, `TSL-E502`) for a TSIR from elsewhere.
+  - TSIR: the call forms `Date.now` and `Date.new:now`; no schema or version change. `new Date` without an argument list (it was `TSL-E241`) is `new Date()`.
+  - DRT: the oracle entry says `readsClock` and runs with one fixed clock; the worker's `Date` reports clock reads (`observeClock`); a case that read one is `outside: clock-read`, and a report warning states those paths as PROVEN-only. Only a declaration marked `readsClock` is excused. An Effect function that reads the clock has no oracle.
+  - Spec (CCR-EL-361): 006 rev 1.9, 007 rev 1.36 (§10 *Clock reads*: an input, not an assumption; the realm assumptions stay eight), 008 rev 1.98, 009 rev 1.30, 013 rev 1.23, 016 rev 1.24, README rev 1.367.
+- Acceptance:
+  - `npx vitest run packages/translate/test/clock-reads.test.ts` → exit 0, 6 passed. The emitted `elapsed` (`Date.now() - Date.now()`) is proved NOT always 0 and NOT always ≤ 0, and `sameDay(null, null)` NOT always true (a clock with midnight between the reads); direct proofs of the opposite do not compile. 17 rows run in Node under a scripted clock and in Lean under the clock with the same reads in the same order; a wrong value is caught.
+  - `lake build TsLean TsLean.Tests` → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0, clean. `Tests/Clock.lean` proves that independence and the absence of monotonicity hold; no monotonicity lemma exists.
+  - `npx vitest run packages/drt/test/clock-reads.test.ts` → exit 0, 8 passed (a real `tsl-oracle`; a wrong translation on a path without a read still diverges).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration.
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception applies; the `vitest.config.ts` hunk is `SPAWNING_TESTS` only).
+- Pre-review gate:
+  - `npx vitest run packages/tsir packages/front packages/translate packages/drt packages/cli` → 16073 passed, 3 tests and 1 suite failed: `date-string-parse` (it pins the constructor's form list), `lean-toolchain` (a DRT test imported CLI code; the seam gate), `emission-throw-sweep` (my walk ran before the emitter's own invariant), and `oracle.test.ts` (its `lake build` lost `.olean` files to parallel builds of the same cold workspace). The first three are fixed, touches amended.
+  - After the fixes (they touch `translate/src/{funs,program}.ts` and tests only): `packages/translate packages/drt packages/cli` and the corrected files in full → 4879 passed, 2 failed: `vitest-projects` rule (d) (the CLI test classified, green) and `report.test.ts` F6 (30 s timeout; see Flakes). `oracle.test.ts` passed.
+  - Check-steps, one module each, all exit 0: 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 80-lake-oracle, 80-drt-pr, 82, 83, 84, 85, 86, 89.
+- Cheap gates on the final tree, all exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan --touches-diff T-P6-60` (57 paths), `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `drt-mutation --check-fresh`, `check-registries`, `check-links`, `check-ccr`.
+- Tree: 71c4b227298e93685d58b7eef7cf9272f0e4d17c (base 0d2a11119), then this entry.
+- Baseline-only: no full check was run; none of the failures above is a baseline one.
+- Probes: 54 hand-applied mutants, 54 killed (D8 survived first; the probe test now runs an unmarked function first). No Stryker (D-21).
+  - tsir (T1 to T16, killed by `packages/tsir/test/clock-reads.test.ts`): a form dropped, readers not closed, a value not counted, each of for-of body, loop condition, body and update, genBlock and lambda taken as "once", deferred read as loop, each of the three refusals dropped, the receiver and result guards of the forms.
+  - front (F1 to F5, `packages/front/test/clock-reads.test.ts`): the missing argument list, constants admitted, misuses admitted, the pass not run, `Date.now(1)` an external.
+  - translate (R1 to R8, `packages/translate/test/clock-reads.test.ts`): both guards, one site for all reads, the callee sharing the caller's clock, the call's site before its arguments, `readsClock` dropped, the Effect oracle kept, readers not closed.
+  - drt and cli (D1 to D21, `packages/drt/test/clock-reads.test.ts`, D21 `packages/cli/test/clock-reads.test.ts`): an unmarked read excused, no exclusion, the observer chosen by the first function, the warning dropped or at zero, a Lean `fail` first, the probe not observing or sharing a runner, the flag not reset, each trap of the observer, `Date`'s identity, enumerability and subclasses, always on, the fact lost on a throw, a thrown value or a stack overflow, the CLI mapping.
+- Regenerated artifacts: TSIR goldens, Lean corpus and digest unchanged; the census below; `mutation-catalogue` golden (two rows and the member order).
+- Census: tempo's `fourDigitYear` is extracted (values 47 → 48); TSL-C3 13.52 % → 13.71 %. Both clock refusals are gone.
+- Hubs: `front/src/lower/expr.ts`, `translate/src/expr.ts`, `translate/src/facade.ts`, `tsir/src/builtins/forms.ts`: clean, no co-holder. Local edits only, except the removal of the `DATE_HOST_STATICS` refusal this task replaces (the constant is now a set).
+- Flakes: `report.test.ts` F6 timed out once in the full run (1-minute load up to 45); alone it passes (25 passed, load 19.7 at the start).
+- Evidence: `.reports/tsl/census/generality/`; this branch.
+- Deviations:
+  1. Claimed fresh: the task was `todo`, no worktree existed and there were no reviewer findings.
+  2. "Threaded in evaluation order" is a clock indexed by position, not a state returned by every function: a clock state would have to run through every branch, `try` and lambda of the emission. The two are the same for a statement over all clocks (`Clock.realize`), and the Node rows check the order.
+  3. Reads in loops and callbacks are refused, not modelled (above).
+  4. Three files were added to the touches after the claim, in two amendments: `effect-gate.ts` (exhaustive switch), `date-string-parse.test.ts`, the CLI test.
+  5. Spec 009 and 006 are edited too: they named the refusal and own the `outside` reasons.
+- Open: this task does not unblock tempo's core by itself. `date()` is now refused only through `fromISO` (`date.ts:14`, a default in a destructuring declaration, `TSL-E230`) and `iso8601` (`iso8601.ts:16`, `TSL-E246`; its constant `iso8601Match` `TSL-E244`), and `sameDay` and `diffDays` are overloaded (`TSL-E230`). No open task covers these and T-P6-03b does not list one; the orchestrator should file them before T-P6-03b is claimed.
+- Next: T-P6-81 depends on this task; it adds the `instanceof Date` statements to spec 007 and 016. The review can board the train (no solo exception).
