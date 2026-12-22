@@ -55,6 +55,8 @@ const A = [
 ].join("\n")
 // The same names at other lines, and `at` calls another member: its own statement is not `a.ts`'s.
 const B = `// b\n\n${A.replace("return d.getTime()", "return d.getUTCDay()").replaceAll("onlyA", "onlyB")}`
+// A function at offset 0, where the front end puts the span of a module-wide assumption.
+const C = "export function zero(n: number): number {\n  return n\n}\nexport function other(n: number): number {\n  return n\n}\n"
 
 type Entry = { id: string; kind: string; level: string; statement: string; scope: string; modules: string[]; decls: string[]; source: { file: string; line: number } | null }
 type Report = {
@@ -83,6 +85,7 @@ beforeAll(async () => {
   symlinkSync(join(ROOT, "node_modules/effect"), join(dir, "node_modules/effect"))
   writeFileSync(join(dir, "src/a.ts"), A)
   writeFileSync(join(dir, "src/b.ts"), B)
+  writeFileSync(join(dir, "src/c.ts"), C)
   const { program, realmReliances } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
@@ -154,7 +157,8 @@ describe("located reliances of same-named declarations of two modules (T-P6-78, 
   })
 
   it("a module-wide realm assumption stays one entry of every module", () => {
-    expect(entry(report, "a:realm.7")).toMatchObject({ kind: "realm", scope: "module", modules: ["src/a.ts", "src/b.ts"], decls: [], source: null })
+    expect(entry(report, "a:realm.7")).toMatchObject({ kind: "realm", scope: "module", modules: ["src/a.ts", "src/b.ts", "src/c.ts"], decls: [], source: null })
+    for (const name of ["zero", "other"]) expect(report.declarations.find((d) => d.id === `v:src/c.ts#${name}`)!.assumptions).toContain("a:realm.7")
   })
 
   it("the report does not depend on the module order", () => {
