@@ -1,15 +1,17 @@
-import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { run as runTrackerShim, main as trackerShimMain } from "../.tasks/tracker.mjs"
 import {
   APPEND_ONLY,
   EPIC_ORDER,
   HUBS,
   HUB_CAP,
   REGENERATED,
+  RETIRED_SHIM,
+  SHIM_CITATION_EXEMPT,
   checkPlan,
   compareTasks,
   loadPlan,
@@ -387,6 +389,18 @@ describe("check-plan federation: V3 dependencies across roots", () => {
     expect(crossing.tasksErrors).toContainEqual(expect.stringContaining("dependency cycle"))
   })
 
+  it("splits errors and warnings by the root that owns them", () => {
+    const planBroken = validatePlan(loadPlan(makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))))
+    expect(planBroken.planErrors).toHaveLength(1)
+    expect(planBroken.tasksErrors).toEqual([])
+    const ownBroken = validatePlan(loadPlan(makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01", depends_on: ["T-M0-99"] }))))
+    expect(ownBroken.planErrors).toEqual([])
+    expect(ownBroken.tasksErrors).toEqual([".tasks/epics/TRK/tasks/T-TRK-01-fixture.md: missing dependency T-M0-99"])
+    const gated = validatePlan(loadPlan(makePlan([{ id: "T-M0-01" }], { tasks: [{ id: "T-TRK-01", human_gate: "H-14" }], gates: [{ id: "H-14", resolved: false }] })))
+    expect(gated.planWarnings).toEqual([])
+    expect(gated.tasksWarnings).toEqual(["T-TRK-01 waits on human gate H-14"])
+  })
+
   it("rejects a .tasks task that depends on itself", () => {
     expect(errorsOf(makePlan([], own({ id: "T-TRK-01", depends_on: ["T-TRK-01"] })))).toContainEqual(expect.stringContaining("depends on itself"))
   })
@@ -710,32 +724,6 @@ describe("check-plan federation: trackers", () => {
   })
 })
 
-describe(".tasks/tracker.mjs compatibility shim", () => {
-  const planTasks = [{ id: "T-M0-01" }]
-
-  it("keeps the old output and exit codes: stale, valid, invalid, unknown argument", () => {
-    const root = makePlan(planTasks, own({ id: "T-TRK-01" }))
-    expect(capture(() => trackerShimMain([], root))).toEqual({ code: 1, out: ["error tracker: error: .tasks/TRACKER.md is stale; run `node .tasks/tracker.mjs --write`"] })
-    expect(capture(() => trackerShimMain(["--write"], root))).toEqual({ code: 0, out: ["log tracker: 2 tasks, 1 findings, 1 decisions valid"] })
-    expect(capture(() => trackerShimMain([], root))).toEqual({ code: 0, out: ["log tracker: 2 tasks, 1 findings, 1 decisions valid"] })
-    expect(readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")).toBe(renderTasksTracker(loadPlan(root)))
-    const invalid = makePlan(planTasks, own({ id: "T-TRK-01", depends_on: ["T-M0-99"] }))
-    expect(capture(() => trackerShimMain([], invalid))).toEqual({
-      code: 1,
-      out: ["error tracker: error: .tasks/epics/TRK/tasks/T-TRK-01-fixture.md: missing dependency T-M0-99"],
-    })
-    expect(capture(() => trackerShimMain(["--nope"], root))).toEqual({ code: 1, out: ["error tracker: unknown argument(s): --nope"] })
-  })
-
-  it("does not write while there are .tasks errors, and ignores .plan errors", () => {
-    const invalid = makePlan(planTasks, own({ id: "T-TRK-01", depends_on: ["T-M0-99"] }))
-    runTrackerShim({ root: invalid, write: true })
-    expect(() => readFileSync(path.join(invalid, ".tasks", "TRACKER.md"), "utf8")).toThrow()
-    const planBroken = makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))
-    expect(runTrackerShim({ root: planBroken }).result.tasksErrors).toEqual([])
-  })
-})
-
 describe("PROTOCOL §8 and the exported lists", () => {
   const protocol = readFileSync(path.join(repoRoot, ".plan", "PROTOCOL.md"), "utf8")
   const section8 = protocol.slice(protocol.indexOf("## 8. "), protocol.indexOf("## 9. "))
@@ -889,20 +877,6 @@ describe("check-plan federation: reviewer-pinned mutants (T-TRK-01 review)", () 
   })
 })
 
-describe("tracker.mjs shim: reviewer-pinned mutants (T-TRK-01 review)", () => {
-  it("accepts the historical --check flag, prints .tasks warnings, and stays silent about .plan errors", () => {
-    const root = makePlan([{ id: "T-M0-01" }], { tasks: [{ id: "T-TRK-01", human_gate: "H-14" }], gates: [{ id: "H-14", resolved: false }] })
-    capture(() => trackerShimMain(["--write"], root))
-    expect(capture(() => trackerShimMain(["--check"], root))).toEqual({
-      code: 0,
-      out: ["warn tracker: warning: T-TRK-01 waits on human gate H-14", "log tracker: 2 tasks, 1 findings, 1 decisions valid (1 warning(s))"],
-    })
-    const planBroken = makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))
-    capture(() => trackerShimMain(["--write"], planBroken))
-    expect(capture(() => trackerShimMain([], planBroken))).toEqual({ code: 0, out: ["log tracker: 2 tasks, 1 findings, 1 decisions valid"] })
-  })
-})
-
 describe("snippet lint (T-TRK-30)", () => {
   const TICKS = "`".repeat(3)
   /** A fenced block of the given language, each line verbatim. */
@@ -1032,11 +1006,10 @@ describe("snippet lint (T-TRK-30)", () => {
       expect(checkPlan({ root: withDocs(badReadme) }).snippetErrors.map((error) => error.split(":")[0])).toEqual([".tasks/README.md", ".tasks/README.md"])
     })
 
-    it("keeps snippet errors out of errors, so the tracker shim and the render are unchanged", () => {
+    it("keeps snippet errors out of errors, so the render is unchanged", () => {
       const root = withDocs(badReadme, badProtocol)
-      expect(checkPlan({ root }).errors).toEqual([])
-      expect(capture(() => trackerShimMain(["--write"], root)).code).toBe(0)
-      expect(capture(() => trackerShimMain([], root)).code).toBe(0)
+      expect(checkPlan({ root, write: true }).errors).toEqual([])
+      expect(checkPlan({ root }).stale).toEqual([])
     })
 
     it("main exits 1 with one check-plan error line per snippet error, and still writes both trackers with --write", () => {
@@ -1823,5 +1796,129 @@ describe("D-19 (T-TRK-42): --touches-diff <id> against the task file on main", (
     expect(touchesDiff("T-TRK-01", { root, git: notOnMain }).code).toBe(2)
     expect(capture(() => checkPlanMain(["--touches-diff"], root, { git })).code).toBe(1)
     expect(capture(() => checkPlanMain(["--touches-diff", "T-TRK-01", "--write"], root, { git })).code).toBe(1)
+  })
+})
+
+describe("V12 (T-TRK-10): citations of the retired .tasks tracker shim", () => {
+  // Never spelled in this file: V12 scans it. RETIRED_SHIM is `.tasks/` plus the bare name.
+  const SHIM = path.basename(RETIRED_SHIM)
+  const CITE = `run \`node ${RETIRED_SHIM}\` here`
+  const TRK = ".tasks/epics/TRK/tasks"
+  const M0 = ".plan/phases/M0-test/tasks"
+
+  /** A valid two-root plan plus `files` (relative path -> text; a task file's text is appended to its front matter). */
+  const planWith = (files: Record<string, string>, tasks: Array<Record<string, unknown>> = [{ id: "T-TRK-02" }], planTask: Record<string, unknown> = {}) => {
+    const root = makePlan([{ id: "T-M0-01", ...planTask }], own(...tasks))
+    for (const [file, text] of Object.entries(files)) {
+      const absolute = path.join(root, file)
+      mkdirSync(path.dirname(absolute), { recursive: true })
+      writeFileSync(absolute, existsSync(absolute) ? readFileSync(absolute, "utf8") + text : text)
+    }
+    return root
+  }
+  /** The reported `path:line` of each citation. */
+  const cited = (root: string) => checkPlan({ root }).citationErrors.map((error: string) => /^[^:]+:\d+/.exec(error)![0])
+  const lineOf = (root: string, file: string, needle: string) => readFileSync(path.join(root, file), "utf8").split("\n").findIndex((line) => line.includes(needle)) + 1
+
+  it("names the retired file, and every exempt entry says what it covers and why", () => {
+    expect(RETIRED_SHIM.split(".")).toEqual(["", "tasks/tracker", "mjs"])
+    expect(SHIM_CITATION_EXEMPT).toHaveLength(7)
+    for (const entry of SHIM_CITATION_EXEMPT) {
+      expect(entry.what.length).toBeGreaterThan(10)
+      expect(entry.why.length).toBeGreaterThan(20)
+    }
+  })
+
+  it("is off while the shim exists and on once it is gone", () => {
+    const root = planWith({ [RETIRED_SHIM]: "export {}\n", "scripts/a.mjs": `// ${CITE}\n` })
+    expect(cited(root)).toEqual([])
+    rmSync(path.join(root, RETIRED_SHIM))
+    expect(cited(root)).toEqual(["scripts/a.mjs:1"])
+  })
+
+  it("reports each citing line of a live file, in either spelling", () => {
+    const root = planWith({ ".plan/PROTOCOL.md": `# P\n${CITE}\n\nthe old ${SHIM} file\n`, ".tasks/README.md": `${CITE}\n`, ".tasks/templates/TASK.md": `${CITE}\n`, ".tasks/epics/TRK/README.md": `${CITE}\n` })
+    expect(cited(root)).toEqual([".plan/PROTOCOL.md:2", ".plan/PROTOCOL.md:4", ".tasks/README.md:1", ".tasks/epics/TRK/README.md:2", ".tasks/templates/TASK.md:1"])
+  })
+
+  it("reports a todo task's acceptance in both roots, and not a done or dropped task's", () => {
+    const own02 = `${TRK}/T-TRK-02-fixture.md`
+    const plan01 = `${M0}/T-M0-01-fixture.md`
+    const files = { [own02]: `- [ ] ${CITE}\n`, [plan01]: `- [ ] ${CITE}\n` }
+    const open = planWith(files)
+    expect(cited(open)).toEqual([`${plan01}:${lineOf(open, plan01, SHIM)}`, `${own02}:${lineOf(open, own02, SHIM)}`])
+    for (const status of ["done", "dropped"]) expect(cited(planWith(files, [{ id: "T-TRK-02", status }], { status })), status).toEqual([])
+  })
+
+  it("reads the status from the front matter, not from the body", () => {
+    const file = `${TRK}/T-TRK-02-fixture.md`
+    const root = planWith({ [file]: `status: done\n${CITE}\n` })
+    expect(cited(root)).toEqual([`${file}:${lineOf(root, file, SHIM)}`])
+  })
+
+  it("exempts the Handoff log section only: not the text before it, nor a later section", () => {
+    const file = `${TRK}/T-TRK-02-fixture.md`
+    const inLog = planWith({ [file]: `\n## Handoff log\n<!-- append-only -->\n### entry\n${CITE}\n### entry 2\n# a shell comment\n${CITE}\n` })
+    expect(cited(inLog)).toEqual([])
+    const after = planWith({ [file]: `\nBEFORE ${CITE}\n## Handoff log\n${CITE}\n## Handoff log notes\nAFTER ${CITE}\n` })
+    expect(cited(after)).toEqual([`${file}:${lineOf(after, file, "BEFORE")}`, `${file}:${lineOf(after, file, "AFTER")}`])
+    const other = planWith({ [file]: `\n## Handoff log\n${CITE}\n## Notes\nAFTER ${CITE}\n` })
+    expect(cited(other)).toEqual([`${file}:${lineOf(other, file, "AFTER")}`])
+  })
+
+  it("does not honour a Handoff log heading outside a task file", () => {
+    expect(cited(planWith({ "docs/x.md": `## Handoff log\n${CITE}\n` }))).toEqual(["docs/x.md:2"])
+  })
+
+  it("exempts reports and the four named decision records, and no other decision", () => {
+    const files = Object.fromEntries(["D-01", "D-02", "D-10", "D-11", "D-12", "D-13"].map((id) => [`.tasks/decisions/${id}-fixture.md`, `${CITE}\n`]))
+    const root = makePlan([{ id: "T-M0-01" }], { tasks: [{ id: "T-TRK-02" }], decisions: ["D-01", "D-02", "D-10", "D-11", "D-12", "D-13"].map((id) => ({ id, status: "decided" })) })
+    for (const [file, text] of Object.entries(files)) writeFileSync(path.join(root, file), readFileSync(path.join(root, file), "utf8") + text)
+    mkdirSync(path.join(root, ".tasks", "reports"))
+    writeFileSync(path.join(root, ".tasks", "reports", "TRK-exit.md"), CITE)
+    writeFileSync(path.join(root, ".tasks", "reports-notes.md"), CITE)
+    expect(cited(root)).toEqual([".tasks/decisions/D-02-fixture.md:6", ".tasks/decisions/D-13-fixture.md:6", ".tasks/reports-notes.md:1"])
+  })
+
+  it("exempts the task files of T-TRK-01 and T-TRK-10 while they are open, and T11's own row but not another", () => {
+    const tasks = ["T-TRK-01", "T-TRK-02", "T-TRK-10"].map((id) => ({ id }))
+    const root = planWith(Object.fromEntries(tasks.map(({ id }) => [`${TRK}/${id}-fixture.md`, `${CITE}\n`])), tasks)
+    expect(cited(root)).toEqual([`${TRK}/T-TRK-02-fixture.md:${lineOf(root, `${TRK}/T-TRK-02-fixture.md`, SHIM)}`])
+    const rows = planWith({ "FINDINGS.md": `| T11 | ${CITE} |\n`, ".tasks/FINDINGS.md": `| T11 | ${CITE} |\n| T12 | see T11: ${CITE} |\n` }, [{ id: "T-TRK-02", findings: ["T1", "T11", "T12"] }])
+    expect(cited(rows)).toEqual([".tasks/FINDINGS.md:5", "FINDINGS.md:1"])
+  })
+
+  it("skips the generated trackers: a citing title is judged in its task file", () => {
+    const root = planWith({}, [{ id: "T-TRK-02", title: `Delete ${SHIM}`, status: "claimed", owner: "o", claimed_at: "2026-10-01" }])
+    expect(checkPlan({ root, write: true }).errors).toEqual([])
+    for (const file of [".plan/TRACKER.md", ".tasks/TRACKER.md"]) expect(readFileSync(path.join(root, file), "utf8"), file).toContain(SHIM)
+    expect(cited(root)).toEqual([`${TRK}/T-TRK-02-fixture.md:${lineOf(root, `${TRK}/T-TRK-02-fixture.md`, SHIM)}`])
+  })
+
+  it("scans the tracked files of a checkout, not its untracked or deleted ones; a plain directory is walked without its caches", () => {
+    const root = planWith({ "tracked.md": CITE, "gone.md": CITE, "node_modules/p/x.md": CITE, ".lake/x.md": CITE, ".tmp/x.md": CITE })
+    expect(cited(root)).toEqual(["gone.md:1", "tracked.md:1"])
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" })
+    git("init", "-q")
+    git("add", "tracked.md", "gone.md")
+    writeFileSync(path.join(root, "untracked.md"), CITE)
+    rmSync(path.join(root, "gone.md"))
+    expect(cited(root)).toEqual(["tracked.md:1"])
+  })
+
+  it("main exits 1 with one error line per citation, and still writes both trackers with --write", () => {
+    const root = planWith({ "docs/x.md": `${CITE}\n` })
+    expect(capture(() => checkPlanMain(["--write"], root))).toEqual({
+      code: 1,
+      out: [`error check-plan: error: docs/x.md:1: cites the deleted ${RETIRED_SHIM}; use \`node scripts/check-plan.mjs [--write|--check-trackers]\` (V12)`],
+    })
+    expect(checkPlan({ root })).toMatchObject({ errors: [], stale: [] })
+    rmSync(path.join(root, "docs", "x.md"))
+    expect(capture(() => checkPlanMain(["--check-trackers"], root)).code).toBe(0)
+  })
+
+  it("the real repository: the shim is gone and no live text cites it", () => {
+    expect(existsSync(path.join(repoRoot, RETIRED_SHIM))).toBe(false)
+    expect(checkPlan({ root: repoRoot }).citationErrors).toEqual([])
   })
 })

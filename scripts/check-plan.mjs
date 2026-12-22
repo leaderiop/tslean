@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import yaml from "js-yaml"
@@ -432,8 +432,7 @@ const weight = (task) => SIZE_WEIGHT[task.size] ?? 0
 
 /** Validates both roots. `.plan` tasks keep the rules they always had; `.tasks` tasks get V1–V10 of D-01 §2; the
  * dependency graph, ids and CCRs span both roots. `errors`/`warnings` are the union; `planErrors`/`tasksErrors`
- * (and the warning pair) split them by the root that owns the finding, which the `.tasks/tracker.mjs` shim and
- * `renderTasksTracker` rely on. */
+ * (and the warning pair) split them by the root that owns the finding; `renderTasksTracker` lists `tasksWarnings`. */
 export function validatePlan(plan) {
   const planErrors = [...(plan.errors ?? [])]
   const tasksErrors = [...(plan.tasksErrors ?? [])]
@@ -1056,10 +1055,94 @@ export function renderTracker(plan) {
 /** The two files whose `sh` fences the snippet lint covers (T-TRK-30); one missing under a fixture root is skipped. */
 export const SNIPPET_FILES = [".plan/PROTOCOL.md", ".tasks/README.md"]
 
+/** The file name of the `.tasks` tracker shim T-TRK-10 deleted. Spelled in two parts here and in the tests, so that
+ * neither file is itself a citation V12 would have to exempt. */
+const SHIM_NAME = ["tracker", "mjs"].join(".")
+export const RETIRED_SHIM = `.tasks/${SHIM_NAME}`
+
+/** V12 (T-TRK-10): the only text that may still name the retired shim, each entry with its reason. The list is closed:
+ * decisions and tasks are named by id, never by pattern, so a new decision record that cites the shim is an error.
+ * `covers` gets the file, its loaded task (undefined for any other file), whether the line is in that task's
+ * `## Handoff log` section, and the line. */
+export const SHIM_CITATION_EXEMPT = [
+  {
+    what: "the `## Handoff log` section of a task file",
+    why: "append-only history (PROTOCOL §3, §12): it states what an agent ran, true at the time",
+    covers: ({ inHandoffLog }) => inHandoffLog,
+  },
+  {
+    what: "a task file whose status is done or dropped, in either root",
+    why: "its acceptance lines record what was verified; rewriting them afterwards falsifies the record",
+    covers: ({ task }) => task?.status === "done" || task?.status === "dropped",
+  },
+  {
+    what: "`.tasks/reports/**`",
+    why: "dated evidence of finished epics",
+    covers: ({ file }) => file.startsWith(".tasks/reports/"),
+  },
+  {
+    what: "decision records D-01, D-10, D-11 and D-12",
+    why: "binding records are not edited in place (PROTOCOL §10); a correction is a new D-NN",
+    covers: ({ file }) => /^\.tasks\/decisions\/D-(?:01|10|11|12)-[^/]*\.md$/.test(file),
+  },
+  {
+    what: "the task files of T-TRK-01 and T-TRK-10",
+    why: "they must name the file they replaced and deleted",
+    covers: ({ task }) => task?.id === "T-TRK-01" || task?.id === "T-TRK-10",
+  },
+  {
+    what: "the row of finding T11 in `.tasks/FINDINGS.md`",
+    why: "it is the finding that the shim survived",
+    covers: ({ file, line }) => file === ".tasks/FINDINGS.md" && /^\|\s*T11\s*\|/.test(line),
+  },
+  {
+    what: "the two generated TRACKER files",
+    why: "they repeat task titles and finding summaries, which V12 judges in the files they come from",
+    covers: ({ file }) => file === ".plan/TRACKER.md" || file === ".tasks/TRACKER.md",
+  },
+]
+
+/** The files V12 scans: the tracked ones (`git ls-files`), so another session's scratch file cannot fail the plan. A root
+ * that is not itself a checkout (a test fixture, which may lie inside one) is walked instead. */
+function scannedFiles(root) {
+  if (existsSync(path.join(root, ".git"))) return gitRunner(root)(["ls-files", "-z"]).split("\0").filter((file) => file.length > 0)
+  const skipped = new Set(["node_modules", ".lake", ".tmp"])
+  const walk = (dir) =>
+    readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+      if (skipped.has(entry.name)) return []
+      return entry.isDirectory() ? walk(`${dir}${entry.name}/`) : [`${dir}${entry.name}`]
+    })
+  return walk("").sort()
+}
+
+/** V12 (T-TRK-10): one `path:line` error per citation of the retired shim outside SHIM_CITATION_EXEMPT. Inert while the
+ * shim exists. A handoff log runs from the exact heading `## Handoff log` to the next `## ` heading. */
+export function shimCitationErrors(plan) {
+  if (existsSync(path.join(plan.root, RETIRED_SHIM))) return []
+  const taskByFile = new Map(plan.tasks.map((task) => [task.file, task]))
+  const errors = []
+  for (const file of scannedFiles(plan.root)) {
+    const absolute = path.join(plan.root, file)
+    // a tracked file the working tree has deleted has no text to judge
+    if (!statSync(absolute, { throwIfNoEntry: false })?.isFile()) continue
+    const text = readFileSync(absolute, "utf8")
+    if (!text.includes(SHIM_NAME)) continue
+    const task = taskByFile.get(file)
+    let inHandoffLog = false
+    for (const [index, line] of text.split("\n").entries()) {
+      if (task !== undefined && line.startsWith("## ")) inHandoffLog = line.trimEnd() === "## Handoff log"
+      if (!line.includes(SHIM_NAME)) continue
+      if (SHIM_CITATION_EXEMPT.some((entry) => entry.covers({ file, task, inHandoffLog, line }))) continue
+      errors.push(`${file}:${index + 1}: cites the deleted ${RETIRED_SHIM}; use \`node scripts/check-plan.mjs [--write|--check-trackers]\` (V12)`)
+    }
+  }
+  return errors
+}
+
 /** Loads, validates and (with `write`) regenerates both trackers. A stale tracker is reported in `stale`
  * (relative paths) and never in `errors`: the caller decides (see `main`). Snippet-lint errors (T-TRK-30) are reported
- * in `snippetErrors`, not in `errors`: `errors` feed `.tasks/tracker.mjs` and gate the render, and a doc edit must
- * never stop a claim from writing the trackers. */
+ * in `snippetErrors` and retired-shim citations (V12) in `citationErrors`, not in `errors`: `errors` gate the render, and
+ * a doc edit must never stop a claim from writing the trackers. `main` exits 1 on either. */
 export function checkPlan({ root = process.cwd(), write = false } = {}) {
   const plan = loadPlan(root)
   const validation = validatePlan(plan)
@@ -1079,7 +1162,7 @@ export function checkPlan({ root = process.cwd(), write = false } = {}) {
     const absolute = path.join(root, file)
     if (existsSync(absolute)) snippetErrors.push(...lintSnippets(readFileSync(absolute, "utf8"), file))
   }
-  return { ...plan, ...validation, stale, snippetErrors }
+  return { ...plan, ...validation, stale, snippetErrors, citationErrors: shimCitationErrors(plan) }
 }
 
 /** The git runner `--touches-diff` reads through: `git <args>` in `root`, stdout as a string; throws on a non-zero exit. */
@@ -1160,7 +1243,7 @@ export function main(argv = process.argv.slice(2), root = process.cwd(), { git }
   const result = checkPlan({ root, write: argv.includes("--write") })
   const staleMessages = result.stale.map((file) => `${file} is stale; run \`node scripts/check-plan.mjs --write\``)
   const warnings = [...result.warnings, ...(strictTrackers ? [] : staleMessages)]
-  const errors = [...result.errors, ...(strictTrackers ? staleMessages : []), ...result.snippetErrors]
+  const errors = [...result.errors, ...(strictTrackers ? staleMessages : []), ...result.snippetErrors, ...result.citationErrors]
   for (const warning of warnings) console.warn(`check-plan: warning: ${warning}`)
   for (const error of errors) console.error(`check-plan: error: ${error}`)
   if (errors.length > 0) return 1

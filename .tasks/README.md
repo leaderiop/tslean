@@ -11,7 +11,6 @@
 ├── README.md                this file: map, epics, and what differs from .plan/PROTOCOL.md
 ├── FINDINGS.md              the finding register (T1–T2, B1–B4, C01.1 … C11.n); every finding is closed by ≥1 task
 ├── TRACKER.md               generated view: never edit by hand
-├── tracker.mjs              compatibility shim: the validator and generator moved to scripts/check-plan.mjs (T-TRK-01)
 ├── decisions/D-NN-*.md      binding design records (D-01 … D-12)
 ├── epics/<EPIC>/README.md   the epic: goal, findings, decisions, task graph, exit gate
 ├── epics/<EPIC>/tasks/T-<EPIC>-NN-<slug>.md
@@ -111,7 +110,7 @@ A stale-claim reclaim is the same shape (PROTOCOL §5): edit the task file (the 
 
 `.tasks` is a federated root of the `.plan` check (PROTOCOL §15): one loader, one graph, one validator, two rendered trackers. `pnpm check` runs it (check-step 10).
 
-- `node scripts/check-plan.mjs` validates both roots: schema, ids, dependencies across the roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering (V8), active overlaps (V9), in-flight waits (V10). It exits 1 on any error. A stale tracker (either file) is a warning, because a task branch flips its own status and PROTOCOL §5 forbids editing a tracker there. In `pnpm check`, check-step 10 uses the strict form only when the current branch is `main`, so a task branch is advisory; `TSL_CHECK_TRACKERS=1` forces the strict form (a detached worktree of `main`, such as a sentinel's, needs it) and `TSL_CHECK_TRACKERS=0` the advisory one.
+- `node scripts/check-plan.mjs` validates both roots: schema, ids, dependencies across the roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering (V8), active overlaps (V9), in-flight waits (V10), file-granular `touches` (V11), citations of the deleted tracker script (V12). It exits 1 on any error. A stale tracker (either file) is a warning, because a task branch flips its own status and PROTOCOL §5 forbids editing a tracker there. In `pnpm check`, check-step 10 uses the strict form only when the current branch is `main`, so a task branch is advisory; `TSL_CHECK_TRACKERS=1` forces the strict form (a detached worktree of `main`, such as a sentinel's, needs it) and `TSL_CHECK_TRACKERS=0` the advisory one.
 - `node scripts/check-plan.mjs --check-trackers` is the same check with a stale tracker as an error. Plan commits and reviewers run it on `main`, on the merge result after `--write` (a task branch's trackers are stale by design, so the strict form exits non-zero there until the merge).
 - `node scripts/check-plan.mjs --write` regenerates [`TRACKER.md`](TRACKER.md) (totals and % done per epic, **eligible now**, external waits on `.plan`, the fulfils ledger, findings coverage, waves, the critical path, per-epic tables, warnings, regenerated artifacts) and `.plan/TRACKER.md` (which gains an "Active in .tasks" section while a `.tasks` task is claimed, in progress or in review). Nothing is written while there are errors.
-- `node .tasks/tracker.mjs [--write]` is a compatibility shim for task files and prompts that still cite it. It runs only the `.tasks` half and prints its historical `tracker:` output. Use `scripts/check-plan.mjs` in new text.
+- The former stand-alone tracker script of this directory is deleted (T-TRK-10). V12 rejects a citation of it in live text; `SHIM_CITATION_EXEMPT` in `scripts/check-plan.mjs` lists the historical text that may keep one.

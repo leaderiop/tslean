@@ -3,7 +3,7 @@ id: T-TRK-10
 title: "Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf129-impl-T-TRK-10
 claimed_at: 2026-12-22T19:05:54Z
 size: M

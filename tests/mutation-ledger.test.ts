@@ -474,13 +474,13 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     const planned = commitOnto(root, C1, { ".plan/TRACKER.md": "x\n", ".tasks/TRACKER.md": "x\n", "docs/cli.md": "x\n", "PRD.md": "x\n" })
     expect(at(planned)).toBe(at(C1))
     // Source files anywhere are inputs: check-lean-seam (run by the cli tests) reads every tracked one, tests/ included.
-    for (const file of ["tests/other.test.ts", ".tasks/tracker.mjs", "docs/x.js"]) expect(at(commitOnto(root, C1, { [file]: "x\n" })), file).not.toBe(at(C1))
+    for (const file of ["tests/other.test.ts", ".tasks/x.mjs", "docs/x.js"]) expect(at(commitOnto(root, C1, { [file]: "x\n" })), file).not.toBe(at(C1))
     expect(at(commitOnto(root, C1, { [REGISTER_PATH]: "{}\n" }))).not.toBe(at(C1))
     expect(isInputPath(REGISTER_PATH)).toBe(true)
     expect(isInputPath(".plan/PROTOCOL.md")).toBe(false)
     expect(isInputPath("docs-extra/x.md")).toBe(true)
     expect(isInputPath("PRD.md.bak")).toBe(true)
-    expect(isInputPath(".tasks/tracker.mjs")).toBe(true)
+    expect(isInputPath(".tasks/x.mjs")).toBe(true)
     expect(isInputPath(".tasks/TRACKER.md")).toBe(false)
   })
 

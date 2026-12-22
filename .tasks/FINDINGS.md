@@ -1,6 +1,6 @@
 # Finding register
 
-> Atomic findings from the architecture review of 2026-09-30 (`architecture-review-20260930-231838.html`), the three walk reports behind it, and the decision records D-01 … D-11. Every finding is closed by at least one task (`findings:` in the task's front matter). The tracker (`node .tasks/tracker.mjs`) fails if a finding is uncovered, and shows each finding's state in `.tasks/TRACKER.md` §5.
+> Atomic findings from the architecture review of 2026-09-30 (`architecture-review-20260930-231838.html`), the three walk reports behind it, and the decision records D-01 … D-11. Every finding is closed by at least one task (`findings:` in the task's front matter). The plan check (`node scripts/check-plan.mjs`) fails if a finding is uncovered, and shows each finding's state in `.tasks/TRACKER.md` §5.
 >
 > **Ids are permanent.** `T<n>` = tracking, `B<n>` = confirmed bug, `C<cc>.<n>` = report candidate `cc`, finding `n`. A finding discovered later (by a decision or an implementer) is appended to its candidate's section with the next free number and a `Source` note. It is never renumbered. A finding that turns out wrong is marked **withdrawn** in the Finding cell and is still closed by the task that proved it wrong.
 >

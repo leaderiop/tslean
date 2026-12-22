@@ -633,7 +633,7 @@ function includeOf(run) {
  * them for references). Each entry is a top-level file, or a top-level directory written with a trailing slash.
  * Everything else tracked at C is an input (D-15 decision 2), and so is every source file below these entries
  * (SOURCE_FILE): the cli tests run scripts/check-lean-seam.mjs over every tracked source file of the repository
- * (`git ls-files`), the root `tests/` and `.tasks/tracker.mjs` included.
+ * (`git ls-files`), the root `tests/` and any script under `.tasks/` included.
  */
 export const NON_INPUT_PATHS = Object.freeze([
   ".agents/",
