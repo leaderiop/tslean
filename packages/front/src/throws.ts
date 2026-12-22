@@ -156,12 +156,12 @@ export function analyzeThrownTypes(
     calleesByFn.set(constant.id, direct.callees)
   }
 
-  // Fixpoint: merge callee sets into callers until stable.
+  // Fixpoint: merge callee sets into callers until stable. No bound on the rounds: one round carries a type one call up a
+  // chain declared callers first, so a bound loses the types of a longer chain (T-P6-84). The loop ends because
+  // `mergeThrown` only adds, a set holds a type once, and every type comes from the finite direct facts above.
   let changed = true
-  let guard = 0
-  while (changed && guard < 100) {
+  while (changed) {
     changed = false
-    guard += 1
     for (const [callerId, callees] of calleesByFn as ReadonlyMap<DeclId, readonly DeclId[]>) {
       const callerThrown = thrownByFn.get(callerId)
       if (callerThrown === undefined) continue
@@ -171,8 +171,6 @@ export function analyzeThrownTypes(
       }
     }
   }
-  void changed
-  void guard
 
   // Catch policy: a catch in a function whose thrown union includes the
   // unknown (opaque external or registry-thrown unknown) is refused.
