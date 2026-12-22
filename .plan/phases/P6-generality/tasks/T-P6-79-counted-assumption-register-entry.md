@@ -94,3 +94,22 @@ Every entry of the assumption register that belongs to a declaration has that de
 - Deviations: `packages/cli/test/verify.test.ts` is in `touches` but needed no edit.
 - Open: none.
 - Next: `a:cast.1@apps/matcher-union.ts` has scope `module` and no `decls`, as its cast lies in no extracted declaration; every row of that module lists it, as before.
+
+### 2026-12-22T17:13Z · wf128-rev-T-P6-79 · review → review
+- Verdict: approved (train).
+- Did: reviewed the diff against the instructions, pitfalls and out of scope, then rebased onto `079691e90` (no conflict; `main` had moved by two T-P6-57 plan commits). No TSIR id changes, no tracker edit on the branch, all 7 paths inside `touches` on `main`.
+- Acceptance:
+  - `npx vitest run packages/cli/test/reliance-id-collision.test.ts` → exit 0, 15 passed
+  - `npx vitest run packages/cli/test/verify.test.ts` → exit 0 (inside the package run below)
+  - `pnpm check` → left to the merge train (§9.1)
+- Pre-merge gate on the rebased tree, all exit 0: 3085 passed (3085) in `npx vitest run packages/cli packages/tsir`; 324 passed (324) in the train-bounce guards outside those packages plus `tests/check-plan.test.ts`; `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `--touches-diff T-P6-79`; `check-registries`, `check-links`, `check-ccr`; check-steps `88-census-generality-fresh`, `89-generality-proofs`, `90-report-claims`.
+- Tree: b57ec0de4e1c38d534a805a4e0e0624875879078 (before this entry); base 079691e90
+- Baseline-only: no full check run (the train's).
+- Probes: 12 mutations, 12 killed, 0 survivors. 11 of `verify.ts`: `MODULE_WIDE_ID` without its end anchor, limited to `[1-6]`, admitting `nonNull`, admitting `a:effect.*`; an id qualified with the first carrier's module; the carrier count compared with `=== 3`; a constant source line; `source` null for `a:effect.*` only (`eff`) and for `a:spec.*` only (`sp`); a row that lists the unqualified id; another `kind` for a module-wide entry. 1 of the test: a wrong line offset for `b.ts`.
+- Report probe: the committed report compared with `main`'s by script. With `@<module>` removed, every declaration row and theorem is equal; every qualified id on a row names that row's module; each of the 28 located `a:realm.4.<name>` and `a:effect.sequential.<name>` entries differs only in `source`, which is the line of its own declaration; the only entries with a `null` source are `a:realm.1` to `a:realm.8` and `b:model-fault`.
+- Regenerated artifacts (R4): the digest generator on the rebased tree exits 0, verdict pass, and leaves the report and the digest byte-identical. Claims part against `main`: only `register`, the four removals the acceptance names and their nine replacements.
+- Flakes: none.
+- Deviations: `packages/cli/test/verify.test.ts` in `touches` without an edit: accepted. `a:cast.1@apps/matcher-union.ts` with scope `module`: accepted, its rows are unchanged from `main`.
+- Open: none.
+
+train: ready
