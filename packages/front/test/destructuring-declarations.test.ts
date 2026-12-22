@@ -32,14 +32,12 @@ export function strD(s: string): string | undefined { const [a] = s; return a }
 export function setD(s: Set<number>): number | undefined { const [a] = s; return a }
 export function mapD(m: Map<string, number>): number { const [e] = m; return e === undefined ? 0 : 1 }
 export function arrayObjD(xs: number[]): number { const { length } = xs; return length }
-export function defaultD(t: [number, number]): number { const [a = 1] = t; return a }
-export function objDefaultD(p: P): number { const { o = 1 } = p; return o }
 export function restD(xs: number[]): number { const [a, ...r] = xs; return r.length + (a ?? 0) }
 export function objRestD(p: P): number { const { x, ...r } = p; return x + r.y }
 export function computedD(p: P, k: "x"): number { const { [k]: v } = p; return v }
 export function numericD(p: { readonly 0: number }): number { const { 0: v } = p; return v }
 export function nestedRestD(m: [[number, number], number]): number { const [[a, ...r], w] = m; return a + w + r.length }
-export function firstFormD(t: [number, number]): number { const [a = 1, ...r] = t; return a + r.length }
+export function firstFormD(m: [[number, number], { readonly 0: number }]): number { const [[a, ...r], { 0: v }] = m; return a + r.length + v }
 export function initFirstD(t: [number, number]): number { const [a] = (t as unknown as { k: [number] }).k; return a }
 export interface L { readonly "\\uFEFFk": number; readonly "\\uD800": number }
 export function loneD(l: L): number { const { "\\uFEFFk": x, "\\uD800": y } = l; return x + y }
@@ -47,7 +45,7 @@ export function loneH(l: L): number { const pat = l; const x = pat["\\uFEFFk"]; 
 declare const u: symbol
 export function refusedType(): [number, symbol] { return [1, u] }
 export function refusedTypeD(): number { const [x] = refusedType(); return x }
-export function formFirstD(t: [number, number]): number { const [a = 1] = (t as unknown as { k: [number] }).k; return a }
+export function formFirstD(t: [number, number]): number { const [a, ...r] = (t as unknown as { k: [number, number] }).k; return a + r.length }
 export function letNestedD(m: [[number, number], { readonly k: number }]): number { let [[a, b], { k }] = m; a = a + k; b = b * 2; k = k - 1; return a * 100 + b + k }
 export function forD(t: [number, number]): number { let s = 0; for (let [i, n] = t; i < n; i++) { s += i; n = n - 1 } return s }
 `
@@ -161,15 +159,13 @@ describe("destructuring declarations (T-P6-19)", () => {
     ["setD", "[a]", "not an array or a tuple runs its iterator"],
     ["mapD", "[e]", "not an array or a tuple runs its iterator"],
     ["arrayObjD", "{ length }", "not a record"],
-    ["defaultD", "a = 1", "a default value"],
-    ["objDefaultD", "o = 1", "a default value"],
     ["restD", "...r", "copies the remaining elements"],
     ["objRestD", "...r", "R-Exact"],
     ["computedD", "[k]", "a computed or numeric key"],
     ["numericD", "0: v", "a computed or numeric key"],
     ["nestedRestD", "...r", "copies the remaining elements"],
-    // The first refused form in source order: the default before the rest.
-    ["firstFormD", "a = 1", "a default value"],
+    // The first refused form in source order: the rest before the key.
+    ["firstFormD", "...r", "copies the remaining elements"],
   ]
   it.each(REFUSED)("%s stays refused TSL-E230 at `%s`: %s", (name, at, detail) => {
     for (const result of [on, off]) {
@@ -184,9 +180,9 @@ describe("destructuring declarations (T-P6-19)", () => {
     // The initializer of `initFirstD` alone is refused (a cast through `unknown`); its pattern is admitted, so that is the refusal.
     expect(outcome(on, "initFirstD")?.status).toBe("refused")
     expect(outcome(on, "initFirstD")?.codes).not.toContain("TSL-E230")
-    // The same initializer under a pattern with a default: the pattern's refusal, at the element.
+    // The same initializer under a pattern with a rest element: the pattern's refusal, at the element.
     expect(outcome(on, "formFirstD")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
-    expect(diagnosticAt(on, lineOf("formFirstD"))).toMatchObject({ code: "TSL-E230", span: { column: columnOf("formFirstD", "a = 1") } })
+    expect(diagnosticAt(on, lineOf("formFirstD"))).toMatchObject({ code: "TSL-E230", span: { column: columnOf("formFirstD", "...r") } })
   })
 
   it("a value whose type the mapper refuses is refused with the mapper's refusal, not as a receiver that is not an array", () => {

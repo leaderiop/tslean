@@ -1,13 +1,12 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
-import { constantBySpelling } from "@ts-lean/tsir/builtins"
 import { certain } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, freshSynthesizedLocal, refuseExpr, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
-import { bindPatternParameter, isBindingPattern, refusePatternForms } from "./stmt.ts"
+import { bindPatternParameter, isBindingPattern, refusePatternForms, selectDefault } from "./stmt.ts"
 
 /** The base of a destructuring parameter's synthesized id (`l:pat'`, T-P6-45): the parameter plays the part of the temp
  * T-P6-19 binds for `const <pattern> = e` (its nested temps are `l:pat'#2`, …). */
@@ -76,19 +75,8 @@ export function lowerDefaultParameter(
   const bodyType: TsirType = initAdmitsUndefined ? boundary : present
   const at = spanOf(parameter.name, ctx.sf, ctx.repoRoot)
   const arg: TsirExpr = { k: "var", ref: argId, type: boundary, span: at }
-  const initSpan = spanOf(parameter.initializer, ctx.sf, ctx.repoRoot)
-  // `T | null | undefined` (T-P6-56): only `undefined` selects the default, so the binding tests it alone; the argument
-  // read in the other arm is narrowed to `T | null` (the checker's type of `x` in the body).
-  const value: TsirExpr = both
-    ? {
-        k: "cond",
-        test: { k: "eq", strict: true, negate: false, l: arg, r: { k: "libConst", model: constantBySpelling("undefined")!.id as never, type: { k: "undef" }, span: at }, type: { k: "bool" }, span: at },
-        then: init,
-        else: { ...arg, type: initAdmitsUndefined ? boundary : present },
-        type: bodyType,
-        span: initSpan,
-      }
-    : { k: "logic", op: "nullish", l: arg, r: init, type: bodyType, span: initSpan }
+  // `T | null | undefined` (T-P6-56): only `undefined` selects the default, never `null`.
+  const value = selectDefault(arg, boundary, init, bodyType, spanOf(parameter.initializer, ctx.sf, ctx.repoRoot))
   if (pattern) {
     // `([a, b] = d) => …`: `let pat'#2 := pat' ?? d`, which the pattern's names then read (`lowerPatternParameter`).
     const id = freshSynthesizedLocal(ctx, PATTERN_PARAMETER_BASE)
