@@ -3,7 +3,7 @@ id: T-P6-78
 title: "A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>`"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: wf122-impl-T-P6-78
 claimed_at: 2026-12-22T03:10Z
 size: S
@@ -23,7 +23,7 @@ ccr: CCR-EL-355                     # reserve CCR-EL-NNN in the claim commit if 
 
 # T-P6-78 — Located reliances of same-named declarations in the verify report
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** evidence · **Priority:** critical-path
+> **Status:** `review` · **Size:** S · **Lane:** evidence · **Priority:** critical-path
 > **Depends on:** [T-P6-59](T-P6-59-realm-reliance-census-column.md) (edits the same file; its count is already by declaration)
 > **Filed by:** wf121-impl-T-P6-59 (found while testing the realm-reliance count, 2026-12-22).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -52,8 +52,8 @@ Reproduced on `main` at 587e3202b's `verify.ts` with `a.ts` and `b.ts`, each `ex
 
 ## Acceptance criteria
 
-- [ ] two modules with a same-named reliant declaration: each row, the register and a theorem about the second one carry the reliance — `npx vitest run packages/cli/test/reliance-id-collision.test.ts` → exit 0
-- [ ] the corpus report digest is unchanged, or every change is explained — `npx vitest run packages/cli/test/verify.test.ts` → exit 0
+- [x] two modules with a same-named reliant declaration: each row, the register and a theorem about the second one carry the reliance — `npx vitest run packages/cli/test/reliance-id-collision.test.ts` → exit 0
+- [x] the corpus report digest is unchanged, or every change is explained — `npx vitest run packages/cli/test/verify.test.ts` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -66,3 +66,29 @@ Reproduced on `main` at 587e3202b's `verify.ts` with `a.ts` and `b.ts`, each `ex
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-22T03:31Z · wf122-impl-T-P6-78 · in-progress → review
+- Did: `assembleReport` (`packages/cli/src/commands/verify.ts`) resolves a reliance by id and module; `registerIds` gives an assumption id that names a declaration one register entry per module, `<id>@<module>`, when several modules carry it, and leaves every other id the TSIR's. EL-COMP-013 1.20 §4 states the rule (CCR-EL-355; spec/README 1.360). New `packages/cli/test/reliance-id-collision.test.ts` (12 tests, real extraction and translation, stand-in Lean introspection), classified in `SPAWNING_TESTS`.
+- Reproduced first: before the fix 9 of the 12 tests failed (three of them also on test expectations corrected afterwards: the `fixtures/` source prefix, the `a:trust-<n>` ids, the realm.4 source); `v:src/b.ts#at`, `#copy`, `#hour` and the theorem about `b.ts#at` had no located reliance.
+- Instruction 2, split: yes. One shared entry would show `a.ts`'s statement and source for `b.ts`'s trust point (`getTime` against `getUTCDay` in the test). Qualified only on a collision, so an uncontested id, and the corpus digest, do not move. No TSIR id changes.
+- Instruction 3, other ids with a bare name:
+  - `a:exact.<fn>.<param>`, `a:realm.4.<name>`: no row lost them (the declaration was found within its module), but two modules shared one register entry with the first one's source. Now split, tested.
+  - `a:effect.sequential.<name>`, `a:spec.<fn>.…`: by reading, same code path and same rule; no test of their own.
+  - counted ids (`a:cast.<n>`, `a:nonNull.<n>`): rows keep them, but the entry is shared, in the corpus too (`a:cast.1` in three modules). Not split here: it removes register ids from the digest (§8 R3). Filed as T-P6-79 with a second gap: `source` is cleared for the located `a:realm.4.<name>` and `a:effect.sequential.<name>` entries.
+- Acceptance:
+  - `npx vitest run packages/cli/test/reliance-id-collision.test.ts` → exit 0, 12 passed (again after rebasing)
+  - `npx vitest run packages/cli/test/verify.test.ts` → exit 0 (again after rebasing); digest unchanged
+  - `pnpm check` → deferred to §9 step 5
+- Gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-78`, `check-registries`, `check-links`, `check-ccr` → exit 0; `npx vitest run tests/vitest-projects.test.ts` → exit 0. `npx vitest run packages/cli` → exit 1, 942 of 943 passed (see Flakes). No check-step 71 to 76 input changes (no extraction, TSIR, translator or Lean change).
+- Baseline-only: no full check run (reviewer's).
+- Probes (mutation → killing test, all in reliance-id-collision.test.ts, 7/7 killed):
+  - drop `moduleOf(r.decl) === mod.path` → `at`, `copy`, `hour`, theorem, module order
+  - drop the `COUNTED_ID` exclusion → module-wide realm, counted id
+  - `size > 1` → `> 0` → an id one module carries; → `> 2` → `at` and 7 others
+  - register `a.id` unqualified → `at` and 7 others; suffix `@x` for the module → `at` and 7 others
+  - `COUNTED_ID` without its end anchor → `at` and 6 others
+- Regenerated artifacts: unchanged.
+- Flakes: `analyze.test.ts` "analyzes a project and writes a schema-valid report" timed out at 30 s in the package run (1-minute load 27 to 42 around it); the whole file alone passed, 52 of 52, load 23.6 at start.
+- Deviations: none.
+- Open: T-P6-79 (filed on main, in the depends_on of T-P6-EXIT).
+- Next: a consumer that looks a register id up by a TSIR id must use the row's `assumptions`, which are register ids.
