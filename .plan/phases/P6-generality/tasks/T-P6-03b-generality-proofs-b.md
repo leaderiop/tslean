@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68, T-P6-75, T-P6-85, T-P6-86, T-P6-87, T-P6-88]
+depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68, T-P6-75, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-90]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/B/**"
@@ -93,3 +93,6 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - Measured on `main` `a373a39c8` after T-P6-57 and T-P6-60, with the `extract` command of T-P6-85's filing note: 16 of 220 declarations are extracted. Of the D-13 §6 core, `diffRound` is extracted; `monthDays`, `yearDays`, `addDay` and `monthEnd` are refused `TSL-E217` through `date()`; `sameDay` and `diffDays` are refused `TSL-E230` (overloads).
 - `date()` is refused through `fromISO` (`TSL-E230`, a destructuring default: T-P6-86), `iso8601Match` (`TSL-E244`: T-P6-87) and `iso8601` (`TSL-E246`: T-P6-88). The overloads are T-P6-85.
 - A refusal can hide the next one: whoever finishes the last of the four re-runs the measurement and files what remains before this task is claimed.
+
+### 2026-12-23 · wf132-impl-T-P6-86 · todo → todo (plan amendment, PROTOCOL §6 step 5: `depends_on` += T-P6-90)
+- With T-P6-86, `fromISO` (on the path of `date()`) is refused `TSL-E246` at the names it binds to index reads without a default (`Y`, `M`, `tz`, `sign`, `oh`, `om`); T-P6-88 covers uses of a read, not names bound to one. Filed as T-P6-90.

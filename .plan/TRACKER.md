@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 21 |
+| `todo` | 22 |
 | `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 454 |
 | `dropped` | 18 |
-| **total** | **513** |
+| **total** | **514** |
 
-Sizes: S = 190, M = 240, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 190, M = 241, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -478,7 +478,7 @@ Sizes: S = 190, M = 240, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-01b](phases/P6-generality/tasks/T-P6-01b-generality-readmission.md) | Re-admit the generality corpus under D-13: vendor what the rule selects (expected @std/semver@f834d02 and @formkit/tempo@e80e7f2), record each library's D-13 gate config, keep zod unchanged | process | M | ★ | T-P6-01 | H-14 | `done` | wf18-impl-T-P6-01b |
 | [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `done` | wf9-impl-T-P6-02 |
 | [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-01b, T-P6-26, T-P6-27, T-P6-07, T-P6-08, T-P2-31, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-31 |  | `done` | wf79-impl-T-P6-03a |
-| [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68, T-P6-75, T-P6-85, T-P6-86, T-P6-87, T-P6-88 |  | `todo` | — |
+| [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68, T-P6-75, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-90 |  | `todo` | — |
 | [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27 |  | `dropped` | — |
 | [T-P6-04](phases/P6-generality/tasks/T-P6-04-any-typed-boundaries.md) | Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs` | front | M |  | T-P6-02, T-P6-25, T-P6-26 |  | `done` | wf25-impl-T-P6-04 |
 | [T-P6-05](phases/P6-generality/tasks/T-P6-05-class-type-positions.md) | A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today) | front | M |  | T-P6-02 |  | `done` | wf54-impl-T-P6-05 |
@@ -563,7 +563,8 @@ Sizes: S = 190, M = 240, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-87](phases/P6-generality/tasks/T-P6-87-regexp-constants-are-not-writable-state.md) | A module constant regular expression that no code can write is not module state: tempo's `iso8601Match` | front | S | ★ | T-P6-60 |  | `claimed` | wf132-impl-T-P6-87 |
 | [T-P6-88](phases/P6-generality/tasks/T-P6-88-index-reads-at-uses-that-take-undefined.md) | With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])` | front | S | ★ | T-P6-60 |  | `claimed` | wf132-impl-T-P6-88 |
 | [T-P6-89](phases/P6-generality/tasks/T-P6-89-nondeterministic-externals.md) | No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()` | front | M | ★ | T-P6-60 |  | `claimed` | wf132-impl-T-P6-89 |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89 |  | `todo` | — |
+| [T-P6-90](phases/P6-generality/tasks/T-P6-90-names-bound-to-unchecked-index-reads.md) | With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m` | front | M | ★ | T-P6-86, T-P6-88 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 
