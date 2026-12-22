@@ -3,7 +3,7 @@ id: T-P6-60
 title: "Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only)"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf128-impl-T-P6-60
 claimed_at: 2026-12-22T19:38Z
 size: M
@@ -154,3 +154,25 @@ D-17 / H-18: every tempo core function goes through `date(inputDate)`, which cal
   5. Spec 009 and 006 are edited too: they named the refusal and own the `outside` reasons.
 - Open: this task does not unblock tempo's core by itself. `date()` is now refused only through `fromISO` (`date.ts:14`, a default in a destructuring declaration, `TSL-E230`) and `iso8601` (`iso8601.ts:16`, `TSL-E246`; its constant `iso8601Match` `TSL-E244`), and `sameDay` and `diffDays` are overloaded (`TSL-E230`). No open task covers these and T-P6-03b does not list one; the orchestrator should file them before T-P6-03b is claimed.
 - Next: T-P6-81 depends on this task; it adds the `instanceof Date` statements to spec 007 and 016. The review can board the train (no solo exception).
+
+### 2026-12-22T21:38Z · wf128-rev-T-P6-60 · review → in-progress (changes requested)
+- Verdict: changes requested. The model, the implementation, the spec and the deviations are accepted; one rule that soundness rests on has no test. No defect was found in the behaviour of the unmutated code.
+- Findings:
+  - [ ] **F1 (blocking, §7 implementer mutations).** Nothing tests that EVERY clock use of a function is judged. Two mutants survive, and are not equivalent:
+    - `packages/front/src/effects.ts`, `clockRefusals`: `if (problem === null) continue` → `break` (only the first use is judged);
+    - `packages/translate/src/funs.ts`, `emitFunction`: `break` after the first iteration of `for (const use of clockUses(…))`.
+    With both applied, `npx vitest run packages/front packages/translate` exits 0 (404 files, 12459 passed), and `export function mixed(xs: readonly number[]): number { let s = Date.now(); for (const x of xs) s = s + x + Date.now(); return s }` is emitted with `Clock.now clock 1` in the loop body: one shared value for every iteration, the design H-18 excludes. Every refused fixture has its misuse as its first use.
+    Fix: a refused function whose first use is `once` and a later one is not, tested in each layer on its own: `packages/front/test/clock-reads.test.ts` (`TSL-E214` at the line of the second read; a loop and a callback) and the translator's refusal test in `packages/translate/test/clock-reads.test.ts` (`probe([{ k: "expr", expr: read }, loop])` → `TSL-E500`). Record both mutants as killed.
+  - [ ] **F2 (minor).** `packages/translate/src/facade.ts`: the two clock rows were inserted between the comment of `Date.new:copy` ("`new Date(d)` of a `Date`: the slot read …") and its row, so that comment now heads `Date.now`. Move the clock rows and their comment above it.
+- Acceptance, re-run on 6c59f574a: the five `clock-reads` test files → exit 0, 22 passed; `lake build TsLean TsLean.Tests` → exit 0; `check-lean-axioms TsLean` → exit 0; census generality `--check` → exit 0.
+- Cheap gates, all exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-60` (57 paths), `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `drt-mutation --check-fresh`, `check-registries`, `check-links`, `check-ccr`; `npx vitest run packages/tsir tests/vitest-projects.test.ts` → exit 0. Tracker diff empty.
+- Mutations: 17 hand-applied, 15 killed, 2 survivors (F1). Killed: the iterable and the initialiser as loop places, a one-pass closure, value edges dropped, constants judged without the readers, `Clock.sub` and `Clock.now` sharing a position (Lean), sites reused modulo 2, a clock name that is not reserved, the oracle without its clock, the observer counting `new Date(v)`, the observer without the `constructor` identity, the `readsClock` condition dropped, `Date.now(v)` as an external, the two forms exchanged.
+- Probes (throwaway, removed):
+  - 44 rows over 34 further functions (destructuring, defaults, compound assignment, `switch`, `??`, `&&`/`||`, spread, `try/catch/finally`, mutual recursion, getters, `+new Date()`, setters, a parameter named `clock_0`), Node against the emitted Lean with values given in the lexicographic order of the positions: 41 agree. The other 3 discard a read, which the probe's position discovery cannot see; no difference is attributed to the emission.
+  - Other routes to the clock: `globalThis.Date.now()` and `Date.now?.()` are the form; `Date()`, an alias of `Date` or `Date.now`, `.call`, `.apply`, `Reflect.construct`, a subclass, a static field, an object method and a generator are refused; reads through a call in another module have positions of their own.
+  - `ts-lean analyze`'s Lean replay takes its functions from the oracle table, so it observes the clock too; the SMT encoder reports the forms unsupported.
+- Deviations: 1 to 7 judged acceptable. For 2, `Clock.realize` and the unique sites give the statement of H-18 (a), and the rows above confirm the order.
+- Not run: rebase, pre-merge gate and full check (§9 step 5, only on approval). Main has moved (T-TRK-10 and two claims).
+- Baseline-only: no full check was run.
+- Note, not this task's: `performance.now()` is an opaque external, so `performance.now() - performance.now()` is 0 in the model. It is out of scope here and was so before; it needs a task of its own.
+- Next: fix F1 and F2; the next review covers the new diff, re-applies the two mutants, and runs the pre-merge gate.
