@@ -3,7 +3,7 @@ id: T-PIPE-12
 title: "The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: wf123-impl-T-PIPE-12
 claimed_at: 2026-12-22T08:06Z
 size: S
@@ -68,7 +68,7 @@ No file under `scripts/`, `spec/scripts/` or `tests/` runs `lake` or `lean` exce
 - [x] `node scripts/check-lean-seam.mjs` → exit 0; with each of the three old spellings restored in turn → exit 1, `L1`.
 - [x] `pnpm vitest run packages/cli/test/lean-toolchain.test.ts tests/pipe-12-*.test.ts tests/run-check.test.ts tests/tsl-census-e2e.test.ts` → passes.
 - [x] `node scripts/check-plan.mjs` exits 0.
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5; solo, §7 exception (a)).
+- [x] `pnpm check` exits 0 (reviewer §9 step 5; solo, §7 exception (a)).
 
 ## Pitfalls
 - `run-check.mjs` is the gate itself: a build failure it swallows turns every later Lean step's evidence stale. Prove the failing case red.
@@ -103,3 +103,21 @@ No file under `scripts/`, `spec/scripts/` or `tests/` runs `lake` or `lean` exce
   - `check-lean-seam.mjs` → lean-toolchain "L1: each of those spellings fails in a script…": the `packages/` restriction restored; the exemption check removed; each of the 4 scans disabled. "L1: a path built from the lean/ directory…": the path-builder test removed, inverted, unanchored at either end, without `join`, without `resolve`, without the bare form; the callee captured without its dots. "the repository passes": the module itself scanned.
 - Touches: the glob was narrowed to `tests/pipe-12-lean-scripts.test.ts` in the claim commit. `vitest.config.ts` gains one `SPAWNING_TESTS` entry (§8). No §8.1 hub, no `spec/` change, no regenerated artifact.
 - Open: none. Review solo (§7 exception (a)).
+
+### 2026-12-22T10:53Z · wf123-rev-T-PIPE-12 · review → done
+- Verdict: **approved** (solo, §7 exception (a): the diff touches `scripts/**`).
+- Diff: matches Deliverables, nothing from Out of scope; no tracker edit; `--touches-diff` → 0. Pitfalls met: the failing build is pinned red, the module is not widened, the new file is in `SPAWNING_TESTS`.
+- Deviations accepted: the census throws when lake cannot run (Instructions 2 allows it); run-check prints lake's output only on failure (as check steps 50 to 80 do since T-PIPE-11); a lake that cannot start fails the step with exit 1, still red; the interrupt aborts the call (`finish` aborts before `process.exit`, and the port sends SIGKILL to the group synchronously).
+- Acceptance, re-run by me:
+  - `rg` line → no match (exit 1). `node scripts/check-lean-seam.mjs` → 0; `main`'s old copy of each script restored in turn → 1, `L1` at `run-check.mjs:642`, `tsl-census-e2e.mjs:55`, `dpg1-pack.mjs:77`
+  - vitest: the 4 acceptance files + both `pipe-11` files + `tests/vitest-projects.test.ts` → 7 files, 109 passed
+  - `node scripts/check-plan.mjs` → 0
+  - `pnpm check` → **exit 0** on the branch rebased onto bfc8e0218 (head 02e36444f; started 2026-12-22T09:48Z at load 22.13): 17671 tests, 0 unexpected failures, the 3 known `evaluate-decision.differential` failures; 99 steps ok, `lake-build:EffectLean` and `82-lean-seam` among them. `baseline-only: yes`. It ran under the `local` profile, step 68 and the Stryker fixture tests included: it started 12 minutes before D-21 item 6 (29b2dbbc0) landed.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0.
+- Mutations (independent, hand-applied): 14 run, 13 killed, 1 equivalent.
+  - run-check: failure heading dropped; `mustPass` → `timed`; `buildAsync` → `build`; lake's code normalised to 1; build moved after the heavy steps: all killed by pipe-12.
+  - census: arguments swapped; `=== 0` → `<= 3`; shared modules assumed built: killed by pipe-12. dpg1-pack: fallback text changed: killed by pipe-12.
+  - seam: `LITERAL_FIRST` without `lean`; the `REACHES_SPAWN` guard removed; scans widened to `scripts/` only; `run` counted as a path builder: killed by lean-toolchain. Survivor: the literal branch of the alias scan removed. Equivalent, and not this diff's line: `LAKE_NAME` matches every string that branch matches.
+  - Test mutant: the fake lake's failing build exits 0 → red. Probe: the interrupt test with SIGINT (exit 130) → passes, lake is dead.
+- `main` moved during the full run (44d6d3c51, 29b2dbbc0, e51585750, ed0e9be12: `.plan`/`.tasks` files only). Rebased, `range-diff` unchanged; re-run: check-plan, touches-diff, seam, hygiene, typecheck → 0; `tests/check-plan.test.ts` + pipe-12 → 231 passed.
+- R4: no regenerated artifact listed. Open: none.
