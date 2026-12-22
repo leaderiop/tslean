@@ -8,7 +8,8 @@ import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
 import { corpusFunctions } from "../../cli/src/pipeline/drt-corpus.ts"
 import { openDifferentialProbe } from "../src/probe.ts"
-import { clockWarning, mergeReports, runDrt } from "../src/run.ts"
+import { describeEffectNode } from "../src/effect-gate.ts"
+import { clockWarning, describeNode, mergeReports, runDrt } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport, FunctionReport, LiteralPools, OracleCommand } from "../src/index.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 
@@ -94,10 +95,17 @@ describe("the DRT excludes the cases that read the clock (T-P6-60)", () => {
 
   it("a clock read the model does not have is not excused: without the mark the same cases diverge", { timeout: 600000 }, async () => {
     const { readsClock: _, ...unmarked } = named("orNow")
-    const report = await run([unmarked])
+    // `dayOf` is marked, so the module's runner does observe the clock
+    const report = await run([unmarked, named("dayOf")])
     expect(report.verdict).toBe("fail")
     expect(report.divergences.map((d) => d.kind)).toEqual(["ok/ok"])
     expect(row(report, "orNow").outside["clock-read"]).toBeUndefined()
+  })
+
+  it("the clock is observed whichever function of the module runs first", { timeout: 600000 }, async () => {
+    const report = await run([named("double"), named("orNow")])
+    expect(report.verdict).toBe("pass")
+    expect(row(report, "orNow").outside["clock-read"]).toBeGreaterThan(0)
   })
 
   it("the differential probe excludes the same case", { timeout: 600000 }, async () => {
@@ -106,6 +114,8 @@ describe("the DRT excludes the cases that read the clock (T-P6-60)", () => {
       const read = await probe.run(named("orNow"), [undefined])
       expect(read.verdict).toEqual({ bucket: "outside", reason: "clock-read" })
       expect(read.node).toEqual({ k: "clock" })
+      expect(describeNode(read.node)).toBe("(the run read the host clock: not compared)")
+      expect(describeEffectNode({ k: "other", node: { k: "clock" } })).toBe("the run read the host clock")
       expect((await probe.run(named("orNow"), [4])).verdict).toEqual({ bucket: "agree", outcome: "ok" })
       expect((await probe.run(named("double"), [4])).verdict).toEqual({ bucket: "agree", outcome: "ok" })
     } finally {

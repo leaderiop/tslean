@@ -92,7 +92,7 @@ theorem realize (reads : List (List Nat × Int))
       · have : (r.1 == x.1) = false := by simpa using fun h => hx r hr h.symm
         simp only [List.lookup, this]
         exact ih hxs hr
-  simp only [ofReads, ofFn, hl, Option.getD_some, valid r hr, and_self, if_true]
+  simp only [ofReads, ofFn, hl, Option.getD_some, valid r hr, and_self, ite_true]
 
 /-- A read and any read below a call are at different positions, whatever the sites. -/
 theorem now_sub_ne (n m : Nat) {q : List Nat} (h : q ≠ []) : [n] ≠ m :: q := by

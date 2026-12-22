@@ -248,7 +248,7 @@ if (workerData.observeClock === true) {
   const observed = new Proxy(HostDate, {
     construct(target, args, newTarget) {
       if (args.length === 0) clockRead = true
-      return construct(target, args, newTarget === observed ? target : newTarget)
+      return construct(target, args, newTarget)
     },
     // \`Date(…)\` without \`new\` is the current time as a string, whatever its arguments (ECMA-262 §21.4.2.1 step 1).
     apply(target, self, args) { clockRead = true; return apply(target, self, args) },
@@ -295,6 +295,7 @@ async function drain() {
       }
     } else {
       let outcome
+      clockRead = false
       try {
         try {
           const target = mod[call.exportName]
@@ -302,7 +303,6 @@ async function drain() {
           else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
           else {
             const last = call.args[call.args.length - 1]
-            clockRead = false
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
             const r = call.rest === true && Array.isArray(last) ? target(...call.args.slice(0, -1), ...last) : target(...call.args)
             outcome = { ok: true, value: call.async ? await r : r }
@@ -312,7 +312,7 @@ async function drain() {
           else if (thrown instanceof Error) outcome = { ok: false, error: errorInfo(thrown) }
           else outcome = { ok: false, value: thrown }
         }
-        if (clockRead && call.kind !== "constant") outcome.clockRead = true
+        if (clockRead) outcome.clockRead = true
         const erased = []
         if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased)
         call.args.forEach((a, i) => walk(a, "$arg" + i, erased))

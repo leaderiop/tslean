@@ -114,6 +114,11 @@ export function constructInLoop(n: number): number {
 export function computed(): number {
   return Date["now"]()
 }
+// Refused, never an opaque external: a call no form accepts.
+export function extraArgument(): number {
+  // @ts-expect-error -- `Date.now` takes no argument
+  return Date.now(1)
+}
 // Refused: the module's load reads the clock.
 export const STARTED: number = Date.now()
 export const STARTED_BY_CALL: number = elapsed()

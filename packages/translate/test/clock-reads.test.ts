@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { EFFECT_CLOCK } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
+import { EFFECT_MODEL, NEVER_MODEL } from "../src/types.ts"
 import { C, COUNTER, NUM, REL as BACKWARD_REL, TYPES, assign, at, call, cn, counterOf, e, fn, let_, lit, local, num as numOp, ret, sub } from "./support/backward-module.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -157,6 +159,22 @@ describe("clock reads in the real Lean compiler (T-P6-60)", () => {
     const out = await lean([HEADER([mod]), text, probe].join("\n"), { runTimeoutMs: 600000 })
     expect(out.output).not.toContain("error")
     expect(out.status).toBe(0)
+  })
+
+  it("an Effect function that reads the clock has no oracle entry; the same function without the read has one", async () => {
+    // `f() { Date.now(); return Effect.succeed(1) }`
+    const mod = await fixture()
+    const now = mod.functions.find((f) => f.name === "now")!
+    const read = (now.body[0] as { readonly value: TsirExpr }).value
+    const never = { k: "lib", model: NEVER_MODEL, args: [] }
+    const effect = { k: "lib", model: EFFECT_MODEL, args: [{ k: "num" }, never, never] } as unknown as TsirFunction["result"]
+    const succeed = { k: "libCall", model: "pkg:effect/Effect#succeed", form: null, receiver: null, args: [{ k: "lit", value: 1, type: { k: "lit", value: 1 }, span: read.span }], type: effect, span: read.span } as unknown as TsirExpr
+    const entry = (...before: TsirFunction["body"]) => {
+      const fn = { ...now, result: effect, body: [...before, { k: "return", value: succeed } as TsirFunction["body"][number]] }
+      return translate([{ ...mod, functions: [fn] }]).oracle.find((e) => e.name === "now")!
+    }
+    expect(entry({ k: "expr", expr: read } as TsirFunction["body"][number])).toMatchObject({ readsClock: true, refused: EFFECT_CLOCK })
+    expect(entry().refused).toBeNull()
   })
 
   it("a TSIR that reads the clock in a loop, a lambda, a function value or a constant is refused by the translator too", async () => {

@@ -35,7 +35,7 @@ theorem callee_independent : ¬ ∀ c : Clock, (c.sub 0).now 0 = c.now 0 := by
 -- both ends of the TimeClip range are reads
 example : ∃ c : Clock, c.read [0] = maxTimeValue ∧ c.read [1] = -maxTimeValue := by
   obtain ⟨c, h⟩ := Clock.realize [([0], maxTimeValue), ([1], -maxTimeValue)] (by decide) (by decide)
-  exact ⟨c, h _ (by simp), h _ (by simp)⟩
+  exact ⟨c, h ([0], maxTimeValue) (by simp), h ([1], -maxTimeValue) (by simp)⟩
 
 -- a read is never NaN, infinite or past the range
 example (c : Clock) (n : Nat) : c.now n ≠ .nan := by simp [Clock.now]

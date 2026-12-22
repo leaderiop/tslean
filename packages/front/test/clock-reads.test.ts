@@ -79,6 +79,8 @@ describe("clock reads (T-P6-60)", () => {
       expect(line, at).toBeGreaterThan(0)
       expect(program.diagnostics.filter((d) => d.code === "TSL-E214" && d.message.includes(`line ${line}: ${text}`)).length, `${name}: line ${line}: ${text}`).toBe(1)
     }
+    expect(outcome("extraArgument")).toEqual({ status: "refused", codes: ["TSL-E214"] })
+    expect(program.diagnostics.some((d) => d.message.includes("`Date.now(v)`: Date.now expects 0 argument(s)"))).toBe(true)
     // a refused reader refuses its users, a refused constant its readers
     expect(outcome("callsRefused")).toEqual({ status: "refused", codes: ["TSL-E217"] })
     expect(outcome("sinceStart")).toEqual({ status: "refused", codes: ["TSL-E217"] })
