@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { typeTable } from "../src/decls.ts"
 import { TYPEOF_TAGS, decodeTsirModule, decodeTsirProgram, isArrayMember, typeofTagOfMember } from "../src/schema.ts"
 import type { TsirType, TsirTypeDecl, TypeId } from "../src/schema.ts"
-import { SCHEMA_VERSION, TSIR_0_15, TSIR_0_16 } from "../src/version.ts"
+import { SCHEMA_VERSION, TSIR_0_15, TSIR_0_16, versionAtLeast } from "../src/version.ts"
 import { valueCodec } from "../src/value.ts"
 
 /** T-P6-22 (`tsir/0.16`, CCR-EL-347): a `typeofUnion` may hold one array member, of tag `object`: an array whose element
@@ -56,8 +56,8 @@ describe("the decoder accepts the array member from tsir/0.16 on, once (T-P6-22)
     return { ...m, types: [...(m["types"] as unknown[]), { ...union(members), id: `t:${String(m["path"])}#StringOrArray` }] }
   }
 
-  it("producers write tsir/0.16", () => {
-    expect(SCHEMA_VERSION).toBe(TSIR_0_16)
+  it("producers write tsir/0.16 or later (tsir/0.17, T-P6-57, still carries it)", () => {
+    expect(versionAtLeast(SCHEMA_VERSION, TSIR_0_16)).toBe(true)
   })
 
   it("a tsir/0.16 module carries `string | string[]` and the match array's union", () => {

@@ -1102,6 +1102,8 @@ class Run {
           case "isUndef": return v === undefined
           case "isNull": return v === null
           case "isArray": return isArr(v)
+          // No value of this run is a `Date` (a `Date` call has no reference row, so it stops the run undecided).
+          case "instanceof": return false
           case "tagEq": {
             const union = unionOf(this.types.resolve(e.arg.type), this.program.facts.types)
             const tagField = union?.tagField ?? "_tag"

@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -155,7 +155,9 @@ export type TsirExpr =
   | ({ readonly k: "spreadMerge"; readonly sources: ReadonlyArray<ObjectSource> } & ExprMeta)
   | ({ readonly k: "array"; readonly items: ReadonlyArray<ArrayItem> } & ExprMeta)
   | ({ readonly k: "lambda"; readonly params: ReadonlyArray<TsirParam>; readonly body: ReadonlyArray<TsirStmt> | TsirExpr; readonly captures: ReadonlyArray<LocalId> } & ExprMeta)
-  | ({ readonly k: "typeTest"; readonly op: "typeof" | "isArray" | "tagEq" | "isUndef" | "isNull"; readonly arg: TsirExpr; readonly value: string | null } & ExprMeta)
+  /** `instanceof` (`tsir/0.17`, T-P6-57): `x instanceof Date`, `value` the constructor's name, `"Date"` (the ES-lib one, by
+   * origin): it holds exactly for a `Date` value, by realm assumption 7 (EL-COMP-007 §10). */
+  | ({ readonly k: "typeTest"; readonly op: "typeof" | "isArray" | "tagEq" | "isUndef" | "isNull" | "instanceof"; readonly arg: TsirExpr; readonly value: string | null } & ExprMeta)
   | ({ readonly k: "assumeCast"; readonly arg: TsirExpr; readonly to: TsirType; readonly assumption: AssumptionId } & ExprMeta)
   | ({ readonly k: "yieldStar"; readonly arg: TsirExpr } & ExprMeta)
 
@@ -198,7 +200,7 @@ const TsirExprUnion: Schema.Codec<TsirExpr> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("spreadMerge"), sources: Schema.Array(ObjectSource), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("array"), items: Schema.Array(ArrayItem), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("lambda"), params: Schema.Array(TsirParam), body: Schema.Union([Schema.Array(Schema.suspend((): Schema.Codec<TsirStmt> => TsirStmt)), TsirExprNode]), captures: Schema.Array(LocalId), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("typeTest"), op: Schema.Literals(["typeof", "isArray", "tagEq", "isUndef", "isNull"]), arg: TsirExprNode, value: Nullable(Schema.String), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("typeTest"), op: Schema.Literals(["typeof", "isArray", "tagEq", "isUndef", "isNull", "instanceof"]), arg: TsirExprNode, value: Nullable(Schema.String), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("assumeCast"), arg: TsirExprNode, to: TsirType, assumption: AssumptionId, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("yieldStar"), arg: TsirExprNode, ...ExprMetaFields }),
 ]) as unknown as Schema.Codec<TsirExpr>
@@ -262,7 +264,8 @@ export type TsirTypeDecl = TypeDeclSpan & (
    * literal of one of them, or a `ref` to a string `enum`); the tags are pairwise distinct, there are at least two, and
    * the members are in tag order (`string`, `number`, `bigint`, `boolean`): see {@link typeofTagOfMember}.
    * `tsir/0.16` (T-P6-22): a member may also be an array of strings, of tag `object` (`string | string[]`), last in
-   * tag order; at most one, since the tags are distinct. */
+   * tag order; at most one, since the tags are distinct.
+   * `tsir/0.17` (T-P6-57): the member of tag `object` may instead be the ES-lib `Date` (`string | Date`). */
   | { readonly k: "typeofUnion"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<TsirType> }
   | { readonly k: "alias"; readonly id: TypeId; readonly name: string; readonly target: TsirType }
 )
@@ -580,7 +583,10 @@ function validateTypeDeclSpans(modules: ReadonlyArray<TsirModule>, version: Acce
  * `tsir/0.16` (T-P6-22): an array whose element is a `string` member type, or the `undefined` option of one (the match
  * array `RegExpMatchArray`, `(string | undefined)[]`), is a member of tag `object`: `typeof` of an array is `"object"`,
  * and `Array.isArray` tells it from the primitive members. A tuple, an array of another element and any other object
- * type are not members ({@link isArrayMember}). */
+ * type are not members ({@link isArrayMember}).
+ *
+ * `tsir/0.17` (T-P6-57): the ES-lib `Date` is a member of tag `object` too ({@link isDateMember}): `x instanceof Date`
+ * tells it from the primitive members. */
 export function typeofTagOfMember(member: TsirType, isEnum: (id: TypeId) => boolean): TypeofTag | undefined {
   switch (member.k) {
     case "str": return "string"
@@ -590,6 +596,7 @@ export function typeofTagOfMember(member: TsirType, isEnum: (id: TypeId) => bool
     case "lit": return typeof member.value === "string" ? "string" : typeof member.value === "number" ? "number" : "boolean"
     case "ref": return isEnum(member.decl) ? "string" : undefined
     case "array": return isArrayMember(member, isEnum) ? "object" : undefined
+    case "opaque": return isDateMember(member) ? "object" : undefined
     default: return undefined
   }
 }
@@ -602,7 +609,14 @@ export function isArrayMember(member: TsirType, isEnum: (id: TypeId) => boolean)
   return typeofTagOfMember(elem, isEnum) === "string"
 }
 
-/** The `typeof` tags a `typeofUnion` member can have, in member order (`object`: the array member, `tsir/0.16`). */
+/** Whether `member` is the `Date` member of a `typeofUnion` (`tsir/0.17`, T-P6-57): the ES-lib `Date`, by origin
+ * (`DATE_VALUE_TYPE` of the built-in catalogue, whose modules import this one). */
+export function isDateMember(member: TsirType): boolean {
+  return member.k === "opaque" && member.origin.k === "lib" && member.origin.name === "es/Date"
+}
+
+/** The `typeof` tags a `typeofUnion` member can have, in member order (`object`: the array member, `tsir/0.16`, or the
+ * `Date` member, `tsir/0.17`). */
 export const TYPEOF_TAGS = ["string", "number", "bigint", "boolean", "object"] as const
 export type TypeofTag = (typeof TYPEOF_TAGS)[number]
 
@@ -611,7 +625,7 @@ export type TypeofTag = (typeof TYPEOF_TAGS)[number]
  * `typeof` tag ({@link typeofTagOfMember}; an enum member names a declared `enum`, or, in a module decoded without the
  * rest of its program, an id it does not declare), the tags pairwise distinct and in
  * {@link TYPEOF_TAGS} order. `tsir/0.16` adds the array member (tag `object`, T-P6-22, CCR-EL-347): an older document
- * that has one is refused. */
+ * that has one is refused. `tsir/0.17` adds the `Date` member (tag `object` too, T-P6-57, CCR-EL-360), refused likewise. */
 function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion, context: { readonly types: Iterable<TsirTypeDecl>; readonly complete: boolean }): void {
   const known = new Map<string, TsirTypeDecl["k"]>([...modules.flatMap((m) => m.types), ...context.types].map((d) => [d.id, d.k] as const))
   // A module decoded alone may name an enum of another module it was not given: only a KNOWN non-enum is refused there.
@@ -626,12 +640,26 @@ function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: Accep
       for (const member of decl.members) {
         const tag = typeofTagOfMember(member, (id) => enums.has(id))
         if (tag === undefined) fail(`member ${JSON.stringify(member)} has no fixed typeof tag among ${TYPEOF_TAGS.join(", ")}`)
+        if (isDateMember(member) && !versionAtLeast(version, TSIR_0_17)) fail(`a ${version} document does not carry a \`Date\` member of a typeofUnion (tsir/0.17)`)
         if (tag === "object" && !versionAtLeast(version, TSIR_0_16)) fail(`a ${version} document does not carry an array member of a typeofUnion (tsir/0.16)`)
         const at = TYPEOF_TAGS.indexOf(tag!)
         if (at <= last) fail(`the members' typeof tags must be distinct and in the order ${TYPEOF_TAGS.join(", ")}`)
         last = at
       }
     }
+  }
+}
+
+/** `tsir/0.17` adds the type test `instanceof` (T-P6-57, CCR-EL-360): a document declaring `tsir/0.16` or older that
+ * carries one is refused, and in every version its constructor is the ES-lib `Date`, the only one the model decides. */
+function validateInstanceofTests(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  for (const module of modules) {
+    forEachExprNode(module, (node) => {
+      if (node.k !== "typeTest" || node.op !== "instanceof") return
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: the \`instanceof\` test at ${node.span.file}:${node.span.line}:${node.span.column}: ${why}`) }
+      if (!versionAtLeast(version, TSIR_0_17)) fail(`a ${version} document does not carry the \`instanceof\` type test (tsir/0.17)`)
+      if (node.value !== "Date") fail(`its constructor is ${JSON.stringify(node.value)}, not "Date"`)
+    })
   }
 }
 
@@ -691,6 +719,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateInstanceOf(program.modules, program.schemaVersion)
   validateDefaultExport(program.modules, program.schemaVersion)
   validateRel(program.modules, program.schemaVersion)
+  validateInstanceofTests(program.modules, program.schemaVersion)
   validatePlainMaps(program.modules, program.schemaVersion)
   return program
 }
@@ -715,6 +744,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateInstanceOf([module], schemaVersion)
   validateDefaultExport([module], schemaVersion)
   validateRel([module], schemaVersion)
+  validateInstanceofTests([module], schemaVersion)
   validatePlainMaps([module], schemaVersion)
   return module
 }

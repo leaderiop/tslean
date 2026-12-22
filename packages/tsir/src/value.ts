@@ -1,7 +1,7 @@
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable } from "./decls.ts"
 import type { TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
-import { typeofTagOfMember, variantName } from "./schema.ts"
+import { isDateMember, typeofTagOfMember, variantName } from "./schema.ts"
 
 /** The format identifier committed in golden files (EL-COMP-009, tsl-value/0). */
 export const TSL_VALUE_FORMAT = "tsl-value/0"
@@ -400,6 +400,7 @@ export interface ValueCodec {
 export const FORM_REFUSALS = {
   null: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)",
   bigint: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)",
+  date: "a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)",
   fn: "a function value cannot cross the oracle boundary",
   option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
@@ -575,12 +576,13 @@ export function valueCodec(types: TypeTable): ValueCodec {
       const decl = r.decl
       if (decl.k === "enum") return { form: { k: "strIn", members: decl.members } }
       if (decl.k === "typeofUnion") {
-        // The members are primitives, enums and an array of strings (no reference to a record or union), so no declaration
+        // The members are primitives, enums, an array of strings and a `Date` (no reference to a record or union), so no declaration
         // group is entered.
         const members: { tag: TypeofTag; form: ValueForm }[] = []
         for (const member of decl.members) {
           const tag = memberTag(member)
-          const inner = build(member, aliases, deps)
+          // A `Date` member (`tsir/0.17`, T-P6-57) refuses the union, as a `bigint` member does: no wire value is a `Date`.
+          const inner = isDateMember(member) ? { refused: FORM_REFUSALS.date } : build(member, aliases, deps)
           if ("refused" in inner) return { refused: FORM_REFUSALS.noCodec(decl.name, `member ${tag}: ${inner.refused}`) }
           members.push({ tag, form: inner.form })
         }

@@ -11,8 +11,9 @@
 // what a first-position spread over a non-exact value relies on (spec 007
 // §6): each declaration that does carries its own located `a:realm.6.…`
 // reliance besides the module-wide `a:realm.6`. The seventh is what a member call
-// on a `Date` that is not a fresh `new Date(…)` relies on: each such call carries
-// a located `a:realm.7.…` reliance besides the module-wide `a:realm.7`. The eighth
+// on a `Date` that is not a fresh `new Date(…)`, and (T-P6-57) each test
+// `x instanceof Date`, relies on: each such call or test carries a located
+// `a:realm.7.…` reliance besides the module-wide `a:realm.7`. The eighth
 // is what every local-time read relies on (a local getter, `getTimezoneOffset`, a
 // local setter): each carries a located `a:realm.8.…` besides the module-wide
 // `a:realm.8`.
@@ -42,8 +43,9 @@ export const REALM_SEVEN = "a:realm.7"
 /** The module-wide id of realm assumption 8 (T-P6-54); a located reliance is `a:realm.8.<name>.<n>`. */
 export const REALM_EIGHT = "a:realm.8"
 
-/** One member call that relies on realm assumption 7 (spec 007 §10): a `Date` instance member (the number-hint
- * coercion's `valueOf` included) called on a receiver that is not a fresh intrinsic `Date` of verified code. */
+/** One member call or test that relies on realm assumption 7 (spec 007 §10): a `Date` instance member (the number-hint
+ * coercion's `valueOf` included) called on a receiver that is not a fresh intrinsic `Date` of verified code, or a test
+ * `x instanceof Date` (T-P6-57). */
 export interface DateReliance {
   readonly decl: DeclId
   readonly span: SourceSpan
@@ -63,7 +65,9 @@ function isFreshDate(expr: unknown): boolean {
 /** The realm.7 reliances of a program (T-P6-52, spec 007 §10): every `libCall` of a `Date` instance member whose receiver
  * is not a fresh `new Date(…)`, per declaration (function or constant) in source order. A call on a fresh Date reads the
  * slot the constructor just wrote through the intrinsic member (realm.1 suffices); any other receiver is a `Date`-typed
- * value whose slot and prototype chain realm.7 assumes. `new Date(d)` reads `d`'s slot directly and relies on nothing. */
+ * value whose slot and prototype chain realm.7 assumes. `new Date(d)` reads `d`'s slot directly and relies on nothing.
+ * Every `x instanceof Date` (the `typeTest` `instanceof`, T-P6-57) relies on it too: the model answers `true` for a value
+ * typed `Date` because %Date.prototype% is assumed on its prototype chain (a `Date` of another realm answers `false`). */
 export function dateReliances(program: TsirProgram): DateReliance[] {
   const out: DateReliance[] = []
   for (const module of program.modules) {
@@ -72,7 +76,7 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
       ...module.constants.map((c) => ({ id: c.id as DeclId, body: c })),
     ]
     for (const decl of decls) {
-      const found: { readonly span: SourceSpan; readonly member: string }[] = []
+      const found: { readonly span: SourceSpan; readonly what: string }[] = []
       const walk = (value: unknown): void => {
         if (value === null || typeof value !== "object") return
         if (Array.isArray(value)) return value.forEach(walk)
@@ -80,8 +84,11 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
         if (node["k"] === "libCall" && typeof node["model"] === "string") {
           const ref = builtinRef(node["model"] as never)
           if (ref !== undefined && ref.owner === "Date" && ref.placement === "instance" && !isFreshDate(node["receiver"])) {
-            found.push({ span: node["span"] as SourceSpan, member: ref.member })
+            found.push({ span: node["span"] as SourceSpan, what: `\`Date#${ref.member}\` is called on a \`Date\` that is not a fresh \`new Date(…)\`, so its [[DateValue]] slot and intrinsic member are assumed` })
           }
+        }
+        if (node["k"] === "typeTest" && node["op"] === "instanceof") {
+          found.push({ span: node["span"] as SourceSpan, what: "`instanceof Date` is `true` for a value typed `Date`, so %Date.prototype% of this realm is assumed on its prototype chain" })
         }
         for (const key of Object.keys(node)) walk(node[key])
       }
@@ -91,7 +98,7 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
         out.push({
           decl: decl.id,
           span: f.span,
-          note: `${decl.id} relies on realm assumption 7 (${REALM_ASSUMPTIONS[6]}): \`Date#${f.member}\` is called on a \`Date\` that is not a fresh \`new Date(…)\`, so its [[DateValue]] slot and intrinsic member are assumed (spec 007 §10)`,
+          note: `${decl.id} relies on realm assumption 7 (${REALM_ASSUMPTIONS[6]}): ${f.what} (spec 007 §10)`,
         })
       }
     }

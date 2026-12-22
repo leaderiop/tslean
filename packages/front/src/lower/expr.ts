@@ -17,7 +17,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, isDateMember, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -755,7 +755,7 @@ function lowerSharedElementRead(ctx: LowerContext, node: Node, arr: TsirExpr, un
 function lowerSharedMemberRead(ctx: LowerContext, node: Node, obj: TsirExpr, union: TypeofUnionDecl, type: TsirType, read: (receiver: TsirExpr, type: TsirType) => TsirExpr): Lowered {
   const isEnum = (id: string): boolean => declarations(ctx.types).get(id)?.k === "enum"
   const stringMember = union.members.find((m) => typeofTagOfMember(m, isEnum) === "string")
-  const arrayMember = union.members.find((m) => typeofTagOfMember(m, isEnum) === "object")
+  const arrayMember = union.members.find((m) => m.k === "array")
   // Unreachable on a checked program (the checker types `.length` and `[i]` of a union only when every member has
   // them), kept so a TSIR read is never built over a member without it.
   if (stringMember === undefined || arrayMember === undefined || union.members.length !== 2) {
@@ -2036,8 +2036,9 @@ export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
     if (decided.has(next)) return false
     decided.add(next)
     const resolved = types.resolve({ k: "ref", decl: next as TypeId })
-    // A union with an array member (`string | string[]`, T-P6-22) holds an object, compared by reference: not primitive.
-    if (resolved.k === "decl") return resolved.decl.k === "enum" || (resolved.decl.k === "typeofUnion" && !resolved.decl.members.some((m) => m.k === "array"))
+    // A union with an array member (`string | string[]`, T-P6-22) or a `Date` member (`string | Date`, T-P6-57) holds an
+    // object, compared by reference: not primitive.
+    if (resolved.k === "decl") return resolved.decl.k === "enum" || (resolved.decl.k === "typeofUnion" && !resolved.decl.members.some((m) => m.k === "array" || isDateMember(m)))
     if (resolved.k === "unresolved") return false
     let held: TsirType = resolved.ty
     while (held.k === "option") held = held.some
@@ -2229,6 +2230,29 @@ const NUMBER_HINT_OPERATORS: ReadonlyMap<SyntaxKind, string> = new Map([
   [SyntaxKind.GreaterThanEqualsToken, "`>=`"],
 ])
 
+/** Does the type hold a `Date` value: the ES-lib `Date` itself, or a union of primitive members with a `Date` member
+ * (`string | Date`, `tsir/0.17`, T-P6-57), its `undefined` / `null` side removed? */
+function mayHoldDate(ctx: LowerContext, type: TsirType): boolean {
+  if (isTypeDiagnostic(type)) return false
+  const payload = optionPayload(type)
+  return isDateValueType(payload) || (typeofUnionDeclOf(ctx, payload)?.members.some(isDateMember) ?? false)
+}
+
+/** `x instanceof Date` (ECMA-262 §13.10.2, T-P6-57) where `Date` is the ES-lib constructor, by origin, and `x` is typed
+ * `Date` or a union of primitive members and `Date`, absent or not: OrdinaryHasInstance (§7.3.21) is `false` for a
+ * primitive, `undefined` and `null`, and `true` for the `Date`, whose prototype chain holds %Date.prototype% by realm
+ * assumption 7: the `typeTest` `instanceof`, which carries its located reliance (`ownership/realm.ts`). `undefined` for
+ * every other `instanceof` (another constructor, an operand with an object member that is no `Date`): the caller refuses
+ * it as before. The operand's type is read before it is lowered, so nothing is lowered twice. */
+function lowerInstanceofDate(ctx: LowerContext, node: Node, left: Node, right: Node): Lowered | undefined {
+  if (right.kind !== SyntaxKind.Identifier || certain(() => ctx.adapter.nodeText(right)) !== "Date" || !isEsGlobalAt(ctx.adapter, right)) return undefined
+  const typed = typeAt(ctx, left)
+  if (!("type" in typed) || !mayHoldDate(ctx, typed.type)) return undefined
+  const operand = lowerExpr(ctx, left)
+  if (isDiagnostic(operand)) return operand
+  return { k: "typeTest", op: "instanceof", arg: operand, value: "Date", type: { k: "bool" }, span: ctxSpan(ctx, node) }
+}
+
 function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     operatorToken: { kind: SyntaxKind }
@@ -2251,6 +2275,10 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   }
   if (operator === SyntaxKind.CommaToken) {
     return refuseExpr(ctx, "TSL-E204", node, "comma operator")
+  }
+  if (operator === SyntaxKind.InstanceOfKeyword) {
+    const test = lowerInstanceofDate(ctx, node, left, right)
+    if (test !== undefined) return test
   }
 
   const lowerL = lowerExpr(ctx, left)
@@ -3873,6 +3901,14 @@ function collectCaptures(initializers: readonly Node[], body: Node, ctx: LowerCo
 /** A type with its `undefined` / `null` side removed (an option's payload), else the type itself. */
 const optionPayload = (type: TsirType): TsirType => (type.k === "option" ? type.some : type)
 
+/** Is every value of the type a primitive (its `undefined` / `null` side removed): a primitive, a literal, an enum, or a
+ * union of primitive members with no object member? A type the mapper refused carries its own refusal. */
+function holdsPrimitiveOnly(ctx: LowerContext, type: TsirType): boolean {
+  if (isTypeDiagnostic(type)) return true
+  const payload = optionPayload(type)
+  return payload.k === "ref" ? primitiveDeclaration(ctx, payload.decl) : isPrimitiveIdentityType(payload)
+}
+
 function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; type: Node }
   const inner = lowerExpr(ctx, view.expression)
@@ -3887,7 +3923,9 @@ function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   // `Date` values by origin only; a value of another type asserted to be one has no [[DateValue]] slot the model could
   // read (`Object.create(Date.prototype).getTime()` throws a TypeError), so the flow is refused like a non-record value
   // flowing into a declared record (T-P3-15, `TSL-E305`). The source is judged with its `undefined`/`null` side removed.
-  if (!isTypeDiagnostic(mapped) && isDateValueType(optionPayload(mapped)) && !isTypeDiagnostic(inner.type) && !isDateValueType(optionPayload(inner.type))) {
+  // T-P6-57: nor of a `string | Date` out of a value that is neither a primitive nor already typed with that `Date`.
+  const intoDate = !isTypeDiagnostic(mapped) && isDateValueType(optionPayload(mapped)) && !isTypeDiagnostic(inner.type) && !isDateValueType(optionPayload(inner.type))
+  if (intoDate || (mayHoldDate(ctx, mapped) && !mayHoldDate(ctx, inner.type) && !holdsPrimitiveOnly(ctx, inner.type))) {
     return refuseExpr(ctx, "TSL-E305", node, "a cast into `Date` of a value that is not a `Date`: realm assumption 7 speaks of ES-lib `Date` values only (spec 007 §10)")
   }
   const assumption = freshAssumption(ctx, node, "cast", "`as` cast recorded for TSL-S4")

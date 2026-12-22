@@ -1,5 +1,5 @@
 import type { Diagnostic } from "@ts-lean/tsir"
-import { TYPEOF_TAGS, UNKNOWN_TYPE, isArrayMember, typeofTagOfMember, variantName } from "@ts-lean/tsir"
+import { TYPEOF_TAGS, UNKNOWN_TYPE, isArrayMember, isDateMember, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { Node, SymbolRef } from "../tsapi.ts"
@@ -431,7 +431,7 @@ function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | unde
 function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
   const groups = new Map<TypeofTag, CheckerType[]>()
   for (const part of parts) {
-    const kind = primitiveKind(ctx, part) ?? (stringArrayCandidate(ctx, part) ? "object" : undefined)
+    const kind = primitiveKind(ctx, part) ?? (stringArrayCandidate(ctx, part) || dateCandidate(ctx, part) ? "object" : undefined)
     if (kind === undefined) return undefined
     const group = groups.get(kind)
     if (group === undefined) groups.set(kind, [part])
@@ -443,7 +443,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
     const group = groups.get(tag)
     if (group === undefined) continue
     if (tag === "object") {
-      const member = mapArrayMember(ctx, group, at, depth)
+      const member = mapDateMember(ctx, group, at, depth) ?? mapArrayMember(ctx, group, at, depth)
       if (member === undefined) return undefined
       if (isDiagnostic(member)) return member
       members.push(member)
@@ -464,7 +464,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   const key = canonicalJson(members)
   const identity = synthesizedIdentity(
     ctx,
-    [...groups.keys()].sort((a, b) => TYPEOF_TAGS.indexOf(a) - TYPEOF_TAGS.indexOf(b)).map((tag) => (tag === "object" ? "Array" : capitalize(tag))).join("Or"),
+    [...groups.keys()].sort((a, b) => TYPEOF_TAGS.indexOf(a) - TYPEOF_TAGS.indexOf(b)).map((tag) => (tag === "object" ? (members.some(isDateMember) ? "Date" : "Array") : capitalize(tag))).join("Or"),
     key,
     (existing) => existing.k === "typeofUnion" && canonicalJson(existing.members) === key,
     caches(ctx).reservedNames,
@@ -488,6 +488,25 @@ function stringArrayCandidate(ctx: TypeMapContext, part: CheckerType): boolean {
   if (certain(() => ctx.adapter.typeFacts(part).has("array"))) return true
   const name = certain(() => ctx.adapter.referenceName(part))
   return name !== undefined && MATCH_ARRAY_NAMES.has(name)
+}
+
+/** Whether a union member that is no primitive may be the `Date` member of a union of primitive members (T-P6-57,
+ * `tsir/0.17`): a type named `Date`. Its mapping decides ({@link mapDateMember}), by origin. */
+function dateCandidate(ctx: TypeMapContext, part: CheckerType): boolean {
+  return certain(() => ctx.adapter.referenceName(part)) === "Date"
+}
+
+/** The `Date` member of a union of primitive members (`string | Date`, T-P6-57, `tsir/0.17`): the one object part, when it
+ * maps to the ES-lib `Date` (ADR-EL-005, realm assumption 7). `undefined`, with the mapping rolled back, when it does not
+ * (a user type named `Date`, a `Date` a program augments), or when the union has another object part (`string | string[]
+ * | Date`): the caller's rules apply. */
+function mapDateMember(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | undefined {
+  if (parts.length !== 1 || !dateCandidate(ctx, parts[0]!)) return undefined
+  const checkpoint = checkpointTypeMap(ctx)
+  const mapped = mapType(ctx, parts[0]!, at, depth + 1)
+  if (!isDiagnostic(mapped) && isDateMember(mapped)) return mapped
+  rollbackTypeMap(ctx, checkpoint)
+  return undefined
 }
 
 /** The array member of a union of primitive members (T-P6-22, `tsir/0.16`): the parts the checker keeps apart
