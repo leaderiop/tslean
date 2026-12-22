@@ -3,7 +3,7 @@ id: T-P6-65
 title: "A substitution type (`NoInfer<T>`, a conditional's true-branch `T`) maps through its base type parameter's binding; the monomorphizer infers through it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf125-impl-T-P6-65
 claimed_at: 2026-12-22T08:09:05Z
 size: S
@@ -33,7 +33,7 @@ evidence: []
 
 # T-P6-65 — A substitution type maps through its base type parameter's binding
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-16](T-P6-16-type-parameters-in-bodies.md)
 > **Filed by:** T-P6-16 (wf90-impl-T-P6-16, 2026-12-16), its Instruction 2, which needs an adapter read that file could not take.
 
@@ -203,3 +203,18 @@ T-P6-16 measured it on its fixture (`packages/front/test/fixtures/type-parameter
 - Deviations: `mapUnion` accepted (it removes the nested option this task introduced). The five added touches are on `main`. `callable` in `lower/module-init.ts` unpinned: accepted; the tables I probed with a function member of a `NoInfer` union are refused (TSL-E103), as erased.
 - Baseline-only: n/a (no full run).
 - Next: implementer, finding 4 only. The next review checks that diff, rebases (main has moved to 57186b069) and runs the pre-merge gate.
+
+### 2026-12-22T11:05Z · wf125-impl-T-P6-65 · in-progress → review
+- Did, finding 4: commit c14ced486 moves `packages/front/src/types/substitution.ts` from `front-rest` to `front-core` in `.plan/mutation-scope.json`, and from `FRONT_REST` to `FRONT_CORE` in `tests/mutation-scope.test.ts`, directly after `types/brand.ts`. The reviewer was right: ca94c2d10 had put it in the rest list, against its own message and my previous handoff.
+- Checked, all on that change:
+  - `npx vitest run tests/mutation-scope.test.ts` → exit 0, 4 passed
+  - `TSL_CHECK_PROFILE=ci TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → exit 0
+  - `npx vitest run packages/front/test/substitution-base.test.ts` → exit 0, 25 passed
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-65` → exit 0
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Not run: the whole front suite, the census and the other check-steps. No source, fixture or front test changed since the reviewed head 3e876861e. The last whole front run is still the one with 2 failures in `lower-panic.test.ts`, fixed and re-run by file only; the reviewer's pre-merge gate is the first whole run after that fix.
+- Probe: the scope file put back to the reviewed version, with the test corrected → `tests/mutation-scope.test.ts` "pins front-core and front-rest to exactly the D-16 members". Moving the entry in both files together is caught by no gate, as finding 4 says.
+- Touches: unchanged. Regenerated artifacts: unchanged. Flakes: none. Deviations: none.
+- Tree: not rebased (base ed0e9be12; `main` was at 57186b069 at the review).
+- Baseline-only: n/a (no full run).
+- Next: reviewer, PROTOCOL §9: this diff, the rebase and the pre-merge gate.
