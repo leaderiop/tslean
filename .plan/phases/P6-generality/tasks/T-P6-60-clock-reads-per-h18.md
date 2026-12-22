@@ -3,37 +3,65 @@ id: T-P6-60
 title: "Clock reads per H-18 (a): each `new Date()` / `Date.now()` is a fresh, unconstrained, TimeClip-valid host read threaded in evaluation order; no shared `now`, no monotonicity; the DRT excludes clock-path inputs (PROVEN-only)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf128-impl-T-P6-60
+claimed_at: 2026-12-22T19:38Z
 size: M
 priority: normal
 depends_on: [T-P6-52]
 human_gate: null
 touches:
+  - "packages/tsir/src/clock.ts"
+  - "packages/tsir/src/index.ts"
+  - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/es/date-regexp.ts"
-  - "packages/tsir/test/fixtures/mutation-catalogue/**"
+  - "packages/tsir/test/clock-reads.test.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/effects.ts"
-  - "packages/translate/src/**"
-  - "packages/drt/src/**"
-  - "lean/TsLean/Lib/**"
-  - "lean/TsLean/Tests/**"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/clock-reads.test.ts"
   - "packages/front/test/fixtures/clock-reads/**"
+  - "packages/front/test/date-intl-model.test.ts"
+  - "packages/front/test/fixtures/date-intl-model/input.ts"
+  - "packages/front/test/date-objects.test.ts"
+  - "packages/front/test/fixtures/date-objects/input.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/oracle.ts"
   - "packages/translate/test/clock-reads.test.ts"
   - "packages/translate/test/fixtures/clock-reads/**"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts"
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/probe.ts"
+  - "packages/drt/src/tsrunner.ts"
   - "packages/drt/test/clock-reads.test.ts"
+  - "packages/drt/test/fixtures/clock-reads/**"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "lean/TsLean/Lib/Clock.lean"
+  - "lean/TsLean/Lib/Date.lean"
+  - "lean/TsLean/Tests/Clock.lean"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Tests.lean"
+  - "fixtures/README.md"
+  - "spec/components/006-jsnum-semantics.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/009-drt-encoding.md"
   - "spec/components/013-tsl-report.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+hub_exclusive: []
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-361
 ---
 
 # T-P6-60 — Clock reads per H-18 (a)
