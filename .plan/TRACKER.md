@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 24 |
-| `claimed` | 6 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 448 |
+| `done` | 449 |
 | `dropped` | 18 |
 | **total** | **504** |
 
@@ -550,7 +550,7 @@ Sizes: S = 184, M = 237, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-74](phases/P6-generality/tasks/T-P6-74-unknown-record-entries.md) | `unknown`-valued records through the T-P6-46 forms and array callbacks: `Object.entries`/`Object.fromEntries` of a `Record<string, unknown>`, `map`/`filter` over `[string, unknown]` pairs, a tuple literal storing an `unknown` value, and `Object.fromEntries([])` in an `unknown` slot (TSL-E101, TSL-E116) | front | M |  | T-P0-46, T-P6-45, T-P6-46 |  | `done` | wf114-impl-T-P6-74 |
 | [T-P6-75](phases/P6-generality/tasks/T-P6-75-call-result-provenance.md) | The result of a user call as an owned local: a callee whose every return is a fresh, unshared value hands the caller an owned `Date` (tempo's `const d = date(x); d.setDate(…)`) | front | M |  | T-P6-53 |  | `done` | wf114-impl-T-P6-75 |
 | [T-P6-76](phases/P6-generality/tasks/T-P6-76-unknown-object-narrowing.md) | An `unknown` value narrowed to `Record<string, unknown>` (a user type predicate `isPlainObject(v)`, or `typeof v === "object" && v !== null && !Array.isArray(v)`) read as the plain object: the carrier's `obj` extracted to `TsLean.JsMap TsLean.Unknown` (TSL-E512) | translate | M |  | T-P6-74 |  | `dropped` | — |
-| [T-P6-77](phases/P6-generality/tasks/T-P6-77-per-zone-product-drt.md) | The per-zone product DRT: `ts-lean drt --zone <name>` (and a `--zones matrix` mode) runs a program that reads local time in each zone of the pinned matrix, the offset table derived in `@ts-lean/drt`, one child process per zone with `TZ` and `TSL_ZONE` set, one report per zone | drt | M |  | T-P6-54 |  | `claimed` | wf123-impl-T-P6-77 |
+| [T-P6-77](phases/P6-generality/tasks/T-P6-77-per-zone-product-drt.md) | The per-zone product DRT: `ts-lean drt --zone <name>` (and a `--zones matrix` mode) runs a program that reads local time in each zone of the pinned matrix, the offset table derived in `@ts-lean/drt`, one child process per zone with `TZ` and `TSL_ZONE` set, one report per zone | drt | M |  | T-P6-54 |  | `done` | wf123-impl-T-P6-77 |
 | [T-P6-78](phases/P6-generality/tasks/T-P6-78-located-reliance-id-collision.md) | A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>` | evidence | S | ★ | T-P6-59 |  | `done` | wf122-impl-T-P6-78 |
 | [T-P6-79](phases/P6-generality/tasks/T-P6-79-counted-assumption-register-entry.md) | The register entry of a counted assumption id (`a:cast.1`) states only the first module's trust point, and a located realm.4 or Effect entry has no source | evidence | S |  | T-P6-78 |  | `todo` | — |
 | [T-P6-80](phases/P6-generality/tasks/T-P6-80-zone-offsets-after-the-table.md) | The DRT's zone is right after 2041: the oracle's zone of an offset table repeats the zone's final rules over the 400-year Gregorian cycle, so an instant past the table is no false divergence | lean | M |  | T-P6-77 |  | `todo` | — |
