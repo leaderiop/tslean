@@ -3,9 +3,9 @@ id: T-PIPE-12
 title: "The last three scripts that run the resolved lake binary (run-check, tsl-census-e2e, dpg1-pack) go through the LeanToolchain port, and every L1 scan covers scripts"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf123-impl-T-PIPE-12
+claimed_at: 2026-12-22T08:06Z
 size: S
 priority: normal
 depends_on: [T-PIPE-11]
@@ -16,7 +16,7 @@ touches:
   - "scripts/tsl-census-e2e.mjs"
   - "scripts/dpg1-pack.mjs"
   - "packages/cli/test/lean-toolchain.test.ts"
-  - "tests/pipe-12-*.test.ts"
+  - "tests/pipe-12-lean-scripts.test.ts"
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-003]
 evidence: []
