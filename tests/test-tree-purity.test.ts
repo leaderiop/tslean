@@ -24,8 +24,8 @@ import { PERMISSION_KEY_DIFF_TEST, PERMISSION_KEY_FIXTURE, withMutatedPermission
  * T-TRK-08 extends the class to the scripts: scripts/mutation-demo.mjs used to rewrite
  * fixtures/apps/permission-key.ts in place (restored in `finally`), a race with the differential test,
  * check-source-maps and run-check, and a corrupted tree after a crash. Now (a) the dynamic half covers
- * scripts/lib/permission-key-copy.mjs (the demo's mutate seam; scripts/check-mutation-demo-copy.mjs, run by hand,
- * polls the repository fixture while the whole demo runs), and (b) the static tripwire also walks
+ * scripts/lib/permission-key-copy.mjs (the demo's mutate seam; scripts/check-mutation-demo-copy.mjs, run
+ * by check-step 87, polls the repository fixture while the whole demo runs), and (b) the static tripwire also walks
  * scripts/**\/*.mjs and spec/scripts/** with an explicit ALLOWED list of generators (path + reason + the `--check`
  * mode that keeps them honest).
  */
@@ -599,11 +599,10 @@ describe("no script writes a repository-relative path (static tripwire over scri
   // The el-check-XXXX investigation (T-TRK-08, Deliverable 4): `src/cli.ts check` made its scratch directory in the cwd (the
   // repository root). It now uses the OS temp root. The one remaining cwd-relative scratch directory is accepted and named.
   const CWD_SCRATCH_ACCEPTED: readonly { file: string; reason: string }[] = [
-    { file: "packages/front/src/specs.ts", reason: "the spec fixture directory `.ts-lean-specs-*` must sit inside the project root (the compiler resolves the fixture project from there); it has its own owner-tagged names, signal cleanup and a stale-directory sweep with tests, and no gate or test lists the project root (F3 of the T-TRK-08 review)" },
     { file: "scripts/g2-pack.mjs", reason: "the G2 evidence pack's diagnostics sample: a transient broken-proof directory at the repository root, removed in the same script, read by nothing; moving it would change the committed .reports/g2/pack-summary.json (the sample quotes the proof path), so it stays until the pack is regenerated (legacy evidence lane, not a test or gate input)" },
   ]
 
-  it("no script and not src/cli.ts creates a scratch directory outside the OS temp root, except the named exception", () => {
+  it("no script, not src/cli.ts and not the spec pass (T-TRK-15) creates a scratch directory outside the OS temp root, except the named exception", () => {
     const offenders: string[] = []
     const files = [...scriptFiles(), path.join(REPO, "src", "cli.ts"), path.join(REPO, "packages", "front", "src", "specs.ts")]
     for (const file of files) {

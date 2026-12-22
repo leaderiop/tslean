@@ -320,7 +320,7 @@ describe("attachSpecAnnotations through extractProgram (in process)", () => {
     expect(JSON.stringify(program)).not.toContain(".ts-lean-specs")
   }, 60_000)
 
-  it("stays under the root: a tsconfig naming `types` resolves them from the root's node_modules", async () => {
+  it("a tsconfig naming `types` resolves them from the root's node_modules, though the spec project is in the OS temp dir", async () => {
     const dir = project("//@ ensures __result > 0\nexport function g(n: number): number {\n  return n + 1\n}\n")
     mkdirSync(join(dir, "node_modules", "@types", "foo"), { recursive: true })
     writeFileSync(join(dir, "node_modules", "@types", "foo", "index.d.ts"), "declare const FOO: number\n")
@@ -342,7 +342,7 @@ describe("attachSpecAnnotations through extractProgram (in process)", () => {
 })
 
 describe("the spec directory sweep (in process)", () => {
-  it("an extraction sweeps a dead owner's directory and keeps a live one, a foreign host's and a user's", async () => {
+  it("an extraction sweeps a dead owner's directory an earlier version left in the root and keeps a live one, a foreign host's and a user's", async () => {
     const dir = project("//@ requires n > 0\nexport function f(n: number): number { return n }\n")
     const dead = makeDir(dir, named({}, "dead01"), { "specs.ts": "", "tsconfig.json": "{}" })
     const alive = makeDir(dir, named({ pid: nodeProcess.ppid }, "alive1"), {})

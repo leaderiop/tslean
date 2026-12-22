@@ -1,9 +1,10 @@
 import { pushAll, walkExpr } from "@ts-lean/tsir"
 import * as fs from "node:fs"
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import * as crypto from "node:crypto"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import * as os from "node:os"
+import { tmpdir } from "node:os"
 import * as workerThreads from "node:worker_threads"
 import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
@@ -647,10 +648,12 @@ export async function attachSpecAnnotations(
         wrappers.push({ module: entry.module, fn: entry.fn, annotation, name, start, end: content.length, exprStart })
       }
     }
+    const userConfig = resolve(root, tsconfigPath)
     await withSpecDir(root, (dir) => {
-      const syntheticPath = join(dir, "specs.ts")
-      // The directory is created under the root, so the path is root-relative.
-      const synthetic = syntheticPath.slice(root.length + 1).replaceAll("\\", "/")
+      // The spec project's root is the filesystem root, the one directory that
+      // holds both the scratch directory and the user's declaration files.
+      const projectRoot = resolve(dir, "/")
+      let synthetic = ""
       const fail = (fn: TsirFunction): void => {
         const entry = specs.get(fn)
         if (entry !== undefined) entry.failed = true
@@ -658,14 +661,21 @@ export async function attachSpecAnnotations(
       const annotationSpan = (w: Wrapper): SourceSpan =>
         lineSpan(w.module.path, w.annotation.line, w.annotation.lineStart, w.annotation.exprStart, w.annotation.exprEnd)
       try {
+        const projectDir = linkNodeModules(dir, dirname(userConfig))
+        const syntheticPath = join(projectDir, "specs.ts")
+        synthetic = syntheticPath.slice(projectRoot.length).replaceAll("\\", "/")
         writeFileSync(syntheticPath, content)
-        writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify({
-          extends: resolve(root, tsconfigPath),
+        // An ES module whatever the user's package says: the wrappers are
+        // `export`ed, and a CommonJS file may not do that under a node module
+        // kind with `verbatimModuleSyntax`.
+        writeFileSync(join(projectDir, "package.json"), `${JSON.stringify({ type: "module" })}\n`)
+        writeFileSync(join(projectDir, "tsconfig.json"), `${JSON.stringify({
+          extends: userConfig,
           compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, declaration: false, incremental: false, rootDir: "." },
           files: ["specs.ts"],
           include: [],
         }, null, 2)}\n`)
-        withProject({ repoRoot: root, tsconfig: join(dir, "tsconfig.json") }, (project) => {
+        withProject({ repoRoot: projectRoot, tsconfig: join(projectDir, "tsconfig.json") }, (project) => {
           const sf = project.sourceFiles.find((file) => file.fileName.replaceAll("\\", "/").endsWith(`${synthetic}`))
           if (sf === undefined) throw new Error("the synthetic spec file was not loaded")
           const broken = new Set<Wrapper>()
@@ -695,7 +705,7 @@ export async function attachSpecAnnotations(
               "A spec is a Boolean TypeScript expression over `__result` and the function's parameters.",
             ))
           }
-          const types = createTypeMapContext({ adapter: project.adapter, sourceFile: sf, sourceFiles: project.sourceFiles, repoRoot: root })
+          const types = createTypeMapContext({ adapter: project.adapter, sourceFile: sf, sourceFiles: project.sourceFiles, repoRoot: projectRoot })
           collectTypeDecls(types, [sf])
           for (const w of wrappers) {
             if (broken.has(w)) continue
@@ -707,7 +717,7 @@ export async function attachSpecAnnotations(
               program: project.program,
               sf,
               sourceFiles: project.sourceFiles,
-              repoRoot: root,
+              repoRoot: projectRoot,
               declIds: new Set(),
               diagnostics: [],
               assumptions,
@@ -789,14 +799,20 @@ export async function attachSpecAnnotations(
 
 // --- the synthetic spec directory's lifetime (T-PS-13, T-PS-18, T-PS-22) -----
 //
-// The directory must live under the user's root: the generated tsconfig
-// `extends` the user's, and TypeScript resolves `compilerOptions.types`
-// (and the automatic `@types` inclusion) from the directory of the project
-// it opens — moved to os.tmpdir(), a user tsconfig with `"types": ["node"]`
-// fails with TS2688 and every spec is refused (measured; pinned by a test).
-// So the directory stays a dot-directory under the root, and its removal
-// does not depend on `finally` alone, which never runs when Node dies of a
-// signal's default action:
+// The directory lives under os.tmpdir(), never in the user's root (T-TRK-15):
+// a walker of the root (a test, a watcher, a concurrent extraction) must not
+// see it come and go. TypeScript resolves `compilerOptions.types`, and the
+// automatic `@types` inclusion, from the directory of the project it opens
+// and that directory's ancestors, so from a bare temp directory a user
+// tsconfig with `"types": ["node"]` fails with TS2688 and every spec is
+// refused. `linkNodeModules` therefore gives the spec project the user's
+// lookup chain as symlinks: one nested directory per `node_modules` found
+// from the user's tsconfig upwards, the nearest innermost, beside specs.ts.
+// (Not `typeRoots`: it would replace the user's own, and it does not reach a
+// package outside `@types`, such as `vitest/globals`.)
+//
+// The directory's removal does not depend on `finally` alone, which never
+// runs when Node dies of a signal's default action:
 //
 // - Signals (SIGINT, SIGTERM, SIGHUP; main thread only). While a pass runs,
 //   one listener per signal is installed. Installing it makes Node defer the
@@ -837,13 +853,14 @@ export async function attachSpecAnnotations(
 //   which a SIGKILL leaves a directory whose owner is unknown (T-PS-22: the
 //   owner used to be written to `owner.json` right after `mkdtemp`, and a
 //   SIGKILL between the two left an ownerless directory that the sweep keeps
-//   for a minute). Every pass first removes the spec directories of the root
-//   whose owner is provably gone, touching nothing else: only directories
-//   (not symlinks) named like a spec directory that hold nothing but the
-//   files the pass writes. An owner is gone when it is this very thread (the
-//   pass is synchronous, so a directory of this thread that is not live was
-//   left by an earlier pass or by an earlier process with a reused pid) or a
-//   process of this host that no longer exists. Another thread of this
+//   for a minute). Every pass first removes the spec directories of the temp
+//   directory, and those an earlier version left in the root, whose owner is
+//   provably gone, touching nothing else: only directories (not symlinks)
+//   named like a spec directory that hold nothing but what the pass writes.
+//   An owner is gone when it is this very thread (the pass is synchronous, so
+//   a directory of this thread that is not live was left by an earlier pass or
+//   by an earlier process with a reused pid) or a process of this host that no
+//   longer exists. Another thread of this
 //   process (worker_threads, e.g. a test runner's pool) and another host (a
 //   shared filesystem) cannot be judged, so their directories are kept.
 // - Directories of the earlier layout (`.ts-lean-specs-XXXXXX` with an
@@ -855,7 +872,9 @@ export async function attachSpecAnnotations(
 
 const SPEC_DIR_PREFIX = ".ts-lean-specs-"
 const SPEC_DIR_NAME = /^\.ts-lean-specs-([0-9a-f]{64})-([1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})-[A-Za-z0-9]{6}$/
-const SPEC_DIR_FILES: ReadonlySet<string> = new Set(["specs.ts", "tsconfig.json"])
+const SPEC_DIR_FILES: ReadonlySet<string> = new Set(["specs.ts", "tsconfig.json", "package.json"])
+/** The nested directory of one more link in the `node_modules` chain. */
+const SPEC_NESTED_DIR = "nested"
 const LEGACY_SPEC_DIR_NAME = /^\.ts-lean-specs-[A-Za-z0-9]{6}$/
 const LEGACY_OWNER_FILE = "owner.json"
 const LEGACY_SPEC_DIR_FILES: ReadonlySet<string> = new Set([...SPEC_DIR_FILES, LEGACY_OWNER_FILE])
@@ -874,7 +893,17 @@ interface NodeProcess {
 }
 const nodeProcess = (globalThis as unknown as { readonly process: NodeProcess }).process
 const setImmediate = (globalThis as unknown as { setImmediate(callback: () => void): unknown }).setImmediate
-const nodeFs = fs as unknown as { lstatSync(path: string): { isDirectory(): boolean; readonly mtimeMs: number }; readlinkSync(path: string): string }
+interface NodeStat {
+  isDirectory(): boolean
+  isSymbolicLink(): boolean
+  readonly mtimeMs: number
+}
+const nodeFs = fs as unknown as {
+  lstatSync(path: string): NodeStat
+  existsSync(path: string): boolean
+  readlinkSync(path: string): string
+  symlinkSync(target: string, path: string, type: "junction"): void
+}
 const { isMainThread, threadId } = workerThreads as unknown as { readonly isMainThread: boolean; readonly threadId: number }
 const host = (os as unknown as { hostname(): string }).hostname()
 /** The pid namespace (Linux), empty where the OS does not expose it. */
@@ -931,16 +960,16 @@ function releaseSignalCleanup(): Promise<void> {
   })
 }
 
-/** Run `body` with a fresh spec directory under `root`: stale directories
- * are swept first, the directory is removed when `body` ends (normally or
+/** Run `body` with a fresh spec directory under os.tmpdir(): stale directories
+ * there, and those an earlier version left in `root`, are swept first, the directory is removed when `body` ends (normally or
  * not), and the promise settles — rejecting with the error, if any — once
  * the signal listener is released. */
 async function withSpecDir(root: string, body: (dir: string) => void): Promise<void> {
   holdSignalCleanup()
   let failure: { readonly error: unknown } | undefined
   try {
-    sweepStaleSpecDirs(root)
-    const dir = createSpecDir(root)
+    for (const parent of new Set([tmpdir(), root])) sweepStaleSpecDirs(parent)
+    const dir = createSpecDir()
     try {
       body(dir)
     } finally {
@@ -953,11 +982,32 @@ async function withSpecDir(root: string, body: (dir: string) => void): Promise<v
   if (failure !== undefined) throw failure.error
 }
 
-function createSpecDir(root: string): string {
+function createSpecDir(): string {
   // One syscall creates the directory under a name that records its owner.
-  const dir = mkdtempSync(join(root, `${SPEC_DIR_PREFIX}${hostTag}-${String(nodeProcess.pid)}-${String(threadId)}-`))
+  const dir = mkdtempSync(join(tmpdir(), `${SPEC_DIR_PREFIX}${hostTag}-${String(nodeProcess.pid)}-${String(threadId)}-`))
   liveSpecDirs.add(dir)
   return dir
+}
+
+/** Link the `node_modules` directories TypeScript would look into from `from`
+ * (it and its ancestors) into `dir`, nearest innermost, and return the
+ * innermost directory: a project there resolves packages as one in `from`. */
+function linkNodeModules(dir: string, from: string): string {
+  const chain: string[] = []
+  for (let at = from; ; at = dirname(at)) {
+    const candidate = join(at, "node_modules")
+    if (nodeFs.existsSync(candidate)) chain.unshift(candidate)
+    if (dirname(at) === at) break
+  }
+  let inner = dir
+  chain.forEach((target, i) => {
+    if (i > 0) {
+      inner = join(inner, SPEC_NESTED_DIR)
+      mkdirSync(inner)
+    }
+    nodeFs.symlinkSync(target, join(inner, "node_modules"), "junction")
+  })
+  return inner
 }
 
 function removeSpecDir(dir: string): void {
@@ -982,26 +1032,37 @@ function ownerGone(pid: number, thread: number): boolean {
   return pid === nodeProcess.pid ? thread === threadId : !processAlive(pid)
 }
 
-/** Remove the spec directories an interrupted pass left under `root`. */
-export function sweepStaleSpecDirs(root: string, now: number = Date.now()): readonly string[] {
+/** Does `dir` hold nothing but `files` and the `node_modules` chain of
+ * `linkNodeModules`? A real `node_modules` directory is not the pass's. */
+function holdsOnlySpecFiles(dir: string, files: ReadonlySet<string>): boolean {
+  return readdirSync(dir).every((name) => {
+    if (files.has(name)) return true
+    const path = join(dir, name)
+    if (name === "node_modules") return nodeFs.lstatSync(path).isSymbolicLink()
+    return name === SPEC_NESTED_DIR && nodeFs.lstatSync(path).isDirectory() && holdsOnlySpecFiles(path, files)
+  })
+}
+
+/** Remove the spec directories an interrupted pass left directly under `parent`. */
+export function sweepStaleSpecDirs(parent: string, now: number = Date.now()): readonly string[] {
   const removed: string[] = []
   let names: readonly string[]
   try {
-    names = readdirSync(root)
+    names = readdirSync(parent)
   } catch {
     return removed
   }
   for (const name of names) {
     const named = SPEC_DIR_NAME.exec(name)
     if (named === null && !LEGACY_SPEC_DIR_NAME.test(name)) continue
-    const dir = join(root, name)
+    const dir = join(parent, name)
     if (liveSpecDirs.has(dir)) continue
     try {
       // lstat: a symlink named like a spec directory is never followed.
       const stat = nodeFs.lstatSync(dir)
       if (!stat.isDirectory()) continue
       const files = readdirSync(dir)
-      if (files.some((file) => !(named === null ? LEGACY_SPEC_DIR_FILES : SPEC_DIR_FILES).has(file))) continue
+      if (!holdsOnlySpecFiles(dir, named === null ? LEGACY_SPEC_DIR_FILES : SPEC_DIR_FILES)) continue
       let stale: boolean
       if (named !== null) {
         if (named[1] !== hostTag) continue

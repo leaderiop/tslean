@@ -3,7 +3,7 @@ id: T-TRK-15
 title: "The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf122-impl-T-TRK-15
 claimed_at: 2026-12-22T03:11Z
 size: S

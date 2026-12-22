@@ -11,7 +11,7 @@ import { tmpdir } from "node:os"
 import * as workerThreads from "node:worker_threads"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
@@ -25,7 +25,18 @@ const TSCONFIG = JSON.stringify({
 })
 
 const tempDirs: string[] = []
+// The spec pass works under os.tmpdir() (T-TRK-15). Every test gets its own, inherited by the processes it starts,
+// so it sees the spec directories of its own extractions and of no other test file or agent on the machine.
+const env = (globalThis as unknown as { readonly process: { readonly env: Record<string, string | undefined> } }).process.env
+const outerTmpdir = env["TMPDIR"]
+beforeEach(() => {
+  const own = mkdtempSync(join(tmpdir(), "tslean-specs-tmp-"))
+  tempDirs.push(own)
+  env["TMPDIR"] = own
+})
 afterEach(() => {
+  if (outerTmpdir === undefined) delete env["TMPDIR"]
+  else env["TMPDIR"] = outerTmpdir
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -221,7 +232,8 @@ function bigAnnotatedProject(): string {
   return project(parts.join(""))
 }
 
-const specDirs = (dir: string): readonly string[] => readdirSync(dir).filter((name) => name.startsWith(".ts-lean-specs-"))
+/** The spec directories of this test's own temp directory. */
+const specDirs = (): readonly string[] => readdirSync(tmpdir()).filter((name) => name.startsWith(".ts-lean-specs-"))
 
 /** Spawn an extraction of `dir` in a child process, signal it as soon as its
  * spec directory exists, and return how it ended. No fixed delay: the
@@ -236,7 +248,7 @@ async function interruptedExtraction(dir: string, signal: string): Promise<{ rea
   let done = false
   void exited.then(() => { done = true })
   // Wait (bounded by the test timeout) for the spec directory to appear.
-  while (!done && specDirs(dir).length === 0) await new Promise((resolve) => setTimeout(resolve, 2))
+  while (!done && specDirs().length === 0) await new Promise((resolve) => setTimeout(resolve, 2))
   expect(done, "the extraction ended before its spec directory was observed").toBe(false)
   child.kill(signal)
   return { pid: child.pid, ...(await exited) }
@@ -290,22 +302,24 @@ describe("the spec directory never outlives the pass (T-PS-13)", () => {
       const dir = bigAnnotatedProject()
       const ended = await interruptedExtraction(dir, signal)
       expect(ended.signal).toBe(signal)
-      expect(specDirs(dir)).toEqual([])
+      expect(specDirs()).toEqual([])
       expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
     }, 300_000)
   }
 
-  it("SIGKILL cannot be caught: the next extraction of the root sweeps the dead owner's directory", async () => {
+  it("SIGKILL cannot be caught: the next extraction sweeps the dead owner's directory", async () => {
     const dir = bigAnnotatedProject()
     const ended = await interruptedExtraction(dir, "SIGKILL")
     expect(ended.signal).toBe("SIGKILL")
-    const left = specDirs(dir)
+    const left = specDirs()
     expect(left).toHaveLength(1)
     // Its name records its owner (host tag, the child's pid, main thread 0),
     // whenever the kill landed (T-PS-22: no owner file to wait for).
     expect(left[0]).toMatch(new RegExp(`^\\.ts-lean-specs-${hostTag}-${String(ended.pid)}-0-[A-Za-z0-9]{6}$`))
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(program.modules[0]!.functions.filter((f) => f.specs !== null)).toHaveLength(300)
+    expect(specDirs()).toEqual([])
+    expect(specDirs()).toEqual([])
     expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
   }, 300_000)
 
@@ -321,11 +335,12 @@ ${EXTRACT}
 process.exit(9)
 `)
     expect(await exited).toEqual({ code: null, signal: "SIGKILL" })
-    const left = specDirs(dir)
+    const left = specDirs()
     expect(left).toHaveLength(1)
-    expect(readdirSync(join(dir, left[0]!))).toEqual([])
+    expect(readdirSync(join(tmpdir(), left[0]!))).toEqual([])
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(program.modules[0]!.functions.filter((f) => f.specs !== null)).toHaveLength(300)
+    expect(specDirs()).toEqual([])
     expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
     // Its owner was known from the moment it existed: the name records it.
     expect(left[0]).toMatch(new RegExp(`^\\.ts-lean-specs-[0-9a-f]{64}-${String(child.pid)}-0-[A-Za-z0-9]{6}$`))
@@ -435,14 +450,14 @@ process.exit(9)
     const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => child.on("exit", (code, sig) => resolve({ code, signal: sig })))
     let done = false
     void exited.then(() => { done = true })
-    while (!done && specDirs(dir).length === 0) await new Promise((resolve) => setTimeout(resolve, 2))
+    while (!done && specDirs().length === 0) await new Promise((resolve) => setTimeout(resolve, 2))
     expect(done, "the extraction ended before its spec directory was observed").toBe(false)
     child.kill("SIGINT")
     expect(await exited).toEqual({ code: 7, signal: null })
-    expect(specDirs(dir)).toEqual([])
+    expect(specDirs()).toEqual([])
   }, 300_000)
 
-  it("two processes extracting the same root at once: neither removes the other's live directory", async () => {
+  it("processes extracting the same root at once: neither removes the other's live directory", async () => {
     const dir = bigAnnotatedProject()
     const script = join(dir, "..", `${dir.split("/").pop()!}-pair.mjs`)
     writeFileSync(script, `const { extractProgram } = await import(${JSON.stringify(EXTRACT_URL)})\nconst { program } = await extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })\nconst n = program.modules[0].functions.filter((f) => f.specs !== null).length\nconst bad = program.diagnostics.filter((d) => /^TSL-E26/.test(d.code)).length\nprocess.exit(n === 300 && bad === 0 ? 0 : 3)\n`)
@@ -453,10 +468,10 @@ process.exit(9)
     })
     const codes = await Promise.all([run(), run(), run()])
     expect(codes).toEqual([0, 0, 0])
-    expect(specDirs(dir)).toEqual([])
+    expect(specDirs()).toEqual([])
   }, 300_000)
 
-  it("stays under the root: a tsconfig naming `types` resolves them from the root's node_modules (moved to the OS temp dir it fails TS2688)", async () => {
+  it("a tsconfig naming `types` resolves them from the root's node_modules, though the spec project is in the OS temp dir (unlinked it fails TS2688)", async () => {
     // The project fails to load at all when `types` cannot be resolved, so
     // the function need not use the declaration.
     const dir = project("//@ ensures __result > 0\nexport function g(n: number): number {\n  return n + 1\n}\n")
@@ -500,7 +515,7 @@ try {
 `)
     expect(await exited).toEqual({ code: 0, signal: null })
     expect(stdout().trim()).toBe("rejected injected 0,0,0")
-    expect(specDirs(dir)).toEqual([])
+    expect(specDirs()).toEqual([])
   }, 300_000)
 
   // The pass runs in whatever event-loop phase the host calls it from: at
@@ -521,7 +536,7 @@ process.exit(9)
 `)
       expect(await exited).toEqual({ code: null, signal: "SIGINT" })
       expect(stdout()).toBe("")
-      expect(specDirs(dir)).toEqual([])
+      expect(specDirs()).toEqual([])
     }, 300_000)
   }
 
@@ -571,8 +586,7 @@ console.log("after " + counts() + " " + results.join(","))
 `)
     expect(await exited).toEqual({ code: 0, signal: null })
     expect(stdout().trim().split("\n")).toEqual(["during 1,1,1", "during 1,1,1", "during 1,1,1", "after 0,0,0 300,300,300"])
-    expect(specDirs(a)).toEqual([])
-    expect(specDirs(b)).toEqual([])
+    expect(specDirs()).toEqual([])
   }, 300_000)
 
   it("a host's own listener stays and keeps receiving signals after the pass", async () => {
