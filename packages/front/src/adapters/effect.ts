@@ -1264,6 +1264,9 @@ export function schemaInputDomains(sourceFiles: readonly SourceFile[], repoRoot:
     }
     for (const statement of sf.statements ?? []) {
       if (statement.kind === SyntaxKind.FunctionDeclaration) {
+        // An overload signature is not the function (T-P6-85): a call from outside reaches the implementation's parameters,
+        // so a schema only an overload names is no input domain of it.
+        if (n(statement)["body"] === undefined) continue
         const name = textOf(n(statement)["name"] as Node | undefined)
         if (name !== undefined) visit(name, statement)
       } else if (statement.kind === SyntaxKind.VariableStatement) {

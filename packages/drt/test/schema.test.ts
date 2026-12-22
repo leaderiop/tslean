@@ -107,6 +107,10 @@ describe("schemaInputDomains is narrow: a missed domain is the conservative answ
         // function declarations and function expressions are visited like arrow functions
         "export function declared(n: number, x: typeof S.Type): string { return x + n }",
         "export const expressed = function (x: A): string { return x }",
+        // an overload signature is not the function (T-P6-85): the implementation's parameters are its input domains
+        "export function overloaded(x: typeof S.Type): string",
+        "export function overloaded(x: typeof S.Type, y: typeof Hidden.Type): string",
+        "export function overloaded(x: string, y?: typeof Hidden.Type): string { return x }",
         // a circular alias pair (a TS error, valid syntax): the cycle guard stops the walk, no domain, no RangeError
         "type C1 = C2",
         "type C2 = C1",
@@ -120,6 +124,7 @@ describe("schemaInputDomains is narrow: a missed domain is the conservative answ
         "twice#1 Hidden",
         "declared#1 S exported",
         "expressed#0 S exported",
+        "overloaded#1 Hidden",
       ])
     } finally {
       rmSync(dir, { recursive: true, force: true })

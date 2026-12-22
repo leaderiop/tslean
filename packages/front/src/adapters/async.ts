@@ -174,14 +174,18 @@ function declaredReturnType(ctx: LowerContext, node: Node): TypeRef | undefined 
 }
 
 /** The function-like declaration a callee identifier names (a `function` declaration, or the arrow or function
- * expression a `const` binds), through imports and aliases. */
+ * expression a `const` binds), through imports and aliases. Of an overload set it is the implementation (T-P6-85): a
+ * signature may say `async` and has no body, so judged by it a set whose body awaits would pass for one that does not. */
 function calleeFunction(ctx: LowerContext, callee: Node): Node | undefined {
   if (callee.kind !== SyntaxKind.Identifier) return undefined
   const symbol = certain(() => ctx.adapter.symbolAt(callee))
   if (symbol === undefined) return undefined
-  const declaration = certain(() => ctx.adapter.primaryDeclaration(certain(() => ctx.adapter.canonicalSymbol(symbol))))
+  const target = certain(() => ctx.adapter.canonicalSymbol(symbol))
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(target))
   if (declaration === undefined) return undefined
-  if (declaration.kind === SyntaxKind.FunctionDeclaration) return declaration
+  if (declaration.kind === SyntaxKind.FunctionDeclaration) {
+    return certain(() => ctx.adapter.declarationsOf(target)).find((d) => d.kind === SyntaxKind.FunctionDeclaration && (d as unknown as { body?: Node }).body !== undefined)
+  }
   if (declaration.kind === SyntaxKind.VariableDeclaration) {
     const initializer = (declaration as unknown as { initializer?: Node }).initializer
     const value = initializer === undefined ? undefined : skipParentheses(initializer)

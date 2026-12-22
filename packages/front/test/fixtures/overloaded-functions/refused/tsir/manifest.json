@@ -1,0 +1,499 @@
+{
+  "goldenVersion": "tsir-goldens/1",
+  "schemaVersion": "tsir/0.17",
+  "source": "tsconfig.json",
+  "scope": ".",
+  "modules": [
+    "input.ts"
+  ],
+  "refused": [
+    {
+      "decl": "v:input.ts#lies",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 257,
+        "end": 296,
+        "line": 5,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#believes",
+      "codes": [
+        "TSL-E217"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 415,
+        "end": 483,
+        "line": 10,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#narrow",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 573,
+        "end": 613,
+        "line": 15,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#wider",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 738,
+        "end": 790,
+        "line": 21,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#stops",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 980,
+        "end": 1019,
+        "line": 28,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#untyped",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1202,
+        "end": 1241,
+        "line": 33,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#omitted",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1459,
+        "end": 1501,
+        "line": 40,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#through",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 1763,
+        "end": 1821,
+        "line": 47,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#single",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 2105,
+        "end": 2146,
+        "line": 54,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#singleOptional",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 2248,
+        "end": 2297,
+        "line": 58,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#guard",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 2384,
+        "end": 2438,
+        "line": 63,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#generic",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 2594,
+        "end": 2629,
+        "line": 69,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#restOverload",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 2742,
+        "end": 2806,
+        "line": 75,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#restBody",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 2951,
+        "end": 2994,
+        "line": 80,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#defaulted",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 3124,
+        "end": 3169,
+        "line": 86,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#pattern",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 3338,
+        "end": 3399,
+        "line": 91,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#unannotated",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 3572,
+        "end": 3618,
+        "line": 96,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#extra",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 3745,
+        "end": 3785,
+        "line": 102,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#asCallback",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 4158,
+        "end": 4245,
+        "line": 114,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#asAlias",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 4246,
+        "end": 4325,
+        "line": 117,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:input.ts#asTyped",
+      "codes": [
+        "TSL-E230"
+      ],
+      "span": {
+        "file": "input.ts",
+        "start": 4326,
+        "end": 4428,
+        "line": 121,
+        "column": 1
+      }
+    }
+  ],
+  "typeSpans": [],
+  "errorDiagnostics": [
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 257,
+        "end": 296,
+        "line": 5,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 573,
+        "end": 613,
+        "line": 15,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 738,
+        "end": 790,
+        "line": 21,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 980,
+        "end": 1019,
+        "line": 28,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 1202,
+        "end": 1241,
+        "line": 33,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 1459,
+        "end": 1501,
+        "line": 40,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 1763,
+        "end": 1821,
+        "line": 47,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 2105,
+        "end": 2146,
+        "line": 54,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 2248,
+        "end": 2297,
+        "line": 58,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 2384,
+        "end": 2438,
+        "line": 63,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 2594,
+        "end": 2629,
+        "line": 69,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 2742,
+        "end": 2806,
+        "line": 75,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 2951,
+        "end": 2994,
+        "line": 80,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 3124,
+        "end": 3169,
+        "line": 86,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 3338,
+        "end": 3399,
+        "line": 91,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 3572,
+        "end": 3618,
+        "line": 96,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 3745,
+        "end": 3785,
+        "line": 102,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 4236,
+        "end": 4242,
+        "line": 115,
+        "column": 17
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 4299,
+        "end": 4300,
+        "line": 118,
+        "column": 9
+      }
+    },
+    {
+      "code": "TSL-E230",
+      "span": {
+        "file": "input.ts",
+        "start": 4406,
+        "end": 4412,
+        "line": 122,
+        "column": 36
+      }
+    },
+    {
+      "code": "TSL-E217",
+      "span": {
+        "file": "input.ts",
+        "start": 415,
+        "end": 483,
+        "line": 10,
+        "column": 1
+      }
+    }
+  ],
+  "realmReliances": [],
+  "schemaDomains": []
+}

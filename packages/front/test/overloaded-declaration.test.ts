@@ -57,8 +57,11 @@ const PICK = [
   "",
 ].join("\n")
 
-const OVERLOAD_SET = (label: string, signatures: number, lines: string) =>
-  `${label} is overloaded: ${signatures} call signature${signatures === 1 ? "" : "s"} and an implementation (lines ${lines}); an overload set is outside v0 (one signature per function)`
+const OUTSIDE = "an overload set is outside v0 (one signature per function)"
+/** T-P6-85 lowers a set whose signatures state what its implementation states (`overloaded-functions.test.ts`); a refused one
+ * names the first reason it is not. */
+const OVERLOAD_SET = (label: string, signatures: number, lines: string, reason: string) =>
+  `${label} is overloaded: ${signatures} call signature${signatures === 1 ? "" : "s"} and an implementation (lines ${lines}); ${reason}`
 
 describe("ts-lean verify --project: an overloaded function declaration is one report row (T-CHK-46, C09.49)", () => {
   it("the three-line project exits with a verdict and one row for pick, refused TSL-E230", () => {
@@ -140,22 +143,20 @@ describe("the extraction: one id per overloaded declaration, refused once, locat
     expect(rows("v:src/o.ts#pick")).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E230"] })])
     const pickDiagnostics = program.diagnostics.filter((d) => d.span.file === "src/o.ts")
     expect(pickDiagnostics.map((d) => [d.code, d.span.line])).toEqual([["TSL-E230", 1]])
-    expect(pickDiagnostics[0]?.message).toContain(OVERLOAD_SET("function pick", 2, "1-3"))
+    expect(pickDiagnostics[0]?.message).toContain(OVERLOAD_SET("function pick", 2, "1-3", "its implementation has no result annotation"))
     expect(fnNames).not.toContain("pick")
   })
 
   it("three signatures and an implementation: one row, the count and the lines named", () => {
     expect(rows("v:src/more.ts#three")).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E230"] })])
-    expect(at("src/more.ts", 7).map((d) => d.message)).toContainEqual(expect.stringContaining(OVERLOAD_SET("function three", 3, "7-10")))
+    expect(at("src/more.ts", 7).map((d) => d.message)).toContainEqual(expect.stringContaining(OVERLOAD_SET("function three", 3, "7-10", "call signature 1 returns `string` where the implementation returns `string | number | boolean`")))
     expect(fnNames).not.toContain("three")
   })
 
-  it("one visible signature and an implementation: still one overload set, one refused row, never extracted beside it", () => {
-    expect(rows("v:src/more.ts#one")).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E230"] })])
-    expect(at("src/more.ts", 1).map((d) => d.message)).toContainEqual(expect.stringContaining(OVERLOAD_SET("function one", 1, "1-2")))
-    expect(fnNames).not.toContain("one")
-    // Its caller depends on a refused declaration.
-    expect(rows("v:src/more.ts#useOne")).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E217"] })])
+  it("one visible signature and an implementation: still one overload set and one row, extracted at the implementation (T-P6-85)", () => {
+    expect(rows("v:src/more.ts#one")).toEqual([expect.objectContaining({ status: "extracted", codes: [], span: expect.objectContaining({ line: 2 }) })])
+    expect(fnNames.filter((n) => n === "one")).toEqual(["one"])
+    expect(rows("v:src/more.ts#useOne")).toEqual([expect.objectContaining({ status: "extracted" })])
   })
 
   it("a generic overload set: one row for the declaration, no instance extracted beside it", () => {
@@ -172,7 +173,7 @@ describe("the extraction: one id per overloaded declaration, refused once, locat
 
   it("an overloaded method of a class: one row for the method, refused at its first signature, naming the overload set", () => {
     expect(rows("v:src/cls.ts#Box.get")).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E230"] })])
-    expect(at("src/cls.ts", 3).map((d) => d.message)).toContainEqual(expect.stringContaining(OVERLOAD_SET("method Box.get", 2, "3-5")))
+    expect(at("src/cls.ts", 3).map((d) => d.message)).toContainEqual(expect.stringContaining(OVERLOAD_SET("method Box.get", 2, "3-5", OUTSIDE)))
   })
 
   it("an overloaded exported const with a call-signature type (T-CHK-30's territory): one row", () => {

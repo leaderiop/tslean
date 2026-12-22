@@ -495,7 +495,10 @@ function closeOverRefusedDependencies(
 export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string): number {
   const lowered = new Set(program.modules.map((m) => m.path))
   const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes }, presentDeclarations(program))
-  refuseAfterLowering(program, outcomes, refusals)
+  // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): each finds the same
+  // refusal, which is reported once.
+  const same = (a: LateRefusal, b: LateRefusal): boolean => a.decl === b.decl && a.code === b.code && a.message === b.message
+  refuseAfterLowering(program, outcomes, refusals.filter((refusal, index) => refusals.findIndex((other) => same(refusal, other)) === index))
   return refusals.length
 }
 
@@ -661,14 +664,16 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     // An overloaded function declaration (its call signatures, then the implementation) is ONE declaration: one id, one
     // outcome (T-CHK-46, C09.49). Its statements are consumed together here, never lowered one signature at a time.
     const overloads = overloadSet(statements, index)
-    if (overloads.length > 1) index += overloads.length - 1
-    const outcome = overloads.length > 1
-      ? refuseOverloadSet(ctx, overloads, rel)
-      : containFailure(ctx, statement, rel, functions, constants, externals, () => lowerTopLevel(ctx, statement, rel, functions, constants, externals))
+    index += overloads.length - 1
+    // The statement that runs: the implementation of an overload set (T-P6-85), the statement itself otherwise.
+    const running = overloads[overloads.length - 1]!
+    const outcome = containFailure(ctx, running, rel, functions, constants, externals, () =>
+      overloads.length > 1 ? lowerOverloadSet(ctx, overloads, rel, functions, constants, externals) : lowerTopLevel(ctx, statement, rel, functions, constants, externals),
+    )
     // No binding outlives the declaration that made it (T-P0-54).
     if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) outlived the top-level declaration ${name} of ${rel}`)
     pushAll(diagnostics, ctx.diagnostics.slice(before))
-    for (const entry of outcome) outcomes.push({ ...entry, span: span(ctx, statement) })
+    for (const entry of outcome) outcomes.push({ ...entry, span: entry.span ?? span(ctx, running) })
     void name
   }
   return { functions, constants, externals: oneEntryPerExternal(externals), diagnostics, outcomes }
@@ -706,23 +711,118 @@ function overloadSet(statements: readonly Node[], start: number): readonly Node[
 }
 
 /** The located refusal of an overload set, at its first signature, naming it: the count of call signatures, whether an
- * implementation follows, and the lines it spans. TSIR has one signature per function (T-CHK-30 refuses overloaded function
- * TYPES with the same code), and the implementation signature is not what a caller sees, so the set is refused whole. */
-function overloadRefusal(ctx: LowerContext, label: string, run: readonly Node[]): Diagnostic {
+ * implementation follows, the lines it spans, and why it is not lowered. TSIR has one signature per function (T-CHK-30
+ * refuses overloaded function TYPES with the same code). */
+function overloadRefusal(ctx: LowerContext, label: string, run: readonly Node[], reason: string): Diagnostic {
   const signatures = run.filter((node) => !hasBody(node)).length
   const implemented = hasBody(run[run.length - 1]!)
   const lines = `${span(ctx, run[0]!).line}-${span(ctx, run[run.length - 1]!).line}`
-  return refuseStmt(ctx, "TSL-E230", run[0]!, `${label} is overloaded: ${signatures} call signature${signatures === 1 ? "" : "s"} and ${implemented ? "an implementation" : "no implementation"} (lines ${lines}); an overload set is outside v0 (one signature per function)`)
+  return refuseStmt(ctx, "TSL-E230", run[0]!, `${label} is overloaded: ${signatures} call signature${signatures === 1 ? "" : "s"} and ${implemented ? "an implementation" : "no implementation"} (lines ${lines}); ${reason}`)
 }
 
-/** One outcome for a top-level overload set (T-CHK-46, C09.49). An ambient set (`declare function`) keeps its `TSL-E243`
- * (one refusal, at the first signature); any other is refused `TSL-E230` by `overloadRefusal`. */
-function refuseOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string): DeclarationOutcome[] {
+/** Why an overload set with no lowering of its own is refused (a method's, and one without an implementation). */
+const OVERLOADS_OUTSIDE_V0 = "an overload set is outside v0 (one signature per function)"
+
+/** The one outcome of a top-level overload set (T-CHK-46, C09.49; T-P6-85). An ambient set (`declare function`) keeps its
+ * `TSL-E243` (one refusal, at the first signature).
+ *
+ * JavaScript runs the implementation, whichever overload the checker picks, so the function is the implementation: its
+ * parameters, its result, its body and its span. A call is typed by the overload it resolves to, and TypeScript checks an
+ * overload against the implementation only loosely (the results need to be assignable in EITHER direction, `any` passes for
+ * every parameter), so what the overload says of the arguments and of the result is a claim. `overloadGap` admits the set only when each claim is a fact read off the
+ * implementation signature; every call is then a call that signature accepts itself, with the result type it states, and no
+ * call site needs a rule of its own. Any other set is refused whole, `TSL-E230` at its first signature. */
+function lowerOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string, functions: TsirFunction[], constants: TsirConst[], externals: TsirExternal[]): DeclarationOutcome[] {
   const first = run[0]!
-  if (isAmbientStatement(first)) return lowerAmbient(ctx, first, rel)
+  const refusedAt = (outcomes: readonly DeclarationOutcome[]) => outcomes.map((outcome) => ({ ...outcome, span: span(ctx, first) }))
+  if (isAmbientStatement(first)) return refusedAt(lowerAmbient(ctx, first, rel))
+  const gap = overloadGap(ctx, run)
+  if (gap === undefined) return lowerTopLevel(ctx, run[run.length - 1]!, rel, functions, constants, externals)
   const name = declarationName(first) ?? "<anonymous>"
-  const diagnostic = overloadRefusal(ctx, `function ${name}`, run)
-  return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  const diagnostic = overloadRefusal(ctx, `function ${name}`, run, gap)
+  return refusedAt([{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }])
+}
+
+/** The first claim of an overload set that its implementation signature does not state (T-P6-85), in words; `undefined`
+ * when there is none. Judged on the checker's types, not on mapped ones (`1 | 2` and `number` are both `num`):
+ *
+ * - result: every overload has the implementation's own result type. A narrower one is what the set wants a caller to
+ *   believe and the body is not checked against it (`pick(a: string): string` over a body that returns `string | number`);
+ *   a wider one is true, but the call's type would not be the type of the value the function returns;
+ * - arguments: every value an overload admits at a position is admitted there by the implementation (`admitsArguments`), and
+ *   a position the overload does not have takes `undefined`. An overload with more parameters than the implementation is
+ *   refused: the call would pass an argument the function does not take;
+ * - the function as a value: with two or more overloads its type is an overload set, refused where it is mapped (T-CHK-30);
+ *   with ONE the checker types it by that overload, a plain function type, so that overload must have the implementation's
+ *   parameter types exactly.
+ *
+ * Not lowered, whatever the types: a generic set (an instance is chosen by the overload's type arguments), a rest parameter
+ * (the call packs its arguments by the overload), a parameter of the implementation with a default value or a binding
+ * pattern, an implementation without a result annotation (both are read from the declaration's signature, and the checker
+ * gives the overloads'), and a type predicate or an assertion (a claim the result type does not show). */
+function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefined {
+  interface Declared {
+    readonly name: Node
+    readonly parameters: readonly { readonly name: Node; readonly initializer?: Node; readonly dotDotDotToken?: unknown }[]
+    readonly type?: Node
+  }
+  const implementation = run[run.length - 1]!
+  if (!hasBody(implementation)) return OVERLOADS_OUTSIDE_V0
+  if (run.some(hasTypeParameters)) return "an overload set with type parameters is outside v0"
+  if (run.some((node) => (node as unknown as Declared).type?.kind === SyntaxKind.TypePredicate)) return "a type predicate or an assertion in an overload set is outside v0"
+  const view = implementation as unknown as Declared
+  // `this` is no argument, and the checker's signatures omit it (`lowerFunctionLikeBound`).
+  const parameters = view.parameters.filter((parameter) => identifierText(parameter.name) !== "this")
+  for (const parameter of parameters) {
+    const text = parameter.name.getText()
+    if (parameter.dotDotDotToken !== undefined) return `the rest parameter \`${text}\` of its implementation is outside v0`
+    if (parameter.initializer !== undefined) return `the default value of the parameter \`${text}\` of its implementation is outside v0`
+    if (identifierText(parameter.name) === undefined) return `the destructuring parameter \`${text}\` of its implementation is outside v0`
+  }
+  if (view.type === undefined) return "its implementation has no result annotation, so nothing states what the body returns"
+  const typeOf = (node: Node): TypeRef => certain(() => ctx.adapter.typeAt(node)) ?? bug(`no checker type at SyntaxKind ${node.kind}`)
+  const text = (type: TypeRef): string => certain(() => ctx.adapter.typeText(type, implementation))
+  const signatures = certain(() => ctx.adapter.callSignatures(typeOf(implementation)))
+  if (signatures.length !== run.length - 1) return `the checker sees ${signatures.length} call signatures: another declaration of the name adds one`
+  const result = typeOf(view.type)
+  const declared = parameters.map((parameter) => typeOf(parameter.name))
+  for (const [index, signature] of signatures.entries()) {
+    const label = `call signature ${index + 1}`
+    const shape = ctx.adapter.signatureShape(signature)
+    if (certain(() => shape.rest)) return `the rest parameter of ${label} is outside v0`
+    const returned = certain(() => shape.returnType) ?? bug(`${label} has no result type`)
+    if (ctx.adapter.typeId(returned) !== ctx.adapter.typeId(result)) return `${label} returns \`${text(returned)}\` where the implementation returns \`${text(result)}\`, and a call would be typed by the first while the body returns the second`
+    const taken = certain(() => shape.parameters).length
+    if (taken > declared.length) return `${label} has ${taken} parameters where the implementation has ${declared.length}`
+    for (const [position, type] of declared.entries()) {
+      const parameter = `parameter \`${parameters[position]!.name.getText()}\``
+      if (position >= taken) {
+        if (signatures.length === 1 || !certain(() => ctx.adapter.unionParts(type)).some((part) => ctx.adapter.typeFacts(part).has("undefined"))) return `${label} omits the ${parameter} of the implementation, typed \`${text(type)}\``
+        continue
+      }
+      const passed = certain(() => ctx.adapter.parameterType(signature, position)) ?? bug(`${label} has no type at parameter ${position + 1}`)
+      const agrees = signatures.length === 1 ? ctx.adapter.typeId(passed) === ctx.adapter.typeId(type) : admitsArguments(ctx, type, passed)
+      if (!agrees) return `${label} passes \`${text(passed)}\` to the ${parameter} of the implementation, typed \`${text(type)}\``
+    }
+  }
+  return undefined
+}
+
+const PRIMITIVE_FACTS = ["stringLike", "numberLike", "booleanLike", "bigintLike", "null", "undefined"] as const
+
+/** Whether every value assignable to `passed` is assignable to `declared` DIRECTLY, not only through `passed`: TypeScript's
+ * assignability is not transitive (`{ x; y: number }` to `{ x }` to `{ x; y?: string }`), and the argument of a call reaches
+ * the implementation's parameter from its own type. So each constituent of `passed` is a constituent of `declared` too, or a
+ * primitive assignable to it (what is assignable to a primitive type is primitive, where the relation is inclusion), or
+ * `declared` is `unknown`. */
+function admitsArguments(ctx: LowerContext, declared: TypeRef, passed: TypeRef): boolean {
+  if (ctx.adapter.typeFacts(declared).has("unknown")) return true
+  const own = new Set(certain(() => ctx.adapter.unionParts(declared)).map((part) => ctx.adapter.typeId(part)))
+  return certain(() => ctx.adapter.unionParts(passed)).every((part) => {
+    if (own.has(ctx.adapter.typeId(part))) return true
+    const facts = ctx.adapter.typeFacts(part)
+    return PRIMITIVE_FACTS.some((fact) => facts.has(fact)) && certain(() => ctx.adapter.isAssignable(part, declared)) === true
+  })
 }
 
 /** Lower one top-level declaration; if its lowering throws (a node the
@@ -1724,7 +1824,7 @@ function lowerClass(
       const overloads = overloadRun(nodes, index, (node) => members.find((m) => m.node === node)?.key, () => false)
       if (overloads.length > 1) {
         index += overloads.length - 1
-        const diagnostic = overloadRefusal(ctx, `method ${name}.${member.key}`, overloads)
+        const diagnostic = overloadRefusal(ctx, `method ${name}.${member.key}`, overloads, OVERLOADS_OUTSIDE_V0)
         memberOutcomes.push({ decl, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
         continue
       }

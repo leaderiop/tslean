@@ -1,0 +1,319 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-1",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 25,
+        "end": 1232,
+        "file": "input.ts",
+        "line": 33,
+        "start": 1226
+      }
+    },
+    {
+      "id": "a:trust-2",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 25,
+        "end": 1227,
+        "file": "input.ts",
+        "line": 33,
+        "start": 1226
+      }
+    },
+    {
+      "id": "a:trust-3",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 28,
+        "end": 1232,
+        "file": "input.ts",
+        "line": 33,
+        "start": 1229
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.7",
+      "k": "realm",
+      "note": "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.8",
+      "k": "realm",
+      "note": "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "input.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "k": "var",
+              "ref": "l:x",
+              "span": {
+                "column": 45,
+                "end": 4155,
+                "file": "input.ts",
+                "line": 112,
+                "start": 4154
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 10,
+              "end": 4155,
+              "file": "input.ts",
+              "line": 112,
+              "start": 4119
+            },
+            "test": {
+              "arg": {
+                "k": "var",
+                "ref": "l:x",
+                "span": {
+                  "column": 17,
+                  "end": 4127,
+                  "file": "input.ts",
+                  "line": 112,
+                  "start": 4126
+                },
+                "type": {
+                  "decl": "t:input.ts#StringOrNumber",
+                  "k": "ref"
+                }
+              },
+              "k": "typeTest",
+              "op": "typeof",
+              "span": {
+                "column": 23,
+                "end": 4140,
+                "file": "input.ts",
+                "line": 112,
+                "start": 4132
+              },
+              "type": {
+                "k": "bool"
+              },
+              "value": "string"
+            },
+            "then": {
+              "k": "field",
+              "name": "length",
+              "obj": {
+                "k": "var",
+                "ref": "l:x",
+                "span": {
+                  "column": 34,
+                  "end": 4144,
+                  "file": "input.ts",
+                  "line": 112,
+                  "start": 4143
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 34,
+                "end": 4151,
+                "file": "input.ts",
+                "line": 112,
+                "start": 4143
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:input.ts#valued",
+      "name": "valued",
+      "ownership": {
+        "borrowedLocals": [
+          "l:x"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:x",
+          "name": "x",
+          "type": {
+            "decl": "t:input.ts#StringOrNumber",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 4157,
+        "file": "input.ts",
+        "line": 111,
+        "start": 4057
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "input.ts",
+  "types": [
+    {
+      "id": "t:input.ts#StringOrNumber",
+      "k": "typeofUnion",
+      "members": [
+        {
+          "k": "str"
+        },
+        {
+          "k": "num"
+        }
+      ],
+      "name": "StringOrNumber",
+      "span": {
+        "column": 24,
+        "end": 4081,
+        "file": "input.ts",
+        "line": 111,
+        "start": 4080
+      }
+    },
+    {
+      "id": "t:input.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "k": "enum",
+      "members": [
+        "bigint",
+        "boolean",
+        "function",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "undefined"
+      ],
+      "name": "EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "span": {
+        "column": 10,
+        "end": 4127,
+        "file": "input.ts",
+        "line": 112,
+        "start": 4119
+      }
+    }
+  ]
+}

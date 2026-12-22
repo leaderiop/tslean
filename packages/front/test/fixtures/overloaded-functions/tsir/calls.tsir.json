@@ -1,0 +1,2080 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-1",
+      "k": "numberInput",
+      "note": "arities: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 1056,
+        "file": "calls.ts",
+        "line": 33,
+        "start": 960
+      }
+    },
+    {
+      "id": "a:trust-2",
+      "k": "numberInput",
+      "note": "circleArea: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 1143,
+        "file": "calls.ts",
+        "line": 36,
+        "start": 1057
+      }
+    },
+    {
+      "id": "a:trust-3",
+      "k": "numberInput",
+      "note": "count: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 1453,
+        "file": "calls.ts",
+        "line": 48,
+        "start": 1387
+      }
+    },
+    {
+      "id": "a:trust-4",
+      "k": "numberInput",
+      "note": "sizeOfNumber: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 868,
+        "file": "calls.ts",
+        "line": 27,
+        "start": 796
+      }
+    },
+    {
+      "id": "a:trust-5",
+      "k": "numberInput",
+      "note": "squareArea: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 1301,
+        "file": "calls.ts",
+        "line": 42,
+        "start": 1209
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.7",
+      "k": "realm",
+      "note": "a value typed `Date` is an object with a [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype% (`instanceof Date` holds)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.8",
+      "k": "realm",
+      "note": "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "calls.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 19,
+                      "end": 1035,
+                      "file": "calls.ts",
+                      "line": 34,
+                      "start": 1034
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:input.ts#arity",
+                "k": "call",
+                "span": {
+                  "column": 13,
+                  "end": 1036,
+                  "file": "calls.ts",
+                  "line": 34,
+                  "start": 1028
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 10,
+                  "end": 1054,
+                  "file": "calls.ts",
+                  "line": 34,
+                  "start": 1025
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": ", "
+              },
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 32,
+                      "end": 1048,
+                      "file": "calls.ts",
+                      "line": 34,
+                      "start": 1047
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 35,
+                      "end": 1051,
+                      "file": "calls.ts",
+                      "line": 34,
+                      "start": 1050
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:input.ts#arity",
+                "k": "call",
+                "span": {
+                  "column": 26,
+                  "end": 1052,
+                  "file": "calls.ts",
+                  "line": 34,
+                  "start": 1041
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "span": {
+              "column": 10,
+              "end": 1054,
+              "file": "calls.ts",
+              "line": 34,
+              "start": 1025
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#arities",
+      "name": "arities",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 1,
+        "end": 1056,
+        "file": "calls.ts",
+        "line": 33,
+        "start": 960
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "decl": "t:calls.ts#RecordKindR-5d2f0831f567",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 23,
+                        "end": 1135,
+                        "file": "calls.ts",
+                        "line": 37,
+                        "start": 1127
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": "circle"
+                      },
+                      "value": "circle"
+                    }
+                  },
+                  {
+                    "name": "r",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:r",
+                      "span": {
+                        "column": 33,
+                        "end": 1138,
+                        "file": "calls.ts",
+                        "line": 37,
+                        "start": 1137
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 15,
+                  "end": 1140,
+                  "file": "calls.ts",
+                  "line": 37,
+                  "start": 1119
+                },
+                "type": {
+                  "decl": "t:calls.ts#RecordKindR-5d2f0831f567",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:input.ts#area",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 1141,
+              "file": "calls.ts",
+              "line": 37,
+              "start": 1114
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#circleArea",
+      "name": "circleArea",
+      "ownership": {
+        "borrowedLocals": [
+          "l:r"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:r",
+          "name": "r",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 1143,
+        "file": "calls.ts",
+        "line": 36,
+        "start": 1057
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:n",
+                "span": {
+                  "column": 20,
+                  "end": 1450,
+                  "file": "calls.ts",
+                  "line": 49,
+                  "start": 1449
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:input.ts#countdown",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 1451,
+              "file": "calls.ts",
+              "line": 49,
+              "start": 1439
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#count",
+      "name": "count",
+      "ownership": {
+        "borrowedLocals": [
+          "l:n"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:n",
+          "name": "n",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 1453,
+        "file": "calls.ts",
+        "line": 48,
+        "start": 1387
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 19,
+                  "end": 718,
+                  "file": "calls.ts",
+                  "line": 22,
+                  "start": 717
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 22,
+                  "end": 721,
+                  "file": "calls.ts",
+                  "line": 22,
+                  "start": 720
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "callee": "v:input.ts#diffDays",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 722,
+              "file": "calls.ts",
+              "line": 22,
+              "start": 708
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#daysBoth",
+      "name": "daysBoth",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 724,
+        "file": "calls.ts",
+        "line": 21,
+        "start": 642
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 19,
+                  "end": 623,
+                  "file": "calls.ts",
+                  "line": 19,
+                  "start": 622
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 22,
+                  "end": 629,
+                  "file": "calls.ts",
+                  "line": 19,
+                  "start": 625
+                },
+                "type": {
+                  "k": "null"
+                },
+                "value": null
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 28,
+                  "end": 638,
+                  "file": "calls.ts",
+                  "line": 19,
+                  "start": 631
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "floor"
+                },
+                "value": "floor"
+              }
+            ],
+            "callee": "v:input.ts#diffDays",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 639,
+              "file": "calls.ts",
+              "line": 19,
+              "start": 613
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#daysNull",
+      "name": "daysNull",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 641,
+        "file": "calls.ts",
+        "line": 18,
+        "start": 558
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 19,
+                  "end": 554,
+                  "file": "calls.ts",
+                  "line": 16,
+                  "start": 553
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "callee": "v:input.ts#diffDays",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 555,
+              "file": "calls.ts",
+              "line": 16,
+              "start": 544
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#daysOmitted",
+      "name": "daysOmitted",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 557,
+        "file": "calls.ts",
+        "line": 15,
+        "start": 486
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 18,
+                      "end": 1509,
+                      "file": "calls.ts",
+                      "line": 52,
+                      "start": 1505
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": true
+                    },
+                    "value": true
+                  }
+                ],
+                "callee": "v:input.ts#flag",
+                "k": "call",
+                "span": {
+                  "column": 13,
+                  "end": 1510,
+                  "file": "calls.ts",
+                  "line": 52,
+                  "start": 1500
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 10,
+                  "end": 1527,
+                  "file": "calls.ts",
+                  "line": 52,
+                  "start": 1497
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": " "
+              },
+              {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 32,
+                      "end": 1524,
+                      "file": "calls.ts",
+                      "line": 52,
+                      "start": 1519
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": false
+                    },
+                    "value": false
+                  }
+                ],
+                "callee": "v:input.ts#flag",
+                "k": "call",
+                "span": {
+                  "column": 27,
+                  "end": 1525,
+                  "file": "calls.ts",
+                  "line": 52,
+                  "start": 1514
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "span": {
+              "column": 10,
+              "end": 1527,
+              "file": "calls.ts",
+              "line": 52,
+              "start": 1497
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#flags",
+      "name": "flags",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 1,
+        "end": 1529,
+        "file": "calls.ts",
+        "line": 51,
+        "start": 1454
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:c",
+                "span": {
+                  "column": 15,
+                  "end": 1205,
+                  "file": "calls.ts",
+                  "line": 40,
+                  "start": 1204
+                },
+                "type": {
+                  "decl": "t:calls.ts#RecordKindR-5d2f0831f567",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:input.ts#area",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 1206,
+              "file": "calls.ts",
+              "line": 40,
+              "start": 1199
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#heldArea",
+      "name": "heldArea",
+      "ownership": {
+        "borrowedLocals": [
+          "l:c"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:c",
+          "name": "c",
+          "type": {
+            "decl": "t:calls.ts#RecordKindR-5d2f0831f567",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 1208,
+        "file": "calls.ts",
+        "line": 39,
+        "start": 1144
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 18,
+                  "end": 390,
+                  "file": "calls.ts",
+                  "line": 10,
+                  "start": 386
+                },
+                "type": {
+                  "k": "null"
+                },
+                "value": null
+              },
+              {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 24,
+                  "end": 393,
+                  "file": "calls.ts",
+                  "line": 10,
+                  "start": 392
+                },
+                "type": {
+                  "decl": "t:calls.ts#StringOrDate",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:input.ts#sameDay",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 394,
+              "file": "calls.ts",
+              "line": 10,
+              "start": 378
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#sameDayNullFirst",
+      "name": "sameDayNullFirst",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:b"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:calls.ts#StringOrDate",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 396,
+        "file": "calls.ts",
+        "line": 9,
+        "start": 311
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 18,
+                  "end": 211,
+                  "file": "calls.ts",
+                  "line": 4,
+                  "start": 210
+                },
+                "type": {
+                  "decl": "t:calls.ts#StringOrDate",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:input.ts#sameDay",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 212,
+              "file": "calls.ts",
+              "line": 4,
+              "start": 202
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#sameDayOne",
+      "name": "sameDayOne",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:a"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:calls.ts#StringOrDate",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 214,
+        "file": "calls.ts",
+        "line": 3,
+        "start": 141
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 18,
+                  "end": 479,
+                  "file": "calls.ts",
+                  "line": 13,
+                  "start": 478
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 21,
+                  "end": 482,
+                  "file": "calls.ts",
+                  "line": 13,
+                  "start": 481
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "callee": "v:input.ts#sameDay",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 483,
+              "file": "calls.ts",
+              "line": 13,
+              "start": 470
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#sameDayStrings",
+      "name": "sameDayStrings",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 485,
+        "file": "calls.ts",
+        "line": 12,
+        "start": 397
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 18,
+                  "end": 304,
+                  "file": "calls.ts",
+                  "line": 7,
+                  "start": 303
+                },
+                "type": {
+                  "decl": "t:calls.ts#StringOrDate",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 21,
+                  "end": 307,
+                  "file": "calls.ts",
+                  "line": 7,
+                  "start": 306
+                },
+                "type": {
+                  "k": "option",
+                  "none": "null",
+                  "some": {
+                    "decl": "t:calls.ts#StringOrDate",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "callee": "v:input.ts#sameDay",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 308,
+              "file": "calls.ts",
+              "line": 7,
+              "start": 295
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#sameDayTwo",
+      "name": "sameDayTwo",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:calls.ts#StringOrDate",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "option",
+            "none": "null",
+            "some": {
+              "decl": "t:calls.ts#StringOrDate",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 310,
+        "file": "calls.ts",
+        "line": 6,
+        "start": 215
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:x",
+                    "span": {
+                      "column": 15,
+                      "end": 861,
+                      "file": "calls.ts",
+                      "line": 28,
+                      "start": 860
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:input.ts#size",
+                "k": "call",
+                "span": {
+                  "column": 10,
+                  "end": 862,
+                  "file": "calls.ts",
+                  "line": 28,
+                  "start": 855
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 20,
+                  "end": 866,
+                  "file": "calls.ts",
+                  "line": 28,
+                  "start": 865
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 1
+                },
+                "value": 1
+              }
+            ],
+            "k": "num",
+            "op": "add",
+            "span": {
+              "column": 10,
+              "end": 866,
+              "file": "calls.ts",
+              "line": 28,
+              "start": 855
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#sizeOfNumber",
+      "name": "sizeOfNumber",
+      "ownership": {
+        "borrowedLocals": [
+          "l:x"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:x",
+          "name": "x",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 868,
+        "file": "calls.ts",
+        "line": 27,
+        "start": 796
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:x",
+                    "span": {
+                      "column": 15,
+                      "end": 788,
+                      "file": "calls.ts",
+                      "line": 25,
+                      "start": 787
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "callee": "v:input.ts#size",
+                "k": "call",
+                "span": {
+                  "column": 10,
+                  "end": 789,
+                  "file": "calls.ts",
+                  "line": 25,
+                  "start": 782
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 20,
+                  "end": 793,
+                  "file": "calls.ts",
+                  "line": 25,
+                  "start": 792
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 1
+                },
+                "value": 1
+              }
+            ],
+            "k": "num",
+            "op": "add",
+            "span": {
+              "column": 10,
+              "end": 793,
+              "file": "calls.ts",
+              "line": 25,
+              "start": 782
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#sizeOfText",
+      "name": "sizeOfText",
+      "ownership": {
+        "borrowedLocals": [
+          "l:x"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:x",
+          "name": "x",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 795,
+        "file": "calls.ts",
+        "line": 24,
+        "start": 725
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:x",
+                      "span": {
+                        "column": 29,
+                        "end": 955,
+                        "file": "calls.ts",
+                        "line": 31,
+                        "start": 954
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "callee": "v:input.ts#size",
+                  "k": "call",
+                  "span": {
+                    "column": 24,
+                    "end": 956,
+                    "file": "calls.ts",
+                    "line": 31,
+                    "start": 949
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:x",
+                    "name": "x",
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 17,
+                  "end": 956,
+                  "file": "calls.ts",
+                  "line": 31,
+                  "start": 942
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "str"
+                    }
+                  ],
+                  "result": {
+                    "k": "num"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": "Array.map",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.map",
+            "receiver": {
+              "k": "var",
+              "ref": "l:xs",
+              "span": {
+                "column": 10,
+                "end": 937,
+                "file": "calls.ts",
+                "line": 31,
+                "start": 935
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 957,
+              "file": "calls.ts",
+              "line": 31,
+              "start": 935
+            },
+            "type": {
+              "elem": {
+                "k": "num"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#sizes",
+      "name": "sizes",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:xs"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:xs",
+          "name": "xs",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "num"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "span": {
+        "column": 1,
+        "end": 959,
+        "file": "calls.ts",
+        "line": 30,
+        "start": 869
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "decl": "t:calls.ts#RecordKindSide-060a0e10a384",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 23,
+                        "end": 1290,
+                        "file": "calls.ts",
+                        "line": 43,
+                        "start": 1282
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": "square"
+                      },
+                      "value": "square"
+                    }
+                  },
+                  {
+                    "name": "side",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:side",
+                      "span": {
+                        "column": 33,
+                        "end": 1296,
+                        "file": "calls.ts",
+                        "line": 43,
+                        "start": 1292
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 15,
+                  "end": 1298,
+                  "file": "calls.ts",
+                  "line": 43,
+                  "start": 1274
+                },
+                "type": {
+                  "decl": "t:calls.ts#RecordKindSide-060a0e10a384",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:input.ts#area",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 1299,
+              "file": "calls.ts",
+              "line": 43,
+              "start": 1269
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#squareArea",
+      "name": "squareArea",
+      "ownership": {
+        "borrowedLocals": [
+          "l:side"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:side",
+          "name": "side",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 1301,
+        "file": "calls.ts",
+        "line": 42,
+        "start": 1209
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "v:input.ts#twice",
+                "span": {
+                  "column": 17,
+                  "end": 1383,
+                  "file": "calls.ts",
+                  "line": 46,
+                  "start": 1378
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "num"
+                    }
+                  ],
+                  "result": {
+                    "k": "num"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": "Array.map",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.map",
+            "receiver": {
+              "k": "var",
+              "ref": "l:xs",
+              "span": {
+                "column": 10,
+                "end": 1373,
+                "file": "calls.ts",
+                "line": 46,
+                "start": 1371
+              },
+              "type": {
+                "elem": {
+                  "k": "num"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 1384,
+              "file": "calls.ts",
+              "line": 46,
+              "start": 1371
+            },
+            "type": {
+              "elem": {
+                "k": "num"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:calls.ts#twiceAll",
+      "name": "twiceAll",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:xs"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:xs",
+          "name": "xs",
+          "type": {
+            "elem": {
+              "k": "num"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "num"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "span": {
+        "column": 1,
+        "end": 1386,
+        "file": "calls.ts",
+        "line": 45,
+        "start": 1302
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "calls.ts",
+  "types": [
+    {
+      "id": "t:calls.ts#StringOrDate",
+      "k": "typeofUnion",
+      "members": [
+        {
+          "k": "str"
+        },
+        {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "es/Date"
+          }
+        }
+      ],
+      "name": "StringOrDate",
+      "span": {
+        "column": 28,
+        "end": 169,
+        "file": "calls.ts",
+        "line": 3,
+        "start": 168
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "kind",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "circle"
+          }
+        },
+        {
+          "name": "r",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:calls.ts#RecordKindR-5d2f0831f567",
+      "k": "record",
+      "name": "RecordKindR-5d2f0831f567",
+      "span": {
+        "column": 15,
+        "end": 1140,
+        "file": "calls.ts",
+        "line": 37,
+        "start": 1119
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "kind",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "square"
+          }
+        },
+        {
+          "name": "side",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:calls.ts#RecordKindSide-060a0e10a384",
+      "k": "record",
+      "name": "RecordKindSide-060a0e10a384",
+      "span": {
+        "column": 15,
+        "end": 1298,
+        "file": "calls.ts",
+        "line": 43,
+        "start": 1274
+      }
+    }
+  ]
+}
