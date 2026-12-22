@@ -3,9 +3,9 @@ id: T-P6-79
 title: "The register entry of a counted assumption id (`a:cast.1`) states only the first module's trust point, and a located realm.4 or Effect entry has no source"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf128-impl-T-P6-79
+claimed_at: 2026-12-22T16:51Z
 size: S
 priority: normal
 depends_on: [T-P6-78]
@@ -21,7 +21,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-359
 ---
 
 # T-P6-79 — Counted assumption ids and the source of located realm entries in the register
