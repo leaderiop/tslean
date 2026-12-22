@@ -19,6 +19,8 @@ touches:
   - ".tasks/FINDINGS.md"
   - ".tasks/templates/TASK.md"
   - ".tasks/epics/TRK/README.md"
+  - "scripts/mutation-ledger.mjs"
+  - "tests/mutation-ledger.test.ts"
 kpis: []
 adrs: []
 evidence: []
