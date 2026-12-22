@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 41 | 0 | 47 | 82 % |
+| [TRK](epics/TRK/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 42 | 0 | 47 | 84 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 4 | 2 | 0 | 0 | 0 | 0 | 258 | 0 | 264 | 98 % |
+| **all** | 4 | 1 | 0 | 0 | 0 | 0 | 259 | 0 | 264 | 98 % |
 
-Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 6 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 159, M = 82, L = 23 · remaining effort ≈ 5.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -78,7 +78,7 @@ _None._
 | T13 | The PROTOCOL §9 merge step ("regenerate TRACKER"), the §6.5 filing step ("add it to TRACK… | T-TRK-12 (`done`) | closed |
 | T14 | The step-10 tracker guard added by T-TRK-11 is pinned only by source-text assertions, bec… | T-TRK-13 (`done`) | closed |
 | T15 | The real spawn adapter (`scripts/lib/plan-lint-spawn.mjs`) and step wrapper (`scripts/che… | T-TRK-14 (`done`) | closed |
-| T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`claimed`) | open |
+| T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`done`) | closed |
 | T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`done`) | closed |
 | T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`done`), T-TRK-21 (`todo`) | open |
 | T19 | The corpus report cites the `fixtures/README.md` fixture-deviation row by line number (`s… | T-TRK-19 (`done`) | closed |
@@ -391,7 +391,7 @@ _None._
 - **W47** — T-BLT-EXIT ✓
 - **W48** — T-RUN-07 ✓
 - **W49** — T-TRK-09 ✓, T-RUN-EXIT ✓, T-PIPE-11 ✓
-- **W50** — T-TRK-15, T-PIPE-12 ✓
+- **W50** — T-TRK-15 ✓, T-PIPE-12 ✓
 - **W51** — T-TRK-46 ✓, T-PIPE-EXIT ✓
 - **W52** — T-TRK-10
 - **W53** — T-TRK-20, T-TRK-21
@@ -423,7 +423,7 @@ T-TRK-45 → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
 | [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `done` | wf2-impl-T-TRK-14 | S |  | W34 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25, T-BLT-25 | D-01 | T15 | — |
-| [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `claimed` | wf122-impl-T-TRK-15 | S |  | W50 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27, T-P0-45, T-P0-79, T-P6-20, T-P5-20 | D-01 | T16 | — |
+| [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `done` | wf122-impl-T-TRK-15 | S |  | W50 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27, T-P0-45, T-P0-79, T-P6-20, T-P5-20 | D-01 | T16 | — |
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `done` | wf14-impl-T-TRK-16 | S |  | W42 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-BLT-35 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `done` | impl-T-TRK-18 | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
