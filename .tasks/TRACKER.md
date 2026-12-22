@@ -31,10 +31,10 @@ _None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 2/2 (T-P6-60, T-P6-82)
-- `packages/translate/src/expr.ts`: 1/2 (T-P6-60)
-- `packages/tsir/src/builtins/forms.ts`: 1/2 (T-P6-60)
-- `packages/translate/src/facade.ts`: 1/2 (T-P6-60)
+- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-82)
+- `packages/translate/src/expr.ts`: 0/2
+- `packages/tsir/src/builtins/forms.ts`: 0/2
+- `packages/translate/src/facade.ts`: 0/2
 
 ## 3. External waits
 
@@ -42,7 +42,6 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P6-60 | `claimed` | wf128-impl-T-P6-60 | T-TRK-47, T-TRK-48 |
 | T-P6-82 | `claimed` | wf131-impl-T-P6-82 | T-TRK-48 |
 | T-P6-83 | `todo` | — | T-TRK-48 |
 | T-P6-84 | `todo` | — | T-TRK-47 |
