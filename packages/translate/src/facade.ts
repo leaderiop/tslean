@@ -363,11 +363,11 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Date.new:parse": { names: ["TsLean.JsDate.ofString"], emit: (call) => ({ fn: "TsLean.JsDate.ofString", monadic: true, args: [...call.args] }) },
   // `Date.parse(s)` of a string (T-P6-55): the time value of `new Date(s)`, `TsLean.JsDate.parse s`. Fallible, like it.
   "Date.parse": { names: ["TsLean.JsDate.parse"], emit: (call) => ({ fn: "TsLean.JsDate.parse", monadic: true, args: [...call.args] }) },
-  // `new Date(d)` of a `Date`: the slot read of §21.4.2.1 step 4.a, a cell with the same time value. Pure.
   // `Date.now()` / `new Date()` (T-P6-60, H-18): a position in the enclosing function's clock, which a row does not see:
   // `expr.ts` (`emitClockRead`) emits it. The row states the names and that the read is pure.
   "Date.now": { names: ["TsLean.JsDate.Clock.now"], emit: () => ({ fn: "TsLean.JsDate.Clock.now", monadic: false, args: [] }) },
   "Date.new:now": { names: ["TsLean.JsDate.Clock.date"], emit: () => ({ fn: "TsLean.JsDate.Clock.date", monadic: false, args: [] }) },
+  // `new Date(d)` of a `Date`: the slot read of §21.4.2.1 step 4.a, a cell with the same time value. Pure.
   "Date.new:copy": { names: ["TsLean.JsDate.copy"], emit: (call) => ({ fn: "TsLean.JsDate.copy", monadic: false, args: [...call.args] }) },
   // `d.getTime()`, `d.valueOf()` and the number-hint coercion of `d`: the time value. Pure.
   "Date.timeValue": pureFirst("TsLean.JsDate.timeValue"),

@@ -110,6 +110,16 @@ export function constructInLoop(n: number): number {
   for (let i = 0; i < n; i = i + 1) s = s + new Job().started
   return s
 }
+// Refused: the first read is one fresh value, a later one is not (every read is judged, not the first alone).
+export function onceThenLoop(xs: readonly number[]): number {
+  let s = Date.now()
+  for (const x of xs) s = s + x * Date.now()
+  return s
+}
+export function onceThenCallback(xs: readonly number[]): readonly number[] {
+  const start = Date.now()
+  return xs.map((x) => start - x * Date.now())
+}
 // Refused: a callee the checker does not name (an element access) has no lowering.
 export function computed(): number {
   return Date["now"]()

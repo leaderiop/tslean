@@ -69,6 +69,9 @@ describe("clock reads (T-P6-60)", () => {
       inCallback: ["`Date.now()` reads the host clock in a function value or an Effect computation", "xs.map((x) => x + Date.now())"],
       inCallbackCall: ["`now`, which reads the host clock, is called in a function value or an Effect computation", "xs.map((x) => x + now())"],
       asValue: ["`now`, which reads the host clock, is used as a function value (whoever calls the value", "apply(now)"],
+      // the first read of these two is admitted on its own: the refusal is at the second
+      onceThenLoop: ["`Date.now()` reads the host clock in a loop", "s = s + x * Date.now()"],
+      onceThenCallback: ["`Date.now()` reads the host clock in a function value or an Effect computation", "xs.map((x) => start - x * Date.now())"],
       STARTED: ["`Date.now()` reads the host clock in the initialiser of a module constant", "STARTED: number = Date.now()"],
       STARTED_BY_CALL: ["`elapsed`, which reads the host clock, is called in the initialiser of a module constant", "STARTED_BY_CALL"],
     }

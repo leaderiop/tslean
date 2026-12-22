@@ -197,6 +197,8 @@ describe("clock reads in the real Lean compiler (T-P6-60)", () => {
     expect(probe([ret])).toEqual(["", "emitted"])
     const loop = { k: "loop", kind: "while", init: [], cond: { k: "lit", value: true, type: { k: "bool" }, span }, update: [], body: [ret], label: null, span } as TsirFunction["body"][number]
     expect(probe([loop])).toEqual(["TSL-E500", expect.stringContaining("reads the host clock in a loop")])
+    // every use is judged, not the first alone: a read evaluated once, then the loop
+    expect(probe([{ k: "expr", expr: read, span } as TsirFunction["body"][number], loop])).toEqual(["TSL-E500", expect.stringContaining("reads the host clock in a loop")])
     const lambda = { k: "lambda", params: [], body: read, captures: [], type: fnType, span } as TsirExpr
     expect(probe([{ k: "expr", expr: lambda, span } as TsirFunction["body"][number], ret])).toEqual(["TSL-E500", expect.stringContaining("in a function value")])
     const value = { k: "var", ref: now.id, type: fnType, span } as TsirExpr
