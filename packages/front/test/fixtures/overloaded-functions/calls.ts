@@ -55,7 +55,7 @@ export function heldSquare(s: Square): number {
   return area(s)
 }
 /** tempo's `diffHours`: neither overload takes two values that may both be `null`; the implementation does. */
-export function halfDays(a: MaybeDateInput, b?: MaybeDateInput): number {
+export function daysAndOne(a: MaybeDateInput, b?: MaybeDateInput): number {
   // @ts-ignore
-  return diffDays(a, b) / 0.5
+  return diffDays(a, b) + 1
 }

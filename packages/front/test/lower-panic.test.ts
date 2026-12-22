@@ -146,6 +146,10 @@ const FIXTURES: readonly Target[] = [
   // T-P6-65: substitution types (`NoInfer<T>`) in a formal the monomorphizer unifies, so a lost read of a substitution's base never
   // binds a type parameter to another type.
   { fixture: "substitution-base" },
+  // T-P6-85: overload sets lowered from their implementation and the refused ones, so a lost read of a signature, of its result or
+  // of a parameter's type never admits a set whose implementation does not state what an overload claims.
+  { fixture: "overloaded-functions" },
+  { fixture: "overloaded-functions/refused" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`

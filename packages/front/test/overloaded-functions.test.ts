@@ -210,4 +210,23 @@ describe("the rules that read a function's statements read the implementation (T
     expect(named(e, "bare").params.map((p) => p.name)).toEqual(["x"])
     expect(named(e, "dflt")).toMatchObject({ exported: true, defaultExport: true })
   })
+
+  it("tempo's own `sameDay` and `diffDays` are extracted over a `date` that is", async () => {
+    const upstream = (name: string): readonly string[] => readFileSync(join(REPO, "fixtures/generality/tempo@e80e7f2/src", name), "utf8").split("\n")
+    const e = await project({
+      "sameDay.ts": upstream("sameDay.ts"),
+      "diffDays.ts": upstream("diffDays.ts"),
+      "diffRound.ts": upstream("diffRound.ts"),
+      "types.ts": upstream("types.ts"),
+      // The upstream `date` parses ISO 8601 text and is refused for its own reasons.
+      "date.ts": [
+        "import type { MaybeDateInput } from \"./types\"",
+        "export function date(date?: MaybeDateInput): Date {",
+        "  if (!date) return new Date(0)",
+        "  return date instanceof Date ? new Date(date) : new Date(date.length)",
+        "}",
+      ],
+    })
+    for (const name of ["date", "diffRound", "sameDay", "diffDays"]) expect(status(e, name), name).toEqual(["extracted"])
+  })
 })

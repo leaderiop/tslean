@@ -1,5 +1,5 @@
 {
-  "contentHash": "11581c7f7588f5a416c26d89cea031d695107c46767679c3a429d6ebcde60ed9",
+  "contentHash": "5011a9f29576d756dbfd2e31c8ed3ed238efd5cbde3571d07589f38baf287dc5",
   "dependencies": {},
   "diagnostics": [],
   "modules": [
@@ -7,62 +7,74 @@
       "assumptions": [
         {
           "id": "a:trust-1",
-          "k": "numberInput",
-          "note": "arities: numeric inputs range over all JS numbers",
+          "k": "tsIgnore",
+          "note": "type checking suppressed with a @ts-ignore/@ts-expect-error comment",
           "span": {
             "column": 1,
-            "end": 1056,
+            "end": 1811,
             "file": "calls.ts",
-            "line": 33,
-            "start": 960
+            "line": 59,
+            "start": 1796
           }
         },
         {
           "id": "a:trust-2",
           "k": "numberInput",
-          "note": "circleArea: numeric inputs range over all JS numbers",
+          "note": "arities: numeric inputs range over all JS numbers",
           "span": {
             "column": 1,
-            "end": 1143,
+            "end": 1069,
             "file": "calls.ts",
-            "line": 36,
-            "start": 1057
+            "line": 33,
+            "start": 973
           }
         },
         {
           "id": "a:trust-3",
           "k": "numberInput",
-          "note": "count: numeric inputs range over all JS numbers",
+          "note": "circleArea: numeric inputs range over all JS numbers",
           "span": {
             "column": 1,
-            "end": 1453,
+            "end": 1156,
             "file": "calls.ts",
-            "line": 48,
-            "start": 1387
+            "line": 36,
+            "start": 1070
           }
         },
         {
           "id": "a:trust-4",
           "k": "numberInput",
-          "note": "sizeOfNumber: numeric inputs range over all JS numbers",
+          "note": "count: numeric inputs range over all JS numbers",
           "span": {
             "column": 1,
-            "end": 868,
+            "end": 1466,
             "file": "calls.ts",
-            "line": 27,
-            "start": 796
+            "line": 48,
+            "start": 1400
           }
         },
         {
           "id": "a:trust-5",
           "k": "numberInput",
+          "note": "sizeOfNumber: numeric inputs range over all JS numbers",
+          "span": {
+            "column": 1,
+            "end": 881,
+            "file": "calls.ts",
+            "line": 27,
+            "start": 809
+          }
+        },
+        {
+          "id": "a:trust-6",
+          "k": "numberInput",
           "note": "squareArea: numeric inputs range over all JS numbers",
           "span": {
             "column": 1,
-            "end": 1301,
+            "end": 1314,
             "file": "calls.ts",
             "line": 42,
-            "start": 1209
+            "start": 1222
           }
         },
         {
@@ -179,10 +191,10 @@
                         "ref": "l:a",
                         "span": {
                           "column": 19,
-                          "end": 1035,
+                          "end": 1048,
                           "file": "calls.ts",
                           "line": 34,
-                          "start": 1034
+                          "start": 1047
                         },
                         "type": {
                           "k": "num"
@@ -193,10 +205,10 @@
                     "k": "call",
                     "span": {
                       "column": 13,
-                      "end": 1036,
+                      "end": 1049,
                       "file": "calls.ts",
                       "line": 34,
-                      "start": 1028
+                      "start": 1041
                     },
                     "type": {
                       "k": "str"
@@ -206,10 +218,10 @@
                     "k": "lit",
                     "span": {
                       "column": 10,
-                      "end": 1054,
+                      "end": 1067,
                       "file": "calls.ts",
                       "line": 34,
-                      "start": 1025
+                      "start": 1038
                     },
                     "type": {
                       "k": "str"
@@ -223,10 +235,10 @@
                         "ref": "l:a",
                         "span": {
                           "column": 32,
-                          "end": 1048,
+                          "end": 1061,
                           "file": "calls.ts",
                           "line": 34,
-                          "start": 1047
+                          "start": 1060
                         },
                         "type": {
                           "k": "num"
@@ -237,10 +249,10 @@
                         "ref": "l:b",
                         "span": {
                           "column": 35,
-                          "end": 1051,
+                          "end": 1064,
                           "file": "calls.ts",
                           "line": 34,
-                          "start": 1050
+                          "start": 1063
                         },
                         "type": {
                           "k": "num"
@@ -251,10 +263,10 @@
                     "k": "call",
                     "span": {
                       "column": 26,
-                      "end": 1052,
+                      "end": 1065,
                       "file": "calls.ts",
                       "line": 34,
-                      "start": 1041
+                      "start": 1054
                     },
                     "type": {
                       "k": "str"
@@ -263,10 +275,10 @@
                 ],
                 "span": {
                   "column": 10,
-                  "end": 1054,
+                  "end": 1067,
                   "file": "calls.ts",
                   "line": 34,
-                  "start": 1025
+                  "start": 1038
                 },
                 "type": {
                   "k": "str"
@@ -314,10 +326,10 @@
           },
           "span": {
             "column": 1,
-            "end": 1056,
+            "end": 1069,
             "file": "calls.ts",
             "line": 33,
-            "start": 960
+            "start": 973
           },
           "specs": null,
           "throws": null,
@@ -338,10 +350,10 @@
                           "k": "lit",
                           "span": {
                             "column": 23,
-                            "end": 1135,
+                            "end": 1148,
                             "file": "calls.ts",
                             "line": 37,
-                            "start": 1127
+                            "start": 1140
                           },
                           "type": {
                             "k": "lit",
@@ -357,10 +369,10 @@
                           "ref": "l:r",
                           "span": {
                             "column": 33,
-                            "end": 1138,
+                            "end": 1151,
                             "file": "calls.ts",
                             "line": 37,
-                            "start": 1137
+                            "start": 1150
                           },
                           "type": {
                             "k": "num"
@@ -371,10 +383,10 @@
                     "k": "object",
                     "span": {
                       "column": 15,
-                      "end": 1140,
+                      "end": 1153,
                       "file": "calls.ts",
                       "line": 37,
-                      "start": 1119
+                      "start": 1132
                     },
                     "type": {
                       "decl": "t:calls.ts#RecordKindR-5d2f0831f567",
@@ -386,10 +398,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 1141,
+                  "end": 1154,
                   "file": "calls.ts",
                   "line": 37,
-                  "start": 1114
+                  "start": 1127
                 },
                 "type": {
                   "k": "num"
@@ -429,10 +441,10 @@
           },
           "span": {
             "column": 1,
-            "end": 1143,
+            "end": 1156,
             "file": "calls.ts",
             "line": 36,
-            "start": 1057
+            "start": 1070
           },
           "specs": null,
           "throws": null,
@@ -449,10 +461,10 @@
                     "ref": "l:n",
                     "span": {
                       "column": 20,
-                      "end": 1450,
+                      "end": 1463,
                       "file": "calls.ts",
                       "line": 49,
-                      "start": 1449
+                      "start": 1462
                     },
                     "type": {
                       "k": "num"
@@ -463,10 +475,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 1451,
+                  "end": 1464,
                   "file": "calls.ts",
                   "line": 49,
-                  "start": 1439
+                  "start": 1452
                 },
                 "type": {
                   "k": "num"
@@ -506,10 +518,10 @@
           },
           "span": {
             "column": 1,
-            "end": 1453,
+            "end": 1466,
             "file": "calls.ts",
             "line": 48,
-            "start": 1387
+            "start": 1400
           },
           "specs": null,
           "throws": null,
@@ -526,10 +538,10 @@
                     "ref": "l:a",
                     "span": {
                       "column": 19,
-                      "end": 718,
+                      "end": 731,
                       "file": "calls.ts",
                       "line": 22,
-                      "start": 717
+                      "start": 730
                     },
                     "type": {
                       "k": "str"
@@ -540,10 +552,10 @@
                     "ref": "l:b",
                     "span": {
                       "column": 22,
-                      "end": 721,
+                      "end": 734,
                       "file": "calls.ts",
                       "line": 22,
-                      "start": 720
+                      "start": 733
                     },
                     "type": {
                       "k": "str"
@@ -554,10 +566,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 722,
+                  "end": 735,
                   "file": "calls.ts",
                   "line": 22,
-                  "start": 708
+                  "start": 721
                 },
                 "type": {
                   "k": "num"
@@ -605,10 +617,10 @@
           },
           "span": {
             "column": 1,
-            "end": 724,
+            "end": 737,
             "file": "calls.ts",
             "line": 21,
-            "start": 642
+            "start": 655
           },
           "specs": null,
           "throws": null,
@@ -625,10 +637,10 @@
                     "ref": "l:a",
                     "span": {
                       "column": 19,
-                      "end": 623,
+                      "end": 636,
                       "file": "calls.ts",
                       "line": 19,
-                      "start": 622
+                      "start": 635
                     },
                     "type": {
                       "k": "str"
@@ -638,10 +650,10 @@
                     "k": "lit",
                     "span": {
                       "column": 22,
-                      "end": 629,
+                      "end": 642,
                       "file": "calls.ts",
                       "line": 19,
-                      "start": 625
+                      "start": 638
                     },
                     "type": {
                       "k": "null"
@@ -652,10 +664,10 @@
                     "k": "lit",
                     "span": {
                       "column": 28,
-                      "end": 638,
+                      "end": 651,
                       "file": "calls.ts",
                       "line": 19,
-                      "start": 631
+                      "start": 644
                     },
                     "type": {
                       "k": "lit",
@@ -668,10 +680,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 639,
+                  "end": 652,
                   "file": "calls.ts",
                   "line": 19,
-                  "start": 613
+                  "start": 626
                 },
                 "type": {
                   "k": "num"
@@ -711,10 +723,10 @@
           },
           "span": {
             "column": 1,
-            "end": 641,
+            "end": 654,
             "file": "calls.ts",
             "line": 18,
-            "start": 558
+            "start": 571
           },
           "specs": null,
           "throws": null,
@@ -731,10 +743,10 @@
                     "ref": "l:a",
                     "span": {
                       "column": 19,
-                      "end": 554,
+                      "end": 567,
                       "file": "calls.ts",
                       "line": 16,
-                      "start": 553
+                      "start": 566
                     },
                     "type": {
                       "k": "str"
@@ -745,10 +757,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 555,
+                  "end": 568,
                   "file": "calls.ts",
                   "line": 16,
-                  "start": 544
+                  "start": 557
                 },
                 "type": {
                   "k": "num"
@@ -788,10 +800,10 @@
           },
           "span": {
             "column": 1,
-            "end": 557,
+            "end": 570,
             "file": "calls.ts",
             "line": 15,
-            "start": 486
+            "start": 499
           },
           "specs": null,
           "throws": null,
@@ -810,10 +822,10 @@
                         "k": "lit",
                         "span": {
                           "column": 18,
-                          "end": 1509,
+                          "end": 1522,
                           "file": "calls.ts",
                           "line": 52,
-                          "start": 1505
+                          "start": 1518
                         },
                         "type": {
                           "k": "lit",
@@ -826,10 +838,10 @@
                     "k": "call",
                     "span": {
                       "column": 13,
-                      "end": 1510,
+                      "end": 1523,
                       "file": "calls.ts",
                       "line": 52,
-                      "start": 1500
+                      "start": 1513
                     },
                     "type": {
                       "k": "str"
@@ -839,10 +851,10 @@
                     "k": "lit",
                     "span": {
                       "column": 10,
-                      "end": 1527,
+                      "end": 1540,
                       "file": "calls.ts",
                       "line": 52,
-                      "start": 1497
+                      "start": 1510
                     },
                     "type": {
                       "k": "str"
@@ -855,10 +867,10 @@
                         "k": "lit",
                         "span": {
                           "column": 32,
-                          "end": 1524,
+                          "end": 1537,
                           "file": "calls.ts",
                           "line": 52,
-                          "start": 1519
+                          "start": 1532
                         },
                         "type": {
                           "k": "lit",
@@ -871,10 +883,10 @@
                     "k": "call",
                     "span": {
                       "column": 27,
-                      "end": 1525,
+                      "end": 1538,
                       "file": "calls.ts",
                       "line": 52,
-                      "start": 1514
+                      "start": 1527
                     },
                     "type": {
                       "k": "str"
@@ -883,10 +895,10 @@
                 ],
                 "span": {
                   "column": 10,
-                  "end": 1527,
+                  "end": 1540,
                   "file": "calls.ts",
                   "line": 52,
-                  "start": 1497
+                  "start": 1510
                 },
                 "type": {
                   "k": "str"
@@ -916,10 +928,160 @@
           },
           "span": {
             "column": 1,
-            "end": 1529,
+            "end": 1542,
             "file": "calls.ts",
             "line": 51,
-            "start": 1454
+            "start": 1467
+          },
+          "specs": null,
+          "throws": null,
+          "typeParams": []
+        },
+        {
+          "body": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 19,
+                          "end": 1831,
+                          "file": "calls.ts",
+                          "line": 60,
+                          "start": 1830
+                        },
+                        "type": {
+                          "k": "option",
+                          "none": "null",
+                          "some": {
+                            "decl": "t:calls.ts#StringOrDate",
+                            "k": "ref"
+                          }
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 22,
+                          "end": 1834,
+                          "file": "calls.ts",
+                          "line": 60,
+                          "start": 1833
+                        },
+                        "type": {
+                          "k": "option",
+                          "none": "both",
+                          "some": {
+                            "decl": "t:calls.ts#StringOrDate",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "callee": "v:input.ts#diffDays",
+                    "k": "call",
+                    "span": {
+                      "column": 10,
+                      "end": 1835,
+                      "file": "calls.ts",
+                      "line": 60,
+                      "start": 1821
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 27,
+                      "end": 1841,
+                      "file": "calls.ts",
+                      "line": 60,
+                      "start": 1838
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 0.5
+                    },
+                    "value": 0.5
+                  }
+                ],
+                "k": "num",
+                "op": "div",
+                "span": {
+                  "column": 10,
+                  "end": 1841,
+                  "file": "calls.ts",
+                  "line": 60,
+                  "start": 1821
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "effects": {
+            "async": false,
+            "libEffects": [],
+            "mutatesCaptures": false,
+            "mutatesParams": [],
+            "throws": false
+          },
+          "exported": true,
+          "hoisted": true,
+          "id": "v:calls.ts#halfDays",
+          "name": "halfDays",
+          "ownership": {
+            "borrowedLocals": [],
+            "escapingLocals": [
+              "l:a",
+              "l:b"
+            ],
+            "ownedLocals": []
+          },
+          "params": [
+            {
+              "id": "l:a",
+              "name": "a",
+              "type": {
+                "k": "option",
+                "none": "null",
+                "some": {
+                  "decl": "t:calls.ts#StringOrDate",
+                  "k": "ref"
+                }
+              }
+            },
+            {
+              "id": "l:b",
+              "name": "b",
+              "type": {
+                "k": "option",
+                "none": "both",
+                "some": {
+                  "decl": "t:calls.ts#StringOrDate",
+                  "k": "ref"
+                }
+              }
+            }
+          ],
+          "result": {
+            "k": "num"
+          },
+          "span": {
+            "column": 1,
+            "end": 1843,
+            "file": "calls.ts",
+            "line": 58,
+            "start": 1722
           },
           "specs": null,
           "throws": null,
@@ -936,10 +1098,10 @@
                     "ref": "l:c",
                     "span": {
                       "column": 15,
-                      "end": 1205,
+                      "end": 1218,
                       "file": "calls.ts",
                       "line": 40,
-                      "start": 1204
+                      "start": 1217
                     },
                     "type": {
                       "decl": "t:calls.ts#RecordKindR-5d2f0831f567",
@@ -951,10 +1113,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 1206,
+                  "end": 1219,
                   "file": "calls.ts",
                   "line": 40,
-                  "start": 1199
+                  "start": 1212
                 },
                 "type": {
                   "k": "num"
@@ -995,10 +1157,89 @@
           },
           "span": {
             "column": 1,
-            "end": 1208,
+            "end": 1221,
             "file": "calls.ts",
             "line": 39,
-            "start": 1144
+            "start": 1157
+          },
+          "specs": null,
+          "throws": null,
+          "typeParams": []
+        },
+        {
+          "body": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:s",
+                    "span": {
+                      "column": 15,
+                      "end": 1606,
+                      "file": "calls.ts",
+                      "line": 55,
+                      "start": 1605
+                    },
+                    "type": {
+                      "decl": "t:calls.ts#RecordKindSide-060a0e10a384",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "callee": "v:input.ts#area",
+                "k": "call",
+                "span": {
+                  "column": 10,
+                  "end": 1607,
+                  "file": "calls.ts",
+                  "line": 55,
+                  "start": 1600
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "effects": {
+            "async": false,
+            "libEffects": [],
+            "mutatesCaptures": false,
+            "mutatesParams": [],
+            "throws": false
+          },
+          "exported": true,
+          "hoisted": true,
+          "id": "v:calls.ts#heldSquare",
+          "name": "heldSquare",
+          "ownership": {
+            "borrowedLocals": [
+              "l:s"
+            ],
+            "escapingLocals": [],
+            "ownedLocals": []
+          },
+          "params": [
+            {
+              "id": "l:s",
+              "name": "s",
+              "type": {
+                "decl": "t:calls.ts#RecordKindSide-060a0e10a384",
+                "k": "ref"
+              }
+            }
+          ],
+          "result": {
+            "k": "num"
+          },
+          "span": {
+            "column": 1,
+            "end": 1609,
+            "file": "calls.ts",
+            "line": 54,
+            "start": 1543
           },
           "specs": null,
           "throws": null,
@@ -1014,10 +1255,10 @@
                     "k": "lit",
                     "span": {
                       "column": 18,
-                      "end": 390,
+                      "end": 403,
                       "file": "calls.ts",
                       "line": 10,
-                      "start": 386
+                      "start": 399
                     },
                     "type": {
                       "k": "null"
@@ -1029,10 +1270,10 @@
                     "ref": "l:b",
                     "span": {
                       "column": 24,
-                      "end": 393,
+                      "end": 406,
                       "file": "calls.ts",
                       "line": 10,
-                      "start": 392
+                      "start": 405
                     },
                     "type": {
                       "decl": "t:calls.ts#StringOrDate",
@@ -1044,10 +1285,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 394,
+                  "end": 407,
                   "file": "calls.ts",
                   "line": 10,
-                  "start": 378
+                  "start": 391
                 },
                 "type": {
                   "k": "bool"
@@ -1088,10 +1329,10 @@
           },
           "span": {
             "column": 1,
-            "end": 396,
+            "end": 409,
             "file": "calls.ts",
             "line": 9,
-            "start": 311
+            "start": 324
           },
           "specs": null,
           "throws": null,
@@ -1108,10 +1349,10 @@
                     "ref": "l:a",
                     "span": {
                       "column": 18,
-                      "end": 211,
+                      "end": 224,
                       "file": "calls.ts",
                       "line": 4,
-                      "start": 210
+                      "start": 223
                     },
                     "type": {
                       "decl": "t:calls.ts#StringOrDate",
@@ -1123,10 +1364,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 212,
+                  "end": 225,
                   "file": "calls.ts",
                   "line": 4,
-                  "start": 202
+                  "start": 215
                 },
                 "type": {
                   "k": "bool"
@@ -1167,10 +1408,10 @@
           },
           "span": {
             "column": 1,
-            "end": 214,
+            "end": 227,
             "file": "calls.ts",
             "line": 3,
-            "start": 141
+            "start": 154
           },
           "specs": null,
           "throws": null,
@@ -1187,10 +1428,10 @@
                     "ref": "l:a",
                     "span": {
                       "column": 18,
-                      "end": 479,
+                      "end": 492,
                       "file": "calls.ts",
                       "line": 13,
-                      "start": 478
+                      "start": 491
                     },
                     "type": {
                       "k": "str"
@@ -1201,10 +1442,10 @@
                     "ref": "l:b",
                     "span": {
                       "column": 21,
-                      "end": 482,
+                      "end": 495,
                       "file": "calls.ts",
                       "line": 13,
-                      "start": 481
+                      "start": 494
                     },
                     "type": {
                       "k": "str"
@@ -1215,10 +1456,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 483,
+                  "end": 496,
                   "file": "calls.ts",
                   "line": 13,
-                  "start": 470
+                  "start": 483
                 },
                 "type": {
                   "k": "bool"
@@ -1266,10 +1507,10 @@
           },
           "span": {
             "column": 1,
-            "end": 485,
+            "end": 498,
             "file": "calls.ts",
             "line": 12,
-            "start": 397
+            "start": 410
           },
           "specs": null,
           "throws": null,
@@ -1286,10 +1527,10 @@
                     "ref": "l:a",
                     "span": {
                       "column": 18,
-                      "end": 304,
+                      "end": 317,
                       "file": "calls.ts",
                       "line": 7,
-                      "start": 303
+                      "start": 316
                     },
                     "type": {
                       "decl": "t:calls.ts#StringOrDate",
@@ -1301,10 +1542,10 @@
                     "ref": "l:b",
                     "span": {
                       "column": 21,
-                      "end": 307,
+                      "end": 320,
                       "file": "calls.ts",
                       "line": 7,
-                      "start": 306
+                      "start": 319
                     },
                     "type": {
                       "k": "option",
@@ -1320,10 +1561,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 308,
+                  "end": 321,
                   "file": "calls.ts",
                   "line": 7,
-                  "start": 295
+                  "start": 308
                 },
                 "type": {
                   "k": "bool"
@@ -1377,10 +1618,10 @@
           },
           "span": {
             "column": 1,
-            "end": 310,
+            "end": 323,
             "file": "calls.ts",
             "line": 6,
-            "start": 215
+            "start": 228
           },
           "specs": null,
           "throws": null,
@@ -1399,10 +1640,10 @@
                         "ref": "l:x",
                         "span": {
                           "column": 15,
-                          "end": 861,
+                          "end": 874,
                           "file": "calls.ts",
                           "line": 28,
-                          "start": 860
+                          "start": 873
                         },
                         "type": {
                           "k": "num"
@@ -1413,10 +1654,10 @@
                     "k": "call",
                     "span": {
                       "column": 10,
-                      "end": 862,
+                      "end": 875,
                       "file": "calls.ts",
                       "line": 28,
-                      "start": 855
+                      "start": 868
                     },
                     "type": {
                       "k": "num"
@@ -1426,10 +1667,10 @@
                     "k": "lit",
                     "span": {
                       "column": 20,
-                      "end": 866,
+                      "end": 879,
                       "file": "calls.ts",
                       "line": 28,
-                      "start": 865
+                      "start": 878
                     },
                     "type": {
                       "k": "lit",
@@ -1442,10 +1683,10 @@
                 "op": "add",
                 "span": {
                   "column": 10,
-                  "end": 866,
+                  "end": 879,
                   "file": "calls.ts",
                   "line": 28,
-                  "start": 855
+                  "start": 868
                 },
                 "type": {
                   "k": "num"
@@ -1485,10 +1726,10 @@
           },
           "span": {
             "column": 1,
-            "end": 868,
+            "end": 881,
             "file": "calls.ts",
             "line": 27,
-            "start": 796
+            "start": 809
           },
           "specs": null,
           "throws": null,
@@ -1507,10 +1748,10 @@
                         "ref": "l:x",
                         "span": {
                           "column": 15,
-                          "end": 788,
+                          "end": 801,
                           "file": "calls.ts",
                           "line": 25,
-                          "start": 787
+                          "start": 800
                         },
                         "type": {
                           "k": "str"
@@ -1521,10 +1762,10 @@
                     "k": "call",
                     "span": {
                       "column": 10,
-                      "end": 789,
+                      "end": 802,
                       "file": "calls.ts",
                       "line": 25,
-                      "start": 782
+                      "start": 795
                     },
                     "type": {
                       "k": "num"
@@ -1534,10 +1775,10 @@
                     "k": "lit",
                     "span": {
                       "column": 20,
-                      "end": 793,
+                      "end": 806,
                       "file": "calls.ts",
                       "line": 25,
-                      "start": 792
+                      "start": 805
                     },
                     "type": {
                       "k": "lit",
@@ -1550,10 +1791,10 @@
                 "op": "add",
                 "span": {
                   "column": 10,
-                  "end": 793,
+                  "end": 806,
                   "file": "calls.ts",
                   "line": 25,
-                  "start": 782
+                  "start": 795
                 },
                 "type": {
                   "k": "num"
@@ -1593,10 +1834,10 @@
           },
           "span": {
             "column": 1,
-            "end": 795,
+            "end": 808,
             "file": "calls.ts",
             "line": 24,
-            "start": 725
+            "start": 738
           },
           "specs": null,
           "throws": null,
@@ -1616,10 +1857,10 @@
                           "ref": "l:x",
                           "span": {
                             "column": 29,
-                            "end": 955,
+                            "end": 968,
                             "file": "calls.ts",
                             "line": 31,
-                            "start": 954
+                            "start": 967
                           },
                           "type": {
                             "k": "str"
@@ -1630,10 +1871,10 @@
                       "k": "call",
                       "span": {
                         "column": 24,
-                        "end": 956,
+                        "end": 969,
                         "file": "calls.ts",
                         "line": 31,
-                        "start": 949
+                        "start": 962
                       },
                       "type": {
                         "k": "num"
@@ -1652,10 +1893,10 @@
                     ],
                     "span": {
                       "column": 17,
-                      "end": 956,
+                      "end": 969,
                       "file": "calls.ts",
                       "line": 31,
-                      "start": 942
+                      "start": 955
                     },
                     "type": {
                       "k": "fn",
@@ -1679,10 +1920,10 @@
                   "ref": "l:xs",
                   "span": {
                     "column": 10,
-                    "end": 937,
+                    "end": 950,
                     "file": "calls.ts",
                     "line": 31,
-                    "start": 935
+                    "start": 948
                   },
                   "type": {
                     "elem": {
@@ -1694,10 +1935,10 @@
                 },
                 "span": {
                   "column": 10,
-                  "end": 957,
+                  "end": 970,
                   "file": "calls.ts",
                   "line": 31,
-                  "start": 935
+                  "start": 948
                 },
                 "type": {
                   "elem": {
@@ -1751,10 +1992,10 @@
           },
           "span": {
             "column": 1,
-            "end": 959,
+            "end": 972,
             "file": "calls.ts",
             "line": 30,
-            "start": 869
+            "start": 882
           },
           "specs": null,
           "throws": null,
@@ -1775,10 +2016,10 @@
                           "k": "lit",
                           "span": {
                             "column": 23,
-                            "end": 1290,
+                            "end": 1303,
                             "file": "calls.ts",
                             "line": 43,
-                            "start": 1282
+                            "start": 1295
                           },
                           "type": {
                             "k": "lit",
@@ -1794,10 +2035,10 @@
                           "ref": "l:side",
                           "span": {
                             "column": 33,
-                            "end": 1296,
+                            "end": 1309,
                             "file": "calls.ts",
                             "line": 43,
-                            "start": 1292
+                            "start": 1305
                           },
                           "type": {
                             "k": "num"
@@ -1808,10 +2049,10 @@
                     "k": "object",
                     "span": {
                       "column": 15,
-                      "end": 1298,
+                      "end": 1311,
                       "file": "calls.ts",
                       "line": 43,
-                      "start": 1274
+                      "start": 1287
                     },
                     "type": {
                       "decl": "t:calls.ts#RecordKindSide-060a0e10a384",
@@ -1823,10 +2064,10 @@
                 "k": "call",
                 "span": {
                   "column": 10,
-                  "end": 1299,
+                  "end": 1312,
                   "file": "calls.ts",
                   "line": 43,
-                  "start": 1269
+                  "start": 1282
                 },
                 "type": {
                   "k": "num"
@@ -1866,10 +2107,10 @@
           },
           "span": {
             "column": 1,
-            "end": 1301,
+            "end": 1314,
             "file": "calls.ts",
             "line": 42,
-            "start": 1209
+            "start": 1222
           },
           "specs": null,
           "throws": null,
@@ -1886,10 +2127,10 @@
                     "ref": "v:input.ts#twice",
                     "span": {
                       "column": 17,
-                      "end": 1383,
+                      "end": 1396,
                       "file": "calls.ts",
                       "line": 46,
-                      "start": 1378
+                      "start": 1391
                     },
                     "type": {
                       "k": "fn",
@@ -1913,10 +2154,10 @@
                   "ref": "l:xs",
                   "span": {
                     "column": 10,
-                    "end": 1373,
+                    "end": 1386,
                     "file": "calls.ts",
                     "line": 46,
-                    "start": 1371
+                    "start": 1384
                   },
                   "type": {
                     "elem": {
@@ -1928,10 +2169,10 @@
                 },
                 "span": {
                   "column": 10,
-                  "end": 1384,
+                  "end": 1397,
                   "file": "calls.ts",
                   "line": 46,
-                  "start": 1371
+                  "start": 1384
                 },
                 "type": {
                   "elem": {
@@ -1985,10 +2226,10 @@
           },
           "span": {
             "column": 1,
-            "end": 1386,
+            "end": 1399,
             "file": "calls.ts",
             "line": 45,
-            "start": 1302
+            "start": 1315
           },
           "specs": null,
           "throws": null,
@@ -2015,10 +2256,10 @@
           "name": "StringOrDate",
           "span": {
             "column": 28,
-            "end": 169,
+            "end": 182,
             "file": "calls.ts",
             "line": 3,
-            "start": 168
+            "start": 181
           }
         },
         {
@@ -2045,10 +2286,10 @@
           "name": "RecordKindR-5d2f0831f567",
           "span": {
             "column": 15,
-            "end": 1140,
+            "end": 1153,
             "file": "calls.ts",
             "line": 37,
-            "start": 1119
+            "start": 1132
           }
         },
         {
@@ -2075,10 +2316,10 @@
           "name": "RecordKindSide-060a0e10a384",
           "span": {
             "column": 15,
-            "end": 1298,
+            "end": 1311,
             "file": "calls.ts",
             "line": 43,
-            "start": 1274
+            "start": 1287
           }
         }
       ]
@@ -2086,7 +2327,7 @@
     {
       "assumptions": [
         {
-          "id": "a:trust-6",
+          "id": "a:trust-7",
           "k": "numberInput",
           "note": "arity: numeric inputs range over all JS numbers",
           "span": {
@@ -2098,7 +2339,7 @@
           }
         },
         {
-          "id": "a:trust-7",
+          "id": "a:trust-8",
           "k": "numberInput",
           "note": "countdown: numeric inputs range over all JS numbers",
           "span": {
@@ -2110,7 +2351,7 @@
           }
         },
         {
-          "id": "a:trust-8",
+          "id": "a:trust-9",
           "k": "numberInput",
           "note": "round: numeric inputs range over all JS numbers",
           "span": {
@@ -2122,7 +2363,7 @@
           }
         },
         {
-          "id": "a:trust-9",
+          "id": "a:trust-10",
           "k": "numberInput",
           "note": "twice: numeric inputs range over all JS numbers",
           "span": {

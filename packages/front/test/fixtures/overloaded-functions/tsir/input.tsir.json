@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-6",
+      "id": "a:trust-7",
       "k": "numberInput",
       "note": "arity: numeric inputs range over all JS numbers",
       "span": {
@@ -13,7 +13,7 @@
       }
     },
     {
-      "id": "a:trust-7",
+      "id": "a:trust-8",
       "k": "numberInput",
       "note": "countdown: numeric inputs range over all JS numbers",
       "span": {
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "a:trust-8",
+      "id": "a:trust-9",
       "k": "numberInput",
       "note": "round: numeric inputs range over all JS numbers",
       "span": {
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "a:trust-9",
+      "id": "a:trust-10",
       "k": "numberInput",
       "note": "twice: numeric inputs range over all JS numbers",
       "span": {

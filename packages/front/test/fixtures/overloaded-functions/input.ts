@@ -6,8 +6,8 @@ export type DateInput = Date | string
 export type MaybeDateInput = DateInput | null
 
 function toDate(x?: MaybeDateInput): Date {
-  if (x instanceof Date) return new Date(x.getTime())
   if (!x) return new Date(0)
+  if (x instanceof Date) return new Date(x.getTime())
   return new Date(x.length * 86_400_000)
 }
 
