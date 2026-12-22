@@ -3,7 +3,7 @@ id: T-TRK-10
 title: "Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf129-impl-T-TRK-10
 claimed_at: 2026-12-22T19:05:54Z
 size: M
@@ -79,13 +79,13 @@ In `scripts/check-plan.mjs`, a rule **V11 "stale shim citation"** (error, active
 4. TRK README and `.tasks/README.md`: remove the shim from the map and the Tracking section; the TRK README risk row about the shim becomes history.
 
 ## Acceptance criteria
-- [ ] `test ! -e .tasks/tracker.mjs`
-- [ ] `git grep -n "tracker\.mjs"` lists only exempt paths (policy above); the partition is in the handoff and a reviewer re-derives it.
-- [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 and V11 is active (shim absent); `node .tasks/tracker.mjs` now fails with "Cannot find module" (exit nonzero; record it, the shim's exit 0 is the pre-task state).
-- [ ] M1 to M6 recorded KILLED; the deleted shim tests are accounted for.
-- [ ] `rg -n "node \.tasks/tracker" .plan/PROTOCOL.md .tasks/README.md .tasks/templates scripts` -> none.
+- [x] `test ! -e .tasks/tracker.mjs`
+- [x] `git grep -n "tracker\.mjs"` lists only exempt paths (policy above); the partition is in the handoff and a reviewer re-derives it.
+- [x] `node scripts/check-plan.mjs --check-trackers` exits 0 and V11 is active (shim absent); `node .tasks/tracker.mjs` now fails with "Cannot find module" (exit nonzero; record it, the shim's exit 0 is the pre-task state).
+- [x] M1 to M6 recorded KILLED; the deleted shim tests are accounted for.
+- [x] `rg -n "node \.tasks/tracker" .plan/PROTOCOL.md .tasks/README.md .tasks/templates scripts` -> none.
 - [ ] `pnpm check` exits 0 in the worktree.
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **Do not edit a decision record, a report, a handoff log or a done task's acceptance to make the `rg` green.** That falsifies the record; the exempt list is the mechanism, with the justification in code.
@@ -106,3 +106,42 @@ In `scripts/check-plan.mjs`, a rule **V11 "stale shim citation"** (error, active
 
 ### 2026-12-15T21:48Z · orchestrator (plan editor, D-19) · todo → todo (ordered after T-TRK-42)
 - `depends_on` += T-TRK-42 (D-01 V8): T-TRK-42 (filed by [D-19](../../../decisions/D-19-touch-granularity-and-hubs.md)) also edits `scripts/check-plan.mjs`, `tests/check-plan.test.ts` and `.plan/PROTOCOL.md`, and it is critical path while this task waits on every epic exit. T-TRK-20 and T-TRK-21 already depend on this task.
+
+### 2026-12-22T20:26Z · wf129-impl-T-TRK-10 · in-progress → review
+- Did: deleted `.tasks/tracker.mjs`; added rule **V12** to `scripts/check-plan.mjs` (`RETIRED_SHIM`, `SHIM_CITATION_EXEMPT` with a reason per entry, `shimCitationErrors`, reported as `citationErrors`; `main` exits 1 on one); rewrote the live citations in `.plan/PROTOCOL.md` §7 and §15, `.tasks/README.md` (map, Tracking), the `.tasks/FINDINGS.md` header, `.tasks/epics/TRK/README.md` (5 lines), `scripts/check-plan.mjs` (2 comments), `scripts/mutation-ledger.mjs` (1 comment) and `tests/mutation-ledger.test.ts` (a sample path, 2 lines). `.tasks/templates/*` cited nothing and is unchanged. No decision record, report, handoff log or other task file is edited.
+- Partition of `git grep -nF` on the rebased tree, before this entry (class: files, lines), no live line: the two generated TRACKER files : 2 files 3 lines; task plan done : 2 files 3 lines; the row of finding T11 in `.tasks/FINDINGS.md` : 1 files 1 lines; decision records D-01, D-10, D-11 and D-12 : 4 files 23 lines; task tasks done : 114 files 354 lines; task open T-TRK-10 : 1 files 12 lines; `.tasks/reports/**` : 8 files 12 lines; total 132 408. This task is the only open task that cites the shim; T-TRK-20, T-TRK-21, T-TRK-EXIT and the open or D-21-parked `.plan` tasks do not.
+- Deleted shim tests and where their coverage lives:
+  - "keeps the old output and exit codes" and "accepts the historical --check flag": they pinned the shim's own `tracker:` output and flags, which are gone. Stale, `--write`, valid, invalid and unknown argument are pinned for the real entry point by the two "command line" tests.
+  - "does not write while there are .tasks errors, and ignores .plan errors": the no-write half is in "does not write a tracker while there are errors". The per-root split of errors and warnings moved to the new test "splits errors and warnings by the root that owns them".
+  - "keeps snippet errors out of errors": kept, through `checkPlan` instead of the shim.
+- Acceptance:
+  - `test ! -e .tasks/tracker.mjs` → exit 0; `node .tasks/tracker.mjs` → exit 1, `Cannot find module` (exit 0 before the task)
+  - `rg -n "node \.tasks/tracker" .plan/PROTOCOL.md .tasks/README.md .tasks/templates scripts` → no match
+  - `node scripts/check-plan.mjs` → exit 0, V12 active. `--check-trackers` → exit 0 after a trial `--write` in the worktree, which was then restored: trackers are stale on a branch by design (§5), so the reviewer re-runs it on the merge result
+  - `node scripts/check-plan.mjs --touches-diff T-TRK-10` → exit 0
+  - `npx vitest run tests/check-plan.test.ts` → 222 passed before the edit, 233 passed after
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `run-check.mjs --step 10-plan-lint` → ok
+  - "`pnpm check` exits 0" is left unticked for the reviewer (§9 step 5, solo: §7 exception (a), `scripts/**`)
+- Full checks (§7 exception (a), `TSL_CHECK_PROFILE=ci pnpm check`), two:
+  - Run 1 → exit 1: the 3 known `evaluate-decision.differential` failures and one caused by this task. The audit in `tests/run-check.test.ts` flagged `tests/check-plan.test.ts`, because the first version of the V12 test imported the child-process API in a file that also names the DRT mutation script. Fixed by injecting the git runner, as `touchesDiff` does.
+  - Run 2, on the rebased tree d1bd94983 → exit 0, `3 failed | 17519 passed (17522)`, "run-check: all steps passed".
+- Tree: 25f55ae71eefee29711b5fdbef2cba79c1c30fea; base 1b577b7b5 (both before this entry)
+- Baseline-only: yes (run 2)
+- Probes (hand-applied to `scripts/check-plan.mjs`; each killed by `tests/check-plan.test.ts`, "V12" block). M1 to M6 of this task, all **KILLED**:
+  - M1 every decision exempt → "exempts reports and the four named decision records, and no other decision"
+  - M2 log boundary (heading matched as a prefix; log never ends; log ends at any `#` heading) → "exempts the Handoff log section only"
+  - M3 status read from the body → "reads the status from the front matter, not from the body"
+  - M4 always off → "is off while the shim exists and on once it is gone" and 10 more
+  - M5 `.plan/phases/**` ignored → "reports a todo task's acceptance in both roots"
+  - M6 active while the shim exists → "is off while the shim exists and on once it is gone"
+  - 24 more, one per remaining guard and exempt entry: 23 killed. The survivor removes the `text.includes` fast path; it is equivalent, because the per-line test repeats the same condition.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations:
+  1. The rule is **V12**, not V11: D-19 (T-TRK-42) took V11 after this task was filed.
+  2. `touches` amended on `main` (d7ad2b436) with `scripts/mutation-ledger.mjs` and `tests/mutation-ledger.test.ts`, live citations added after filing.
+  3. One exempt class beyond the policy list: the two generated TRACKER files. They repeat this task's title and T11's row, and V12 judges both at their source.
+  4. V12 findings are in `citationErrors`, not `errors`, like the snippet lint: they fail the check but never stop a claim from writing the trackers.
+  5. `tests/mutation-ledger.test.ts` was **not run**: it starts Stryker (D-21 item 6). Its edit swaps one sample path under `.tasks/` for another; `isInputPath(".tasks/x.mjs")` was called directly → `true`.
+- Open: none.
+- Next: T-TRK-20 and T-TRK-21 unblock on merge. A new citation of the shim in live text now fails check-step 10.
