@@ -3,7 +3,7 @@ id: T-P6-57
 title: "`string | Date` union discriminated by `instanceof Date` / `typeof`, relying on realm.7 (`TSL-E103`, about 24 tempo declarations)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf128-impl-T-P6-57
 claimed_at: 2026-12-22T16:52Z
 size: M
