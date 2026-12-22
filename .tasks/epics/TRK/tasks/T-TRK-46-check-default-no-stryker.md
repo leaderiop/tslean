@@ -3,9 +3,9 @@ id: T-TRK-46
 title: "A plain `pnpm check` starts no Stryker while D-21 defers mutation: the default profile skips what the `ci` profile skips"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf126-impl-T-TRK-46
+claimed_at: 2026-12-22T12:51Z
 size: S
 priority: normal
 depends_on: [T-PIPE-12]
