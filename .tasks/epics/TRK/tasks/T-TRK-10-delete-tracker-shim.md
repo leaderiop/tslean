@@ -134,7 +134,7 @@ In `scripts/check-plan.mjs`, a rule **V11 "stale shim citation"** (error, active
   - M4 always off → "is off while the shim exists and on once it is gone" and 10 more
   - M5 `.plan/phases/**` ignored → "reports a todo task's acceptance in both roots"
   - M6 active while the shim exists → "is off while the shim exists and on once it is gone"
-  - 24 more, one per remaining guard and exempt entry: 23 killed. The survivor removes the `text.includes` fast path; it is equivalent, because the per-line test repeats the same condition.
+  - 25 more, one per remaining guard and exempt entry: 24 killed. The survivor removes the `text.includes` fast path; it is equivalent, because the per-line test repeats the same condition.
 - Regenerated artifacts: unchanged
 - Flakes: none
 - Deviations:
