@@ -3,7 +3,7 @@ id: T-P2-138
 title: "Interpret Map#get through the library instead of an opaque external, and drop the MapGetSpec hypothesis of the GroupByHead theorems"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf122-impl-T-P2-138
 claimed_at: 2026-12-22T03:10:12Z
 size: S
@@ -126,3 +126,29 @@ T-P2-31 extracts the get-then-push builder but keeps `Map.prototype.get` opaque:
 - Deviations: 1. estimate miss: `expr.ts`, `model-run.ts` and a second package (`packages/front/src/ownership/local.ts`) were added to `touches` on `main` before each edit. 2. The R-Escape change covers every ES `libCall`, not only `Map.get`, so a builder read by `find` or `at` and then written is admitted as it already was for `findLast`; no golden and neither census moved because of it. 3. `.reports/tsl/drt/divergences.json` and `.reports/tsl/census/generality/**` are in `touches` but unchanged.
 - Open: none
 - Next: for the reviewer, the ownership change (deviation 2) is the part that can admit more programs; probe it first.
+
+### 2026-12-22T07:36Z · wf122-rev-T-P2-138 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (R-Escape regression, `packages/front/src/ownership/local.ts`, `scanExpr`, the `extCall` / ES `libCall` branch).** For a receiver rooted at a local, the calls inside the receiver's place are never scanned. On `main` a `libCall` receiver went through `scanChildren` → `scanExpr`, which scans an index key (`scanCalls(expr, except)`: "the index key and any call in the place are still examined"). On the branch `ts[f(y)]?.slice(0)` and `ts[f(y)]?.get(k)` drop the escape of `y` through `f`. This admits a program `main` refuses, in a normal extraction:
+    ```ts
+    function keepIn(r: readonly number[], n: number): { readonly held: readonly number[]; readonly at: number } { return { held: r, at: n } }
+    function mkUser(ts: readonly (readonly number[])[]): number[] {
+      const y: number[] = [1]
+      const kept = ts[keepIn(y, 0).at]?.slice(0)
+      if (kept === undefined) return [2]
+      return y
+    }
+    export function useUser(ts: readonly (readonly number[])[]): number { const d = mkUser(ts); d.push(7); return d.length }
+    ```
+    `useUser`: `main` `local.ts` → refused `TSL-E313` (raw analysis `TSL-E300`); branch → extracted, because `mkUser` is now judged to have a fresh result although `y` was handed to a retaining callee. Also, in the raw analysis, `const y: Row = { n: 1 }; const kept = t[cb(y)]?.slice(0); y.n = 9` (and the same with `?.get(k)`): `main` `TSL-E300`, branch none. No wrong VALUE was demonstrated in a fully extracted program; the defect is the lost escape. Deviation 2 does not cover it: it is not "a builder read by `find` or `at` and then written". `extCall` receivers had the same hole before this task (read from the code: same branch); the fix closes both.
+    Fix (tried by the reviewer): in the rooted-receiver case call `scanCalls(expr.receiver, except)` before the conditional `escape`. With it the probe file's results equal `main`'s and the whole `packages/front` suite passes (the one failure was the reviewer's own probe file, run without its output variable).
+  - [ ] **F2 (test).** Add to `packages/front/test/map-get-ownership.test.ts`: the raw `TSL-E300` for `t[cb(y)]?.slice(0)` and `?.get(k)` followed by `y.n = 9`, the `findLast` twin (`extCall`), and `useUser` refused `TSL-E313` in the normal run. Record the mutant "`scanCalls` of the receiver removed → killed". No current test sees F1.
+  - [ ] **F3.** Re-run the pre-review gate for `packages/front`, and check-steps 71-census-freshness, 72 and 88, after the fix. The §7 (a) full check has no green run yet; its second run is available to confirm.
+- Reviewed and accepted:
+  - Diff against Deliverables / Out of scope / Pitfalls; tracker diff empty. Deviations 1, 3, 4 (the `ReadonlyMap` twin of a deleted lemma) and 6 accepted; deviation 2/3 (all ES library calls) accepted in principle: `sliceThenSlot` and `nestedSlotThenRow` are newly admitted and sound (the copy or the part does not see a write to the builder's own slots), and the modelled callback forms never pass the array itself as a parameter.
+  - `rg MapGetSpec proof/ lean/` → prints nothing; `lake build TsLeanCorpus TsLeanProofs` → exit 0; `check-lean-axioms` on the three libraries → clean.
+  - Digest claims part against `main`: exactly the changes the handoff lists.
+  - `check-front-hygiene`, `check-plan`, `--touches-diff T-P2-138`, `check-registries`, `check-links`, `check-ccr`, `typecheck:packages`, `drt-mutation --check-fresh` → exit 0.
+  - Probe of `Map.get` over aliased, nested, field and chained number / boolean / `V | undefined` maps: right key constructor, `getM` over number keys, joined; elaborates in Lean.
+- Mutations: 8 independent, 8 killed (local.ts: slot sharing inverted, `libCall` not read as a row, discard check dropped, arguments not scanned; facade.ts: `getM`/`get` swapped, `elementResult` dropped; model-run.ts: first entry returned; forms.ts: null values admitted). The discard and argument mutants survive the task's own tests and are killed by `packages/front/test/ownership-local.test.ts`.
+- Not run (a bounce, §9): check-step 80, the full `node scripts/drt-mutation.mjs` run and the full `pnpm check`. The next review owes the first two; the diff changes `scripts/drt-mutation.mjs`, so it is a solo exception (§7 (a), §9 step 5), not a train task.
