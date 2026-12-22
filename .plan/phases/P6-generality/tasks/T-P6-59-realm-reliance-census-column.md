@@ -3,7 +3,7 @@ id: T-P6-59
 title: "Per-library realm-reliance column (follow-up to T-P6-33): the census and the `ts-lean verify` summary count extracted declarations with located realm.6/7/8 reliances, next to the score; the TSL-C3 definition and threshold are unchanged"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: wf121-impl-T-P6-59
 claimed_at: 2026-12-21T22:56Z
 size: S
@@ -29,7 +29,7 @@ ccr: CCR-EL-353
 
 # T-P6-59 — Per-library realm-reliance column
 
-> **Status:** `review` · **Size:** S · **Lane:** evidence · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** evidence · **Priority:** normal
 > **Depends on:** [T-P6-33](T-P6-33-tsl-c3-counting-definition.md) (the one counting definition), [T-P6-52](T-P6-52-date-objects-realm-7.md) and [T-P6-54](T-P6-54-local-time-parametric-zone-realm-8.md) (the realm.7/8 reliances exist)
 > **Filed by:** D-17 (H-17 resolved, option (a) amended, owner-delegated agent panel wf_33cfb128-c40, 2026-12-15).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -47,7 +47,7 @@ D-17: every report, including semver and zod, gains two module-wide assumptions;
 - [x] the census table has the per-library column, computed by the T-P6-33 shared definition, and `verify`'s summary prints the same figure — `npx vitest run tests/census-generality.test.ts packages/cli/test/verify.test.ts` → exit 0
 - [x] the TSL-C3 figure of every library is byte-identical before and after (the column adds, never changes, the score)
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): baseline-only plus two load flakes, each green alone (§11.10; reviewer entry)
 
 ## Pitfalls
 
@@ -87,3 +87,19 @@ D-17: every report, including semver and zod, gains two module-wide assumptions;
 - Deviations: (1) touches narrowed at claim: `packages/cli/src/**` → `tsl-c3.ts`, `commands/verify.ts`; the corpus digest dropped (byte-identical, §8 R1). (2) amended 587e3202b: + `packages/cli/test/schema-domain-report.test.ts`, the second caller of `textSummary`. (3) `spec/README.md` conflict with T-TRK-09 resolved by keeping both entries, this one as revision 1.359.
 - Open: filed T-P6-78 (f915dada2, T-P6-EXIT depends on it): when two modules declare the same name, both locate the id `a:realm.<k>.<name>.<n>` and `assembleReport` drops the later module's reliance from its row, the register and any theorem about it. Pre-existing; reproduced on this branch, whose `assembleReport` is that of `main`. This count reads the manifest by declaration and is not affected (the verify test has such a pair).
 - Next: the diff matches §7 exception (a), so the reviewer runs the full gate solo (§9 step 5).
+
+### 2026-12-22T02:28Z · wf121-rev-T-P6-59 · review → done (approved, solo)
+- train: solo (§7 exception (a): `scripts/**`). Reviewed 407d09139 on main fb7907c3e (no rebase needed); tracker diff empty; `check-plan --touches-diff T-P6-59` 12 paths, all inside.
+- Acceptance, re-run:
+  - `npx vitest run tests/census-generality.test.ts packages/cli/test/verify.test.ts packages/cli/test/schema-domain-report.test.ts` → exit 0, 118 passed
+  - TSL-C3 byte-identical: `[summary.tslC3, libraries[].tslC3]` hashes to 5a0a6133… on main and on the branch (the reviewer's own serialization); census.json without `realmReliance` and `censusVersion` equals main's
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; R4: the generator re-run leaves no diff
+- Cheap gates: typecheck:packages, check-front-hygiene, check-plan, check-registries, check-links, check-ccr → exit 0.
+- Probe (throwaway project: a generic with two instances, an admitted class method, constant, arrow, anonymous default export, nested closure, spreads, refused callers): the count from the front end's outcomes and the line `ts-lean verify` prints agree, 9/12 (realm.6: 2, realm.7: 6, realm.8: 2), and match a hand count; no reliance hits the two throwing guards.
+- Mutations (independent, hand-applied): 13 run, 12 killed: total = max of the realms, denominator of translated values only, figure operands swapped, key by bare name, last reliance per declaration only, printed line compared by prefix, violation for a missing line only, control without a figure, verify's records deduplicated by id, line only outside gate mode, census ignoring the manifest's reliances, refused-project row one cell short (the last two by `--check`).
+  - Survivor: the line printed only in gate mode. Non-blocking: the code has no such branch, and every caller under test (and the census) passes `--gate`; the probe above ran without `--gate` and printed the line.
+- Full gate: `pnpm check` once, started at load 10.54, exit 1: every step ok but vitest; 17630 passed, 5 failed = the 3 KNOWN-FAILURE evaluate-decision.differential tests plus two load flakes (1-minute load up to 322.88 during the run, from other work on the machine):
+  - `features/ts_lean_verify.steps.test.ts` "A while loop that never ends …": the kernel audit's `lake env lean` was killed at its 1800000 ms bound; the summary line of this task is printed after it and is correct. Alone: passed, 28.6 s (load 44.10 at the end)
+  - `tests/mutation-incremental.test.ts` "each invalidating path class forces a cold run": timed out in 30000 ms. Alone: passed, 1.1 s (load 44.10)
+- Baseline-only: yes, apart from the two load flakes above.
+- Deviations judged: claim-time narrowing and the 587e3202b amendment are on main and correct; T-P6-78 is a real pre-existing defect (`assembleReport` looks a reliance up by id alone), outside this task, and T-P6-EXIT depends on it.
