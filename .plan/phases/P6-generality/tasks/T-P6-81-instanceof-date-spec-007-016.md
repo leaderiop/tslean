@@ -3,9 +3,9 @@ id: T-P6-81
 title: "Spec 007 §10 and spec 016 state the `instanceof Date` test: its located realm.7 reliance and its coverage row"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf132-impl-T-P6-81
+claimed_at: 2026-12-22T23:24:30Z
 size: S
 priority: normal
 depends_on: [T-P6-57, T-P6-60]
@@ -17,7 +17,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-362                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-81 — the `instanceof Date` test in spec 007 §10 and spec 016

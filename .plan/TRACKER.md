@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 27 |
-| `claimed` | 6 |
+| `todo` | 26 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -554,7 +554,7 @@ Sizes: S = 190, M = 240, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-78](phases/P6-generality/tasks/T-P6-78-located-reliance-id-collision.md) | A located realm reliance of a declaration is lost from the verify report when an earlier module declares the same name: both locate the id `a:realm.<k>.<name>.<n>` | evidence | S | ★ | T-P6-59 |  | `done` | wf122-impl-T-P6-78 |
 | [T-P6-79](phases/P6-generality/tasks/T-P6-79-counted-assumption-register-entry.md) | The register entry of a counted assumption id (`a:cast.1`) states only the first module's trust point, and a located realm.4 or Effect entry has no source | evidence | S |  | T-P6-78 |  | `done` | wf128-impl-T-P6-79 |
 | [T-P6-80](phases/P6-generality/tasks/T-P6-80-zone-offsets-after-the-table.md) | The DRT's zone is right after 2041: the oracle's zone of an offset table repeats the zone's final rules over the 400-year Gregorian cycle, so an instant past the table is no false divergence | lean | M |  | T-P6-77 |  | `done` | wf127-impl-T-P6-80 |
-| [T-P6-81](phases/P6-generality/tasks/T-P6-81-instanceof-date-spec-007-016.md) | Spec 007 §10 and spec 016 state the `instanceof Date` test: its located realm.7 reliance and its coverage row | process | S |  | T-P6-57, T-P6-60 |  | `todo` | — |
+| [T-P6-81](phases/P6-generality/tasks/T-P6-81-instanceof-date-spec-007-016.md) | Spec 007 §10 and spec 016 state the `instanceof Date` test: its located realm.7 reliance and its coverage row | process | S |  | T-P6-57, T-P6-60 |  | `claimed` | wf132-impl-T-P6-81 |
 | [T-P6-82](phases/P6-generality/tasks/T-P6-82-flow-relations-past-the-depth-limit.md) | The three flow relations decide every nesting depth: no widened record or non-record value is extracted past a walk limit | front | M | ★ | — |  | `claimed` | wf131-impl-T-P6-82 |
 | [T-P6-83](phases/P6-generality/tasks/T-P6-83-flow-relations-below-a-first-finding.md) | The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted | front | S | ★ | T-P6-82 |  | `todo` | — |
 | [T-P6-84](phases/P6-generality/tasks/T-P6-84-thrown-type-fixpoint-cap.md) | The thrown-type fixpoint runs until it is stable: no call chain is long enough to lose a thrown type | front | S | ★ | — |  | `claimed` | wf132-impl-T-P6-84 |
