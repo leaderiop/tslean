@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "lean/TsLean/Lib/DateZone.lean"
   - "packages/drt/src/zones.ts"
+  - "packages/drt/src/run.ts"
   - "packages/drt/test/zone-window.test.ts"
   - "packages/cli/src/commands/drt.ts"
   - "lean/TsLean/Tests/DateZone.lean"
