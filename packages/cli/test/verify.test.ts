@@ -167,7 +167,9 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
     // theorem under an external hypothesis, and the register holds none.
     expect(report.theorems.filter((t) => t.hypotheses.some((h) => h.kind === "external")).map((t) => t.name)).toEqual([])
     for (const name of ["TsLeanProofs.GroupByHead.groupByHead_eq", "TsLeanProofs.GroupByHead.groupByHead_mem", "TsLeanProofs.FieldPathProject.projectRec_one_segment", "TsLeanProofs.FieldPathProject.project_recurse"]) {
-      expect(report.theorems.find((t) => t.name === name), name).toMatchObject({ status: "PROVEN", hypotheses: [] })
+      // What is left are input premises (`h :: t ∈ tails`, `k ≠ "*"`), each part of the statement.
+      const theorem = report.theorems.find((t) => t.name === name)!
+      expect([theorem.status, theorem.hypotheses.filter((h) => h.kind !== "premise"), theorem.assumptions.filter((a) => a.startsWith("h:"))], name).toEqual(["PROVEN", [], []])
     }
     expect(report.assumptions.filter((a) => a.kind === "external-hypothesis")).toEqual([])
     expect(report.assumptions.map((a) => a.id)).not.toContain("h:TsLeanProofs.NumberGuardErasure.Specs")
