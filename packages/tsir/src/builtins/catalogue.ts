@@ -298,6 +298,17 @@ const REFUSED_REALM_ROWS: ReadonlySet<string> = new Set([
   "Object#setPrototypeOf",
 ])
 
+/** The rows whose result ECMA-262 does not fix by the operands (T-P6-89, EL-COMP-013 §3; canonical owner#member): a random
+ * number (§21.3.2.27), the host clock (§21.4.3.1; `Date()` called as a function, §21.4.2.1 step 1) and the operations on
+ * memory other agents write (`Atomics`, §25.4). `new Date(…)` is not a row here: its arguments decide, and the front end
+ * refuses the shapes no form models. */
+const VARYING_ROWS: ReadonlySet<string> = new Set([
+  "Math#random",
+  "Date#now",
+  "globalThis#Date",
+  ...["add", "and", "compareExchange", "exchange", "load", "notify", "or", "pause", "store", "sub", "wait", "waitAsync", "xor"].map((member) => `Atomics#${member}`),
+])
+
 /** The element and fold callback rules of `exact.ts#interimLibraryFlowFacts` (T-FLOW-04), made owner-aware (C03.4):
  * Map/Set `forEach` pass `(value, key, collection)` / `(value, value, set)`,
  * never `(value, index, array)`. */
@@ -479,6 +490,22 @@ export function builtinRow(ref: BuiltinRef): BuiltinRow {
     forms: (seed?.forms ?? []).map((id) => ({ id })),
     spec: seed?.spec ?? "(unmodelled)",
   }
+}
+
+/** What is known of the result of a call the model holds as an opaque constant applied to its operands (T-P6-89):
+ *  - `fixed`: a listed ES member whose result (or throw) its operands determine, within one run of one host (the default
+ *    locale and the number formatting of a host do not change during a run);
+ *  - `varies`: a listed ES member two calls of which may differ on the same operands ({@link VARYING_ROWS});
+ *  - `unknown`: anything no row lists: a package export, a host global (`Performance#now`, `Crypto#randomUUID`,
+ *    `Console#log`; the origin resolver spells every default-lib owner `es/`, the DOM's included), `Intl`. Never read as
+ *    fixed: a member is fixed only because someone listed it. */
+export type ExternalFixity = "fixed" | "varies" | "unknown"
+
+export function externalFixity(id: string): ExternalFixity {
+  const ref = builtinRef(id)
+  if (ref === undefined) return "unknown"
+  const key = rowKey(ref.owner, ref.placement, ref.member)
+  return VARYING_ROWS.has(key) ? "varies" : ROWS.has(key) ? "fixed" : "unknown"
 }
 
 /** The call forms of a member that writes `lastIndex` (`RegExp#test`, ECMA-262 §22.2.7.2; `String#replace` with a `g`

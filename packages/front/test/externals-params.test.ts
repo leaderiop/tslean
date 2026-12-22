@@ -9,6 +9,10 @@ import { extractProgram } from "../src/extract.ts"
 // T-CHK-08 (C09.6): spec 005 §2, an external's `params` are the checker-resolved
 // parameter types of its signature at the call, one per declared parameter.
 
+/** The lowered program, nothing refused after the lowering: these tests read what the lowering records of an external, and
+ * extraction refuses a package function whose result nothing fixes (T-P6-89). */
+const RAW = (repoRoot: string) => ({ repoRoot, reportOwnershipOnly: true })
+
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
@@ -21,13 +25,13 @@ async function modulesWithExternals(): Promise<{ readonly name: string; readonly
   const golden = readdirSync(dir)
     .filter((n) => n.endsWith(".tsir.json"))
     .map((name) => ({ name, module: decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(join(dir, name), "utf8"))) }))
-  const { program } = await extractProgram("packages/front/test/fixtures/externals-params/tsconfig.json", { repoRoot: repositoryRoot() })
+  const { program } = await extractProgram("packages/front/test/fixtures/externals-params/tsconfig.json", RAW(repositoryRoot()))
   return [...golden, ...program.modules.map((module) => ({ name: module.path, module }))]
 }
 
 describe("externals record their resolved parameter types (T-CHK-08, C09.6)", () => {
   it("lists one resolved parameter per signature parameter, opaque when unmapped", async () => {
-    const { program } = await extractProgram("packages/front/test/fixtures/externals-params/tsconfig.json", { repoRoot: repositoryRoot() })
+    const { program } = await extractProgram("packages/front/test/fixtures/externals-params/tsconfig.json", RAW(repositoryRoot()))
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     expect(module).toBeDefined()
     const byId = new Map((module?.externals ?? []).map((e) => [e.id as string, e]))
@@ -70,7 +74,7 @@ describe("externals record every parameter shape (T-CHK-17, C09.15)", () => {
   const fixtures = join(repositoryRoot(), "packages/front/test/fixtures/externals-params")
 
   it("a rest parameter after fixed parameters is the LAST entry, as a mutable array", async () => {
-    const { program } = await extractProgram("packages/front/test/fixtures/externals-params/tsconfig.json", { repoRoot: repositoryRoot() })
+    const { program } = await extractProgram("packages/front/test/fixtures/externals-params/tsconfig.json", RAW(repositoryRoot()))
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const raw = (module?.externals ?? []).find((e) => e.id === "x:es/StringConstructor#raw")
     expect(raw?.params.map((p) => p.k)).toEqual(["opaque", "array"])
@@ -85,7 +89,7 @@ describe("externals record every parameter shape (T-CHK-17, C09.15)", () => {
       for (const name of ["package.json", "index.d.ts"]) writeFileSync(join(pkg, name), readFileSync(join(fixtures, "pkg-src", name), "utf8"))
       writeFileSync(join(dir, "input.ts"), readFileSync(join(fixtures, "pkg-input.ts"), "utf8"))
       writeFileSync(join(dir, "tsconfig.json"), readFileSync(join(fixtures, "tsconfig.json"), "utf8"))
-      const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const { program } = await extractProgram(join(dir, "tsconfig.json"), RAW(dir))
       const module = program.modules.find((m) => m.path.endsWith("input.ts"))
       const params = (name: string): unknown => (module?.externals ?? []).find((e) => e.origin.k === "package" && e.origin.export === name)?.params
       const num = { k: "num" }
@@ -137,7 +141,7 @@ describe("external rest shapes and synthesized parameter ids (T-CHK-18, C09.15)"
       const tsconfig = JSON.parse(readFileSync(join(fixtures, "tsconfig.json"), "utf8")) as { files: string[] }
       tsconfig.files = [layout.input]
       writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig))
-      const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const { program } = await extractProgram(join(dir, "tsconfig.json"), RAW(dir))
       const module = program.modules.find((m) => m.path === layout.input)
       expect(module).toBeDefined()
       const out = new Map<string, { params: unknown; origin: unknown }>()
@@ -200,7 +204,7 @@ describe("external rest exactness and one entry per id (T-CHK-19, C09.16, C09.17
       for (const name of ["package.json", "index.d.ts"]) writeFileSync(join(pkg, name), readFileSync(join(fixtures, "pkg-src", name), "utf8"))
       writeFileSync(join(dir, "input.ts"), readFileSync(join(fixtures, "pkg-input-rests.ts"), "utf8"))
       writeFileSync(join(dir, "tsconfig.json"), readFileSync(join(fixtures, "tsconfig.json"), "utf8"))
-      const { program, outcomes: declared } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const { program, outcomes: declared } = await extractProgram(join(dir, "tsconfig.json"), RAW(dir))
       const module = program.modules.find((m) => m.path === "input.ts")
       expect(module).toBeDefined()
       const outcomes = new Map<string, string>()
@@ -316,7 +320,7 @@ describe("external rest exactness and one entry per id (T-CHK-19, C09.16, C09.17
       const recorded: Record<string, unknown> = {}
       for (const [key, body] of Object.entries(bodies)) {
         writeFileSync(join(dir, "input.ts"), `import * as s from "tsl-shapes"\nexport function f(x: number, y: string): void { ${body} }\n`)
-        const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+        const { program } = await extractProgram(join(dir, "tsconfig.json"), RAW(dir))
         const e = program.modules.find((m) => m.path === "input.ts")?.externals ?? []
         expect(e).toHaveLength(1)
         recorded[key] = { params: e[0]?.params, result: e[0]?.result }

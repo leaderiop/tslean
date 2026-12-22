@@ -29,6 +29,13 @@ export interface LibraryModelEntry {
    * place may be written and retained. `readonly` in a declaration file is never a contract (spec 007 §2); only this
    * clause is. An ES built-in has none: the catalogue's `writes` fact is exact for it (§4a). */
   readonly contract?: ExternalContract | undefined
+  /** Whether the operands of a call of this `opaque` entry that is no ES built-in fix its result, a throw included
+   * (T-P6-89, EL-COMP-013 §3): the only way a package function is not refused as an external of unknown result
+   * (`external-reads.ts`). A reviewed claim about the package's code, never inferred from its declaration file. It is no
+   * part of the contract: a function that writes and keeps nothing can still read the clock. No entry carries it today.
+   * An ES built-in has none (the catalogue answers, `externalFixity`), nor has an entry with a `packageRange`: the pass
+   * reads the TSIR, which does not record the version the claim would be limited to. */
+  readonly deterministic?: true
 }
 
 /** The contract every registry-area module must satisfy: a sorted `<area>.ts`
@@ -115,6 +122,7 @@ export class LibraryRegistry {
     for (const entry of adapterEntries) {
       if (indexed.has(entry.id)) throw new Error(`duplicate library model id: ${entry.id}`)
       if (entry.contract !== undefined) assertContractable(entry, entry.contract)
+      if (entry.deterministic === true) assertDeterministic(entry)
       if (entry.packageRange !== undefined) assertGovernable(entry, entry.packageRange)
       indexed.set(entry.id, entry)
     }
@@ -153,6 +161,13 @@ function assertContractable(entry: LibraryModelEntry, contract: ExternalContract
   if (builtinRef(entry.id) !== undefined) throw new Error(`library model ${entry.id}: an ES built-in carries no contract (its catalogue row's writes fact is exact, spec 007 §4a)`)
   const problem = externalContractProblem(contract)
   if (problem !== undefined) throw new Error(`library model ${entry.id}: ${problem}`)
+}
+
+/** `deterministic` belongs only where a call is an opaque external the catalogue does not judge, for every version. */
+function assertDeterministic(entry: LibraryModelEntry): void {
+  if (entry.status !== "opaque") throw new Error(`library model ${entry.id}: only an opaque entry is declared deterministic (its calls are opaque externals), not a ${entry.status} one`)
+  if (builtinRef(entry.id) !== undefined) throw new Error(`library model ${entry.id}: an ES built-in is not declared deterministic (the catalogue answers, externalFixity)`)
+  if (entry.packageRange !== undefined) throw new Error(`library model ${entry.id}: an entry with a package range is not declared deterministic (a call in the TSIR does not record its package's version)`)
 }
 
 /** A range belongs only on a `pkg:` entry (a package has a version; an ES or `lib:` model has none), in its one spelling. */

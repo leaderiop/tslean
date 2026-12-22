@@ -1355,7 +1355,7 @@ describe("a package callee whose parameter is a constrained type parameter, end 
     }
   }
 
-  it("is refused TSL-E305 where the constraint would hand the callee a non-record value as a record, and extracted where it holds records", async () => {
+  it("is refused TSL-E305 where the constraint would hand the callee a non-record value as a record, and accepted by the relation where it holds records", async () => {
     const found = await outcomes()
     const refused = ["iterArrays", "iterTupleArray", "boundArray", "boundString", "chainedArrays", "secondArrays", "manyArrays", "circularArray", "explicitEmpty", "explicitUnknown",
       // T-FLOW-29: through the constraint where the declared parameter mentions the type parameter.
@@ -1369,7 +1369,7 @@ describe("a package callee whose parameter is a constrained type parameter, end 
     // The relation accepts these (no TSL-E305); each then hands its parameter (a value another name holds) to the package
     // callee, an external with no `modifies` clause, which R-External refuses (T-P3-10, spec 007 §9, TSL-E309).
     const acceptedThenExternal = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens", "nestedLens", "nestedBoxLen", "nestedVisitorLens", "eitherLen", "nestedMapLens", "nestedIndexLens"]
-    // T-FLOW-36's control: a `Len` at `a`.
+    // T-FLOW-36's control: a `Len` at `a`. The relation and R-External accept it; nothing fixes the package function's result (T-P6-89).
     const accepted = ["optLenIdxLen"]
     // T-FLOW-33's controls: the relation accepts them (`call-flows.test.ts` rows above), and the external's signature is then refused by the
     // mapper (its callback parameter is a numeric index signature, TSL-E104; the fixture spelled it `Readonly<Record<string, …>>`, an
@@ -1379,7 +1379,7 @@ describe("a package callee whose parameter is a constrained type parameter, end 
     // then refused by the type mapper (TSL-E104).
     const indexBesideProperty = ["visitsLenRecordAtProperty"]
     expect(Object.fromEntries(refused.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(refused.map((name) => [name, "refused:TSL-E305"])))
-    expect(Object.fromEntries(accepted.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(accepted.map((name) => [name, "extracted:"])))
+    expect(Object.fromEntries(accepted.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(accepted.map((name) => [name, "refused:TSL-E214"])))
     expect(Object.fromEntries(acceptedThenExternal.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(acceptedThenExternal.map((name) => [name, "refused:TSL-E309"])))
     expect(Object.fromEntries(unmappedSignature.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(unmappedSignature.map((name) => [name, "refused:TSL-E104"])))
     expect(Object.fromEntries(indexBesideProperty.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(indexBesideProperty.map((name) => [name, "refused:TSL-E104"])))

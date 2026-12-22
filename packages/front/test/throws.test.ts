@@ -31,7 +31,8 @@ describe("thrown-type unions (T-P0-18)", () => {
   })
 
   it("opaque external callees contribute unknown to the thrown union", async () => {
-    const { program } = await extractThrowsFixture()
+    // Extraction refuses a caller of `console.log` (T-P6-89: nothing fixes its result), so the unrefused program is read.
+    const { program } = await extractProgram(THROWS_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const externalCaller = module?.functions.find((f) => f.name === "externalCaller")
     expect(externalCaller?.throws).toEqual({ k: "opaque", origin: { k: "lib", name: "unknown" } })

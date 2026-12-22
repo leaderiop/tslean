@@ -30,15 +30,16 @@ afterAll(() => {
 })
 
 const PROBE = "pkg:tsl-probe/tsl-probe#"
-/** The contracts the contracted extraction's registry adds (T-P3-17): `Gauge#read` and `Gauge#reset` are package
+/** The contracts the contracted extraction's registry adds (T-P3-17), each on a function declared `deterministic` (T-P6-89:
+ * without that its calls are refused `TSL-E214` whatever the contract): `Gauge#read` and `Gauge#reset` are package
  * members, keyed like every package origin by export name. */
 const CONTRACTS: readonly LibraryModelEntry[] = [
-  { id: `${PROBE}peek`, kind: "fn", status: "opaque", contract: { modifies: [], captures: [] } },
-  { id: `${PROBE}fill`, kind: "fn", status: "opaque", contract: { modifies: [0], captures: [] } },
-  { id: `${PROBE}keep`, kind: "fn", status: "opaque", contract: { modifies: [], captures: [0] } },
-  { id: `${PROBE}copyInto`, kind: "fn", status: "opaque", contract: { modifies: [1], captures: [] } },
-  { id: `${PROBE}read`, kind: "method", status: "opaque", contract: { modifies: [], captures: [] } },
-  { id: `${PROBE}reset`, kind: "method", status: "opaque", contract: { modifies: ["receiver"], captures: [] } },
+  { id: `${PROBE}peek`, kind: "fn", status: "opaque", contract: { modifies: [], captures: [] }, deterministic: true },
+  { id: `${PROBE}fill`, kind: "fn", status: "opaque", contract: { modifies: [0], captures: [] }, deterministic: true },
+  { id: `${PROBE}keep`, kind: "fn", status: "opaque", contract: { modifies: [], captures: [0] }, deterministic: true },
+  { id: `${PROBE}copyInto`, kind: "fn", status: "opaque", contract: { modifies: [1], captures: [] }, deterministic: true },
+  { id: `${PROBE}read`, kind: "method", status: "opaque", contract: { modifies: [], captures: [] }, deterministic: true },
+  { id: `${PROBE}reset`, kind: "method", status: "opaque", contract: { modifies: ["receiver"], captures: [] }, deterministic: true },
 ]
 
 const extractions = new Map<string, Promise<ExtractResult>>()
@@ -202,13 +203,21 @@ describe("R-External over the fixture (T-P3-10)", () => {
   })
 })
 
+/** The `tsl-probe` callers R-External finds nothing against under the default registry. No entry says what fixes the
+ * functions' results, so extraction refuses them for that (T-P6-89, `nondeterministic-externals.test.ts`). */
+const UNKNOWN_RESULT: ReadonlySet<string> = new Set(["keptPkgFreshCopy", "keptPkgFresh", "keptPkgPrimitive", "keptPkgTypeofUnion", "keptPkgCallback", "keptPkgResult", "contractFillFresh", "contractKeepFresh"])
+
 /** The pass wired into extraction (`integrate.ts#ownershipFindings`): each finding refuses its declaration
- * with `TSL-E309` and a located error, and every safe variant is still extracted. */
+ * with `TSL-E309` and a located error, and every safe variant of a body in the program is still extracted. */
 describe("R-External refuses through extraction (T-P3-10)", () => {
   it.each(Object.entries(EXPECTED))("%s", async (name, fragments) => {
     const { outcomes, program } = await extracted(true)
     const outcome = outcomes.find((o) => nameOf(o.decl) === name)
     const kept = program.modules.some((m) => [...m.functions, ...m.constants].some((d) => nameOf(d.id) === name))
+    if (UNKNOWN_RESULT.has(name)) {
+      expect(outcome, name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+      return
+    }
     if (fragments === null) {
       expect(outcome, name).toMatchObject({ status: "extracted", codes: [] })
       expect(kept, name).toBe(true)

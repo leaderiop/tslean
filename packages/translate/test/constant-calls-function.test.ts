@@ -551,22 +551,22 @@ describe("a constant that calls a module function using a modelled, pure library
     expect(result.status).not.toBe(0)
   })
 
-  it("an impure or unmodelled library call in the callee stays refused TSL-E502, and the detail names it; a run that leaves the model stays T-OUT-17's located refusal", async () => {
+  it("an unmodelled library call in the callee stays refused TSL-E502, and the detail names it; a run that leaves the model stays T-OUT-17's located refusal", async () => {
     const impure = `${DIR}/library-impure`
     const mod = await extracted(impure)
     const of = (name: string): Outcome => outcomeOf(mod, name, impure)
     for (const [name, detail] of [
-      ["ROLL", /calls `roll`, which reaches an external library operation that has no model: `es\/Math#random`/],
-      ["VIA_ROLL", /calls `viaRoll`, which reaches an external library operation that has no model: `es\/Math#random`/],
-      ["DIRECT", /its initialiser calls an external library operation that has no model: `es\/Math#random`/],
+      ["ROLL", /calls `roll`, which reaches an external library operation that has no model: `es\/Math#sin`/],
+      ["VIA_ROLL", /calls `viaRoll`, which reaches an external library operation that has no model: `es\/Math#sin`/],
+      ["DIRECT", /its initialiser calls an external library operation that has no model: `es\/Math#sin`/],
       ["FRAC", /leaves the verified model when the module loads: `Math\.floor\(<a non-integral number>\)`/],
       ["SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
       ["DIRECT_SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
       // the walk naming the external ends on a cycle (a self-recursive callee, a mutually recursive pair)
-      ["RC", /calls `rec`, which reaches an external library operation that has no model: `es\/Math#random`/],
-      ["PP", /calls `pong`, which reaches an external library operation that has no model: `es\/Math#random`/],
-      // an impure function passed as a value is reached over the value edge, and named
-      ["VV", /calls `viaValue`, which reaches an external library operation that has no model: `es\/Math#random`/],
+      ["RC", /calls `rec`, which reaches an external library operation that has no model: `es\/Math#sin`/],
+      ["PP", /calls `pong`, which reaches an external library operation that has no model: `es\/Math#sin`/],
+      // a function that reaches it is itself reached as a value over the value edge, and named
+      ["VV", /calls `viaValue`, which reaches an external library operation that has no model: `es\/Math#sin`/],
     ] as const) {
       expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
       expect(of(name).detail, name).toMatch(detail)

@@ -367,7 +367,7 @@ describe("a static call whose method is declared outside the program is not a pr
       "",
     ].join("\n"))
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }, files: ["input.ts"] }))
-    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir, reportOwnershipOnly: true }) // the lowered call: extraction refuses it (T-P6-89)
     expect(outcomes.find((o) => o.decl === "v:input.ts#viaSub")?.status).toBe("extracted")
     const viaSub = program.modules.find((m) => m.path === "input.ts")?.functions.find((f) => f.name === "viaSub")
     expect(callees(viaSub?.body)).toEqual([])

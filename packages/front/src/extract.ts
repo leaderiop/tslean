@@ -20,6 +20,7 @@ import { asyncAssumptions } from "./adapters/async.ts"
 import { effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
+import { externalReadRefusals } from "./external-reads.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
@@ -176,6 +177,14 @@ export async function extractProgram(
         if (options.reportOwnershipOnly === true) break
         if (findings.refusals.length > 0) {
           refuseAfterLowering(program, outcomes, findings.refusals)
+          continue
+        }
+        // An external whose result its operands do not fix (T-P6-89): refused once the ownership rules have judged the
+        // hand-off (a finding there is the older cause and keeps its code), and before the module-state scan, for which a
+        // refused declaration is code the model does not run.
+        const externalReads = externalReadRefusals(program, registry)
+        if (externalReads.length > 0) {
+          refuseAfterLowering(program, outcomes, externalReads)
           continue
         }
         if (moduleStateChecked) break

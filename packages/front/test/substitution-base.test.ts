@@ -155,7 +155,8 @@ describe("the readers of a checker type outside the mapper see through a substit
       for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(`${source}/${file}`, "utf8"))
       const { outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
       const found = Object.fromEntries(outcomes.filter((o) => o.decl.startsWith("v:")).map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
-      expect(found).toEqual({ direct: "refused:TSL-E305", orNone: "refused:TSL-E305", lazy: "refused:TSL-E305", lazySymbol: "refused:TSL-E305", either: "extracted:" })
+      // `either` is accepted by the relation, then refused as an external of unknown result (T-P6-89)
+      expect(found).toEqual({ direct: "refused:TSL-E305", orNone: "refused:TSL-E305", lazy: "refused:TSL-E305", lazySymbol: "refused:TSL-E305", either: "refused:TSL-E214" })
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

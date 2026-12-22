@@ -36,15 +36,16 @@ describe("effect summary propagation (T-P0-10)", () => {
     expect(independent?.effects.throws).toBe(false)
   })
 
+  // `console.log` has no result the model can hold, so extraction refuses its callers (T-P6-89): the lowered program is read.
   it("calls to opaque package/lib functions are conservatively throwing", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const logIt = module?.functions.find((f) => f.name === "logIt")
     expect(logIt?.effects.throws).toBe(true)
   })
 
   it("externals are registered once per opaque callee", async () => {
-    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractProgram(EFFECTS_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const consoleExternals = module?.externals.filter((e) => /console/i.test(e.id)) ?? []
     expect(consoleExternals.length).toBe(1)

@@ -90,7 +90,7 @@ export function refusedFnMutableLocal(xs: number[], other: (ys: number[]) => num
   g = other
   return g(xs)
 }
-const chosen: (ys: number[]) => number = Math.random() > 2 ? (ys) => ys.length : (ys) => ys.length + 1
+const chosen: (ys: number[]) => number = Math.sin(1) > 2 ? (ys) => ys.length : (ys) => ys.length + 1
 export function refusedFnModuleConstant(xs: number[]): number {
   return chosen(xs)
 }
