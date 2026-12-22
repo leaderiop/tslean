@@ -2,7 +2,7 @@
 /**
  * The built-in id gate (T-BLT-09, D-03 "Consequences", D-10 §2; check step 83).
  *
- * `packages/tsir/src/builtins/ref.ts` is the only parser and speller of `lib:es/…` / `x:es/…` ids. Three rules keep
+ * `packages/tsir/src/builtins/ref.ts` is the only parser and speller of `lib:es/…` / `x:es/…` ids. Four rules keep
  * it so; every finding is one `file:line: rule: detail` line and the exit status is 1.
  *
  * (a) `id-literal`: no `packages/*` source file outside `packages/tsir/src/builtins/**` holds, in code, the text
@@ -68,10 +68,22 @@
  *     a `Form` / `FormId`s table column or in a paragraph about "call form"s) is a `FormId`.
  * (c) `catalogue-import`: `packages/tsir/src/builtins/**` imports no `node:` module, no `typescript` and no
  *     `effect` / `@effect/*` module: the catalogue is data both the front end and the translator read.
+ * (d) `owner-alias` (T-TRK-49, C03.3): `ref.ts` canonicalises the owner, so a `BuiltinRef.owner` is never `ReadonlyArray`,
+ *     `ReadonlyMap`, `ReadonlySet`, `<Name>Constructor`, `CallableFunction` or `NewableFunction`, and code that handles one of
+ *     those spellings again is dead. No `packages/*` source file outside `packages/tsir/src/builtins/**` holds, in code:
+ *     - an `==`, `!=`, `===` or `!==` between a string literal that spells one of them and an expression that ends in the name
+ *       `owner` (`call.ref.owner !== "ReadonlyMap"`, `"ReadonlyMap" === ref?.owner`, a destructured `owner === "MapConstructor"`),
+ *       or a `case` of a `switch` over such an expression;
+ *     - a string or template literal that is a `"<Owner>#<member>"` key with such an owner (`"ReadonlyMap#get"`,
+ *       `` `ReadonlyMap#${member}` ``). A sentence that only mentions one (`"ReadonlyMap#get is refused"`) is not a key.
+ *     Not covered, each pinned green by a test: a comparison of any other name (the type mapper's `refName === "ReadonlyMap"` is
+ *     about a checker type, `ref.spelledOwner === "ObjectConstructor"` asks for the spelling); a membership test
+ *     (`["ReadonlyMap"].includes(ref.owner)`, a `Set` or an object keyed by owners); a regular expression; an `owner` in
+ *     parentheses, behind a cast or read as `ref["owner"]`; and a spelling held by a name.
  *
  * Usage:
  *   node scripts/check-builtin-ids.mjs              exit 0 clean, 1 findings
- *   node scripts/check-builtin-ids.mjs --self-test  run rules (a)-(c) on in-memory samples
+ *   node scripts/check-builtin-ids.mjs --self-test  run rules (a)-(d) on in-memory samples
  *   node scripts/check-builtin-ids.mjs --root <dir> scan <dir> (a tree shaped like the repository)
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs"
@@ -798,6 +810,89 @@ export function idLiteralFindings(file, text) {
   return found.sort((a, b) => a.line - b.line).map((entry) => entry.message)
 }
 
+/** The owners `canonicalOwner` (ref.ts) rewrites: no `BuiltinRef.owner` is one of them. `tests/check-builtin-ids.test.ts` holds the two in agreement. */
+const ALIAS_OWNER = "(?:Readonly(?:Array|Map|Set)|[A-Za-z0-9_$.]+Constructor|CallableFunction|NewableFunction)"
+const ALIAS_NAME = new RegExp(`^${ALIAS_OWNER}$`)
+const ALIAS_KEY = new RegExp(`^${ALIAS_OWNER}#[A-Za-z0-9_$.]*$`)
+
+/** The index of the bracket that closes the one at `open`, or `tokens.length`. */
+function closingIndex(tokens, open) {
+  let depth = 0
+  for (let i = open; i < tokens.length; i++) {
+    if (tokens[i].type !== "p") continue
+    if (tokens[i].text in CLOSER) depth++
+    else if ([")", "]", "}"].includes(tokens[i].text) && --depth === 0) return i
+  }
+  return tokens.length
+}
+
+/** Whether the member chain that ends at `tokens[k]` ends in the name `owner` (`owner`, `call.ref.owner`, `ref?.owner!`). */
+function endsInOwner(tokens, k) {
+  while (isPunct(tokens[k], "!")) k--
+  return tokens[k]?.type === "id" && tokens[k].text === "owner"
+}
+
+/** Whether the member chain that starts at `tokens[k]` ends in the name `owner`; calls and indexes inside the chain are skipped. */
+function startsOwnerChain(tokens, k) {
+  let last = tokens[k]
+  if (last?.type !== "id") return false
+  for (;;) {
+    k++
+    if (isPunct(tokens[k], "(") || isPunct(tokens[k], "[")) { k = closingIndex(tokens, k); last = undefined; continue }
+    while (isPunct(tokens[k], "!") || isPunct(tokens[k], "?")) k++
+    if (!isPunct(tokens[k], ".")) return last?.text === "owner"
+    // `?.(` and `?.[` go back to the bracket case above
+    if (tokens[k + 1]?.type === "id") last = tokens[++k]
+  }
+}
+
+/** Whether `tokens[k]` is a string literal, or a template with no substitution, that spells an alias owner. */
+const isAliasName = (token) => token !== undefined && (token.type === "str" || (token.type === "tpl" && token.first && token.last)) && ALIAS_NAME.test(inner(token))
+
+/** Whether the alias literal at `tokens[k]` is an operand of an equality whose other operand ends in `owner`. */
+function comparedWithOwner(tokens, k) {
+  const isOperator = (i) => isPunct(tokens[i], "=") || isPunct(tokens[i], "!")
+  let before = k
+  while (isOperator(before - 1)) before--
+  let after = k
+  while (isOperator(after + 1)) after++
+  const isEquality = (from, to) => /[=!]=/.test(tokens.slice(from, to).map((token) => token.text).join(""))
+  return (isEquality(before, k) && endsInOwner(tokens, before - 1)) || (isEquality(k + 1, after + 1) && startsOwnerChain(tokens, after + 1))
+}
+
+/** The alias literals that are a `case` of the `switch` at `tokens[k]`, when its subject ends in `owner`. */
+function aliasCases(tokens, k) {
+  if (tokens[k].type !== "id" || tokens[k].text !== "switch" || isPropName(tokens, k) || !isPunct(tokens[k + 1], "(")) return []
+  const close = closingIndex(tokens, k + 1)
+  if (!endsInOwner(tokens, close - 1) || !isPunct(tokens[close + 1], "{")) return []
+  const out = []
+  for (let i = close + 2; i < tokens.length && !isPunct(tokens[i], "}"); i++) {
+    if (tokens[i].type === "p" && tokens[i].text in CLOSER) i = closingIndex(tokens, i)
+    else if (tokens[i].type === "id" && tokens[i].text === "case" && isAliasName(tokens[i + 1])) out.push(tokens[i + 1])
+  }
+  return out
+}
+
+/** Rule (d): `file:line: rule` findings for one source file (repository-relative). */
+export function ownerAliasFindings(file, text) {
+  if (!isPackageSource(file) || file.startsWith(BUILTINS_DIR)) return []
+  const lexed = lexBoth(text)
+  const found = new Map()
+  const report = (token, what) => {
+    const message = `${file}:${token.line}: owner-alias: \`${inner(token)}\` ${what}; packages/tsir/src/builtins/ref.ts canonicalises the owner, so a BuiltinRef never has it: name the canonical owner (or read \`readonlyView\` / \`spelledOwner\`)`
+    found.set(message, token.line)
+  }
+  // fail closed, as rule (a): every reading of an undecidable slash is reported (a truncated reading is rule (a)'s finding)
+  for (const tokens of [lexed.tokens, ...lexed.alts]) {
+    tokens.forEach((token, k) => {
+      if ((token.type === "str" || (token.type === "tpl" && token.first)) && ALIAS_KEY.test(inner(token))) report(token, "is a key of a non-canonical owner")
+      if (isAliasName(token) && comparedWithOwner(tokens, k)) report(token, "is compared with an `owner`")
+      for (const label of aliasCases(tokens, k)) report(label, "is a case of a switch over an `owner`")
+    })
+  }
+  return [...found].sort((a, b) => a[1] - b[1]).map(([message]) => message)
+}
+
 /** The module specifiers a file imports, re-exports, `import()`s or `require()`s, with their lines. */
 function moduleSpecifiers(text) {
   const tokens = lex(text)
@@ -952,7 +1047,7 @@ export function findAll(root) {
     : []
   for (const file of files.filter((f) => SOURCE.test(f)).sort()) {
     const text = readFileSync(path.join(root, file), "utf8")
-    out.push(...idLiteralFindings(file, text), ...catalogueImportFindings(file, text))
+    out.push(...idLiteralFindings(file, text), ...ownerAliasFindings(file, text), ...catalogueImportFindings(file, text))
   }
   const formsPath = path.join(root, FORMS_FILE)
   if (!existsSync(formsPath)) return [...out, `${FORMS_FILE}:1: form-id: FORM_IDS file is missing`]
@@ -1019,6 +1114,16 @@ export function selfTest() {
   expect("a: a function declaration is a statement", idLiteralFindings(A, `function f() {}\n/^x:es\\//.test(s)\n`).length, 1)
   expect("a: assembled text is exempt in the catalogue", idLiteralFindings("packages/tsir/src/builtins/ref.ts", `const s = "lib:" + "es/"\n`).length, 0)
   expect("a: tests are not scanned", idLiteralFindings("packages/front/test/x.test.ts", `const id = "lib:es/Math#max"\n`).length, 0)
+  expect("d: an owner compared with an alias", ownerAliasFindings(A, `if (call.ref.owner !== "Map" && call.ref.owner !== "ReadonlyMap") f()\n`).length, 1)
+  expect("d: an owner compared with its canonical name", ownerAliasFindings(A, `if (call.ref.owner !== "Map") f()\n`).length, 0)
+  expect("d: the alias on the left", ownerAliasFindings(A, `const b = "MapConstructor" === ref?.owner\n`).length, 1)
+  expect("d: a case of a switch over an owner", ownerAliasFindings(A, `switch (ref.owner) { case "Set": case "ReadonlySet": f() }\n`).length, 1)
+  expect("d: a member key of an alias", ownerAliasFindings(A, `const b = member === "Map#get" || member === "ReadonlyMap#get"\n`).length, 1)
+  expect("d: a member key of a canonical owner", ownerAliasFindings(A, `const b = member === "Map#get"\n`).length, 0)
+  expect("d: a checker reference name", ownerAliasFindings(A, `const b = refName === "Map" || refName === "ReadonlyMap"\n`).length, 0)
+  expect("d: a spelled owner", ownerAliasFindings(A, `const b = ref.spelledOwner === "ObjectConstructor"\n`).length, 0)
+  expect("d: comment is clean", ownerAliasFindings(A, `// owner === "ReadonlyMap", "ReadonlyMap#get"\nconst a = 1\n`).length, 0)
+  expect("d: catalogue is exempt", ownerAliasFindings("packages/tsir/src/builtins/ref.ts", `const b = owner === "ReadonlyMap"\n`).length, 0)
   const B = "packages/tsir/src/builtins/es/x.ts"
   expect("c: node import", catalogueImportFindings(B, `import { readFileSync } from "node:fs"\n`).length, 1)
   expect("c: typescript import", catalogueImportFindings(B, `import ts from "typescript"\n`).length, 1)
@@ -1066,7 +1171,7 @@ export function main(argv, io = { out: (line) => console.log(line), err: (line) 
   const root = rootIndex >= 0 ? path.resolve(argv[rootIndex + 1]) : path.resolve(import.meta.dirname, "..")
   const findings = findAll(root)
   if (findings.length === 0) {
-    io.out("check-builtin-ids: ok (ids are parsed only by packages/tsir/src/builtins; every FormId is named by the specifications and no spec form is unknown)")
+    io.out("check-builtin-ids: ok (ids are parsed and owners canonicalised only by packages/tsir/src/builtins; every FormId is named by the specifications and no spec form is unknown)")
     return 0
   }
   for (const finding of findings) io.err(`check-builtin-ids: ${finding}`)

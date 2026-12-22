@@ -590,7 +590,7 @@ const isUndefinedValue = (expr: TsirExpr): boolean => {
 function mapGetOf(s: TsirStmt): { readonly e: string; readonly map: string; readonly key: string; readonly call: CallNode } | undefined {
   if (s.k !== "let" || s.mutable || s.init === null) return undefined
   const call = builtinCallOf(s.init)
-  if (call === undefined || (call.ref.owner !== "Map" && call.ref.owner !== "ReadonlyMap") || call.ref.member !== "get" || call.ref.placement !== "instance") return undefined
+  if (call === undefined || call.ref.owner !== "Map" || call.ref.member !== "get" || call.ref.placement !== "instance") return undefined
   const init = s.init as CallNode
   const map = localOf(init.receiver)
   const keyExpr = init.args[0]
@@ -690,7 +690,7 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
             if (e.k === "extCall") setCalls.set(map, e)
             sets += 1
           } else if (member !== "Map#delete" && member !== "Map#clear") ok = false
-        } else if (member === "Map#get" || member === "ReadonlyMap#get") ok = initialisers.has(e)
+        } else if (member === "Map#get") ok = initialisers.has(e)
         // A callback is handed the stored values (`m.forEach((v) => …)`): it may keep one.
         else if (call.row.facts.result.k !== "value" || e.args.some((arg) => arg.k === "lambda" || arg.type.k === "fn")) ok = false
       },

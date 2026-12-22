@@ -4,7 +4,8 @@ import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
 
 import * as builtinIds from "../scripts/check-builtin-ids.mjs"
-import { assembledStats, catalogueImportFindings, findAll, main, formSpecFindings, idLiteralFindings, lex, lexBoth, MAX_NEST, parseFormIds, selfTest, SPEC_SOURCES } from "../scripts/check-builtin-ids.mjs"
+import { assembledStats, catalogueImportFindings, findAll, main, formSpecFindings, idLiteralFindings, lex, lexBoth, MAX_NEST, ownerAliasFindings, parseFormIds, selfTest, SPEC_SOURCES } from "../scripts/check-builtin-ids.mjs"
+import { builtinRef } from "../packages/tsir/src/builtins/ref.ts"
 import { run as runStep83, title as step83Title } from "../scripts/check-steps/83-builtin-ids.mjs"
 
 const REPO = resolve(import.meta.dirname, "..")
@@ -1046,8 +1047,126 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
       "a: a function expression is an expression",
       "a: a class expression is an expression",
       "a: a function declaration is a statement",
+      "d: an owner compared with an alias",
+      "d: an owner compared with its canonical name",
+      "d: a case of a switch over an owner",
+      "d: a member key of an alias",
+      "d: a member key of a canonical owner",
+      "d: a checker reference name",
+      "d: a spelled owner",
     ]) expect(samples, name).toContain(name)
     expect(selfTest()).toEqual([])
+  })
+
+  it("rule (d): the two copies T-TRK-49 removed exit 1 naming file and line (C03.3)", () => {
+    const root = sandbox()
+    expect(gate(root).status).toBe(0)
+    const planted = join(root, "packages/front/src/lower/planted.ts")
+    mkdirSync(dirname(planted), { recursive: true })
+    writeFileSync(planted, [
+      'if (call === undefined || (call.ref.owner !== "Map" && call.ref.owner !== "ReadonlyMap") || call.ref.member !== "get") return undefined',
+      "const member = `${call.ref.owner}#${call.ref.member}`",
+      'if (member === "Map#get" || member === "ReadonlyMap#get") ok = initialisers.has(e)',
+      "",
+    ].join("\n"))
+    const red = gate(root)
+    expect(red.status).toBe(1)
+    expect(red.stderr).toContain("packages/front/src/lower/planted.ts:1: owner-alias: `ReadonlyMap` is compared with an `owner`")
+    expect(red.stderr).toContain("packages/front/src/lower/planted.ts:3: owner-alias: `ReadonlyMap#get` is a key of a non-canonical owner")
+    expect(red.stderr).toContain("2 finding(s)")
+  })
+
+  it("rule (d): every spelling of the idiom is caught", () => {
+    const f = "packages/translate/src/x.ts"
+    const red = [
+      'const b = call.ref.owner === "ReadonlyArray"',
+      'const b = ref?.owner !== "ReadonlySet"',
+      "const b = ref!.owner! == 'ReadonlyMap'",
+      'const b = ref.owner != "NumberConstructor"',
+      "const b = owner === `ReadonlyMap`",
+      'const b = "ReadonlyMap" === ref.owner',
+      'const b = "ReadonlyMap" !== builtinRef(id)!.owner',
+      'const b = "ReadonlyMap" === refs[0]?.owner && c',
+      'const b = "ReadonlyMap" === ref.owner ? 1 : 2',
+      'const b = "ReadonlyMap" === get?.(id).owner',
+      'const b = "CallableFunction" === load(id).owner || c',
+      'switch (call.ref.owner) {\n  case "Map": { f(); break }\n  case "ReadonlyMap": g()\n}',
+      'switch (owner) { default: switch (kind) { case "ReadonlySet": f() } case "MapConstructor": g() }',
+      'const k = "ReadonlyArray#prototype.map"',
+      'const keys = new Set(["Map#get", "MapConstructor#new"])',
+      "const k = `ReadonlyMap#${member}`",
+      'const k = "ReadonlySet#" + member',
+      // an undecidable slash is read both ways: the reading that divides holds the key
+      'const o = { a: { b: 1 } / 2, k: "ReadonlyMap#get" }',
+    ]
+    for (const text of red) {
+      const found = ownerAliasFindings(f, `${text}\n`)
+      expect(found, text).toHaveLength(1)
+      expect(found[0], text).toContain(": owner-alias: ")
+    }
+    expect(ownerAliasFindings(f, 'switch (call.ref.owner) {\n  case "Map":\n  case "ReadonlyMap": g()\n}\n')[0]).toContain(`${f}:3: `)
+    // findings come in line order, whatever check found them
+    const lines = ownerAliasFindings(f, 'switch (r.owner) {\n  case g("ReadonlySet#has"):\n  case "ReadonlyMap": h()\n}\n').map((m: string) => m.split(":")[1])
+    expect(lines).toEqual(["2", "3"])
+  })
+
+  it("rule (d): checker names, spelled owners, canonical owners and prose are not findings", () => {
+    const f = "packages/front/src/types/x.ts"
+    const green = [
+      'if (refName === "Map" || refName === "ReadonlyMap") f()',
+      'return name === "ReadonlyArray"',
+      'const label = ref.spelledOwner === "ObjectConstructor" ? "Object." : "."',
+      'const b = "ReadonlyMap" === owner.name',
+      'const b = "ReadonlyMap" === ownerOf(ref)',
+      'const b = "ReadonlyMap" === owner(ref)',
+      'const b = ref.owner === "Map" && name === "ReadonlyMap"',
+      'const b = ref.owner === "Constructor"',
+      'const b = ref.owner === "ReadonlyMapLike"',
+      'const b = ref.owner === "ReadonlyDate"',
+      'const row = { owner: "ReadonlyMap" }',
+      'owner = "ReadonlyMap"',
+      'const b = owner >= "ReadonlyMap"',
+      "const b = owner === `ReadonlyMap${suffix}`",
+      'switch (refName) { case "ReadonlyMap": f() }',
+      'switch (ref.owner) { case "Map": switch (name) { case "ReadonlyMap": f() } }',
+      'switch (ref.owner) { case "Map": f() }\nswitch (name) { case "ReadonlyMap": g() }',
+      'o.switch(ref.owner); { f(x) }',
+      'const k = "Map#get"',
+      'const k = "Constructor#get"',
+      'const k = "MyReadonlyMap#get"',
+      'const m = "ReadonlyMap#get is refused"',
+      'const m = "see ReadonlyMap#get"',
+      "const m = `${owner}ReadonlyMap#get`",
+      "// owner === \"ReadonlyMap\"",
+      "/* \"ReadonlyMap#get\" */",
+      // the stated residue
+      'const b = ["Map", "ReadonlyMap"].includes(ref.owner)',
+      'const b = new Set(["ReadonlyMap"]).has(ref.owner)',
+      "const b = /^ReadonlyMap#/.test(member)",
+      'const b = (ref.owner) === "ReadonlyMap"',
+      'const b = (ref.owner as string) === "ReadonlyMap"',
+      'const b = ref["owner"] === "ReadonlyMap"',
+      'const alias = "ReadonlyMap"; const b = ref.owner === alias',
+    ]
+    for (const text of green) expect(ownerAliasFindings(f, `${text}\n`), text).toEqual([])
+    const copy = 'const b = ref.owner === "ReadonlyMap"\n'
+    expect(ownerAliasFindings(f, copy)).toHaveLength(1)
+    for (const exempt of ["packages/tsir/src/builtins/ref.ts", "packages/tsir/src/builtins/es/array.ts", "packages/front/test/a.test.ts", "scripts/gen.mjs"]) {
+      expect(ownerAliasFindings(exempt, copy), exempt).toEqual([])
+    }
+  })
+
+  it("rule (d): the owners it refuses are exactly those ref.ts rewrites", () => {
+    const owners = [
+      "Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet", "Function", "CallableFunction", "NewableFunction",
+      "Object", "ObjectConstructor", "Number", "NumberConstructor", "Date", "DateConstructor", "Intl.CollatorConstructor", "Constructor",
+      "Uint8Array", "Uint8ArrayConstructor", "MapIterator", "Generator", "IteratorObject", "PromiseLike", "WeakMap", "ReadonlyDate", "globalThis",
+    ]
+    for (const owner of owners) {
+      const rewritten = builtinRef(["x:es/", owner, "#prototype.m"].join(""))!.owner !== owner
+      expect(ownerAliasFindings("packages/front/src/x.ts", `const b = ref.owner === "${owner}"\n`).length, owner).toBe(rewritten ? 1 : 0)
+      expect(ownerAliasFindings("packages/front/src/x.ts", `const k = "${owner}#m"\n`).length, owner).toBe(rewritten ? 1 : 0)
+    }
   })
 
   it("rule (c): an @effect/ import inside the catalogue exits 1", () => {

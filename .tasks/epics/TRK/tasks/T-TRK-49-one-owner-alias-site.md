@@ -3,7 +3,7 @@ id: T-TRK-49
 title: "No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one"
 phase: TRK
 lane: front
-status: claimed
+status: in-progress
 owner: wf131-impl-T-TRK-49
 claimed_at: 2026-12-22T22:38Z
 size: S
