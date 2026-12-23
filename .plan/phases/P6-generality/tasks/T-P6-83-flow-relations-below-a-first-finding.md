@@ -195,3 +195,26 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 - Hub `packages/front/src/lower/expr.ts`: clean; no other active task holds it.
 - Regenerated artifacts: unchanged. Baseline-only: yes for the front suite (no failure); full check not run.
 - Flakes: none. Deviations: none. Open: none new.
+
+### 2026-12-23T04:29Z · wf133-rev-T-P6-83 · review → review (third review)
+- Verdict: **approved (train)**. R1, R2 and R3 are fixed; no new finding.
+- Reviewed at `fb59fb4d2`, already on `main` `8de90bad0` (no rebase needed). Tree: `8d3ced595955e398f16c7f162bc68ea46fa870f5`. `git range-diff` against the second review (`f54093123`): the earlier commits are unchanged; what is new is 26 lines of tests and the handoffs. `packages/*/src` has not changed since the first review, so its 31 throwaway probes stand; they were not repeated.
+- Acceptance, exit 0 each:
+  - `npx vitest run packages/front/test/flow-relations-below.test.ts` → 34 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `… gen-corpus-lean.mjs --check`, `… gen-loop-examples.mjs --check`, `node scripts/tsl-census.mjs --corpus generality --check`
+  - `npx vitest run packages/front` → 199 files, 9348 passed
+  - `pnpm check`: not run, left for the train (§9.1)
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-83`, `node scripts/drt-mutation.mjs --check-fresh`. Tracker diff empty.
+- Check-steps with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, exit 0 each: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh.
+- Train-bounce guards: the 8 files → exit 0, 312 passed. `npx vitest run packages/tsir packages/translate/test/convert.test.ts` → exit 0, 40 files, 2232 passed.
+- Mutations, each by `flow-relations-below.test.ts`: 21 run, 21 killed.
+  - `widerRecordClassValue`: `every` → `some`, → `found.path === ""`, → removed; `flows.slice(0, 1)`; `flows.slice(-1)`; `found.type`; `.at(-1)` for the first gap below; `flows.at(-1)` for the first flow; `below` given the flow's own message
+  - `widerRecordClassFlows`: only the first part of the value related
+  - `widerRecordFlow`: own key returned without `below`; pairs shared with the walk below; class fields not walked
+  - `exact.ts`: `below` never judged; judged shallowly; second walk removed; `below` excused by the callee; position lost at a variant
+  - tests: the unsafe part of `BelowOrOwn`, `OwnThenOnlyBelow` and `OnlyBelowThenOwn` made safe
+- Hub `packages/front/src/lower/expr.ts`: no other active task on `main` lists it.
+- R4: the task lists no regenerated artifact; the generators' `--check` pass. Spec: unchanged, no CCR.
+- Deviations judged: `argBelowTwice` beyond the reviewer's patch: accepted, it kills a survivor. Those of the first entry stay accepted.
+- Baseline-only: yes (no failure at all in the suites run); full check not run. Flakes: none.
+- train: ready
