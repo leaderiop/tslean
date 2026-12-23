@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it } from "vitest"
-import type { Assumption } from "@ts-lean/tsir"
+import type { Assumption, TsirProgram, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
+import { functionInputAssumptions } from "../src/external-reads.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-91 (EL-COMP-013 §3): a theorem quantifies over the functions a declaration is given as Lean functions, which
@@ -28,6 +30,10 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
   viaChoice: [["g()", fn("g")]],
   viaOtherChoice: [["g()", fn("g")]],
   viaFallback: [["g()", fn("g")]],
+  viaSecond: [["g()", fn("g")]],
+  viaShadowed: [["g()", fn("g")]],
+  keeps: [["h()", fn("h")]],
+  reducesGiven: [["yield* es.reduce((a, b) => b, e)", runBy("", "this `yield*`")]],
   viaAssigned: [["g()", fn("g")]],
   viaPicked: [["g()", fn("g")]],
   viaPassed: [["g()", fn("g")]],
@@ -51,7 +57,7 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
 /** Every other value of the fixture: it calls no given function itself. */
 const RELIES_NOT = [
   "caller", "pick", "pass", "stores", "one", "constant", "nested", "PICKED", "knownLambda", "knownDeclaration", "knownAnswer", "knownLocalAnswer", "knownAssigned",
-  "knownConstant", "knownCallback", "knownArgument", "same", "holdsGiven", "returnsGiven", "knownEffect", "knownRun",
+  "knownOptional", "knownNull", "knownCast", "knownCycle", "knownOuter", "listsGiven", "failsGiven", "knownMap", "knownConstant", "knownCallback", "knownArgument", "same", "holdsGiven", "returnsGiven", "knownEffect", "knownRun",
 ]
 
 describe("functions a declaration is given (T-P6-91)", () => {
@@ -85,5 +91,23 @@ describe("functions a declaration is given (T-P6-91)", () => {
   it("nothing else has an entry: a known function, a caller that passes one on, an operand that is only held", () => {
     const names = new Set(entries().map((a) => a.id.replace(/^a:function-input\.(.+)\.\d+$/, "$1")))
     expect([...names].sort()).toEqual(Object.keys(RELIES).sort())
+  })
+  it("an operand whose type is a reference is read through it, and one that does not resolve is taken for a function", () => {
+    // The mapper writes a function type out, so the references are put in: the comparator of `viaSort` typed by each.
+    const sorted = (decls: readonly TsirTypeDecl[], ref: string): readonly string[] => {
+      const type = { k: "ref", decl: ref } as TsirType
+      const retyped = (value: unknown): unknown =>
+        Array.isArray(value) ? value.map(retyped)
+        : value === null || typeof value !== "object" ? value
+        : Object.fromEntries(Object.entries(value).map(([key, v]) => [key, key === "type" && (value as { ref?: string }).ref === "l:by" ? type : retyped(v)]))
+      const modules = program.modules.map((m) => ({ ...m, types: [...m.types, ...decls], functions: m.functions.filter((f) => f.name === "viaSort").map(retyped), constants: [] }))
+      return [...functionInputAssumptions({ ...program, modules } as TsirProgram, EFFECT_APPLICATIONS).values()].flat().map((a) => a.id)
+    }
+    const alias = (id: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id, name: "A", target }) as TsirTypeDecl
+    const entry = ["a:function-input.viaSort.1"]
+    expect(sorted([alias("t:x.ts#A", { k: "fn", params: [], result: { k: "num" } } as unknown as TsirType)], "t:x.ts#A")).toEqual(entry)
+    expect(sorted([alias("t:x.ts#A", { k: "num" })], "t:x.ts#A")).toEqual([])
+    expect(sorted([], "t:x.ts#Box")).toEqual(entry)
+    expect(sorted([{ k: "record", id: "t:x.ts#R", name: "R", fields: [], exact: false } as TsirTypeDecl], "t:x.ts#R")).toEqual([])
   })
 })

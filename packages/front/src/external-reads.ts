@@ -68,30 +68,24 @@ export interface LibraryApplications {
   readonly applied: (call: LibraryCall) => { readonly handler: string } | { readonly operands: readonly TsirExpr[]; readonly by: string } | undefined
 }
 
-/** What the locals of one declaration are bound to: every initialiser and assigned value, `null` for a binding that
- * takes its value from elsewhere (a parameter, a loop or a catch binding). */
+/** What the locals of one declaration are bound to: every initialiser and assigned value. A name it does not hold takes its
+ * value from elsewhere (a parameter, a loop or a catch binding); the lowering gives each local of a declaration its own id. */
 interface Scope {
   readonly owner: string
-  readonly bindings: ReadonlyMap<string, readonly (TsirExpr | null)[]>
+  readonly bindings: ReadonlyMap<string, readonly TsirExpr[]>
 }
 
-function scopeOf(owner: string, params: TsirFunction["params"], walk: (visitor: TsirVisitor) => void): Scope {
-  const bindings = new Map<string, (TsirExpr | null)[]>()
-  const bind = (id: string, value: TsirExpr | null): void => {
+function scopeOf(owner: string, walk: (visitor: TsirVisitor) => void): Scope {
+  const bindings = new Map<string, TsirExpr[]>()
+  const bind = (id: string, value: TsirExpr): void => {
     const values = bindings.get(id)
     if (values === undefined) bindings.set(id, [value])
     else values.push(value)
   }
-  for (const param of params) bind(param.id, null)
   walk({
     stmt: (s) => {
       if (s.k === "let" && s.init !== null) bind(s.id, s.init)
       else if (s.k === "assign" && s.target.k === "local") bind(s.target.local, s.value)
-      else if (s.k === "forOf") bind(s.binding, null)
-      else if (s.k === "try" && s.catchBinding !== null) bind(s.catchBinding, null)
-    },
-    expr: (e) => {
-      if (e.k === "lambda") for (const param of e.params) bind(param.id, null)
     },
   })
   return { owner, bindings }
@@ -155,7 +149,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
   const scopeOfFunction = (fn: TsirFunction): Scope => {
     const known = scopes.get(fn.id)
     if (known !== undefined) return known
-    const scope = scopeOf(fn.id, fn.params, (visitor) => walkStmts(fn.body, visitor))
+    const scope = scopeOf(fn.id, (visitor) => walkStmts(fn.body, visitor))
     scopes.set(fn.id, scope)
     return scope
   }
@@ -166,6 +160,8 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
       case "lambda":
         return [{ body: e.body, scope }]
       case "lit":
+      case "libConst":
+        // `null` and `undefined`; no constant of either kind is a function.
         return []
       case "assumeCast":
         return sourcesOf(e.arg, scope, seen)
@@ -179,7 +175,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
         // A computation an adapter's call builds or answers is judged at that call; a function it answers is not.
         return library.applied(e) !== undefined && appliedAs(e.type) === "computation" ? [] : ["unknown"]
       case "call": {
-        const callee = sourcesOfName(e.callee, scope, new Set(seen))
+        const callee = sourcesOfName(e.callee, scope, seen)
         // What an unknown function answers: a computation is part of what is assumed of it at that call, a function is not.
         if (callee.includes("unknown")) return appliedAs(e.type) === "computation" ? [] : ["unknown"]
         return callee.flatMap((source) => answered(source, seen))
@@ -203,8 +199,8 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
     const key = constant !== undefined ? ref : `${scope.owner} ${ref}`
     if (seen.has(key)) return []
     seen.add(key)
-    if (constant !== undefined) return sourcesOf(constant, scopeOf(ref, [], (visitor) => walkExpr(constant, visitor)), seen)
-    return (scope.bindings.get(ref) ?? [null]).flatMap((value): readonly Source[] => (value === null ? ["unknown"] : sourcesOf(value, scope, seen)))
+    if (constant !== undefined) return sourcesOf(constant, scopeOf(ref, (visitor) => walkExpr(constant, visitor)), seen)
+    return scope.bindings.get(ref)?.flatMap((value) => sourcesOf(value, scope, seen)) ?? ["unknown"]
   }
 
   const ANSWERS = `answers equal calls equally (any ${library.noun} it returns has the same outcome on each run)`
@@ -262,7 +258,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
     for (const fn of module.functions) judge(fn.name, scopeOfFunction(fn), (visitor) => walkStmts(fn.body, visitor))
     for (const constant of module.constants) {
       const walk = (visitor: TsirVisitor): void => walkExpr(constant.value, visitor)
-      judge(constant.name, scopeOf(constant.id, [], walk), walk)
+      judge(constant.name, scopeOf(constant.id, walk), walk)
     }
     if (found.length > 0) out.set(module.path, found)
   }

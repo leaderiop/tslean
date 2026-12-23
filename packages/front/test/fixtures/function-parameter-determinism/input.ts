@@ -18,6 +18,8 @@ export const viaAnswer = (f: () => () => number): number => { const g = f(); ret
 export const viaChoice = (c: boolean, f: Fn): number => { const g = c ? () => 1 : f; return g() }
 export const viaOtherChoice = (c: boolean, f: Fn): number => { const g = c ? f : () => 1; return g() }
 export const viaFallback = (f: Fn | undefined): number => { const g = f ?? (() => 1); return g() }
+export const viaSecond = (f: Fn, c: boolean): number => { const own: Fn | undefined = c ? () => 1 : undefined; const g = own ?? f; return g() }
+export const viaShadowed = (fs: readonly Fn[]): number => { const g = () => 1; let t = g(); for (const g of fs) { t = t + g() } return t }
 export const viaAssigned = (f: Fn): number => { let g = () => 1; g = f; return g() }
 export const pick = (f: Fn, c: boolean): Fn => { if (c) { return f } const own = () => { return 2 }; return own }
 export const viaPicked = (f: Fn): number => { const g = pick(f, true); return g() }
@@ -42,6 +44,12 @@ export const knownDeclaration = (): number => { const g = one; return g() + one(
 export const knownAnswer = (): number => { const g = constant(1); const h = nested(3); return g() + h() }
 export const knownLocalAnswer = (): number => { const make = () => { const own = () => 3; return own }; const g = make(); return g() }
 export const knownAssigned = (): number => { let g = () => 1; g = () => 2; return g() }
+export const knownOptional = (c: boolean): number => { const g: Fn | undefined = c ? () => 1 : undefined; return g?.() ?? 0 }
+export const knownNull = (): number => { let g: Fn | null = null; g = () => 1; return g() }
+export const knownCast = (): number => { const g = (() => 1) as Fn; return g() }
+export const knownCycle = (): number => { let g = () => 1; const h = g; g = h; return g() }
+export const keeps = (f: Fn): Fn => { const inner = () => { return f }; const h = inner(); return () => h() }
+export const knownOuter = (f: Fn): number => { const g = keeps(f); return g() }
 export const knownConstant = (): number => PICKED()
 export const knownCallback = (xs: readonly number[]): readonly number[] => [...xs].sort((a, b) => a - b)
 export const knownArgument = (): number => viaFn(() => 1)
@@ -63,6 +71,10 @@ export const runsGiven = (e: Effect.Effect<number>) => Effect.gen(function* () {
 export const mapsGiven = (e: Effect.Effect<number>, f: (n: number) => number) => Effect.map(e, f)
 export const allGiven = (e: Effect.Effect<number>) => Effect.all([Effect.succeed(1), e])
 export const callbackGiven = (e: Effect.Effect<number>) => Effect.flatMap(Effect.succeed(1), () => e)
+export const reducesGiven = (es: readonly Effect.Effect<number>[], e: Effect.Effect<number>) => Effect.gen(function* () { return yield* es.reduce((a, b) => b, e) })
+export const listsGiven = (xs: readonly number[], e: Effect.Effect<number>): readonly Effect.Effect<number>[] => xs.map(() => e)
+export const failsGiven = (f: Fn) => Effect.fail(f)
+export const knownMap = () => Effect.map(Effect.succeed(1), (n) => n + 1)
 export const same = (e: Effect.Effect<number>) => e
 export const runsSame = (e: Effect.Effect<number>) => Effect.gen(function* () { return yield* same(e) })
 export const runsLocal = (e: Effect.Effect<number>) => Effect.gen(function* () { const h = () => e; return yield* h() })
