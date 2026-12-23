@@ -17,6 +17,7 @@ const fn = (name: string): string => `the function value \`${name}\`, whose body
 const calledBy = (name: string, by: string): string => `the function value \`${name}\`, which \`${by}\` calls and whose body the program does not show, answers equal calls equally`
 const port = (name: string): string => `the handler bound to the port operation \`${name}\` answers equal calls equally (any Effect it returns has the same outcome on each run)`
 const runBy = (value: string, by: string): string => `the Effect value${value}, which ${by} runs and the program does not build, has the same outcome on each run`
+const answeredBy = (by: string): string => `an Effect value the program does not build, answered by the function \`${by}\` calls and run by it, has the same outcome on each run`
 
 /** Declaration → the source text and the statement of each of its entries, in order. */
 const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement: string])[]>> = {
@@ -43,6 +44,11 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
   viaReassignedDeclaration: [["f()", fn("f")]],
   viaReassignedLoop: [["g()", fn("g")]],
   viaOrAssigned: [["f()", fn("f")]],
+  viaReplaced: [["g()", fn("g")]],
+  viaCast: [["g()", fn("g")]],
+  viaEitherMaker: [["g()", fn("g")]],
+  viaPickedLate: [["g()", fn("g")]],
+  viaSameLocal: [["g()", fn("g")]],
   viaReassignedSort: [["[...xs].sort(by)", calledBy("by", "Array#sort")]],
   viaSort: [["[...xs].sort(by)", calledBy("by", "Array#sort")]],
   viaOptionalSort: [["[...xs].sort(by)", calledBy("by", "Array#sort")]],
@@ -56,13 +62,15 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
   mapsGiven: [["Effect.map(e, f)", runBy(" `e`", "`Effect.map`")], ["Effect.map(e, f)", calledBy("f", "Effect.map")]],
   mapsReassigned: [["Effect.map(e, (n) => n)", runBy(" `e`", "`Effect.map`")]],
   allGiven: [["Effect.all([Effect.succeed(1), e])", runBy(" `e`", "`Effect.all`")]],
-  callbackGiven: [["Effect.flatMap(Effect.succeed(1), () => e)", "an Effect value the program does not build, answered by the function `Effect.flatMap` calls and run by it, has the same outcome on each run"]],
+  callbackGiven: [["Effect.flatMap(Effect.succeed(1), () => e)", answeredBy("Effect.flatMap")]],
+  eitherCallbackGiven: [["Effect.flatMap(Effect.succeed(1), k)", answeredBy("Effect.flatMap")]],
+  callbackGivenLate: [["Effect.flatMap(Effect.succeed(1), () => { if (c) { return Effect.succeed(1) } return e })", answeredBy("Effect.flatMap")]],
   runsSame: [["yield* same(e)", runBy("", "this `yield*`")]],
   runsLocal: [["yield* h()", runBy("", "this `yield*`")]],
 }
 /** Every other value of the fixture: it calls no given function itself. */
 const RELIES_NOT = [
-  "caller", "callsReassigned", "knownLate", "pick", "pass", "stores", "one", "constant", "nested", "PICKED", "knownLambda", "knownDeclaration", "knownAnswer", "knownLocalAnswer", "knownAssigned",
+  "caller", "callsReassigned", "knownLate", "pick", "pickLate", "makeG", "pass", "stores", "storesTwo", "one", "constant", "nested", "PICKED", "knownLambda", "knownDeclaration", "knownAnswer", "knownLocalAnswer", "knownAssigned",
   "knownOptional", "knownNull", "knownCast", "knownCycle", "knownOuter", "listsGiven", "failsGiven", "knownMap", "knownConstant", "knownCallback", "knownArgument", "same", "holdsGiven", "returnsGiven", "knownEffect", "knownRun",
 ]
 

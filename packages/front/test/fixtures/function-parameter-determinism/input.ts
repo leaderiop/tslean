@@ -32,6 +32,13 @@ export function viaReassignedDeclaration(f: Fn, c: boolean): number { if (c) { f
 export const callsReassigned = (f: Fn): number => viaReassigned(f, false)
 export const viaReassignedLoop = (fs: readonly Fn[], c: boolean): number => { let t = 0; for (let g of fs) { if (c) { g = () => 1 } t = t + g() } return t }
 export const viaOrAssigned = (f: Fn | undefined): number => { f ??= () => 1; return f() }
+export const viaReplaced = (f: Fn, c: boolean): number => { let g = f; if (c) { g = () => 1 } return g() }
+export const viaCast = (f: Fn | undefined): number => { const g = f as Fn; return g() }
+export const viaEitherMaker = (f: Fn, c: boolean): number => { const a = () => () => 1; const b = () => f; const h = c ? a : b; const g = h(); return g() }
+export const pickLate = (f: Fn, c: boolean): Fn => { if (c) { return one } return f }
+export const viaPickedLate = (f: Fn): number => { const g = pickLate(f, false); return g() }
+export const makeG = (f: Fn): Fn => { const g = f; return g }
+export const viaSameLocal = (f: Fn): number => { const g = makeG(f); return g() }
 
 // 2. A library member calls the operand; one it only stores is not called.
 export const viaSort = (xs: readonly number[], by: (a: number, b: number) => number): readonly number[] => [...xs].sort(by)
@@ -39,6 +46,7 @@ export const viaOptionalSort = (xs: readonly number[], by: ((a: number, b: numbe
 export const viaReassignedSort = (xs: readonly number[], by: (a: number, b: number) => number, c: boolean): readonly number[] => { if (c) { by = (a, b) => a - b } return [...xs].sort(by) }
 export const viaReplace = (s: string, f: (m: string) => string): string => s.replace("a", f)
 export const stores = (f: Fn): number => { const fs: Fn[] = []; fs.push(f); return fs.length }
+export const storesTwo = (f: Fn): number => { const fs: Fn[] = []; fs.push(f, f); return fs.length }
 
 // 3. Functions of the program: a lambda, a declaration, what one of them answers.
 export const one = (): number => 1
@@ -79,6 +87,8 @@ export const mapsGiven = (e: Effect.Effect<number>, f: (n: number) => number) =>
 export const mapsReassigned = (e: Effect.Effect<number>, c: boolean) => { if (c) { e = Effect.succeed(1) } return Effect.map(e, (n) => n) }
 export const allGiven = (e: Effect.Effect<number>) => Effect.all([Effect.succeed(1), e])
 export const callbackGiven = (e: Effect.Effect<number>) => Effect.flatMap(Effect.succeed(1), () => e)
+export const eitherCallbackGiven = (e: Effect.Effect<number>, c: boolean) => { const k = c ? () => Effect.succeed(1) : () => e; return Effect.flatMap(Effect.succeed(1), k) }
+export const callbackGivenLate = (e: Effect.Effect<number>, c: boolean) => Effect.flatMap(Effect.succeed(1), () => { if (c) { return Effect.succeed(1) } return e })
 export const reducesGiven = (es: readonly Effect.Effect<number>[], e: Effect.Effect<number>) => Effect.gen(function* () { return yield* es.reduce((a, b) => b, e) })
 export const listsGiven = (xs: readonly number[], e: Effect.Effect<number>): readonly Effect.Effect<number>[] => xs.map(() => e)
 export const failsGiven = (f: Fn) => Effect.fail(f)
