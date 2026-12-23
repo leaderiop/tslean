@@ -16,6 +16,7 @@ touches:
   - "packages/translate/test/oracle.test.ts"
   - "packages/cli/test/pipeline.test.ts"
   - "packages/translate/test/name-capture.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
@@ -34,6 +35,8 @@ No single test file takes more than a small share of the vitest wall time, with 
 Measured from the agent logs of waves wf132 to wf136 (87 agents, 57.0 agent-hours; each call is counted once, by its main command): full checks 14.2 h, targeted tests 9.4 h, whole package suites 8.9 h, waits for load 6.4 h, other waits 6.8 h, thinking and writing 4.4 h.
 
 The tests of one file run one after the other, so the longest file is a lower bound of the phase. In the overloaded check of wf136-train-4: verify.test.ts 1,177 s, report.test.ts 1,043 s, oracle.test.ts 689 s, pipeline.test.ts 278 s, name-capture.test.ts 268 s.
+
+Added 2026-12-23 by the orchestrator: `packages/front/test/lower-panic.test.ts` takes about 800 s in every run of the vitest phase, with 4 to 16 workers (measured by T-P6-115). It bounds what more workers can gain, so measure it first. T-P6-120 also lists this file: whoever claims second must not claim while the other is active.
 
 ## Decision
 - This is finding T4 of `.tasks/FINDINGS.md` again (the full check is slow and oversubscribes the machine). It is filed in P6 so that the running programme exit T-TRK-EXIT is not reopened. Related: T-TRK-02.
