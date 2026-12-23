@@ -45,11 +45,14 @@ describe("check-step 89 (generality proof libraries, T-P6-51)", () => {
     expect(title).toMatch(/generality proof libraries/)
   })
 
-  it("maps T-P6-03a's library A to SemverProofs over std-semver, and the committed tree plans exactly that", () => {
-    expect(LIBRARIES).toEqual({ A: { lib: "SemverProofs", tsconfig: "fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json" } })
+  it("maps library A to SemverProofs over std-semver and B to TempoProofs over tempo, and the committed tree plans exactly those", () => {
+    expect(LIBRARIES).toEqual({
+      A: { lib: "SemverProofs", tsconfig: "fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json" },
+      B: { lib: "TempoProofs", tsconfig: "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json" },
+    })
     const { jobs, problems } = plan(join(REPO, PROOF_ROOT))
     expect(problems).toEqual([])
-    expect(jobs.map((j: { name: string; lib: string }) => [j.name, j.lib])).toEqual([["A", "SemverProofs"]])
+    expect(jobs.map((j: { name: string; lib: string }) => [j.name, j.lib])).toEqual([["A", "SemverProofs"], ["B", "TempoProofs"]])
   })
 
   describe("plan fails closed", () => {
@@ -184,10 +187,11 @@ describe("check-step 89 (generality proof libraries, T-P6-51)", () => {
   })
 
   describe("the real verify", () => {
-    it("passes on the committed library (T-P6-03a's SemverProofs)", () => {
+    it("passes on the committed libraries (T-P6-03a's SemverProofs, T-P6-03b's TempoProofs)", () => {
       const lines: string[] = []
       expect(run({ workDir: tempDir("tsl-p651-real-"), log: (l: string) => lines.push(l) })).toBe(0)
       expect(lines.join("\n")).toMatch(/A \(SemverProofs, .*\): pass, \d+ theorems PROVEN/)
+      expect(lines.join("\n")).toMatch(/B \(TempoProofs, .*\): pass, \d+ theorems PROVEN/)
     }, 600_000)
 
     it("fails, naming the theorem, on a probe copy where one proof is broken", () => {
@@ -199,7 +203,7 @@ describe("check-step 89 (generality proof libraries, T-P6-51)", () => {
       expect(source, "the probe edits compareNumber_refl's statement; update the probe if the proof moved").toContain(statement)
       writeFileSync(file, source.replace(statement, "compareNumber a a = pure (JsNum.int 1) := by"))
       const lines: string[] = []
-      const status = run({ proofDir: probeRoot, workDir: tempDir("tsl-p651-real-"), log: (l: string) => lines.push(l) })
+      const status = run({ proofDir: probeRoot, table: { A: LIBRARIES.A }, workDir: tempDir("tsl-p651-real-"), log: (l: string) => lines.push(l) })
       expect(status).not.toBe(0)
       expect(lines.join("\n")).toMatch(/build fails in theorem compareNumber_refl/)
       expect(lines.join("\n")).toMatch(/verdict fail, expected pass/)

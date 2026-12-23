@@ -3,7 +3,7 @@ id: T-P6-03b
 title: "Demo properties on generality library B"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf137-impl-T-P6-03b
 claimed_at: 2026-12-23T17:27Z
 size: L

@@ -25,6 +25,7 @@ export const PROOF_ROOT = "proof/TsLeanProofs/Generality"
  * library's first proof. */
 export const LIBRARIES = Object.freeze({
   A: Object.freeze({ lib: "SemverProofs", tsconfig: "fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json" }),
+  B: Object.freeze({ lib: "TempoProofs", tsconfig: "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json" }),
 })
 
 /** The work root of a run: one subdirectory per library, removed before its verify. */
