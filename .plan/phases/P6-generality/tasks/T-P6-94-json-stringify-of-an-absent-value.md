@@ -3,7 +3,7 @@ id: T-P6-94
 title: "`JSON.stringify(v)` of a value that may be `undefined` is not an external typed `string`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf135-impl-T-P6-94
 claimed_at: 2026-12-23T06:14Z
 size: S

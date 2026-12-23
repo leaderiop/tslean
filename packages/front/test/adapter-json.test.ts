@@ -9,8 +9,8 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
 /** T-P5-06 (ADR-EL-016): the JSON adapter. `JSON.stringify(v)` of a value built from numbers, strings, booleans, `null`,
  * arrays and tuples (and, as an element, `undefined`) is the catalogue's `JSON.stringify` form, which the translator
  * emits as `TsLean.Json.stringify <encoder> v` (`lean/TsLean/Lib/Json.lean`). Every other shape (a record, whose JSON
- * follows a runtime key order the model does not carry; a replacer or indent; a top-level value that may be `undefined`)
- * stays the opaque external, and a value that is not exact is refused first (T-P3-04, `TSL-E305`). `JSON.parse` (T-P5-09)
+ * follows a runtime key order the model does not carry; a replacer or indent) stays the opaque external, unless its result
+ * may be `undefined` (`TSL-E214`, T-P6-94: `json-stringify-absent.test.ts`) or the value is not exact (T-P3-04, `TSL-E305`). `JSON.parse` (T-P5-09)
  * is the catalogue's `JSON.parse` form where its call site types the `any` result: `unknown` where the context takes an
  * `unknown` value (verified guards inspect it, T-P0-45), the target of the ASSUMED cast `JSON.parse(s) as T` (decoded by
  * the model). Everywhere else its result stays `any` (`TSL-E100`). Tested at `extractProgram`. */
@@ -91,7 +91,7 @@ describe("JSON.stringify of a modelled value is the JSON.stringify form", () => 
 })
 
 describe("a shape the form does not model stays the opaque external", () => {
-  it.each(["opaqueIndent", "opaqueMaybeUndefined", "opaqueRecordLocal", "opaqueRecordOrders"])("%s is extracted with the opaque JSON.stringify external", async (name) => {
+  it.each(["opaqueIndent", "opaqueRecordLocal", "opaqueRecordOrders"])("%s is extracted with the opaque JSON.stringify external", async (name) => {
     const result = await extracted()
     expect(outcomeOf(result, name).status).toBe("extracted")
     const calls = stringifyCalls(fn(result, name))
@@ -120,8 +120,9 @@ describe("a shape the form does not model stays the opaque external", () => {
   })
 })
 
-describe("the exactness rule and the JSON.parse boundary refuse first", () => {
+describe("a value that may be `undefined`, and one that is not exact, are refused", () => {
   it.each([
+    ["refusedMaybeUndefined", "TSL-E214"],
     ["refusedParamRecord", "TSL-E305"],
     ["refusedParamArray", "TSL-E305"],
     ["refusedMap", "TSL-E305"],

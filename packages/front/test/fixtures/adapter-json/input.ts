@@ -50,7 +50,8 @@ export const refusedRecordFieldLocal = (n: number): string => {
   return JSON.stringify({ p })
 }
 export const opaqueIndent = (n: number): string => JSON.stringify([n], null, 2)
-export const opaqueMaybeUndefined = (s: string | undefined): string => JSON.stringify(s) ?? ""
+// A top-level value that may be `undefined` has no text: refused, not an external typed `string` (T-P6-94).
+export const refusedMaybeUndefined = (s: string | undefined): string => JSON.stringify(s) ?? ""
 export const okNarrowedAlias = (): string => {
   const l: Label = "low"
   return JSON.stringify(l)

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.14 |
+> | Revision | 1.15 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.15 (2026-12-23): CCR-EL-370 — T-P6-94 (soundness; TSL-C1; EL-COMP-008 revision 1.103) narrows §12: a `JSON.stringify` call no form models whose result may be `undefined` (an argument that may be `undefined`, is a function or has a `toJSON`; a replacer function whose result may be one of these) is refused `TSL-E214` at that argument. It was the opaque external `x:es/JSON#stringify`, typed `string` as the ES library declares it, so `JSON.stringify(v) === undefined` was the constant `false`. The admitted values, their text and the other externals are unchanged. |
 > | Change History | 1.14 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-013 revision 1.17): §6's "ASSUMED unless validated" names the mechanism T-P5-12 shipped: a parameter declared with a schema's decoded type is a manifest `schemaDomains` row, DRT draws it from the schema and records its `inputDomains` evidence, and `verify` registers an `input-domain` assumption whose `discharge` is `validated` only on a passing, fresh DRT run that drew every case from the schema and saw its validator accept each. |
 > | Change History | 1.13 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-BEH-007 revision 1.4) makes §7's statement a recorded assumption: every declaration that survives extraction and builds or returns an Effect computation (its type, a parameter or a node of its body holds the carrier type `pkg:effect/Effect#Effect`) carries one located `realm` assumption `a:effect.sequential.<name>` at its span, whose note is the statement verbatim, the way every async function carries `a:realm.4.<name>` (§11). The front end's adapter builds it (`effectAssumptions`) and the extraction collects it beside the async adapter's, so the verify report's assumption register lists it on each such declaration. No TSIR kind is added (an existing kind, EL-COMP-005 §7). |
 > | Change History | 1.12 (2026-12-18): CCR-EL-338 — T-P5-16 brings §10 in line with T-P5-14 (EL-COMP-009 §7.6): the sentence that the DRT oracle refuses every position holding an Effect value becomes the paragraph *The DRT oracle*. An Effect function's result, and a module constant of Effect type, are answered by the run of the Effect under a services script (success, typed failure, defect, or an unscripted port call); the request and answer forms and T-P5-14's two decisions (one reply per argument list instead of a reply sequence; no port-call log, the arguments checked through the script) stay normative in EL-COMP-009 §7.6 alone, and §10 points to them. The refusal is narrowed to the Effect positions §7.6 does not answer: an Effect value anywhere but that result (a parameter, a record field, an element, a constant whose type holds an Effect inside another type), an Effect `Option`/`Result` inside another value on a channel or on a port operation's channel, a requirement `R` or port shape EL-COMP-009 §7.6 does not admit, and a backward-mode Effect function. Text only: no code, test or diagnostic change. |
@@ -650,13 +651,35 @@ is the modelled form when the static type of `v` is built from `number`,
 `string`, `boolean`, their literals, string enums, `null`, arrays, tuples,
 `T | null` and records built by object literals (below);
 inside an array or tuple an element may also be `undefined` or
-`T | undefined`. R-Exact (EL-COMP-007 §6) is checked first and refuses a value
-that is not exact (`TSL-E305`, deep). Every other call stays the opaque
-external `x:es/JSON#stringify` (never a different program): a replacer or an
-indent, a top-level value that may be `undefined` (`JSON.stringify(undefined)`
-is `undefined`, not a string), a `bigint` (a `TypeError`), a `Map` or `Set`,
+`T | undefined`. R-Exact (EL-COMP-007 §6) refuses a value that is not exact
+(`TSL-E305`, deep), whether or not the call is the form. Every other call whose
+result is never `undefined` stays the opaque external `x:es/JSON#stringify`
+(never a different program): a replacer or an indent, a `bigint` (a `TypeError`), a `Map` or `Set`,
 and a union. Aliases are followed, and a string enum (a string-literal union or
 a string `enum`, carried as `JsString`) serializes as a string.
+
+**A result that may be `undefined` (T-P6-94).** SerializeJSONProperty
+(ECMA-262 §25.5.2.2) answers `undefined`, not a string, for `undefined`, a
+function and a symbol, while the ES library declares the result `string`. A
+call no form models whose result may be `undefined` is therefore refused,
+located at the argument that decides it, and never becomes the external (typed
+`TsLean.JsString`, it made `JSON.stringify(v) === undefined` the constant
+`false`):
+
+| Argument | Code |
+| --- | --- |
+| `undefined`; the result of a `void` function; `T \| undefined`, `T \| null \| undefined`, an optional parameter or field, a union with `undefined`, an index read (`noUncheckedIndexedAccess` on or off) | `TSL-E214` |
+| a function, or `null` or a function | `TSL-E214` |
+| a record or an instance of a class with a property `toJSON` (step 2 serializes what it returns; the class's record does not hold the method) | `TSL-E214` |
+| a value of a type the model holds only by name (a `Date`, a library type) | `TSL-E214` |
+| a symbol; `unknown`; `any`; a function as a union member | `TSL-E102`; `TSL-E101`; `TSL-E100`; `TSL-E103` |
+| a replacer function whose result is one of these (step 3 calls it on the whole value too) | `TSL-E214`, at the replacer |
+
+The rule for the first argument is the same with a replacer or an indent, even
+where the replacer would answer a string for the absent value. A replacer that is
+`null`, `undefined` or a list of keys never changes whether there is a text. An
+array or tuple element, or a record field, that may be `undefined` is not this
+case: the text of the array or the record is a string.
 
 **Records (T-P5-10).** A record's JSON follows the RUNTIME key ORDER of the
 object (`OrdinaryOwnPropertyKeys`: the array index keys in ascending numeric

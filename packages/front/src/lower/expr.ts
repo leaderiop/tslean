@@ -1901,6 +1901,56 @@ function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], 
   return `\`Date#${ref.member}\`: ${reason}`
 }
 
+/** Why `JSON.stringify` of a value of `type` may answer `undefined`, `undefined` when it always answers a string (or throws):
+ * SerializeJSONProperty (ECMA-262 §25.5.2.2) answers `undefined` for `undefined`, a function and a symbol (which has no
+ * TSIR type, `TSL-E102`). An element or a field that may be `undefined` is not this case: the array and the record are a
+ * string. A type the model
+ * holds only by name (a library's, `unknown`) is taken to be able to be one. */
+function unserializedValue(type: TsirType, types: TypeResolver): string | undefined {
+  const resolved = types.resolve(type)
+  switch (resolved.k) {
+    case "undef":
+    case "void":
+      return "is `undefined`"
+    case "option":
+      return resolved.none === "null" ? unserializedValue(resolved.some, types) : "may be `undefined`"
+    case "fn":
+      return "is a function"
+    case "lib":
+    case "opaque":
+      return "has a type the model holds only by name, so it may be `undefined` as far as the model can tell"
+    default:
+      return undefined
+  }
+}
+
+/** Refuse a `JSON.stringify` call no form models whose result may be `undefined` (T-P6-94): the ES library declares the
+ * result `string`, so the opaque external would type it `TsLean.JsString`, and `JSON.stringify(v) === undefined` would be
+ * the constant `false`. TSL-E214, located at the argument that decides it: a value that may be `undefined` or is a
+ * function, an instance of a class with a `toJSON` (SerializeJSONProperty step 2 serializes what it returns), or a replacer
+ * function whose result may be one of these (step 3: it is called on the whole value too). `undefined` when the result is a
+ * string: the call stays the opaque external. A value whose type is refused, or is `unknown`, keeps that refusal. */
+function refuseUnserialized(ctx: LowerContext, args: readonly TsirExpr[], nodes: readonly Node[]): Diagnostic | undefined {
+  const types = typeResolverOf(ctx)
+  const declared = "`JSON.stringify` then answers `undefined`, which its declared type `string` does not say"
+  const [value, replacer] = args
+  if (value !== undefined && !("code" in value.type) && !isUnknownType(value.type)) {
+    const why = unserializedValue(value.type, types)
+    if (why !== undefined) return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` ${why}: ${declared}; test the value first, or serialize it inside an array or a record`)
+    if (types.fields?.(value.type) !== undefined) {
+      const checked = certain(() => ctx.adapter.typeAt(nodes[0]!))
+      if (checked === undefined || certain(() => ctx.adapter.properties(checked)).some((p) => certain(() => ctx.adapter.symbolName(p)) === "toJSON")) {
+        return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` has a \`toJSON\`, whose result is serialized in its place and may be \`undefined\`: ${declared}`)
+      }
+    }
+  }
+  if (replacer === undefined || "code" in replacer.type) return undefined
+  const resolved = types.resolve(replacer.type)
+  const called = resolved.k === "option" ? types.resolve(resolved.some) : resolved
+  const why = called.k === "fn" ? unserializedValue(called.result, types) : undefined
+  return why === undefined ? undefined : refuseExpr(ctx, "TSL-E214", nodes[1]!, `the replacer of \`JSON.stringify\` is called on the whole value too, and its result ${why}: ${declared}`)
+}
+
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const call = node as unknown as { expression: Node; arguments?: readonly Node[] }
   // `new Date` without an argument list is `new Date()` (ECMA-262 §13.3.5.1.1 step 4.a): its node has no `arguments`.
@@ -2103,6 +2153,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // `Date.parse` of an argument that is not a string (T-P6-55) is refused too: its `ToString` runs a conversion.
       if (ref.owner === "Date" && (ref.placement === "instance" || (ref.placement === "constructor" && isNew) || (ref.placement === "static" && DATE_HOST_STATICS.has(ref.member)))) {
         return refuseExpr(ctx, "TSL-E214", node, dateRefusal(ref, view.arguments.length, args, selected.reason))
+      }
+      // `JSON.stringify` of a value it may answer `undefined` for (T-P6-94) is refused: never an external typed `string`.
+      if (ref.owner === "JSON" && ref.member === "stringify") {
+        const refusal = refuseUnserialized(ctx, args, view.arguments)
+        if (refusal !== undefined) return refusal
       }
       // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).
       if (ref.placement === "constructor") return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: ${selected.reason}`)
