@@ -86,3 +86,21 @@ Also measured by the reviewer of T-P6-92, the same cause in a second `typeof` te
 - hub packages/translate/src/expr.ts: clean (no co-holder on `main` at the handoff).
 - Deviations: `touches` amended on `main` (+`mutation-expr-s03.test.ts`, the pin above).
 - Open, both loud (Lean rejects the module), measured in probes and filed: T-P6-104, a present element or tuple member narrowed to one kind (`return t[1]`); T-P6-105, a library call through `?.` on `T | null | undefined` (`x?.getTime()`), which needs no narrowing. `x && y` and `typeof x` over `T | null | undefined` stay refused TSL-E500, as before.
+
+### 2026-12-23T11:19Z · wf136-rev-T-P6-97 · review → review (approved (train))
+- Diff against `main` 206f7e50b (`main` had not moved; the rebase was a no-op): the change is `narrowedPayload` and the `held` flag in `expr.ts`, one fixture, one test file, one pin and the `SPAWNING_TESTS` row. No tracker edit.
+- Deviations accepted: the pin in `mutation-expr-s03.test.ts` was amended on `main` (206f7e50b) before the branch commit, and it had pinned text Lean rejects. The fresh binder in the `Array.isArray` test is correct. `typeof` and `Array.isArray` on `T | null | undefined` are explicit TSL-E500 refusals (seen in probes); so is `x && x.length` with a `string | number | null` result.
+- Acceptance, re-run:
+  - `npx vitest run packages/translate/test/value-of-narrowed-unions.test.ts` → exit 0, 4 passed. With `expr.ts` of `main`, 3 of the 4 fail ("Type mismatch", "Application type mismatch"); the control passes
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate` → exit 0, 219 files, 3389 passed
+  - `pnpm check` exits 0 → the merge train (§9.1), not run here. baseline-only: not measured
+- Independent probes (throwaway fixture, removed), Node against Lean over a pool of values: about 60 functions. Covered: ternary, `&&` and `||` guards whose right side reads the value, wider and nil-widening arguments, literal unions, equality of two narrowed values, sub-unions, closures, library callbacks, loops, reassignment, recursion, `try`, destructuring, object spread, `??=`, `switch`, array members. Every emitted function that can be evaluated agrees with Node. The others are explicit refusals, and one (`includes`) elaborates but calls an opaque external.
+- Reviewer mutations, on the new test and T-P6-92's: 9 of 10 killed.
+  - Killed: the nil kind taken from the stored option; an array element, a chained field, a tuple member and a local each not treated as a place; `Array.isArray` of an absent value true; a `Nilable` null turned into undefined; the read's own bindings dropped; the payload's extractor taken at the narrowed type
+  - Survivor, equivalent: a `held` read that skips the conversion of its flow site. The operands of a condition are converted to their own type, and a nil test or a type test operand reads at its own type, so there is no conversion to skip; the line is not in the diff
+- Pre-merge gate, each → exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-97` (7 paths, all inside); the `--check` of `gen-tsir-goldens` (53), `gen-corpus-lean` and `gen-loop-examples`; `node scripts/drt-mutation.mjs --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh; the train-bounce guards (8 files, 312 passed); `npx vitest run packages/tsir` (40 files, 2130 passed).
+- R4: the task lists no regenerated artifact, and none changes. Flakes: none. hub `packages/translate/src/expr.ts`: clean (no active co-holder on `main`).
+- Verdict: approved (train)
+
+train: ready
