@@ -2219,8 +2219,8 @@ function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", 
   return refuseExpr(ctx, "TSL-E219", node, `\`${name}(…)\` of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
 }
 
-/** The global `NaN` (`lib:es/NaN#value`). */
-const GLOBAL_NAN = "lib:es/NaN#value" as const
+/** The global `NaN`: the catalogue's constant (`lib:es/NaN#value`). */
+const GLOBAL_NAN = canonicalModelId({ owner: "NaN", member: "value", placement: "value" })
 
 /** The argument of `Number(v)` with its absent value converted (T-P6-88): ToNumber(`undefined`) is NaN (ECMA-262 §7.1.4), so
  * a number that may be `undefined` is `v ?? NaN`, and a string that may be is `v ?? "NaN"` (StringToNumber, §7.1.4.1.1),
