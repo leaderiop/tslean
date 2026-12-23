@@ -3,7 +3,7 @@ id: T-TRK-47
 title: "No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: review
+status: done
 owner: wf134-impl-T-TRK-47
 claimed_at: 2026-12-23T12:34Z
 size: S
@@ -88,7 +88,7 @@ No wrong output is known. The copies differ from `idModule`/`idName` on malforme
 - [x] `npx vitest run tests/id-grammar-guard.test.ts packages/tsir/test/ids.test.ts` → exit 0; each guard pattern is killed by a planted violation
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -135,3 +135,13 @@ No wrong output is known. The copies differ from `idModule`/`idName` on malforme
 - Deviations: the guard is a line scan. It does not see a parse split over two lines, or `slice(2)` of a variable named otherwise than `id`, `ref`, `decl`, `target`, `callee` or `key`.
 - Open: none. / Next: review; the diff matches §7 exception (a), which §9 step 5 lists as a solo merge.
 - After the full check, rebased onto `main` 5cde4757b (T-P6-93, T-P6-99 and plan commits; no conflict). The full check was not repeated: it ran on `d0ade0f5a`, the pre-rebase head. Re-run on the rebased tree: `pnpm typecheck:packages`, both generators' `--check` and `--touches-diff` → exit 0; `vitest run` of the three id-grammar files, `ids`, `census-generality`, `vitest-projects`, `class-member-kinds`, `overload-implementations`, `string-trim` → 159 passed.
+
+### 2026-12-23T14:05Z · wf134-rev-T-TRK-47 · review → done
+- Verdict: approved. train: solo (§7 exception (a): the diff touches `scripts/lib/census-generality.mjs`).
+- Diff: every site of the table plus `clock.ts` is migrated; both tracker files untouched; 16 paths, all inside `touches` on `main`. A separate search for other spellings (`slice(1|2)`, `replace`/`match`/`exec` on a kind, `split`/`lastIndexOf` on `:`) found no further hand parse of an id.
+- Acceptance re-run: first `rg` → the 2 named lines; second `rg` → no match (exit 1); guard, `ids`, callers and names tests → exit 0, 32 passed; both generators' `--check` → exit 0 (53 goldens, 158 files); `pnpm typecheck:packages`, `check-plan.mjs`, `--touches-diff T-TRK-47`, `check-front-hygiene.mjs` → exit 0.
+- Independent mutations: 21 run, 21 killed. 4 hand parses planted in real sources (smt, nested front, `scripts/lib`, an unlisted line of an exempt file); 4 of the guard itself (no recursion, exemption without its file, owners scanned, `lastIndexOf` unmatched); 13 of the migrated sites (claims, DRT pin, census ×2, verify, backward-mode, model-run, lower/expr ×2, clock, throws, funs ×2).
+- Deviations accepted: the guard's line-scan limits are stated; the malformed-id outcomes fail closed. Note, no change needed: for a source path holding a `#`, `lowerAccessorRead` spells the callee `v:undefined#…`, which resolves to nothing and is refused.
+- R4: no regenerated artifact listed.
+- Full check, once, on `a33b09b9c` (rebased onto `main` d97f8085f): `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; 18185 passed, 3 failed, all `evaluate-decision.differential`. baseline-only: yes.
+- `main` then moved by plan commits only (`.plan`/`.tasks`): rebased, and typecheck, hygiene, both `--check`, and the guard, callers, ids, vitest-projects and check-plan tests → exit 0.
