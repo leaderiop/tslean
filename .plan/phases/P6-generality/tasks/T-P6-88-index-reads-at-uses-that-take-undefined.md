@@ -80,7 +80,7 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
 - hub packages/front/src/lower/expr.ts: clean (`git merge-tree --write-tree --name-only tsl/T-P6-82-flow-relation-depth HEAD` → exit 0)
 - Tree: `1682045ea046b20e135911ce6785406eea175080` (before this entry), base `42657e44c`
 - Baseline-only: n/a (no full check run)
-- Probes: 53 hand-applied mutants, 51 killed (each by an assertion in `unchecked-index-uses.test.ts` or `flag-dependent-types.test.ts`), 2 survivors, both equivalent. By group, mutation → killing test:
+- Probes: 54 hand-applied mutants, 52 killed (each by an assertion in `unchecked-index-uses.test.ts` or `flag-dependent-types.test.ts`), 2 survivors, both equivalent. By group, mutation → killing test:
   - `useTakesAbsent`: no `typeof` → iso8601; template always / never → literalTemplate / template; no test → ifTest; no `!` / always → negation / unaryPlus; `any`/`unknown` never, at a return, always, only `any`, only `unknown` → iso8601, unknownResult, numberParameter, unknownArgument, iso8601; parentheses not looked through → nullishParen
   - `isTested`: without `if`, `while`, `do`, `for`, `?:` → ifTest, whileTest, doTest, forTest, conditionalTest; any child of `?:` → conditionalBranch; `!` with any operator, without the outer test, dropped → minusTest, negationLocal, negationTest; logic without the outer test, any operator, no `&&`, no `||` → orValue, relationTest, andTest, orTestOfBox
   - `testsElementOption`: no `not`, no logic, left only, right only, no index / field / cond, no option → doubleNegationTest, nestedTest, innerRightTest, innerLeftTest, negationOfBox, recordNameTest, unionTest, tupleTest; `truthOf` identity / always wrapped → andTest / the boolean-operand test
@@ -96,6 +96,6 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
   2. A tested `&&`/`||` with such a read is not byte-identical to the flag-on TSIR (above); its rows agree with Node.
   3. The load was above 24 during some vitest runs; no full check was started.
 - Open:
-  - `JSON.stringify(xs[i])` now extracts with the flag off, as it already did with it on: its parameter is `any` and the external is typed `string`, though JavaScript returns `undefined` for `undefined`. The typing of that external is older than this task and has no task.
+  - `JSON.stringify(xs[i])` now extracts with the flag off, as it already did with it on: its parameter is `any` and the external is typed `string`, though JavaScript returns `undefined` for `undefined`. The typing of that external is older than this task; I found no open task for it.
   - `String(v)` / `Boolean(v)` of an option have no form; no tempo core declaration needs them.
 - Next: when T-P6-87 lands, `iso8601` should lower on tempo itself; its shape already runs in the rows here with a shorter pattern.
