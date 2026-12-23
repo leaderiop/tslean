@@ -32,7 +32,9 @@ const lineOf = (anchor: string, text: string): number => {
   if (start < 0 || index < 0) throw new Error(`no line with ${text} after ${anchor}`)
   return index + 1
 }
-const portContracts = (program: TsirProgram): Assumption[] => program.modules.flatMap((m) => m.assumptions.filter((a) => a.k === "external"))
+// The other `external` assumptions are the function inputs' (T-P6-91): each port operation call has one as well.
+const isPortContract = (a: Assumption): boolean => a.k === "external" && !a.id.startsWith("a:function-input.")
+const portContracts = (program: TsirProgram): Assumption[] => program.modules.flatMap((m) => m.assumptions.filter(isPortContract))
 /** The program with its port-contract assumptions replaced by `edit` (dropped when it answers undefined). */
 const withAssumptions = (program: TsirProgram, edit: (a: Assumption) => Assumption | undefined): TsirProgram => ({
   ...program,
@@ -135,7 +137,7 @@ describe("T-P6-72 the corpus: SignatureHistory hands its query record to its por
     expect(refused).not.toContain("v:apps/signature-history.ts#SignatureHistory.signaturesFor")
     expect(refused).not.toContain("v:apps/signature-history.ts#signatureCount")
     const golden = JSON.parse(readFileSync(join(root, "fixtures/golden/tsir/apps__signature-history.tsir.json"), "utf8")) as { assumptions: Assumption[] }
-    const contracts = golden.assumptions.filter((a) => a.k === "external")
+    const contracts = golden.assumptions.filter(isPortContract)
     expect(contracts.map((a) => [a.id, a.span.line, a.note])).toEqual([["a:external.1", 41, portContractNote(["qadi/SignatureHistory.signaturesFor"])]])
   })
 })

@@ -32,6 +32,11 @@
     "a:effect.sequential.syncRow": "realm",
     "a:effect.sequential.transfer": "realm",
     "a:external.1": "external",
+    "a:function-input.Directory.findUser.1": "external",
+    "a:function-input.SignatureHistory.signaturesFor.1": "external",
+    "a:function-input.activate.1": "external",
+    "a:function-input.activate.2": "external",
+    "a:function-input.checkout.1": "external",
     "a:nonNull.1@apps/json-get-by-path.ts": "nonNull",
     "a:nonNull.1@apps/simplify-policy.ts": "nonNull",
     "a:nonNull.2": "nonNull",
@@ -127,9 +132,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 1745875,
+    "bytes": 1750507,
     "format": "tsl-report/1",
-    "sha256": "eb36642de1ffcec0c563e4c74bb72485675ade3359814145125924c8ff3a99ea"
+    "sha256": "0e35ba2724fc08be1235ad78a564e06cf45874292aa747309663c12bc5c0dd62"
   },
   "steps": {
     "audit": "pass",

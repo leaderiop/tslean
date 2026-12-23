@@ -7,7 +7,7 @@
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "4e58ba2219126cf21dde269ffc79a201e271063bbe3a20b52a0e65a6ef546a18"
+      "tsirHash": "79973c59de7c5672f660a4afed6558a7091010f9524ca6fe4c1918daa8806ce0"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -103,7 +103,7 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "4b450299e613a2e0e56e3116f53cec972ac678e1c00ba492b861df666b4ad451"
+      "tsirHash": "c062760b673d71ffd1ce3a4a041c21292265048b489b0eaf99b633ca1a73a86e"
     },
     {
       "path": "apps/payment-service.ts",
@@ -175,11 +175,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "da80316388b7bf949aa0e98ccb368f94a811e7e5ee1aa6cc31f4822eb0a0747b"
+      "tsirHash": "499b432949658ed03ec314dbe1311c45043e0afa26b546c4790a2b609a772aab"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "baaa0e63492620c7882c033f675b7c4acdfff6a9fa9ef133e3b265330ea41d1a"
+      "tsirHash": "7fb491cfe92ba2162e2f9c7ed1ce7a16c71d808dba0272c1b10e5b8066a77538"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -2531,6 +2531,7 @@
     "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
     "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
     "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
+    "a function or a port operation that answers two equal calls differently: no case holds one (a declaration with a function-typed parameter is not run, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
     "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)"
   ],
   "divergences": [],

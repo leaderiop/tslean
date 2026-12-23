@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.24 |
+> | Revision | 1.25 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.25 (2026-12-23): CCR-EL-371 — T-P6-91 (soundness; EL-COMP-009 revision 1.31): §3 *A function input answers equal calls equally*: each call of a function a declaration is given (a parameter, a field, an element, a port operation, an Effect value it runs) is a located `external` assumption `a:function-input.<name>.<n>` (§4), so a theorem about `f() - f()` lists it. Before, only §3's prose said so. §4: an entry whose id names its declaration is that declaration's, not that of the first declaration at its span: the second instance of a generic lost its `a:effect.sequential.<name>` and `a:realm.4.<name>`. No key of the report and no kind changes. |
 > | Change History | 1.24 (2026-12-23): CCR-EL-367 — T-P6-89 (soundness; EL-COMP-008 revision 1.102): §3 states what an opaque external is, one function of its operands, and that the front end refuses a call that is not one (`TSL-E214`): a library member whose result varies (`Math.random()`), a host global and a package function. Before, `Math.random() - Math.random()` and `performance.now() - performance.now()` had PROVEN theorems saying that any value they return is 0 or NaN, and no assumption of the register covered it. No key of the report changes, and no corpus declaration. |
 > | Change History | 1.23 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*, EL-COMP-009 §8.1): §7 states the clock-path note of a `tsl-drt-report/1`: a declaration that can read the host clock lists its excluded cases under `outside` (`clock-read`) and in a warning that those paths are PROVEN-only. No key of `tsl-report/1`, `tsl-claims/0` or `tsl-drt-report/1` changes, and a clock read adds no assumption to the register. |
 > | Change History | 1.22 (2026-12-22): CCR-EL-359 — T-P6-79: §4 extends the register id rule to the ids the lowering counts per module (`a:cast.<n>`, `a:nonNull.<n>`): `<id>@<module>` for each module when several carry the id, so only the module-wide `a:realm.<n>` is one entry of several modules. §4 states when `source` is `null`: a located `a:realm.4.<name>` or `a:effect.sequential.<name>` entry now has its declaration's. The keys of `tsl-report/1` do not change. |
@@ -369,10 +370,32 @@ catalogue):
 
 A contract (EL-COMP-007 §9) does not make an external deterministic: a function
 that writes and keeps nothing can still read the clock. The rule is about
-externals. A call of a function-typed parameter applies an input of the
-theorem, which is quantified over Lean functions: such a theorem says nothing of
-a call whose argument is a JavaScript function that answers two equal calls
-differently (T-P6-91).
+externals; a function the program is given is the next paragraph's.
+
+**A function input answers equal calls equally (T-P6-91).** A function a
+declaration is given is an input of the theorem, quantified over Lean
+functions, and those answer equal calls equally: for
+`viaFn = (f: () => number) => f() - f()`, any value `viaFn f` returns is 0 or
+NaN, for every `f`. In JavaScript `viaFn(Math.random)` is neither. A verified
+caller cannot pass such a function (its body is judged by the rule above), but
+code outside the program can, and so can a Layer (EL-COMP-011 §5). One call is
+modelled as it is, so the declaration is not refused: each call relies on the
+function, and the register says so. The front end records one `external`
+assumption, `a:function-input.<name>.<n>`, at each call in the declaration
+`<name>` (`functionInputAssumptions`, `packages/front/src/external-reads.ts`):
+
+| The call | Entry |
+| --- | --- |
+| `f()`, where a value `f` can be comes from a parameter, a field, an element or the answer of such a function | at the call |
+| a library member that calls the function it is handed: `xs.sort(f)`, `s.replace("a", f)`, `Effect.map(e, f)` | at the member's call; none for an operand the member only stores (`xs.push(f)`, `Effect.succeed(f)`) |
+| a port operation, `clock.now()` | at the call, whatever its arguments: the handler is what a Layer binds. It covers the Effect the handler returns, on each run |
+| the run of an Effect the program does not build: `yield* e`, `yield* clock.tick`, `Effect.map(e, g)`, `Effect.flatMap(a, () => e)` | at the run: an Effect is a function of its services in the model (EL-COMP-011 §2), so its two runs are equal |
+| a function every value of which is a lambda or a declaration of the program | none: the calls in its body have their own |
+
+A caller that passes its own parameter on (`g => viaFn(g)`) calls nothing itself;
+a theorem about it lists the entries of `viaFn`, which it reaches (`deps`,
+below). A reliance does not say the theorem is about a varying function: it says
+the theorem is not. Differential testing cannot test it (EL-COMP-009 §8.6).
 
 **Rests on.** A theorem's `assumptions` are the union, over the declarations
 it is about and every corpus declaration they reach (`deps`), of those
@@ -390,7 +413,7 @@ such inputs only as far as its statement says.
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
-| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
+| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`), else the one whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the theorems it bounds | §3 |
@@ -403,11 +426,13 @@ it per property). A report whose entry says anything else is refused (§6).
 
 A TSIR module assumption's `source` is `null` only for the module-wide
 `a:realm.<n>`: an entry located at one declaration has its location, of kind
-`realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79).
+`realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79). These
+two and `a:function-input.<name>.<n>` are of the declaration `<name>`, whatever
+their span: the instances of one generic share theirs (T-P6-91).
 
 **One id in several modules (T-P6-78, T-P6-79).** A TSIR assumption id that
 names a declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
-`a:effect.sequential.<name>`, `a:spec.<fn>.…`) or is counted within its module
+`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
 (`a:cast.<n>`, `a:nonNull.<n>`, …: a kind and a number, no name) does not name
 its module, so two modules can carry the same id. Its register id is the
 TSIR's when one verified module carries it, and `<id>@<module>`

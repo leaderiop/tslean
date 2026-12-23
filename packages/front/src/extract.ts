@@ -17,7 +17,7 @@ import { programFreshResults } from "./ownership/local.ts"
 import { provisionalBuilderRefusals } from "./lower/receiver-mutation.ts"
 import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
-import { effectAssumptions } from "./adapters/effect.ts"
+import { EFFECT_APPLICATIONS, effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { externalReadRefusals, functionInputAssumptions } from "./external-reads.ts"
@@ -234,7 +234,7 @@ export async function extractProgram(
       realmReliances = records
       // Every call of a function the program is given (T-P6-91, EL-COMP-013 §3): it is assumed to answer equal calls
       // equally, one located assumption each, read off the final program.
-      const functionInputs = functionInputAssumptions(program)
+      const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS)
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path

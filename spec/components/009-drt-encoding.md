@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.30 |
+> | Revision | 1.31 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.31 (2026-12-23): CCR-EL-371 — T-P6-91 (EL-COMP-013 revision 1.25 §3): §8.6 names one more blind spot of a report, a given function or a port operation that answers two equal calls differently: no case holds one. No encoding, bucket or report key changes. |
 > | Change History | 1.30 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*): §8.1 adds the `outside` reason `clock-read`: a case whose run in Node reads the host clock is excluded, for a declaration whose translation reads it, and §8.6 states the report's PROVEN-only warning. No encoding and no report key changes. |
 > | Change History | 1.29 (2026-12-22): CCR-EL-360 — T-P6-57 (EL-COMP-005 revision 1.36, `tsir/0.17`): a union of primitive members with a `Date` member (`string \| Date`) has no `tsl-value/0` form, like one with a `bigint` member: a `Date` has no encoding (§1 is unchanged). A declaration with such a parameter or result has no oracle, and the entry's reason names the member; no case is drawn for it. |
 > | Change History | 1.28 (2026-12-21): CCR-EL-350 — T-P5-19 (ADR-EL-014, ADR-EL-016; EL-COMP-011 §2; follows T-P5-11, which wired Effect functions into the DRT gate without a spec change because T-P5-18 and T-P4-28/T-P4-29 held this file): §8 states how the gate compares an Effect function's run, as `packages/drt/src/effect-gate.ts` and `compare.ts` do; nothing new is specified. §8.1 *Effect functions*: a case is the arguments, one sampled reply per port operation and one value per required data field; Node runs first under one-reply stubs and no Layer and records its port calls; the oracle is asked with the argument-checked script built from them; the runs are compared channel by channel. New divergence kinds: `<node>/<lean>` over the channels (Node `throw`, `error`, `success`, `failure`, `defect`; Lean `throw`, `success`, `failure`, `defect`), `timeout/<lean>` and `unencodable/<lean>` for an Effect channel, the same-channel kinds `success/success`, `failure/failure`, `defect/defect`, and `unscripted` (the model called a declared operation with an argument list Node did not use). An agreement counts `success` with `ok` and `failure`/`defect` with `throw`. Harness rows: an ill-typed reply or data field, an interruption, an empty cause, a runner cause (`uncloneable` is `unencodable`), a call of an operation no stub binds, an `ok`/`okPost`/`throwPost` answer to an Effect request, an Effect answer to a plain request, an `unscripted` call naming no declared operation. *What is judged outside*: the arguments, the data fields and the scripted rows only; a reply of an operation Node did not call is not in the request. §8.3: a port call's arity or argument leaving its declared parameters is `unencodable`, an erased fact under a port-call argument and a cause with further reasons after the first are `shape`. §8.6: the blind spot "Effect functions run under sampled port stubs, never the module's own Layers; …" that every report states. `tsl-drt-report/1` keeps its shape (new divergence kinds and a blind spot only). |
@@ -847,7 +848,9 @@ properties … the prototype is checked by the class name, not by identity", §8
 object at a declared plain record type … in the result or the thrown value is not compared", §8.3; and "Effect functions run under sampled port
 stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the
 arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node
-made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11); `divergences.json` lists each
+made that the model does not make, are not compared", §8.1 and §7.6 Decisions 1 and 2, T-P5-11; and "a function or a port
+operation that answers two equal calls differently", since a declaration with a function-typed parameter is not run and a
+port stub answers one reply: no run tests the reliance `a:function-input.<name>.<n>` of EL-COMP-013 §3, T-P6-91); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are

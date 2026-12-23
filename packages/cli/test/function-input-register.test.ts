@@ -1,0 +1,110 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { extractTypeValid } from "@ts-lean/front"
+import type { ModuleSourceMap } from "@ts-lean/translate"
+import type { TsirModule } from "@ts-lean/tsir"
+import { BLIND_SPOTS } from "@ts-lean/drt"
+import { assembleReport, validateReport, type ReportStep } from "../src/commands/verify.ts"
+import { leanCorpusTranslation } from "../src/corpus.ts"
+
+/* T-P6-91 (EL-COMP-013 §3, §4): a theorem about a declaration that calls a function it is given, or that reaches one,
+ * lists the assumption that the function answers equal calls equally. The project is really extracted and translated;
+ * only the Lean introspection is a stand-in, so no Lean process runs. */
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..")
+const SOURCE = [
+  'import { Effect } from "effect"',
+  "export const viaFn = (f: () => number): number => f() - f()",
+  "export const caller = (f: () => number): number => viaFn(f)",
+  "export const plain = (n: number): number => n",
+  // The instances of one generic share its span: only the id says whose entry it is.
+  "export function use<T>(x: T, f: (x: T) => T): T { return f(x) }",
+  "export const useNumber = (f: (x: number) => number): number => use(1, f)",
+  "export const useString = (f: (x: string) => string): string => use(\"a\", f)",
+  "export function wrap<T>(x: T) { return Effect.succeed(x) }",
+  "export const wrapNumber = () => wrap(1)",
+  "export const wrapString = () => wrap(\"a\")",
+  "export async function later<T>(x: T): Promise<T> { return x }",
+  "export async function laterNumber(): Promise<number> { return await later(1) }",
+  "export async function laterString(): Promise<string> { return await later(\"a\") }",
+  "",
+].join("\n")
+
+type Report = {
+  declarations: { id: string; assumptions: string[] }[]
+  assumptions: { id: string; kind: string; level: string; statement: string; scope: string; decls: string[]; source: { line: number; column: number } | null }[]
+  theorems: { name: string; assumptions: string[] }[]
+}
+const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
+const id = (name: string): string => `v:input.ts#${name}`
+let dir = ""
+let report: Report
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "tsl-function-input-"))
+  mkdirSync(join(dir, "node_modules"))
+  symlinkSync(join(ROOT, "node_modules/effect"), join(dir, "node_modules/effect"))
+  writeFileSync(join(dir, "input.ts"), SOURCE)
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
+    compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] },
+    files: ["input.ts"],
+  }))
+  const { program, realmReliances } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const modules = program.modules as readonly TsirModule[]
+  const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
+  const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
+  const lean = (name: string): string => maps.flatMap((m) => m.entries).find((e) => e.tsirId === id(name))!.lean
+  const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", hypotheses: [] })
+  report = assembleReport({
+    root: dir, lakeRoot: dir, proofs: "TsLeanProofs",
+    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances },
+    modules,
+    leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
+    maps,
+    intro: {
+      kernel: { ok: true, checked: 3, error: null },
+      decls: modules.flatMap((m) => m.functions.map((f) => ({ lean: lean(f.name), present: true, deps: f.name === "caller" ? [lean("viaFn")] : [], fault: false, opaques: [] }))),
+      hypotheses: [],
+      theorems: ["viaFn", "caller", "plain"].map(theorem),
+    },
+  } as unknown as Parameters<typeof assembleReport>[0], steps) as Report
+}, 120_000)
+afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+describe("the register and a function a declaration is given (T-P6-91)", () => {
+  const inputs = (assumptions: readonly string[]): readonly string[] => assumptions.filter((a) => a.startsWith("a:function-input."))
+  const ofTheorem = (name: string): readonly string[] => inputs(report.theorems.find((t) => t.name === `TsLeanProofs.Probe.${name}`)!.assumptions)
+
+  it("a theorem about viaFn, and one about its caller, list the reliance at each call; one about neither lists none", () => {
+    expect(ofTheorem("viaFn")).toEqual(["a:function-input.viaFn.1", "a:function-input.viaFn.2"])
+    expect(ofTheorem("caller")).toEqual(["a:function-input.viaFn.1", "a:function-input.viaFn.2"])
+    expect(ofTheorem("plain")).toEqual([])
+  })
+
+  it("the entry is ASSUMED, of the kind `external`, located at the call, and the report is valid", () => {
+    const entry = report.assumptions.find((a) => a.id === "a:function-input.viaFn.2")
+    expect(entry).toMatchObject({ kind: "external", level: "ASSUMED", scope: "declaration", decls: [id("viaFn")], source: { line: 2, column: SOURCE.split("\n")[1]!.lastIndexOf("f()") + 1 } })
+    expect(entry!.statement).toContain("the function value `f`, whose body the program does not show, answers equal calls equally")
+    expect(validateReport(report)).toEqual([])
+  })
+
+  it("the DRT report says that no case tests the reliance", () => {
+    expect(BLIND_SPOTS.filter((b) => b.startsWith("a function or a port operation that answers two equal calls differently: no case holds one") && b.includes("a:function-input."))).toHaveLength(1)
+  })
+
+  it.each([
+    ["use__num", "a:function-input.use__num.1"],
+    ["use__str", "a:function-input.use__str.1"],
+    ["wrap__num", "a:effect.sequential.wrap__num"],
+    ["wrap__str", "a:effect.sequential.wrap__str"],
+    ["later__num", "a:realm.4.later__num"],
+    ["later__str", "a:realm.4.later__str"],
+  ])("the instance %s has its own entry, not its sibling's", (name, entry) => {
+    const named = (assumptions: readonly string[]): readonly string[] => assumptions.filter((a) => /^a:(function-input|effect\.sequential|realm\.4)\../.test(a))
+    expect(named(report.declarations.find((d) => d.id === id(name))!.assumptions)).toEqual([entry])
+    expect(report.assumptions.find((a) => a.id === entry)!.decls).toEqual([id(name)])
+  })
+})

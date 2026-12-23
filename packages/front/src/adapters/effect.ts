@@ -33,10 +33,11 @@ import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import { declarations, mapType, recordClassOf, registerAnonymousRecord, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
+import type { LibraryApplications } from "../external-reads.ts"
 import { freshAssumption, localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
-import { areaEntries, EFFECT_ROWS, portContractNote } from "../registry/effect.ts"
+import { areaEntries, EFFECT_ROWS, effectModelLabel, portContractNote } from "../registry/effect.ts"
 import { admitsPackageVersion, packageRangeOf } from "../registry/index.ts"
 import { declarationPackage } from "../origin.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
@@ -743,6 +744,28 @@ export function effectChannels(type: TsirType): readonly [TsirType, TsirType, Ts
 
 export function spanIn(node: Node, sf: SourceFile, repoRoot: string): SourceSpan {
   return spanOf(node, sf, repoRoot)
+}
+
+// --- what the adapter's calls apply (EL-COMP-013 §3) -----------------------
+
+/** The calls that neither call nor run what they are handed. */
+const HOLDING_CALLS: ReadonlySet<LibModelId> = new Set(["pkg:effect/Effect#succeed", "pkg:effect/Effect#fail", GEN])
+
+/** What the adapter's calls apply (T-P6-91), read by `external-reads.ts#functionInputAssumptions`. An Effect is a
+ * function of its services in the model (EL-COMP-011 §2). A port operation is the handler a Layer binds, whatever its
+ * arguments. A row calls its function operands and runs its Effect operands (`Effect.all`'s are the items of its tuple
+ * literal) and the Effect a function operand answers; `succeed` and `fail` only hold theirs, and a generator block's body is
+ * the program's own, whose `yield*`s are judged one by one. */
+export const EFFECT_APPLICATIONS: LibraryApplications = {
+  noun: "Effect",
+  computation: (model) => model === EFFECT_TYPE,
+  applied: (call) => {
+    if (!call.model.startsWith("pkg:effect/")) return undefined
+    if (call.model === PORT_OP) return { handler: call.receiver?.k === "field" ? call.receiver.name : "op" }
+    const by = `\`${effectModelLabel(call.model)}\``
+    if (HOLDING_CALLS.has(call.model)) return { operands: [], by }
+    return { operands: call.args.flatMap((arg) => (arg.k === "array" ? arg.items.map((item) => item.value) : [arg])), by }
+  },
 }
 
 // --- the sequential-only assumption (EL-COMP-011 §7) ------------------------

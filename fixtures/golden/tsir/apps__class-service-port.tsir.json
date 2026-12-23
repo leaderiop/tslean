@@ -123,7 +123,7 @@
     {
       "id": "a:function-input.Directory.findUser.1",
       "k": "external",
-      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler a Layer binds to the port operation `findUser` answers equal calls equally (an Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call",
+      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call",
       "span": {
         "column": 67,
         "end": 1076,

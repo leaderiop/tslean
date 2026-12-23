@@ -54,11 +54,19 @@ export function externalReadRefusals(program: TsirProgram, registry: LibraryRegi
  * instances of one generic share their span. */
 export const FUNCTION_INPUT_PREFIX = "a:function-input."
 
-const EFFECT_TYPE = "pkg:effect/Effect#Effect"
-const EFFECT_ROW = "pkg:effect/Effect#"
-const PORT_OPERATION = "pkg:effect/Context#Service.op"
-/** The rows that hold their operand and neither call nor run it. */
-const HOLDING_ROWS: ReadonlySet<string> = new Set(["pkg:effect/Effect#succeed", "pkg:effect/Effect#fail"])
+type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" }>
+
+/** What a library contributes to {@link functionInputAssumptions}: the values it applies that are no function of the
+ * program's own calls. The library's adapter states it (`EFFECT_APPLICATIONS`, `adapters/effect.ts`). */
+export interface LibraryApplications {
+  /** How a computation of the library is named in a note. */
+  readonly noun: string
+  /** Whether a value of this library type is a computation the model holds as a function, so that two runs of it are equal. */
+  readonly computation: (model: LibModelId) => boolean
+  /** What a call of the library applies: its `handler`, code bound outside the program and named `operation`, or the
+   * `operands` it calls or runs. `undefined`: no call of this library. */
+  readonly applied: (call: LibraryCall) => { readonly handler: string } | { readonly operands: readonly TsirExpr[]; readonly by: string } | undefined
+}
 
 /** What the locals of one declaration are bound to: every initialiser and assigned value, `null` for a binding that
  * takes its value from elsewhere (a parameter, a loop or a catch binding). */
@@ -89,11 +97,14 @@ function scopeOf(owner: string, params: TsirFunction["params"], walk: (visitor: 
   return { owner, bindings }
 }
 
-/** The values a function's own `return` statements answer, those of the lambdas in it left out. */
-function returnedValues(body: readonly TsirStmt[]): readonly TsirExpr[] {
+type Body = readonly TsirStmt[] | TsirExpr
+
+/** The values a function answers: its body's own value, or its own `return` statements', those of the lambdas in it left out. */
+function answersOf(body: Body): readonly TsirExpr[] {
+  if (!Array.isArray(body)) return [body as TsirExpr]
   const nested = new Set<TsirStmt>()
   const returns: (TsirStmt & { readonly k: "return" })[] = []
-  walkStmts(body, {
+  walkStmts(body as readonly TsirStmt[], {
     stmt: (s) => {
       if (s.k === "return") returns.push(s)
     },
@@ -104,18 +115,22 @@ function returnedValues(body: readonly TsirStmt[]): readonly TsirExpr[] {
   return returns.flatMap((s) => (s.value === null || nested.has(s) ? [] : [s.value]))
 }
 
+/** Where a function or a computation can come from: a function of the program, by its body, or code the program does not
+ * show. A computation a judged call answers has no source: what is assumed of it is assumed at that call. */
+type Source = "unknown" | { readonly body: Body; readonly scope: Scope }
+
 /** Every reliance of the program on a function input (T-P6-91; EL-COMP-013 §3), by module path: one located assumption
  * per call of a function value whose body the program does not show, whoever makes the call. The call is
  *
  *  - the program's own (`f()`, `f` a parameter, a field, an element, or the result of a call of one of these);
- *  - a port operation's: the handler is what a Layer binds;
- *  - a library function's, which calls the operand it is handed (`xs.sort(f)`, `Effect.map(e, f)`);
- *  - the run of an Effect value the program does not build (`yield* e`, `Effect.map(e, g)`): the model holds an Effect as a
- *    function of its services, so two runs of one are equal like two calls of a function.
+ *  - a library function's, which calls the operand it is handed (`xs.sort(f)`);
+ *  - an adapter's (`library`): a port operation, whose handler is bound outside the program, an operand a row calls, or the
+ *    run of a computation the program does not build (`yield* e`): the model holds one as a function of its services, so
+ *    two runs of it are equal like two calls of a function.
  *
  * A function value is KNOWN, and has no entry, when every value it can be is a lambda or a function of the program: the
  * calls in that body are judged where they are, and a theorem about a caller lists them (`deps`). */
-export function functionInputAssumptions(program: TsirProgram): ReadonlyMap<string, readonly Assumption[]> {
+export function functionInputAssumptions(program: TsirProgram, library: LibraryApplications): ReadonlyMap<string, readonly Assumption[]> {
   const functions = new Map<string, TsirFunction>()
   const constants = new Map<string, TsirExpr>()
   const decls: TsirTypeDecl[] = []
@@ -125,12 +140,12 @@ export function functionInputAssumptions(program: TsirProgram): ReadonlyMap<stri
     for (const constant of module.constants) constants.set(constant.id, constant.value)
   }
   const types = typeTable(decls)
-  /** What a value of this type is applied as: a function, an Effect, or neither. A type the table cannot resolve is taken
+  /** What a value of this type is applied as: a function, a computation, or neither. A type the table cannot resolve is taken
    * for a function: unknown is never read as nothing to assume. */
-  const appliedAs = (type: TsirType): "function" | "effect" | null => {
+  const appliedAs = (type: TsirType): "function" | "computation" | null => {
     if (type.k === "fn") return "function"
     if (type.k === "option") return appliedAs(type.some)
-    if (type.k === "lib") return type.model === EFFECT_TYPE ? "effect" : null
+    if (type.k === "lib") return library.computation(type.model) ? "computation" : null
     if (type.k !== "ref") return null
     const resolved = types.resolve(type)
     return resolved.k === "type" ? appliedAs(resolved.ty) : resolved.k === "decl" ? null : "function"
@@ -144,50 +159,59 @@ export function functionInputAssumptions(program: TsirProgram): ReadonlyMap<stri
     scopes.set(fn.id, scope)
     return scope
   }
-  /** Whether every value `e` can be has its body in the program. `seen` holds the names being resolved: a name met again
-   * adds no value of its own. */
-  const known = (e: TsirExpr, scope: Scope, seen: Set<string>): boolean => {
+  /** Where the values `e` can be come from. `seen` holds the names and the bodies already followed: one met again adds no
+   * source of its own. */
+  const sourcesOf = (e: TsirExpr, scope: Scope, seen: Set<unknown>): readonly Source[] => {
     switch (e.k) {
       case "lambda":
+        return [{ body: e.body, scope }]
       case "lit":
-        return true
+        return []
       case "assumeCast":
-        return known(e.arg, scope, seen)
+        return sourcesOf(e.arg, scope, seen)
       case "cond":
-        return known(e.then, scope, seen) && known(e.else, scope, seen)
+        return [...sourcesOf(e.then, scope, seen), ...sourcesOf(e.else, scope, seen)]
       case "logic":
-        return known(e.l, scope, seen) && known(e.r, scope, seen)
+        return [...sourcesOf(e.l, scope, seen), ...sourcesOf(e.r, scope, seen)]
       case "var":
-        return knownName(e.ref, scope, seen)
+        return sourcesOfName(e.ref, scope, seen)
       case "libCall":
-        // An Effect a row builds, or a port operation answers, is judged at that call.
-        return e.model.startsWith("pkg:effect/")
+        // A computation an adapter's call builds or answers is judged at that call; a function it answers is not.
+        return library.applied(e) !== undefined && appliedAs(e.type) === "computation" ? [] : ["unknown"]
       case "call": {
-        const fn = functions.get(e.callee)
-        // The Effect an unknown function answers is part of what is assumed of it at that call; a function it answers is not.
-        if (fn === undefined) return appliedAs(e.type) === "effect"
-        const key = `${e.callee}()`
-        if (seen.has(key)) return true
-        seen.add(key)
-        const inner = scopeOfFunction(fn)
-        return returnedValues(fn.body).every((value) => known(value, inner, seen))
+        const callee = sourcesOfName(e.callee, scope, new Set(seen))
+        // What an unknown function answers: a computation is part of what is assumed of it at that call, a function is not.
+        if (callee.includes("unknown")) return appliedAs(e.type) === "computation" ? [] : ["unknown"]
+        return callee.flatMap((source) => answered(source, seen))
       }
       default:
-        return false
+        return ["unknown"]
     }
   }
-  const knownName = (ref: string, scope: Scope, seen: Set<string>): boolean => {
-    if (functions.has(ref)) return true
+  /** Where what a function answers comes from. */
+  const answered = (source: Source, seen: Set<unknown>): readonly Source[] => {
+    if (source === "unknown") return ["unknown"]
+    if (seen.has(source.body)) return []
+    seen.add(source.body)
+    return answersOf(source.body).flatMap((value) => sourcesOf(value, source.scope, seen))
+  }
+  const sourcesOfName = (ref: string, scope: Scope, seen: Set<unknown>): readonly Source[] => {
+    const fn = functions.get(ref)
+    if (fn !== undefined) return [{ body: fn.body, scope: scopeOfFunction(fn) }]
     const constant = constants.get(ref)
     // Two functions may call a local by one id.
     const key = constant !== undefined ? ref : `${scope.owner} ${ref}`
-    if (seen.has(key)) return true
+    if (seen.has(key)) return []
     seen.add(key)
-    if (constant !== undefined) return known(constant, scopeOf(ref, [], (visitor) => walkExpr(constant, visitor)), seen)
-    const values = scope.bindings.get(ref)
-    return values !== undefined && values.every((value) => value !== null && known(value, scope, seen))
+    if (constant !== undefined) return sourcesOf(constant, scopeOf(ref, [], (visitor) => walkExpr(constant, visitor)), seen)
+    return (scope.bindings.get(ref) ?? [null]).flatMap((value): readonly Source[] => (value === null ? ["unknown"] : sourcesOf(value, scope, seen)))
   }
 
+  const ANSWERS = `answers equal calls equally (any ${library.noun} it returns has the same outcome on each run)`
+  const RUNS = "has the same outcome on each run with the same services"
+  /** Whether a function of `sources` answers a computation the program does not build. */
+  const answersUnbuilt = (sources: readonly Source[]): boolean =>
+    sources.some((source) => source !== "unknown" && answersOf(source.body).some((value) => appliedAs(value.type) === "computation" && sourcesOf(value, source.scope, new Set()).includes("unknown")))
   const out = new Map<string, readonly Assumption[]>()
   for (const module of program.modules) {
     const found: Assumption[] = []
@@ -198,33 +222,39 @@ export function functionInputAssumptions(program: TsirProgram): ReadonlyMap<stri
         found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call` })
       }
       const label = (e: TsirExpr): string => (e.k === "var" ? ` \`${idName(e.ref)}\`` : e.k === "field" ? ` \`${e.name}\`` : "")
-      /** The operands `by` calls or runs, judged one by one. */
-      const applied = (operands: readonly TsirExpr[], by: string, span: SourceSpan): void => {
+      /** The operands `by` calls or runs, judged one by one; with `runs`, `by` also runs the computation a function operand
+       * answers (`Effect.flatMap(a, () => e)`). */
+      const applied = (operands: readonly TsirExpr[], by: string, span: SourceSpan, runs: boolean): void => {
         for (const operand of operands) {
           const as = appliedAs(operand.type)
-          if (as === null || known(operand, scope, new Set())) continue
-          assume(span, as === "function" ? `the function value${label(operand)}, which ${by} calls and whose body the program does not show, answers equal calls equally` : `the Effect value${label(operand)}, which ${by} runs and the program does not build, has the same outcome on each run with the same services`)
+          if (as === null) continue
+          const sources = sourcesOf(operand, scope, new Set())
+          const unknown = sources.includes("unknown")
+          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`)
+          else if (unknown) assume(span, `the ${library.noun} value${label(operand)}, which ${by} runs and the program does not build, ${RUNS}`)
+          else if (runs && as === "function" && answersUnbuilt(sources)) assume(span, `an ${library.noun} value the program does not build, answered by the function ${by} calls and run by it, ${RUNS}`)
         }
       }
       walk({
         expr: (e) => {
           if (e.k === "call") {
-            if (knownName(e.callee, scope, new Set())) return
-            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, answers equal calls equally (an Effect it returns has the same outcome on each run)`)
+            if (!sourcesOfName(e.callee, scope, new Set()).includes("unknown")) return
+            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`)
           } else if (e.k === "yieldStar") {
-            applied([e.arg], "this `yield*`", e.span)
-          } else if (e.k === "libCall" && e.model === PORT_OPERATION) {
-            assume(e.span, `the handler a Layer binds to the port operation${e.receiver === null ? "" : label(e.receiver)} answers equal calls equally (an Effect it returns has the same outcome on each run)`)
-          } else if (e.k === "libCall" && e.model.startsWith(EFFECT_ROW)) {
-            if (HOLDING_ROWS.has(e.model)) return
-            applied(e.args.flatMap((arg) => (arg.k === "array" ? arg.items.map((item) => item.value) : [arg])), `\`Effect.${e.model.slice(EFFECT_ROW.length)}\``, e.span)
+            applied([e.arg], "this `yield*`", e.span, false)
           } else if (e.k === "libCall" || e.k === "extCall") {
+            const adapted = e.k === "libCall" ? library.applied(e) : undefined
+            if (adapted !== undefined) {
+              if ("handler" in adapted) assume(e.span, `the handler bound to the port operation \`${adapted.handler}\` ${ANSWERS}`)
+              else applied(adapted.operands, adapted.by, e.span, true)
+              return
+            }
             // The catalogue names the operands a member stores (`xs.push(f)`); any other function operand is taken for one it
             // calls, a member whose callbacks it does not list included (`s.replace("a", f)`).
             const builtin = builtinCallOf(e)
             const stored = (i: number): boolean => builtin?.row.facts.valueArgs.some((flow) => (flow.rest ? i >= flow.arg : i === flow.arg)) === true
             const by = builtin === undefined ? "the library function" : `\`${builtin.ref.spelledOwner}${builtin.ref.placement === "instance" ? "#" : "."}${builtin.ref.member}\``
-            applied(e.args.filter((arg, i) => !stored(i) && appliedAs(arg.type) === "function"), by, e.span)
+            applied(e.args.filter((arg, i) => !stored(i) && appliedAs(arg.type) === "function"), by, e.span, false)
           }
         },
       })

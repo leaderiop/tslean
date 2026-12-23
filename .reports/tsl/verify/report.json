@@ -558,6 +558,96 @@
     },
     {
       "decls": [
+        "v:apps/class-service-port.ts#Directory.findUser"
+      ],
+      "id": "a:function-input.Directory.findUser.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/class-service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 67,
+        "file": "fixtures/apps/class-service-port.ts",
+        "line": 26
+      },
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call"
+    },
+    {
+      "decls": [
+        "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
+      ],
+      "id": "a:function-input.SignatureHistory.signaturesFor.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/signature-history.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 33,
+        "file": "fixtures/apps/signature-history.ts",
+        "line": 41
+      },
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `signaturesFor` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call"
+    },
+    {
+      "decls": [
+        "v:apps/service-port.ts#activate"
+      ],
+      "id": "a:function-input.activate.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/service-port.ts",
+        "line": 49
+      },
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call"
+    },
+    {
+      "decls": [
+        "v:apps/service-port.ts#activate"
+      ],
+      "id": "a:function-input.activate.2",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/service-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/service-port.ts",
+        "line": 54
+      },
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `record` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call"
+    },
+    {
+      "decls": [
+        "v:apps/payment-port.ts#checkout"
+      ],
+      "id": "a:function-input.checkout.1",
+      "kind": "external",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-port.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/payment-port.ts",
+        "line": 70
+      },
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `charge` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call"
+    },
+    {
+      "decls": [
         "v:apps/json-get-by-path.ts#getByPathAt"
       ],
       "id": "a:nonNull.1@apps/json-get-by-path.ts",
@@ -13383,6 +13473,7 @@
     {
       "assumptions": [
         "a:effect.sequential.Directory.findUser",
+        "a:function-input.Directory.findUser.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -19058,6 +19149,7 @@
     {
       "assumptions": [
         "a:effect.sequential.checkout",
+        "a:function-input.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23083,6 +23175,8 @@
     {
       "assumptions": [
         "a:effect.sequential.activate",
+        "a:function-input.activate.1",
+        "a:function-input.activate.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -23178,6 +23272,7 @@
       "assumptions": [
         "a:effect.sequential.SignatureHistory.signaturesFor",
         "a:external.1",
+        "a:function-input.SignatureHistory.signaturesFor.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -25042,7 +25137,7 @@
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "4e58ba2219126cf21dde269ffc79a201e271063bbe3a20b52a0e65a6ef546a18"
+        "tsirHash": "79973c59de7c5672f660a4afed6558a7091010f9524ca6fe4c1918daa8806ce0"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -25138,7 +25233,7 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "4b450299e613a2e0e56e3116f53cec972ac678e1c00ba492b861df666b4ad451"
+        "tsirHash": "c062760b673d71ffd1ce3a4a041c21292265048b489b0eaf99b633ca1a73a86e"
       },
       {
         "path": "apps/payment-service.ts",
@@ -25210,11 +25305,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "da80316388b7bf949aa0e98ccb368f94a811e7e5ee1aa6cc31f4822eb0a0747b"
+        "tsirHash": "499b432949658ed03ec314dbe1311c45043e0afa26b546c4790a2b609a772aab"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "baaa0e63492620c7882c033f675b7c4acdfff6a9fa9ef133e3b265330ea41d1a"
+        "tsirHash": "7fb491cfe92ba2162e2f9c7ed1ce7a16c71d808dba0272c1b10e5b8066a77538"
       },
       {
         "path": "apps/simplify-policy.ts",
@@ -26355,6 +26450,7 @@
       "assumptions": [
         "a:effect.sequential.Directory.findUser",
         "a:effect.sequential.lookupName",
+        "a:function-input.Directory.findUser.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -26406,6 +26502,7 @@
       "assumptions": [
         "a:effect.sequential.Directory.findUser",
         "a:effect.sequential.lookupName",
+        "a:function-input.Directory.findUser.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -44621,6 +44718,7 @@
       ],
       "assumptions": [
         "a:effect.sequential.checkout",
+        "a:function-input.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -44666,6 +44764,7 @@
       ],
       "assumptions": [
         "a:effect.sequential.checkout",
+        "a:function-input.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -44719,6 +44818,7 @@
       ],
       "assumptions": [
         "a:effect.sequential.checkout",
+        "a:function-input.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -44756,6 +44856,7 @@
       ],
       "assumptions": [
         "a:effect.sequential.checkout",
+        "a:function-input.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -44818,6 +44919,7 @@
       ],
       "assumptions": [
         "a:effect.sequential.checkout",
+        "a:function-input.checkout.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55077,6 +55179,8 @@
       ],
       "assumptions": [
         "a:effect.sequential.activate",
+        "a:function-input.activate.1",
+        "a:function-input.activate.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55130,6 +55234,8 @@
       ],
       "assumptions": [
         "a:effect.sequential.activate",
+        "a:function-input.activate.1",
+        "a:function-input.activate.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55166,6 +55272,8 @@
       ],
       "assumptions": [
         "a:effect.sequential.activate",
+        "a:function-input.activate.1",
+        "a:function-input.activate.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55202,6 +55310,8 @@
       ],
       "assumptions": [
         "a:effect.sequential.activate",
+        "a:function-input.activate.1",
+        "a:function-input.activate.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55430,6 +55540,7 @@
         "a:effect.sequential.SignatureHistory.signaturesFor",
         "a:effect.sequential.signatureCount",
         "a:external.1",
+        "a:function-input.SignatureHistory.signaturesFor.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -55475,6 +55586,7 @@
         "a:effect.sequential.SignatureHistory.signaturesFor",
         "a:effect.sequential.signatureCount",
         "a:external.1",
+        "a:function-input.SignatureHistory.signaturesFor.1",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
