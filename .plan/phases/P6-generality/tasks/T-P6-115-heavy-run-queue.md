@@ -3,9 +3,9 @@ id: T-P6-115
 title: "Heavy commands of all agents go through one machine-wide queue, and the merge train goes first"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf138-impl-T-P6-115
+claimed_at: 2026-12-23T18:36Z
 size: M
 priority: critical-path
 depends_on: []
