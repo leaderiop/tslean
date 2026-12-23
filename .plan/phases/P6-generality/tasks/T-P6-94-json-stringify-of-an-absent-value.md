@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/json-stringify-absent.test.ts"
   - "packages/front/test/fixtures/json-stringify-absent/**"
   - "packages/front/test/adapter-json.test.ts"
+  - "packages/front/test/fixtures/adapter-json/input.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/README.md"
