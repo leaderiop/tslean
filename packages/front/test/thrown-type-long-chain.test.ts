@@ -65,7 +65,8 @@ const extraction = memoInTests(async () => {
     join(dir, "tsconfig.json"),
     JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022", "dom"] }, files: ["input.ts"] }),
   )
-  return extractProgram(join(dir, "tsconfig.json"), { repoRoot: REPO })
+  // Extraction refuses a caller of `console.log` (T-P6-89: nothing fixes its result); the thrown types are settled before that.
+  return extractProgram(join(dir, "tsconfig.json"), { repoRoot: REPO, reportOwnershipOnly: true })
 })
 
 const BOOM_LITERAL: TsirType = { k: "lit", value: "boom" }
