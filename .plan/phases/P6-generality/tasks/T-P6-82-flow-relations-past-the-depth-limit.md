@@ -3,7 +3,7 @@ id: T-P6-82
 title: "The three flow relations decide every nesting depth: no widened record or non-record value is extracted past a walk limit"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf131-impl-T-P6-82
 claimed_at: 2026-12-22T22:40Z
 size: M
@@ -51,7 +51,7 @@ The refusals protect against a model that differs from JavaScript (a dropped key
 - [x] Hand-applied mutants: the old limit restored in each relation, and the pair key made unordered, are each killed
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - Termination and cost: these run at every flow site. Compare the time of `npx vitest run packages/front` before and after.
@@ -133,3 +133,8 @@ The refusals protect against a model that differs from JavaScript (a dropped key
 - R4: no regenerated artifact listed, none changed. Baseline-only: yes for the suites run; full check not run. Flakes: none.
 
 train: ready
+
+### 2026-12-23T02:54Z · wf131-train-1 · review → done (merge train §9.1)
+- full gate: train wf131-train-1, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top ecc6155cf ("run-check: all steps passed"; Test Files 1 failed | 631 passed, Tests 3 failed | 17641 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes). 1-minute load at start 3.72.
+- Stack: T-P6-82 alone, rebased onto 055dd421a (T-TRK-49, T-P6-86 and T-P6-87 merged since the review) without conflict; `git range-diff`: all four commits identical. R4: no regenerated artifact listed; the gate's staleness steps are green on the stack.
+- `main` did not move during the gate.
