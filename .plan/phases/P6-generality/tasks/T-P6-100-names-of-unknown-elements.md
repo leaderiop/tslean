@@ -3,7 +3,7 @@ id: T-P6-100
 title: "`const x = xs[i]` over `unknown[]`, then `typeof x === \"string\"`: the emitted Lean reads the name as if it were already a string"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf136-impl-T-P6-100
 claimed_at: 2026-12-23T13:16Z
 size: S
@@ -81,3 +81,26 @@ export function f(xs: unknown[], i: number): number { const x = xs[i]; if (typeo
 - hub packages/translate/src/expr.ts: clean (no co-holder on `main`).
 - Deviations: `touches` amended on `main` (+`types.ts`) before the edit. The front refuses `xs?.[i]` over `unknown[] | undefined` and reads of a `Record<string, unknown>` (TSL-E101), so the optional receiver is tested on a TSIR module changed by hand; a `Record` read is unchanged.
 - Open: T-P6-107 filed (and added to T-P6-EXIT): a constant whose initialiser binds such an element that is `null` or absent is still refused TSL-E502 by `model-run.ts`, which T-TRK-47 holds. Loud, never a wrong value.
+
+### 2026-12-23T13:44Z · wf136-rev-T-P6-100 · review → in-progress (changes requested)
+- Verdict: changes requested. The names of the task are right, and the wrong values of `main` are gone, but the branch refuses programs that `main` translates correctly.
+- Findings:
+  - [ ] **F1 (regression, undisclosed).** With `noUncheckedIndexedAccess` off (the TypeScript default, and the setting of `fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json`), an element of `unknown[]` passed in place to an `unknown` parameter is now refused TSL-E500 ("an `unknown` element read at `option` has no narrowing of the carrier"):
+
+    ```ts
+    function show(v: unknown): string { return typeof v }
+    export function call(xs: unknown[], i: number): string { return show(xs[i]) }
+    ```
+
+    `main` emits `show (Option.elim (getIndex xs i) .undef id)`; every row agrees with Node there, out-of-range reads and an element `undefined` included. Same for a local lambda's parameter and for `for (…; i < xs.length; …) n += len(xs[i])`. Cause: the front types the read `option (unknown)` (`uncheckedIndexReadType`, `packages/front/src/lower/expr.ts`), and `carrierAt` refuses every type that is neither the carrier nor a kind. "Out of scope: the same names with the flag off" covers names, not these reads. Accept that type in `carrierAt` so that the slot conversion still gives the carrier, or have the front keep `unknown` for such an element, which already admits `undefined` (then amend `touches` first, PROTOCOL §6 step 3).
+  - [ ] **F2.** Do not fix F1 by restoring the read of `main` for every use. With the flag off `main` is silently wrong on in-place tests: `xs[i] === undefined` is false for an element `undefined`, and `xs[i] === null` is the constant `false`. The branch refuses both; they must stay refused or agree with Node.
+  - [ ] **F3.** The tests have no fixture with the flag off, so neither F1 nor F2 is pinned. Add Node-vs-Lean rows for F1 (argument, lambda, loop; in range, `undefined`, `null`, out of range) and a row or a refusal for each test of F2, and give the mutation that kills each.
+- Acceptance, re-run at e18895853:
+  - `npx vitest run packages/translate/test/unknown-element-names.test.ts` → exit 0, 5 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate` → not re-run (bounce on the probes); the next review runs it
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-100` → exit 0; `gen-tsir-goldens --check` 53 byte-identical. Tracker diff empty.
+- Probes: two throwaway fixtures with the flag on (about 75 functions, 339 and 332 evaluated rows): no wrong value on the branch; `main` has wrong values or ill-typed Lean on many of the same functions. With the flag off: F1 and F2.
+- Mutations: 8 independent, 8 killed (kept option, absent as `null`, no refusal, property not narrowed, `isMonadic` narrowing, dropped bindings, `unknown` receiver, optional receiver).
+- Deviations: the `types.ts` amendment, the hand-modified TSIR for `xs?.[i]` and T-P6-107 are accepted. The TSL-E500 refusals with the flag on (`xs[i] === null || xs[i] === undefined` in place, a generic `T | undefined` read at `T = unknown`) replace wrong values, model failures or Lean that does not build: accepted.
+- Baseline-only: not applicable, no full check.
