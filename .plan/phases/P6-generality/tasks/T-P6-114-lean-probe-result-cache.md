@@ -3,9 +3,9 @@ id: T-P6-114
 title: "A Lean probe of a test whose inputs did not change reuses its recorded result"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf138-impl-T-P6-114
+claimed_at: 2026-12-23T19:30:35+01:00
 size: M
 priority: critical-path
 depends_on: []
