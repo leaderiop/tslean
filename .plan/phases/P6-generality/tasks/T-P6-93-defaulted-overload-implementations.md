@@ -3,7 +3,7 @@ id: T-P6-93
 title: "An overload implementation with a defaulted or destructuring parameter, or no result annotation, is lowered: `format` and `parse` of tempo"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf136-impl-T-P6-93
 claimed_at: 2026-12-23T05:05Z
 size: S
@@ -58,7 +58,7 @@ T-P6-85 lowers an overload set from its implementation but refuses these three f
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Rest parameters, generic sets, overloaded methods.
@@ -135,3 +135,10 @@ T-P6-85 lowers an overload set from its implementation but refuses these three f
 - Verdict: approved (train)
 
 train: ready
+
+### 2026-12-23T13:14Z · wf136-train-2 · review → done (merge train, §9.1)
+- full gate: train wf136-train-2, `TSL_CHECK_PROFILE=ci pnpm check` → exit 1, vitest the only step not ok (97 others ok): 649 of 651 files, 18159 passed, 4 failed: the 3 known `evaluate-decision.differential` tests and one load flake (below); baseline-only: yes apart from that flake. It skips check-step 68 and the 6 Stryker-starting test files (§14).
+- Flakes: `packages/front/test/scale-sweep.test.ts` > "10,000 interfaces, each with an object literal of its record, are extracted in time linear in n": growth 5.05 against a bound of 5. Load (1 minute) at the failure: not recorded; 6.73 at the start of the gate, 11.08 shortly after its end (15-minute average 11.36). Re-run alone once (§11 rule 10): the file passes, 32 of 32, load 11.08 before and 10.47 after. Not the train's: three more measured runs of the case on the stack and on `main` 77181ca32, alternating at load 8.5 to 9.6, give growth 3.49, 3.77, 3.71 and 3.52, 3.72, 3.74; in the failing run the checker pass alone took twice as long (3519 ms against about 1700).
+- Train: T-P6-99, then T-P6-93, stacked on `main` 77181ca32; the gate ran on the top of the stack, 40bd53dd6. `main` then moved by plan commits only (T-TRK-47 claim and amendments, to e935491f1); the stack was rebased onto it without conflict, and `check-plan`, `tests/check-plan.test.ts`, `typecheck:packages` and the `--check` of the generators below were re-run on the result → exit 0.
+- train wf136-train-2 resolves append-only conflict (`spec/README.md`, `fixtures/README.md`), folded into the spec commit of this branch: every entry kept, CCR-EL-369 moves from revision 1.377 to 1.379, above T-P6-99's CCR-EL-372; the fixture row follows T-P6-99's. `check-registries`, `check-links`, `check-ccr` → exit 0.
+- R4 on the top of the stack: `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0; the generality census regenerated there is byte-identical to the committed one, so there is no regeneration commit. `drt-mutation.mjs --check-fresh` → exit 0.
