@@ -81,7 +81,7 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 - tempo, D-13 §6 core, before → after, with the next refusal: `fromISO` `TSL-E246` → **extracted**; `date`, `monthDays`, `yearDays`, `addDay`, `sameDay`, `diffDays` (and `monthEnd`, `dayOfYear`) `TSL-E217` → `TSL-E240`, all for one cause: `date()` calls `date.trim()`, an opaque external that "may throw anything", beside its own `Error`. `iso8601`, `iso8601Match`: extracted, unchanged. `offsetToSecs` `TSL-E246` → `TSL-E217` (`validOffset`, `TSL-E213`). Census: tempo 18 → 19 extracted, TSL-C3 14.10 % → 14.29 % (75/525), `TSL-E246` 8 → 6, `TSL-E217` 81 → 36, `TSL-E240` 46.
 - **T-P6-03b is not unblocked by this task alone.** Filed **T-P6-99** (critical path; T-P6-03b and T-P6-EXIT wait on it): `String.prototype.trim` as a call form; its Lean function exists. On a scratch copy without the `trim` call, the whole core is extracted (64 values against 19). Filed **T-P6-100**: a name of an `unknown[]` element narrowed by `typeof` emits Lean that does not type-check, with the flag on as well.
 - Acceptance:
-  - `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0, 125 passed (122 front, 3 translate: 48 functions, each row a `#guard` in real Lean against a Node run, and a control that must fail)
+  - `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0, 125 passed (122 front, 3 translate: 54 functions, each row a `#guard` in real Lean against a Node run, and a control that must fail)
   - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; no file changed
   - `node scripts/tsl-census.mjs --corpus generality`, then `--check` → exit 0
   - mutants: under Probes
@@ -97,9 +97,9 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
   - `bindName`: assigned again, by spelling, `unknown`, other type, option type, element type, not registered, declared type kept → reassigned, forName, unknownElement, wider, annotatedOption, afterReturn; the scan of the own declaration only / of a shorthand's property → reassigned / reassignedShorthand; the write guard dropped / always → fieldWrite / "a write below a name"
   - `??`, `===`, declaration and pattern clauses: 9 → nullishRead, rightOfNullish, oneValueRead, oneValueConstant, "a module constant", nestedPattern
   - `absentElementType`: 4 → negatedLocal, honestAlias, honestElement, alias
-  - `provenPresent` (19), `provesPresent` (21), constants (6), `leaves` (9), `testsElementOption` (3): each clause removed, widened or inverted → the fixture function named for it (inElse, whileTest, forInitializer, rightOfOr, beforeTest, afterThenOnly, eitherAnd, eitherRight, comparedUnknown, typeofOtherName, numberTest, afterHalfLeaves, provenTest, …)
+  - `provenPresent` (20), `provesPresent` (20), constants (7), `leaves` (9), `testsElementOption` (3): each clause removed, widened or inverted → the fixture function named for it (inElse, whileTest, forInitializer, rightOfOr, beforeTest, afterThenOnly, eitherAnd, eitherRight, comparedUnknown, typeofOtherName, numberTest, afterHalfLeaves, provenTest, …)
   - Survivor, equivalent: `provesPresent` through any prefix operator (not only `!`). The condition is lowered before the read it guards, and `-x`, `+x`, `~x` of a name that may be absent refuse it there.
-  - The first round left 25 alive: 21 got a test, two guards were redundant and are removed, one is the survivor above, one mutant went with a removed guard.
+  - The first round left 25 alive: 22 are killed by tests added since, two were of redundant guards, now removed, and one is the survivor above.
 - Regenerated artifacts: the generality census (`census.json`, `report.md`); goldens, Lean corpus and digest unchanged
 - Flakes: none
 - Evidence: the committed census; scratch logs under the worktree's `.tmp/`
