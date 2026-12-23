@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.38 |
+> | Revision | 1.39 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.39 (2026-12-23): CCR-EL-375 — T-P6-98 (TSL-C3; ADR-EL-001) states in §2 when two types of an overload set are the same: by the checker's identity, and a function type literal by what it states. No change of the format |
 > | Change History | 1.38 (2026-12-23): CCR-EL-369 — T-P6-93 (TSL-C3; ADR-EL-001) states in §2 the rule for a function declared with overload signatures (T-P6-85) and where its types come from: the signature its implementation writes, so a defaulted or destructuring parameter and an inferred result are what they are in any other function. No change of the format |
 > | Change History | 1.37 (2026-12-23): CCR-EL-365 — T-P6-87 (TSL-C3) narrows the taint of §2.1, module initialization, once more: a `const` bound to a regular-expression literal without `g` and `y` is not state for a writing reach that can only match with it or read a primitive out of it. A match writes `lastIndex` only under those flags (ECMA-262 §22.2.7.2), so what can change a later match is a write to the expression itself (an own `exec`, `flags` or `[Symbol.match]`, `compile`, a `lastIndex` whose conversion throws), and that code has an escaping use. The new uses that are none: the receiver of a called `test` / `exec`, and the first argument of a built-in member of a primitive string (`match`, `matchAll`, `search`, `replace`, `replaceAll`, `split`). Found on tempo@e80e7f2: `iso8601Match` was refused `TSL-E244` because the refused `add` reaches it through `addDay` and `date`, and `addDay` calls `setDate`. No code, node or version is added. |
 > | Change History | 1.36 (2026-12-22): CCR-EL-360 — T-P6-57 (D-17; TSL-C3; ADR-EL-005; EL-COMP-008 revision 1.97, EL-COMP-009 revision 1.29) lets the member of tag `object` of a `typeofUnion` be the ES-lib `Date` and adds the `typeTest` operation `instanceof`; the spelling moves to `tsir/0.17` (§3, §6, §8.1, §8.2). A union of primitive members and a `Date` (`string \| Date`, tempo's `DateInput`), which the front end refused `TSL-E103`, is a `typeofUnion` whose last member is the `opaque` type of origin `es/Date`. `x instanceof Date` lowers to `typeTest` with `op: "instanceof"`, `value: "Date"`, and relies on realm assumption 7 (EL-COMP-007 §10): each test carries a located `a:realm.7.<name>.<n>`. The decoder refuses both in a document declaring `tsir/0.16` or older. The goldens differ from their `tsir/0.16` form only by the manifest's `schemaVersion`. |
@@ -151,7 +152,9 @@ body, and a result without an annotation is the one the checker infers. A call t
 overload states, so the function is lowered only when the implementation signature states the same: each overload has its
 result type, passes arguments it takes, and omits only parameters that take `undefined`, a defaulted one among them. With
 one overload the function is also a value of that overload's type, whose parameter types must then be the implementation's
-exactly. Every other set is refused, `TSL-E230` (EL-COMP-008 lists the claims).
+exactly. Types are the same by the checker's identity, except that two function type literals (`(part: Part) => boolean`),
+which the checker makes two types, are the same when their parameters (number, types, optionality, rest) and results are:
+both map to one `fn` (T-P6-98). Every other set is refused, `TSL-E230` (EL-COMP-008 lists the claims).
 
 From `tsir/0.9`, an external may carry a **contract** (EL-COMP-007 §9 R-External, T-P3-17):
 `contract: { modifies, captures }`, two lists of argument places. `modifies` names the places

@@ -109,7 +109,8 @@ describe("an overload set with a claim its implementation does not state is refu
     ["literalBeside", `call signature 1 passes \`"id" | { readonly a: number; }\` to the parameter \`p\` of the implementation, typed \`string | { readonly a: number; }\`, ${WRITTEN_TWICE}`],
     ["literalArgument", `call signature 1 passes \`{ readonly a: number; }\` to the parameter \`p\` of the implementation, typed \`string | { readonly a: number; }\`, ${WRITTEN_TWICE}`],
     ["literalResult", `call signature 1 returns \`{ readonly a: number; }\` where the implementation returns \`{ readonly a: number; }\`, ${WRITTEN_TWICE}`],
-    ["literalSingle", `call signature 1 passes \`(n: number) => number\` to the parameter \`f\` of the implementation, typed \`(n: number) => number\`, ${WRITTEN_TWICE}`],
+    ["literalSingle", `call signature 1 passes \`{ readonly a: number; }\` to the parameter \`p\` of the implementation, typed \`{ readonly a: number; }\`, ${WRITTEN_TWICE}`],
+    ["functionSingle", "call signature 1 passes `(n: number) => 1 | 2` to the parameter `f` of the implementation, typed `(n: number) => number`"],
     ["sharedResult", "call signature 1 returns `{ readonly a: number; }` where the implementation returns `string | { readonly a: number; }`"],
     ["sharedSingle", "call signature 1 passes `{ readonly a: number; }` to the parameter `p` of the implementation, typed `string | { readonly a: number; }`"],
     ["sharedArgument", "call signature 1 passes `{ readonly a: number; } | { readonly b: number; }` to the parameter `p` of the implementation"],
@@ -134,7 +135,6 @@ describe("an overload set with a claim its implementation does not state is refu
     const once = await project({
       "a.ts": [
         "type P = { readonly a: number }",
-        "type F = (n: number) => number",
         "type L = { readonly kind: \"l\"; readonly a: number }",
         "type R = { readonly kind: \"r\"; readonly b: number }",
         "export function literalArgument(p: L): number",
@@ -143,8 +143,8 @@ describe("an overload set with a claim its implementation does not state is refu
         "export function literalResult(x: string): P",
         "export function literalResult(x: number): P",
         "export function literalResult(x: string | number): P { return { a: typeof x === \"string\" ? 0 : x } }",
-        "export function literalSingle(f: F): number",
-        "export function literalSingle(f: F): number { return f(1) }",
+        "export function literalSingle(p: P): number",
+        "export function literalSingle(p: P): number { return p.a }",
       ],
     })
     for (const name of ["literalArgument", "literalResult", "literalSingle"]) expect(status(once, name), name).toEqual(["extracted"])

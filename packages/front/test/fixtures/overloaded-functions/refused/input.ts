@@ -108,7 +108,7 @@ export function genericBody<T>(x: T): string {
   return typeof x
 }
 
-/** A type literal written in each signature is a new type each time, whatever it says. */
+/** An object type literal written in each signature is a new type each time, whatever it says. */
 export function literalArgument(p: { readonly a: number }): number
 export function literalArgument(p: string): number
 export function literalArgument(p: string | { readonly a: number }): number {
@@ -124,8 +124,14 @@ export function literalResult(x: number): { readonly a: number }
 export function literalResult(x: string | number): { readonly a: number } {
   return { a: typeof x === "string" ? 0 : x }
 }
-export function literalSingle(f: (n: number) => number): number
-export function literalSingle(f: (n: number) => number): number {
+export function literalSingle(p: { readonly a: number }): number
+export function literalSingle(p: { readonly a: number }): number {
+  return p.a
+}
+
+/** A function type literal is compared by what it states (T-P6-98): these two differ in the result. */
+export function functionSingle(f: (n: number) => 1 | 2): number
+export function functionSingle(f: (n: number) => number): number {
   return f(1)
 }
 

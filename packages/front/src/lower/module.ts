@@ -759,8 +759,9 @@ function lowerOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string, 
  *   with ONE the checker types it by that overload, a plain function type, so that overload must have the implementation's
  *   parameter types exactly.
  *
- * Types are compared by the checker's identity, and a type literal is a new type wherever it is written: a set that writes
- * `{ readonly a: number }` in each signature is refused, and the reason says to name the type once (`WRITTEN_TWICE`).
+ * Types are compared by the checker's identity, function types by what they state (`typeKey`). An object type literal is a new
+ * type wherever it is written: a set that writes `{ readonly a: number }` in each signature is refused, and the reason says to
+ * name the type once (`WRITTEN_TWICE`).
  *
  * The implementation's types are those of its own signature (`ownSignature`, T-P6-93), as for any other function: a parameter
  * with a default value takes `undefined` as well (an overload may omit it), one that destructures has the type of the value it
@@ -805,7 +806,7 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
     const shape = ctx.adapter.signatureShape(signature)
     if (certain(() => shape.rest)) return `the rest parameter of ${label} is outside v0`
     const returned = certain(() => shape.returnType) ?? bug(`${label} has no result type`)
-    if (ctx.adapter.typeId(returned) !== ctx.adapter.typeId(result)) return `${label} returns \`${text(returned)}\` where the implementation returns \`${text(result)}\`, ${readsTheSame(returned, result) ? (view.type === undefined ? INFERRED_ALIKE : WRITTEN_TWICE) : "and a call would be typed by the first while the body returns the second"}`
+    if (typeKey(ctx, returned) !== typeKey(ctx, result)) return `${label} returns \`${text(returned)}\` where the implementation returns \`${text(result)}\`, ${readsTheSame(returned, result) ? (view.type === undefined ? INFERRED_ALIKE : WRITTEN_TWICE) : "and a call would be typed by the first while the body returns the second"}`
     const taken = certain(() => shape.parameters).length
     if (taken > declared.length) return `${label} has ${taken} parameters where the implementation has ${declared.length}`
     for (const [position, type] of declared.entries()) {
@@ -816,7 +817,7 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
       }
       const passed = certain(() => ctx.adapter.parameterType(signature, position)) ?? bug(`${label} has no type at parameter ${position + 1}`)
       const foreign = signatures.length === 1 ? [] : foreignArguments(ctx, type, passed)
-      if (signatures.length === 1 ? ctx.adapter.typeId(passed) === ctx.adapter.typeId(type) : foreign.length === 0) continue
+      if (signatures.length === 1 ? typeKey(ctx, passed) === typeKey(ctx, type) : foreign.length === 0) continue
       const twice = signatures.length === 1 ? readsTheSame(passed, type) : readsAs(foreign, type)
       return `${label} passes \`${text(passed)}\` to the ${parameter} of the implementation, typed \`${text(type)}\`${twice ? `, ${WRITTEN_TWICE}` : ""}`
     }
@@ -830,18 +831,56 @@ const WRITTEN_TWICE = "written alike but two types to the checker: a type litera
 /** The same when the implementation writes no result type. */
 const INFERRED_ALIKE = "read alike but two types to the checker, the second inferred from the body: annotate the implementation with the named type its overloads return"
 
+/** The identity of a type, for comparing the signatures of an overload set: the checker's, except for a function type literal
+ * (`(part: Part) => boolean`, T-P6-98), alone or in a union (an optional parameter's). The checker makes that a new type wherever
+ * it is written; two that state the same are one type, and one `fn` in the model, where an object type literal is a declaration
+ * per site. A union without one keeps its own identity, which tells `Kind` from the literals it names. */
+function typeKey(ctx: LowerContext, type: TypeRef): string {
+  const id = String(ctx.adapter.typeId(type))
+  const parts = certain(() => ctx.adapter.unionParts(type))
+  if (parts.length === 1) return functionTypeKey(ctx, type) ?? id
+  const keys = parts.map((part) => functionTypeKey(ctx, part))
+  if (keys.every((key) => key === undefined)) return id
+  return keys.map((key, index) => key ?? String(ctx.adapter.typeId(parts[index]!))).sort().join(" | ")
+}
+
+/** What a function type literal states: the type of each parameter, whether it is optional or a rest, and the result, each type by
+ * the checker's identity (assignability both ways is weaker: `any` passes, and it is not transitive). The types are read from the
+ * call signature, where the arguments of a generic alias are applied. `undefined` for any other type, and for a literal with
+ * something its signature does not show: type parameters, a `this` parameter, a type predicate or an assertion. */
+function functionTypeKey(ctx: LowerContext, type: TypeRef): string | undefined {
+  interface Written {
+    readonly parameters: readonly { readonly name: Node; readonly dotDotDotToken?: unknown; readonly questionToken?: unknown }[]
+    readonly type?: Node
+  }
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  const literal = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
+  if (literal?.kind !== SyntaxKind.FunctionType || hasTypeParameters(literal)) return undefined
+  const written = literal as unknown as Written
+  if (written.type?.kind === SyntaxKind.TypePredicate || written.parameters.some((parameter) => identifierText(parameter.name) === "this")) return undefined
+  const signature = certain(() => ctx.adapter.callSignatures(type))[0] ?? bug("a function type literal has no call signature")
+  const shape = ctx.adapter.signatureShape(signature)
+  const taken = certain(() => shape.parameters).map((parameter, index) => {
+    const declared = certain(() => ctx.adapter.typeOfSymbol(parameter)) ?? bug(`a function type literal has no type at parameter ${index + 1}`)
+    const { dotDotDotToken, questionToken } = written.parameters[index]!
+    return `${dotDotDotToken === undefined ? "" : "..."}${ctx.adapter.typeId(declared)}${questionToken === undefined ? "" : "?"}`
+  })
+  const result = certain(() => shape.returnType) ?? bug("a function type literal has no result type")
+  return `(${taken.join(", ")}) => ${ctx.adapter.typeId(result)}`
+}
+
 const PRIMITIVE_FACTS = ["stringLike", "numberLike", "booleanLike", "bigintLike", "null", "undefined"] as const
 
 /** The constituents of `passed` with a value that `declared` may not take: none when every value assignable to `passed` is
  * assignable to `declared` DIRECTLY, not only through `passed`. TypeScript's assignability is not transitive (`{ x; y: number }`
  * to `{ x }` to `{ x; y?: string }`), and the argument of a call reaches the implementation's parameter from its own type. So
- * each constituent of `passed` is a constituent of `declared` too, or a primitive assignable to it (what is assignable to a
+ * each constituent of `passed` is a constituent of `declared` too (`typeKey`), or a primitive assignable to it (what is assignable to a
  * primitive type is primitive, where the relation is inclusion), or `declared` is `unknown`. */
 function foreignArguments(ctx: LowerContext, declared: TypeRef, passed: TypeRef): readonly TypeRef[] {
   if (ctx.adapter.typeFacts(declared).has("unknown")) return []
-  const own = new Set(certain(() => ctx.adapter.unionParts(declared)).map((part) => ctx.adapter.typeId(part)))
+  const own = new Set(certain(() => ctx.adapter.unionParts(declared)).map((part) => typeKey(ctx, part)))
   return certain(() => ctx.adapter.unionParts(passed)).filter((part) => {
-    if (own.has(ctx.adapter.typeId(part))) return false
+    if (own.has(typeKey(ctx, part))) return false
     const facts = ctx.adapter.typeFacts(part)
     return !(PRIMITIVE_FACTS.some((fact) => facts.has(fact)) && certain(() => ctx.adapter.isAssignable(part, declared)) === true)
   })

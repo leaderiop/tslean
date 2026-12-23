@@ -564,8 +564,8 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "type-parameters-in-bodies": ["substitutionBase"],
   "branded-string-intersection": ["typeAt"],
   "substitution-base": ["substitutionBase"],
-  "overloaded-functions": ["typeAt", "callSignatures", "get rest [as rest]", "get returnType [as returnType]", "get parameters [as parameters]", "parameterType", "unionParts", "isAssignable"],
-  "overloaded-functions/refused": ["typeText", "unionParts"],
+  "overloaded-functions": ["typeAt", "callSignatures", "get rest [as rest]", "get returnType [as returnType]", "unionParts", "typeSymbol", "primaryDeclaration", "get parameters [as parameters]", "parameterType", "isAssignable"],
+  "overloaded-functions/refused": ["typeText", "unionParts", "callSignatures", "get parameters [as parameters]", "typeOfSymbol", "get returnType [as returnType]"],
 }
 
 afterAll(() => {
