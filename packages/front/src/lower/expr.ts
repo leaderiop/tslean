@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isDateValueType, isErrorValueType } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, declResolver, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isDateValueType, isErrorValueType } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import { compileRegex, isRegexRefusal, isRegExpValueType, REGEX_ARGUMENT_FORM_IDS, REGEX_RECEIVER_FORM_IDS, REGEXP_LITERAL_MODEL, REGEXP_MATCH_LIST_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
@@ -1691,23 +1691,7 @@ function esGlobalFunctionOrigin(ctx: LowerContext, callee: Node): { readonly k: 
 
 /** Alias refs of the program's types followed, for the catalogue's form selection (D-03 §7). */
 export function typeResolverOf(ctx: LowerContext): TypeResolver {
-  const decls = declarations(ctx.types)
-  return {
-    resolve: (type) => unaliased(type, decls),
-    declares: (type) => {
-      const resolved = unaliased(type, decls)
-      return resolved.k === "ref" && (decls.get(resolved.decl) ?? { k: "alias" }).k !== "alias"
-    },
-    enumerates: (type) => {
-      const resolved = unaliased(type, decls)
-      return resolved.k === "ref" && decls.get(resolved.decl)?.k === "enum"
-    },
-    fields: (type) => {
-      const resolved = unaliased(type, decls)
-      const decl = resolved.k === "ref" ? decls.get(resolved.decl) : undefined
-      return decl?.k === "record" ? decl.fields : undefined
-    },
-  }
+  return declResolver(declarations(ctx.types))
 }
 
 /** The checker's own shape of every callback argument a form of `row` expects: how many parameters its

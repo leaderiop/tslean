@@ -1,8 +1,5 @@
-import { mentionsUnknown } from "@ts-lean/tsir"
-import type { DeclTable, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-
-const resolveDecl = (decls: DeclTable, id: string): TsirTypeDecl | undefined =>
-  "resolve" in decls && typeof decls.resolve === "function" ? decls.resolve(id) : (decls as ReadonlyMap<string, TsirTypeDecl>).get(id)
+import { mentionsUnknown, typeTable } from "@ts-lean/tsir"
+import type { DeclTable, TsirType } from "@ts-lean/tsir"
 
 /** Does `type` hold an `unknown` value anywhere inside it, references to declarations followed (a record's field, an
  * alias's target, a union's variant)? `@ts-lean/tsir`'s `mentionsUnknown`, which stops at a reference, through them
@@ -26,7 +23,7 @@ export function holdsUnknown(type: TsirType, decls: DeclTable, visiting: Set<str
       return type.args.some(holds)
     case "ref": {
       if (visiting.has(type.decl)) return false
-      const decl = resolveDecl(decls, type.decl)
+      const decl = typeTable(decls).decl(type.decl)
       if (decl === undefined) return false
       visiting.add(type.decl)
       try {

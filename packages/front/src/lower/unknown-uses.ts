@@ -1,6 +1,6 @@
-import { isUnknownType, mentionsUnknown, recordOf, recordsOf, unaliased } from "@ts-lean/tsir"
+import { isUnknownType, mentionsUnknown, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import type { DeclTable, TsirTypeDecl } from "@ts-lean/tsir"
+import type { DeclTable } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 
 import { typeCodeText } from "../types.ts"
@@ -126,7 +126,7 @@ function admittedShape(type: TsirType, w: Walk, visiting: Set<string> = new Set(
       return !holds(type.key, w) && shape(type.value)
     case "ref": {
       if (visiting.has(type.decl)) return true
-      const decl = "resolve" in w.decls && typeof w.decls.resolve === "function" ? w.decls.resolve(type.decl) : (w.decls as ReadonlyMap<string, TsirTypeDecl>).get(type.decl)
+      const decl = typeTable(w.decls).decl(type.decl)
       if (decl === undefined) return false
       visiting.add(type.decl)
       try {

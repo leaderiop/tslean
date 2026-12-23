@@ -1317,32 +1317,33 @@ function narrowingEscape(fn: TsirFunction | undefined, index: number, decls: Rea
 
 /** Whether a value of `type` can hold a record (or any value the analysis cannot see into): a reference to a record, a
  * union of records or an unresolved declaration, a library or opaque value (`unknown`, `{}`, an Effect: the model does not
- * see into it), or a container or function type over one. An enum or a primitive union holds none. */
+ * see into it), or a container or function type over one. An enum or a primitive union holds none. An alias is read as
+ * what it names, at no depth; an alias cycle stays an alias and is judged to hold one. */
 function holdsRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth: number): boolean {
   if (depth > 16) return true
   const holds = (inner: TsirType): boolean => holdsRecord(inner, decls, depth + 1)
-  switch (type.k) {
+  const resolved = unaliased(type, decls)
+  switch (resolved.k) {
     case "ref": {
-      const decl = decls.get(type.decl)
+      const decl = decls.get(resolved.decl)
       if (decl === undefined) return true
-      if (decl.k === "alias") return holds(decl.target)
       if (decl.k === "enum") return false
       if (decl.k === "typeofUnion") return decl.members.some(holds)
       return true
     }
     case "array":
     case "set":
-      return holds(type.elem)
+      return holds(resolved.elem)
     case "option":
-      return holds(type.some)
+      return holds(resolved.some)
     case "tuple":
-      return type.elems.some(holds)
+      return resolved.elems.some(holds)
     case "map":
-      return holds(type.key) || holds(type.value)
+      return holds(resolved.key) || holds(resolved.value)
     case "fn":
       // Not its thrown type: a function value the callee returns is built or referenced in its body, and a throw of
       // either is the callee's own (`refineThrowEffects` walks lambda bodies and counts a reference as a call).
-      return type.params.some(holds) || holds(type.result)
+      return resolved.params.some(holds) || holds(resolved.result)
     case "lib":
     case "opaque":
       return true

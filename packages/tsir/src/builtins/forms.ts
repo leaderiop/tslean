@@ -2,7 +2,7 @@ import type { BuiltinError, BuiltinRow } from "./catalogue.ts"
 import { builtinRow } from "./catalogue.ts"
 import { builtinRef } from "./ref.ts"
 import type { BuiltinRef } from "./ref.ts"
-import { unaliased } from "../decls.ts"
+import { typeTable, unaliased } from "../decls.ts"
 import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirField, TsirType } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
@@ -1515,11 +1515,11 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
   return { k: "unmodelled", reason: lastReason }
 }
 
-/** The type resolver over a document's declarations (the front's `typeResolverOf` / `programTypeResolver`,
- * for a consumer that has only the TSIR): alias refs followed, a ref that names a record, union or enum
+/** The type resolver over a document's declarations (the front's `typeResolverOf` is this one
+ * over the mapper's declarations): alias refs followed, a ref that names a record, union or enum
  * declaration told apart from an unknown id, and an enum declaration told apart from the others (T-BLT-36). */
 export function declResolver(decls: DeclTable): TypeResolver {
-  const declOf = (id: string) => ("resolve" in decls ? decls.resolve(id) : decls.get(id))
+  const { decl: declOf } = typeTable(decls)
   return {
     resolve: (type) => unaliased(type, decls),
     declares: (type) => {

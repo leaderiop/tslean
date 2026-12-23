@@ -1,5 +1,5 @@
-import { unaliased } from "@ts-lean/tsir"
-import type { TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { recordOf, unaliased } from "@ts-lean/tsir"
+import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { emitExpr, indentBlock, tyOf } from "./expr.ts"
@@ -89,23 +89,14 @@ function sameLean(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
   return ka !== undefined && ka === leanKey(b, ctx)
 }
 
-type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
-
-function recordOf(type: TsirType, ctx: DeclarationScope): RecordDecl | undefined {
-  const t = unaliased(type, ctx.program.facts.types)
-  if (t.k !== "ref") return undefined
-  const decl = ctx.program.facts.types.get(t.decl)
-  return decl?.k === "record" ? decl : undefined
-}
-
 /** The projection `π : R → R1` of the services record (EL-COMP-011 §4): `null` when `R1` is `R`; `fun _ => ()` for a
  * closed effect (`R1 = never`); the sub-record of the ports `R1` names, each read from `R`. Refused when `R1` has a port
  * `R` does not. */
 function projectionOf(R1: TsirType, R: TsirType, ctx: DeclarationScope): string | null {
   if (sameLean(R1, R, ctx)) return null
   if (isNeverType(R1)) return "(fun _ => ())"
-  const inner = recordOf(R1, ctx)
-  const outer = recordOf(R, ctx)
+  const inner = recordOf(R1, ctx.program.facts.types)
+  const outer = recordOf(R, ctx.program.facts.types)
   if (inner === undefined || outer === undefined) return refuse("TSL-E500", `the requirement \`${tyOf(R1, ctx)}\` does not embed into \`${channel(R, "Unit", ctx)}\` (EL-COMP-011 §4: a requirement set embeds when it is a subset)`)
   const fields = inner.fields.map((f) => {
     const own = outer.fields.find((o) => o.name === f.name)
@@ -205,7 +196,7 @@ export function emitYieldStar(expr: Extract<TsirExpr, { readonly k: "yieldStar" 
   if (operand.k === "libCall" && operand.model === "pkg:effect/Context#Service") {
     const key = portKey(operand)
     // `yield* Tag` reads the port's field of the block's record, which holds every port of the requirement (§5).
-    const outer = recordOf(frame.R, ctx)
+    const outer = recordOf(frame.R, ctx.program.facts.types)
     if (outer === undefined || !outer.fields.some((f) => f.name === key)) {
       return refuse("TSL-E500", `the port \`${key}\` is not a field of the block's requirement \`${channel(frame.R, "Unit", ctx)}\` (EL-COMP-011 §5)`)
     }
@@ -410,7 +401,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       // A port read that is not `yield*`ed (`Tag.use(f)`): `service` of the port's field (EL-COMP-011 §5).
       const key = portKey(expr)
       const { R } = channelsOf(expr.type, "a port read", ctx)
-      if (recordOf(R, ctx)?.fields.some((f) => f.name === key) !== true) return refuse("TSL-E500", `the port read \`${key}\` is not typed by a requirement that holds it (EL-COMP-011 §10)`)
+      if (recordOf(R, ctx.program.facts.types)?.fields.some((f) => f.name === key) !== true) return refuse("TSL-E500", `the port read \`${key}\` is not typed by a requirement that holds it (EL-COMP-011 §10)`)
       return { bindings: [], doc: raw(ascribed(`${LIB}.service (fun o => o.${mangleIdent(key)})`, expr.type, ctx)) }
     }
     case "Context#Service.op": {
