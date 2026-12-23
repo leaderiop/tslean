@@ -3,7 +3,7 @@ id: T-P6-97
 title: "The value of an absent union narrowed to one member: `return x`, `x || d`, `x ?? d` and `x?.length` after `if (x instanceof Date) …` emit ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf136-impl-T-P6-97
 claimed_at: 2026-12-23T10:11Z
 size: S
@@ -56,7 +56,7 @@ Also measured by the reviewer of T-P6-92, the same cause in a second `typeof` te
 - [x] The same test has Node-vs-Lean rows for a second `typeof` test of an already narrowed union that may still be absent
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Narrowings the checker does not make.
@@ -104,3 +104,8 @@ Also measured by the reviewer of T-P6-92, the same cause in a second `typeof` te
 - Verdict: approved (train)
 
 train: ready
+
+### 2026-12-23T12:02Z · wf136-train-1 · review → done (merge train, §9.1)
+- full gate: train wf136-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 646 of 647 files, 18095 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (baseline-only: yes). It skips check-step 68 and the 6 Stryker-starting test files (§14).
+- Train: T-P6-101, then T-P6-97, stacked on `main` 206f7e50b with no conflict; the gate ran on the top of the stack, 344b91318. `main` had not moved when it ended. Only the handoff commits follow it.
+- R4 on the top of the stack: `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0; nothing to regenerate.
