@@ -3,7 +3,7 @@ id: T-P6-96
 title: "An overload that a module augmentation adds to a plain function is not judged: the call takes the overload's result type"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf136-impl-T-P6-96
 claimed_at: 2026-12-23T13:16Z
 size: S
@@ -58,7 +58,7 @@ All four functions are `extracted`. The call in `s` is typed `num` over a functi
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Lowering such a set.
@@ -109,3 +109,9 @@ All four functions are `extracted`. The call in `s` is typed `num` over a functi
 - Open: T-P6-106 (filed). A row for the added signature listed first (the survivor above) belongs in `augmented-functions.test.ts` the next time it is edited.
 
 train: ready
+
+### 2026-12-23T15:46Z · wf136-train-3 · review → done (merge train, §9.1)
+- full gate: train wf136-train-3, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 655 of 656 files, 18201 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (ratchet: 0 unexpected failures); baseline-only: yes. It skips check-step 68 and the Stryker-starting test files (§14).
+- Train: T-P6-96, then T-P6-100, stacked on `main` 5f05d14e9 without conflict; the gate ran on the top of the stack, 397faf0c3. This task is the first of the two. After the gate only the two task files change.
+- R4 on the top of the stack: no carried task lists a regenerated artifact; `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `drt-mutation.mjs --check-fresh` → exit 0, so there is no regeneration commit.
+- Flakes: none.
