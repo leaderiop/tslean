@@ -167,6 +167,7 @@ describe("an unknown input is always a miss", () => {
   const rows: Record<string, { readonly why: RegExp; readonly text?: string; readonly options?: LeanOptions; readonly setup?: () => void }> = {
     "an import the build targets do not build": { why: /imports Other/, text: "import Lib\nimport Other\n" },
     "that import behind a nested comment": { why: /imports Other/, text: "import Lib /- /- -/ import -/ import Other\n" },
+    "that import after a line comment": { why: /imports Other/, text: "import Lib -- the library\nimport Other\n" },
     "that import with modifiers": { why: /imports Other/, text: "module\nimport Lib\npublic meta import all Other\n" },
     "an import that is not a plain name": { why: /not a plain module name/, text: "import Lib\nimport «Other»\n" },
     "a missing module": { why: /Lib\.Gone has 0 sources/, setup: () => appendFileSync(join(ws, "src/Lib/Deep.lean"), ""), options: { buildTargets: ["Lib", "Lib.Gone"] } },
@@ -226,6 +227,13 @@ describe("only a verdict on the text is recorded", () => {
   it("a failure to start is not", async () => {
     write("build.sh", `echo '#!/nonexistent/interpreter' > '${join(dir, "lake")}'\nexit 0\n`)
     await expect(run()).rejects.toThrow(LeanToolchainError)
+    expect(entries()).toEqual([])
+  })
+
+  it("a compiler that cannot say its version leaves the run as it was", async () => {
+    write("lake", readFileSync(join(dir, "lake"), "utf8").replace("exit 0; fi\necho elaborate", "exit 3; fi\necho elaborate"))
+    expect((await run()).status).toBe(0)
+    expect(starts()).toEqual(["version", "build", "elaborate"])
     expect(entries()).toEqual([])
   })
 
