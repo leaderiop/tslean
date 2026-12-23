@@ -3,12 +3,12 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: in-progress
+status: blocked
 owner: wf137-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
 priority: normal
-depends_on: [T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49, T-TRK-50]
+depends_on: [T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49, T-TRK-50, T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56]
 human_gate: null
 touches:
   - ".tasks/reports/FINAL.md"
@@ -130,3 +130,21 @@ None. This is a process task; its interface is the report.
 - Blocker: T-TRK-47, T-TRK-48, T-TRK-49. Unblocking condition: all three `done` (T-TRK-47 and T-TRK-48 wait on T-P6-60).
 - Evidence: the draft `.tasks/reports/FINAL.md` on branch `tsl/T-TRK-EXIT-programme-exit`, which holds every command and output, the decision tables and the re-walk.
 - Next: rebase the branch, re-run every proof on the new `main`, then write §7 and the HTML report. The reviewer re-runs every §2 command.
+
+### 2026-12-23T23:19Z · orchestrator · in-progress → blocked
+- Did: filed T-TRK-51 to T-TRK-56 under PROTOCOL §6 step 5 and this task's §6(a), from the architecture review of 2026-12-23 (`/tmp/claude-1002/s/323511946075/scratchpad/architecture-review-20261223-233010.html`, not committed) as decided by the owner-delegated agent panel (wf_0b6026d1-bd4); the decision record is `.tasks/reports/AR2-filing-plan.md`. Six closed findings or decision Verification rows have grown back on `main` `3adfc98b2`:
+  - **C03.1** (built-in facts outside the catalogue): FormId sets and a `form.id` branch in front `lower/expr.ts` (**T-TRK-51**); per-form branches and FormId sets in `ownership/exact.ts`, `ownership/realm.ts`, `lower/unknown-uses.ts`, `lower/receiver-mutation.ts`, `lower/visited-set.ts` (**T-TRK-52**); the reference run's `switch` with a runtime `default` (`model-run.ts:1219`, `:1495-1496`) and the partial SMT `ROUNDING` map (`smt/src/encode.ts:165-171`) (**T-TRK-53**).
+  - **C03.1, C03.6** (special cases inside `libCall`): six `form ===` branches in `translate/src/expr.ts` and `builders.ts` (**T-TRK-54**).
+  - **C04.2** (encodability owners disagree): the no-codec precheck taken at `oracle.ts:170-173`, `codec.ts:263-270` and `stmt.ts:650` with different coverage (**T-TRK-55**).
+  - **C08.6** / D-08:388 (producers carry no level words): `drt/src/schema.ts:140-159` spells `ASSUMED` and `validated` (**T-TRK-56**; the draft FINAL had it as §6(b)3).
+- Acceptance: not run (plan change only). `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --check-trackers` → exit 0 after `--write`.
+- Tree: plan commit on `main`; base `3adfc98b2`.
+- Baseline-only: n/a (no code change).
+- Probes: none.
+- Regenerated artifacts: `.plan/TRACKER.md` and `.tasks/TRACKER.md` only.
+- Flakes: none.
+- Evidence: `.tasks/reports/AR2-filing-plan.md`; the six task files, each with its file:line evidence at `3adfc98b2`.
+- Deviations: (1) the status is set to `blocked` by the orchestrator in the filing commit, not by the owner; the owner `wf137-impl-T-TRK-EXIT` keeps the claim, and its draft `FINAL.md` stays on branch `tsl/T-TRK-EXIT-programme-exit` (expect a rebase conflict on this task file: `main`'s front matter wins).
+- Blocker: T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56 (C03.1, C03.6, C04.2, C08.6 regrowths found by the architecture review of 2026-12-23). Unblocking condition: all six `done` (T-TRK-52 waits on T-TRK-51; T-TRK-53 waits on T-P6-107).
+- Open: the other candidates of that review are programme 2 (a separate register and exit, T-ARC-EXIT, filed after T-P6-121), not this programme's findings.
+- Next: when this task resumes, rebase the branch and re-run every proof on the new `main`. FINAL §6(b) lists the review's deferred candidates 7 (drop the sha/bytes pin of `corpus.report.digest.json`: D-11 closed class and R3, EL-COMP-013 §6; a proposal must add a two-run byte-determinism test and pin every evidence-bearing field) and 8 (`mangleIdent` callers; the review's evidence is false, `stmt.ts:439` and `:927` call `ctx.lean.local` first; residue: the `|| stmt.name` fallback at `stmt.ts:439`) as next-review cards. FINAL notes that draft §6(b)1 (nesting limits) is stale: T-P6-82 (6ac5e6df9) replaced the depth cutoffs with `RelatedPairs` (`ownership/exact.ts:626`). Draft §6(b)3 moves to §6(a) as T-TRK-56.

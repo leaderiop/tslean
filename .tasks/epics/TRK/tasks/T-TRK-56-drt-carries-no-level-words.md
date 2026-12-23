@@ -1,0 +1,103 @@
+---
+id: T-TRK-56
+title: "DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check"
+phase: TRK
+lane: drt
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/drt/src/schema.ts"
+  - "packages/drt/test/schema.test.ts"
+  - "tests/claim-level-words-guard.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-08]
+findings: [C08.6]
+fulfils: []
+relates: [T-TRK-EXIT]
+---
+
+# T-TRK-56 — DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check
+
+> **Filed 2026-12-24 under PROTOCOL §6 step 5** by the orchestrator, from the architecture review of 2026-12-23 and the owner-delegated agent panel (wf_0b6026d1-bd4); T-TRK-EXIT §6(a). The paused T-TRK-EXIT draft listed this as FINAL §6(b)3 ("DRT spells a claim level"); a failing Verification row of a decision is the T-TRK-48 pattern, so it is §6(a). It is filed in TRK because CLAIM's epic exit is `done` (V3). Priority critical-path: the level is the claim (PROTOCOL §15). T-TRK-EXIT depends on it. The panel record is `.tasks/reports/AR2-filing-plan.md`.
+
+## Goal
+D-08's Verification row holds again: no source under `packages/smt/src` or `packages/drt/src` spells a claim level. `dischargeInputDomain` returns what DRT measured (the schema reachability and the case counts), and only `packages/cli/src/claims.ts` maps evidence to `ASSUMED` or `validated`. A guard test runs D-08's check in `pnpm check`.
+
+## Why
+D-08:388: "`grep -rnE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/{smt,drt}/src` finds nothing: producers carry no level words." CLAIM-exit.md §2 measured it empty on 2026-11-29. On `main` `3adfc98b2` it prints `packages/drt/src/schema.ts:140, 143, 154, 155, 158, 159`: `InputDomainDischarge.before: "ASSUMED"` and `.after: "validated" | "ASSUMED"`, set by `dischargeInputDomain` (`:153-161`). T-P5-07 (24ece2307, 2026-11-30) added them after the CLAIM exit.
+
+DRT's `after` is a second judgement beside `claims.judgeInputDomain` (`packages/cli/src/claims.ts:223-234`), with fewer conditions (no freshness, no verdict, no divergence check). It is not the one the report uses, but it is a level word produced outside `claims.ts`, which D-08 forbids.
+
+**What the shape change does to the reports (checked at `3adfc98b2`):**
+- **The DRT report schema and version: nothing.** A `tsl-drt-report/1` document (`packages/drt/src/run.ts:812`, `:1511`) records `inputDomains: DrtInputDomain[]` (`run.ts:757-764`: `decl`, `param`, `schemaId`, `drawn`, `cases`, `outside`). `inputDomainsOf` (`run.ts:1008-1017`) copies only `cases` and `outside` from the discharge; `before`, `after` and `reason` never reach the report. No format bump, and `.reports/tsl/drt/pr.json` is byte-identical.
+- **The corpus verify report and its digest: nothing.** The register entry's `discharge` (`packages/cli/src/commands/verify.ts:228-237`, set at `:501`) is built by `claims.judgeInputDomain` from the DRT report's evidence, not from `InputDomainDischarge`. `packages/cli/test/golden/corpus.report.digest.json` is expected byte-identical in both parts. A change in its non-claims part (per-declaration outcomes and codes) would be allowed under PROTOCOL §8 R3 if justified in the handoff; a change in its claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) stops the task under §10.
+- **The only readers** of `before`/`after` are `describeDischarge` (`schema.ts:164-167`) and `packages/drt/test/schema.test.ts:200-257`.
+
+## Findings addressed
+- C08.6 (the level rule has no single enforcement point): the input-domain part, closed again.
+
+## Decision
+- D-08 §Verification (D-08:388) and the CLAIM epic's rule "drt carries no level words" (`.tasks/epics/CLAIM/README.md:5`, `:114`). This task restores D-08 as written.
+
+## Read first
+- `packages/drt/src/schema.ts:134-168`; `packages/drt/src/run.ts:757-764`, `:1005-1018`.
+- `packages/cli/src/claims.ts:223-272` (`judgeInputDomain` and the re-judgement of a recorded discharge); `packages/cli/src/commands/verify.ts:225-240`, `:480-505`, `:785-795`.
+- `.tasks/reports/CLAIM-exit.md` §2 and §3.
+
+## Deliverables
+- `packages/drt/src/schema.ts`: `dischargeInputDomain` returns counts, for example `{ decl, param, schemaId, schemaReachable, cases, outside }`, with no level word; the type is renamed to say so (for example `InputDomainCount`). `describeDischarge` is deleted (no source reads it; `verify.ts:789-795` renders discharges from the report). If a plain-text reason is kept, it carries no level word.
+- `packages/drt/test/schema.test.ts`: the `describeDischarge` assertions (`:200-257`) assert the counts and `schemaReachable` instead; each case keeps its inputs.
+- `tests/claim-level-words-guard.test.ts`: D-08:388's pattern over `packages/smt/src` and `packages/drt/src` finds nothing, and the CLAIM-exit §3 pattern (`(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"` in `packages/cli/src` outside `claims.ts`) finds nothing; each shown red on a planted line.
+
+## Interface
+```ts
+// packages/drt/src/schema.ts
+export interface InputDomainCount {
+  readonly decl: string
+  readonly param: number
+  readonly schemaId: string
+  /** The schema is exported, so DRT could draw from it. */
+  readonly schemaReachable: boolean
+  readonly cases: number
+  readonly outside: number
+}
+export function dischargeInputDomain(decl: string, domain: SchemaParam, argumentTuples: readonly (readonly unknown[])[]): InputDomainCount
+```
+
+## Instructions
+1. Run D-08:388's grep on `main` and record the six lines (red).
+2. Change the type and `dischargeInputDomain`; `run.ts` keeps reading `cases` and `outside` unchanged. If `run.ts` must change, amend `touches` first (PROTOCOL §6 step 3).
+3. Regenerate nothing: show that the DRT PR report and the digest do not change (the R3 `jq` compare on `main` and the branch).
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** `tests/claim-level-words-guard.test.ts`.
+- **Deleted:** the `describeDischarge` text assertions of `schema.test.ts`, replaced by count assertions on the same cases (the level is `claims.test.ts`'s, which already covers `judgeInputDomain`).
+- **Kept unchanged (regression guards):** `packages/cli/test/claims.test.ts`, `packages/cli/test/verify.test.ts`, the DRT schema-domain cases of `packages/drt/test`.
+
+## Acceptance criteria
+- [ ] `grep -rnE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → no match (D-08:388)
+- [ ] `rg -n 'describeDischarge|InputDomainDischarge\b' packages/drt/src` → no match
+- [ ] `npx vitest run tests/claim-level-words-guard.test.ts packages/drt/test/schema.test.ts packages/cli/test/claims.test.ts` → exit 0; the guard shown red on a planted line (handoff)
+- [ ] The digest's claims part is byte-identical (PROTOCOL §8 R3 `jq '{verdict, steps, summary, register, theorems}'` on `main` and the branch); the whole digest is byte-identical, or each non-claims change is justified in the handoff
+- [ ] `pnpm typecheck:packages` → exit 0
+- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [ ] `node scripts/check-plan.mjs` exits 0
+
+## Pitfalls
+- `verify.ts`'s `InputDomainDischargeRecord` (`packages/cli/src/commands/verify.ts:231-237`) also spells `"ASSUMED"`. It is in `packages/cli`, the report's own record of `claims.ts`'s judgement, and outside D-08:388's scope: leave it.
+- Do not move the judgement into `drt`: `claims.judgeInputDomain` is the one judge, and it already reads the counts from the report.
+
+## Out of scope
+- The format of the DRT report and of the verify report (unchanged, see Why).
+- Any change to `claims.ts`'s judgement.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

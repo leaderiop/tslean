@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-107]
+depends_on: [T-P6-107, T-TRK-53]
 human_gate: null
 touches:
   - "packages/translate/src/model-run.ts"
@@ -23,6 +23,8 @@ ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ 
 # T-P6-111 — The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown`
 
 > **Filed 2026-12-23 under PROTOCOL §6 step 5** by wf137-impl-T-P6-107.
+
+> **Amended 2026-12-24 by the orchestrator:** depends on T-TRK-53, which replaces the `switch (form)` of the reference run (`model-run.ts:1219`) by a total `REFERENCE` table keyed by `FormId`; this task's two rows are added to that table, not to the `switch` (both edit `model-run.ts`; the panel orders the gap task first, `.tasks/reports/AR2-filing-plan.md`).
 
 ## Goal
 The reference run of a module constant (`model-run.ts`) computes the string of `typeof x` where it is a value, and reads a member of a tuple of `unknown` values as the carrier.

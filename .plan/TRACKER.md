@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 31 |
+| `todo` | 32 |
 | `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 477 |
 | `dropped` | 18 |
-| **total** | **544** |
+| **total** | **545** |
 
-Sizes: S = 212, M = 249, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 212, M = 250, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -584,7 +584,7 @@ Sizes: S = 212, M = 249, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-108](phases/P6-generality/tasks/T-P6-108-unions-of-primitives-and-one-record.md) | A union of `string`, `number` or `Date` with one record (`DateInput \| FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow | front | M |  | T-P6-57, T-P6-98 |  | `todo` | — |
 | [T-P6-109](phases/P6-generality/tasks/T-P6-109-string-literals-beside-a-record.md) | A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117` | front | S |  | T-P6-108 |  | `todo` | — |
 | [T-P6-110](phases/P6-generality/tasks/T-P6-110-values-handed-to-supplied-functions.md) | A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it | front | M |  | T-P6-91, T-P6-98 |  | `todo` | — |
-| [T-P6-111](phases/P6-generality/tasks/T-P6-111-typeof-value-and-tuple-of-unknown-in-reference-run.md) | The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown` | translate | S |  | T-P6-107 |  | `todo` | — |
+| [T-P6-111](phases/P6-generality/tasks/T-P6-111-typeof-value-and-tuple-of-unknown-in-reference-run.md) | The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown` | translate | S |  | T-P6-107, T-TRK-53 |  | `todo` | — |
 | [T-P6-112](phases/P6-generality/tasks/T-P6-112-array-of-nils-into-unknown.md) | An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build | translate | S |  | T-P6-107 |  | `todo` | — |
 | [T-P6-113](phases/P6-generality/tasks/T-P6-113-index-reads-narrowed-to-a-variant.md) | An array element or tuple member narrowed to a variant of a tagged union: `t[1]._tag === "A" ? t[1].a : …` emits ill-typed Lean | translate | S |  | T-P6-104 |  | `todo` | — |
 | [T-P6-114](phases/P6-generality/tasks/T-P6-114-lean-probe-result-cache.md) | A Lean probe of a test whose inputs did not change reuses its recorded result | process | M | ★ | — |  | `claimed` | wf138-impl-T-P6-114 |
@@ -594,7 +594,8 @@ Sizes: S = 212, M = 249, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-118](phases/P6-generality/tasks/T-P6-118-check-step-input-hash.md) | A slow check-step whose inputs did not change since a green run is not repeated | process | M | ★ | T-P6-115 |  | `todo` | — |
 | [T-P6-119](phases/P6-generality/tasks/T-P6-119-split-the-slowest-test-files.md) | The longest test files no longer decide how long a full check takes | process | M | ★ | T-P6-114, T-P6-115 |  | `todo` | — |
 | [T-P6-120](phases/P6-generality/tasks/T-P6-120-constructor-of-a-merged-class.md) | The constructor of a class merged with an interface builds a record without the interface's fields | front | S |  | T-P6-102, T-P6-106 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90, T-P6-91, T-P6-92, T-P6-93, T-P6-94, T-P6-95, T-P6-96, T-P6-97, T-P6-98, T-P6-99, T-P6-100, T-P6-101, T-P6-102, T-P6-103, T-P6-104, T-P6-105, T-P6-106, T-P6-107, T-P6-108, T-P6-109, T-P6-110, T-P6-111, T-P6-112, T-P6-113, T-P6-114, T-P6-115, T-P6-116, T-P6-117, T-P6-118, T-P6-119, T-P6-120 |  | `todo` | — |
+| [T-P6-121](phases/P6-generality/tasks/T-P6-121-check-plan-programmes.md) | check-plan holds more than one programme in the .tasks root: each programme has its own finding register, epics and exit | process | M | ★ | T-P6-115, T-P6-116 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90, T-P6-91, T-P6-92, T-P6-93, T-P6-94, T-P6-95, T-P6-96, T-P6-97, T-P6-98, T-P6-99, T-P6-100, T-P6-101, T-P6-102, T-P6-103, T-P6-104, T-P6-105, T-P6-106, T-P6-107, T-P6-108, T-P6-109, T-P6-110, T-P6-111, T-P6-112, T-P6-113, T-P6-114, T-P6-115, T-P6-116, T-P6-117, T-P6-118, T-P6-119, T-P6-120, T-P6-121 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 
@@ -616,11 +617,3 @@ Sizes: S = 212, M = 249, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-TRK-EXIT](../.tasks/epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `in-progress` | wf137-impl-T-TRK-EXIT | `.tasks/reports/FINAL.md` |

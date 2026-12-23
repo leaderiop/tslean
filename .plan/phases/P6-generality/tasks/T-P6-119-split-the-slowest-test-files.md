@@ -36,7 +36,7 @@ Measured from the agent logs of waves wf132 to wf136 (87 agents, 57.0 agent-hour
 
 The tests of one file run one after the other, so the longest file is a lower bound of the phase. In the overloaded check of wf136-train-4: verify.test.ts 1,177 s, report.test.ts 1,043 s, oracle.test.ts 689 s, pipeline.test.ts 278 s, name-capture.test.ts 268 s.
 
-Added 2026-12-23 by the orchestrator: `packages/front/test/lower-panic.test.ts` takes about 800 s in every run of the vitest phase, with 4 to 16 workers (measured by T-P6-115). It bounds what more workers can gain, so measure it first. T-P6-120 also lists this file: whoever claims second must not claim while the other is active.
+Added 2026-12-23 by the orchestrator: `packages/front/test/lower-panic.test.ts` takes about 800 s in every run of the vitest phase, with 4 to 16 workers (measured by T-P6-115). It bounds what more workers can gain, so measure it first. T-P6-120 also lists this file: whoever claims second must not claim while the other is active. The file is planned to be replaced later by programme 2's PAN epic (T-PAN-02, a run-time fault sweep, `.tasks/reports/AR2-filing-plan.md`); until then this task only measures it, shares its per-fixture extraction among the tests that only read it, and shards it, with no assertion removed.
 
 ## Decision
 - This is finding T4 of `.tasks/FINDINGS.md` again (the full check is slow and oversubscribes the machine). It is filed in P6 so that the running programme exit T-TRK-EXIT is not reopened. Related: T-TRK-02.
