@@ -21,6 +21,7 @@ touches:
   - "packages/front/src/throws.ts"
   - "packages/front/src/lower/expr.ts"
   - "scripts/lib/census-generality.mjs"
+  - "packages/tsir/src/clock.ts"
   - "tests/id-grammar-guard.test.ts"
 kpis: []
 adrs: []
