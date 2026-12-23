@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 25 |
-| `claimed` | 5 |
+| `todo` | 24 |
+| `claimed` | 6 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -563,7 +563,7 @@ Sizes: S = 194, M = 242, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-87](phases/P6-generality/tasks/T-P6-87-regexp-constants-are-not-writable-state.md) | A module constant regular expression that no code can write is not module state: tempo's `iso8601Match` | front | S | ★ | T-P6-60 |  | `done` | wf132-impl-T-P6-87 |
 | [T-P6-88](phases/P6-generality/tasks/T-P6-88-index-reads-at-uses-that-take-undefined.md) | With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])` | front | S | ★ | T-P6-60 |  | `done` | wf132-impl-T-P6-88 |
 | [T-P6-89](phases/P6-generality/tasks/T-P6-89-nondeterministic-externals.md) | No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()` | front | M | ★ | T-P6-60, T-P6-85 |  | `in-progress` | wf132-impl-T-P6-89 |
-| [T-P6-90](phases/P6-generality/tasks/T-P6-90-names-bound-to-unchecked-index-reads.md) | With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m` | front | M | ★ | T-P6-86, T-P6-88 |  | `todo` | — |
+| [T-P6-90](phases/P6-generality/tasks/T-P6-90-names-bound-to-unchecked-index-reads.md) | With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m` | front | M | ★ | T-P6-86, T-P6-88 |  | `claimed` | wf134-impl-T-P6-90 |
 | [T-P6-91](phases/P6-generality/tasks/T-P6-91-function-inputs-that-vary.md) | What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()` | front | M | ★ | T-P6-89 |  | `todo` | — |
 | [T-P6-92](phases/P6-generality/tasks/T-P6-92-truthiness-of-an-absent-narrowed-union.md) | The truthiness of an absent union value narrowed to one member: `if (x instanceof Date) …; if (!x) …` emits ill-typed Lean | translate | S |  | T-P6-85 |  | `claimed` | wf134-impl-T-P6-92 |
 | [T-P6-93](phases/P6-generality/tasks/T-P6-93-defaulted-overload-implementations.md) | An overload implementation with a defaulted or destructuring parameter, or no result annotation, is lowered: `format` and `parse` of tempo | front | S |  | T-P6-85, T-P6-86, T-P6-81, T-P6-87 |  | `todo` | — |

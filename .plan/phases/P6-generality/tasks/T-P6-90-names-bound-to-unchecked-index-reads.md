@@ -3,9 +3,9 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf134-impl-T-P6-90
+claimed_at: 2026-12-23T05:04:54Z
 size: M
 priority: critical-path
 depends_on: [T-P6-86, T-P6-88]
@@ -16,10 +16,14 @@ touches:
   - "packages/front/test/unchecked-index-names.test.ts"
   - "packages/front/test/fixtures/unchecked-index-names/**"
   - "packages/translate/test/unchecked-index-names.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-368
 ---
 
 # T-P6-90 — names bound to an index read, flag off
