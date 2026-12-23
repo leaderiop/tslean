@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/convert.ts"
+  - "packages/translate/src/types.ts"
   - "packages/translate/test/unknown-element-names.test.ts"
   - "packages/translate/test/fixtures/unknown-element-names/**"
 kpis: [TSL-C3]
