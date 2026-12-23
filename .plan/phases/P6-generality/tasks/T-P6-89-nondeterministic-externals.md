@@ -180,3 +180,19 @@ Verified on tree cb357688e37571ddef703c7b493fda0ec9bb4d98 (main unmoved at 8de90
 - Regenerated artifacts: unchanged. Baseline-only: yes for the suites run (no failure). Flakes: none.
 - Deviations: none. Open: as in the entry of 04:16Z.
 - Next: reviewer: the two commits after the last review, then the train.
+
+### 2026-12-23T05:34Z · wf132-rev-T-P6-89 · review → review (approved (train))
+F1 and F2 are fixed. Reviewed: the two commits after the last review, then the pre-merge gate on the whole branch.
+- Tree gated: c31a2f1921cb3a67d0be9016cd12b7c2a45462c6, rebased onto `main` 3c7cc7b25 (T-P6-83 and T-TRK-50 merged since; clean, `git range-diff` shows every commit unchanged). Then rebased onto 0fbbb2ec7, which adds only plan files: `check-plan`, `check-plan --touches-diff T-P6-89`, step 67 and `tests/mutation-scope.test.ts` + `tests/check-plan.test.ts` re-run there → exit 0.
+- Diff: inside the touches on `main`; tracker diff empty. No deviation claimed in this pass; deviations 1 to 5 were accepted in the last review.
+- F2 changes no outcome: 41 probe declarations gave identical output with `catalogue.ts` before and after the commit, and regular expression literals the engine models are still extracted. I also read the list of rows still called `fixed`: none that a program can reach as an external gives two results for equal operands.
+- Acceptance: `nondeterministic-externals.test.ts` → exit 0, 16 passed; `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `tsl-census --corpus generality --check` → exit 0. `pnpm check` → the train (§9.1).
+- Pre-review gate: `npx vitest run packages/tsir packages/front packages/translate packages/cli` → exit 0, 502 files, 15843 passed. Check-steps 10, 11, 12, 14, 67, both 71, 72 to 76, 83 to 86, 88, 89 → exit 0.
+- Cheap gates: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr` → exit 0.
+- Train-bounce guards and `tests/check-plan.test.ts` → exit 0, 9 files, 547 passed.
+- Mutations: 12 of 12 killed. `catalogue.ts`: `Symbol` or `RegExp` `test` dropped, `Reflect.apply` misplaced, `Math.sin` or `at` added as varying. `external-reads.ts`: constants skipped, functions skipped, `unknown` admitted, `varies` admitted, last call reported. Scope: the file dropped from `front-core`, or from the pin.
+- Probes: these 41 and 25 more declarations (code-running members, regular expressions, defaults, templates, callbacks, async, switch, constants): no `Math.random` or host call was extracted.
+- R4: regenerated artifacts unchanged after the rebase.
+- Baseline-only: yes (no failure at all in the suites run). Flakes: none. Load 3 to 23.
+
+train: ready
