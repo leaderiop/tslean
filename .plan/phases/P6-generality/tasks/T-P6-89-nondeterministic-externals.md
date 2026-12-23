@@ -3,7 +3,7 @@ id: T-P6-89
 title: "No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf132-impl-T-P6-89
 claimed_at: 2026-12-22T23:26Z
 size: M
@@ -152,8 +152,8 @@ index 667dafa6a..bf863c3fc 100644
 
 ### 2026-12-23T04:41Z · wf132-rev-T-P6-89 · review → in-progress (changes requested)
 The rule is right and I could not get past it. One gate failure stops the train: the new front source file is not in the mutation scope.
-- [ ] **F1 (blocks the train).** `packages/front/src/external-reads.ts` is in no list of `.plan/mutation-scope.json`. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → exit 1; `npx vitest run tests/mutation-scope.test.ts` → 2 failed ("covers every tracked front source file exactly once", "fails the coverage check for a front source file in neither list"). Fix: §6.3 amendment on `main` for `.plan/mutation-scope.json` and `tests/mutation-scope.test.ts` (no active task holds either); add the file to `front-core` (D-16 2(a)) and to the `FRONT_CORE` pin, both after `effects.ts`. Precedent: c5e7ec3b0 (T-P6-71). Then both commands exit 0. Step 67 reads the scope at HEAD, so commit first.
-- [ ] **F2 (minor, same pass).** `externalFixity("x:es/globalThis#Symbol")` answers `fixed`, but `Symbol("a") === Symbol("a")` is false in JavaScript: the row does not meet the definition of `fixed` in the function's comment and in EL-COMP-013 §3. No program reaches it today (`Symbol("a")` is refused `TSL-E213`). Add `globalThis#Symbol` to `VARYING_ROWS` and to the pinned list of `external-determinism.test.ts`. The rows that run code or read state the call does not carry (`globalThis#eval`, the `Function` constructor and `call`/`apply`/`bind`, `Reflect#apply`/`construct`, `RegExp#exec`/`test`) are also called `fixed`; probes of eval, Function, call, apply, construct, exec and test were all refused by older rules. List them too, or say in the comment that those rules refuse them first.
+- [x] **F1 (blocks the train).** `packages/front/src/external-reads.ts` is in no list of `.plan/mutation-scope.json`. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → exit 1; `npx vitest run tests/mutation-scope.test.ts` → 2 failed ("covers every tracked front source file exactly once", "fails the coverage check for a front source file in neither list"). Fix: §6.3 amendment on `main` for `.plan/mutation-scope.json` and `tests/mutation-scope.test.ts` (no active task holds either); add the file to `front-core` (D-16 2(a)) and to the `FRONT_CORE` pin, both after `effects.ts`. Precedent: c5e7ec3b0 (T-P6-71). Then both commands exit 0. Step 67 reads the scope at HEAD, so commit first.
+- [x] **F2 (minor, same pass).** `externalFixity("x:es/globalThis#Symbol")` answers `fixed`, but `Symbol("a") === Symbol("a")` is false in JavaScript: the row does not meet the definition of `fixed` in the function's comment and in EL-COMP-013 §3. No program reaches it today (`Symbol("a")` is refused `TSL-E213`). Add `globalThis#Symbol` to `VARYING_ROWS` and to the pinned list of `external-determinism.test.ts`. The rows that run code or read state the call does not carry (`globalThis#eval`, the `Function` constructor and `call`/`apply`/`bind`, `Reflect#apply`/`construct`, `RegExp#exec`/`test`) are also called `fixed`; probes of eval, Function, call, apply, construct, exec and test were all refused by older rules. List them too, or say in the comment that those rules refuse them first.
 
 Verified on tree cb357688e37571ddef703c7b493fda0ec9bb4d98 (main unmoved at 8de90bad0, so no rebase and no R4 change):
 - Diff: 30 paths, `check-plan --touches-diff T-P6-89` → exit 0; tracker diff empty. Deviations 1 to 5 accepted.
@@ -164,3 +164,19 @@ Verified on tree cb357688e37571ddef703c7b493fda0ec9bb4d98 (main unmoved at 8de90
 - Probes, about 95 declarations: Symbol, regular expressions with `lastIndex`, eval, Reflect, WeakRef, iterators, default parameters, classes, nested functions, loops, Effect bodies, package values, namespaces and classes, and `//@` annotations. No nondeterministic call was extracted.
 - Full gate: not run (train). Load 1.6 to 9.
 - Next review: the F1 and F2 diff, their two commands, the tsir and front suites if `catalogue.ts` changes, and the guards.
+
+### 2026-12-23T05:02Z · wf132-impl-T-P6-89 · in-progress → review (F1, F2)
+- **F1.** `main` 18478ed95 amends the touches (§6.3) with `.plan/mutation-scope.json` and `tests/mutation-scope.test.ts`; no active task held either. `external-reads.ts` is in `front-core` and in the `FRONT_CORE` pin, after `effects.ts`.
+- **F2.** `globalThis#Symbol` is in `VARYING_ROWS` and in the pinned list. So are the others the finding names: `globalThis#eval`, `globalThis#Function`, `Function#constructor`, `Function#prototype.{apply,bind,call}`, `Reflect#{apply,construct}`, `RegExp#prototype.{exec,test}`. The comment says why each varies and that older rules refuse the calls no form models. The class table of EL-COMP-013 §3 names examples (same CCR-EL-367). No outcome changes: goldens, corpus and census are identical.
+- Commands, on the branch rebased onto 18478ed95, tree 90978a749cf34ceac30d8e595084eacdc0770a85 (before this entry), load 5 to 11:
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → exit 0
+  - `npx vitest run tests/mutation-scope.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts` → exit 0
+  - `npx vitest run packages/tsir packages/front packages/translate packages/cli` → exit 0, 501 files, 15809 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-89`, `check-registries`, `check-links`, `check-ccr` → exit 0
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `tsl-census --corpus generality --check` → exit 0
+  - check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean → exit 0
+  - `pnpm check` → deferred to §9 step 5
+- Mutations: each of the 11 new rows removed alone → `external-determinism.test.ts` fails (11 of 11); `external-reads.ts` removed from `front-core` → `mutation-scope.test.ts` fails.
+- Regenerated artifacts: unchanged. Baseline-only: yes for the suites run (no failure). Flakes: none.
+- Deviations: none. Open: as in the entry of 04:16Z.
+- Next: reviewer: the two commits after the last review, then the train.
