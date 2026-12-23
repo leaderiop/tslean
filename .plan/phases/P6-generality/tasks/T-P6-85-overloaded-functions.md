@@ -120,3 +120,19 @@ A function declaration with overload signatures and one implementation is lowere
 - Tree: not rebased, base `4f80042c7`. `main` has since taken revision 1.368 of `spec/README.md`: keep both entries and renumber this one (§8). No §8.1 hub held.
 - Baseline-only: no failure left in the suites run; the full check is the reviewer's. Flakes: none.
 - Deviations: none new. The self-naming signatures could also be dropped at their source, `lower/module-init.ts`, which T-P6-87 holds; not needed.
+
+### 2026-12-23T02:45Z · wf132-rev-T-P6-85 · review, approved (train)
+- Verdict: **approved (train)**. F1, F2 and F3 are closed. Second review, of `90f2f24c5`, then the pre-merge gate on the branch rebased onto `main` `055dd421a`.
+- Step 1: tracker diff empty; `node scripts/check-plan.mjs --touches-diff T-P6-85` → exit 0, 20 paths inside. The filter of `refuseUnmodelledModuleState` drops a refusal only for a declaration that keeps one at its own statement, so no declaration loses its refusal. Deviations accepted: (1) `g__x` beside a tainted `g` loses a second message only (probed: still `refused TSL-E217`); (2) the fix in `lower/module.ts` instead of `module-init.ts`.
+- Step 2: the two task test files → exit 0, 47 passed; the generators, the census and the package suites: see the gate below.
+- Step 3: 27 hand-applied mutants (module-state filter 6, predicate 4, generic 3, message advice 5, admission 5, spans 2, `async.ts` 1, `effect.ts` 1) against `overloaded-functions`, `overloaded-declaration` and `packages/drt/test/schema`: 25 killed, 2 survive, both without effect on any outcome's status. `span !== undefined` dropped from `atOwn`: equivalent, `moduleInitRefusals` always sets a span. A refusal at any function's start counted as own: changes which of several messages a refused declaration keeps (the `g__x` naming case), never whether it is refused. The filter, span, `async.ts` and `effect.ts` mutants (7) were applied again after the rebase, over T-P6-87's `module-init.ts`: 7 killed.
+  - Throwaway project: a set over `P[]` extracted; `{ readonly a: number }[]` in each signature refused with the cause and the fix; two interfaces of one shape from two modules refused without the literal advice; a set that reads refused state and calls a refused set, one `TSL-E217`.
+  - Note, not a finding: an unrelated function named `g__y` beside an overloaded `g` with an expando gets `g`'s `TSL-E244` once per statement of `g` (the instance rule matches the prefix `g__`, before this task too). Loud and conservative.
+- Rebase (twice; train wf132-train-2 landed during the first gate): `spec/README.md` revision 1.371, EL-COMP-008 revision 1.100, both entries kept; the `TSL-E230` row holds T-P6-86's text and this task's (merged by word, no conflict). R4: generality census regenerated and committed, twice byte-identical; against `main` only this task's change: tempo `TSL-E230` 24 → 5, `TSL-E217` 34 → 52, `TSL-E103` 5 → 6; `sameDay` and `diffDays` wait on `date`. Goldens and Lean corpus unchanged. No §8.1 hub held.
+- Pre-merge gate on the rebased tree, all exit 0:
+  - `npx vitest run packages/front` → 196 files, 9216 passed; `packages/translate` → 215 files, 3375 passed; `packages/drt` → 523 passed; the train-bounce guards with the whole `packages/tsir` → 44 files, 2228 passed
+  - check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 83, 84, 85, 86, 87, 88; `node scripts/tsl-census.mjs --corpus generality --check`
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`
+- Flakes: none; load 3 to 15. `pnpm check` → the train's (§9.1). baseline-only: no failure in the suites run.
+
+train: ready
