@@ -87,6 +87,7 @@ describe("an overload set with a claim its implementation does not state is refu
   const source = readFileSync(join(REPO, FILE), "utf8").split("\n")
   const lineOf = (text: string): number => source.findIndex((line) => line.startsWith(text)) + 1
 
+  const WRITTEN_TWICE = "written alike but two types to the checker: a type literal written in each signature is a new type each time; name the type once"
   const REFUSED: readonly (readonly [string, string])[] = [
     ["lies", "call signature 1 returns `string` where the implementation returns `string | number`"],
     ["narrow", "call signature 1 returns `1 | 2` where the implementation returns `number`"],
@@ -99,6 +100,19 @@ describe("an overload set with a claim its implementation does not state is refu
     ["singleOptional", "call signature 1 omits the parameter `_y` of the implementation, typed `number | undefined`"],
     ["guard", "a type predicate or an assertion in an overload set is outside v0"],
     ["generic", "an overload set with type parameters is outside v0"],
+    ["guardOverloads", "a type predicate or an assertion in an overload set is outside v0"],
+    ["guardSecond", "a type predicate or an assertion in an overload set is outside v0"],
+    ["guardBody", "a type predicate or an assertion in an overload set is outside v0"],
+    ["genericFirst", "an overload set with type parameters is outside v0"],
+    ["genericSecond", "an overload set with type parameters is outside v0"],
+    ["genericBody", "an overload set with type parameters is outside v0"],
+    ["literalBeside", `call signature 1 passes \`"id" | { readonly a: number; }\` to the parameter \`p\` of the implementation, typed \`string | { readonly a: number; }\`, ${WRITTEN_TWICE}`],
+    ["literalArgument", `call signature 1 passes \`{ readonly a: number; }\` to the parameter \`p\` of the implementation, typed \`string | { readonly a: number; }\`, ${WRITTEN_TWICE}`],
+    ["literalResult", `call signature 1 returns \`{ readonly a: number; }\` where the implementation returns \`{ readonly a: number; }\`, ${WRITTEN_TWICE}`],
+    ["literalSingle", `call signature 1 passes \`(n: number) => number\` to the parameter \`f\` of the implementation, typed \`(n: number) => number\`, ${WRITTEN_TWICE}`],
+    ["sharedResult", "call signature 1 returns `{ readonly a: number; }` where the implementation returns `string | { readonly a: number; }`"],
+    ["sharedSingle", "call signature 1 passes `{ readonly a: number; }` to the parameter `p` of the implementation, typed `string | { readonly a: number; }`"],
+    ["sharedArgument", "call signature 1 passes `{ readonly a: number; } | { readonly b: number; }` to the parameter `p` of the implementation"],
     ["restOverload", "the rest parameter of call signature 1 is outside v0"],
     ["restBody", "the rest parameter `xs` of its implementation is outside v0"],
     ["defaulted", "the default value of the parameter `x` of its implementation is outside v0"],
@@ -115,6 +129,28 @@ describe("an overload set with a claim its implementation does not state is refu
     expect(found.map((d) => d.code)).toEqual(["TSL-E230"])
     expect(found[0]!.message).toContain(`function ${name} is overloaded: `)
     expect(found[0]!.message).toContain(reason)
+    // The advice is given only where following it makes the two types one.
+    expect(found[0]!.message.includes("written alike")).toBe(reason.includes(WRITTEN_TWICE))
+  })
+
+  it("the advice for a type literal written in each signature holds: named once, the same sets are extracted", async () => {
+    const once = await project({
+      "a.ts": [
+        "type P = { readonly a: number }",
+        "type F = (n: number) => number",
+        "type L = { readonly kind: \"l\"; readonly a: number }",
+        "type R = { readonly kind: \"r\"; readonly b: number }",
+        "export function literalArgument(p: L): number",
+        "export function literalArgument(p: R): number",
+        "export function literalArgument(p: L | R): number { return p.kind === \"l\" ? p.a : p.b }",
+        "export function literalResult(x: string): P",
+        "export function literalResult(x: number): P",
+        "export function literalResult(x: string | number): P { return { a: typeof x === \"string\" ? 0 : x } }",
+        "export function literalSingle(f: F): number",
+        "export function literalSingle(f: F): number { return f(1) }",
+      ],
+    })
+    for (const name of ["literalArgument", "literalResult", "literalSingle"]) expect(status(once, name), name).toEqual(["extracted"])
   })
 
   it("every declaration of the fixture is judged here", () => {
@@ -157,6 +193,42 @@ describe("the rules that read a function's statements read the implementation (T
     expect([status(e, "table"), status(e, "writer"), status(e, "readsTable")]).toEqual([["refused TSL-E244"], ["refused TSL-E230"], ["refused TSL-E217"]])
     expect(status(e, "expando")).toEqual(["refused TSL-E244"])
     expect(e.program.diagnostics.filter((d) => d.code === "TSL-E244" && d.message.includes("expando holds"))).toHaveLength(1)
+  })
+
+  it("module state: a set that reads refused state is refused for the state, once, and not for naming itself", async () => {
+    const e = await project({
+      "a.ts": [
+        "export const table: { n: number } = { n: 1 }",
+        "table.n = 2",
+        "export function reads(x: number): number",
+        "export function reads(x: number, y: number): number",
+        "export function reads(x: number, y?: number): number { return table.n + x + (y ?? 0) }",
+      ],
+    })
+    expect(status(e, "reads")).toEqual(["refused TSL-E217"])
+    const found = e.program.diagnostics.filter((d) => d.code === "TSL-E217")
+    expect(found.map((d) => [d.span.line, d.message.slice(d.message.indexOf(": ") + 2)])).toEqual([[5, "reads uses v:src/a.ts#table, and it is refused (TSL-E244)"]])
+  })
+
+  it("module state: every declaration one statement stands for is refused, instances with one message and methods located at their class included", async () => {
+    const e = await project({
+      "a.ts": [
+        "export function ident<T>(x: T): T { return x }",
+        "ident.v = 1",
+        "export function atNumber(n: number): number { return ident(n) }",
+        "export function atString(s: string): string { return ident(s) }",
+        "export class Box {",
+        "  readonly n: number",
+        "  constructor(n: number) { this.n = n }",
+        "  get(): number { return this.n }",
+        "  twice(): number { return this.n * 2 }",
+        "}",
+        "Box.prototype.get = () => 0",
+      ],
+    })
+    const held = e.outcomes.filter((o) => /#(ident__|Box\.)/.test(o.decl)).map((o) => [o.decl.split("#")[1], o.status, ...o.codes].join(" "))
+    expect(held.sort()).toEqual(["Box.constructor refused TSL-E244", "Box.get refused TSL-E244", "Box.twice refused TSL-E244", "ident__num refused TSL-E244", "ident__str refused TSL-E244"])
+    expect(functionsOf(e)).toEqual([])
   })
 
   it("async: an overloaded async function is awaited; `Promise.all` of one whose body awaits is refused, as for a plain function", async () => {

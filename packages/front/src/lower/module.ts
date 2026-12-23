@@ -495,10 +495,14 @@ function closeOverRefusedDependencies(
 export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string): number {
   const lowered = new Set(program.modules.map((m) => m.path))
   const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes }, presentDeclarations(program))
-  // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): each finds the same
-  // refusal, which is reported once.
-  const same = (a: LateRefusal, b: LateRefusal): boolean => a.decl === b.decl && a.code === b.code && a.message === b.message
-  refuseAfterLowering(program, outcomes, refusals.filter((refusal, index) => refusals.findIndex((other) => same(refusal, other)) === index))
+  // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): a call signature is
+  // refused with its implementation, for the same state or for naming the function itself. A declaration refused at its own
+  // statement is reported there only (a refusal lies in its declaration's file, so the offset tells); one refused only
+  // elsewhere (a method, at its class) keeps every refusal.
+  const own = new Map(program.modules.flatMap((module) => module.functions).map((fn) => [fn.id as string, fn.span.start]))
+  const atOwn = ({ decl, span }: LateRefusal): boolean => span !== undefined && own.get(decl) === span.start
+  const reported = new Set(refusals.filter(atOwn).map((refusal) => refusal.decl))
+  refuseAfterLowering(program, outcomes, refusals.filter((refusal) => atOwn(refusal) || !reported.has(refusal.decl)))
   return refusals.length
 }
 
@@ -729,9 +733,10 @@ const OVERLOADS_OUTSIDE_V0 = "an overload set is outside v0 (one signature per f
  * JavaScript runs the implementation, whichever overload the checker picks, so the function is the implementation: its
  * parameters, its result, its body and its span. A call is typed by the overload it resolves to, and TypeScript checks an
  * overload against the implementation only loosely (the results need to be assignable in EITHER direction, `any` passes for
- * every parameter), so what the overload says of the arguments and of the result is a claim. `overloadGap` admits the set only when each claim is a fact read off the
- * implementation signature; every call is then a call that signature accepts itself, with the result type it states, and no
- * call site needs a rule of its own. Any other set is refused whole, `TSL-E230` at its first signature. */
+ * every parameter), so what the overload says of the arguments and of the result is a claim. `overloadGap` admits the set only
+ * when each claim is a fact read off the implementation signature; every call is then a call that signature accepts itself,
+ * with the result type it states, and no call site needs a rule of its own. Any other set is refused whole, `TSL-E230` at its
+ * first signature. */
 function lowerOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string, functions: TsirFunction[], constants: TsirConst[], externals: TsirExternal[]): DeclarationOutcome[] {
   const first = run[0]!
   const refusedAt = (outcomes: readonly DeclarationOutcome[]) => outcomes.map((outcome) => ({ ...outcome, span: span(ctx, first) }))
@@ -749,12 +754,15 @@ function lowerOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string, 
  * - result: every overload has the implementation's own result type. A narrower one is what the set wants a caller to
  *   believe and the body is not checked against it (`pick(a: string): string` over a body that returns `string | number`);
  *   a wider one is true, but the call's type would not be the type of the value the function returns;
- * - arguments: every value an overload admits at a position is admitted there by the implementation (`admitsArguments`), and
+ * - arguments: every value an overload admits at a position is admitted there by the implementation (`foreignArguments`), and
  *   a position the overload does not have takes `undefined`. An overload with more parameters than the implementation is
  *   refused: the call would pass an argument the function does not take;
  * - the function as a value: with two or more overloads its type is an overload set, refused where it is mapped (T-CHK-30);
  *   with ONE the checker types it by that overload, a plain function type, so that overload must have the implementation's
  *   parameter types exactly.
+ *
+ * Types are compared by the checker's identity, and a type literal is a new type wherever it is written: a set that writes
+ * `{ readonly a: number }` in each signature is refused, and the reason says to name the type once (`WRITTEN_TWICE`).
  *
  * Not lowered, whatever the types: a generic set (an instance is chosen by the overload's type arguments), a rest parameter
  * (the call packs its arguments by the overload), a parameter of the implementation with a default value or a binding
@@ -782,6 +790,13 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
   if (view.type === undefined) return "its implementation has no result annotation, so nothing states what the body returns"
   const typeOf = (node: Node): TypeRef => certain(() => ctx.adapter.typeAt(node)) ?? bug(`no checker type at SyntaxKind ${node.kind}`)
   const text = (type: TypeRef): string => certain(() => ctx.adapter.typeText(type, implementation))
+  const partsOf = (type: TypeRef): readonly TypeRef[] => certain(() => ctx.adapter.unionParts(type))
+  /** Whether each of `parts` reads as a constituent of `type` does. */
+  const readsAs = (parts: readonly TypeRef[], type: TypeRef): boolean => {
+    const texts = new Set(partsOf(type).map(text))
+    return parts.every((part) => texts.has(text(part)))
+  }
+  const readsTheSame = (a: TypeRef, b: TypeRef): boolean => readsAs(partsOf(a), b) && readsAs(partsOf(b), a)
   const signatures = certain(() => ctx.adapter.callSignatures(typeOf(implementation)))
   if (signatures.length !== run.length - 1) return `the checker sees ${signatures.length} call signatures: another declaration of the name adds one`
   const result = typeOf(view.type)
@@ -791,7 +806,7 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
     const shape = ctx.adapter.signatureShape(signature)
     if (certain(() => shape.rest)) return `the rest parameter of ${label} is outside v0`
     const returned = certain(() => shape.returnType) ?? bug(`${label} has no result type`)
-    if (ctx.adapter.typeId(returned) !== ctx.adapter.typeId(result)) return `${label} returns \`${text(returned)}\` where the implementation returns \`${text(result)}\`, and a call would be typed by the first while the body returns the second`
+    if (ctx.adapter.typeId(returned) !== ctx.adapter.typeId(result)) return `${label} returns \`${text(returned)}\` where the implementation returns \`${text(result)}\`, ${readsTheSame(returned, result) ? WRITTEN_TWICE : "and a call would be typed by the first while the body returns the second"}`
     const taken = certain(() => shape.parameters).length
     if (taken > declared.length) return `${label} has ${taken} parameters where the implementation has ${declared.length}`
     for (const [position, type] of declared.entries()) {
@@ -801,27 +816,32 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
         continue
       }
       const passed = certain(() => ctx.adapter.parameterType(signature, position)) ?? bug(`${label} has no type at parameter ${position + 1}`)
-      const agrees = signatures.length === 1 ? ctx.adapter.typeId(passed) === ctx.adapter.typeId(type) : admitsArguments(ctx, type, passed)
-      if (!agrees) return `${label} passes \`${text(passed)}\` to the ${parameter} of the implementation, typed \`${text(type)}\``
+      const foreign = signatures.length === 1 ? [] : foreignArguments(ctx, type, passed)
+      if (signatures.length === 1 ? ctx.adapter.typeId(passed) === ctx.adapter.typeId(type) : foreign.length === 0) continue
+      const twice = signatures.length === 1 ? readsTheSame(passed, type) : readsAs(foreign, type)
+      return `${label} passes \`${text(passed)}\` to the ${parameter} of the implementation, typed \`${text(type)}\`${twice ? `, ${WRITTEN_TWICE}` : ""}`
     }
   }
   return undefined
 }
 
+/** The cause and the fix when two types the checker tells apart read the same. */
+const WRITTEN_TWICE = "written alike but two types to the checker: a type literal written in each signature is a new type each time; name the type once (`type T = …`) and use the name in every signature"
+
 const PRIMITIVE_FACTS = ["stringLike", "numberLike", "booleanLike", "bigintLike", "null", "undefined"] as const
 
-/** Whether every value assignable to `passed` is assignable to `declared` DIRECTLY, not only through `passed`: TypeScript's
- * assignability is not transitive (`{ x; y: number }` to `{ x }` to `{ x; y?: string }`), and the argument of a call reaches
- * the implementation's parameter from its own type. So each constituent of `passed` is a constituent of `declared` too, or a
- * primitive assignable to it (what is assignable to a primitive type is primitive, where the relation is inclusion), or
- * `declared` is `unknown`. */
-function admitsArguments(ctx: LowerContext, declared: TypeRef, passed: TypeRef): boolean {
-  if (ctx.adapter.typeFacts(declared).has("unknown")) return true
+/** The constituents of `passed` with a value that `declared` may not take: none when every value assignable to `passed` is
+ * assignable to `declared` DIRECTLY, not only through `passed`. TypeScript's assignability is not transitive (`{ x; y: number }`
+ * to `{ x }` to `{ x; y?: string }`), and the argument of a call reaches the implementation's parameter from its own type. So
+ * each constituent of `passed` is a constituent of `declared` too, or a primitive assignable to it (what is assignable to a
+ * primitive type is primitive, where the relation is inclusion), or `declared` is `unknown`. */
+function foreignArguments(ctx: LowerContext, declared: TypeRef, passed: TypeRef): readonly TypeRef[] {
+  if (ctx.adapter.typeFacts(declared).has("unknown")) return []
   const own = new Set(certain(() => ctx.adapter.unionParts(declared)).map((part) => ctx.adapter.typeId(part)))
-  return certain(() => ctx.adapter.unionParts(passed)).every((part) => {
-    if (own.has(ctx.adapter.typeId(part))) return true
+  return certain(() => ctx.adapter.unionParts(passed)).filter((part) => {
+    if (own.has(ctx.adapter.typeId(part))) return false
     const facts = ctx.adapter.typeFacts(part)
-    return PRIMITIVE_FACTS.some((fact) => facts.has(fact)) && certain(() => ctx.adapter.isAssignable(part, declared)) === true
+    return !(PRIMITIVE_FACTS.some((fact) => facts.has(fact)) && certain(() => ctx.adapter.isAssignable(part, declared)) === true)
   })
 }
 
