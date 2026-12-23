@@ -3,7 +3,7 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf134-impl-T-P6-90
 claimed_at: 2026-12-23T05:04:54Z
 size: M
@@ -57,11 +57,11 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 4. A name no use of which is lowered (`_` in `offsetToSecs`) needs no element.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0: the shape of `fromISO`, each admitted use with an out-of-range read and an unmatched group, one refused use of each kind, Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0: the shape of `fromISO`, each admitted use with an out-of-range read and an unmatched group, one refused use of each kind, Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -69,3 +69,42 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T06:41Z · wf134-impl-T-P6-90 · in-progress → review
+- Note on the prompt: it called this a change-request fix with an existing worktree; there was none and the task was `todo`, so its NEW CLAIM line applied. This is the first implementation. Claim `3f6c79e42` (CCR-EL-368; hub `packages/front/src/lower/expr.ts` shared 1/2; touches + spec 008, the registers, the census). Amendments on `main`: `93ffdecbc` (+ `lower/context.ts`), `13da9602d` (+ the seven tests and two fixtures that pinned `TSL-E246` at the declaration), `f2310e2e1` (+ `lower-panic.test.ts`, after T-P6-89 merged).
+- Did:
+  - A local bound to an index read (`const x = xs[i]`, a name without a default of a destructuring declaration or parameter, an alias of such a name) is declared `T | undefined`, the flag-on TSIR (`stmt.ts` `bindName`; the register is in `context.ts`, cleared with the local ids). Each use is judged in `lowerIdentifier`, never by the checker's type at the read: where a test of the program proves the name present, the element; else, where T-P6-88's `useTakesAbsent` admits the use, the option; else `TSL-E246` at the use. A call of the name and a write below it follow the same rule.
+  - `provenPresent`: the condition of an enclosing `if`, `?:`, `while` or `for`, the left operand of `&&` / `||`, or an earlier `if` of the same statement list whose other branch leaves it; by truthiness, `===` / `!==` with `undefined` or a literal, or `typeof`. It holds in closures, since the name is never assigned again. A wrong proof would fail the model (`getDM`), never give a value.
+  - Refused at the declaration: a name assigned again (closures and destructuring assignments included), declared at another type, of an `unknown` element (T-P6-100), a module constant, a nested pattern.
+  - Two holes of the shared rule, found while probing and closed for direct reads too. (1) On `main`, `if (v !== xs[i])` over `"a"[]` let the checker exclude `"a"` from `v`: `unitEq([], 0, "a")` was 2 in Node and another value in Lean. Such a comparison of a single-valued read is now refused, unless with a literal or `undefined`. (2) `xs[i] ?? d` is typed as the element alone: refused when `d` is not assignable to it.
+- Instructions: 1 as above. 2: `fromISO` is extracted with no change to its text. 3: a closure (`closure`, `closureElement`), a reassigned `let` (four shapes, refused), an argument, a returned value and an item of a literal each have a test. 4: `unused`, and `_` in `offsetToSecs`.
+- tempo, D-13 §6 core, before → after, with the next refusal: `fromISO` `TSL-E246` → **extracted**; `date`, `monthDays`, `yearDays`, `addDay`, `sameDay`, `diffDays` (and `monthEnd`, `dayOfYear`) `TSL-E217` → `TSL-E240`, all for one cause: `date()` calls `date.trim()`, an opaque external that "may throw anything", beside its own `Error`. `iso8601`, `iso8601Match`: extracted, unchanged. `offsetToSecs` `TSL-E246` → `TSL-E217` (`validOffset`, `TSL-E213`). Census: tempo 18 → 19 extracted, TSL-C3 14.10 % → 14.29 % (75/525), `TSL-E246` 8 → 6, `TSL-E217` 81 → 36, `TSL-E240` 46.
+- **T-P6-03b is not unblocked by this task alone.** Filed **T-P6-99** (critical path; T-P6-03b and T-P6-EXIT wait on it): `String.prototype.trim` as a call form; its Lean function exists. On a scratch copy without the `trim` call, the whole core is extracted (64 values against 19). Filed **T-P6-100**: a name of an `unknown[]` element narrowed by `typeof` emits Lean that does not type-check, with the flag on as well.
+- Acceptance:
+  - `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0, 125 passed (122 front, 3 translate: 48 functions, each row a `#guard` in real Lean against a Node run, and a control that must fail)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; no file changed
+  - `node scripts/tsl-census.mjs --corpus generality`, then `--check` → exit 0
+  - mutants: under Probes
+  - `npx vitest run packages/front packages/translate` with `tests/{vitest-projects,check-plan,check-builtin-ids,census-generality,mutation-scope}.test.ts` → exit 1, 13201 passed, 1 failed: `vitest-projects` rule (d), the new translate test not yet in `SPAWNING_TESTS`. Fixed in the next commit (that one line); `vitest-projects` with the two task files → exit 0, 132 passed. No source changed after the suites.
+  - `pnpm check` → deferred to §9 step 5
+- Pre-review gate, one module each with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0: 10, 11, 12, 14, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 80-drt-pr, 80-lake-oracle, 83, 84, 85, 86, 87, 88, 89.
+- Cheap gates → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-90`, `check-registries`, `check-links`, `check-ccr`, `check-lean-axioms.mjs TsLeanCorpus`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-94 (`git merge-tree --write-tree --name-only tsl/T-P6-94-json-stringify-absent HEAD` → exit 1 on the append-only `spec/README.md` and EL-COMP-008 histories only)
+- Tree: `5a567403f27572f07212d7fcc6e5ffb5b3ad003b` (before this entry), base `bded06a2e`
+- Baseline-only: n/a (no full check run)
+- Probes: 91 hand-applied mutants on the final source, 90 killed, each by `packages/front/test/unchecked-index-names.test.ts` (with `unchecked-index-uses` and `destructuring-declarations`). By group, mutation → killing test:
+  - the read: never proven, never held, always / never takes → inThen, returnedElement, template; the register not cleared → "judged in its own declaration only"; the callee guard dropped / always → calledAbsent / called
+  - `bindName`: assigned again, by spelling, `unknown`, other type, option type, element type, not registered, declared type kept → reassigned, forName, unknownElement, wider, annotatedOption, afterReturn; the scan of the own declaration only / of a shorthand's property → reassigned / reassignedShorthand; the write guard dropped / always → fieldWrite / "a write below a name"
+  - `??`, `===`, declaration and pattern clauses: 9 → nullishRead, rightOfNullish, oneValueRead, oneValueConstant, "a module constant", nestedPattern
+  - `absentElementType`: 4 → negatedLocal, honestAlias, honestElement, alias
+  - `provenPresent` (19), `provesPresent` (21), constants (6), `leaves` (9), `testsElementOption` (3): each clause removed, widened or inverted → the fixture function named for it (inElse, whileTest, forInitializer, rightOfOr, beforeTest, afterThenOnly, eitherAnd, eitherRight, comparedUnknown, typeofOtherName, numberTest, afterHalfLeaves, provenTest, …)
+  - Survivor, equivalent: `provesPresent` through any prefix operator (not only `!`). The condition is lowered before the read it guards, and `-x`, `+x`, `~x` of a name that may be absent refuse it there.
+  - The first round left 25 alive: 21 got a test, two guards were redundant and are removed, one is the survivor above, one mutant went with a removed guard.
+- Regenerated artifacts: the generality census (`census.json`, `report.md`); goldens, Lean corpus and digest unchanged
+- Flakes: none
+- Evidence: the committed census; scratch logs under the worktree's `.tmp/`
+- Deviations:
+  1. The new fixture is not in the `lower-panic` sweep; the new checker reads are reached there through `flag-dependent-types`, whose query list gains `isAssignable`.
+  2. A tested `&&` / `||` of a name differs from the flag-on TSIR, as for a direct read (T-P6-88); its rows agree with Node.
+- Open: `x.n++` below a name that may be absent is refused `TSL-E215`, whose text does not name the cause. Not followed as proofs, so refused: a test held in a variable, a type predicate, `x && x.length` as a value.
+- Next: T-P6-99, then T-P6-03b's core can be measured again. T-P6-93 waits on this task for `lower-panic.test.ts`.
