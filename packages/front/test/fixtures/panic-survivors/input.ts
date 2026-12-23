@@ -124,3 +124,10 @@ export const firstBoth = (xs: readonly Both[]) => xs[0]
 // T-CHK-47: one member of the refused enum, and a union of a member with a plain literal (the set-aside enum's members refuse).
 export const idMixedA = (m: Mixed.A): number => (m === "a" ? 1 : 2)
 export const idMixedOr = (m: Mixed.A | "z"): number => (m === "z" ? 1 : 2)
+// T-P6-94: `JSON.stringify` of a class instance reads the instance's properties for a `toJSON`: a lost read never admits it.
+export class HiddenJson {
+  toJSON(): undefined {
+    return undefined
+  }
+}
+export const hiddenJson = (): string => JSON.stringify(new HiddenJson())
