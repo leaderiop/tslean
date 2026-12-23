@@ -3,7 +3,7 @@ id: T-P6-98
 title: "A function type written alike in each signature of an overload set is one type: `format` of tempo"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf136-impl-T-P6-98
 claimed_at: 2026-12-23T15:47Z
 size: S
@@ -46,7 +46,7 @@ An overload set whose signatures each write the same function type (`partFilter?
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/overload-function-types.test.ts packages/front/test/overloaded-functions.test.ts` → exit 0: the filter parameter of `format`, optional and not, and pairs that differ in one parameter, the result, optionality or a rest (refused)
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
-- [x] Hand-applied mutants of the new rule are killed
+- [ ] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -81,3 +81,28 @@ An overload set whose signatures each write the same function type (`partFilter?
 - Flakes: none
 - Deviations: 1. `touches` amended on `main` before the edits (d967f4b7a): `overloaded-functions.test.ts` and its refused fixture, whose row `literalSingle` was the form this task admits (it now writes an object literal; a new row `functionSingle` is a refused pair of function types), and the generality census. 2. `{ (n: number): number }`, a type literal holding one call signature, is not compared by content: it is still refused when written in each signature, with the advice to name it. 3. The pairs are extracted without the type check, because TypeScript itself rejects some of them.
 - Open: `format` needs `DateInput | FormatOptions` (`TSL-E103`, out of scope). A probe of a similar body suggests a further refusal behind it: `.filter(partFilter ?? …)`, a function value handed to `filter` over a local, is `TSL-E309`.
+
+### 2026-12-23T16:34Z · wf136-rev-T-P6-98 · review → in-progress (changes requested)
+- Reviewed `05233354a` on `main` `d967f4b7a` (unmoved, no rebase needed). The rule is right on every probe and the code needs no change; the bounce is for a part of it no test holds.
+- Findings:
+  - [ ] **F1 (blocking, tests only): the comparison of the result by identity, and the refusal of a function type literal inside another, are untested.** EL-COMP-008 (1.107) states both as refused. Three mutants of `functionTypeKey` survive `overload-function-types.test.ts`; the first two were also run against `overloaded-functions.test.ts`:
+    - result by text: `ctx.adapter.typeId(result)` → `certain(() => ctx.adapter.typeText(result))`. It extracts `mk` with `(n: number) => { readonly a: number }` as the result of each signature, which the branch refuses `TSL-E230` (instruction 2);
+    - result by `typeKey(ctx, result)`, and parameters by `typeKey(ctx, declared)`: nested function type literals become one type.
+
+    Fix, tried in a reverted edit (the unmutated file passes, all three mutants are killed): add to `PAIRS`, beside `objectLiteral`:
+
+    ```ts
+    ["objectLiteralResult", "(n: number) => { readonly a: number }", "(n: number) => { readonly a: number }", false],
+    ["functionParameter", "(f: (n: number) => number) => number", "(f: (n: number) => number) => number", false],
+    ["functionResult", "(n: number) => (m: number) => number", "(n: number) => (m: number) => number", false],
+    ```
+
+    The acceptance box "Hand-applied mutants of the new rule are killed" is unticked until then.
+  - [ ] **F2 (not blocking): file the next refusals of `format` (§6 step 5).** No open task names `DateInput | FormatOptions` (`TSL-E103`) or `.filter(partFilter ?? …)` (`TSL-E309`, deviation "Open"); once this task is `done`, only its log does.
+- Step 1: tracker diff empty; `check-plan.mjs --touches-diff T-P6-98` → exit 0. Deviations 1 to 3 accepted (2 is conservative and its message gives the way out).
+- Step 2, exit 0 each: the two task test files (79 passed); `tsl-census.mjs --corpus generality --check`; `npx vitest run packages/front`. The census diff is `format` alone, `TSL-E230` → `TSL-E103`, and ranks.
+- Step 3: 19 independent mutants, 16 killed; the 3 survivors are F1. Killed: type parameters, `this`, predicate, rest, optional, only the first parameter compared, equal parameters counted once, parameter by text, union order, `every` → `some`, the union's own identity, other constituents dropped, any of the three call sites back on `typeId`, a function declaration taken for a literal.
+  - 32 pairs of throwaway sets (destructured parameters, rest over a tuple alias, conditional and mapped types, assertions, constructors, intersections, unions, `typeof x`), each beside its two types mapped alone: every pair extracted has the same `fn` on both sides; no crash.
+- Step 4, exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `drt-mutation.mjs --check-fresh`. Load 9 to 12.
+- Not run: the check-steps, the train-bounce guards and the full check (§9 step 5, only when approving). Baseline-only: n/a.
+- Next: after F1, this review repeats steps 1 to 4 for the new diff, then the pre-merge gate.
