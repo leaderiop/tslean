@@ -35,6 +35,8 @@ touches:
   - "packages/cli/test/smt-differential.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/thrown-type-long-chain.test.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
