@@ -123,3 +123,26 @@ No wrong output is known: `holdsRecord` answers `true` past the bound (it refuse
 - Deviations: (1) three touches amendments on `main`, each before the edit: 5a2c8ebc1 (front test), c8186f7bf (`decls.ts`; without the guard the existing test "a table is a resolver only when its `resolve` is a function" fails, and the task says the behaviour does not change), 5f05d14e9 (translate test). (2) The assignment names only §7 exceptions (a)/(b) for an implementer full check; the protocol's (c) applies here and was followed.
 - Open: `programTypeResolver` (`packages/front/src/throws.ts:70`) is another hand-written `TypeResolver`, with `resolve` and `declares` only. It reads the lens (`unaliased`, `TypeTable.decl`), so it is no copy under D-09 and is not in this task's table; replacing it by `declResolver` would add `enumerates` and `fields`, which may change form derivation. Left alone, not filed.
 - Next: reviewer. T-TRK-EXIT waits on this task.
+
+### 2026-12-23T16:40Z · wf134-rev-T-TRK-48 · review → review (approved (train))
+- Did: reviewed the diff against Deliverables, Pitfalls, Out of scope and D-09/D-10; rebased onto `main` twice (T-P6-96 and T-P6-100 landed during the review, then two plan-only commits); no conflict, `git range-diff` shows the five commits unchanged. Verdict: **approved (train)**.
+- Acceptance (reviewer's own runs, on the tree rebased onto d967f4b7a, 2220ceaa3; the commits of `main` after it change only plan files):
+  - the `function|const` grep → only `packages/tsir/src/decls.ts` (5 lines); `rg '"resolve" in'` → only `packages/tsir/src/decls.ts` (1 line)
+  - `npx vitest run tests/declaration-lens-guard.test.ts packages/tsir packages/front packages/translate tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/t-p5-08-adapter-boundary.test.ts` → exit 0, 475 files, 15233 tests (a superset of the acceptance command, of the §7 package suites and of the eight train-bounce guards); before the rebase: exit 0, 473 files, 15217 tests
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0, byte-identical (53 goldens, 158 corpus files)
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-TRK-48` (11 paths, all inside) → exit 0
+  - check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 79, 83, 84, 85, 88 → exit 0 each
+  - "`pnpm check` exits 0": not run, left unticked for the train (§9.1)
+- Tree: 1f4ff07950fad17e34b540368ef170c614ace724 before this entry; base 6deb3f790.
+- Baseline-only: yes (no failure at all in the runs above; the 3 known tests are outside them).
+- Red first, reproduced: with `main`'s seven sources the guard test and two alias-chain tests fail (3 failed, 18 passed).
+- Probes: 22 independent mutations, 20 killed, 2 survivors. Killed: `holdsRecord` (declaration looked up by the alias's id; option, map value, function result, tuple), `declResolver` (enumerates, fields, declares), the lens (function guard inverted; raw `decl` following aliases), `projectionOf` (records swapped; outer not checked), `holdsUnknown` (unknown id), the guard test (a copy planted in front, cli and drt; scan not recursive; `const` dropped; double quote dropped; trailing word boundary dropped).
+  - Survivors, both on lines this task did not change, run against targeted files only: `holdsRecord` answers `false` for a direct ref to an undeclared id, and `admittedShape` (`unknown-uses.ts`) answers `true` for one. Not a finding against this task.
+- Hubs: `hub packages/front/src/lower/expr.ts: clean` (co-holder T-P6-100 merged first; the rebase had no conflict in it). `packages/tsir/src/builtins/forms.ts`: no co-holder.
+- Regenerated artifacts: unchanged (R4: none listed).
+- Flakes: none.
+- Deviations: (1) the three touches amendments are on `main`, each before its edit: accepted. The `decls.ts` guard keeps the behaviour of two removed copies, and inverting it is killed. (2) The implementer's full check under §7 (c): accepted, the protocol wins over the prompt. (3) The cold `.lake` fault: did not occur in the reviewer's runs. (4) `programTypeResolver` left alone: accepted, it reads the lens and is outside this task's table.
+- Open: the alias-chain test's "an id no declaration has" case reaches the id through aliases, so it does not cover a direct ref (first survivor).
+- Next: the merge train.
+
+train: ready
