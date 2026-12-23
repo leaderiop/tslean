@@ -50,6 +50,9 @@ export function argSecondPart(o: OwnOrBelow): number { return readsOnly(o) }
 export function argBothParts(o: BothOwn): number { return readsOnly(o) }
 export type BelowOrOwn = { readonly kind: "below"; readonly p: W } | { readonly kind: "own"; readonly p: Pt }
 export function argFirstPart(o: BelowOrOwn): number { return readsOnly(o) }
+export interface V { readonly x: number; readonly y: number; readonly w: number }
+export type BelowTwice = { readonly kind: "one"; readonly p: W } | { readonly kind: "two"; readonly p: V }
+export function argBelowTwice(o: BelowTwice): number { return readsOnly(o) }
 export class Kinded {
   readonly kind: "a" | "b"
   readonly p: Pt
@@ -172,6 +175,7 @@ describe("widerRecordFlow looks at the fields of a record class", () => {
     await refused("argSecondPart", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
     expect((await judged("argSecondPart")).messages).toContain('a value of type `{ readonly kind: "below"')
     await refused("argFirstPart", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
+    await refused("argBelowTwice", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
   })
 
   it("an argument with one part that only drops a key below is never deferred to its callee", T, async () => {
