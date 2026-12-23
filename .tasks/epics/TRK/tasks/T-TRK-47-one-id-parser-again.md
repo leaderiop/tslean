@@ -3,7 +3,7 @@ id: T-TRK-47
 title: "No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: in-progress
+status: review
 owner: wf134-impl-T-TRK-47
 claimed_at: 2026-12-23T12:34Z
 size: S
@@ -83,13 +83,13 @@ No wrong output is known. The copies differ from `idModule`/`idName` on malforme
 - **Kept unchanged (regression guards):** every message and digest expectation.
 
 ## Acceptance criteria
-- [ ] `rg -n -e "indexOf\(['\"]#" -e "split\(['\"]#" -e "\[\^#\]" packages/*/src scripts --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts'` → only lines that parse no TSIR id, each named in the handoff (today: `scripts/check-harness.mjs:56`, a link target, and `scripts/mutation-policy.mjs:387`, a heading)
-- [ ] `rg -n "moduleOfId|moduleOfKey" packages/*/src` → no match
-- [ ] `npx vitest run tests/id-grammar-guard.test.ts packages/tsir/test/ids.test.ts` → exit 0; each guard pattern is killed by a planted violation
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `rg -n -e "indexOf\(['\"]#" -e "split\(['\"]#" -e "\[\^#\]" packages/*/src scripts --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts'` → only lines that parse no TSIR id, each named in the handoff (today: `scripts/check-harness.mjs:56`, a link target, and `scripts/mutation-policy.mjs:387`, a heading)
+- [x] `rg -n "moduleOfId|moduleOfKey" packages/*/src` → no match
+- [x] `npx vitest run tests/id-grammar-guard.test.ts packages/tsir/test/ids.test.ts` → exit 0; each guard pattern is killed by a planted violation
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - `lean-names.ts` `localName` is not `idName`: it keeps `x#2` on purpose (its comment says why). Do not migrate it.
@@ -99,3 +99,38 @@ No wrong output is known. The copies differ from `idModule`/`idName` on malforme
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T13:24Z · wf134-impl-T-TRK-47 · in-progress → review
+- Did: every site of the table, plus one that appeared since the filing (`packages/tsir/src/clock.ts:105`, T-P6-60), reads `idModule` / `idName`; `moduleOfId` and `moduleOfKey` are deleted. `tests/id-grammar-guard.test.ts` scans `packages/*/src` and `scripts` for the acceptance's three patterns and four more (a strip of the kind by regular expression, by its length, after a kind test, or as `id.slice(2)`), with a planted red line for each and a named, reasoned exemption list whose entries must still match.
+- Outcomes on ids `idModule` has no module for:
+  - `claims.ts`: an id with no `#` keeps its outcome (the text after the kind), stated in the code and tested. An id with two `#` used to give the text up to the first `#`; it now gives all of the text after the kind.
+  - `drt/src/run.ts`: such a key is unpinned, tested. A key with no kind (`a.ts#f`) was compared before; the DRT's keys are `v:` ids.
+  - `census-generality.mjs`: it names nothing. An `x:pkg#ext` or two-`#` id used to give a name.
+  - `front/src/lower/expr.ts`: only a source path that itself holds a `#` is affected (`isPathId` in `schema.ts` rejects its ids). Probed with a file `a#b.ts`: a method reading `this.<accessor>` was extracted with malformed ids and is now refused TSL-E217; `new C(…)` is TSL-E205 before and after.
+- Message change: two translator messages name a numbered local by its source name (`x`, not `x#2`), as T-OUT-09 did for TSL-E313: the overlapping write-back places (TSL-E500, `backward-mode.ts`) and the reference run's read of an absent value (`model-run.ts`). No existing expectation was edited.
+- Acceptance:
+  - the first `rg` command → 2 lines, neither parses an id: `scripts/mutation-policy.mjs:387` (a heading), `scripts/check-harness.mjs:56` (a link target)
+  - `rg -n "moduleOfId|moduleOfKey" packages/*/src` → no match (exit 1)
+  - `npx vitest run tests/id-grammar-guard.test.ts packages/tsir/test/ids.test.ts` → exit 0, 24 passed; each pattern is red on its planted line
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0
+  - `pnpm check` exits 0: left unticked, deferred to §9 step 5
+- Other gates: `check-front-hygiene.mjs` → exit 0; `gen-loop-examples.mjs --check` → exit 0; `check-plan.mjs --touches-diff T-TRK-47` → exit 0, 16 paths inside.
+- Full check (§7 exceptions (a) `scripts/**` and (c) rewired call sites), once, on `d0ade0f5a`: `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; 18155 tests passed, 3 failed, all `evaluate-decision.differential`. baseline-only: yes. It ran the whole vitest suite of each touched package.
+- Mutations (mutation → killing test), 19 killed of 19:
+  - `clock.ts` `idName(use.target)` → the id → `front/test/clock-reads.test.ts`
+  - `throws.ts` `idName(type.decl)` → the id → `front/test/mutation-specs-effects-throws.test.ts`
+  - `funs.ts`, both `local` → the id → `translate/test/constant-calls-function.test.ts`
+  - `model-run.ts` constant being evaluated, and constant read → the id → `translate/test/mutation-model-run-exprs.test.ts`; local read → `ref.slice(2)` → `translate/test/id-grammar-names.test.ts`
+  - `translation.ts` `idName(m)` → the id → `translate/test/constant-calls-function.test.ts` or `constant-names-function.test.ts` (run together)
+  - `backward-mode.ts` → `path[0]!.slice(2)` → `translate/test/id-grammar-names.test.ts`
+  - `verify.ts` `idName(d.decl)` → the id: survived `schema-domain-report.test.ts`, so a test was added → `tests/id-grammar-callers.test.ts`
+  - `drt/src/run.ts` → always `"a.ts"`, and → always `""` → `tests/id-grammar-callers.test.ts`
+  - `claims.ts` fallback → `""`, and `idModule` removed → `tests/id-grammar-callers.test.ts`
+  - `census-generality.mjs` guard removed → `tests/id-grammar-callers.test.ts`; `.split(".")[0]` removed → `tests/census-generality.test.ts`
+  - `lower/expr.ts` accessor callee without the name, without the module, and `rel` undefined → `front/test/class-member-kinds.test.ts`
+- Hub `packages/front/src/lower/expr.ts`: held shared 1/2, no co-holder, so no merge-tree run.
+- Touches amended on `main` before the edits (§6 step 3): `packages/tsir/src/clock.ts`; `tests/id-grammar-callers.test.ts` and `packages/translate/test/id-grammar-names.test.ts`. `vitest.config.ts` gains one `SPAWNING_TESTS` entry only (§8).
+- Deviations: the guard is a line scan. It does not see a parse split over two lines, or `slice(2)` of a variable named otherwise than `id`, `ref`, `decl`, `target`, `callee` or `key`.
+- Open: none. / Next: review; the diff matches §7 exception (a), which §9 step 5 lists as a solo merge.
