@@ -3,7 +3,7 @@ id: T-P6-91
 title: "What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf135-impl-T-P6-91
 claimed_at: 2026-12-23T06:15Z
 size: M
@@ -56,11 +56,11 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 3. The generators of the DRT pass deterministic functions: say so where the DRT states what it does not cover.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/function-parameter-determinism.test.ts` → exit 0: a parameter, a field, a port operation, a known function value (no entry)
-- [ ] `ts-lean verify` lists the reliance for a theorem about `viaFn`
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/function-parameter-determinism.test.ts` → exit 0: a parameter, a field, a port operation, a known function value (no entry)
+- [x] `ts-lean verify` lists the reliance for a theorem about `viaFn`
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -68,3 +68,32 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T07:26Z · wf135-impl-T-P6-91 · in-progress → review
+- Did: each call of a function a declaration is given relies, located, on that function answering equal calls equally: one `external` assumption `a:function-input.<name>.<n>` (`functionInputAssumptions`, `packages/front/src/external-reads.ts`; attached in `extract.ts`; the Effect half is `EFFECT_APPLICATIONS` in `adapters/effect.ts`). No declaration is refused, no kind and no report key is added. Spec EL-COMP-013 §3 (table) and §4, EL-COMP-009 §8.6, CCR-EL-371.
+- **Instruction 1, measured before the rule.** For `viaFn = (f: () => number) => f() - f()`, for a caller of it, and for a port operation called twice, `∀ v, … = pure v → v = .int 0 ∨ v = .nan` was proved (for the port, given that the operation answers a value), and `ts-lean verify --project … --proofs …` reported all three PROVEN, `kernelChecked`, on `a:realm.1` to `a:realm.8` and `b:model-fault` (the port also `a:effect.sequential.viaPort`). Nothing said two calls are equal. After the rule the same theorems are PROVEN and list `a:function-input.viaFn.1` and `.2` (`viaFn` and its caller) and `a:function-input.viaPort.1` and `.2`.
+- **Instruction 2.** The reliance, with the existing kind `external`: its text says it. What has an entry: a call of a value that can come from a parameter, a field, an element, or the answer of such a function; a library member that calls the operand it is handed; every port operation call; the run of an Effect value the program does not build (an Effect is a function of its services in the model, so `yield* e` twice is the same fault). A function whose every value is a lambda or a declaration of the program has none.
+- **Instruction 3.** A new entry of `BLIND_SPOTS` (`packages/drt/src/run.ts`) and EL-COMP-009 §8.6.
+- Counts: corpus 5 entries on 4 functions (`Directory.findUser`, `checkout`, `activate` twice, `SignatureHistory.signaturesFor`), all port operations. compare-versions, luxon, std-semver, tempo, zod: 0.
+- Acceptance and pre-review gate (suites run before the last two rebases, which brought plan files only):
+  - `npx vitest run packages/front/test/function-parameter-determinism.test.ts` → exit 0. A field is read into a local or a pattern first: `b.now()` itself was already refused, `TSL-E214`
+  - `ts-lean verify` lists the reliance for a theorem about `viaFn` → above, and without Lean in `packages/cli/test/function-input-register.test.ts`
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 on the committed files; the 4 changed goldens gain exactly the 5 entries; the Lean corpus is unchanged
+  - `npx vitest run packages/front packages/cli packages/drt packages/translate packages/tsir packages/smt` → exit 0, 553 files, 16683 passed
+  - `TSL_CHECK_PROFILE=ci npx vitest run tests` → exit 1, 1156 passed, 3 failed: the three KNOWN-FAILURE rows of evaluate-decision.differential
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-91`, `check-registries`, `check-links`, `check-ccr` → exit 0
+  - check-steps 10 to 14, 60, 67, 70, both 71, 72 to 76, 78, 79, both 80, 82 to 86, 88, 89, 90 → exit 0
+  - `pnpm check` → deferred to §9 step 5
+- Regenerated: digest, claims part: `register` gains the 5 ids, nothing else changes (956 theorems PROVEN before and after). `.reports/tsl/drt/pr.json`: 4 `tsirHash` values and the new blind spot, no count. `drt-mutation --check-fresh`: fresh.
+- Probes: 51 of 51 hand-applied mutants killed by the two new test files. `external-reads.ts` (38): each binding source, each branch of a conditional and of `??`, cast, literal, `undefined`, option and reference types, an unresolved type, both recursion guards, the owner in a local's key, what a known and an unknown callee answer, returns of nested lambdas, stored operands, `extCall`, constants, the counter, a callback's answer, each place an entry is made. `adapters/effect.ts` (7): items of `Effect.all`, `succeed`/`fail`/`gen`, the port operation and its name, a library not its own. `extract.ts`: not attached. `verify.ts` (4): the attribution and each of its three id forms.
+- Tree: fcb16aa7b132c7d89591f7699e72f40233a572d5 (before this entry); base 6a65e934d
+- Baseline-only: yes. Flakes: none. Load 9 to 56.
+- Deviations:
+  1. `verify.ts` gives an entry whose id names a declaration to that declaration. By span alone the second instance of a generic lost its entry. The same line repairs `a:effect.sequential.<name>` and `a:realm.4.<name>`, which had that fault on `main`.
+  2. The Effect values are beyond the letter of the Goal (function-typed inputs); see Instruction 2.
+  3. `verify.ts` was first edited in the worktree a few minutes before its amendment landed on `main` (uncommitted; no active task held it).
+  4. `port-operation-contract.test.ts` selected the port contracts as "every `external` assumption"; it now leaves the new ids out.
+  5. T-TRK-47 waits on this task (`verify.ts`, `run.ts`; V10).
+  6. estimate miss: the amendments added three `src` files, two of them in other packages (cli, drt).
+- Open: T-P6-101 (filed): counted ids (`a:cast.<n>`, `a:nonNull.<n>`, number inputs) still go to the first of several declarations with one span; it also adds the sentence to EL-COMP-011 §5, which T-P6-94 holds. An entry can be recorded for a function that is in fact the program's own (one read out of an object literal's field): the analysis does not follow fields.
+- Next: reviewer: look first for a way to call or run a given function that has no entry.
