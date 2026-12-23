@@ -47,7 +47,7 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E100 | 39 | 3 | 2 | 34 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
 | TSL-E217 | 36 | 28 | 7 | 1 |
-| TSL-E103 | 16 | 1 | 6 | 9 |
+| TSL-E103 | 17 | 1 | 7 | 9 |
 | TSL-E244 | 16 | 2 | 2 | 12 |
 | TSL-E214 | 13 | 5 | 7 | 1 |
 | TSL-E117 | 10 | 0 | 7 | 3 |
@@ -55,10 +55,10 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E107 | 9 | 0 | 0 | 9 |
 | TSL-E313 | 9 | 1 | 8 | 0 |
 | TSL-E205 | 7 | 5 | 1 | 1 |
-| TSL-E230 | 6 | 0 | 5 | 1 |
 | TSL-E246 | 6 | 0 | 5 | 1 |
 | TSL-E115 | 5 | 0 | 3 | 2 |
 | TSL-E123 | 5 | 0 | 2 | 3 |
+| TSL-E230 | 5 | 0 | 4 | 1 |
 | TSL-E235 | 3 | 3 | 0 | 0 |
 | TSL-E242 | 3 | 0 | 0 | 3 |
 | TSL-E303 | 3 | 3 | 0 | 0 |
@@ -95,14 +95,14 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 11 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
 | 12 | extract | TSL-E214 | object literal without a mapped record type | 4 | 4 | 2 | 2 | 2 | 0 |
 | 13 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
-| 14 | extract | TSL-E230 | function <name> is overloaded | 3 | 3 | 2 | 0 | 2 | 1 |
+| 14 | extract | TSL-E103 | union of object, primitive members | 3 | 3 | 2 | 0 | 2 | 1 |
 | 15 | extract | TSL-E214 | a read of `<name>` of a match array | 3 | 3 | 1 | 3 | 0 | 0 |
 | 16 | extract | TSL-E235 | a switch case label must be a string, boolean, null or integer literal | 3 | 3 | 1 | 3 | 0 | 0 |
 | 17 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
 | 18 | extract | TSL-E260 | `<name>` | 3 | 3 | 1 | 0 | 3 | 0 |
 | 19 | extract | TSL-E261 | no declaration follows the `<name>` block | 3 | 3 | 1 | 0 | 3 | 0 |
 | 20 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 3 | 3 | 1 | 3 | 0 | 0 |
-| 21 | extract | TSL-E103 | union of object, primitive members | 2 | 2 | 2 | 0 | 1 | 1 |
+| 21 | extract | TSL-E230 | function <name> is overloaded | 2 | 2 | 2 | 0 | 1 | 1 |
 | 22 | extract | TSL-E100 | `any` from a declaration file | 2 | 2 | 1 | 0 | 2 | 0 |
 | 23 | extract | TSL-E100 | implicit `any` of a variable declared without a type <name> an initializer | 2 | 2 | 1 | 2 | 0 | 0 |
 | 24 | extract | TSL-E103 | union of intersection members | 2 | 2 | 1 | 0 | 0 | 2 |
