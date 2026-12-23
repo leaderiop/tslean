@@ -1,7 +1,7 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
 import { certain } from "../tsapi.ts"
-import type { Node, SignatureRef, TypeRef } from "../tsapi.ts"
+import type { Node, SignatureRef } from "../tsapi.ts"
 import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, freshSynthesizedLocal, refuseExpr, type LowerContext } from "./context.ts"
@@ -21,8 +21,8 @@ export function ownSignature(ctx: LowerContext, fn: Node): SignatureRef | undefi
   const type = certain(() => ctx.adapter.typeAt(fn))
   const listed = type === undefined ? [] : certain(() => ctx.adapter.callSignatures(type))
   const own = certain(() => ctx.adapter.signatureOfDeclaration(fn))
-  if (own === undefined || listed.length === 0 || (listed.length > 1 && listed.includes(own))) return undefined
-  return own
+  const besideOthers = listed.length > 1 && listed.some((signature) => signature === own)
+  return listed.length === 0 || besideOthers ? undefined : own
 }
 
 /** A parameter with a default value (`function f(x: T = e)`, a lambda's `(x: T = e) => …`, a method's), T-P6-31.
@@ -63,7 +63,8 @@ export function lowerDefaultParameter(
   // The type at the call boundary is the signature's parameter type (`getTypeOfParameter`: the declared type plus
   // `undefined` for a parameter with an initializer), the type the function's own `fn` type maps (`types.ts`
   // `mapSignature`), so the definition and every reference to it as a value agree.
-  const declared = signatureParameterType(ctx, fn, position)
+  const own = ownSignature(ctx, fn)
+  const declared = own === undefined ? undefined : certain(() => ctx.adapter.parameterType(own, position))
   if (declared === undefined) return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its function has no single signature to read its type from`)
   const boundary = mapType(ctx.types, declared, parameter.name, 0)
   if ("code" in boundary) return boundary
@@ -102,13 +103,6 @@ export function lowerDefaultParameter(
     param: { id: argId, name, type: boundary },
     binding: { k: "let", id, name, type: bodyType, mutable: false, init: value },
   }
-}
-
-/** The type at the call boundary of the parameter at `position` of `fn`'s own signature (`getTypeOfParameter`), the type
- * the function's own `fn` type maps; `undefined` when `fn` has no single signature (`ownSignature`). */
-function signatureParameterType(ctx: LowerContext, fn: Node, position: number): TypeRef | undefined {
-  const own = ownSignature(ctx, fn)
-  return own === undefined ? undefined : certain(() => ctx.adapter.parameterType(own, position))
 }
 
 /** A parameter whose name is an array or object binding pattern, of a declaration, a method or a lambda (T-P6-45):
@@ -154,7 +148,8 @@ export function lowerPatternParameter(
     if ("code" in names) return names
     return { param: defaulted.param, head: [defaulted.binding, ...(names as readonly Extract<TsirStmt, { k: "let" }>[])] }
   }
-  const declared = signatureParameterType(ctx, fn, position)
+  const own = ownSignature(ctx, fn)
+  const declared = own === undefined ? undefined : certain(() => ctx.adapter.parameterType(own, position))
   if (declared === undefined) return refuseExpr(ctx, "TSL-E230", pattern, `the destructuring parameter \`${text}\` belongs to a function with no single signature to read its type from`)
   const type = mapType(ctx.types, declared, pattern, 0)
   if ("code" in type) return type
