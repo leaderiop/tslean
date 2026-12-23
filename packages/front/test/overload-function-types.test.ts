@@ -113,8 +113,12 @@ const PAIRS: readonly (readonly [string, string, string, boolean])[] = [
   ["generic", "<T>(n: number) => number", "<T>(n: number) => number", false],
   // Not a literal: the type of a declaration, whose defaulted parameter is optional with no `?`.
   ["declaration", "typeof defaulted", "(n: number) => number", false],
-  // Inside the literal a type is compared by the checker's identity: an object type literal is a declaration per site.
+  // Inside the literal a type is compared by the checker's identity: an object type literal (a declaration per site) and another
+  // function type literal are each a new type wherever they are written.
   ["objectLiteral", "(p: { readonly a: number }) => number", "(p: { readonly a: number }) => number", false],
+  ["objectLiteralResult", "(n: number) => { readonly a: number }", "(n: number) => { readonly a: number }", false],
+  ["functionParameter", "(f: (n: number) => number) => number", "(f: (n: number) => number) => number", false],
+  ["functionResult", "(n: number) => (m: number) => number", "(n: number) => (m: number) => number", false],
 ]
 
 describe("two function type literals are one type only when each parameter and the result are (T-P6-98)", () => {
