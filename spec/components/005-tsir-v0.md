@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.37 |
+> | Revision | 1.38 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.38 (2026-12-23): CCR-EL-369 — T-P6-93 (TSL-C3; ADR-EL-001) states in §2 the rule for a function declared with overload signatures (T-P6-85) and where its types come from: the signature its implementation writes, so a defaulted or destructuring parameter and an inferred result are what they are in any other function. No change of the format |
 > | Change History | 1.37 (2026-12-23): CCR-EL-365 — T-P6-87 (TSL-C3) narrows the taint of §2.1, module initialization, once more: a `const` bound to a regular-expression literal without `g` and `y` is not state for a writing reach that can only match with it or read a primitive out of it. A match writes `lastIndex` only under those flags (ECMA-262 §22.2.7.2), so what can change a later match is a write to the expression itself (an own `exec`, `flags` or `[Symbol.match]`, `compile`, a `lastIndex` whose conversion throws), and that code has an escaping use. The new uses that are none: the receiver of a called `test` / `exec`, and the first argument of a built-in member of a primitive string (`match`, `matchAll`, `search`, `replace`, `replaceAll`, `split`). Found on tempo@e80e7f2: `iso8601Match` was refused `TSL-E244` because the refused `add` reaches it through `addDay` and `date`, and `addDay` calls `setDate`. No code, node or version is added. |
 > | Change History | 1.36 (2026-12-22): CCR-EL-360 — T-P6-57 (D-17; TSL-C3; ADR-EL-005; EL-COMP-008 revision 1.97, EL-COMP-009 revision 1.29) lets the member of tag `object` of a `typeofUnion` be the ES-lib `Date` and adds the `typeTest` operation `instanceof`; the spelling moves to `tsir/0.17` (§3, §6, §8.1, §8.2). A union of primitive members and a `Date` (`string \| Date`, tempo's `DateInput`), which the front end refused `TSL-E103`, is a `typeofUnion` whose last member is the `opaque` type of origin `es/Date`. `x instanceof Date` lowers to `typeTest` with `op: "instanceof"`, `value: "Date"`, and relies on realm assumption 7 (EL-COMP-007 §10): each test carries a located `a:realm.7.<name>.<n>`. The decoder refuses both in a document declaring `tsir/0.16` or older. The goldens differ from their `tsir/0.16` form only by the manifest's `schemaVersion`. |
 > | Change History | 1.35 (2026-12-19): CCR-EL-347 — T-P6-22 (TSL-C3; ADR-EL-001, ADR-EL-009; EL-COMP-009 revision 1.26) lets a `typeofUnion` hold one array member and moves the spelling to `tsir/0.16` (§3, §8.1, §8.2). A union of a string and arrays of strings (`string \| string[]`, the compare-versions `string \| string[] \| RegExpMatchArray`), which the front end refused `TSL-E103`, is a `typeofUnion` whose last member is an `array` whose element is of tag `string` (or the `undefined` option of one: the match array), of `typeof` tag `object`; `string[]` and the match array are ONE member (`Array.isArray` cannot tell them apart at run time), the match array's `(string \| undefined)[]`. No key, node or kind is added; the decoder refuses such a member in a document declaring `tsir/0.15` or older. The reads both kinds have (`x.length`, `x[i]`) are lowered with existing nodes, a `cond` over `typeTest typeof "string"` whose arms read the variable at each member's type. The goldens differ from their `tsir/0.15` form only by the manifest's `schemaVersion`. |
@@ -140,6 +141,17 @@ default-exported generic's instances carry `instanceOf.default` instead). A cons
 has a stable origin and signature. `externals` lists exactly the external ids
 the module's kept declarations call (`extCall`), each with its origin and
 checker-resolved signature. Every data field and collection is readonly.
+
+A module-level function declared with **overload signatures** is ONE function, its implementation, the code that runs
+whichever overload the checker resolves a call to (T-P6-85). Its parameters, its result, its body and its span are the
+implementation's, and its types are read from the signature the implementation writes itself, which is none of those the
+checker lists for the function (T-P6-93). As in any other function, a parameter with a default value is
+`T | undefined` at the call and a binding pattern is one parameter of the pattern's type, both bound at the head of the
+body, and a result without an annotation is the one the checker infers. A call through an overload carries the type the
+overload states, so the function is lowered only when the implementation signature states the same: each overload has its
+result type, passes arguments it takes, and omits only parameters that take `undefined`, a defaulted one among them. With
+one overload the function is also a value of that overload's type, whose parameter types must then be the implementation's
+exactly. Every other set is refused, `TSL-E230` (EL-COMP-008 lists the claims).
 
 From `tsir/0.9`, an external may carry a **contract** (EL-COMP-007 §9 R-External, T-P3-17):
 `contract: { modifies, captures }`, two lists of argument places. `modifies` names the places

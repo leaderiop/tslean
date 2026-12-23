@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.25 |
+> | Revision | 1.26 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.26 (2026-12-23): CCR-EL-369 — T-P6-93 (T-P6-85; EL-COMP-005 §2) states overload sets in the `FunctionDeclaration` row: lowered from the implementation, defaulted and destructuring parameters and an inferred result included, or refused `TSL-E230` |
 > | Change History | 1.25 (2026-12-23): CCR-EL-362 — T-P6-81 states what the code does since T-P6-57 (CCR-EL-360; EL-COMP-005 §3 and §6, EL-COMP-007 §10): the `BinaryExpression` row names `instanceof`, modelled as `x instanceof Date` over a value typed `Date` or a union of primitive members and `Date` and refused `TSL-E213` otherwise, and the `UnionType` row names that union. No code changes. |
 > | Change History | 1.24 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-006 §4, EL-COMP-007 §10 *Clock reads*): `Date.now()` (`CallExpression`) and `new Date()` (`NewExpression`) are modelled, the call forms `Date.now` / `Date.new:now`, each a fresh input of the run; in a loop, a function value, an Effect computation or a module constant they stay `TSL-E214`. |
 > | Change History | 1.23 (2026-12-21): CCR-EL-351 — T-P6-55 (D-17; EL-COMP-006 §4, EL-COMP-007 §10): `NewExpression` of `Date` with a string is modelled, the call form `Date.new:parse` over the Date Time String Format (ECMA-262 §21.4.1.32; a date-time string without an offset is local time, realm.8); `Date.parse(s)` of a string is the form `Date.parse`. A string outside the format fails `unsupported` at run time. |
@@ -96,7 +97,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `TaggedTemplateExpression` | refused (TSL-E206) | TSL-E206 — tagged templates |
 | `NoSubstitutionTemplateLiteral` | modelled | `lit` (string) |
 | `ArrowFunction` | modelled (lambda) or refused | `lambda` with captures, an expression body or a block body (statement body, own scope, `return` returns from the lambda); a write through a capture is TSL-E302, through the lambda's own parameter TSL-E230; generators refuse TSL-E251 outside registered block owners |
-| `FunctionDeclaration` | modelled | module-level function declaration; the body lowers with the statement lowering |
+| `FunctionDeclaration` | modelled | module-level function declaration; the body lowers with the statement lowering. Declared with overload signatures it is one function, its implementation, at the signature the implementation writes itself (parameters with default values or binding patterns and an inferred result included, EL-COMP-005 §2; T-P6-85, T-P6-93); a set with an overload that signature does not account for, a generic set, one with a rest parameter, a type predicate or an assertion is TSL-E230 (EL-COMP-008) |
 | `ClassDeclaration` | refused (TSL-E107) | class declarations |
 | `EnumDeclaration` | modelled | string enums lower to enum decls; non-string enums refuse TSL-E114 |
 | `InterfaceDeclaration` | modelled | collected as a record decl |
