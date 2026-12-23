@@ -3,7 +3,7 @@ id: T-P6-83
 title: "The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf133-impl-T-P6-83
 claimed_at: 2026-12-23T02:56Z
 size: S
@@ -125,3 +125,14 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 - Probes: 31 throwaway functions, branch against `main`'s two source files. 16 unsound flows go from `extracted` to `refused` (a class field that is an option, a `Map`, a function, a tuple; an array of a class; a call result, a conditional, a list, a spread, a block lambda, a `map` callback for `missingOnWidening`), and no safe flow changes outcome. Two safe calls (`readsMaybe` with an option parameter, a callee of two class arguments) are refused on both sides by T-P6-70's callee judgement: not this task's.
 - Deviations judged: (1) the hub edits outside `widerRecordFlow` are local and needed to carry `below` to the deferral: accepted; (2) the rename of a private function: accepted; (3) the unused fixture glob: harmless.
 - Baseline-only: yes for the front suite (no failure); full check not run.
+
+### 2026-12-23T03:36Z · wf133-impl-T-P6-83 · in-progress → review (fix of R1)
+- Did: R1. `argSecondPart` and `argBothParts` added to `packages/front/test/flow-relations-below.test.ts` (test "an argument of a union type is judged below in each part, not only in the first"), commit `57b9de761`. The first is refused `TSL-E214` naming `z` (at `.p` of the value) into Pt, the second extracted. No source change.
+- Mutation: `flows.slice(0, 1).flatMap(…)` for `flows.flatMap(…)` in `widerRecordClassValue` → killed by that test (`argSecondPart` is extracted under it): `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 1, 1 failed, 32 passed; restored → exit 0, 33 passed.
+- Acceptance:
+  - `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 0, 33 passed
+  - `npx vitest run packages/front` → exit 0, 197 files, 9213 passed
+  - `pnpm check`: deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-83`, `npx vitest run tests/vitest-projects.test.ts` → exit 0 each. The generator `--check` commands and the check-steps were not run again: `packages/*/src` is what they passed on (entry of 03:12Z), and `main` is still `2e09c1a9a`, the branch's base.
+- Baseline-only: yes for the front suite (no failure); full check not run.
+- Flakes: none. Deviations: none new. Open: none new.
