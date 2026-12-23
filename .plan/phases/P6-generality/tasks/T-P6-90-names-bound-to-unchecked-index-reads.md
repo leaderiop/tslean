@@ -3,7 +3,7 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf134-impl-T-P6-90
 claimed_at: 2026-12-23T05:04:54Z
 size: M
@@ -62,7 +62,7 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Turning the flag on for a corpus library.
@@ -209,3 +209,8 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 - Open (not blocking, older than this task): an index read of a `T | null | undefined` element, whose checker type does admit `undefined`, is `TSL-E246` too with the flag off, by the same line; the comment and the spec row do not name it. It is a loud refusal.
 
 train: ready
+
+### 2026-12-23T09:20Z · wf134-train-1 · review → done (merge train, §9.1)
+- full gate: train wf134-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 641 of 642 files, 17973 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (baseline-only: yes). It skips check-step 68 and the 6 Stryker-starting test files (§14).
+- Train: T-P6-92, then T-P6-90, stacked on `main` a139f4fb5 with no conflict; the gate ran on the top of the stack, 2115d3dca. `main` had not moved when it ended. Only the handoff commits follow it.
+- R4 on the top of the stack: `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0; `node scripts/tsl-census.mjs --corpus generality` rewrote the census byte-identical; the digest is not listed. Nothing to commit.
