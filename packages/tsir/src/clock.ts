@@ -1,3 +1,4 @@
+import { idName } from "./ids.ts"
 import type { SourceSpan, TsirExpr, TsirModule, TsirStmt } from "./schema.ts"
 import { exprParts, stmtParts, walkStmts, type TsirPart } from "./walk.ts"
 
@@ -102,7 +103,7 @@ export function clockUses(root: TsirPart, readers: ReadonlySet<string>): readonl
 /** How a message names a use. */
 function describeUse(use: ClockUse): string {
   if (use.k === "read") return use.target === "Date.now" ? "`Date.now()` reads the host clock" : "`new Date()` reads the host clock"
-  return `\`${use.target.slice(use.target.indexOf("#") + 1)}\`, which reads the host clock, is ${use.k === "call" ? "called" : "used as a function value"}`
+  return `\`${idName(use.target)}\`, which reads the host clock, is ${use.k === "call" ? "called" : "used as a function value"}`
 }
 
 /** Why a function's use of the clock has no position of its own (`null`: it has one): each read must be one fresh value,

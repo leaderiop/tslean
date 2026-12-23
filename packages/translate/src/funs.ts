@@ -1,4 +1,4 @@
-import { clockConstantProblem, clockUseProblem, clockUses, exprParts, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { clockConstantProblem, clockUseProblem, clockUses, exprParts, idName, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
 import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
@@ -328,7 +328,7 @@ const LOOP_KINDS: ReadonlySet<string> = new Set(["loop"])
 function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | null {
   const id = constant.id as string
   const home = program.declaration(id)?.module
-  const local = (target: string): string => `\`${target.slice(target.indexOf("#") + 1)}\``
+  const local = (target: string): string => `\`${idName(target)}\``
   const walked = new Set<string>([id])
   // One statement may declare several constants (`export const C = LATER, LATER = 5`): they share a span, so the order
   // within the module's list (source order) breaks the tie.
@@ -454,7 +454,7 @@ function firstExternal(start: string, program: ProgramIndex): string | null {
 function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string | null {
   const id = constant.id as string
   if (containsStmtKind(constant.value, LOOP_KINDS)) return "its initialiser contains a while loop (Lean cannot compute it)"
-  const local = (target: string): string => `\`${target.slice(target.indexOf("#") + 1)}\``
+  const local = (target: string): string => `\`${idName(target)}\``
   const home = program.declaration(id)?.module
   const scanned = new Set<string>()
   const recursive = new Set<string>()

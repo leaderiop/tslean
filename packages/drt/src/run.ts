@@ -1,4 +1,4 @@
-import { pushAll, maxOf, minOf } from "@ts-lean/tsir"
+import { idModule, pushAll, maxOf, minOf } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
@@ -1579,9 +1579,6 @@ export interface OutsideDrift {
   readonly stale: readonly StaleModule[]
 }
 
-/** The module path of a declaration key (`v:<path>#<name>`). */
-const moduleOfKey = (key: string): string => key.slice(key.indexOf(":") + 1, key.indexOf("#"))
-
 /** EL-COMP-009 §8.6, the outside pin: a translation defect whose only effect is a model failure where the translator
  * used to answer (a narrowing that falls through to `failModel unsupported`) changes nothing but the outside counts,
  * which §8.1 does not compare. The report is deterministic for a seed and corpus, so the committed report of the same
@@ -1608,7 +1605,8 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
   let compared = 0
   for (const f of report.functions) {
     const p = pinned.get(f.key)
-    const module = moduleOfKey(f.key)
+    // A key that names no module is in no pin module: it is unpinned like a changed one.
+    const module = idModule(f.key) ?? ""
     if (p === undefined) unpinned.push({ key: f.key, why: "not in the pin" })
     else if (pinnedHash.get(module) === undefined || pinnedHash.get(module) !== hash.get(module)) unpinned.push({ key: f.key, why: "its module's TSIR changed since the pin" })
     else if (p.cases !== f.cases) unpinned.push({ key: f.key, why: `${p.cases} cases in the pin, ${f.cases} now` })

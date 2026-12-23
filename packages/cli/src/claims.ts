@@ -11,7 +11,7 @@
  * independent evidence for one property is headlined by the strongest sound
  * level (`headline`); ASSUMED is what a property rests on, never a headline.
  */
-import { toCanonicalJson } from "@ts-lean/tsir"
+import { idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { ALLOWED_AXIOMS } from "./lean/index.ts"
 
 export type Claim =
@@ -1049,7 +1049,6 @@ const same = (a: unknown, b: unknown): boolean => {
     return false
   }
 }
-const moduleOfId = (id: string): string => id.slice(2, id.includes("#") ? id.indexOf("#") : undefined)
 
 /** Every stale module of `evidence` against the verified program (the per-module form of `freshness`):
  * `reason` is the text without the source prefix. Sorted by module path. */
@@ -1252,7 +1251,8 @@ export function combineClaims(
   const findings: { id: string; kind: "translation-divergence" | "harness"; detail: string }[] = []
   for (const id of [...verifyRows.keys()].sort(byString)) {
     const v = verifyRows.get(id)!
-    const module = typeof v.module === "string" ? v.module : moduleOfId(id)
+    // The report is untrusted: an id that names no module (no `#`) stands for the module itself, its text after the kind.
+    const module = typeof v.module === "string" ? v.module : idModule(id) ?? id.slice(2)
     const ex = obj(v.extraction) ? v.extraction : {}
     const tr = obj(v.translation) ? v.translation : {}
     const rows = rowsOf.get(id) ?? []

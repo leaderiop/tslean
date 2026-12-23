@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, idModule, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, idModule, idName, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
 import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, claimInvariants, judgeAssumption, judgeInputDomain, judgeTheorem } from "../claims.ts"
@@ -486,7 +486,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   for (const d of ctx.manifest.schemaDomains ?? []) {
     const row = rowById.get(d.decl)
     if (row === undefined || row.extraction.status !== "extracted") continue
-    const fn = d.decl.slice(d.decl.indexOf("#") + 1)
+    const fn = idName(d.decl)
     const schema = `${d.schema.module}#${d.schema.name}`
     const hash = hashes.get(row.module)
     const evidence = ctx.drt === undefined || ctx.drt === null || hash === undefined ? null : inputDomainEvidence(ctx.drt.report, ctx.drt.doc, d, { path: row.module, tsirHash: hash })

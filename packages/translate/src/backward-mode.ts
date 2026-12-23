@@ -1,4 +1,4 @@
-import { exprParts, stmtParts } from "@ts-lean/tsir"
+import { exprParts, idName, stmtParts } from "@ts-lean/tsir"
 import type { Place, TsirExpr, TsirFunction, TsirPart, TsirStmt } from "@ts-lean/tsir"
 import { assertNever, refuse } from "./refusal.ts"
 import type { ProgramIndex } from "./program.ts"
@@ -149,7 +149,7 @@ function refuseOverlap(places: readonly (Place | null)[]): void {
       const b = paths[j]!
       const shared = Math.min(a.length, b.length)
       if (a.slice(0, shared).every((name, k) => name === b[k])) {
-        const spell = (path: readonly string[]): string => `\`${[path[0]!.replace(/^l:/, ""), ...path.slice(1)].join(".")}\``
+        const spell = (path: readonly string[]): string => `\`${[idName(path[0]!), ...path.slice(1)].join(".")}\``
         refuse("TSL-E500", `a call of a backward function passes overlapping places (${spell(a)} and ${spell(b)}) at two of its mutated positions: the two post-states would overwrite one another (spec 007 §4 R-UniqueParam)`)
       }
     }

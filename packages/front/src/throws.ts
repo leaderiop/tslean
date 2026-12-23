@@ -1,4 +1,4 @@
-import { programTypeTable, unaliased, walkExpr, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
+import { idName, programTypeTable, unaliased, walkExpr, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import { functionValueThrows, valueDecls, type ValueDecls } from "./effects.ts"
@@ -202,7 +202,7 @@ function thrownTypeText(type: TsirType): string {
     return `the built-in's own ${type.origin.name.replace(/^es\//, "")}`
   }
   if (type.k === "lit") return `the literal ${JSON.stringify(type.value)}`
-  if (type.k === "ref") return `a ${type.decl.slice(type.decl.indexOf("#") + 1)} value`
+  if (type.k === "ref") return `a ${idName(type.decl)} value`
   return `a ${type.k} value`
 }
 

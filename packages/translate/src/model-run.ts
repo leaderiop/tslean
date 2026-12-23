@@ -1,3 +1,4 @@
+import { idName } from "@ts-lean/tsir"
 import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -697,7 +698,7 @@ class Run {
     const known = this.constants.get(id)
     if (known !== undefined) {
       if (known.state === "done") return known.value
-      throw known.state === "running" ? new Undecided(`\`${id.slice(id.indexOf("#") + 1)}\` is read while it is being evaluated`) : new Poisoned()
+      throw known.state === "running" ? new Undecided(`\`${idName(id)}\` is read while it is being evaluated`) : new Poisoned()
     }
     const decl = this.program.declaration(id)
     if (decl === undefined || decl.kind !== "constant") throw new Undecided(`\`${id}\` is not a constant of the program`)
@@ -927,14 +928,14 @@ class Run {
         if (ref.startsWith("l:")) {
           const cell = scope.find(ref)
           if (cell === undefined) throw new Undecided(`the unknown local \`${ref}\``)
-          return this.narrowed(cell.v, e.type, cell.t, `reading \`${ref.slice(2)}\` at ${at(e)}`)
+          return this.narrowed(cell.v, e.type, cell.t, `reading \`${idName(ref)}\` at ${at(e)}`)
         }
         const decl = this.program.declaration(ref)
         if (decl === undefined) throw new Undecided(`the unknown declaration \`${ref}\``)
         if (decl.kind === "function") return this.functionValue(decl.node)
         if (decl.kind !== "constant") throw new Undecided(`the type \`${ref}\` read as a value`)
         this.tick()
-        return this.narrowed(this.constantValue(ref), e.type, this.program.facts.constants.get(ref), `reading \`${ref.slice(ref.indexOf("#") + 1)}\` at ${at(e)}`)
+        return this.narrowed(this.constantValue(ref), e.type, this.program.facts.constants.get(ref), `reading \`${idName(ref)}\` at ${at(e)}`)
       }
       case "num": {
         const args = e.args.map((a) => this.ev(a, scope, fr))

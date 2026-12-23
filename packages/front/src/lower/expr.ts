@@ -17,7 +17,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, alignFunctionParams, isDateMember, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, alignFunctionParams, idModule, idName, isDateMember, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -1538,7 +1538,7 @@ function lowerAccessorRead(ctx: LowerContext, node: Node, objNode: Node, obj: Ts
   if (!ownAccessor) {
     return refuseExpr(ctx, "TSL-E310", node, `the get accessor ${recordClass.name}.${name} read through a value of the class type: the value may be an object literal of the type, whose \`${name}\` is a plain field, or an instance of a subclass that overrides the accessor; only \`this.${name}\` in the class and a read of a fresh instance (\`new ${recordClass.name}(…)\` or a \`const\` bound to one) run the class's own accessor`)
   }
-  const callee = `v:${receiver.decl.slice("t:".length)}.${name}` as DeclId
+  const callee = `v:${idModule(receiver.decl)}#${idName(receiver.decl)}.${name}` as DeclId
   return { k: "call", callee, args: [obj], type: deferredType(typeAt(ctx, node)), span: ctxSpan(ctx, node) }
 }
 
@@ -1575,7 +1575,7 @@ function constructedRecordClass(ctx: LowerContext, callee: Node) {
   if (isRecordClassRefusal(shape) || isErrorClassShape(shape)) return undefined
   const name = (program.declaration as unknown as { readonly name?: { readonly text?: string } }).name?.text
   if (name === undefined) return undefined
-  const rel = valueDeclId(ctx.repoRoot, program.file.fileName, name).slice("v:".length).split("#")[0]!
+  const rel = idModule(valueDeclId(ctx.repoRoot, program.file.fileName, name))
   return { shape, name, rel, file: program.file, declaration: program.declaration }
 }
 

@@ -52,6 +52,7 @@
  * Determinism: no clock, no absolute path, every list sorted by a total order.
  */
 
+import { idModule, idName } from "../../packages/tsir/src/ids.ts"
 import { combineTslC3, outcomeDeclarations, realmReliance, realmRelianceFigure, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
 
 export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/3"
@@ -239,9 +240,9 @@ export function programNames(outcomes) {
   const names = new Set()
   for (const o of outcomes) {
     if (o.status === "reexport") continue
-    const hash = String(o.decl).indexOf("#")
-    if (hash < 0) continue
-    const top = String(o.decl).slice(hash + 1).split(".")[0]
+    const id = String(o.decl)
+    if (idModule(id) === undefined) continue
+    const top = idName(id).split(".")[0]
     if (new RegExp(`^${NAME}$`).test(top)) names.add(top)
   }
   return names

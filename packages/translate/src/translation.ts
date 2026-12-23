@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { idName, pushAll } from "@ts-lean/tsir"
 import { programFlowContext } from "@ts-lean/tsir"
 import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
@@ -158,7 +158,7 @@ function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, 
           ? attempt(() => {
             // Hand out the names first (the emission order is checked), then refuse: Lean cannot define a constant on a cycle.
             lean.forDeclaration(id)
-            const others = group.members.filter((m) => m !== id).map((m) => `\`${m.slice(m.indexOf("#") + 1)}\``)
+            const others = group.members.filter((m) => m !== id).map((m) => `\`${idName(m)}\``)
             throw new TranslatorRefusal("TSL-E500", `is on a reference cycle${others.length === 0 ? " with itself" : ` with ${others.join(", ")}`}: Lean cannot define a constant mutually with other definitions (a value has no \`partial_fixpoint\`)`)
           })
           : attempt(() => emitConstant(constant, program, lean, flowContext)))
