@@ -3,9 +3,9 @@ id: T-P6-97
 title: "The value of an absent union narrowed to one member: `return x`, `x || d`, `x ?? d` and `x?.length` after `if (x instanceof Date) …` emit ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf136-impl-T-P6-97
+claimed_at: 2026-12-23T10:11Z
 size: S
 priority: normal
 depends_on: [T-P6-92]
