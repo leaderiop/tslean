@@ -71,7 +71,7 @@ T-P6-85 lowers an overload set from its implementation but refuses these three f
   - `ownSignature` answers nothing for a constructor, or when the function's own signature is listed beside others (an overload added by a module augmentation): refused as before.
   - An inferred result that reads like the overloads' but is another type is refused with its own advice (annotate the implementation).
   - spec: EL-COMP-005 §2 revision 1.38, EL-COMP-008 revision 1.103, EL-COMP-016 revision 1.26, CCR-EL-369.
-- **Blocked on:** `packages/front/test/lower-panic.test.ts`, held on `main` by T-P6-90 (§6 step 3(c)); T-P6-89 held it until 05:59Z. Without it the committed tree fails that file, 6 tests: the new adapter query is not in its lists.
+- **Blocked on:** `packages/front/test/lower-panic.test.ts`, held on `main` by T-P6-90 (§6 step 3(c)); T-P6-89 held it until 06:13Z. Without it the committed tree fails that file, 6 tests: the new adapter query is not in its lists.
 - **Unblocking condition: T-P6-90 `done`.** Then: rebase, §6.3 amendment for that file (no other active task may hold it), these edits, run the file and the §7 gates, hand off:
   1. `QUERIES`: add `signatureOfDeclaration`.
   2. `SWEEP["panic-survivors"]`: add `"signatureOfDeclaration"` after `"callSignatures"`.
