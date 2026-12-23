@@ -3,9 +3,9 @@ id: T-P6-99
 title: "`String.prototype.trim` (`trimStart`, `trimEnd`) is a call form, not an opaque external that may throw: tempo's `date()`"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf136-impl-T-P6-99
+claimed_at: 2026-12-23T10:11Z
 size: S
 priority: critical-path
 depends_on: [T-P6-90]
@@ -28,7 +28,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-372
 ---
 
 # T-P6-99 — `String.prototype.trim` as a call form
