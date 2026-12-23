@@ -3,7 +3,7 @@ id: T-P6-117
 title: "While mutation runs are paused, the ci profile also skips the tests of the mutation gate"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf138-impl-T-P6-117
 claimed_at: 2026-12-23T18:30Z
 size: S
@@ -45,7 +45,7 @@ Full checks do not spend time on the scripts of a gate that is paused (D-21).
 - [x] `TSL_CHECK_PROFILE=ci npx vitest list tests/mutation-gate.test.ts` lists nothing, and with `local` it lists the tests
 - [x] The tests of the profile pass
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - The skip must not reach the local profile.
@@ -74,3 +74,21 @@ Full checks do not spend time on the scripts of a gate that is paused (D-21).
 - Deviations: 1. A separate list instead of an entry of `CI_EXCLUDED_TESTS`: that list is by definition (and by the audit test) the files that start Stryker, PROTOCOL §14 forbids running those alone, and the separate list makes the file return by itself when `MUTATION_DEFERRED` is set to false. 2. `scripts/run-check.mjs` still prints "excludes 7 Stryker-launching test file(s)", and one of the 7 starts no Stryker. The wording is left alone because the file is outside `touches` and T-P6-115 and T-P6-118 list it.
 - Open: while the file is skipped, a regression in the code it tests does not turn a full check red. D-21 item 7 asks a task that changes that code to run the file under `local`; nothing enforces it.
 - Next: reviewer: the diff matches §7 exception (a), so §9 step 5 allows a solo merge.
+
+### 2026-12-23T20:15Z · wf138-rev-T-P6-117 · review → done (approved, train: solo)
+- Verdict: **approved**. Solo merge: the diff matches §7 exception (a) (`scripts/**`), so the full gate ran here (§9 step 5).
+- Diff: 4 paths, all inside `touches` (`--touches-diff T-P6-117` → 0); tracker diff empty; no test or assertion deleted; the local profile excludes nothing (Pitfall).
+- Acceptance, re-run:
+  - `npx vitest list tests/mutation-gate.test.ts` → exit 0 each: `ci` 0 lines, profile unset 0 lines, `local` 107 tests
+  - `npx vitest run tests/run-check.test.ts tests/vitest-projects.test.ts` → exit 0, 34 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, on the rebased tree 48d62361c (commit 7a837780b, base 013fb4e8f), started at load 21: 18165 tests, 0 unexpected failures, 3 known; 98 steps ok
+- Cheap gates on the same tree: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/run-check.mjs --step 10-plan-lint 65-mutation 66-mutation-attestation 67-mutation-policy` (ci, `TSL_PARTIAL_OK=1`) → 0, 8.3 s; `npx vitest run tests/run-check.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts` → 0, 269 passed
+- The skipped file, run under `local` on that tree → exit 0, 107 passed, 15.5 s
+- Main moved during the full check, by plan commits only (T-P6-120 filed): rebased; `check-plan.mjs` and `tests/check-plan.test.ts` re-run before the merge.
+- Baseline-only: yes
+- Mutations: 9 run, 9 killed, all by `tests/run-check.test.ts`: the deferred list replaces the CI list; the deferral default is false; `mutation-equivalents` added to the list; step 65 skipped too; `vitest.config.ts` ignores the deferral; `run-check.mjs` does not print the file; the file moved into `CI_EXCLUDED_TESTS`; only the default profile excludes it; every CI line names D-21. Probe: `MUTATION_DEFERRED = false` lists the 107 tests under `ci`, unset and `local`.
+- Regenerated artifacts (R4): none listed, none changed
+- Flakes: none
+- Deviations: 1 (separate list) accepted: mutation "file moved into `CI_EXCLUDED_TESTS`" fails the audit test, so instruction 1 could not be followed literally without weakening that audit, and the separate list returns by itself. 2 ("7 Stryker-launching test file(s)") accepted as wording only: `scripts/run-check.mjs` is outside `touches`; the next task that edits it should say "7 mutation test file(s)". 3 (implementer full check) is required by §7 exception (a).
+- Open: as the implementer states, no gate enforces running the skipped file when its code changes; D-21 item 7 asks for it, and D-21 item 6 requires a full `local` run when the deferral ends.
