@@ -48,6 +48,20 @@ export type OwnOrBelow = { readonly kind: "own"; readonly p: Pt } | { readonly k
 export type BothOwn = { readonly kind: "own"; readonly p: Pt } | { readonly kind: "too"; readonly p: Pt }
 export function argSecondPart(o: OwnOrBelow): number { return readsOnly(o) }
 export function argBothParts(o: BothOwn): number { return readsOnly(o) }
+export type BelowOrOwn = { readonly kind: "below"; readonly p: W } | { readonly kind: "own"; readonly p: Pt }
+export function argFirstPart(o: BelowOrOwn): number { return readsOnly(o) }
+export class Kinded {
+  readonly kind: "a" | "b"
+  readonly p: Pt
+  constructor(kind: "a" | "b", p: Pt) { this.kind = kind; this.p = p }
+}
+function readsKinded(o: Kinded): number { return o.p.x }
+export type OwnThenOnlyBelow = { readonly kind: "a"; readonly p: Pt; readonly q: number } | { readonly kind: "b"; readonly p: W }
+export type OnlyBelowThenOwn = { readonly kind: "a"; readonly p: W } | { readonly kind: "b"; readonly p: Pt; readonly q: number }
+export type OwnTwice = { readonly kind: "a"; readonly p: Pt; readonly q: number } | { readonly kind: "b"; readonly p: Pt; readonly q: number }
+export function argOwnThenOnlyBelow(o: OwnThenOnlyBelow): number { return readsKinded(o) }
+export function argOnlyBelowThenOwn(o: OnlyBelowThenOwn): number { return readsKinded(o) }
+export function argOwnTwice(o: OwnTwice): number { return readsKinded(o) }
 
 export class Link {
   readonly next: Link | undefined
@@ -156,6 +170,14 @@ describe("widerRecordFlow looks at the fields of a record class", () => {
   it("an argument of a union type is judged below in each part, not only in the first", T, async () => {
     await extracted("argBothParts")
     await refused("argSecondPart", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
+    expect((await judged("argSecondPart")).messages).toContain('a value of type `{ readonly kind: "below"')
+    await refused("argFirstPart", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
+  })
+
+  it("an argument with one part that only drops a key below is never deferred to its callee", T, async () => {
+    await extracted("argOwnTwice")
+    await refused("argOwnThenOnlyBelow", "TSL-E214", "own property `q` flows to the class type Kinded")
+    await refused("argOnlyBelowThenOwn", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
   })
 
   it("a recursive class pair met again below the value drops its key there too", T, () => refused("linkWide", "TSL-E214", "`w` (at `.next` of the value) flows to the class type Link"))
