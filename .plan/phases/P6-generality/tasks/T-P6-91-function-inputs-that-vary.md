@@ -191,3 +191,18 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 - Baseline-only: not judged (no full check). Flakes: none. Load 12 to 18.
 - Deviations: none new.
 - Next: review.
+
+### 2026-12-23T08:55Z · wf135-rev-T-P6-91 · review → review, verdict: approved (train)
+- F3 is fixed. The diff since the last review is the fixture, its test and this file; nothing under `src/` changed. Tracker diff empty; every path inside `touches` on `main`.
+- Acceptance and pre-merge gate, on 944114756 (`main` at a139f4fb5 is its base, so no rebase was needed):
+  - `function-parameter-determinism`, `function-input-register`, `port-operation-contract` tests → exit 0, 79 passed. The second is the evidence that a theorem about `viaFn` lists its two entries; the end-to-end run with real Lean proofs is the last review's, on the same source
+  - `npx vitest run packages/front packages/cli packages/drt packages/tsir` with the train-bounce files → exit 0, 322 files, 13087 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-91`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh` → exit 0
+  - check-steps 10, 12, 14, 53, 67, 70, both 71, 72 to 76, 79, 80-drt-pr, 82, 83, 85, 86, 88, 89, 90 → exit 0
+  - `pnpm check` → not run; the merge train's (§9.1)
+- Regenerated artifacts (R4: goldens, Lean corpus, digest with a real `ts-lean verify --gate`): unchanged by the rerun. Claims part against `main`: `register` gains the 5 explained `a:function-input` ids, nothing else.
+- Mutations: 20 hand-applied, 18 killed. The seven of F3 each fail their own row and "nothing else has an entry"; `stored` without `flow.rest` fails the latter; 8 of 10 further ones of `external-reads.ts` and `adapters/effect.ts` and 2 of 2 of the fixture are killed. Survivors: only the LAST source of a callee (`call`), and only the LAST `return` (`answersUnbuilt`), the mirrors of two F3 mutants. Not blocking: the reviewed code is right, the choice of source is pinned by the rows of F3, and swapping the branches of `viaEitherMaker` and `callbackGivenLate` in one more row each would kill them.
+- Probes: about 35 throwaway declarations. The 8 that are extracted (`Effect.sync`, `Array.from`, `Map#get`, a record field, a lambda in `reduce`, a maker of a maker, a choice of makers, an async function) have one entry each. The others are refused: `Effect.match`, `forEach`, `try`, `suspend`, `catchTags`, `pipe` and `Effect.all` of a record `TSL-E401`; a parameter handed to `map` or `reduce` `TSL-E309`.
+- Deviation accepted: the suites and check-steps the implementer did not repeat are run above.
+- Baseline-only: not judged (no full check). Flakes: none. Load 5 to 17.
+- train: ready
