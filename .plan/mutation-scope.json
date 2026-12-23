@@ -2,6 +2,7 @@
   "front-core": [
     "packages/front/src/adapters/effect.ts",
     "packages/front/src/effects.ts",
+    "packages/front/src/external-reads.ts",
     "packages/front/src/lower/call-flows.ts",
     "packages/front/src/lower/module-init.ts",
     "packages/front/src/lower/receiver-mutation.ts",
