@@ -20,6 +20,7 @@ touches:
   - "spec/README.md"
   - "fixtures/README.md"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/src/lower/context.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
