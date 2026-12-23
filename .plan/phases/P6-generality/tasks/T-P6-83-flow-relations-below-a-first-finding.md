@@ -127,12 +127,14 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 - Baseline-only: yes for the front suite (no failure); full check not run.
 
 ### 2026-12-23T03:36Z · wf133-impl-T-P6-83 · in-progress → review (fix of R1)
-- Did: R1. `argSecondPart` and `argBothParts` added to `packages/front/test/flow-relations-below.test.ts` (test "an argument of a union type is judged below in each part, not only in the first"), commit `57b9de761`. The first is refused `TSL-E214` naming `z` (at `.p` of the value) into Pt, the second extracted. No source change.
+- Did: R1. `argSecondPart` and `argBothParts` added to `packages/front/test/flow-relations-below.test.ts` (test "an argument of a union type is judged below in each part, not only in the first"), commit `cf925736a`. The first is refused `TSL-E214` naming `z` (at `.p` of the value) into Pt, the second extracted. No source change. Rebased onto `main` `d412bea3a` (T-P6-88 and T-P6-85 merged), no conflict; every result below is on the rebased tree.
 - Mutation: `flows.slice(0, 1).flatMap(…)` for `flows.flatMap(…)` in `widerRecordClassValue` → killed by that test (`argSecondPart` is extracted under it): `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 1, 1 failed, 32 passed; restored → exit 0, 33 passed.
 - Acceptance:
   - `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 0, 33 passed
-  - `npx vitest run packages/front` → exit 0, 197 files, 9213 passed
+  - `npx vitest run packages/front` → exit 0, 199 files, 9347 passed
   - `pnpm check`: deferred to §9 step 5
-- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-83`, `npx vitest run tests/vitest-projects.test.ts` → exit 0 each. The generator `--check` commands and the check-steps were not run again: `packages/*/src` is what they passed on (entry of 03:12Z), and `main` is still `2e09c1a9a`, the branch's base.
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-83`, `npx vitest run packages/translate/test/convert.test.ts tests/vitest-projects.test.ts` and `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each.
+- Generators and check-steps (T-P6-85 and T-P6-88 changed the generality census): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `… gen-corpus-lean.mjs --check`, `… gen-loop-examples.mjs --check`, `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 each, no row changed. Check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0 each.
+- Hub `packages/front/src/lower/expr.ts`: clean; the co-holder T-P6-88 is merged and the rebase had no conflict.
 - Baseline-only: yes for the front suite (no failure); full check not run.
 - Flakes: none. Deviations: none new. Open: none new.
