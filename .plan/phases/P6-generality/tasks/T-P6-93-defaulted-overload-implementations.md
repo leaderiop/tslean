@@ -3,12 +3,12 @@ id: T-P6-93
 title: "An overload implementation with a defaulted or destructuring parameter, or no result annotation, is lowered: `format` and `parse` of tempo"
 phase: P6
 lane: front
-status: claimed
+status: blocked
 owner: wf134-impl-T-P6-93
 claimed_at: 2026-12-23T05:05Z
 size: S
 priority: normal
-depends_on: [T-P6-85, T-P6-86, T-P6-81, T-P6-87]
+depends_on: [T-P6-85, T-P6-86, T-P6-81, T-P6-87, T-P6-90]
 human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
