@@ -3,7 +3,7 @@ id: T-P6-98
 title: "A function type written alike in each signature of an overload set is one type: `format` of tempo"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-98
 claimed_at: 2026-12-23T15:47Z
 size: S
@@ -46,7 +46,7 @@ An overload set whose signatures each write the same function type (`partFilter?
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/overload-function-types.test.ts packages/front/test/overloaded-functions.test.ts` → exit 0: the filter parameter of `format`, optional and not, and pairs that differ in one parameter, the result, optionality or a rest (refused)
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -106,3 +106,26 @@ An overload set whose signatures each write the same function type (`partFilter?
 - Step 4, exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `drt-mutation.mjs --check-fresh`. Load 9 to 12.
 - Not run: the check-steps, the train-bounce guards and the full check (§9 step 5, only when approving). Baseline-only: n/a.
 - Next: after F1, this review repeats steps 1 to 4 for the new diff, then the pre-merge gate.
+
+### 2026-12-23T16:49Z · wf136-impl-T-P6-98 · in-progress → review
+- Did: tests and filing only; `lower/module.ts` and the spec are as reviewed.
+  - F1: `objectLiteralResult`, `functionParameter` and `functionResult` added to `PAIRS` of `overload-function-types.test.ts`, as the review gives them; the comment above them names both kinds of literal.
+  - F2: filed on `main` (08ebe4e05, path corrected in 6deb3f790), `T-P6-EXIT` waits on all three: T-P6-108 (`string | Date | FormatOptions`, `TSL-E103`; `parse` and `formatDuration` have the same shape), T-P6-110 (a record handed to a supplied function, `TSL-E309`; `calendarDiff` too), and T-P6-109, which the review did not name: `FormatOptions.format` mixes literals and a record (`TSL-E117`), met between the two.
+- Rebased onto `main` 6deb3f790, no conflict.
+- Acceptance:
+  - `npx vitest run packages/front/test/overload-function-types.test.ts packages/front/test/overloaded-functions.test.ts` → exit 0, 82 passed
+  - hand-applied mutants → the 3 survivors of the review are killed (Probes); box ticked again
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, census unchanged
+  - `npx vitest run packages/front tests/vitest-projects.test.ts tests/check-plan.test.ts` → exit 0, 209 files, 9948 passed
+  - `pnpm check` → deferred to §9 step 5
+- Gates → exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-98`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `drt-mutation.mjs --check-fresh`; `run-check.mjs --step` 10, 71-census-freshness, 71-tsir-determinism, 72, 74, 86, 88
+- Baseline-only: yes (no failure in the suites run)
+- Probes (mutation of `functionTypeKey` → killing tests):
+  - result by text, `typeId(result)` → `typeText(result)` → objectLiteralResult, functionResult
+  - result by content, `typeId(result)` → `typeKey(ctx, result)` → functionResult
+  - parameters by content, `typeId(declared)` → `typeKey(ctx, declared)` → functionParameter
+- Regenerated artifacts: unchanged
+- Hubs: none held
+- Flakes: none
+- Deviations: none
+- Open: `format` has further refusals, measured on a scratch copy of tempo with its earlier ones rewritten away: `Date#toISOString` (`TSL-E214`), and `deviceOffset`, which it calls, writes a local `Date` (`TSL-E313`, the refusal of `addMonth` and six more). They are recorded here and not filed; T-P6-108 names the first.
