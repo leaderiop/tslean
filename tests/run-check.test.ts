@@ -2,7 +2,7 @@
  * T-P4-22 (owner decision 2026-12-13, "do not run mutation tests on ci"): the check profile.
  *
  * Under the `ci` profile `pnpm check` skips exactly the listed check-steps (CI_SKIPPED_STEPS, each with its line),
- * vitest excludes exactly the listed Stryker-launching test files (CI_EXCLUDED_TESTS), and step 65 refuses its Stryker
+ * vitest excludes exactly the listed Stryker-launching test files (CI_EXCLUDED_TESTS) and, while mutation is deferred, DEFERRED_EXCLUDED_TESTS (T-P6-117), and step 65 refuses its Stryker
  * modes; under the `local` profile nothing is skipped. While mutation testing is deferred (D-21 item 6, T-TRK-46) the
  * default skips, excludes and refuses the same, naming D-21. All sides are proven here, on the real run-check.mjs (its
  * `--step` mode over a scratch step directory), the real vitest config (`vitest list`) and the real step 65.
@@ -12,7 +12,7 @@ import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
-import { CI_EXCLUDED_TESTS, CI_SKIP_REASON, CI_SKIPPED_STEPS, MUTATION_DEFERRED, checkProfile, excludedTests, skipLine, skipsStep } from "../scripts/lib/check-profile.mjs"
+import { CI_EXCLUDED_TESTS, CI_SKIP_REASON, CI_SKIPPED_STEPS, DEFERRED_EXCLUDED_TESTS, MUTATION_DEFERRED, checkProfile, excludedTests, skipLine, skipsStep } from "../scripts/lib/check-profile.mjs"
 import { run as mutationGate } from "../scripts/check-steps/65-mutation.mjs"
 import { ECHO_LINE_MAX, capMarker, lineCapper } from "../scripts/lib/line-cap.mjs"
 import { TEST_INCLUDE } from "../vitest.config.ts"
@@ -69,7 +69,7 @@ describe("the listed set (the audit of T-P4-22)", () => {
       "tests/mutation-runner.test.ts",
       "tests/mutation-timeouts.test.ts",
     ])
-    expect(excludedTests("ci")).toEqual([...CI_EXCLUDED_TESTS])
+    expect(excludedTests("ci")).toEqual([...CI_EXCLUDED_TESTS, ...DEFERRED_EXCLUDED_TESTS])
     expect(excludedTests("local")).toEqual([])
     expect(skipsStep("ci", "68-test-time-budget")).toBe(true)
     expect(skipsStep("local", "68-test-time-budget")).toBe(false)
@@ -79,16 +79,26 @@ describe("the listed set (the audit of T-P4-22)", () => {
   })
 
   it("the deferred profile skips the same step and files, each line naming D-21", () => {
-    expect(excludedTests("deferred")).toEqual([...CI_EXCLUDED_TESTS])
+    expect(excludedTests("deferred")).toEqual([...CI_EXCLUDED_TESTS, ...DEFERRED_EXCLUDED_TESTS])
     expect(skipsStep("deferred", "68-test-time-budget")).toBe(true)
     for (const kept of ["65-mutation", "66-mutation-attestation", "67-mutation-policy", "80-drt-pr"]) expect(skipsStep("deferred", kept), kept).toBe(false)
     expect(skipLine("68-test-time-budget", "deferred")).toBe(D21_LINE)
     expect(skipLine("68-test-time-budget", "ci")).toBe("68-test-time-budget: skipped on CI (owner decision 2026-12-13)")
   })
 
+  it("the tests of the paused mutation gate are excluded only while mutation is deferred, never under local, and their line names D-21 (T-P6-117)", () => {
+    expect([...DEFERRED_EXCLUDED_TESTS]).toEqual(["tests/mutation-gate.test.ts"])
+    for (const deferred of [true, false]) expect(excludedTests("local", deferred), String(deferred)).toEqual([])
+    for (const profile of ["ci", "deferred"]) {
+      expect(excludedTests(profile, true), profile).toContain("tests/mutation-gate.test.ts")
+      expect(excludedTests(profile, false), profile).toEqual([...CI_EXCLUDED_TESTS])
+      expect(skipLine("tests/mutation-gate.test.ts", profile)).toBe("tests/mutation-gate.test.ts: skipped while mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs it)")
+    }
+  })
+
   it("every listed step and test file exists", () => {
     for (const name of CI_SKIPPED_STEPS) expect(existsSync(path.join(ROOT, "scripts/check-steps", `${name}.mjs`)), name).toBe(true)
-    for (const file of CI_EXCLUDED_TESTS) expect(existsSync(path.join(ROOT, file)), file).toBe(true)
+    for (const file of [...CI_EXCLUDED_TESTS, ...DEFERRED_EXCLUDED_TESTS]) expect(existsSync(path.join(ROOT, file)), file).toBe(true)
   })
 
   it("a test file that starts Stryker, a ledger run, an enumeration or a DRT mutant run is listed, and every listed file does", () => {
@@ -107,7 +117,8 @@ describe("the listed set (the audit of T-P4-22)", () => {
   it("a kept test file that drives step 65's scored modes over a fake run pins the local profile, so it runs on CI too (check run 49077103976)", () => {
     // Step 65 refuses TSL_MUTATION=pr|nightly on the ci profile. tests/mutation-gate.test.ts and
     // tests/mutation-equivalents.test.ts drive those modes in process with an injected runStryker that writes a saved
-    // report: scoring logic, no Stryker. They stay on CI and stub TSL_CHECK_PROFILE=local where they set the mode.
+    // report: scoring logic, no Stryker. They stub TSL_CHECK_PROFILE=local where they set the
+    // mode, so both pass on CI (the first is excluded there only while mutation is deferred, T-P6-117).
     const drivesScoredMode = (source: string): boolean => /vi\.stubEnv\("TSL_MUTATION",\s*(?!"")/.test(source) && /runStryker:/.test(source)
     const files = TEST_INCLUDE.flatMap((glob) => globSync(glob, { cwd: ROOT }))
       .filter((file) => !file.split(path.sep).includes("node_modules") && file !== "tests/run-check.test.ts" && !CI_EXCLUDED_TESTS.includes(file))
@@ -165,7 +176,7 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
     expect(result.status).toBe(0)
     expect(result.ran).toEqual(["RAN 11-beta", "RAN 65-mutation"])
     expect(result.out).toContain(
-      "run-check: profile deferred (the default): mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs everything): skips 68-test-time-budget and excludes 6 Stryker-launching test file(s)",
+      "run-check: profile deferred (the default): mutation testing is deferred (D-21; TSL_CHECK_PROFILE=local runs everything): skips 68-test-time-budget and excludes 7 Stryker-launching test file(s)",
     )
     // once where the step is skipped, once (indented) in the summary
     expect(result.out.split("\n").filter((line) => line.trim() === D21_LINE)).toEqual([D21_LINE, `  ${D21_LINE}`])
@@ -184,6 +195,7 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
       })
       const lines = result.stdout.split("\n")
       for (const file of CI_EXCLUDED_TESTS) expect(lines.filter((line) => line.trim().startsWith(`${file}: `)), file).toEqual([`${file}: ${reason}`, `  ${file}: ${reason}`])
+      for (const file of DEFERRED_EXCLUDED_TESTS) expect(lines.filter((line) => line.trim().startsWith(`${file}: `)), file).toEqual([skipLine(file, "deferred"), `  ${skipLine(file, "deferred")}`])
     }
   }, 130_000)
 
@@ -206,7 +218,7 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
   }, 90_000)
 })
 
-describe("vitest.config.ts excludes exactly CI_EXCLUDED_TESTS on CI and while mutation is deferred, nothing under local", () => {
+describe("vitest.config.ts excludes exactly the listed files on CI and while mutation is deferred, nothing under local", () => {
   const list = (profile: string): string[] => {
     const result = spawnSync(path.join(ROOT, "node_modules/.bin/vitest"), ["list", "--filesOnly"], {
       cwd: ROOT,
@@ -225,9 +237,10 @@ describe("vitest.config.ts excludes exactly CI_EXCLUDED_TESTS on CI and while mu
   it("the ci file set, and the default one while mutation is deferred, is the local one minus the listed files", () => {
     const local = list("local")
     const ci = list("ci")
-    for (const file of CI_EXCLUDED_TESTS) expect(local, file).toContain(file)
+    const listed: string[] = [...CI_EXCLUDED_TESTS, ...DEFERRED_EXCLUDED_TESTS]
+    for (const file of listed) expect(local, file).toContain(file)
     expect(local.length).toBeGreaterThan(100)
-    expect(ci).toEqual(local.filter((file) => !CI_EXCLUDED_TESTS.includes(file)))
+    expect(ci).toEqual(local.filter((file) => !listed.includes(file)))
     expect(list("")).toEqual(ci)
   }, 300_000)
 })

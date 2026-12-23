@@ -3,7 +3,7 @@ id: T-P6-117
 title: "While mutation runs are paused, the ci profile also skips the tests of the mutation gate"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf138-impl-T-P6-117
 claimed_at: 2026-12-23T18:30Z
 size: S
