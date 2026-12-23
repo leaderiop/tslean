@@ -44,7 +44,6 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 |---|---|---|---|
 | T-P6-82 | `claimed` | wf131-impl-T-P6-82 | T-TRK-48 |
 | T-P6-83 | `todo` | — | T-TRK-48 |
-| T-P6-84 | `claimed` | wf132-impl-T-P6-84 | T-TRK-47 |
 
 ## 4. Fulfils ledger
 
