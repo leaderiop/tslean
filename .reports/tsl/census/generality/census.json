@@ -82,22 +82,22 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 17,
+      "extracted": 18,
       "typeOnly": 19,
       "reexport": 72,
-      "refused": 112,
+      "refused": 111,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 22,
-        "rate": 0.1486,
+        "endToEnd": 23,
+        "rate": 0.1554,
         "reexports": 72,
         "values": {
           "declarations": 123,
-          "extracted": 17,
-          "translated": 17,
-          "endToEnd": 17,
-          "frontRefused": 106,
+          "extracted": 18,
+          "translated": 18,
+          "endToEnd": 18,
+          "frontRefused": 105,
           "translatorRefused": 0
         },
         "types": {
@@ -110,7 +110,7 @@
       },
       "verifyAgrees": true,
       "realmReliance": {
-        "extracted": 17,
+        "extracted": 18,
         "reliant": 2,
         "realms": {
           "realm.6": 0,
@@ -118,12 +118,12 @@
           "realm.8": 2
         }
       },
-      "errorDiagnostics": 117,
+      "errorDiagnostics": 116,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
-          "extracted": 17,
-          "emitted": 17,
+          "extracted": 18,
+          "emitted": 18,
           "refused": 0
         },
         "types": {
@@ -196,13 +196,13 @@
     "libraries": 3,
     "measured": 3,
     "declarations": 637,
-    "extracted": 50,
+    "extracted": 51,
     "typeOnly": 135,
     "reexport": 112,
-    "refused": 340,
+    "refused": 339,
     "values": {
-      "extracted": 50,
-      "emitted": 50,
+      "extracted": 51,
+      "emitted": 51,
       "refused": 0
     },
     "types": {
@@ -213,15 +213,15 @@
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 73,
-      "rate": 0.139,
+      "endToEnd": 74,
+      "rate": 0.141,
       "reexports": 112,
       "values": {
         "declarations": 296,
-        "extracted": 49,
-        "translated": 49,
-        "endToEnd": 49,
-        "frontRefused": 247,
+        "extracted": 50,
+        "translated": 50,
+        "endToEnd": 50,
+        "frontRefused": 246,
         "translatorRefused": 0
       },
       "types": {
@@ -327,19 +327,19 @@
         }
       },
       {
-        "code": "TSL-E246",
-        "declarations": 9,
-        "libraries": {
-          "tempo@e80e7f2": 8,
-          "zod@ca42965": 1
-        }
-      },
-      {
         "code": "TSL-E313",
         "declarations": 9,
         "libraries": {
           "std-semver@f834d02": 1,
           "tempo@e80e7f2": 8
+        }
+      },
+      {
+        "code": "TSL-E246",
+        "declarations": 8,
+        "libraries": {
+          "tempo@e80e7f2": 7,
+          "zod@ca42965": 1
         }
       },
       {
@@ -650,29 +650,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E246",
-      "construct": "an index read whose use needs the element, with `<name>` off",
-      "class": "construct",
-      "declarations": 8,
-      "diagnostics": 8,
-      "libraries": {
-        "tempo@e80e7f2": 7,
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#escapeTokens",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
-        },
-        "zod@ca42965": {
-          "decl": "v:src/types.ts#floatSafeRemainder",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
-        }
-      },
-      "rank": 8
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E122",
       "construct": "<name> is generic",
       "class": "construct",
@@ -685,6 +662,29 @@
         "zod@ca42965": {
           "decl": "v:src/helpers/parseUtil.ts#DIRTY",
           "message": "Generic declaration is outside the verified subset: DIRTY is generic — no monomorphic call site resolved a type-argument tuple (a type argument is not inferable or does not map to a verified type)"
+        }
+      },
+      "rank": 8
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E246",
+      "construct": "an index read whose use needs the element, with `<name>` off",
+      "class": "construct",
+      "declarations": 7,
+      "diagnostics": 7,
+      "libraries": {
+        "tempo@e80e7f2": 6,
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#escapeTokens",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
+        },
+        "zod@ca42965": {
+          "decl": "v:src/types.ts#floatSafeRemainder",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
         }
       },
       "rank": 9
@@ -1696,7 +1696,7 @@
       "examples": {
         "tempo@e80e7f2": {
           "decl": "v:src/date.ts#date",
-          "message": "This declaration depends on a declaration that is not extracted: date uses v:src/iso8601.ts#iso8601, and it is refused (TSL-E246)"
+          "message": "This declaration depends on a declaration that is not extracted: date uses v:src/date.ts#fromISO, and it is refused (TSL-E246)"
         }
       }
     },
@@ -2791,7 +2791,7 @@
       },
       "clauseE": {
         "exactOptionalPropertyTypes": 1,
-        "noUncheckedIndexedAccess": 7
+        "noUncheckedIndexedAccess": 6
       },
       "uncheckedExtracted": 0
     },
