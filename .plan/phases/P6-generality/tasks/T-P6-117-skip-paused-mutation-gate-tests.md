@@ -3,7 +3,7 @@ id: T-P6-117
 title: "While mutation runs are paused, the ci profile also skips the tests of the mutation gate"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf138-impl-T-P6-117
 claimed_at: 2026-12-23T18:30Z
 size: S
@@ -42,9 +42,9 @@ Full checks do not spend time on the scripts of a gate that is paused (D-21).
 2. Record in D-21 that the file returns when mutation runs do, and that `TSL_CHECK_PROFILE=local` still runs it.
 
 ## Acceptance criteria
-- [ ] `TSL_CHECK_PROFILE=ci npx vitest list tests/mutation-gate.test.ts` lists nothing, and with `local` it lists the tests
-- [ ] The tests of the profile pass
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `TSL_CHECK_PROFILE=ci npx vitest list tests/mutation-gate.test.ts` lists nothing, and with `local` it lists the tests
+- [x] The tests of the profile pass
+- [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -55,3 +55,22 @@ Full checks do not spend time on the scripts of a gate that is paused (D-21).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T19:25Z · wf138-impl-T-P6-117 · in-progress → review
+- Did: `scripts/lib/check-profile.mjs`: new list `DEFERRED_EXCLUDED_TESTS` (`tests/mutation-gate.test.ts`), excluded under `ci` and the default profile only while `MUTATION_DEFERRED` is true, never under `local`; its skip line names D-21 in both. `tests/run-check.test.ts`: one new test, the expected lists and count extended, no assertion removed. D-21 item 7.
+- Acceptance:
+  - `TSL_CHECK_PROFILE=ci npx vitest list tests/mutation-gate.test.ts` → exit 0, 0 lines; with `local` → exit 0, 107 tests
+  - `npx vitest run tests/run-check.test.ts tests/vitest-projects.test.ts` → exit 0, 34 passed
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-117` → 4 paths, all inside
+  - `TSL_CHECK_PROFILE=ci pnpm check` box: left unticked, deferred to §9 step 5. The implementer's own run (§7 exception (a), `scripts/**`) → exit 0; ratchet 18119 tests, 0 unexpected failures, the 3 known ones
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `npx vitest run tests/check-plan.test.ts` → 0, 235 passed; `TSL_CHECK_PROFILE=ci TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 65-mutation 66-mutation-attestation 67-mutation-policy` → 0. No package touched, no generator input changed.
+- The skipped file is green today: `TSL_CHECK_PROFILE=local npx vitest run tests/mutation-gate.test.ts` → exit 0, 107 passed in 14.9 s at load 24. The 997.6 s of the filing is contention, so expect a saving between those two figures.
+- Tree: 3b5a53fd040056b84f60259580536f76e5bd7633 (commit cebf3446d, the tree of the full check; this entry only adds the task file); base ca662e1f4
+- Baseline-only: yes
+- Probes (mutation → killing test, all in `tests/run-check.test.ts`), 5 run, 5 killed: the deferred list dropped → "CI skips exactly step 68…" and 5 more; excluded even when not deferred → "the tests of the paused mutation gate are excluded only while…"; excluded under `local` too → the same and "the ci file set…"; D-21 reason dropped under `ci` → the same and "the vitest phase names each excluded file…"; the deferral condition inverted → 6 tests
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit cebf3446d
+- Deviations: 1. A separate list instead of an entry of `CI_EXCLUDED_TESTS`: that list is by definition (and by the audit test) the files that start Stryker, PROTOCOL §14 forbids running those alone, and the separate list makes the file return by itself when `MUTATION_DEFERRED` is set to false. 2. `scripts/run-check.mjs` still prints "excludes 7 Stryker-launching test file(s)", and one of the 7 starts no Stryker. The wording is left alone because the file is outside `touches` and T-P6-115 and T-P6-118 list it.
+- Open: while the file is skipped, a regression in the code it tests does not turn a full check red. D-21 item 7 asks a task that changes that code to run the file under `local`; nothing enforces it.
+- Next: reviewer: the diff matches §7 exception (a), so §9 step 5 allows a solo merge.
