@@ -3,7 +3,7 @@ id: T-P6-95
 title: "A wider record value that a function parameter or a union variant below the value narrows to a record class is judged"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf134-impl-T-P6-95
 claimed_at: 2026-12-23T10:10Z
 size: S
@@ -97,3 +97,23 @@ A union into another union, or into a record, below the value is extracted by th
 - Flakes: none.
 - Deviations: (1) the Effect success value goes beyond the two misses of *Why*, for the reason above. (2) Beside `widerRecordFlow`, the hub gains one helper and one type alias, and two doc comments are completed. (3) A union into a record below the value outside an Effect, which the translator refused `TSL-E512`, is now refused `TSL-E214` when it drops a class's key. (4) `touches` lists `test/fixtures/wider-record-parts/**`, not used.
 - Open: **T-P6-103** filed on `main` in `99a0493a7`, soundness, T-P6-EXIT waits for it. Two misses still extracted with the key dropped, both outside this walk: a function literal whose own parameter is annotated with the class (`ws.map((p: Pt) => p)`: `WIDER_VALUE_KINDS` never starts the walk), and a union of record classes below the value (the variant's record no longer names its class). T-TRK-48 is not made to wait for it.
+
+### 2026-12-23T11:03Z · wf134-rev-T-P6-95 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1. The `lib` arm of `widerRecordFlow` judges every library type, not only an Effect.** Its comment says "an Effect into another Effect type", but it relates `args[0]` of any `lib` type and checks no model. A member-less generic interface maps to `lib:ts/<name>#type` (`types/structural.ts`) and is `TsLean.TslValue` in Lean, so its conversion is the identity and drops nothing. These two were extracted and translated on `main` (`return h`, `return s`) and are now refused `TSL-E214`, with a message that says `z` is dropped at `(success)`:
+
+    ```ts
+    export interface Handle<T> {}
+    export function handle(h: Handle<W>): Handle<Pt> { return h }
+    export function sess(s: { readonly h: Handle<W> }): { readonly h: Handle<Pt> } { return s }
+    ```
+
+    `Option<W>` and `Result<W, E>` into the same type at `Pt` take the arm too, and are reported at an Effect's `(success)`; the translator has no conversion for them (`TSL-E512`), so nothing is silent there without the arm.
+    Fix: read both sides through `effectChannels` (`adapters/effect.ts`, exported; `lower/expr.ts` already imports that module), `effectChannels(source)?.[0]` and `effectChannels(target)?.[0]`. Tried: the 32 tests pass, both functions are extracted again, every Effect refusal stays.
+  - [ ] **F2. No test guards F1.** The fix passes the present tests unchanged. Add `handle` and the field form to the "extracted" rows of the Effect block, and record the mutant (model check removed) as killed.
+- Everything else holds. Diff inside `touches` on `main`, no tracker edit, hub edit local. Deviations 1 to 5 accepted, deviation 1 subject to F1: `main` translates `Effect<W>` into `Effect<Pt>` with `z` dropped. The instruction 3 choice is accepted.
+- Acceptance re-run on `b751f6e14`, exit 0 each: `npx vitest run packages/front/test/wider-record-parts.test.ts` (32), with `record-class-wider-value.test.ts` (37 in all); `npx vitest run packages/front` (204 files, 9626 passed); the goldens (53), corpus (158) and loop example `--check`; `node scripts/tsl-census.mjs --corpus generality --check`; `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-95`.
+- Mutations: 14 hand-applied, 14 killed (parameters unrelated, direction swapped, paired by position; result, union and Effect arms removed; own tag, variant tag and no-tag rule; every variant; first variant only; another channel; path lost).
+- Probes: about 75 functions, extracted with `main` and with the branch, and `main`'s output translated. Every flow the branch still extracts that drops `z` at a class is one of the two of T-P6-103 or refused by the translator. A named function given to `Effect.map` or `Effect.flatMap` is still extracted by the front end, but the translator refuses it `TSL-E500`: if those callbacks get an emission, this check must see them.
+- Not run: the rebase onto `main`, the train-bounce guards and the full check (§9: only when approving).
+- Next: after the fix, this review repeats steps 1 to 4 for the new diff, then the pre-merge gate.
