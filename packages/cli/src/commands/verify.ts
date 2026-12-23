@@ -3,8 +3,8 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
-import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, idModule, moduleHash, toCanonicalJson } from "@ts-lean/tsir"
+import type { SourceSpan, TsirModule, TsirVisitor } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, idModule, moduleHash, toCanonicalJson, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
 import { CLAIM_LEVEL_DEFINITIONS, INPUT_DOMAIN_KIND, claimInvariants, judgeAssumption, judgeInputDomain, judgeTheorem } from "../claims.ts"
@@ -323,6 +323,32 @@ const namedDeclaration = (id: string): string | null => {
   return m === null ? null : (m[1] ?? m[2]!)
 }
 
+/** The declarations of a module whose TSIR holds the `assumeCast` node of each cast and non-null assertion, by the
+ * assumption's id: in a body, an initialiser or a `//@` specification (T-P6-101). */
+function castHolders(mod: TsirModule): ReadonlyMap<string, ReadonlySet<string>> {
+  const holders = new Map<string, Set<string>>()
+  const visitorOf = (decl: string): TsirVisitor => ({
+    expr: (e) => {
+      if (e.k === "assumeCast") holders.set(e.assumption, (holders.get(e.assumption) ?? new Set<string>()).add(decl))
+    },
+  })
+  for (const f of mod.functions) {
+    walkStmts(f.body, visitorOf(f.id))
+    for (const spec of [...(f.specs?.requires ?? []), ...(f.specs?.ensures ?? [])]) walkExpr(spec, visitorOf(f.id))
+  }
+  for (const c of mod.constants) walkExpr(c.value, visitorOf(c.id))
+  return holders
+}
+
+/** The declarations with the smallest span that contains `inner`: every one of them, since the instances of one generic
+ * and the names of one `const` statement share a span, and nothing in the record says which it was (T-P6-101). */
+function smallestAround(decls: readonly { readonly id: string; readonly span: SourceSpan }[], inner: SourceSpan): readonly string[] {
+  const around = decls.filter((d) => spanContains(d.span, inner))
+  const length = (d: { readonly span: SourceSpan }): number => d.span.end - d.span.start
+  const smallest = Math.min(...around.map(length))
+  return around.filter((d) => length(d) === smallest).map((d) => d.id)
+}
+
 /** The register id of a module's TSIR assumption (EL-COMP-013 §4, T-P6-78, T-P6-79). An id that names a declaration
  * (`a:realm.7.<name>.<n>`, `a:exact.<fn>.<param>`, …) or counts within its module (`a:cast.<n>`) does not name the
  * module: when several modules carry the same one, each gets an entry of its own, `<id>@<module>`, so no entry states
@@ -361,12 +387,12 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const buildPassed = steps.find((s) => s.step === "build")?.status === "pass" && ctx.intro !== null
   const declInfo = new Map((ctx.intro?.decls ?? []).map((d) => [d.lean, d]))
   const register = new Map<string, RegisterEntry>()
-  const addRegister = (e: Omit<RegisterEntry, "modules" | "decls">, module: string | null, decl: string | null): string => {
+  const addRegister = (e: Omit<RegisterEntry, "modules" | "decls">, module: string | null, decls: readonly string[]): string => {
     const existing = register.get(e.id)
     const entry = existing ?? { ...e, modules: [], decls: [] }
     if (existing === undefined) register.set(e.id, entry)
     if (module !== null && !entry.modules.includes(module)) entry.modules.push(module)
-    if (decl !== null && !entry.decls.includes(decl)) entry.decls.push(decl)
+    for (const decl of decls) if (!entry.decls.includes(decl)) entry.decls.push(decl)
     return e.id
   }
 
@@ -423,29 +449,26 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const rowById = new Map(rows.map((r) => [r.id, r]))
 
   // The assumption register: TSIR module assumptions (realm assumptions are
-  // module-wide; the others are attributed to the declaration whose span
-  // contains them, or that names them, e.g. `a:exact.<fn>.<param>`).
+  // module-wide; the others are of the declaration their id names, e.g.
+  // `a:exact.<fn>.<param>`, else of those whose TSIR holds their node, else of
+  // every declaration of the smallest span around them; of the module when
+  // there is none).
   const registerIdOf = registerIds(ctx.modules)
   for (const mod of ctx.modules) {
-    const owners = [...mod.functions, ...mod.constants].map((f) => ({ id: f.id as string, name: f.name, span: f.span, text: JSON.stringify(f) }))
+    const owners = [...mod.functions, ...mod.constants].map((f) => ({ id: f.id as string, name: f.name, span: f.span }))
+    const holders = castHolders(mod)
     for (const a of mod.assumptions) {
       const reliance = ctx.manifest.realmReliances.find((r) => r.id === a.id && moduleOf(r.decl) === mod.path)
       const moduleWide = MODULE_WIDE_ID.test(a.id)
-      let decl: string | null = reliance?.decl ?? null
       const exact = /^a:exact\.([^.]+)\./.exec(a.id)
-      if (decl === null && exact !== null) decl = `v:${mod.path}#${exact[1]}`
       const name = namedDeclaration(a.id)
-      if (decl === null && name !== null) decl = owners.find((o) => o.name === name)?.id ?? null
-      if (decl === null && !moduleWide) {
-        const inside = owners.filter((o) => spanContains(o.span, a.span)).sort((x, y) => (x.span.end - x.span.start) - (y.span.end - y.span.start))[0]
-        const naming = owners.find((o) => o.text.includes(JSON.stringify(a.id)))
-        decl = inside?.id ?? naming?.id ?? null
-      }
+      const named = reliance?.decl ?? (exact !== null ? `v:${mod.path}#${exact[1]}` : owners.find((o) => o.name === name)?.id)
+      const decls = named !== undefined ? [named] : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
       const kind = moduleWide ? "realm" : reliance !== undefined ? "realm-reliance" : exact !== null ? "exact-boundary" : a.k
-      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.note, scope: decl === null ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decl)
+      const id = addRegister({ id: registerIdOf(mod.path, a.id), kind, statement: a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {
         if (row.module !== mod.path) continue
-        if (decl === null ? true : row.id === decl) row.assumptions.push(id)
+        if (decls.length === 0 || decls.includes(row.id)) row.assumptions.push(id)
       }
     }
   }
@@ -453,7 +476,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   if (provenance !== null) for (const dev of fixtureDeviations(ctx.root, provenance)) {
     const id = `d:fixture.${dev.module}`
     addRegister({ id, kind: "fixture-deviation", statement: `the fixture deviates from its origin (${provenance} provenance row${dev.gate === null ? "" : `, human gate ${dev.gate}`}): theorems about it are about the fixture as changed`, scope: "module", // File-level source: the row is cited by the id, the position is the file's start (`line` is required by the schema).
-      source: { file: provenance, line: 1, column: 1 } }, dev.module, null)
+      source: { file: provenance, line: 1, column: 1 } }, dev.module, [])
     for (const row of rows) if (row.module === dev.module) row.assumptions.push(id)
   }
   // The schema input domains (T-P5-12, EL-COMP-011 §6): a parameter declared with an Effect schema's decoded type has
@@ -474,7 +497,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       statement: `the argument ${d.paramName} of ${fn} is a value of the Effect schema ${schema}${d.schema.exported ? "" : " (not exported)"}: the model keeps the shape of its decoded type and drops the schema's checks (EL-COMP-011 §6), so the input domain is ASSUMED unless a DRT run drew every case from the schema and its validator accepted each`,
       scope: "declaration",
       source: { file: tsPath(layout.sourceRoot, d.span.file), line: d.span.line, column: d.span.column },
-    }, row.module, d.decl)
+    }, row.module, [d.decl])
     register.get(id)!.discharge = { before: "ASSUMED", after: judged.after, reason: judged.reason, schema, evidence }
     row.assumptions.push(id)
   }
@@ -516,7 +539,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         statement: `a hypothesis on opaque external(s) ${h.externals.map((e) => (e.startsWith(EXTERNAL_PREFIX) ? e.slice(EXTERNAL_PREFIX.length) : e)).join(", ")}: ${h.type}`,
         scope: "theorem",
         source: def === undefined ? null : { file: moduleFile(def.module), line: def.line, column: 1 },
-      }, null, null)
+      }, null, [])
       assumptions.add(id)
       return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: id }
     })
@@ -545,7 +568,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       statement: "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says",
       scope: "theorem",
       source: null,
-    }, null, null)
+    }, null, [])
   }
   for (const row of rows) {
     row.assumptions = [...new Set(row.assumptions)].sort(byString)

@@ -3,7 +3,7 @@ id: T-P6-101
 title: "An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf136-impl-T-P6-101
 claimed_at: 2026-12-23T10:11:52Z
 size: S

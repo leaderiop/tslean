@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.15 |
+> | Revision | 1.16 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.16 (2026-12-23): CCR-EL-373 — T-P6-101 (EL-COMP-013 revision 1.26) adds to §5 what T-P6-91 records at each port operation call (CCR-EL-371): the bound handler answers equal calls equally, a located `external` assumption `a:function-input.<name>.<n>`. |
 > | Change History | 1.15 (2026-12-23): CCR-EL-370 — T-P6-94 (soundness; TSL-C1; EL-COMP-008 revision 1.104) narrows §12: a `JSON.stringify` call no form models whose result may be `undefined` (an argument that may be `undefined`, is a function or is an instance of a class with a `toJSON`; a replacer function whose result may be one of these) is refused `TSL-E214` at that argument. It was the opaque external `x:es/JSON#stringify`, typed `string` as the ES library declares it, so `JSON.stringify(v) === undefined` was the constant `false`. The admitted values, their text and the other externals are unchanged. |
 > | Change History | 1.14 (2026-12-18): CCR-EL-343 — T-P5-22 (ADR-EL-016, ADR-EL-014; EL-COMP-005 revision 1.33, EL-COMP-009 revision 1.24, EL-COMP-013 revision 1.17): §6's "ASSUMED unless validated" names the mechanism T-P5-12 shipped: a parameter declared with a schema's decoded type is a manifest `schemaDomains` row, DRT draws it from the schema and records its `inputDomains` evidence, and `verify` registers an `input-domain` assumption whose `discharge` is `validated` only on a passing, fresh DRT run that drew every case from the schema and saw its validator accept each. |
 > | Change History | 1.13 (2026-12-18): CCR-EL-341 — T-P5-17 (ADR-EL-016; EL-BEH-007 revision 1.4) makes §7's statement a recorded assumption: every declaration that survives extraction and builds or returns an Effect computation (its type, a parameter or a node of its body holds the carrier type `pkg:effect/Effect#Effect`) carries one located `realm` assumption `a:effect.sequential.<name>` at its span, whose note is the statement verbatim, the way every async function carries `a:realm.4.<name>` (§11). The front end's adapter builds it (`effectAssumptions`) and the extraction collects it beside the async adapter's, so the verify report's assumption register lists it on each such declaration. No TSIR kind is added (an existing kind, EL-COMP-005 §7). |
@@ -285,6 +286,12 @@ corpus use.
   hands an operand a writable slot could be in, the TSIR carries an `external`
   assumption at the call's span naming the operation, and R-External
   (EL-COMP-007 §9) accepts the hand-off only at a call that carries it.
+  For the same reason the handler is assumed to **answer equal calls equally**
+  (T-P6-91): one that reads a clock or counts its calls does not, and a theorem
+  about a declaration that calls the operation twice says nothing about it.
+  Every port operation call, whatever its operands, carries this as its own
+  located `external` assumption, `a:function-input.<name>.<n>`
+  (EL-COMP-013 §3).
 - **`Layer.Layer`** and module-qualified `Layer` references are type
   positions: they lower to the opaque assembly type and carry no runtime
   semantics.

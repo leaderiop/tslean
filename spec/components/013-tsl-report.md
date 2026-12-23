@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.25 |
+> | Revision | 1.26 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.26 (2026-12-23): CCR-EL-373 — T-P6-101 (soundness; EL-COMP-011 revision 1.16): §4 states whose an assumption is when declarations share a span: a cast or a non-null assertion is of the declaration whose TSIR holds its node, and an assumption no node names is of every declaration of the smallest span around it. Before, it was the first of them: the second instance of a generic and the second name of a `const` statement lost theirs, and so did the theorems about them. No key of the report changes, and no entry of the corpus report. |
 > | Change History | 1.25 (2026-12-23): CCR-EL-371 — T-P6-91 (soundness; EL-COMP-009 revision 1.31): §3 *A function input answers equal calls equally*: each call of a function a declaration is given (a parameter, a field, an element, a port operation, an Effect value it runs) is a located `external` assumption `a:function-input.<name>.<n>` (§4), so a theorem about `f() - f()` lists it. Before, only §3's prose said so. §4: an entry whose id names its declaration is that declaration's, not that of the first declaration at its span: the second instance of a generic lost its `a:effect.sequential.<name>` and `a:realm.4.<name>`. No key of the report and no kind changes. |
 > | Change History | 1.24 (2026-12-23): CCR-EL-367 — T-P6-89 (soundness; EL-COMP-008 revision 1.102): §3 states what an opaque external is, one function of its operands, and that the front end refuses a call that is not one (`TSL-E214`): a library member whose result varies (`Math.random()`), a host global and a package function. Before, `Math.random() - Math.random()` and `performance.now() - performance.now()` had PROVEN theorems saying that any value they return is 0 or NaN, and no assumption of the register covered it. No key of the report changes, and no corpus declaration. |
 > | Change History | 1.23 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*, EL-COMP-009 §8.1): §7 states the clock-path note of a `tsl-drt-report/1`: a declaration that can read the host clock lists its excluded cases under `outside` (`clock-read`) and in a warning that those paths are PROVEN-only. No key of `tsl-report/1`, `tsl-claims/0` or `tsl-drt-report/1` changes, and a clock read adds no assumption to the register. |
@@ -413,7 +414,7 @@ such inputs only as far as its statement says.
 | `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
-| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`), else the one whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
+| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the theorems it bounds | §3 |
@@ -429,6 +430,16 @@ A TSIR module assumption's `source` is `null` only for the module-wide
 `realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79). These
 two and `a:function-input.<name>.<n>` are of the declaration `<name>`, whatever
 their span: the instances of one generic share theirs (T-P6-91).
+
+**Declarations that share a span (T-P6-101).** The instances of one generic
+share a span, and so do the names of one `const` statement, so a span does not
+say in which of them an assumption was recorded. A cast or a non-null assertion
+is of the declaration whose TSIR holds the `assumeCast` node with its id, in a
+body, an initialiser or a `//@` line. An assumption no node names (`any`,
+`tsIgnore`, `numberInput`, an `external` that is no function input, or the cast
+of a declaration that was refused) is of **every** declaration with the
+smallest span that contains it. An instance can then list a trust point of its
+sibling; none loses its own.
 
 **One id in several modules (T-P6-78, T-P6-79).** A TSIR assumption id that
 names a declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
