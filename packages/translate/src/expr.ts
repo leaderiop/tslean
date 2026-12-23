@@ -42,7 +42,8 @@ import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./
  *            `getDM`. An element of `unknown` values is the carrier, its absent value `.undef`: monadic only when read at
  *            a kind the checker narrowed it to (T-P6-100). A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
  *            A read (a local, a constant, a field, an index) of an option of a union the checker narrowed binds its payload's
- *            narrowing too (`narrowedPayload`, T-P6-97), decided from the declared type of the place, not here.
+ *            narrowing too (`narrowedPayload`, T-P6-97), decided from the declared type of the place, not here; so does a
+ *            present tuple member of such a union (`presentKind`, T-P6-104).
  *   rel      pure on two strings (`JsString.lt`), monadic otherwise (`JsStrNum.lt`, ToNumeric), or through its operands
  *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
  *            object, spreadUpdate, spreadMerge, array, typeTest, assumeCast, lambda
@@ -1640,10 +1641,15 @@ function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope):
   const to = types.resolve(expr.type) as typeof held
   const member = typeofNarrowing(held.some, to.some, declsOf(ctx), ctx.lean)
   const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
+  return member === undefined ? read : optionOfKind(read, member, held.none === "both", base, ctx)
+}
+
+/** An option of a union (a `TsLean.Nilable` of one when `both`) with its payload taken through `member`: an absent value
+ * stays absent, each nil its own, and a present one of another kind is a model failure. */
+function optionOfKind(read: Emission, member: string, both: boolean, base: string, ctx: DeclarationScope): Emission {
   const bound = bindMonadic(`${base}_kind`, "", ctx)
   const present = ctx.names.fresh("present")
   const kind = bindMonadic("kind", `(${member} ${present}).getDM (${NARROW_FAIL})`, ctx)
-  const both = held.none === "both"
   const [some, nils] = both ? ["TsLean.Nilable.val", ["TsLean.Nilable.undef", "TsLean.Nilable.null"]] : ["some", ["none"]]
   return {
     bindings: [
@@ -1655,6 +1661,25 @@ function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope):
     ],
     doc: ident(bound.name),
   }
+}
+
+/** The function that takes the present value of the index read `expr` from the union its element or tuple member is
+ * declared at to the kinds the checker narrowed the read to (`typeofNarrowing`, T-P6-104); `undefined` when the read is not
+ * narrowed, or may still be absent ({@link narrowedPayload}). */
+function indexNarrowing(expr: TsirExpr, ctx: DeclarationScope): string | undefined {
+  const stored = storedType(expr, ctx)
+  if (stored === undefined) return undefined
+  const at = declResolver(declsOf(ctx)).resolve(stored)
+  return typeofNarrowing(at.k === "option" ? at.some : at, expr.type, declsOf(ctx), ctx.lean)
+}
+
+/** The present value `read` of the index read `expr`, at the kinds the checker narrowed it to ({@link indexNarrowing}): as
+ * for a local (`narrow`) or a field, a wrong narrowing a model failure, never a wrong value. */
+function presentKind(expr: TsirExpr, read: Emission, ctx: DeclarationScope): Emission {
+  const member = indexNarrowing(expr, ctx)
+  if (member === undefined) return read
+  const bound = bindMonadic("elem_kind", `(${member} ${arg(read.doc)}).getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [...read.bindings, bound.binding], doc: ident(bound.name) }
 }
 
 /** The declared type of the place `expr` reads: a local or a module constant, a record field (through an optional chain
@@ -2077,9 +2102,14 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   // An element of `unknown` values (T-P6-100): `undefined` is a value of the carrier, so an element that is not there is
   // that value, never an option.
   if (readsCarrierElement(expr, declsOf(ctx))) return carrierAt({ bindings, doc: raw(`(${arg(read)}.getD TsLean.Unknown.undef)`) }, expr.type, ctx)
-  if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
+  if (isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
+  if (!unwrap) {
+    // The kept option holds the kinds the checker narrowed the element to (T-P6-104).
+    const member = indexNarrowing(expr, ctx)
+    return member === undefined ? { bindings, doc: read } : optionOfKind({ bindings, doc: read }, member, false, "elem", ctx)
+  }
   const some = bindMonadic("idx_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
-  return { bindings: [...bindings, some.binding], doc: ident(some.name) }
+  return presentKind(expr, { bindings: [...bindings, some.binding], doc: ident(some.name) }, ctx)
 }
 
 /** An element or property that is the `unknown` carrier, at the type it is read: the carrier itself, or the kind the
@@ -2232,7 +2262,7 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
   const arr = emitExpr(expr.arr, ctx)
   const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
-  if (!tupleReadNarrows(expr, declsOf(ctx))) return { bindings: arr.bindings, doc: read }
+  if (!tupleReadNarrows(expr, declsOf(ctx))) return presentKind(expr, { bindings: arr.bindings, doc: read }, ctx)
   // A `T | null | undefined` member (`TsLean.Nilable`, T-P6-56, review F1) read where the checker narrowed away one nil:
   // the option of the other, as for a local (`narrow`) or a record field.
   const both = bothOption(tuple.elems[Object.is(k, -0) ? 0 : k]!, ctx) !== undefined
@@ -2245,7 +2275,7 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   // An optional member read at its value type: the checker narrowed it; unwrap like a narrowed local (a wrong
   // narrowing is a model failure, never a wrong value). A `T | null | undefined` member's payload is its `val?`.
   const some = bindMonadic("tup_some", `${both ? `(TsLean.Nilable.val? ${arg(read)})` : arg(read)}.getDM (${NARROW_FAIL})`, ctx)
-  return { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }
+  return presentKind(expr, { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }, ctx)
 }
 
 /** A tuple literal `[a, b]` whose contextual type is a tuple: the product `(a, b)` (a one-member tuple is the member).
