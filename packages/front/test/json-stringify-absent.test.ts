@@ -49,7 +49,7 @@ async function calls(directory: string, name: string): Promise<readonly string[]
 const MAYBE = /argument of `JSON\.stringify` may be `undefined`: /
 const ABSENT = /argument of `JSON\.stringify` is `undefined`: /
 const FUNCTION = /argument of `JSON\.stringify` is a function: /
-const TO_JSON = /argument of `JSON\.stringify` has a `toJSON`/
+const TO_JSON = /argument of `JSON\.stringify` is an instance of a class with a `toJSON`/
 const BY_NAME = /argument of `JSON\.stringify` has a type the model holds only by name/
 const REPLACER = /replacer of `JSON\.stringify` is called on the whole value too, and its result /
 
@@ -72,7 +72,7 @@ describe("a JSON.stringify call that may answer `undefined` is refused at the ar
     ["absentMaybeFunction", "f", FUNCTION, () => on.absentMaybeFunction(() => 1)],
     ["absentInstance", "new Hidden(k)", TO_JSON, () => on.absentInstance(1)],
     ["absentInstanceLocal", "hidden", TO_JSON, () => on.absentInstanceLocal(1)],
-    ["absentToJson", "{ toJSON: (): undefined => undefined }", TO_JSON, () => on.absentToJson()],
+    ["absentInstanceRemote", "makeRemote(k)", TO_JSON, () => on.absentInstanceRemote(1)],
     ["absentIndent", "v", MAYBE, () => on.absentIndent()],
     ["absentOptionalCall", "v", MAYBE, () => on.absentOptionalCall()],
     ["absentGlobalThis", "v", MAYBE, () => on.absentGlobalThis()],
@@ -109,6 +109,11 @@ describe("a JSON.stringify call that may answer `undefined` is refused at the ar
     // The replacer here answers for the absent value, so Node's text is `1`: refused by the rule for the first argument.
     expect(on.absentReplacer()).toBe("1")
     expect(await refusal(FIXTURE, "absentReplacer")).toMatchObject({ codes: ["TSL-E214"], at: "v" })
+  })
+
+  it("a record that holds a `toJSON` function is not exact (TSL-E305)", async () => {
+    expect(on.absentToJson()).toBeUndefined()
+    expect((await refusal(FIXTURE, "absentToJson")).codes).toEqual(["TSL-E305"])
   })
 
   it("a type the model holds only by name is refused, and a type refused by its own code keeps it", async () => {

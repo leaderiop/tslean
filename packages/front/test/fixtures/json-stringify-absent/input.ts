@@ -4,6 +4,7 @@
 // answers a string and stays the form or the opaque external.
 
 import { Option } from "effect"
+import { makeRemote } from "./hidden.ts"
 
 export type MaybeNumber = number | undefined
 export type Kind = "a" | "b"
@@ -64,12 +65,14 @@ export const absentFunction = (f: () => number): string => JSON.stringify(f)
 export const absentMaybeFunction = (f: (() => number) | null): string => JSON.stringify(f)
 export const absentFunctionMember = (f: number | (() => number)): string => JSON.stringify(f)
 export const absentSymbol = (s: symbol): string => JSON.stringify(s)
-// A value that has a `toJSON`: a class instance (its record does not hold the method), and a record.
+// A value that has a `toJSON`: a class instance (its record does not hold the method), of this module or another, and a
+// record (not exact).
 export const absentInstance = (k: number): string => JSON.stringify(new Hidden(k))
 export const absentInstanceLocal = (k: number): string => {
   const hidden = new Hidden(k)
   return JSON.stringify(hidden, null, 2)
 }
+export const absentInstanceRemote = (k: number): string => JSON.stringify(makeRemote(k))
 export const absentToJson = (): string => JSON.stringify({ toJSON: (): undefined => undefined })
 // A type the model does not hold.
 export const absentUnknown = (v: unknown): string => JSON.stringify(v)

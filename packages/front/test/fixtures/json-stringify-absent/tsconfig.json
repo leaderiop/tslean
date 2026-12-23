@@ -18,6 +18,7 @@
     ]
   },
   "include": [
-    "input.ts"
+    "input.ts",
+    "hidden.ts"
   ]
 }

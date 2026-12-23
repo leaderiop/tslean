@@ -1937,10 +1937,14 @@ function refuseUnserialized(ctx: LowerContext, args: readonly TsirExpr[], nodes:
   if (value !== undefined && !isUnknownType(value.type)) {
     const why = unserializedValue(value.type, types)
     if (why !== undefined) return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` ${why}: ${declared}; test the value first, or serialize it inside an array or a record`)
-    // Read from the checker: the record of a class does not hold its methods.
-    const checked = certain(() => ctx.adapter.typeAt(nodes[0]!))
-    if (checked === undefined || certain(() => ctx.adapter.properties(checked)).some((p) => certain(() => ctx.adapter.symbolName(p)) === "toJSON")) {
-      return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` has a \`toJSON\`, whose result is serialized in its place and may be \`undefined\`: ${declared}`)
+    // The record of a class does not say which methods an instance has: the checker does. A record that holds a function is
+    // not exact (R-Exact, `TSL-E305`), so only an instance can bring a `toJSON` here.
+    const record = types.resolve(value.type)
+    if (record.k === "ref" && recordClassOf(ctx.types, record.decl) !== undefined) {
+      const instance = certain(() => ctx.adapter.typeAt(nodes[0]!))
+      if (instance === undefined || certain(() => ctx.adapter.properties(instance)).some((p) => certain(() => ctx.adapter.symbolName(p)) === "toJSON")) {
+        return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` is an instance of a class with a \`toJSON\`, whose result is serialized in its place and may be \`undefined\`: ${declared}`)
+      }
     }
   }
   if (replacer === undefined) return undefined
