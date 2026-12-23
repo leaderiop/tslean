@@ -19,6 +19,7 @@ touches:
   - "fixtures/README.md"
   - ".reports/tsl/census/generality/census.json"
   - ".reports/tsl/census/generality/report.md"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
