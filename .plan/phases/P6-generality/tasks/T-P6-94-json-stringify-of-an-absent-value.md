@@ -3,9 +3,9 @@ id: T-P6-94
 title: "`JSON.stringify(v)` of a value that may be `undefined` is not an external typed `string`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf135-impl-T-P6-94
+claimed_at: 2026-12-23T06:14Z
 size: S
 priority: critical-path
 depends_on: [T-P6-88]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-370
 ---
 
 # T-P6-94 — `JSON.stringify` of an absent value
