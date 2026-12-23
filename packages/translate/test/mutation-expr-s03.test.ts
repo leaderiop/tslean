@@ -342,7 +342,10 @@ describe("o.f on a value", () => {
     expect(body(field(v("r", ref("R")), "o", opt(NUM)))).toBe("return r.o")
     expect(body(field(v("r", ref("R")), "o", UNDEF))).toBe("return r.o")
     expect(body(field(v("r", ref("R")), "osn", UNDEF))).toBe("return r.osn")
-    expect(body(field(v("r", ref("R")), "osn", opt(STR)))).toBe("return r.osn")
+    // The payload of the option is narrowed where the checker narrowed the union inside it (T-P6-97).
+    expect(body(field(v("r", ref("R")), "osn", opt(STR)))).toBe(
+      `let osn_kind_1 ← match r.osn with\n  | some present_2 => do\n    let kind_3 ← (TsLeanCorpus.Input.Sum_SN.tsAs_string present_2).getDM ${FAIL}\n    pure (some kind_3)\n  | none => pure none\nreturn osn_kind_1`,
+    )
   })
 })
 

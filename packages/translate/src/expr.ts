@@ -40,6 +40,8 @@ import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./
  *            monadic only when `arr` or `index` is, or when the read is narrowed: the node's type is neither an
  *            option nor nil (`!(isOptionType(type) || isNilType(type))`), so the option is unwrapped with the failing
  *            `getDM`. A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
+ *            A read (a local, a constant, a field, an index) of an option of a union the checker narrowed binds its payload's
+ *            narrowing too (`narrowedPayload`, T-P6-97), decided from the declared type of the place, not here.
  *   rel      pure on two strings (`JsString.lt`), monadic otherwise (`JsStrNum.lt`, ToNumeric), or through its operands
  *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
  *            object, spreadUpdate, spreadMerge, array, typeTest, assumeCast, lambda
@@ -552,6 +554,9 @@ export interface ConversionOverride {
   /** Whether the target is the Lean type of the place the value lands in (a function value is then adapted to the
    * target's arity). Default: true. A library callee's argument is `false` (see {@link emitArgs}). */
   readonly calling?: boolean
+  /** The consumer reads the operand where it is held (its truthiness, its nils, its `typeof` tag): an option of a union
+   * the checker narrowed stays the option of the declared union, at {@link heldType} (T-P6-97). */
+  readonly held?: boolean
 }
 
 /** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
@@ -561,7 +566,8 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   // The class guard (T-BLT-15): no expression has the Lean type `Option (Option _)`.
   // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
-  const emitted = emitExprInner(expr, ctx)
+  const read = emitExprInner(expr, ctx)
+  const emitted = override.held === true ? read : narrowedPayload(expr, read, ctx)
   const site = siteOf(ctx.flows, expr)
   if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return emitted
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
@@ -642,7 +648,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const rawSide = (side: TsirExpr): Emission =>
         side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
           ? pure(raw(optionRef(String(side.ref), ctx)))
-          : emitExpr(side, ctx)
+          : emitExpr(side, ctx, { held: lNil !== undefined || rNil !== undefined })
       const l = rawSide(expr.l)
       const r = rawSide(expr.r)
       const bindings = [...l.bindings, ...r.bindings]
@@ -1273,7 +1279,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const subject = emitExpr(expr.arg, ctx)
         return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
       }
-      const a = emitExpr(expr.arg, ctx)
+      // A test of a value whose union the checker narrowed (`typeof x` after an earlier `typeof` test) reads the constructor
+      // the value has in the union that holds it: the declared one while it may still be absent (`heldType`, T-P6-97).
+      const a = emitExpr(expr.arg, ctx, { held: true })
+      const held = heldType(expr.arg, ctx)
       // A test of an `unknown` value (T-P0-45) inspects the carrier `TsLean.Unknown` at run time: `typeof x` is its
       // `typeOf` (ECMA-262 §13.5.3, total over the carrier), the others its constructor predicates.
       if (isUnknownType(expr.arg.type)) {
@@ -1288,7 +1297,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // `typeof x` of a union of primitive members is its constructor's tag (`Sum_X.tsTypeof`, T-P6-08): the value of
       // `typeof x` itself, and `typeof x === "…"` a comparison of it with the literal.
       if (expr.op === "typeof") {
-        const tag = typeofTerm(expr.arg.type, arg(a.doc), ctx)
+        const tag = typeofTerm(held, arg(a.doc), ctx)
         if (tag !== undefined && expr.value === null) return { bindings: a.bindings, doc: raw(tag) }
         if (tag !== undefined && typeofUnionOperand(expr.arg.type, ctx)) {
           return { bindings: a.bindings, doc: paren(binop("==", raw(tag), raw(jsStringTerm(String(expr.value))))) }
@@ -1296,12 +1305,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // `Array.isArray(x)` of a union with an array member (`string | string[]`, T-P6-22): the member of tag `object`.
       if (expr.op === "isArray") {
-        const test = unionIsArrayTerm(expr.arg.type, arg(a.doc), ctx)
+        const test = unionIsArrayTerm(held, arg(a.doc), ctx)
         if (test !== undefined) return { bindings: a.bindings, doc: raw(test) }
       }
       // `x instanceof Date` (`tsir/0.17`, T-P6-57): decided by the operand's type, or the union's `Date` constructor.
       if (expr.op === "instanceof") {
-        const test = instanceofDateTerm(expr.arg.type, arg(a.doc), ctx)
+        const test = instanceofDateTerm(held, arg(a.doc), ctx)
         return test === undefined ? refuse("TSL-E500", `\`instanceof ${String(expr.value)}\` on a \`${expr.arg.type.k}\` value that holds no \`Date\` has no emission`) : { bindings: a.bindings, doc: raw(test) }
       }
       // `typeof x === "…"` on a statically-typed operand is decided by the type
@@ -1569,7 +1578,7 @@ export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: Conver
  * test, `!`), not an operand of the condition form. */
 function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride, outer: boolean): Emission {
   const asValue = (): Emission => {
-    const e = emitExpr(expr, ctx, override)
+    const e = emitExpr(expr, ctx, { ...override, held: true })
     const test = testDoc(e.doc, heldType(expr, ctx), ctx)
     // An identifier is a name the value's own bindings bind by `←` (a source variable is emitted `raw`): a fallible
     // `&&` / `||` VALUE over a union (`let and_N ← if …`) may get its type from Lean only after the condition is
@@ -1581,8 +1590,8 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
     return { bindings: e.bindings, doc: bound ? raw(`(${render(test)} : Bool)`) : test }
   }
   if (expr.k !== "logic" || expr.op === "nullish") return asValue()
-  // The VALUE of a `&&` / `||` over a narrowed option of a union (`x || y`, T-P6-92) does not elaborate, and only its
-  // truthiness is read: the condition form, each operand tested where it is held.
+  // Only the truthiness of a `&&` / `||` over a narrowed option of a union (`x || y`, T-P6-92) is read: the condition form,
+  // each operand tested where it is held, needs no narrowing of the payload (`narrowedPayload`, a fallible binding).
   if (!testsHeldUnion(expr, ctx)) {
     try {
       return asValue()
@@ -1599,20 +1608,50 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
   return boolLogic(expr.op, left, r, ctx)
 }
 
-/** The type at which the Lean value of the tested `expr` is held (T-P6-92). It is `expr.type`, except for a read of an
+/** The type at which the Lean value of the read `expr` is held (T-P6-92). It is `expr.type`, except for a read of an
  * option of a union of primitive members (or with a `Date`) whose payload the checker narrowed (`x: string | Date | null`
  * after `if (x instanceof Date) return`, read at `string | null`): Lean does not follow the narrowing and the read keeps
  * the option of the DECLARED union (`narrow` extracts a member only from a present value), so the payload is tested as
  * that union, one arm per member. ToBoolean is a function of the value alone (ECMA-262 §7.1.2), so the answer is the
  * narrowed read's. Which nils the option holds is still the read's (`narrow` has already removed a nil the checker did). */
 function heldType(expr: TsirExpr, ctx: DeclarationScope): TsirType {
+  // No place is read: a node the translator synthesises, which carries no recorded type, included.
+  const stored = storedType(expr, ctx)
+  if (stored === undefined) return expr.type
   const types = declResolver(declsOf(ctx))
   const read = types.resolve(expr.type)
-  const stored = read.k === "option" ? storedType(expr, ctx) : undefined
-  if (read.k !== "option" || stored === undefined) return expr.type
+  if (read.k !== "option") return expr.type
   const at = types.resolve(stored)
   const payload = at.k === "option" ? at.some : at
   return typeofNarrowing(payload, read.some, declsOf(ctx), ctx.lean) === undefined ? expr.type : { ...read, some: payload }
+}
+
+/** The VALUE of a read held at a wider option than its type ({@link heldType}, T-P6-97): `return x` of an
+ * `x: string | Date | null` after `if (x instanceof Date) return`. An absent value stays absent, each nil its own, and a
+ * present one is narrowed as a present read is (`narrow`): through the declared union's `tsAs_<tag>`, a wrong narrowing a
+ * model failure, never a wrong value. Any other read is as emitted. */
+function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope): Emission {
+  const held = heldType(expr, ctx)
+  if (held === expr.type || held.k !== "option") return read
+  const types = declResolver(declsOf(ctx))
+  const to = types.resolve(expr.type) as typeof held
+  const member = typeofNarrowing(held.some, to.some, declsOf(ctx), ctx.lean)
+  const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
+  const bound = bindMonadic(`${base}_kind`, "", ctx)
+  const present = ctx.names.fresh("present")
+  const kind = bindMonadic("kind", `(${member} ${present}).getDM (${NARROW_FAIL})`, ctx)
+  const both = held.none === "both"
+  const [some, nils] = both ? ["TsLean.Nilable.val", ["TsLean.Nilable.undef", "TsLean.Nilable.null"]] : ["some", ["none"]]
+  return {
+    bindings: [
+      ...read.bindings,
+      `${bound.binding}match ${render(read.doc)} with`,
+      `  | ${some} ${present} => do`,
+      ...indentBlock([kind.binding, `pure (${some} ${kind.name})`], 4),
+      ...nils.map((nil) => `  | ${nil} => pure ${nil}`),
+    ],
+    doc: ident(bound.name),
+  }
 }
 
 /** The declared type of the place `expr` reads: a local or a module constant, a record field (through an optional chain
@@ -2321,7 +2360,10 @@ function unionIsArrayTerm(type: TsirType, term: string, ctx: DeclarationScope): 
   if (union === undefined) return undefined
   if (hasDateMember(union, declsOf(ctx))) return "false"
   const test = (x: string): string => `(${typeofFnName(ctx.lean, union)} ${x} == ${jsStringTerm("object")})`
-  return resolved.k === "option" ? `(match ${term} with | some u => ${test("u")} | none => false)` : test(term)
+  if (resolved.k !== "option") return test(term)
+  // A fresh binder (T-P2-116), as in `typeofTerm`.
+  const payload = ctx.names.fresh("present")
+  return `(match ${term} with | some ${payload} => ${test(payload)} | none => false)`
 }
 
 /** The Lean `Bool` term of `term instanceof Date` (ECMA-262 §13.10.2, §7.3.21; T-P6-57) for a value typed `Date`, a value
