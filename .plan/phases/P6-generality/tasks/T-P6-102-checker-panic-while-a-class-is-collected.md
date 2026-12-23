@@ -3,7 +3,7 @@ id: T-P6-102
 title: "A contained checker panic while a record class is collected throws the extraction, or drops the class without a refusal"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf136-impl-T-P6-102
 claimed_at: 2026-12-23T18:53Z
 size: S
@@ -49,7 +49,7 @@ Neither accepts a wrong program. The first loses the whole project's output to o
 - [x] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0 with the new target, red before the fix
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Panics outside the collection of classes.
@@ -96,3 +96,8 @@ Neither accepts a wrong program. The first loses the whole project's output to o
 - baseline-only: not applicable (no full check run).
 
 train: ready
+
+### 2026-12-23T22:03Z · wf136-train-5 · review → done (merge train §9.1)
+- full gate: train wf136-train-5, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0 on the stack top 6c6746765 (base bf8a5eb7a; the only task carried), started at load 14.67: 18197 tests, 0 unexpected failures, 3 known (`evaluate-decision.differential`), "all steps passed".
+- Main moved during the gate by one plan-only commit (c45549718, one line of T-P6-115's task file): rebased without conflict; the tree differs from the gated one by that line only. Re-run on the rebased tree, exit 0 each: `pnpm typecheck:packages`; `node scripts/check-plan.mjs`; `npx vitest run tests/check-plan.test.ts` (235 passed); `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `gen-lean-grids`.
+- R4: no regenerated artifact listed, none changed. Flakes: none. baseline-only: yes.
