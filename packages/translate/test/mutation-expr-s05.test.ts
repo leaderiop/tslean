@@ -185,7 +185,7 @@ describe("type tests", () => {
     expect(body(typeTest("typeof", v("sn", ref("SN")), null, STR))).toBe("return (TsLeanCorpus.Input.Sum_SN.tsTypeof sn)")
     expect(body(typeTest("typeof", v("sn", ref("SN")), "string"))).toBe(`return ((TsLeanCorpus.Input.Sum_SN.tsTypeof sn) == ${str("string")})`)
     expect(body(typeTest("typeof", v("osn", opt(ref("SN"))), "string"))).toBe(
-      `return ((match osn with | some u => (TsLeanCorpus.Input.Sum_SN.tsTypeof u) | none => ${str("undefined")}) == ${str("string")})`,
+      `return ((match osn with | some present_1 => (TsLeanCorpus.Input.Sum_SN.tsTypeof present_1) | none => ${str("undefined")}) == ${str("string")})`,
     )
   })
 

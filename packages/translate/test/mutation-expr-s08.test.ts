@@ -207,7 +207,7 @@ describe("`typeof` of a type that fixes the tag", () => {
 
 describe("`typeof` of an option", () => {
   it("is its absent value's tag when absent (`object` for `null`), its payload's when present", () => {
-    expect(body(typeofOf(v("onn", opt(NUM, "null"))))).toBe(`return (match onn with | some u => ${str("number")} | none => ${str("object")})`)
+    expect(body(typeofOf(v("onn", opt(NUM, "null"))))).toBe(`return (match onn with | some present_1 => ${str("number")} | none => ${str("object")})`)
   })
 
   it("of a payload whose tag is not fixed is TSL-E500", () => {

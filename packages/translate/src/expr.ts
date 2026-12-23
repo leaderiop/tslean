@@ -2302,9 +2302,11 @@ function typeofTerm(type: TsirType, term: string, ctx: DeclarationScope): string
   }
   if (resolved.k !== "option") return of(resolved, term)
   if (resolved.none === "both") return undefined
-  const some = of(resolved.some, "u")
+  // A fresh binder (T-P2-116), as every other binder of an option's payload.
+  const payload = ctx.names.fresh("present")
+  const some = of(resolved.some, payload)
   if (some === undefined) return undefined
-  return `(match ${term} with | some u => ${some} | none => ${jsStringTerm(resolved.none === "undef" ? "undefined" : "object")})`
+  return `(match ${term} with | some ${payload} => ${some} | none => ${jsStringTerm(resolved.none === "undef" ? "undefined" : "object")})`
 }
 
 /** The Lean `Bool` term of `Array.isArray(term)` (ECMA-262 §23.1.2.2) for a value of a union of primitive members, or
