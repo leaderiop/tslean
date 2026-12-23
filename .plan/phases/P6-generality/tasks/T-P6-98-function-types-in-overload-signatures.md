@@ -3,9 +3,9 @@ id: T-P6-98
 title: "A function type written alike in each signature of an overload set is one type: `format` of tempo"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf136-impl-T-P6-98
+claimed_at: 2026-12-23T15:47Z
 size: S
 priority: normal
 depends_on: [T-P6-93]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-375
 ---
 
 # T-P6-98 — function types written in each signature

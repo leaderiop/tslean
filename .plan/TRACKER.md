@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 27 |
-| `claimed` | 4 |
+| `todo` | 26 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -571,7 +571,7 @@ Sizes: S = 206, M = 242, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-95](phases/P6-generality/tasks/T-P6-95-flow-parts-not-related.md) | A wider record value that a function parameter or a union variant below the value narrows to a record class is judged | front | S | ★ | T-P6-83 |  | `done` | wf134-impl-T-P6-95 |
 | [T-P6-96](phases/P6-generality/tasks/T-P6-96-augmented-plain-functions.md) | An overload that a module augmentation adds to a plain function is not judged: the call takes the overload's result type | front | S | ★ | T-P6-93 |  | `done` | wf136-impl-T-P6-96 |
 | [T-P6-97](phases/P6-generality/tasks/T-P6-97-value-of-an-absent-narrowed-union.md) | The value of an absent union narrowed to one member: `return x`, `x \|\| d`, `x ?? d` and `x?.length` after `if (x instanceof Date) …` emit ill-typed Lean | translate | S |  | T-P6-92 |  | `done` | wf136-impl-T-P6-97 |
-| [T-P6-98](phases/P6-generality/tasks/T-P6-98-function-types-in-overload-signatures.md) | A function type written alike in each signature of an overload set is one type: `format` of tempo | front | S |  | T-P6-93 |  | `todo` | — |
+| [T-P6-98](phases/P6-generality/tasks/T-P6-98-function-types-in-overload-signatures.md) | A function type written alike in each signature of an overload set is one type: `format` of tempo | front | S |  | T-P6-93 |  | `claimed` | wf136-impl-T-P6-98 |
 | [T-P6-99](phases/P6-generality/tasks/T-P6-99-string-trim-call-form.md) | `String.prototype.trim` (`trimStart`, `trimEnd`) is a call form, not an opaque external that may throw: tempo's `date()` | translate | S | ★ | T-P6-90 |  | `done` | wf136-impl-T-P6-99 |
 | [T-P6-100](phases/P6-generality/tasks/T-P6-100-names-of-unknown-elements.md) | `const x = xs[i]` over `unknown[]`, then `typeof x === "string"`: the emitted Lean reads the name as if it were already a string | translate | S |  | T-P6-90, T-P6-97 |  | `done` | wf136-impl-T-P6-100 |
 | [T-P6-101](phases/P6-generality/tasks/T-P6-101-counted-assumption-owner.md) | An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement | front | S | ★ | T-P6-91 |  | `done` | wf136-impl-T-P6-101 |
