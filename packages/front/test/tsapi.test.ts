@@ -444,6 +444,56 @@ describe("declaredSignature and baseConstraint (T-FLOW-22)", () => {
   })
 })
 
+/** T-P6-93: the signature a declaration writes itself, on a real project. */
+describe("signatureOfDeclaration (T-P6-93)", () => {
+  const DIR = "packages/front/test/fixtures/overload-implementations"
+  function withFunctions<A>(use: (adapter: CheckerAdapter, declarations: (name: string) => readonly Node[]) => A): A {
+    return withProject({ repoRoot: repositoryRoot(), tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, sourceFiles, errors }) => {
+      expect(errors).toEqual([])
+      const input = sourceFiles.find(({ fileName }) => fileName.endsWith("/overload-implementations/input.ts"))!
+      const declarations = (name: string): readonly Node[] => {
+        const found: Node[] = []
+        input.forEachChild((node) => void (node.kind === SyntaxKind.FunctionDeclaration && (node as unknown as { name: Node }).name.getText(input) === name && found.push(node)))
+        return found
+      }
+      return use(adapter, declarations)
+    })
+  }
+
+  it("a function's one listed signature is its own, the same handle; an implementation's own is not among the overloads'", () => {
+    withFunctions((adapter, declarations) => {
+      const [plain] = declarations("sums")
+      expect(adapter.callSignatures(adapter.typeAt(plain!)!)).toEqual([adapter.signatureOfDeclaration(plain!)])
+      expect(adapter.callSignatures(adapter.typeAt(plain!)!)[0]).toBe(adapter.signatureOfDeclaration(plain!))
+      const set = declarations("tally")
+      const listed = adapter.callSignatures(adapter.typeAt(set[2]!)!)
+      expect(listed).toHaveLength(2)
+      expect(listed[0]).toBe(adapter.signatureOfDeclaration(set[0]!))
+      expect(listed[1]).toBe(adapter.signatureOfDeclaration(set[1]!))
+      const own = adapter.signatureOfDeclaration(set[2]!)!
+      expect(listed).not.toContain(own)
+      expect([adapter.typeText(adapter.parameterType(own, 1)!), adapter.typeText(adapter.signatureShape(own).returnType!)]).toEqual(["number | undefined", "number"])
+    })
+  })
+
+  it("a contained panic is a typed miss for the adapter and a throw through `certain`", () => {
+    withFunctions((adapter, declarations) => {
+      const [plain] = declarations("sums")
+      const checker = Checker.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+      const original = checker.getSignatureFromDeclaration!
+      checker.getSignatureFromDeclaration = () => {
+        throw new Error("injected checker panic")
+      }
+      try {
+        expect(adapter.signatureOfDeclaration(plain!)).toBeUndefined()
+        expect(() => certain(() => adapter.signatureOfDeclaration(plain!))).toThrow(/checker panicked/)
+      } finally {
+        checker.getSignatureFromDeclaration = original
+      }
+    })
+  })
+})
+
 /** T-FLOW-29 (C01.23): what a call's own type parameters stand for, and whether a declared type mentions one, on a real project. */
 describe("typeArgumentsOf and mentionsTypeParameter (T-FLOW-29)", () => {
   function withCalls<A>(use: (fixture: { readonly adapter: CheckerAdapter; readonly callOf: (name: string) => Node }) => A): A {

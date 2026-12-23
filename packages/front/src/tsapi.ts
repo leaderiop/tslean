@@ -59,7 +59,8 @@
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
  *   unionParts / typeArguments / tupleElements / indexInfos / referenceName / literalValue / typeFacts / typeId
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
- *   callSignatures / constructSignatures  lower/module.ts returnTypeAt, lower/module-init.ts (computed keys), types.ts function types
+ *   callSignatures / constructSignatures  lower/default-params.ts ownSignature, lower/module.ts overloadGap, lower/module-init.ts (computed keys), types.ts function types
+ *   signatureOfDeclaration        lower/default-params.ts ownSignature (T-P6-93): the signature a function writes, an overload implementation's included
  *   resolvedSignature             lower/module.ts external declarations and generic instances' conditionals (T-P6-15), lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
  *   declaredSignature / baseConstraint / declaresConstraint  lower/call-flows.ts (T-FLOW-22): the opaque-site relation reads a type-parameter parameter through its constraint
@@ -243,6 +244,9 @@ export interface CheckerAdapter {
   callSignatures(type: TypeRef): readonly SignatureRef[]
   /** `SignatureKind.Construct` signatures. */
   constructSignatures(type: TypeRef): readonly SignatureRef[]
+  /** The signature a function-like declaration writes itself. The implementation of an overload set has one, which `callSignatures` of
+   * its type never lists (T-P6-93); a function the checker lists by its own signature has that one, the same handle. */
+  signatureOfDeclaration(declaration: Node): SignatureRef | undefined
   resolvedSignature(call: Node): SignatureRef | undefined
   /** The signature a resolved (instantiated) one was made from: the declaration's own parameter types, its type parameters left as
    * parameters. A signature that was not instantiated is its own declared signature. `undefined` = the checker panicked. */
@@ -681,6 +685,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
 
     callSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Call), [])),
     constructSignatures: (type) => wrapSignatures(contain(() => checker.getSignaturesOfType(unwrapType(type), SignatureKind.Construct), [])),
+    signatureOfDeclaration: (declaration) => wrapSignature(contain(() => checker.getSignatureFromDeclaration(declaration), undefined)),
     resolvedSignature: (call) => contain(() => checker.getResolvedSignature(call), undefined) as unknown as SignatureRef | undefined,
     signatureShape: (ref) => {
       const signature = unwrapSignature(ref)

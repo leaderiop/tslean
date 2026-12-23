@@ -115,9 +115,6 @@ describe("an overload set with a claim its implementation does not state is refu
     ["sharedArgument", "call signature 1 passes `{ readonly a: number; } | { readonly b: number; }` to the parameter `p` of the implementation"],
     ["restOverload", "the rest parameter of call signature 1 is outside v0"],
     ["restBody", "the rest parameter `xs` of its implementation is outside v0"],
-    ["defaulted", "the default value of the parameter `x` of its implementation is outside v0"],
-    ["pattern", "the destructuring parameter `[a, b]` of its implementation is outside v0"],
-    ["unannotated", "its implementation has no result annotation"],
     ["extra", "call signature 2 has 2 parameters where the implementation has 1"],
   ]
   it.each(REFUSED)("%s: %s", (name, reason) => {

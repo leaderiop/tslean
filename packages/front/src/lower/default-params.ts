@@ -1,7 +1,7 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
 import { certain } from "../tsapi.ts"
-import type { Node } from "../tsapi.ts"
+import type { Node, SignatureRef, TypeRef } from "../tsapi.ts"
 import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, freshSynthesizedLocal, refuseExpr, type LowerContext } from "./context.ts"
@@ -11,6 +11,19 @@ import { bindPatternParameter, isBindingPattern, refusePatternForms, selectDefau
 /** The base of a destructuring parameter's synthesized id (`l:pat'`, T-P6-45): the parameter plays the part of the temp
  * T-P6-19 binds for `const <pattern> = e` (its nested temps are `l:pat'#2`, …). */
 const PATTERN_PARAMETER_BASE = "pat"
+
+/** The signature `fn` writes itself, which its parameter types and an inferred result are read from. The checker lists a
+ * function's own signature as its only call signature, except for the implementation of an overload set (T-P6-93): there it
+ * lists the overloads and never the implementation's, so ONE listed signature may be another's. `undefined` when the function
+ * has no call signature (a constructor), or has others beside its own (a module augmentation adds an overload to a function
+ * that has none): a call may then be typed by a signature the body does not answer for. */
+export function ownSignature(ctx: LowerContext, fn: Node): SignatureRef | undefined {
+  const type = certain(() => ctx.adapter.typeAt(fn))
+  const listed = type === undefined ? [] : certain(() => ctx.adapter.callSignatures(type))
+  const own = certain(() => ctx.adapter.signatureOfDeclaration(fn))
+  if (own === undefined || listed.length === 0 || (listed.length > 1 && listed.includes(own))) return undefined
+  return own
+}
 
 /** A parameter with a default value (`function f(x: T = e)`, a lambda's `(x: T = e) => …`, a method's), T-P6-31.
  *
@@ -50,9 +63,7 @@ export function lowerDefaultParameter(
   // The type at the call boundary is the signature's parameter type (`getTypeOfParameter`: the declared type plus
   // `undefined` for a parameter with an initializer), the type the function's own `fn` type maps (`types.ts`
   // `mapSignature`), so the definition and every reference to it as a value agree.
-  const own = certain(() => ctx.adapter.typeAt(fn))
-  const signatures = own === undefined ? [] : (certain(() => ctx.adapter.callSignatures(own)) ?? [])
-  const declared = signatures.length === 1 ? certain(() => ctx.adapter.parameterType(signatures[0]!, position)) : undefined
+  const declared = signatureParameterType(ctx, fn, position)
   if (declared === undefined) return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its function has no single signature to read its type from`)
   const boundary = mapType(ctx.types, declared, parameter.name, 0)
   if ("code" in boundary) return boundary
@@ -93,14 +104,11 @@ export function lowerDefaultParameter(
   }
 }
 
-/** The type at the call boundary of the parameter at `position` of `fn`'s single call signature (`getTypeOfParameter`),
- * the type the function's own `fn` type maps; `undefined` when `fn` has no single signature. The reads are those of
- * `lowerDefaultParameter`, at their own lines: the panic sweep (`lower-panic.test.ts`) faults each line over the first
- * fixture that reaches it, so the defaults keep theirs. */
-function signatureParameterType(ctx: LowerContext, fn: Node, position: number) {
-  const own = certain(() => ctx.adapter.typeAt(fn))
-  const signatures = own === undefined ? [] : (certain(() => ctx.adapter.callSignatures(own)) ?? [])
-  return signatures.length === 1 ? certain(() => ctx.adapter.parameterType(signatures[0]!, position)) : undefined
+/** The type at the call boundary of the parameter at `position` of `fn`'s own signature (`getTypeOfParameter`), the type
+ * the function's own `fn` type maps; `undefined` when `fn` has no single signature (`ownSignature`). */
+function signatureParameterType(ctx: LowerContext, fn: Node, position: number): TypeRef | undefined {
+  const own = ownSignature(ctx, fn)
+  return own === undefined ? undefined : certain(() => ctx.adapter.parameterType(own, position))
 }
 
 /** A parameter whose name is an array or object binding pattern, of a declaration, a method or a lambda (T-P6-45):

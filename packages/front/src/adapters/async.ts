@@ -38,6 +38,7 @@ import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { bug, localOf, refuseExpr, resolveModuleDecl } from "../lower/context.ts"
+import { ownSignature } from "../lower/default-params.ts"
 import { lowerExpr, type Lowered } from "../lower/expr.ts"
 
 /** The `Promise` statics the adapter admits: `all`, only as the operand of `await` (below). Every other static is a
@@ -162,15 +163,12 @@ function isEsPromiseLike(ctx: LowerContext, type: TypeRef): boolean {
   return (name === "Promise" || name === "PromiseLike") && isEsDeclaration(ctx.adapter, symbol)
 }
 
-/** The checker type a function-like node returns: its annotation's, else its one signature's. */
+/** The checker type a function-like node returns: its annotation's, else its own signature's. */
 function declaredReturnType(ctx: LowerContext, node: Node): TypeRef | undefined {
   const annotation = (node as unknown as { type?: Node }).type
   if (annotation !== undefined) return certain(() => ctx.adapter.typeAt(annotation))
-  const type = certain(() => ctx.adapter.typeAt(node))
-  if (type === undefined) return undefined
-  const signatures = certain(() => ctx.adapter.callSignatures(type))
-  if (signatures.length !== 1) return undefined
-  return certain(() => ctx.adapter.signatureShape(signatures[0]!).returnType)
+  const own = ownSignature(ctx, node)
+  return own === undefined ? undefined : certain(() => ctx.adapter.signatureShape(own).returnType)
 }
 
 /** The function-like declaration a callee identifier names (a `function` declaration, or the arrow or function

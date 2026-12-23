@@ -156,22 +156,6 @@ export function restBody(...xs: number[]): number {
   return xs.length
 }
 
-export function defaulted(x?: string): number
-export function defaulted(x: string | undefined, y: number): number
-export function defaulted(x: string | undefined = "abc", _y?: number): number {
-  return x.length
-}
-export function pattern(p: readonly [number, number]): number
-export function pattern(p: readonly [number, number], y: number): number
-export function pattern([a, b]: readonly [number, number], _y?: number): number {
-  return a + b
-}
-export function unannotated(x: number): number
-export function unannotated(x: number, y: number): number
-export function unannotated(x: number, _y?: number) {
-  return x
-}
-
 export function extra(x: number): number
 export function extra(x: number, y: number): number
 export function extra(x: number): number {

@@ -32,7 +32,7 @@ import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { SELF_ID, lowerExpr, unbuiltFields, withClassReceiver } from "./expr.ts"
-import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
+import { lowerDefaultParameter, lowerPatternParameter, ownSignature, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { elideVisitedSets } from "./visited-set.ts"
@@ -54,13 +54,11 @@ function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
   return mapType(ctx.types, type, node, 0)
 }
 
-/** The inferred return type of a function-like node (its one call signature). */
+/** The inferred return type of a function-like node (its own signature's). */
 function returnTypeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const type = certain(() => ctx.adapter.typeAt(node))
-  if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
-  const signatures = certain(() => ctx.adapter.callSignatures(type))
-  if (signatures.length !== 1) return refuseExpr(ctx, "TSL-E230", node, "a function without exactly one call signature")
-  const result = certain(() => ctx.adapter.signatureShape(signatures[0]!).returnType)
+  const own = ownSignature(ctx, node)
+  if (own === undefined) return refuseExpr(ctx, "TSL-E230", node, "a function without exactly one call signature")
+  const result = certain(() => ctx.adapter.signatureShape(own).returnType)
   if (result === undefined) return refuseExpr(ctx, "TSL-E230", node, "a function whose return type does not resolve")
   return mapType(ctx.types, result, node, 0)
 }
@@ -764,14 +762,17 @@ function lowerOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string, 
  * Types are compared by the checker's identity, and a type literal is a new type wherever it is written: a set that writes
  * `{ readonly a: number }` in each signature is refused, and the reason says to name the type once (`WRITTEN_TWICE`).
  *
+ * The implementation's types are those of its own signature (`ownSignature`, T-P6-93), as for any other function: a parameter
+ * with a default value takes `undefined` as well (an overload may omit it), one that destructures has the type of the value it
+ * takes apart, and the result of an implementation without an annotation is the one the checker infers from the body.
+ *
  * Not lowered, whatever the types: a generic set (an instance is chosen by the overload's type arguments), a rest parameter
- * (the call packs its arguments by the overload), a parameter of the implementation with a default value or a binding
- * pattern, an implementation without a result annotation (both are read from the declaration's signature, and the checker
- * gives the overloads'), and a type predicate or an assertion (a claim the result type does not show). */
+ * (the call packs its arguments by the overload), and a type predicate or an assertion (a claim the result type does not
+ * show). */
 function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefined {
   interface Declared {
     readonly name: Node
-    readonly parameters: readonly { readonly name: Node; readonly initializer?: Node; readonly dotDotDotToken?: unknown }[]
+    readonly parameters: readonly { readonly name: Node; readonly dotDotDotToken?: unknown }[]
     readonly type?: Node
   }
   const implementation = run[run.length - 1]!
@@ -784,10 +785,7 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
   for (const parameter of parameters) {
     const text = parameter.name.getText()
     if (parameter.dotDotDotToken !== undefined) return `the rest parameter \`${text}\` of its implementation is outside v0`
-    if (parameter.initializer !== undefined) return `the default value of the parameter \`${text}\` of its implementation is outside v0`
-    if (identifierText(parameter.name) === undefined) return `the destructuring parameter \`${text}\` of its implementation is outside v0`
   }
-  if (view.type === undefined) return "its implementation has no result annotation, so nothing states what the body returns"
   const typeOf = (node: Node): TypeRef => certain(() => ctx.adapter.typeAt(node)) ?? bug(`no checker type at SyntaxKind ${node.kind}`)
   const text = (type: TypeRef): string => certain(() => ctx.adapter.typeText(type, implementation))
   const partsOf = (type: TypeRef): readonly TypeRef[] => certain(() => ctx.adapter.unionParts(type))
@@ -799,14 +797,15 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
   const readsTheSame = (a: TypeRef, b: TypeRef): boolean => readsAs(partsOf(a), b) && readsAs(partsOf(b), a)
   const signatures = certain(() => ctx.adapter.callSignatures(typeOf(implementation)))
   if (signatures.length !== run.length - 1) return `the checker sees ${signatures.length} call signatures: another declaration of the name adds one`
-  const result = typeOf(view.type)
-  const declared = parameters.map((parameter) => typeOf(parameter.name))
+  const own = ownSignature(ctx, implementation) ?? bug("the implementation of an overload set has no signature")
+  const result = certain(() => ctx.adapter.signatureShape(own).returnType) ?? bug("the implementation of an overload set has no result type")
+  const declared = parameters.map((_, position) => certain(() => ctx.adapter.parameterType(own, position)) ?? bug(`the implementation of an overload set has no type at parameter ${position + 1}`))
   for (const [index, signature] of signatures.entries()) {
     const label = `call signature ${index + 1}`
     const shape = ctx.adapter.signatureShape(signature)
     if (certain(() => shape.rest)) return `the rest parameter of ${label} is outside v0`
     const returned = certain(() => shape.returnType) ?? bug(`${label} has no result type`)
-    if (ctx.adapter.typeId(returned) !== ctx.adapter.typeId(result)) return `${label} returns \`${text(returned)}\` where the implementation returns \`${text(result)}\`, ${readsTheSame(returned, result) ? WRITTEN_TWICE : "and a call would be typed by the first while the body returns the second"}`
+    if (ctx.adapter.typeId(returned) !== ctx.adapter.typeId(result)) return `${label} returns \`${text(returned)}\` where the implementation returns \`${text(result)}\`, ${readsTheSame(returned, result) ? (view.type === undefined ? INFERRED_ALIKE : WRITTEN_TWICE) : "and a call would be typed by the first while the body returns the second"}`
     const taken = certain(() => shape.parameters).length
     if (taken > declared.length) return `${label} has ${taken} parameters where the implementation has ${declared.length}`
     for (const [position, type] of declared.entries()) {
@@ -827,6 +826,9 @@ function overloadGap(ctx: LowerContext, run: readonly Node[]): string | undefine
 
 /** The cause and the fix when two types the checker tells apart read the same. */
 const WRITTEN_TWICE = "written alike but two types to the checker: a type literal written in each signature is a new type each time; name the type once (`type T = …`) and use the name in every signature"
+
+/** The same when the implementation writes no result type. */
+const INFERRED_ALIKE = "read alike but two types to the checker, the second inferred from the body: annotate the implementation with the named type its overloads return"
 
 const PRIMITIVE_FACTS = ["stringLike", "numberLike", "booleanLike", "bigintLike", "null", "undefined"] as const
 

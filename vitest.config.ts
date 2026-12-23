@@ -208,6 +208,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/schema-tagged-struct.test.ts",
   "packages/translate/test/set-has.test.ts",
   "packages/translate/test/overloaded-functions.test.ts",
+  "packages/translate/test/overload-implementations.test.ts",
   "packages/translate/test/shadowing.test.ts",
   "packages/translate/test/shared-member-variants.test.ts",
   "packages/translate/test/shapes.test.ts",
