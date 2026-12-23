@@ -606,11 +606,3 @@ Sizes: S = 207, M = 244, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-TRK-48](../.tasks/epics/TRK/tasks/T-TRK-48-one-declaration-lens-again.md) | The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so | `claimed` | wf134-impl-T-TRK-48 | `packages/tsir/src/builtins/forms.ts`, `packages/translate/src/effect.ts`, `packages/front/src/lower/expr.ts`, `packages/front/src/unknown-holders.ts`, `packages/front/src/lower/unknown-uses.ts`, `packages/front/src/ownership/exact.ts`, `tests/declaration-lens-guard.test.ts`, `packages/translate/test/effect-requirement-projection.test.ts`, `packages/tsir/src/decls.ts`, `packages/front/test/ownership-exact-alias-chain.test.ts` |
