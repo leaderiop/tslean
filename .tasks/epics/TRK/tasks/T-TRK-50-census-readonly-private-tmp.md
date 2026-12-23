@@ -3,9 +3,9 @@ id: T-TRK-50
 title: "`tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf133-impl-T-TRK-50
+claimed_at: 2026-12-23T02:55Z
 size: S
 priority: normal
 depends_on: []
