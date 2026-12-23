@@ -3,7 +3,7 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf134-impl-T-P6-90
 claimed_at: 2026-12-23T05:04:54Z
 size: M
@@ -127,3 +127,24 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 - Deviations: 1 to 5 accepted.
 - Open (not blocking): `if (x === s) switch (s) …` with `s?: "a" | "b"`, both absent, fails the model where Node returns a value, since the checker narrows `s` by the element type. It is loud, and the shared rule for direct reads admits the same comparison.
 - Next: fix F1 and F2, then repeat the acceptance commands; the census must stay fresh. The reviewer re-runs the finding tests and the pre-merge gate.
+
+### 2026-12-23T07:40Z · wf134-impl-T-P6-90 · in-progress → review
+- Did (commit `a4d2b336c`):
+  - [x] **F1.** `expr.ts` `uncheckedIndexReadType` no longer gives a `null` element the type `null | undefined`: the read is `TSL-E246` whatever its use, as one of a `T | null` element already was. That line serves names, pattern names, map reads and direct reads, so the wrong value of `xs[i] === null` that `main` has is closed too. Refused fixture functions: `nullRead` (direct), `nullName`, `nullPattern`, `nullMapRead`, `nullAliased`. The `TSL-E246` row and the 1.103 history entry of EL-COMP-008 name the case.
+  - [x] **F2.** `differsFromInfinity` (`if (x !== Infinity) return x + 1`) is in the refused list. No `NaN` twin: the checker itself rejects a comparison with `NaN`, and the fixture must type-check.
+- Acceptance:
+  - `npx vitest run packages/front/test/unchecked-index-names.test.ts` → exit 0, 128 passed; the translate file of the same name ran in the suite below
+  - `npx vitest run packages/front packages/translate tests/vitest-projects.test.ts tests/mutation-scope.test.ts` → exit 0, 420 files, 12885 passed
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `tsl-census.mjs --corpus generality --check` → exit 0 each
+  - `pnpm check` → deferred to §9 step 5
+- Pre-review gate, one module each with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0: 10, 11, 12, 14, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 80-drt-pr, 80-lake-oracle, 81 to 89.
+- Cheap gates → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-90`, `check-registries`, `check-links`, `check-ccr`.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-94 (`git merge-tree --write-tree --name-only tsl/T-P6-94-json-stringify-absent HEAD` → exit 1, conflicts in `spec/README.md` and `spec/components/008-tsl-diagnostics.md` only)
+- Tree: `1bb94608589710fc7c26063642dd4857aee29fac` (before this entry), base `b7b6ece4d`; not rebased, `main` is ahead by plan commits only
+- Baseline-only: n/a (no full check run)
+- Probes: 3 mutants, 3 killed by `packages/front/test/unchecked-index-names.test.ts`: `element.k !== "null"` removed → the five `null` functions; inverted → 119 tests; `constantOperand` `=== constantBySpelling("undefined")!.id` → `!== undefined` (the reviewer's survivor) → `differsFromInfinity`
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open: none new
+- Next: review of this diff, then the pre-merge gate.
