@@ -3,7 +3,7 @@ id: T-P6-114
 title: "A Lean probe of a test whose inputs did not change reuses its recorded result"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf138-impl-T-P6-114
 claimed_at: 2026-12-23T19:30:35+01:00
 size: M
@@ -49,7 +49,7 @@ Measured from the agent logs of waves wf132 to wf136 (87 agents, 57.0 agent-hour
 ## Acceptance criteria
 - [x] `npx vitest run packages/translate/test/lean-probe-cache.test.ts` → exit 0: hit, and a miss for each key part changed on its own (text, toolchain, options, one imported file); a timeout is not recorded; a damaged entry is a miss; two writers at once
 - [x] `npx vitest run packages/translate` twice, second run with the cache: the same tests pass; both wall times and loads are in the handoff
-- [x] Hand-applied mutants: each key part dropped, each killed
+- [ ] Hand-applied mutants: each key part dropped, each killed
 - [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -95,3 +95,22 @@ Measured from the agent logs of waves wf132 to wf136 (87 agents, 57.0 agent-hour
 - Deviations: (1) the timeouts are in the key although they cannot change a finished result: they are options, and each test's are constant. (2) The suite ran three times: the measurement of instruction 1 and the two runs the acceptance asks for.
 - Open: what is left in a warm `packages/translate` run is not elaboration: `name-capture` 243 s, `oracle` 94 s, `expression-chain-depth` 88 s, `long-function-body` 48 s (T-P6-119 is filed for the slowest files).
 - Next: a change of `packages/cli/src/lean/*.ts` or of the two probe files empties the cache in effect, by design. To judge a result without recordings: `TSL_LEAN_PROBE_CACHE=off`. Worktree setup: `.lake/config` is tracked, so `cp -a <primary>/.lake ./.lake` nests into `.lake/.lake`; `cp -a <primary>/.lake/. ./.lake/` copies the warm build.
+
+### 2026-12-23T19:36Z · wf138-rev-T-P6-114 · review → in-progress (changes requested)
+Reviewed 0d5a0c772 (base ca662e1f4), not rebased. The design and the measured gain hold; F1 fails the full gate.
+- [ ] **F1 (blocking): check-step 82 is red.** `node scripts/check-lean-seam.mjs` → exit 1 on the branch, exit 0 on `main`: `packages/translate/test/lean-probe-cache.test.ts:70` and `:234`, "L1 passes the literal lake/lean as a command" (the calls `write("lake", …)` in a file that also reaches `spawn`). It also fails `packages/cli/test/lean-toolchain.test.ts` > "the repository passes". Write the stand-in as `writeFileSync(join(dir, "lake"), …)` or behind a helper; do not touch the gate or its exemptions. The handoff line "No generator or check-step reads a changed file" is wrong: step 82 reads every source file. Cite step 82 and `npx vitest run packages/cli/test/lean-toolchain.test.ts` in the next handoff.
+- [ ] **F2: a timeout can be recorded** (instruction 3: "Never record a timeout"). `bv_decide` has a wall-clock limit (10 s) and reports it as a located error with exit 1, so `probeKey` gives a key and `isVerdict` accepts it. Reproduced with `lean()`: `import Std.Tactic.BVDecide` + `example (a b c : BitVec 32) : a * (b + c) = a * b + a * c := by bv_decide` leaves an entry with "The SAT solver timed out while solving the problem". The outcome depends on speed: `a * b = b * a` passes in 4.7 s at 9 bits and times out at 10 bits, so a failure under load would stay in every worktree. No probe uses it today. Give no key to a text or library file with `bv_decide` (and its variants, `bv_check`, `bv_decide?`), and add "timed out" to `NOT_A_VERDICT`, with a test for each. Consider "deep recursion was detected" and "excessive memory consumption" there too: they depend on the stack and memory of the process.
+- [ ] **F3: surviving mutants on key parts and guards** (§7; the acceptance line on mutants is unticked for this). Each needs a killing test:
+  - `text: sha256(text)` → `text: text.length`: the only text row changes the length. Add a text of the same length (`two = 2` → `two = 3`).
+  - `COMPILER_ENV` without `LD_`, and without `LAKE|ELAN`: only a `LEAN` variable is tested. One row per prefix.
+  - `NOT_A_VERDICT` without `stack overflow`; `ABOUT_FILES` without `unknown module prefix|bad import|failed to …`: one row per alternative, or drop those that cannot occur.
+  - Optional: the sort of the variables (a lost sort only costs hits), and the sweep at a process's first write.
+- Acceptance re-run:
+  - `npx vitest run packages/translate/test/lean-probe-cache.test.ts` → exit 0, 72 passed
+  - `npx vitest run packages/translate` twice with an empty private `XDG_CACHE_HOME` → exit 0 and exit 0, 225 files and 3,478 tests each, the same status for every test. Wall 575 s → 254 s; load 15.4 → 22.9 and 22.9 → 26.2; 442 entries after each
+  - `node scripts/check-plan.mjs` → exit 0; `TSL_CHECK_PROFILE=ci pnpm check` → not run (changes requested)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-114` → exit 0; check-steps 10, 83, 84, 85, 87 → exit 0; **82 → exit 1**. `npx vitest run tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/stryker-lean-skip.test.ts packages/cli/test/lean-toolchain.test.ts packages/drt/test/unknown-carrier.test.ts packages/front/test/adapter-effect.test.ts` → 137 passed, 1 failed (F1). Tracker diff empty.
+- Mutations: 32 applied, 25 killed, 7 survivors (F3; the two optional ones included). With the real compiler and a warm cache, `JsSet.has` negated in `lean/TsLean/Set.lean` → 2 tests of `set-has.test.ts` fail, nothing stale passes; restored → 4 passed in 2.2 s.
+- Deviations: all accepted (timeouts in the key, three suite runs, the `SPAWNING_TESTS` entry).
+- Baseline-only: not run
+- Next: fix F1 to F3 in the three touched files, then the pre-review gate with step 82. The next review repeats §9 steps 1 to 4 on the new diff and the pre-merge gate.
