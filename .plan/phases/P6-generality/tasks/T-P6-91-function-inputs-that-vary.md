@@ -3,7 +3,7 @@ id: T-P6-91
 title: "What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf135-impl-T-P6-91
 claimed_at: 2026-12-23T06:15Z
 size: M
@@ -97,3 +97,23 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
   6. estimate miss: the amendments added three `src` files, two of them in other packages (cli, drt).
 - Open: T-P6-101 (filed): counted ids (`a:cast.<n>`, `a:nonNull.<n>`, number inputs) still go to the first of several declarations with one span; it also adds the sentence to EL-COMP-011 §5, which T-P6-94 holds. An entry can be recorded for a function that is in fact the program's own (one read out of an object literal's field): the analysis does not follow fields.
 - Next: reviewer: look first for a way to call or run a given function that has no entry.
+
+### 2026-12-23T07:42Z · wf135-rev-T-P6-91 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (soundness; the task's own gap is still open for a reassigned input).** A parameter or a `for...of` binding that the body also assigns gets no entry when the assigned value is known. `Scope.bindings` (`packages/front/src/external-reads.ts`) holds only initialisers and assigned values, and `sourcesOfName` falls back to `"unknown"` only for a name with no binding at all: one `f = () => 1` hides the value the caller gave. All of these are extracted with 0 entries:
+    - `reParam = (f: () => number, c: boolean): number => { if (c) { f = () => 1 } return f() - f() }` (a `function` declaration too), and its caller `f => reParam(f, false)`
+    - `reLoop`: `for (let g of fs) { if (c) { g = () => 1 } t = t + g() }`
+    - `reSort`: `if (c) { by = (a, b) => a - b } return [...xs].sort(by)`
+    - `orAssign = (f: Fn | undefined) => { f ??= () => 1; return f() }`
+    - `reEffect`: `if (c) { e = Effect.succeed(1) } return Effect.map(e, (n) => n)`
+    Reproduced end to end: `reParam f false = pure v → v = .int 0 ∨ v = .nan` is PROVEN, `kernelChecked`, by `ts-lean verify --project --proofs`, and lists only `a:realm.1` to `a:realm.8`; `viaFn` in the same project has its two entries.
+    Fix: a name no `let` of the scope declares also has the source `"unknown"`, whatever is assigned to it. Tried here and reverted: `scopeOf` records the `let` ids and `sourcesOfName` returns `["unknown", ...values]` for any other name; every case above then has its entries and the two new test files stay green. Correct the doc comment of `Scope` with it ("A name it does not hold takes its value from elsewhere").
+  - [ ] **F2.** Add these shapes to the fixture and to `RELIES` (parameter, loop binding, library operand, `??=`, Effect value), and record the mutant that drops the new rule as killed.
+- Checked, results on aa3107e25 (base 6a65e934d; not rebased, since the outcome is not *approve*):
+  - `npx vitest run packages/front packages/drt` → exit 0, 231 files, 9924 passed; the two new files and `port-operation-contract.test.ts` → 66 passed
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-91`, `check-registries`, `check-links`, `check-ccr` → exit 0; tracker diff empty
+  - not run: the `packages/cli` suite, the check-steps and the full check (the next review runs them)
+- Mutations: 17 of 17 hand-applied mutants killed (`external-reads.ts` 12, `adapters/effect.ts` 2, `verify.ts` 2, `run.ts` 1).
+- Probes: about 75 more shapes. Every other call or run of a given function that the front end extracts has its entry (default parameter, destructuring, tuple, map, `find`, swap, `try`, `switch`, generic identity, class field, spread call, nested `yield*`, `catch`/`result`/`option`/`sync`).
+- Deviations 1 to 6 accepted: 1 is reproduced by the instance tests and its mutants; 2 is the same fault, since an Effect is a function of its services. The missing EL-COMP-011 §5 sentence (T-P6-101) is accepted.
+- Baseline-only: not judged (no full check). Next: fix F1 and F2, then review.
