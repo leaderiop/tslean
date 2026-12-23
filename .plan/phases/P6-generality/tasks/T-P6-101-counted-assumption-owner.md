@@ -3,7 +3,7 @@ id: T-P6-101
 title: "An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf136-impl-T-P6-101
 claimed_at: 2026-12-23T10:11:52Z
 size: S
@@ -79,3 +79,23 @@ export const xs: readonly number[] = [1], ca: number = [1][0]!, cb: number = [2]
 - Deviations: 1. The claim commit also added T-P6-101 to the `depends_on` of T-TRK-47 (`todo`, same file `verify.ts`): `check-plan` refuses the claim without it (D-01 V10).
 - Open: the number input of an instance is listed on its siblings too. That over-lists and never under-lists; the record names the function only in its note.
 - Next: T-TRK-47 waits for this merge.
+
+### 2026-12-23T10:48Z · wf136-rev-T-P6-101 · review → in-progress
+- Verdict: **changes requested** (one finding; the attribution rule itself is confirmed).
+- Findings:
+  - [ ] `smallestAround` (`packages/cli/src/commands/verify.ts:348`) spreads an input-sized array into a call, `Math.min(...around.map(length))`. The repo guard refuses it: `npx vitest run packages/tsir/test/spread-calls.test.ts` → exit 1, 1 failed, 8 passed ("every call that still spreads an array is listed as bounded"); it fails alone too, and passes 9/9 with `main`'s `verify.ts`. `around` grows with the program (the instances of a generic, the names of a statement), so do not list it in `BOUNDED`: use `minOf` (`packages/tsir/src/bulk.ts`) or a `reduce` from `Infinity`. Keep the empty case (no declaration around → `[]`). Probe: the `reduce` form passes this guard and the task's test (20 passed); not committed.
+- Did: rebased onto `main` 5fc7d50cb (no conflict); this commit changes the task file only.
+- Acceptance:
+  - `npx vitest run packages/cli/test/counted-assumption-owner.test.ts` → exit 0, 11 passed
+  - `npx vitest run packages/cli packages/tsir tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/t-p5-08-adapter-boundary.test.ts packages/translate/test/sourcemap.test.ts packages/front/test/adapter-effect.test.ts` → exit 1, 3222 passed, 1 failed (the finding); every `packages/cli` test passed
+  - `pnpm check` exits 0: not run (no approval)
+- Gates on the rebased tree, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-101`; `check-registries`, `check-links`, `check-ccr`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; check-steps `10-plan-lint`, `89-generality-proofs`, `90-report-claims`. Tracker diff empty.
+- Tree: 787b74cf7ad19f525b615d2e5745d2db62e149f2; base 5fc7d50cb.
+- Baseline-only: no (the finding above is this task's).
+- Probes: 18 mutants (16 of the rule, 2 of the new test's program), 18 killed: 16 by the new test; "id name ignored" by `function-input-register`; "module-wide id located by span" by `reliance-id-collision`. `ts-lean verify --project` on two modules (generics, a cast in a callback, a parameter default, a nested function, `const` statements, one id in both modules, refused instances), with `main`'s `verify.ts` and this one: every cast and assertion is of its own instance or name; the only entries that differ are the misattributed ones.
+- Regenerated artifacts: unchanged; the corpus `report.json` made with `main`'s `verify.ts` and with this one is byte-identical, and the digest equals the committed one.
+- Flakes: none.
+- Evidence: none under .reports.
+- Deviations: 1. T-TRK-47 `depends_on` T-P6-101: accepted (D-01 V10). 2. The `SPAWNING_TESTS` entry: accepted (§8).
+- Open: none.
+- Next: fix the finding, then run the whole `packages/tsir` suite with the `packages/cli` suite before review; the next review repeats the finding's test, the mutants of `smallestAround` and the pre-merge gate.
