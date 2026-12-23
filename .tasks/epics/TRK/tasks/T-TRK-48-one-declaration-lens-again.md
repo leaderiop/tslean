@@ -3,7 +3,7 @@ id: T-TRK-48
 title: "The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: claimed
+status: in-progress
 owner: wf134-impl-T-TRK-48
 claimed_at: 2026-12-23T14:06Z
 size: S
