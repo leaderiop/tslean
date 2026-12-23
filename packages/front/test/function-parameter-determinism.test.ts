@@ -39,6 +39,11 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
   viaPassed: [["g()", fn("g")]],
   viaLocal: [["g()", fn("g")]],
   countdown: [["f()", fn("f")]],
+  viaReassigned: [["f()", fn("f")], ["f()", fn("f")]],
+  viaReassignedDeclaration: [["f()", fn("f")]],
+  viaReassignedLoop: [["g()", fn("g")]],
+  viaOrAssigned: [["f()", fn("f")]],
+  viaReassignedSort: [["[...xs].sort(by)", calledBy("by", "Array#sort")]],
   viaSort: [["[...xs].sort(by)", calledBy("by", "Array#sort")]],
   viaOptionalSort: [["[...xs].sort(by)", calledBy("by", "Array#sort")]],
   viaReplace: [['s.replace("a", f)', calledBy("f", "String#replace")]],
@@ -49,6 +54,7 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
   portAnswer: [["c.getter()", port("getter")], ["g()", fn("g")]],
   runsGiven: [["yield* e", runBy(" `e`", "this `yield*`")]],
   mapsGiven: [["Effect.map(e, f)", runBy(" `e`", "`Effect.map`")], ["Effect.map(e, f)", calledBy("f", "Effect.map")]],
+  mapsReassigned: [["Effect.map(e, (n) => n)", runBy(" `e`", "`Effect.map`")]],
   allGiven: [["Effect.all([Effect.succeed(1), e])", runBy(" `e`", "`Effect.all`")]],
   callbackGiven: [["Effect.flatMap(Effect.succeed(1), () => e)", "an Effect value the program does not build, answered by the function `Effect.flatMap` calls and run by it, has the same outcome on each run"]],
   runsSame: [["yield* same(e)", runBy("", "this `yield*`")]],
@@ -56,7 +62,7 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
 }
 /** Every other value of the fixture: it calls no given function itself. */
 const RELIES_NOT = [
-  "caller", "pick", "pass", "stores", "one", "constant", "nested", "PICKED", "knownLambda", "knownDeclaration", "knownAnswer", "knownLocalAnswer", "knownAssigned",
+  "caller", "callsReassigned", "knownLate", "pick", "pass", "stores", "one", "constant", "nested", "PICKED", "knownLambda", "knownDeclaration", "knownAnswer", "knownLocalAnswer", "knownAssigned",
   "knownOptional", "knownNull", "knownCast", "knownCycle", "knownOuter", "listsGiven", "failsGiven", "knownMap", "knownConstant", "knownCallback", "knownArgument", "same", "holdsGiven", "returnsGiven", "knownEffect", "knownRun",
 ]
 

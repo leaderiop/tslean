@@ -68,14 +68,17 @@ export interface LibraryApplications {
   readonly applied: (call: LibraryCall) => { readonly handler: string } | { readonly operands: readonly TsirExpr[]; readonly by: string } | undefined
 }
 
-/** What the locals of one declaration are bound to: every initialiser and assigned value. A name it does not hold takes its
- * value from elsewhere (a parameter, a loop or a catch binding); the lowering gives each local of a declaration its own id. */
+/** What the locals of one declaration are bound to: every initialiser and assigned value (`bindings`). They are all a name can
+ * be only when a `let` of the declaration declares it (`lets`). Any other name (a parameter, a loop or a catch binding) is also
+ * given a value from elsewhere, whatever the body assigns to it. The lowering gives each local of a declaration its own id. */
 interface Scope {
   readonly owner: string
+  readonly lets: ReadonlySet<string>
   readonly bindings: ReadonlyMap<string, readonly TsirExpr[]>
 }
 
 function scopeOf(owner: string, walk: (visitor: TsirVisitor) => void): Scope {
+  const lets = new Set<string>()
   const bindings = new Map<string, TsirExpr[]>()
   const bind = (id: string, value: TsirExpr): void => {
     const values = bindings.get(id)
@@ -84,11 +87,13 @@ function scopeOf(owner: string, walk: (visitor: TsirVisitor) => void): Scope {
   }
   walk({
     stmt: (s) => {
-      if (s.k === "let" && s.init !== null) bind(s.id, s.init)
-      else if (s.k === "assign" && s.target.k === "local") bind(s.target.local, s.value)
+      if (s.k === "let") {
+        lets.add(s.id)
+        if (s.init !== null) bind(s.id, s.init)
+      } else if (s.k === "assign" && s.target.k === "local") bind(s.target.local, s.value)
     },
   })
-  return { owner, bindings }
+  return { owner, lets, bindings }
 }
 
 type Body = readonly TsirStmt[] | TsirExpr
@@ -195,12 +200,13 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
     const fn = functions.get(ref)
     if (fn !== undefined) return [{ body: fn.body, scope: scopeOfFunction(fn) }]
     const constant = constants.get(ref)
+    if (constant === undefined && !scope.lets.has(ref)) return ["unknown"]
     // Two functions may call a local by one id.
     const key = constant !== undefined ? ref : `${scope.owner} ${ref}`
     if (seen.has(key)) return []
     seen.add(key)
     if (constant !== undefined) return sourcesOf(constant, scopeOf(ref, (visitor) => walkExpr(constant, visitor)), seen)
-    return scope.bindings.get(ref)?.flatMap((value) => sourcesOf(value, scope, seen)) ?? ["unknown"]
+    return (scope.bindings.get(ref) ?? []).flatMap((value) => sourcesOf(value, scope, seen))
   }
 
   const ANSWERS = `answers equal calls equally (any ${library.noun} it returns has the same outcome on each run)`

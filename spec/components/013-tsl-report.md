@@ -386,7 +386,7 @@ assumption, `a:function-input.<name>.<n>`, at each call in the declaration
 
 | The call | Entry |
 | --- | --- |
-| `f()`, where a value `f` can be comes from a parameter, a field, an element or the answer of such a function | at the call |
+| `f()`, where a value `f` can be comes from a parameter, a field, an element or the answer of such a function, also when the body may assign `f` a function of its own (`f ??= () => 1`) | at the call |
 | a library member that calls the function it is handed: `xs.sort(f)`, `s.replace("a", f)`, `Effect.map(e, f)` | at the member's call; none for an operand the member only stores (`xs.push(f)`, `Effect.succeed(f)`) |
 | a port operation, `clock.now()` | at the call, whatever its arguments: the handler is what a Layer binds. It covers the Effect the handler returns, on each run |
 | the run of an Effect the program does not build: `yield* e`, `yield* clock.tick`, `Effect.map(e, g)`, `Effect.flatMap(a, () => e)` | at the run: an Effect is a function of its services in the model (EL-COMP-011 §2), so its two runs are equal |
