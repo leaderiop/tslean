@@ -3,7 +3,7 @@ id: T-P6-101
 title: "An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-101
 claimed_at: 2026-12-23T10:11:52Z
 size: S
@@ -99,3 +99,20 @@ export const xs: readonly number[] = [1], ca: number = [1][0]!, cb: number = [2]
 - Deviations: 1. T-TRK-47 `depends_on` T-P6-101: accepted (D-01 V10). 2. The `SPAWNING_TESTS` entry: accepted (§8).
 - Open: none.
 - Next: fix the finding, then run the whole `packages/tsir` suite with the `packages/cli` suite before review; the next review repeats the finding's test, the mutants of `smallestAround` and the pre-merge gate.
+
+### 2026-12-23T10:58Z · wf136-impl-T-P6-101 · in-progress → review
+- Did: fixed the review's one finding. `smallestAround` (`packages/cli/src/commands/verify.ts`) finds the smallest length with `minOf(around.map(length))` from `@ts-lean/tsir`, no longer with a call spread. `minOf` of an empty list is `Infinity`, so no declaration around still gives `[]`. `BOUNDED` in the guard's test is unchanged. No other code changed since the reviewed tree.
+- Acceptance:
+  - `npx vitest run packages/cli/test/counted-assumption-owner.test.ts packages/tsir/test/spread-calls.test.ts` → exit 0, 20 passed (the guard 9/9, the task's test 11/11)
+  - `TSL_CHECK_PROFILE=ci npx vitest run packages/cli packages/tsir tests/vitest-projects.test.ts` → exit 0, 89 files, 3128 passed
+  - `pnpm check` exits 0: deferred to §9 step 5
+- Gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-101`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `check-registries`, `check-links`, `check-ccr`; check-steps `10-plan-lint`, `89-generality-proofs`, `90-report-claims` (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`).
+- Tree: base 5fc7d50cb; the fix is e9fc385f9 (tree eb156db097ec8039b0378d9c5a86543aca9e87d7), this commit changes the task file only.
+- Baseline-only: not determined (no full check run).
+- Probes: the 4 mutants of `smallestAround` again, 4 killed by the new test: the largest span; every span around; only the first of the smallest; no containment. The other mutants of the first handoff were not re-run: their code is unchanged.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: none under .reports.
+- Deviations: none new.
+- Open: none.
+- Next: the first handoff missed the finding because it ran `packages/cli` only; the repo guard on call spreads is in `packages/tsir`.
