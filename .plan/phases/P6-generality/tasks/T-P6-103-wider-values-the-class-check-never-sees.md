@@ -3,9 +3,9 @@ id: T-P6-103
 title: "A wider record value narrowed to a record class by a function literal's own parameter type, or by a union of classes below the value, is judged"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf137-impl-T-P6-103
+claimed_at: 2026-12-23T17:27Z
 size: S
 priority: critical-path
 depends_on: [T-P6-95]

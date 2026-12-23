@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 28 |
-| `claimed` | 6 |
+| `todo` | 27 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -576,7 +576,7 @@ Sizes: S = 207, M = 244, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-100](phases/P6-generality/tasks/T-P6-100-names-of-unknown-elements.md) | `const x = xs[i]` over `unknown[]`, then `typeof x === "string"`: the emitted Lean reads the name as if it were already a string | translate | S |  | T-P6-90, T-P6-97 |  | `done` | wf136-impl-T-P6-100 |
 | [T-P6-101](phases/P6-generality/tasks/T-P6-101-counted-assumption-owner.md) | An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement | front | S | ★ | T-P6-91 |  | `done` | wf136-impl-T-P6-101 |
 | [T-P6-102](phases/P6-generality/tasks/T-P6-102-checker-panic-while-a-class-is-collected.md) | A contained checker panic while a record class is collected throws the extraction, or drops the class without a refusal | front | S |  | T-P6-90, T-P6-93, T-P6-94 |  | `todo` | — |
-| [T-P6-103](phases/P6-generality/tasks/T-P6-103-wider-values-the-class-check-never-sees.md) | A wider record value narrowed to a record class by a function literal's own parameter type, or by a union of classes below the value, is judged | front | S | ★ | T-P6-95 |  | `todo` | — |
+| [T-P6-103](phases/P6-generality/tasks/T-P6-103-wider-values-the-class-check-never-sees.md) | A wider record value narrowed to a record class by a function literal's own parameter type, or by a union of classes below the value, is judged | front | S | ★ | T-P6-95 |  | `claimed` | wf137-impl-T-P6-103 |
 | [T-P6-104](phases/P6-generality/tasks/T-P6-104-present-index-reads-of-narrowed-unions.md) | A present element or tuple member narrowed to one kind of a union: `if (t[1] instanceof Date) …; return t[1]` emits ill-typed Lean | translate | S |  | T-P6-97 |  | `todo` | — |
 | [T-P6-105](phases/P6-generality/tasks/T-P6-105-chain-calls-on-both-nils.md) | A library call through an optional chain on `T \| null \| undefined` (`x?.getTime()`, `x?.includes(s)`) emits ill-typed Lean | translate | S |  | T-P6-97 |  | `todo` | — |
 | [T-P6-106](phases/P6-generality/tasks/T-P6-106-class-merged-with-a-refused-interface.md) | A class merged with an interface the type mapper refuses throws the whole extraction | front | S |  | T-P6-96, T-P6-102 |  | `todo` | — |
