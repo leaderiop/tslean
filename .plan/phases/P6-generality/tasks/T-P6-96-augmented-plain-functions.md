@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/augmented-functions.test.ts"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/overload-implementations.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-C3]
