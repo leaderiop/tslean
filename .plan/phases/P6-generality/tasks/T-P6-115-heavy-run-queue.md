@@ -3,7 +3,7 @@ id: T-P6-115
 title: "Heavy commands of all agents go through one machine-wide queue, and the merge train goes first"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf138-impl-T-P6-115
 claimed_at: 2026-12-23T18:36Z
 size: M
@@ -102,3 +102,23 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
   2. A bare `pnpm check` obeys the limits but not the load guard, so that CI and the owner's own runs cannot hang on load; PROTOCOL makes agents use `heavy.mjs`.
 - Open: a worktree whose branch predates this change still uses the old per-`TMPDIR` slot inside its own `pnpm check`; the queue counts it only when it is started through the primary checkout's `heavy.mjs` (PROTOCOL §14 says so). A waiter suspended with SIGSTOP at the head of the queue holds it; `--status` shows it. `packages/front/test/lower-panic.test.ts` takes about 800 s and bounds the vitest phase (T-P6-119).
 - Next: the diff matches §7 (a) and (b), so §9 step 5 makes it a solo merge.
+
+### 2026-12-23T21:26Z · wf138-rev-T-P6-115 · review → in-progress
+- Did: review of a329a63f6 (base bf8a5eb7a, `main` unmoved). Verdict: **changes requested**. The design, the docs and the scope are accepted; one defect frees the slot of a live run, and two guards have no test.
+- Findings:
+  - [ ] **F1 (defect, blocking): the slot of a live run is reaped by a process with another `TZ` or locale.** `processStart` (`scripts/lib/check-slots.mjs`) and the `groupStart` read in `scripts/heavy.mjs` compare the text of `ps -o lstart=`, which `ps` prints in the time zone and locale of the caller. The text differs, so `ownerProvablyDead` is true for the live pid and for its live group. Reproduced with a private `TSL_SLOT_DIR` while `heavy.mjs --kind full -- sleep 25` ran: `TZ=UTC node scripts/heavy.mjs --status` printed an empty queue and had deleted `slot-full-0`; then `TZ=UTC node scripts/heavy.mjs --kind full -- …` started a second full check after 0 s, with the first one alive. `LC_ALL=fr_FR.UTF-8 … --status` deletes the slot too. The comparison is older than this task, but the directory is now shared by all shells of the machine, so one such call breaks "one full check at a time" for everybody (zone tests are routine here). Fix: run these `ps` calls with `LC_ALL=C` and `TZ=UTC` in their environment, from one exported helper instead of the copy in `heavy.mjs`. I tried it (reverted): both probes then keep the slot. Add a test: a live run, then `--status` and a second `full` run with another `TZ`; the slot stays and the second run waits. A test with a locale alone depends on installed locales, so `TZ` is the one to use.
+  - [ ] **F2 (missing test): the worker clamp of `vitest.config.ts`.** Mutant `Math.min(16, …)` → `Math.min(6, …)` survives `tests/heavy-queue.test.ts` and `tests/check-slots.test.ts`; with it an admitted full check runs 6 workers while `heavy.mjs` reports 8. Add a test that the config gives `testWorkers("full", 32)` workers for that `TSL_VITEST_WORKERS`.
+  - [ ] **F3 (missing test): the settle time with more than one live run.** Mutant `Math.max(0, ...live.map(…admittedAt…))` → `Math.min(...live.map(…))` survives: every settle test has one live run. Add an older live run beside a fresh one; the next run must wait for the fresh one.
+- Acceptance:
+  - `npx vitest run` of heavy-queue, check-slots, check-plan, vitest-projects, run-check, run-check-known-failures, pipe-12-lean-scripts → exit 0, 354 passed (load 9.9)
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-115` → exit 0; tracker diff empty
+  - `TSL_CHECK_PROFILE=ci pnpm check` → not run (§9: only when approving)
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0
+- Tree: a634a4c25c92e7f2e9ec6148a15eafdbc278d711; base bf8a5eb7a
+- Baseline-only: not judged (no full run)
+- Probes: 15 own mutants against heavy-queue and check-slots: 11 killed, 4 survived. F2 and F3 are two of them. The other two need no test: the watchdog sends TERM to the leader only (KILL still ends the group after 10 s), and the watchdog is not stopped after a normal exit (it then signals a group that has already ended).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1 and 2 of the implementer accepted. The older-branch rule and the SIGSTOP waiter (its Open list) accepted.
+- Open: four `heavy.mjs` processes of this worktree still run since 19:56 to 20:03 CET with slot directories `/tmp/tsl-heavy-test-*` (pids 3455317, 3512970, 3588365, 3778569, one process group). They look like leftovers of the implementer's mutation runs; I did not start them and left them. The implementer ends them. They are in no shared queue.
+- Next: fix F1 to F3. §7 (a) and (b) still apply, so the next review runs the full check once and merges solo.
