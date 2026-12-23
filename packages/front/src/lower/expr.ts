@@ -382,7 +382,12 @@ function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolea
  * function whose result is `unknown`). Parentheses are looked through. Any other read (a return at the narrowed type, a
  * binding, an argument of a typed parameter, a numeric or string operand) is a value read. */
 function inspectionOperand(ctx: LowerContext, node: Node): boolean {
-  const { site, parent } = useOf(ctx, node)
+  let site = node
+  let parent = certain(() => ctx.adapter.parentOf(site))
+  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
+    site = parent
+    parent = certain(() => ctx.adapter.parentOf(site))
+  }
   if (parent === undefined) return false
   if (parent.kind === SyntaxKind.TypeOfExpression) return true
   if (parent.kind === SyntaxKind.BinaryExpression) {
@@ -395,23 +400,7 @@ function inspectionOperand(ctx: LowerContext, node: Node): boolean {
     const facts = ctx.adapter.typeFacts(otherType)
     return facts.has("null") || facts.has("undefined")
   }
-  return contextualTypeIsTheRead(parent, site) && contextTakesAnyValue(ctx, site)
-}
-
-/** The use of the value of `node`: the outermost parentheses around it (the node itself when there are none), and their
- * parent. */
-function useOf(ctx: LowerContext, node: Node): { readonly site: Node; readonly parent: Node | undefined } {
-  let site = node
-  let parent = certain(() => ctx.adapter.parentOf(site))
-  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
-    site = parent
-    parent = certain(() => ctx.adapter.parentOf(site))
-  }
-  return { site, parent }
-}
-
-/** The contextual type of `site` is `unknown` or `any`: it takes every value, `undefined` included. */
-function contextTakesAnyValue(ctx: LowerContext, site: Node): boolean {
+  if (!contextualTypeIsTheRead(parent, site)) return false
   const contextual = certain(() => ctx.adapter.contextualType(site))
   if (contextual === undefined) return false
   const facts = ctx.adapter.typeFacts(contextual)
@@ -886,6 +875,26 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   if (contextual === undefined) return false
   const resolved = unaliased(contextual, declarations(ctx.types))
   return resolved.k === "option" && resolved.none === "undef"
+}
+
+/** The use of the value of `node`: the outermost parentheses around it (the node itself when there are none), and their
+ * parent. */
+function useOf(ctx: LowerContext, node: Node): { readonly site: Node; readonly parent: Node | undefined } {
+  let site = node
+  let parent = certain(() => ctx.adapter.parentOf(site))
+  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
+    site = parent
+    parent = certain(() => ctx.adapter.parentOf(site))
+  }
+  return { site, parent }
+}
+
+/** The contextual type of `site` is `unknown` or `any`: it takes every value, `undefined` included. */
+function contextTakesAnyValue(ctx: LowerContext, site: Node): boolean {
+  const contextual = checkerContextualType(ctx, site)
+  if (contextual === undefined) return false
+  const facts = ctx.adapter.typeFacts(contextual)
+  return facts.has("unknown") || facts.has("any")
 }
 
 /** The kind of the TSIR type a checker type maps to, or `undefined` when it does not map. */
@@ -3285,10 +3294,15 @@ function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly stri
   return mapped.decl
 }
 
+/** The checker's contextual type of an expression, unmapped. */
+function checkerContextualType(ctx: LowerContext, node: Node): CheckerType | undefined {
+  return certain(() => ctx.adapter.contextualType(node))
+}
+
 /** The mapped contextual type of an expression (declared return type,
  * parameter type, annotation), when it maps without a diagnostic. */
 function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
-  const contextual = certain(() => ctx.adapter.contextualType(node))
+  const contextual = checkerContextualType(ctx, node)
   if (contextual === undefined) return undefined
   const mapped = mapType(ctx.types, contextual, node, 0)
   if (!isTypeDiagnostic(mapped)) return mapped
