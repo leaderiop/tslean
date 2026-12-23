@@ -38,6 +38,7 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   isUndefined: { params: ["numArr", "num"], result: "bool" },
   notEqual: { params: ["numArr", "num", "num"], result: "bool" },
   nonNull: { params: ["numArr", "num"], result: "num" },
+  annotatedLocal: { params: ["numArr", "num"], result: "optNum" },
   strOption: { params: ["str", "num"], result: "optStr" },
   comparesElement: { params: ["strArr", "str"], result: "bool" },
   valueRead: { params: ["P"], result: "bool" },
@@ -49,7 +50,6 @@ const REFUSED: Readonly<Record<string, string>> = {
   needsElement: "TSL-E246",
   unannotatedLocal: "TSL-E246",
   strNeedsChar: "TSL-E246",
-  annotatedLocal: "TSL-E246",
   assignedLocal: "TSL-E246",
   keysOfOptional: "TSL-E246",
   hasOwnOfOptional: "TSL-E246",
@@ -66,7 +66,7 @@ const PS: readonly Record<string, unknown>[] = [{ b: 1 }, { a: undefined, b: 1 }
 const inRange = (xs: readonly unknown[], i: number): boolean => Number.isInteger(i) && i >= 0 && i < xs.length
 
 const ROWS: Row[] = [
-  ...["returnsOption", "nullish", "nullishParen", "optionalArgument", "isUndefined"].flatMap((fn) => ARRAYS.flatMap((xs) => INDEXES.map((i) => ({ fn, args: [xs, i] })))),
+  ...["returnsOption", "nullish", "nullishParen", "optionalArgument", "isUndefined", "annotatedLocal"].flatMap((fn) => ARRAYS.flatMap((xs) => INDEXES.map((i) => ({ fn, args: [xs, i] })))),
   ...ARRAYS.flatMap((xs) => INDEXES.flatMap((i) => [10, 30, 0].map((v) => ({ fn: "notEqual", args: [xs, i, v] })))),
   // `xs[i]!`: the non-null assertion (an assumption, as with the flag on): in range the element, out of range a model failure.
   ...ARRAYS.flatMap((xs) => INDEXES.map((i) => (inRange(xs, i) ? { fn: "nonNull", args: [xs, i] } : { fn: "nonNull", args: [xs, i], lean: "error" as const }))),

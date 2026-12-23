@@ -190,11 +190,10 @@ describe("destructuring declarations (T-P6-19)", () => {
     expect(outcome(on, "refusedTypeD")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
   })
 
-  it("with `noUncheckedIndexedAccess` off, an array element is refused TSL-E246 as the hand-written read is; a tuple member is not", () => {
-    expect(outcome(off, "holesD")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
-    expect(outcome(off, "holesH")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
-    expect(diagnosticAt(off, lineOf("holesD"))).toMatchObject({ code: "TSL-E246", span: { column: columnOf("holesD", "a,") } })
-    for (const name of ["tupleD", "letD", "nestedD", "onceD", "objD"]) expect(outcome(off, name), name).toMatchObject({ status: "extracted", codes: [] })
+  it("with `noUncheckedIndexedAccess` off, an array element is read as `T | undefined`, as the hand-written read is, and its uses take it (T-P6-90)", () => {
+    for (const name of ["holesD", "holesH"]) expect(JSON.stringify(fn(off, name).body), name).toBe(JSON.stringify(fn(on, name).body))
+    expect(normalized(fn(off, "holesD"))).toBe(normalized(fn(off, "holesH")))
+    for (const name of ["holesD", "holesH", "tupleD", "letD", "nestedD", "onceD", "objD"]) expect(outcome(off, name), name).toMatchObject({ status: "extracted", codes: [] })
     expect(normalized(fn(off, "tupleD"))).toBe(normalized(fn(off, "tupleH")))
   })
 

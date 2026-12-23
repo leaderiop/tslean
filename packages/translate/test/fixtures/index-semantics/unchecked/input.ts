@@ -1,6 +1,6 @@
 // Without `noUncheckedIndexedAccess` the checker types `xs[i]` as `T`, a type ADR-EL-006 clause (e)
-// does not take as evidence (T-P6-27): a read whose use needs the element (`return xs[i]`, the
-// initializer `const x = xs[i]`, which the checker narrows to `T`) is refused TSL-E246 at the read.
+// does not take as evidence (T-P6-27): a read whose use needs the element (`return xs[i]`) is
+// refused TSL-E246 at the read; the name of `const x = xs[i]` holds the option, and its uses are judged (T-P6-90).
 // `xs[i]!` is the non-null assertion as with the flag on: the option unwrapped (`getDM`, a model
 // failure when the index is absent). Node gives `undefined` for a negative / fractional / NaN /
 // out-of-range index; Lean must fail the model (never a value) there.

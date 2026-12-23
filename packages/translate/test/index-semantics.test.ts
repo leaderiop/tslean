@@ -128,8 +128,6 @@ async function probe(dir: string, rows: readonly Row[], refused: Readonly<Record
 const UNCHECKED_REFUSED: Readonly<Record<string, string>> = {
   plainAt: "TSL-E246",
   plainStr: "TSL-E246",
-  plainNarrowed: "TSL-E246",
-  plainStrNarrowed: "TSL-E246",
 }
 const UNCHECKED_ROWS: Row[] = [
   // `xs[i]!` over an in-range index: the element; out of range Node's `undefined` is not a `number`, so the model fails.
@@ -139,6 +137,8 @@ const UNCHECKED_ROWS: Row[] = [
   { fn: "bang", arg: [10, 20, 30], x: 3, lean: "error" },
   { fn: "bang", arg: [10, 20, 30], x: 1.5, lean: "error" },
   { fn: "bang", arg: [], x: 0, lean: "error" },
+  // A name bound to the read holds the option, tested before its use (T-P6-90).
+  ...[0, 2, -1, 3, 1.5, Number.NaN].flatMap((x): Row[] => [{ fn: "plainNarrowed", arg: [10, 20, 30], x }, { fn: "plainStrNarrowed", arg: "abc", x }]),
 ]
 
 describe("bracket indexing is not `.at()`, in the real Lean compiler against fresh Node runs (T-BLT-13)", () => {

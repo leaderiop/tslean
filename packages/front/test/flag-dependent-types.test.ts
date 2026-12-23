@@ -80,9 +80,8 @@ const REFUSED_OFF: Readonly<Record<string, readonly [line: number, onCodes: read
   unannotatedLocal: [2, []],
   strNeedsChar: [3, []],
   elementInArithmetic: [4, ["TSL-E212"]],
-  // The checker narrows a declared `number | undefined` local to the initializer's (weakened) `number` on assignment,
-  // so a later read of `y` would rest on that type: the initializer of a declaration and an assignment take no option.
-  annotatedLocal: [12, []],
+  // The checker narrows a declared `number | undefined` local to the assigned value's (weakened) `number`, so a later read
+  // of `y` would rest on that type: an assignment takes no option. (An initializer does: `annotatedLocal`, T-P6-90.)
   assignedLocal: [13, []],
   keysOfOptional: [23, []],
   valuesOfOptional: [25, ["TSL-E100"]],
@@ -114,6 +113,7 @@ const SAME_AS_ON = [
   "comparesElement",
   "notEqual",
   "nonNull",
+  "annotatedLocal",
   "strOption",
   "optionalArgument",
   "optionElement",

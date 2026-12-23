@@ -195,11 +195,10 @@ describe("default values in destructuring declarations (T-P6-86)", () => {
     }
   })
 
-  it("with the flag off, a name without a default and a default that reads an element stay `TSL-E246`", () => {
-    for (const [name, at] of [["plainD", "b] = xs"], ["indexD", "ys[0]"]] as const) {
-      expect(outcome(on, name)).toMatchObject({ status: "extracted" })
-      expect(outcome(off, name)).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
-      expect(diagnosticOf(off, name)?.span.column).toBe(columnOf(name, at))
-    }
+  it("with the flag off, a name without a default is judged at its uses (T-P6-90), and a default that reads an element stays `TSL-E246`", () => {
+    for (const result of [on, off]) expect(outcome(result, "plainD")).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcome(on, "indexD")).toMatchObject({ status: "extracted" })
+    expect(outcome(off, "indexD")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
+    expect(diagnosticOf(off, "indexD")?.span.column).toBe(columnOf("indexD", "ys[0]"))
   })
 })

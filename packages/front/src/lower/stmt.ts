@@ -6,9 +6,10 @@ import type { BindingKind, Node, SymbolRef, VariableDeclaration, VariableDeclara
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { declarations, exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
-import { bindLocal, bug, freshSynthesizedLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
-import { lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
+import { bindElementName, bindLocal, bug, elementNameType, freshSynthesizedLocal, localOf, refuseExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
+import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
+import { assignedIdentifiers } from "../ownership/captures.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -248,9 +249,9 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
       continue
     }
     if (declView.name.kind !== SyntaxKind.Identifier) bug(`a declaration name of SyntaxKind ${declView.name.kind}`)
-    const name = (declView.name as unknown as { text: string }).text
     const type = typeAt(ctx, declView.name)
     let init = null
+    let held: ElementOption | undefined
     if (declView.initializer !== undefined) {
       // An update that is the whole initializer runs before the binding
       // (T-P0-61): its statements come first, the binding reads its value.
@@ -260,15 +261,52 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
       const lowered = hoisted?.value ?? lowerExpr(ctx, declView.initializer)
       if ("code" in lowered) return lowered
       init = lowered
+      held = absentElementType(ctx, declView.initializer, lowered)
     }
     // Bound AFTER its initializer: a TSIR `let` scopes over the statements
     // that follow it, not over its own initializer, so a self-reference (a
     // recursive `const f = () => f()`) does not resolve and is refused
     // (TSL-E213) instead of naming a binding the emitted `let` does not have.
-    const id = bindLocal(ctx, declView.name, name)
-    out.push({ k: "let", id, name, type, mutable, init })
+    const bound = bindName(ctx, declView.name, type, held, mutable, init)
+    if ("code" in bound) return bound
+    out.push(bound)
   }
   return out
+}
+
+/** The `let` that binds the name at `node`, which the checker types `type`, to `init`. A name whose value may be absent
+ * where the checker types it as the element (`held`, T-P6-90) is declared at what it holds, `T | undefined`, as with
+ * `noUncheckedIndexedAccess` on, and its uses are judged one by one (`expr.ts` `lowerIdentifier`). Refused `TSL-E246`
+ * instead: a name that is assigned again, since the assignment changes what the checker and the tests of the program
+ * (`expr.ts` `provenPresent`) say of it; one declared at a type that is neither the element's nor that option
+ * (`const x: T | undefined = xs[i]`); and one of an `unknown` element, which has no option (`unknown` admits
+ * `undefined`). */
+function bindName(ctx: LowerContext, node: Node, type: TsirType, held: ElementOption | undefined, mutable: boolean, init: TsirExpr | null): Extract<TsirStmt, { k: "let" }> | Diagnostic {
+  const name = identifierText(node) ?? bug("a bound name without text")
+  const id = bindLocal(ctx, node, name)
+  if (held !== undefined) {
+    const declared = JSON.stringify(type)
+    const why = assignedAgain(ctx, node, id)
+      ? "assigned again"
+      : isUnknownType(held.some)
+        ? "of `unknown` elements"
+        : declared !== JSON.stringify(held.some) && declared !== JSON.stringify(held)
+          ? "declared at a type other than the element's"
+          : undefined
+    if (why !== undefined) return refuseStmt(ctx, "TSL-E246", node, `a name bound to an index read and ${why}, with \`noUncheckedIndexedAccess\` off: the read may be \`undefined\`, and the uses of the name are not decided from what it holds`)
+    bindElementName(ctx, id, held)
+  }
+  return { k: "let", id, name, type: held ?? type, mutable, init }
+}
+
+/** Does anything in the top-level statement around `name`, closures included, assign the local `id` declared there? */
+function assignedAgain(ctx: LowerContext, name: Node, id: LocalId): boolean {
+  let root = name
+  while (root.parent !== undefined && root.parent.kind !== SyntaxKind.SourceFile) root = root.parent
+  return assignedIdentifiers(root as never).some((target) => {
+    const node = target as unknown as Node
+    return localOf(ctx, node, node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? node.parent : undefined) === id
+  })
 }
 
 // --- destructuring declarations (T-P6-19) -----------------------------------
@@ -428,8 +466,9 @@ function bindPatternNames(ctx: LowerContext, pattern: Node, held: { readonly id:
       pushAll(out, inner)
       continue
     }
-    const text = (name as unknown as { text: string }).text
-    out.push({ k: "let", id: bindLocal(ctx, name, text), name: text, type: typeAt(ctx, name), mutable, init: lowered })
+    const bound = bindName(ctx, name, typeAt(ctx, name), absentElementType(ctx, name, lowered), mutable, lowered)
+    if ("code" in bound) return bound
+    out.push(bound)
   }
   return out
 }
@@ -777,6 +816,9 @@ function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr 
     case SyntaxKind.Identifier: {
       const id = localOf(ctx, node)
       if (id === undefined) return undefined
+      // A name bound to an index read is no place to write below where it may be absent (JavaScript throws): the
+      // expression lowering refuses it (TSL-E246, T-P6-90).
+      if (elementNameType(ctx, id) !== undefined && !provenPresent(ctx, node, id)) return undefined
       return { place: { k: "local", local: id }, read: { k: "var", ref: id, type, span: location } }
     }
     case SyntaxKind.PropertyAccessExpression: {

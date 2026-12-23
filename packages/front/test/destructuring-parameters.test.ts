@@ -229,9 +229,8 @@ it("a parameter type the mapper refuses is refused with the mapper's refusal; a 
     expect(outcome(on, "defaultUnknown")).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
   })
 
-  it("with `noUncheckedIndexedAccess` off, an array element is TSL-E246 as `pat[i]` is; a tuple member is not", () => {
-    expect(outcome(off, "declHoles")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
-    expect(diagnosticsAt(off, lineOf("declHoles"))[0]).toMatchObject({ code: "TSL-E246", span: { column: columnOf("declHoles", "a,") } })
-    for (const name of ["declTuple", "declObj", "lamTuple", "mapPairs", "defDecl"]) expect(outcome(off, name), name).toMatchObject({ status: "extracted", codes: [] })
+  it("with `noUncheckedIndexedAccess` off, an array element is read as `T | undefined`, as `const [a, , c] = pat` reads it (T-P6-90)", () => {
+    expect(JSON.stringify(fn(off, "declHoles").body)).toBe(JSON.stringify(fn(on, "declHoles").body))
+    for (const name of ["declHoles", "declTuple", "declObj", "lamTuple", "mapPairs", "defDecl"]) expect(outcome(off, name), name).toMatchObject({ status: "extracted", codes: [] })
   })
 })

@@ -1,6 +1,6 @@
 // T-FLOW-05, without `noUncheckedIndexedAccess`: `xs[i]` has the element type. Since T-P6-27 (ADR-EL-006 clause (e))
-// that type is not evidence: `const r: Rule = xs[i]` and `xs[i] as T` are refused TSL-E246 at the read, and `xs[i]!`
-// unwraps the `Option` the read returns.
+// that type is not evidence: `xs[i] as T` is refused TSL-E246 at the read, and `xs[i]!` unwraps the `Option` the read returns. A
+// local declared at the element's own type holds that `Option` (T-P6-90); at another type it is refused TSL-E246.
 
 export interface Rule {
   readonly condition: string
@@ -12,7 +12,7 @@ export interface NotedRule {
   readonly note?: string
 }
 
-/** The kept option holds a `NotedRule`; the local is declared `Rule` (the rebuild drops `note`). */
+/** The option holds a `NotedRule`; the local is declared `Rule`: refused. */
 export function keptDrop(xs: NotedRule[], i: number): string {
   const r: Rule = xs[i]
   if (r === undefined) return "missing"

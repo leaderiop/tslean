@@ -234,9 +234,10 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     const rel = `${UNCHECKED_DIR}/input.ts`
     const { mod, outcomes } = await extracted(UNCHECKED_DIR)
     const exports = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, Fn>
-    // ADR-EL-006 clause (e): the checker's element type of `xs[i]` is not evidence with the flag off. The declared local
-    // (`const r: Rule = xs[i]`, which the checker narrows to `Rule`) and the cast (`xs[i] as T`) are refused at the read.
-    for (const name of ["keptDrop", "keptSame", "castPlain", "castKept"]) {
+    // ADR-EL-006 clause (e): the checker's element type of `xs[i]` is not evidence with the flag off. A local declared at
+    // another type than the element's (`const r: Rule = xs[i]` over `NotedRule[]`) and the cast (`xs[i] as T`) are refused;
+    // one declared at the element's own type holds the option, and its uses are judged (T-P6-90).
+    for (const name of ["keptDrop", "castPlain", "castKept"]) {
       const outcome = outcomes.find((o) => o.decl === `v:${rel}#${name}`)
       expect({ name, status: outcome?.status, e246: JSON.stringify(outcome).includes("TSL-E246") }).toEqual({ name, status: "refused", e246: true })
     }
@@ -245,6 +246,9 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
       { fn: "bangPlain", args: [[1, 2, 3], 0] },
       { fn: "bangPlain", args: [[1], 5], lean: "error", node: "undefined" },
       { fn: "bangPlain", args: [[], 0], lean: "error", node: "undefined" },
+      { fn: "keptSame", args: [[RULE], 0] },
+      { fn: "keptSame", args: [[RULE], 1] },
+      { fn: "keptSame", args: [[], 0] },
     ]
     for (const name of new Set(rows.map((r) => r.fn))) expect({ name, status: outcomes.find((o) => o.decl === `v:${rel}#${name}`)?.status }).toEqual({ name, status: "extracted" })
     const emitted = moduleText(mod).join("\n")

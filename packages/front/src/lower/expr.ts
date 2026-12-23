@@ -36,7 +36,7 @@ import { realmOperationRefusal } from "../ownership/realm.ts"
 import { RelatedPairs, noteArgumentNarrowings, type ArgumentNarrowing } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
-import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, elementNameType, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
 import { refuseUnknownUse, unknownUseReason } from "./unknown-uses.ts"
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
 
@@ -302,6 +302,12 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   }
   const local = localOf(ctx, node, shorthand)
   if (local !== undefined) {
+    // A name bound to an index read with `noUncheckedIndexedAccess` off (T-P6-90): the checker types every read of it as
+    // the element, which is evidence only where the program tested that the name is not `undefined`.
+    const held = elementNameType(ctx, local)
+    if (held !== undefined && !provenPresent(ctx, node, local)) {
+      return useTakesAbsent(ctx, node) ? { k: "var", ref: local, type: held, span: ctxSpan(ctx, node) } : refuseElementName(ctx, node)
+    }
     const typed = typeAt(ctx, node)
     // Flow narrowing can leave a type with no TSIR shape (`T & {}` after
     // `x === undefined` on a `T`). Narrowing is not modelled (the frontier
@@ -784,11 +790,11 @@ export function patternReceiver(ctx: LowerContext, type: TsirType): "array" | "t
 /** The read of the element at `index` of an array binding pattern, located at the element's name `at`: exactly the
  * read `arr[index]` a hand-written `const name = arr[index]` lowers to (T-P6-19). Its type is the checker's at the
  * name; with `noUncheckedIndexedAccess` off, an ARRAY element read whose type does not admit `undefined` is refused
- * `TSL-E246` like the hand-written read, since a declaration's initializer never takes the absent value
- * ({@link useTakesAbsent}); a tuple member is read as it is. */
+ * `TSL-E246` under a nested pattern, and read as `T | undefined` under a name, whose uses are then judged one by one
+ * (T-P6-90, `stmt.ts` `bindName`) as those of the hand-written declaration; a tuple member is read as it is. */
 export function lowerPatternElementRead(ctx: LowerContext, at: Node, arr: TsirExpr, index: number): Lowered {
   const checked = deferredType(typeAt(ctx, at))
-  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, at, arr, checked, () => false)
+  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, at, arr, checked, () => at.kind === SyntaxKind.Identifier)
   if (type !== checked && "code" in type) return type
   const span = ctxSpan(ctx, at)
   return { k: "index", arr, index: { k: "lit", value: index, type: { k: "lit", value: index }, span }, type, span }
@@ -836,9 +842,10 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
  * `default` ({@link isScrutineeWithoutDefault}); an interpolation of a template literal typed `string`; a test of
  * truthiness ({@link isTested}, {@link negationTakesAbsent}); or a position whose contextual type admits `undefined` (a
  * returned value, an argument, an arrow body; not an item of an enclosing literal or conditional), an argument whose
- * parameter is declared `any` or `unknown` included (`Number(value?: any)`). Not the initializer of a declaration nor the
- * value of an assignment, even when the declared type admits `undefined`: the checker narrows the variable to the value's
- * (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
+ * parameter is declared `any` or `unknown` included (`Number(value?: any)`). The initializer of a local takes it too:
+ * every use of the name is then judged by this same rule (T-P6-90, `stmt.ts` `bindName`).
+ * Not the value of an assignment, even when the declared type admits `undefined`: the checker narrows the variable to the
+ * value's (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
 function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   const { site, parent } = useOf(ctx, node)
   if (parent?.kind === SyntaxKind.NonNullExpression) return true
@@ -854,17 +861,26 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   if (parent?.kind === SyntaxKind.BinaryExpression) {
     const view = parent as unknown as { operatorToken: { kind: SyntaxKind }; left: Node; right: Node }
     const operator = view.operatorToken.kind
-    if (operator === SyntaxKind.QuestionQuestionToken) return sameNode(view.left, site)
+    // `a ?? d` is typed as `a` alone, since the checker takes the element never to be absent: that is its type only when
+    // `d` is an element too.
+    if (operator === SyntaxKind.QuestionQuestionToken) return sameNode(view.left, site) && assignableAt(ctx, view.right, node)
     // A strict comparison reads the absent element as JavaScript does: `undefined` equals only `undefined`, so an
     // out-of-range read compared with an element is unequal in both, and compared with `undefined` (or an option that
-    // is `none`) equal in both.
-    if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) return true
+    // is `none`) equal in both. Where the checker gives the read one value (`"a"[]`, a `boolean` tested before), it takes
+    // `v !== xs[i]` to say that `v` is not that value, which an absent element does not say: only a comparison with a
+    // literal or `undefined`, which narrows nothing but the read, is taken then.
+    if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) {
+      return constantOperand(ctx, sameNode(view.left, site) ? view.right : view.left) !== undefined || mappedKind(typeAt(ctx, node)) !== "lit"
+    }
     // An assignment narrows its target to the type of the value (the weakened element type): a later read of the
     // target would rest on it, whatever the target's declared type.
     if (operator === SyntaxKind.EqualsToken) return false
   }
-  // The initializer of a declaration narrows the declared variable the same way.
-  if (parent?.kind === SyntaxKind.VariableDeclaration) return false
+  // The initializer of a declaration: the name holds the absent value, and each of its uses is judged. A module constant
+  // is read by other declarations, so it is not one.
+  if (parent?.kind === SyntaxKind.VariableDeclaration) {
+    return parent.parent?.parent?.parent?.kind !== SyntaxKind.SourceFile
+  }
   // A contextual type is the read's type only where nothing around the read is typed from it: a returned value, an
   // argument, an arrow function's expression body. Inside an array or object literal, a conditional branch or any
   // other enclosing expression, the checker types the enclosing expression from the weakened element (`[xs[i]]` is
@@ -877,6 +893,171 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   if (contextual === undefined) return false
   const resolved = unaliased(contextual, declarations(ctx.types))
   return resolved.k === "option" && resolved.none === "undef"
+}
+
+/** The checker's type at `value` is assignable to its type at `target`. A query it cannot answer is no. */
+function assignableAt(ctx: LowerContext, value: Node, target: Node): boolean {
+  const source = certain(() => ctx.adapter.typeAt(value))
+  const wanted = certain(() => ctx.adapter.typeAt(target))
+  return source !== undefined && wanted !== undefined && certain(() => ctx.adapter.isAssignable(source, wanted)) === true
+}
+
+// --- names bound to an index read (T-P6-90) ---------------------------------------------------------------
+
+/** The type `T | undefined` of `value`, the read at `node` (an initializer, or a name of a binding pattern), when it may
+ * be absent and the checker types it `T` (T-P6-90): an index read, or a read of a name that holds one. `undefined` for
+ * any other value, whose checker type is evidence. */
+export function absentElementType(ctx: LowerContext, node: Node, value: TsirExpr): ElementOption | undefined {
+  if (flagEvidence(ctx).indexReads || value.type.k !== "option" || !testsElementOption(ctx, value)) return undefined
+  return value.k === "var" || mappedKind(typeAt(ctx, node)) !== "option" ? value.type : undefined
+}
+
+/** The refusal of a read of a name bound to an index read, where it needs the element and no test proves it present. */
+function refuseElementName(ctx: LowerContext, node: Node): Diagnostic {
+  return refuseExpr(
+    ctx,
+    "TSL-E246",
+    node,
+    "a name bound to an index read, used where the element is needed and no enclosing or earlier test proves it present, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range",
+  )
+}
+
+/** Does a test of the program prove, at `node`, that the local `name` is not `undefined` (T-P6-90)? The checker's own
+ * narrowing does not say: it types the name as the element everywhere. The name is never assigned again
+ * (`stmt.ts` `bindName`), so a test that ran before `node` still holds at it, in a closure too: the condition of an
+ * enclosing `if`, `?:`, `while` or `for`, the left operand of an enclosing `&&` or `||`, or an earlier `if` of the same
+ * statement list whose other branch leaves it. Any other way to know it (a test held in a variable, a type predicate) is
+ * not followed. A read proved present that is absent all the same fails the model, as every narrowed read does. */
+export function provenPresent(ctx: LowerContext, node: Node, name: LocalId): boolean {
+  const proves = (condition: Node, truth: boolean): boolean => provesPresent(ctx, condition, truth, name)
+  for (let child = node, parent = node.parent; parent !== undefined; child = parent, parent = parent.parent) {
+    const at = parent as unknown as {
+      readonly expression: Node
+      readonly thenStatement: Node
+      readonly condition?: Node
+      readonly whenTrue: Node
+      readonly statement: Node
+      readonly operatorToken: { readonly kind: SyntaxKind }
+      readonly left: Node
+      readonly right: Node
+      readonly statements: readonly Node[]
+    }
+    switch (parent.kind) {
+      case SyntaxKind.IfStatement:
+        if (!sameNode(child, at.expression) && proves(at.expression, sameNode(child, at.thenStatement))) return true
+        break
+      case SyntaxKind.ConditionalExpression:
+        if (!sameNode(child, at.condition!) && proves(at.condition!, sameNode(child, at.whenTrue))) return true
+        break
+      case SyntaxKind.WhileStatement:
+        if (sameNode(child, at.statement) && proves(at.expression, true)) return true
+        break
+      case SyntaxKind.ForStatement:
+        // The body and the update run after the test; the initializer and the test itself do not.
+        if (at.condition !== undefined && child.pos > at.condition.pos && proves(at.condition, true)) return true
+        break
+      case SyntaxKind.BinaryExpression: {
+        const operator = at.operatorToken.kind
+        if (operator !== SyntaxKind.AmpersandAmpersandToken && operator !== SyntaxKind.BarBarToken) break
+        if (sameNode(child, at.right) && proves(at.left, operator === SyntaxKind.AmpersandAmpersandToken)) return true
+        break
+      }
+      case SyntaxKind.Block:
+      case SyntaxKind.CaseClause:
+      case SyntaxKind.DefaultClause:
+        for (const earlier of at.statements) {
+          if (earlier.pos >= child.pos) break
+          if (earlier.kind !== SyntaxKind.IfStatement) continue
+          const test = earlier as unknown as { readonly expression: Node; readonly thenStatement: Node; readonly elseStatement?: Node }
+          if (leaves(test.thenStatement) && proves(test.expression, false)) return true
+          if (test.elseStatement !== undefined && leaves(test.elseStatement) && proves(test.expression, true)) return true
+        }
+        break
+      default:
+        break
+    }
+  }
+  return false
+}
+
+/** Does `condition` evaluating to a value of truthiness `truth` prove that the local `name` is not `undefined`? A read of
+ * the name is truthy; it is compared (`===`, `!==`) with `undefined` or a literal; its `typeof` is compared with a
+ * string; through `!`, `&&`, `||` and parentheses. */
+function provesPresent(ctx: LowerContext, condition: Node, truth: boolean, name: LocalId): boolean {
+  const test = stripParens(condition)
+  if (isNameRead(ctx, test, name)) return truth
+  if (test.kind === SyntaxKind.PrefixUnaryExpression) {
+    const { operator, operand } = test as unknown as { readonly operator: SyntaxKind; readonly operand: Node }
+    return operator === SyntaxKind.ExclamationToken && provesPresent(ctx, operand, !truth, name)
+  }
+  if (test.kind !== SyntaxKind.BinaryExpression) return false
+  const { operatorToken, left, right } = test as unknown as { readonly operatorToken: { readonly kind: SyntaxKind }; readonly left: Node; readonly right: Node }
+  const operator = operatorToken.kind
+  if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken) {
+    // `a && b` is truthy when both are, and `a || b` falsy when both are: one of them is enough. The other way round
+    // either operand may have decided, so both must prove it.
+    const both = (operator === SyntaxKind.AmpersandAmpersandToken) === truth
+    const first = provesPresent(ctx, left, truth, name)
+    return both ? first || provesPresent(ctx, right, truth, name) : first && provesPresent(ctx, right, truth, name)
+  }
+  if (operator !== SyntaxKind.EqualsEqualsEqualsToken && operator !== SyntaxKind.ExclamationEqualsEqualsToken) return false
+  const equal = (operator === SyntaxKind.EqualsEqualsEqualsToken) === truth
+  return [[left, right], [right, left]].some(([subject, other]) => {
+    const constant = constantOperand(ctx, other!)
+    if (constant === undefined) return false
+    const read = stripParens(subject!)
+    if (isNameRead(ctx, read, name)) return equal === (constant !== ABSENT)
+    if (read.kind !== SyntaxKind.TypeOfExpression || !isNameRead(ctx, stripParens(childOf(read, 0)), name)) return false
+    return typeof constant === "string" && equal === (constant !== "undefined")
+  })
+}
+
+function isNameRead(ctx: LowerContext, node: Node, name: LocalId): boolean {
+  return node.kind === SyntaxKind.Identifier && localOf(ctx, node) === name
+}
+
+/** The global `undefined` as an operand ({@link constantOperand}). */
+const ABSENT = Symbol("undefined")
+
+/** The constant an operand of a comparison is, by syntax: a string, number or boolean literal, or the global
+ * `undefined` ({@link ABSENT}). `undefined` for any other operand. */
+function constantOperand(ctx: LowerContext, operand: Node): string | number | boolean | typeof ABSENT | undefined {
+  const node = stripParens(operand)
+  switch (node.kind) {
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+      return (node as unknown as { readonly text: string }).text
+    case SyntaxKind.NumericLiteral:
+      return Number((node as unknown as { readonly text: string }).text)
+    case SyntaxKind.TrueKeyword:
+      return true
+    case SyntaxKind.FalseKeyword:
+      return false
+    case SyntaxKind.Identifier:
+      return libConstOf(ctx, (node as unknown as { readonly text: string }).text, node) === constantBySpelling("undefined")!.id ? ABSENT : undefined
+    default:
+      return undefined
+  }
+}
+
+/** Does `statement`, a branch of an `if`, always leave the statement list the `if` is in: it ends in `return`, `throw`,
+ * `break` or `continue` on every path? `false` when that is not plain from its form. */
+function leaves(statement: Node): boolean {
+  switch (statement.kind) {
+    case SyntaxKind.ReturnStatement:
+    case SyntaxKind.ThrowStatement:
+    case SyntaxKind.BreakStatement:
+    case SyntaxKind.ContinueStatement:
+      return true
+    case SyntaxKind.Block:
+      return (statement as unknown as { readonly statements: readonly Node[] }).statements.some(leaves)
+    case SyntaxKind.IfStatement: {
+      const { thenStatement, elseStatement } = statement as unknown as { readonly thenStatement: Node; readonly elseStatement?: Node }
+      return elseStatement !== undefined && leaves(thenStatement) && leaves(elseStatement)
+    }
+    default:
+      return false
+  }
 }
 
 /** `node` is directly the scrutinee of a `switch` with no `default` clause (T-P6-88). For `switch (typeof xs[i])` the checker
@@ -943,10 +1124,12 @@ function isTested(ctx: LowerContext, node: Node): boolean {
 
 /** Does the test `e` (through `!`, `&&` and `||`) read an element that may be absent (T-P6-88)? With
  * `noUncheckedIndexedAccess` off the checker types an enclosing `&&` / `||` from the weakened element (`xs[i] || c` of an
- * object element is typed as the element alone), so that type is no evidence, and {@link truthOf} replaces it. */
-function testsElementOption(e: TsirExpr): boolean {
-  if (e.k === "not") return testsElementOption(e.arg)
-  if (e.k === "logic" && e.op !== "nullish") return testsElementOption(e.l) || testsElementOption(e.r)
+ * object element is typed as the element alone), so that type is no evidence, and {@link truthOf} replaces it. A name bound
+ * to such a read is one too (T-P6-90). */
+function testsElementOption(ctx: LowerContext, e: TsirExpr): boolean {
+  if (e.k === "not") return testsElementOption(ctx, e.arg)
+  if (e.k === "logic" && e.op !== "nullish") return testsElementOption(ctx, e.l) || testsElementOption(ctx, e.r)
+  if (e.k === "var") return e.type.k === "option" && elementNameType(ctx, e.ref) !== undefined
   // A read of a union of a string and an array of strings is a `cond` over the two member reads (T-P6-22).
   return e.type.k === "option" && (e.k === "index" || e.k === "field" || e.k === "cond")
 }
@@ -1980,6 +2163,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
     const local = localOf(ctx, callee)
     if (local !== undefined) {
+      if (elementNameType(ctx, local) !== undefined && !provenPresent(ctx, callee, local)) return refuseElementName(ctx, callee)
       const typed = userCallType(ctx, node)
       if ("refusal" in typed) return typed.refusal
       const type = typed.type
@@ -2475,7 +2659,7 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     const op =
       operator === SyntaxKind.AmpersandAmpersandToken ? "and" :
       operator === SyntaxKind.BarBarToken ? "or" : "nullish"
-    if (op !== "nullish" && !flagEvidence(ctx).indexReads && (testsElementOption(l) || testsElementOption(r)) && isTested(ctx, node)) {
+    if (op !== "nullish" && !flagEvidence(ctx).indexReads && (testsElementOption(ctx, l) || testsElementOption(ctx, r)) && isTested(ctx, node)) {
       return { k: "logic", op, l: truthOf(l), r: truthOf(r), type: { k: "bool" }, span: ctxSpan(ctx, node) }
     }
     return { k: "logic", op, l, r, type, span: ctxSpan(ctx, node) }
@@ -2623,7 +2807,7 @@ function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
     const checked = deferredType(typeAt(ctx, node))
     // T-P6-88: `!xs[i]` of an object element, which the checker types `false` from the weakened element (and `!!xs[i]`,
     // `true`), is a `boolean`.
-    const type: TsirType = testsElementOption(operand) ? { k: "bool" } : checked
+    const type: TsirType = testsElementOption(ctx, operand) ? { k: "bool" } : checked
     return { k: "not", arg: operand, type, span: ctxSpan(ctx, node) }
   }
   if (view.operator === SyntaxKind.PlusPlusToken || view.operator === SyntaxKind.MinusMinusToken) {

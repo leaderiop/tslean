@@ -241,6 +241,30 @@ export function reserveLocalId(ctx: LowerContext, id: LocalId): void {
 export function beginDeclaration(ctx: LowerContext): void {
   if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) in scope at the start of a declaration`)
   issued(ctx).clear()
+  elementNames.get(ctx)?.clear()
+}
+
+/** The type `T | undefined` of a value the checker types `T`. */
+export type ElementOption = Extract<TsirType, { readonly k: "option" }>
+
+/** The locals of the declaration being lowered that are bound to an index read with `noUncheckedIndexedAccess` off
+ * (T-P6-90, ADR-EL-006 clause (e)), each with the type of what it holds, `T | undefined`: the checker types every read of
+ * the name `T`. Keyed by `LocalId`, so cleared with the issued ids. */
+const elementNames = new WeakMap<LowerContext, Map<string, ElementOption>>()
+
+/** Record that the local `id` holds an index read of type `held`. */
+export function bindElementName(ctx: LowerContext, id: LocalId, held: ElementOption): void {
+  let names = elementNames.get(ctx)
+  if (names === undefined) {
+    names = new Map()
+    elementNames.set(ctx, names)
+  }
+  names.set(id, held)
+}
+
+/** The type the local `id` holds when it is bound to an index read ({@link bindElementName}), else `undefined`. */
+export function elementNameType(ctx: LowerContext, id: string): ElementOption | undefined {
+  return elementNames.get(ctx)?.get(id)
 }
 
 /** The source name of a local id: `l:x#2` → `x` (EL-COMP-005 §5.1). */
