@@ -85,3 +85,27 @@ All four functions are `extracted`. The call in `s` is typed `num` over a functi
 - Flakes: none
 - Deviations: 1. `touches` +`packages/front/test/overload-implementations.test.ts` (plan commit 9ad3438ca): its augmented async function was `TSL-E406`; the new rule now refuses it first, `TSL-E230`. 2. `SWEEP` of `lower-panic.test.ts`: the two reads of `ownSignature` are now reached by the target `panic`, no longer first by `panic-survivors`.
 - Open: T-P6-106 (filed, T-P6-EXIT waits on it).
+
+### 2026-12-23T14:20Z · wf136-rev-T-P6-96 · review → review (approved, train)
+- Verdict: approved (train).
+- Did: diff read against the Goal, the Instructions and Out of scope; no tracker edit; every path is in `touches` on `main`. Rebased onto `main` twice; the second time over T-TRK-47 (`packages/{front,tsir,translate}/src`), and the whole gate was run again on that tree. A last rebase took plan commits only.
+- Acceptance (re-run):
+  - `npx vitest run packages/front/test/augmented-functions.test.ts` → exit 0
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - hand-applied mutants → see Probes
+  - `npx vitest run packages/front` → exit 0, 206 files, 9660 passed
+  - `pnpm check` → not run, left to the merge train (§9.1)
+- Gates → exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-96`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples`, `drt-mutation.mjs --check-fresh`; check-steps 10, 53, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 83, 84, 85, 86, 88; `npx vitest run packages/tsir` (40 files, 2134 passed); the train-bounce guards with `tests/check-plan.test.ts` and the two `tests/id-grammar-*.test.ts` (11 files, 570 passed)
+- Tree of the last gate: b53234df673da000df50a0691ab5c49d8511d2b4
+- Baseline-only: yes (no failure in the suites run; no full check was run)
+- Probes:
+  - 26 throwaway programs, each on the branch and on `main`. Newly refused, all on purpose: an anonymous default export, a named re-export, `export { wide as other }`, `export default wide`, a recursive function, a monomorphized caller, a constant initialiser, a script function that shares its name with a lib global. Same outcome as on `main`: a namespace merged with the function, an expando, async, generator, rest, default and pattern parameters, a type predicate, ambient declarations. A redeclared arrow constant or static method is a TypeScript error.
+  - Implementation mutants: 8 of 9 killed. In the guard, 5 of 5: generic functions skipped, default exports skipped, another code, outcome `extracted`, another name in the outcome. In `ownSignature`, 3 of 4: threshold 2, any count above 1, own signature only when last; the survivor is own signature only when first. Both mutants of the new test fail.
+  - Survivor: `listed[0] === own` in `ownSignature` (`packages/front/src/lower/default-params.ts`, T-P6-93's line, not in this diff). It is not equivalent: with `a.d.ts` `declare function id(x: number, y: number): 1 | 2` and `b.ts` `function id<T>(x: T): T`, the added signature is listed first. The code refuses that program correctly (`TSL-E230`, caller `TSL-E217`); no test pins the order. Not blocking.
+- Regenerated artifacts: unchanged (R4: none listed)
+- Hubs: none held
+- Flakes: none
+- Deviations: 1. accepted: `touches` amended on `main` in 9ad3438ca; an augmented async function is refused either way, and `TSL-E230` names the cause. 2. accepted: the sweep still injects at both reads, under the target `panic`; the test of the list passes. 3. accepted, reproduced: a method call is refused `TSL-E213` with or without the merged interface, `this.m(…)` included; the throw of T-P6-106 happens on `main` too.
+- Open: T-P6-106 (filed). A row for the added signature listed first (the survivor above) belongs in `augmented-functions.test.ts` the next time it is edited.
+
+train: ready
