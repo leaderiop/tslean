@@ -3,7 +3,7 @@ id: T-TRK-48
 title: "The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: in-progress
+status: review
 owner: wf134-impl-T-TRK-48
 claimed_at: 2026-12-23T14:06Z
 size: S
@@ -75,13 +75,13 @@ No wrong output is known: `holdsRecord` answers `true` past the bound (it refuse
 - **Kept unchanged (regression guards):** `packages/tsir/test/decls.test.ts`, `packages/front/test/ownership-exact.test.ts`, the unknown-value and Effect suites.
 
 ## Acceptance criteria
-- [ ] `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|resolveAlias|resolveType|fieldValueType)\b' packages/*/src` → only `packages/tsir/src/decls.ts`
-- [ ] `rg -n '"resolve" in' packages/*/src` → only `packages/tsir/src/decls.ts`
-- [ ] `npx vitest run tests/declaration-lens-guard.test.ts packages/tsir/test/decls.test.ts packages/front packages/translate` → exit 0
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|resolveAlias|resolveType|fieldValueType)\b' packages/*/src` → only `packages/tsir/src/decls.ts`
+- [x] `rg -n '"resolve" in' packages/*/src` → only `packages/tsir/src/decls.ts`
+- [x] `npx vitest run tests/declaration-lens-guard.test.ts packages/tsir/test/decls.test.ts packages/front packages/translate` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - A cyclic alias is `unresolved` in the lens, and `unaliased` returns the ref unchanged: `holdsRecord` must then answer `true`.
@@ -91,3 +91,35 @@ No wrong output is known: `holdsRecord` answers `true` past the bound (it refuse
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T15:44Z · wf134-impl-T-TRK-48 · in-progress → review
+- Did: `effect.ts` calls the lens's `recordOf`; `unknown-holders.ts`, `lower/unknown-uses.ts` and `declResolver` (`builtins/forms.ts`) read `typeTable(decls).decl(id)`; `typeResolverOf` (`lower/expr.ts`) returns `declResolver(declarations(ctx.types))`; `holdsRecord` (`ownership/exact.ts`) resolves through `unaliased` before its `switch`. `decls.ts`: the raw `lookup` treats a table as a resolver only when its `resolve` is a function, the guard two of the removed copies had. New tests: `tests/declaration-lens-guard.test.ts` (13), `packages/front/test/ownership-exact-alias-chain.test.ts` (4), `packages/translate/test/effect-requirement-projection.test.ts` (4).
+- Acceptance:
+  - `rg -n '^(export )?(function|const) (unaliased|…|fieldValueType)\b' packages/*/src` → exit 0, only `packages/tsir/src/decls.ts` (5 lines)
+  - `rg -n '"resolve" in' packages/*/src` → exit 0, only `packages/tsir/src/decls.ts:27`
+  - `npx vitest run tests/declaration-lens-guard.test.ts packages/tsir/test/decls.test.ts packages/front packages/translate` → exit 0, 431 files, 13088 tests
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical; `gen-loop-examples.mjs --check` → exit 0
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-TRK-48` → exit 0, 11 paths, all inside
+  - "`pnpm check` exits 0": left unticked, deferred to §9 step 5. Because call sites moved to a new owner (§7 exception (c)) the implementer ran `TSL_CHECK_PROFILE=ci pnpm check` once on the final code → exit 0, "all steps passed", 656 of 657 test files, 18206 passed, 3 failed (the known `evaluate-decision.differential` tests). It covers the whole suites of tsir, front and translate and every check-step but 68.
+- Tree: code commit 4ade9c56e, tree ad081b3ee; base 5f05d14e9. Only this task file changed after the full check.
+- Baseline-only: yes.
+- Red first: with main's sources, the guard test fails on 5 lines in 4 files and 2 of the 4 alias-chain tests fail (40 links to an enum, 40 to a number array); the alias-cycle and record cases pass on both, as does the whole projection test (no behaviour change there).
+- Probes: 13 mutations, 13 killed, 0 survivors:
+  - `holdsRecord` without `unaliased` → ownership-exact-alias-chain, "longer than 16 links to an enum"
+  - alias cycle answers `false` → same file, "an alias cycle is judged to hold a record"
+  - depth bound answers `false` → same file, the alias-cycle test (`L = L[]`)
+  - enum answers `true` → same file, "longer than 16 links to an enum"
+  - `unknown-holders` lookup in an empty table → mutation-project-core-unknown-holders
+  - `unknown-uses` lookup in an empty table → unknown-holder-records, unknown-passthrough-params
+  - `declResolver` lookup in an empty table → tsir form-migration, mutation-forms
+  - `typeResolverOf` over an empty table → unary-plus (seen only in the whole front suite)
+  - `projectionOf` inner / outer record not found (2) → effect-requirement-projection. Both survived the existing Effect emission and oracle tests, hence the new file
+  - `yield*` port record not found; port read record not found (2) → effect-gen-emission, effect-oracle
+  - lens lookup without the function guard → mutation-project-core-unknown-holders
+- Hubs: `hub packages/front/src/lower/expr.ts`: clean (`git merge-tree --write-tree --name-only` with T-P6-100's branch at 386e5a1f0 → exit 0; the reviewer of whichever lands second re-checks). `packages/tsir/src/builtins/forms.ts`: no co-holder.
+- Regenerated artifacts: unchanged.
+- Flakes: no load flake. One environment fault: the copied `.lake` was cold, two parallel test files built it at once and left an empty `Map.c.o.export`, so `effect-oracle` and `effect-data-channel` failed to link (undefined symbols). Deleting that object in this worktree fixed it; both pass alone and in the full check.
+- Deviations: (1) three touches amendments on `main`, each before the edit: 5a2c8ebc1 (front test), c8186f7bf (`decls.ts`; without the guard the existing test "a table is a resolver only when its `resolve` is a function" fails, and the task says the behaviour does not change), 5f05d14e9 (translate test). (2) The assignment names only §7 exceptions (a)/(b) for an implementer full check; the protocol's (c) applies here and was followed.
+- Open: `programTypeResolver` (`packages/front/src/throws.ts:70`) is another hand-written `TypeResolver`, with `resolve` and `declares` only. It reads the lens (`unaliased`, `TypeTable.decl`), so it is no copy under D-09 and is not in this task's table; replacing it by `declResolver` would add `enumerates` and `fields`, which may change form derivation. Left alone, not filed.
+- Next: reviewer. T-TRK-EXIT waits on this task.
