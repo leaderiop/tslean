@@ -204,7 +204,7 @@ export function refusedList(s: string): boolean {
   return s.match(LIST[0] ?? /b/) !== null
 }
 
-// --- Unchanged: a lookup table given where a pattern stands is handed on (T-P0-69 admits only its own uses). ---
+// --- Kept: a lookup table (T-P0-69) given where a pattern stands is only converted to a string. ---
 const TABLE = { a: 1 }
 export function refusedTable(s: string): boolean {
   bump()

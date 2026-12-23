@@ -29,7 +29,7 @@ describe("regular-expression constants are not writable state (T-P6-87)", () => 
     }
   })
 
-  it.each(["MATCHED", "OPTIONAL", "SEARCHED", "REPLACED", "SPLIT", "MATCHED_ALL", "TESTED", "EXECUTED", "DESCRIBED", "LETTERS", "INDIRECT", "isK", "patterns.ts#IMPORTED"])(
+  it.each(["MATCHED", "OPTIONAL", "SEARCHED", "REPLACED", "SPLIT", "MATCHED_ALL", "TESTED", "EXECUTED", "DESCRIBED", "LETTERS", "INDIRECT", "TABLE", "isK", "patterns.ts#IMPORTED"])(
     "%s, only matched with or read, is extracted",
     async (name) => {
       expect(await codesOf(name)).toEqual([])
@@ -55,7 +55,6 @@ describe("regular-expression constants are not writable state (T-P6-87)", () => 
     ["AUGMENTED", "a member the program adds to String"],
     ["SECOND_NAME", "a constant bound to another one"],
     ["LIST", "an array of regular expressions"],
-    ["TABLE", "a lookup table given as a pattern"],
   ])("%s is refused TSL-E244: %s", async (name) => {
     expect(await codesOf(name)).toEqual(["TSL-E244"])
   })

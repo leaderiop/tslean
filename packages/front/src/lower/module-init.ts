@@ -859,9 +859,9 @@ class ModuleInitAnalysis {
    * declared name, `typeof`, the right of `in`, the base of a read whose value is a primitive
    * (no write target), or an argument of a lib or package function value (`inertCall`) that
    * returns a primitive or an array of primitives, is no mutator, and whose other arguments are
-   * primitives; for a constant regular expression also the match itself (T-P6-87): the receiver of
-   * a called `test` / `exec` (`lastIndexFreeCall`) or the pattern of a string member (`patternOf`).
-   * Anything else is an escape: the code can hand the object to a write. */
+   * primitives; or a match with it (T-P6-87): the receiver of a called `test` / `exec`
+   * (`lastIndexFreeCall`) or the pattern of a string member (`patternOf`). Anything else is an
+   * escape: the code can hand the object to a write. */
   private inertUse(identifier: Node): boolean {
     const parent = identifier.parent
     if (parent === undefined) return false
@@ -968,15 +968,16 @@ class ModuleInitAnalysis {
     return elements !== undefined && elements.length === 1 && this.isPrimitive(elements[0] as TypeRef)
   }
 
-  /** `use` is a constant regular expression given as the FIRST argument of a built-in member of a primitive string
-   * (`s.match(R)`, `search`, `replace`, `split`, …, T-P6-87). The member calls the realm's own method of the expression
+  /** `use` is the FIRST argument of a built-in member of a primitive string (`s.match(R)`, `search`, `replace`, `split`,
+   * …, T-P6-87). For a constant regular expression (`regexConstant`) the member calls the realm's own method of it
    * (`RegExp.prototype[@@match]`, ECMA-262 §22.2.6), which keeps no reference to it, hands it to no code (a replacement
    * function gets strings) and returns strings; what it can write is `lastIndex`, which `regexConstant` rules out. A
-   * later argument is not covered: the first one can be an object whose `[Symbol.replace]` user code wrote, and it gets them. */
+   * lookup table (`inertTable`), which holds no function, is converted to a string. No other unit's escapes are asked.
+   * A later argument is not covered: the first one can be an object whose `[Symbol.replace]` user code wrote, and it gets them. */
   private patternOf(call: Node, use: Node): boolean {
     const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
     const callee = strip(view.expression)
-    if (callee.kind !== SyntaxKind.PropertyAccessExpression || !same(view.arguments[0], use) || regexSourceAt(this.adapter, use) !== "stateless") return false
+    if (callee.kind !== SyntaxKind.PropertyAccessExpression || !same(view.arguments[0], use)) return false
     const receiver = certain(() => this.adapter.typesAt([strip((callee as unknown as { readonly expression: Node }).expression)]))[0]
     return receiver !== undefined && this.isPrimitive(receiver) && this.isBuiltin(callee)
   }

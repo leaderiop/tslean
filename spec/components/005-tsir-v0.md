@@ -233,7 +233,8 @@ that is no number, whose conversion runs under any flags and can throw. Each of
 these needs a use that is not in the list, and so does handing the expression
 on (an alias, an argument of a program function, a field, a returned value, a
 later argument of a string member, which a user `[Symbol.replace]` receives, or
-a receiver typed `any`). Under `g` or `y` a match writes `lastIndex`: such a
+a receiver typed `any`). A lookup table keeps its value under the same list: given
+as the pattern it is converted to a string, and it holds no function. Under `g` or `y` a match writes `lastIndex`: such a
 constant is state.
 
 A declaration holds state when it is a module variable whose type is not primitive (or which is a `let`,

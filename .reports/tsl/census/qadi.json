@@ -2860,9 +2860,9 @@
     {
       "source": "PredicateLiteral.ts",
       "declared": 7,
-      "extracted": 0,
+      "extracted": 1,
       "typeOnly": 2,
-      "refused": 5,
+      "refused": 4,
       "advisory": 0,
       "loc": 105,
       "refusals": [
@@ -2882,12 +2882,6 @@
           "decl": "v:packages/core/src/PredicateLiteral.ts#IDENTIFIER_PATTERN",
           "codes": [
             "TSL-E247"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/PredicateLiteral.ts#SUPPLEMENTARY_PLANE",
-          "codes": [
-            "TSL-E244"
           ]
         },
         {
@@ -4059,12 +4053,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 94,
+    "extractedTotal": 95,
     "typeOnlyTotal": 350,
-    "refusedTotal": 542,
+    "refusedTotal": 541,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0953,
+    "extractionRate": 0.0963,
     "codeRanking": [
       {
         "code": "TSL-E401",
@@ -4124,7 +4118,7 @@
       },
       {
         "code": "TSL-E244",
-        "count": 6
+        "count": 5
       },
       {
         "code": "TSL-E313",
@@ -4711,10 +4705,9 @@
       {
         "source": "PredicateLiteral.ts",
         "legacyExtracted": 2,
-        "newExtracted": 0,
+        "newExtracted": 1,
         "newRefusedCodes": [
           "TSL-E213",
-          "TSL-E244",
           "TSL-E247",
           "TSL-E313"
         ]
