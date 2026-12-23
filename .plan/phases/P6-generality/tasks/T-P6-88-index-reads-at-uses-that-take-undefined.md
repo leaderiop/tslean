@@ -136,3 +136,16 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
 - Flakes: none
 - Deviations: `npx vitest run packages/front` ran twice at the same time by my mistake (a stale exit file of the first round read as a failure); both runs passed. The temporary `lower-panic` sweep over this fixture (deviation 1 above) was not repeated: the new code has no checker read of its own, only a call of `useOf`.
 - Open: none new. / Next: review of the diff `1ae727779`.
+
+### 2026-12-23T02:19Z · wf132-rev-T-P6-88 · review: approved (train)
+- Reviewed `413734f5e` on base `a0533f674` (current `main`, no rebase needed). Tracker diff empty; diff inside `touches`.
+- Findings of the first review: F1 fixed (`q1` and its variants are `TSL-E246`), F2 and F3 done, F4 filed as T-P6-94 (read; its cases and dependency are right).
+- Re-run, each exit 0: the two task test files (81 passed); `npx vitest run packages/front` (194 files, 9177 passed), `packages/translate` (214 files, 3370 passed), `packages/tsir`; `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `--touches-diff T-P6-88`; the three spec checks; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; the generality census `--check`; `drt-mutation.mjs --check-fresh`; `check-lean-axioms.mjs TsLeanCorpus`; check-steps 71 (both), 72, 73, 74, 75, 76, 79, 80 (both), 83, 85, 87, 88, 89; the train-bounce guards with `tests/check-builtin-ids` and `tests/check-plan`.
+- Mutations: 9 independent, 9 killed by `packages/front/test/unchecked-index-uses.test.ts`: only the last clause read for `default` → switchKindDefaultFirst; only the first → switchKindDefault; refused only with no clause → switchKind; every `switch` refused → switchKindDefault; the guard asked about the read instead of the `typeof` → switchKind; `typeof` always admitted → switchKind; `sameNode` dropped → switchKindParenthesized; one negation in `truthOf`; `"NaN"` → `""`.
+- Probes (scratch, removed): six more refused shapes (`typeof m[s]`, `typeof m.key`, a capture group, a `switch` in a loop, a union element covered by its clauses, a `switch` that returns) are all `TSL-E246`. 13 extracted shapes, 18 rows each, Node against Lean (`if`/`while` over `typeof`, `switch` over `!xs[i]`, a template, `typeof xs[i] === "number"`, `typeof xs[i] as string`, nested `default`, `typeof xs[i]!`): no wrong value. The rows without an equal value fail closed: out-of-range reads under the assertion `xs[i]!` (a recorded assumption, as with the flag on), and one comparison with 1.5 (a fraction, outside the number model).
+- Deviations: accepted. The front and translate suites, not repeated by the implementer after the rebase, ran here on the final tree.
+- R4: census fresh; goldens, Lean corpus and digest unchanged, nothing to regenerate.
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree --write-tree --name-only tsl/T-P6-82-flow-relation-depth HEAD` → exit 0)
+- Full check: not run here; the "`pnpm check` exits 0" line stays for the train. Baseline-only: n/a. Flakes: none.
+
+train: ready
