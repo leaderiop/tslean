@@ -325,29 +325,39 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
   }
 }
 
-/** Whether a lambda landing at a function type `to` whose result is wider than its own (a `map<NotedRule>` /
- * `flatMap<NotedRule>` callback) holds no excess own key the conversion of its result could read (D-02 Decision 6,
- * R-Exact; T-FLOW-30, C01.24). The values that reach the callback's result are its returns (an expression body, each
- * `return` of a block body; a nested lambda's returns are its own), and each is judged by `flowExact` at the lambda's
+/** The first gap of a widening that exactness does not excuse: a gap at the value needs the value shallowly exact, one
+ * below it deeply, and both are judged (T-P6-83). `exact` judges the value at one of the two readings. */
+function unexcusedGap(gap: Widening, exact: (deep: boolean) => boolean): string | undefined {
+  if (!exact(gap.nested)) return gap.path
+  return gap.below === undefined || exact(true) ? undefined : gap.below
+}
+
+/** The gap of a lambda landing at a function type `to` whose result is wider than its own (a `map<NotedRule>` /
+ * `flatMap<NotedRule>` callback) that no excess own key is excluded from, or `undefined` when the lambda's returns hold
+ * none the conversion of its result could read (D-02 Decision 6, R-Exact; T-FLOW-30, C01.24). `first` is the widening's
+ * own first path, the answer when the lambda excuses nothing. The values that reach the callback's result are its returns
+ * (an expression body, each `return` of a block body; a nested lambda's returns are its own), and each is judged by `flowExact` at the lambda's
  * own result type, the place the conversion to the calling type's result reads from (for a `flatMap` array arm, that
  * array: every item is read for the element's missing fields). The lambda expression itself
  * is no allocation, so this is the only way it is exact. A parameter needing a widening is never vouched for here: its
  * value comes from the caller. */
-function lambdaReturnsExact(value: TsirExpr, to: TsirType, shallow: Exactness, deep: Exactness): boolean {
-  if (value.k !== "lambda") return false
+function lambdaResultGap(value: TsirExpr, to: TsirType, first: string, shallow: Exactness, deep: Exactness): string | undefined {
+  if (value.k !== "lambda") return first
   const src = unaliased(value.type, shallow.decls)
   const dst = unaliased(to, shallow.decls)
-  if (src.k !== "fn" || dst.k !== "fn") return false
-  if (alignFunctionParams(src, dst).some((pair) => missingOnWidening(pair.dst, pair.src, shallow.decls) !== undefined)) return false
+  if (src.k !== "fn" || dst.k !== "fn") return first
+  if (alignFunctionParams(src, dst).some((pair) => missingOnWidening(pair.dst, pair.src, shallow.decls) !== undefined)) return first
   const returns: TsirExpr[] = []
   if (Array.isArray(value.body)) returnValues(value.body as readonly TsirStmt[], returns)
   else returns.push(value.body as TsirExpr)
   // The conversion reads the result's missing fields off the value AFTER it landed at the lambda's own result type, so
   // each return is judged there (a `NotedRule` local returned through `(r): Rule => n` keeps its `note`, which the
-  // translation drops and refills with `none`), at the depth of the result's gap (`[].note` reads inside the items).
+  // translation drops and refills with `none`), at the depth of each of the result's gaps (`[].note` reads inside the items).
   const gap = missingOnWidening(src.result, dst.result, shallow.decls)
-  if (gap === undefined) return false
-  return returns.length > 0 && returns.every((ret) => flowExact(ret, src.result, gap.nested ? deep : shallow))
+  if (gap === undefined || returns.length === 0) return first
+  const open = unexcusedGap(gap, (nested) => returns.every((ret) => flowExact(ret, src.result, nested ? deep : shallow)))
+  if (open === undefined) return undefined
+  return open === gap.path ? first : `(result).${open}`
 }
 
 /** Whether the pass-through positions of `expr` reach a library or external call that returns one of its operands.
@@ -647,23 +657,43 @@ export class RelatedPairs {
  * resolved on both sides. T-FLOW-05's `convert.test.ts` pairs every absent-field
  * fill with this predicate.
  *
+ * The path is the first missing field's. When that one is at the value (`nested` false), `below` is the first one below
+ * it, which needs deep exactness although the first does not (T-P6-83); it is found by a second walk that passes over the
+ * fields missing at the value.
+ *
  * A walk relates a pair of types once at the value itself and once below it (T-P6-82): a recursive record met again below
  * the value has its missing field there too, where shallow exactness does not excuse it. */
-export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly path: string; readonly nested: boolean } | undefined {
-  return missingField(from, to, decls, new RelatedPairs(), false)
+export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Widening | undefined {
+  const first = missingField(from, to, decls, new RelatedPairs(), "value")
+  if (first === undefined || first.nested) return first
+  const below = missingField(from, to, decls, new RelatedPairs(), "passed")
+  return below === undefined ? first : { ...first, below: below.path }
 }
 
-/** `missingOnWidening` for one pair of its walk; `inside`: the pair is below the value. */
-function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, inside: boolean): { readonly path: string; readonly nested: boolean } | undefined {
+interface MissingField {
+  readonly path: string
+  readonly nested: boolean
+}
+
+/** What `missingOnWidening` answers. */
+interface Widening extends MissingField {
+  readonly below?: string
+}
+
+/** Where a pair of the walk is: at the value itself (`passed`: its own missing fields are passed over), or below it. */
+type WalkPosition = "value" | "passed" | "inside"
+
+/** `missingOnWidening` for one pair of a walk. */
+function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): MissingField | undefined {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
-  if (typeKey(src) === typeKey(dst) || !pairs.firstVisit(src, dst, inside ? "inside" : "value")) return undefined
-  const below = (a: TsirType, b: TsirType, step: string): { readonly path: string; readonly nested: boolean } | undefined => {
-    const inner = missingField(a, b, decls, pairs, true)
+  if (typeKey(src) === typeKey(dst) || !pairs.firstVisit(src, dst, position)) return undefined
+  const below = (a: TsirType, b: TsirType, step: string): MissingField | undefined => {
+    const inner = missingField(a, b, decls, pairs, "inside")
     return inner === undefined ? undefined : { path: `${step}.${inner.path}`, nested: true }
   }
-  if (src.k === "ref" && dst.k === "ref") return widenDeclaration(src, dst, decls, pairs)
+  if (src.k === "ref" && dst.k === "ref") return widenDeclaration(src, dst, decls, pairs, position)
   if (src.k === "array" && dst.k === "array") return below(src.elem, dst.elem, "[]")
   // A tuple lands in a tuple of the same arity member by member, or in an array in each member (T-FLOW-21: a `flatMap`
   // callback returning a tuple). The translator has no tuple conversion, so a member that needs one is refused here
@@ -682,24 +712,24 @@ function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, T
     }
     return below(src.result, dst.result, "(result)")
   }
-  if (dst.k === "option" && src.k === "option") return missingField(src.some, dst.some, decls, pairs, inside)
-  if (dst.k === "option") return missingField(src, dst.some, decls, pairs, inside)
-  if (src.k === "option") return missingField(src.some, dst, decls, pairs, inside)
+  if (dst.k === "option" && src.k === "option") return missingField(src.some, dst.some, decls, pairs, position)
+  if (dst.k === "option") return missingField(src, dst.some, decls, pairs, position)
+  if (src.k === "option") return missingField(src.some, dst, decls, pairs, position)
   return undefined
 }
 
 type RecordTypeDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
-/** The target record's fields the source record lacks (an optional one is a path), then the fields both have. */
-function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): { readonly path: string; readonly nested: boolean } | undefined {
+/** The target record's fields in order: one the source record lacks is a path when it is optional, one both have is related. */
+function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): MissingField | undefined {
   for (const slot of target.fields) {
     const own = source.fields.find((f) => f.name === slot.name)
     if (own === undefined) {
-      if (fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
+      if (position !== "passed" && fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
       continue
     }
-    const inner = missingField(fieldValueType(own), fieldValueType(slot), decls, pairs, true)
+    const inner = missingField(fieldValueType(own), fieldValueType(slot), decls, pairs, "inside")
     if (inner !== undefined) return { path: `${slot.name}.${inner.path}`, nested: true }
   }
   return undefined
@@ -723,11 +753,12 @@ function widenDeclaration(
   dst: Extract<TsirType, { readonly k: "ref" }>,
   decls: ReadonlyMap<string, TsirTypeDecl>,
   pairs: RelatedPairs,
-): { readonly path: string; readonly nested: boolean } | undefined {
+  position: WalkPosition,
+): MissingField | undefined {
   const source = decls.get(src.decl)
   const target = decls.get(dst.decl)
   if (source === undefined || target === undefined) return undefined
-  if (target.k === "record") return source.k === "record" ? widenRecord(source, target, decls, pairs) : undefined
+  if (target.k === "record") return source.k === "record" ? widenRecord(source, target, decls, pairs, position) : undefined
   if (target.k !== "union") return undefined
   // The variant injection (`coerceValue`): a record of ANOTHER declaration lands in the union by the variant its
   // discriminant names, which is rebuilt field by field; the variant record of this very union is only wrapped.
@@ -744,7 +775,7 @@ function widenDeclaration(
     for (const variant of (target as UnionTypeDecl).variants) {
       if (tag !== undefined && variant.tag !== tag) continue
       const into = decls.get(variant.record)
-      const found = into?.k === "record" ? widenRecord(record, into, decls, pairs) : undefined
+      const found = into?.k === "record" ? widenRecord(record, into, decls, pairs, position) : undefined
       if (found !== undefined) return found
     }
   }
@@ -1003,10 +1034,12 @@ export function analyzeExactness(
         report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: the value there is ${found.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)
       }
       const missing = missingOnWidening(site.value.type, site.to, decls)
-      if (missing === undefined || flowExact(site.value, undefined, missing.nested ? deepCtx : shallowCtx)) continue
-      if (lambdaReturnsExact(site.value, site.to, shallowCtx, deepCtx)) continue
+      if (missing === undefined) continue
+      const open = unexcusedGap(missing, (nested) => flowExact(site.value, undefined, nested ? deepCtx : shallowCtx))
+      const gap = open === undefined ? undefined : lambdaResultGap(site.value, site.to, open, shallowCtx, deepCtx)
+      if (gap === undefined) continue
       const target = describeType(site.to, decls)
-      report(`widening of ${describeValue(site.value)} to ${target} reads \`${missing.path}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
+      report(`widening of ${describeValue(site.value)} to ${target} reads \`${gap}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
     }
     // One total walk: every reflective call and every spread construction,
     // in every position (T-P0-38).
@@ -1197,12 +1230,14 @@ function walkExternals(value: unknown, out: Set<string>): void {
 /** A wider record value at an argument of a program function's call whose parameter is a record class (T-P6-67's
  * refusal, deferred by the lowering, `lower/expr.ts` `widerRecordClassValue`): the conversion to the class's record
  * drops an own property the JavaScript object keeps, which is unobservable when the narrowed value never leaves the
- * callee. `message` is T-P6-67's refusal text; `span` the argument's. */
+ * callee. `message` is T-P6-67's refusal text; `span` the argument's. `below` is the refusal text of a second flow, below
+ * the argument, which no callee excuses (T-P6-83). */
 export interface ArgumentNarrowing {
   readonly callee: DeclId | LocalId
   readonly index: number
   readonly message: string
   readonly span: SourceSpan
+  readonly below?: string
 }
 
 type CallExpr = Extract<TsirExpr, { readonly k: "call" }>
@@ -1228,7 +1263,7 @@ export interface ArgumentNarrowingRefusal {
 /** T-P6-70: every deferred narrowing of the program whose callee can let the narrowed value out (`narrowingEscape`),
  * as a `TSL-E214` refusal of the declaration that holds the call (T-P6-67's message, the argument's position and the
  * reason). A narrowing whose callee cannot let it out is admitted: the callee reads only fields the class's record holds,
- * and they agree on both sides. Deterministic: declarations in program order, calls in walk order; a repeated finding is
+ * and they agree on both sides; one with a second flow below the argument is refused all the same (T-P6-83). Deterministic: declarations in program order, calls in walk order; a repeated finding is
  * folded by `ownershipFindings`. */
 export function argumentNarrowingRefusals(program: TsirProgram): readonly ArgumentNarrowingRefusal[] {
   const functions = new Map<string, TsirFunction>(program.modules.flatMap((m) => m.functions.map((fn) => [fn.id as string, fn] as const)))
@@ -1242,9 +1277,12 @@ export function argumentNarrowingRefusals(program: TsirProgram): readonly Argume
           if (narrowing.callee !== expr.callee) continue
           const callee = functions.get(expr.callee)
           const reason = narrowingEscape(callee, narrowing.index, decls)
-          if (reason === undefined) continue
+          // What the callee excuses is the key dropped at the argument itself, not one dropped below it (T-P6-83).
+          const found = reason === undefined ? narrowing.below : narrowing.message
+          if (found === undefined) continue
           const name = callee?.name ?? String(expr.callee)
-          const message = `${narrowing.message}; it is argument ${narrowing.index + 1} of the call of ${name} at ${narrowing.span.file}:${narrowing.span.line}:${narrowing.span.column}, and ${name} can let the narrowed value out: ${reason} (T-P6-70)`
+          const where = `${found}; it is argument ${narrowing.index + 1} of the call of ${name} at ${narrowing.span.file}:${narrowing.span.line}:${narrowing.span.column}`
+          const message = reason === undefined ? `${where} (T-P6-83)` : `${where}, and ${name} can let the narrowed value out: ${reason} (T-P6-70)`
           out.push({ decl, code: "TSL-E214", message })
         }
       },

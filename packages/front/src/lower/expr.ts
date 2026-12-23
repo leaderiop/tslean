@@ -33,7 +33,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
-import { RelatedPairs, noteArgumentNarrowings } from "../ownership/exact.ts"
+import { RelatedPairs, noteArgumentNarrowings, type ArgumentNarrowing } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
@@ -2990,11 +2990,13 @@ const WIDER_VALUE_KINDS: ReadonlySet<number> = new Set<number>([
 ])
 
 /** One own property a record class's record would drop: the class, the value's type, the key, and where below the
- * value (`""` the value itself, `[]` an element, `.f` a field, `()` a function's result). */
+ * value (`""` the value itself, `[]` an element, `.f` a field, `()` a function's result). `below`: a value that drops a
+ * key itself (`path` is `""`) and has a flow below it too, the first one (T-P6-83). */
 interface WiderRecordFlow {
   readonly cls: RecordClassMembers
   readonly key: string
   readonly path: string
+  readonly below?: WiderRecordFlow
 }
 
 /** T-P6-67: a value whose type is a record with a key beyond the fields of an admitted record class (T-P6-05, T-P6-09),
@@ -3012,13 +3014,17 @@ function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | unde
   const flows = widerRecordClassFlows(ctx, node)
   const found = flows[0]
   if (found === undefined) return undefined
-  const { cls, key, path } = found
-  const where = path === "" ? "" : ` (at \`${path}\` of the value)`
-  const message = `a value of type \`${found.type}\` with its own property \`${key}\`${where} flows to the class type ${cls.name}: TypeScript does not excess-check a value that is not a fresh literal, and the record of ${cls.name} holds only its readonly fields (${[...cls.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${cls.name}(…)\`, or give the position an interface or alias type`
+  const messageOf = ({ cls, key, path }: WiderRecordFlow, type: string): string => {
+    const where = path === "" ? "" : ` (at \`${path}\` of the value)`
+    return `a value of type \`${type}\` with its own property \`${key}\`${where} flows to the class type ${cls.name}: TypeScript does not excess-check a value that is not a fresh literal, and the record of ${cls.name} holds only its readonly fields (${[...cls.fields].join(", ")}), so it would drop the own property the object keeps; build the value with \`new ${cls.name}(…)\`, or give the position an interface or alias type`
+  }
+  const message = messageOf(found, found.type)
   // T-P6-70: the value itself (no flow below it) at an argument of a program function's call is judged after lowering,
   // by the callee's TSIR (`argumentNarrowingRefusals`, `ownership/exact.ts`): not refused here, a refusal cannot be withdrawn.
+  // A flow below such a value is not excused by the callee (T-P6-83), as it is not when the value itself drops nothing.
   if (DEFERRABLE_ARGUMENTS.has(node) && flows.every((flow) => flow.path === "")) {
-    PENDING_NARROWINGS.set(node, { message, span: ctxSpan(ctx, node) })
+    const below = flows.flatMap((flow) => (flow.below === undefined ? [] : [messageOf(flow.below, flow.type)]))[0]
+    PENDING_NARROWINGS.set(node, { message, span: ctxSpan(ctx, node), ...(below === undefined ? {} : { below }) })
     return undefined
   }
   return refuseExpr(ctx, "TSL-E214", node, message)
@@ -3053,8 +3059,8 @@ function widerRecordClassFlows(ctx: LowerContext, node: Node): readonly (WiderRe
 const DEFERRABLE_ARGUMENTS = new WeakSet<Node>()
 
 /** T-P6-70: a deferrable argument found wider (`widerRecordClassValue`), until its call node is built: its refusal text
- * and its span. */
-const PENDING_NARROWINGS = new WeakMap<Node, { readonly message: string; readonly span: SourceSpan }>()
+ * and its span, and the refusal text of a flow below it (T-P6-83). */
+const PENDING_NARROWINGS = new WeakMap<Node, Omit<ArgumentNarrowing, "callee" | "index">>()
 
 /** T-P6-70: whether `lowerCall` lowers the call `node`, of no rest parameter (its caller's branch: a rest call's arguments
  * are packed), to a `call` of a program function declaration with its arguments one for one: a call whose callee is an
@@ -3069,7 +3075,7 @@ function deferrableProgramCall(ctx: LowerContext, node: Node, callee: Node): boo
 
 /** T-P6-70: hands the deferred arguments of `argumentNodes` to the post-lowering judgement, on the call node built. */
 function noteNarrowedArguments(argumentNodes: readonly Node[], call: Extract<TsirExpr, { readonly k: "call" }>): void {
-  const narrowings: { readonly index: number; readonly message: string; readonly span: SourceSpan }[] = []
+  const narrowings: Omit<ArgumentNarrowing, "callee">[] = []
   for (const [index, arg] of argumentNodes.entries()) {
     const pending = PENDING_NARROWINGS.get(arg)
     if (pending === undefined) continue
@@ -3099,7 +3105,9 @@ function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: C
 }
 
 /** The first key the conversion of a value of type `from` to `to` would drop at a record class (T-P6-67), or `undefined`.
- * A walk relates a pair of types once (`pairs`, new for each walk), so a recursive type ends it and no depth does (T-P6-82). */
+ * A walk relates a pair of types once (`pairs`, new for each walk), so a recursive type ends it and no depth does (T-P6-82).
+ * A record class's fields are related as a plain record's are (T-P6-83). A key dropped at the value itself can be excused
+ * (T-P6-70), one below it cannot: `below` is what a new walk finds from the fields, where the value's own pair can recur. */
 function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, path: string, pairs: RelatedPairs): WiderRecordFlow | undefined {
   const source = unaliased(from, decls)
   const target = unaliased(to, decls)
@@ -3110,19 +3118,19 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       const record = decls.get(source.decl)
       if (record?.k !== "record") return undefined
       const cls = recordClassOf(ctx.types, target.decl)
-      if (cls !== undefined) {
-        const keys = [...record.fields.map((field) => field.name), ...variantTagFields(ctx.types, source.decl)]
-        const key = keys.find((name) => !cls.fields.has(name))
-        return key === undefined ? undefined : { cls, key, path }
-      }
+      const keys = cls === undefined ? [] : [...record.fields.map((field) => field.name), ...variantTagFields(ctx.types, source.decl)]
+      const key = keys.find((name) => cls?.fields.has(name) === false)
+      const own = cls === undefined || key === undefined ? undefined : { cls, key, path }
+      if (own !== undefined && path !== "") return own
       const into = decls.get(target.decl)
-      if (into?.k !== "record") return undefined
+      if (into?.k !== "record") return own
+      const walk = own === undefined ? pairs : new RelatedPairs()
       for (const field of into.fields) {
         const given = record.fields.find((f) => f.name === field.name)
-        const flow = given === undefined ? undefined : widerRecordFlow(ctx, given.type, field.type, decls, `${path}.${field.name}`, pairs)
-        if (flow !== undefined) return flow
+        const flow = given === undefined ? undefined : widerRecordFlow(ctx, given.type, field.type, decls, `${path}.${field.name}`, walk)
+        if (flow !== undefined) return own === undefined ? flow : { ...own, below: flow }
       }
-      return undefined
+      return own
     }
     case "option":
       return widerRecordFlow(ctx, source.k === "option" ? source.some : source, target.some, decls, path, pairs)
