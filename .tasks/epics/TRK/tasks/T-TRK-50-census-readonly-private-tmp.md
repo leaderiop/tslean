@@ -89,3 +89,27 @@ The read-only census tests pass whatever other census runs are alive on the mach
 - Deviations: none
 - Open: none
 - Next: T-TRK-EXIT waits on this task.
+
+### 2026-12-23T03:07Z · wf133-rev-T-TRK-50 · review → review
+- Verdict: approved (train)
+- Did: PROTOCOL §9 steps 1 to 5, without the full check (§9.1). The diff is `tests/tsl-census-readonly.test.ts` and this file; the tracker diff against `main` is empty; every assertion is unchanged; `scripts/tsl-census.mjs` and `tests/qadi-snapshot.test.ts` are untouched.
+- Acceptance (re-run by the reviewer):
+  - `npx vitest run tests/tsl-census-readonly.test.ts` → exit 0, 4 passed
+  - Staggered reproduction of *Why* (16 delays, 0 to 6.0 s): with `main`'s test file 4 failures of 16 (delays 0.4, 0.8, 1.2, 2.0 s); with the branch's 0 of 16. `qadi-snapshot` 0 failures of 16 both times
+  - Mutation `removeRun` does nothing → exit 1, the 3 leftover assertions fail
+  - `pnpm check` exits 0 → left to the merge train
+  - `node scripts/check-plan.mjs` → exit 0, 787 tasks valid
+- Probes: 7 of 7 mutations killed, no survivors, all reverted.
+  - `scripts/tsl-census.mjs`: `removeRun` does nothing → 3 leftover assertions; no sweep in `createRun` → "the killed run's directory is swept"; the sweep ignores a live owner → "a live owner's directory is kept"; no grace for an ownerless directory → "a just-created directory [...] is kept"; no `removeRun` in the first of its two call sites → "no scratch directory left"
+  - the test: `TMPDIR` dropped from the child environment, or set to another directory than the one watched → "the killed run's directory is swept"
+  - A loop creating `tsl-census-run-*` directories in the shared temp root during a run of the branch's test → exit 0
+- Pre-merge gate, rebased onto 2e09c1a9a: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-TRK-50` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → exit 0; `npx vitest run tests/tsl-census-readonly.test.ts tests/qadi-snapshot.test.ts` → exit 0, 19 passed; the 8 train-bounce guard files → exit 0, 312 passed. No package is touched.
+- Tree: 0e4b8bcbf8648f38f382bafca973ba26a39e0bcd before this entry; base 2e09c1a9a
+- Baseline-only: not measured (full check left to the train)
+- Regenerated artifacts: none listed, none changed (R4 has nothing to re-run)
+- Flakes: none; 1-minute load average 6 to 10 during the runs
+- Deviations: none
+- Open: none
+- Next: the merge train runs the full check and merges.
+
+train: ready
