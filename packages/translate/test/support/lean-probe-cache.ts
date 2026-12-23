@@ -1,0 +1,267 @@
+import { createHash } from "node:crypto"
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { isAbsolute, join, resolve } from "node:path"
+import { readLakefile } from "../../../cli/src/lean/index.ts"
+import type { LeanRun } from "../../../cli/src/lean/index.ts"
+
+// The Node functions of this file that the workspace's small ambient stubs do not declare.
+declare module "node:fs" {
+  export function renameSync(from: string, to: string): void
+  export function utimesSync(path: string, atime: Date, mtime: Date): void
+  export function statSync(path: string, options: { readonly throwIfNoEntry: false }): { readonly mtimeMs: number; readonly size: number; isFile(): boolean; isDirectory(): boolean } | undefined
+}
+declare module "node:path" {
+  export function isAbsolute(path: string): boolean
+}
+
+/**
+ * The recorded results of Lean probes (T-P6-114). Read only by `lean()` of `lean-probe.ts`: `ts-lean verify`, the audit,
+ * the oracle and every check-step run Lean.
+ *
+ * An elaboration is a function of the probe text, the compiler and the modules it imports. {@link probeKey} hashes the
+ * content of all of them (never a path of the worktree, never a time), so a result recorded in one worktree answers in
+ * another. When something the result could depend on is not in the key, there is no key, and Lean runs:
+ *
+ * - an import that is not a module of the toolchain or in the import closure of what the probe builds: its `.olean` may
+ *   be older than its source;
+ * - a text or an imported file that can run code with effects while it elaborates (`#eval`, `include_str`, `elab`, …):
+ *   it could read a file, the clock or the environment;
+ * - a workspace whose lakefile is not the plain form read here.
+ *
+ * `TSL_LEAN_PROBE_CACHE=off` turns it off; it is always off on GitHub Actions and under `TSL_CHECK_PROFILE=local`.
+ * Deleting the directory (`${XDG_CACHE_HOME:-~/.cache}/tslean/lean-probe`) is always safe.
+ */
+export const LEAN_PROBE_CACHE_ENV = "TSL_LEAN_PROBE_CACHE"
+
+type Env = Readonly<Record<string, string | undefined>>
+
+/** Where results are kept, or `null` when none may be read or written. */
+export function probeCacheDirectory(env: Env = process.env): string | null {
+  const mode = env[LEAN_PROBE_CACHE_ENV] ?? ""
+  if (mode !== "" && mode !== "off") throw new Error(`${LEAN_PROBE_CACHE_ENV} must be "off" or unset, got "${mode}"`)
+  if (mode === "off" || env.GITHUB_ACTIONS === "true" || env.TSL_CHECK_PROFILE === "local") return null
+  const xdg = env.XDG_CACHE_HOME ?? ""
+  // The XDG specification: a relative path is ignored.
+  if (isAbsolute(xdg)) return join(xdg, "tslean", "lean-probe")
+  const home = env.HOME ?? ""
+  return isAbsolute(home) ? join(home, ".cache", "tslean", "lean-probe") : null
+}
+
+const sha256 = (data: string): string => createHash("sha256").update(data).digest("hex")
+
+const readOrNull = (path: string): string | null => {
+  try {
+    return readFileSync(path, "utf8")
+  } catch (error) {
+    if ((error as { readonly code?: string }).code === "ENOENT") return null
+    throw error
+  }
+}
+
+/** What a probe asks. */
+export interface ProbeRequest {
+  readonly workspace: string
+  readonly name: string
+  readonly text: string
+  readonly buildTargets: readonly string[]
+  readonly buildTimeoutMs: number
+  readonly runTimeoutMs: number
+  /** What the compiler that would run says it is (`lake env lean --version` in the workspace): release, platform, commit. */
+  readonly version: string
+}
+
+export type ProbeKey = { readonly key: string } | { readonly uncached: string }
+
+/** Thrown inside {@link probeKey}: something the result could depend on is not known. */
+class Unknown extends Error {}
+
+/** The modules a Lean file imports. Only white space, comments and imports come before the first command, and a comment
+ * Lean would not accept there is skipped too, so nothing Lean imports is missing. */
+function importsOf(text: string, where: string): string[] {
+  const modules: string[] = []
+  let at = 0
+  const word = (): string => {
+    for (;;) {
+      while (at < text.length && /\s/.test(text[at]!)) at += 1
+      if (text.startsWith("--", at)) {
+        const end = text.indexOf("\n", at)
+        at = end === -1 ? text.length : end
+      } else if (text.startsWith("/-", at)) {
+        let depth = 0
+        do {
+          if (text.startsWith("/-", at)) {
+            depth += 1
+            at += 2
+          } else if (text.startsWith("-/", at)) {
+            depth -= 1
+            at += 2
+          } else at += 1
+        } while (depth > 0 && at < text.length)
+      } else break
+    }
+    const start = at
+    while (at < text.length && !/\s/.test(text[at]!)) at += 1
+    return text.slice(start, at)
+  }
+  for (;;) {
+    const token = word()
+    if (token === "module" || token === "prelude" || token === "public" || token === "meta") continue
+    if (token !== "import") return modules
+    let name = word()
+    if (name === "all") name = word()
+    if (!/^[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*$/.test(name)) throw new Unknown(`${where}: the import ${JSON.stringify(name)} is not a plain module name`)
+    modules.push(name)
+  }
+}
+
+/** The libraries of the toolchain: their content is the compiler's version. */
+const TOOLCHAIN_ROOTS = new Set(["Init", "Std", "Lean", "Lake"])
+
+/** Text that can run code with effects during elaboration, that defines an elaborator, which can, or that prints times. */
+const RUNS_CODE =
+  /#eval|#time|\bprofiler\b|@\[[^\]]*\bextern\b|\b(?:include_str|include_bytes|run_cmd|run_elab|run_meta|run_tac|by_elab|initialize|builtin_initialize|elab|elab_rules|d?simproc(?:_decl)?|command_elab|term_elab|Elab|Meta)\b|\b\w*(?:Elab|Tactic|Meta|Core|Simp|Command|Term)M\b|\bunsafe(?:Base|E)?IO\b/
+
+const refuseCode = (text: string, where: string): void => {
+  const found = RUNS_CODE.exec(text)
+  if (found !== null) throw new Unknown(`${where} can run code while it elaborates (${found[0]})`)
+}
+
+/** The import closure of the build targets: every workspace module a build of them brings up to date, with the hash of its source. */
+function closureOf(workspace: string, targets: readonly string[]): Map<string, string> {
+  if (readOrNull(join(workspace, "lakefile.lean")) !== null) throw new Unknown("a lakefile.lean configures the workspace")
+  const lakefile = readLakefile(workspace)
+  if (lakefile.requires.length > 0 || lakefile.forbiddenKeys.length > 0) throw new Unknown("the lakefile requires packages or passes options")
+  const closure = new Map<string, string>()
+  const visit = (module: string, target: boolean): void => {
+    if (closure.has(module)) return
+    const file = `${module.split(".").join("/")}.lean`
+    const sources = lakefile.srcDirs.map((dir) => readOrNull(join(workspace, dir, file))).filter((text) => text !== null)
+    if (sources.length === 0 && !target && TOOLCHAIN_ROOTS.has(module.split(".")[0]!)) return
+    if (sources.length !== 1) throw new Unknown(`the module ${module} has ${sources.length} sources in the workspace`)
+    const text = sources[0]!
+    refuseCode(text, module)
+    closure.set(module, sha256(text))
+    for (const next of importsOf(text, module)) visit(next, false)
+  }
+  for (const target of targets) visit(target, true)
+  return closure
+}
+
+/** The code between the compiler's output and the recorded text: this directory's two probe files and the Lean port. */
+export function harnessFiles(): readonly string[] {
+  const port = resolve(import.meta.dirname, "../../../cli/src/lean")
+  return [
+    ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => join(import.meta.dirname, f)),
+    ...readdirSync(port).filter((f) => f.endsWith(".ts")).sort().map((f) => join(port, f)),
+  ]
+}
+
+/** The variables that change which compiler runs, what it finds, or how it runs. */
+const COMPILER_ENV = /^(?:LEAN|LAKE|ELAN|LD_)/
+
+/** The key of a probe: a hash of everything its result depends on, or why there is none (Lean must run). */
+export function probeKey(request: ProbeRequest, env: Env = process.env, harness: readonly string[] = harnessFiles()): ProbeKey {
+  const { workspace, text, ...rest } = request
+  try {
+    const toolchain = readOrNull(join(workspace, "lean-toolchain"))
+    if (toolchain === null) throw new Unknown("the workspace has no lean-toolchain")
+    if (!request.version.startsWith("Lean (version ")) throw new Unknown("the compiler does not report a version")
+    refuseCode(text, "the probe")
+    const closure = closureOf(workspace, request.buildTargets)
+    for (const module of importsOf(text, "the probe")) {
+      if (!closure.has(module) && !TOOLCHAIN_ROOTS.has(module.split(".")[0]!)) throw new Unknown(`the probe imports ${module}, which its build targets do not build`)
+    }
+    return {
+      key: sha256(JSON.stringify({
+        ...rest,
+        text: sha256(text),
+        toolchain,
+        env: Object.entries(env).filter(([name]) => COMPILER_ENV.test(name)).sort(([a], [b]) => (a < b ? -1 : 1)),
+        lakefile: readOrNull(join(workspace, "lakefile.toml")),
+        manifest: readOrNull(join(workspace, "lake-manifest.json")),
+        modules: [...closure].sort(([a], [b]) => (a < b ? -1 : 1)),
+        harness: harness.map((path) => sha256(readFileSync(path, "utf8"))),
+      })),
+    }
+  } catch (error) {
+    // A file that cannot be read is unknown too; the run then says what is wrong.
+    return { uncached: (error as Error).message }
+  }
+}
+
+/** A crash or a failing machine, which may print this and still exit 0 or 1. */
+const NOT_A_VERDICT = /PANIC|uncaught exception|stack overflow|out of memory|no space left|cannot allocate/i
+/** An error about the build products instead of the text: another process may be writing them. */
+const ABOUT_FILES = /object file|\.olean|unknown module prefix|bad import|failed to (?:read|open|load)/i
+
+/** Is this run the compiler's verdict on the text? Exit 0, or exit 1 with an error located in the probe file. A timeout,
+ * a signal and a failure to start never get here: the port throws (`LeanToolchainError`). */
+export function isVerdict(run: LeanRun, name: string, workspace: string): boolean {
+  const messages = [...run.lines, ...run.diagnostics.map((d) => d.message)]
+  if (messages.some((m) => NOT_A_VERDICT.test(m) || m.includes(workspace))) return false
+  if (run.exit === 0) return true
+  const errors = run.diagnostics.filter((d) => d.severity === "error")
+  return run.exit === 1 && errors.some((d) => d.file === `<${name}>/${name}.lean`) && !errors.some((d) => ABOUT_FILES.test(d.message)) && !run.lines.some((l) => l.startsWith("error"))
+}
+
+export interface RecordedOutcome {
+  readonly status: number
+  readonly output: string
+}
+
+const checksum = (key: string, outcome: RecordedOutcome): string => sha256(JSON.stringify([key, outcome.status, outcome.output]))
+
+const entryPath = (dir: string, key: string): string => join(dir, `${key}.json`)
+
+/** The recorded result, or `null`: none, or an entry that is not exactly what {@link record} wrote for this key. */
+export function readRecorded(dir: string, key: string): RecordedOutcome | null {
+  const path = entryPath(dir, key)
+  try {
+    const { status, output, sum } = JSON.parse(readFileSync(path, "utf8")) as { readonly status: number; readonly output: string; readonly sum: string }
+    if (typeof status !== "number" || typeof output !== "string" || sum !== checksum(key, { status, output })) return null
+    try {
+      const now = new Date()
+      utimesSync(path, now, now) // the size bound drops the least recently used first
+    } catch {
+      // another process dropped it, or the directory is read-only: the entry read is good
+    }
+    return { status, output }
+  } catch {
+    return null
+  }
+}
+
+/** The size bound: `sweepEvery` writes of a process apart, the least recently used entries are dropped until both limits hold. */
+export const PROBE_CACHE_LIMITS = { entries: 20_000, bytes: 256 * 1024 * 1024, sweepEvery: 100 }
+
+let writes = 0
+
+/** Keeps a result. Written beside its place and renamed, so a reader sees a whole entry or none. A directory that cannot
+ * be written keeps nothing. */
+export function record(dir: string, key: string, outcome: RecordedOutcome, limits: typeof PROBE_CACHE_LIMITS = PROBE_CACHE_LIMITS): void {
+  const temporary = join(dir, `${key}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`)
+  try {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(temporary, JSON.stringify({ status: outcome.status, output: outcome.output, sum: checksum(key, outcome) }))
+    renameSync(temporary, entryPath(dir, key))
+    if (writes++ % limits.sweepEvery === 0) sweep(dir, limits)
+  } catch {
+    try {
+      rmSync(temporary, { force: true })
+    } catch {
+      // nothing was written: the directory is not one
+    }
+  }
+}
+
+function sweep(dir: string, limits: typeof PROBE_CACHE_LIMITS): void {
+  const files = readdirSync(dir)
+    .map((name) => ({ path: join(dir, name), stat: statSync(join(dir, name), { throwIfNoEntry: false }) }))
+    .flatMap(({ path, stat }) => (stat?.isFile() === true ? [{ path, bytes: stat.size, used: stat.mtimeMs }] : []))
+    .sort((a, b) => b.used - a.used)
+  let bytes = 0
+  for (const [index, file] of files.entries()) {
+    bytes += file.bytes
+    if (index >= limits.entries || bytes > limits.bytes) rmSync(file.path, { force: true })
+  }
+}

@@ -139,6 +139,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/gen-type-arguments.test.ts",
   "packages/translate/test/index-eval-order.test.ts",
   "packages/translate/test/index-semantics.test.ts",
+  "packages/translate/test/lean-probe-cache.test.ts",
   "packages/translate/test/lean-reserved-names.test.ts",
   "packages/translate/test/expression-chain-depth.test.ts",
   "packages/translate/test/exponentiation.test.ts",

@@ -5,6 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { processToolchain, resolveLake } from "../../../cli/src/lean/index.ts"
 import type { LeanRun } from "../../../cli/src/lean/index.ts"
 import { translate } from "../../src/translation.ts"
+import { isVerdict, probeCacheDirectory, probeKey, readRecorded, record } from "./lean-probe-cache.ts"
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
@@ -39,8 +40,8 @@ function skipWhenAsked(what: string): void {
   throw new Error(`${LEAN_PROBE_ENV}=skip: ${what} called outside a running test`)
 }
 
-/** `lake build <targets…>` in `workspace` through the Lean port (D-12: no spawn of this file's own). Every Lean start of
- * this file goes through here first (`lean()` builds before it elaborates), so this is where TSL_LEAN_PROBE=skip stops it. */
+/** `lake build <targets…>` in `workspace` through the Lean port (D-12: no spawn of this file's own). Never recorded: its callers
+ * use what the build leaves on disk. */
 export function leanBuild(workspace: string, targets: readonly string[], timeoutMs = 240000): LeanOutcome {
   skipWhenAsked(`lake build ${targets.join(" ")}`)
   const run = processToolchain(resolveLake(), { timeoutMs }).build(workspace, targets)
@@ -57,14 +58,37 @@ export interface LeanOptions {
   readonly workspace?: string
 }
 
-/** Builds the targets in the repository (expecting success), then elaborates `text` as a file with `lake env lean`. */
+/** The compiler `lean()` would run, or `null` when it does not say (the run then fails for the reason itself). */
+function compilerVersion(workspace: string): string | null {
+  try {
+    return processToolchain(resolveLake(), { timeoutMs: 60000 }).version(workspace)
+  } catch {
+    return null
+  }
+}
+
+/** Builds the targets in the repository (expecting success), then elaborates `text` as a file with `lake env lean`. When
+ * the same text was elaborated before by the same compiler over the same sources, in any worktree, the recorded result
+ * is returned and neither runs (`lean-probe-cache.ts`, T-P6-114; `TSL_LEAN_PROBE_CACHE=off` always runs Lean). */
 export async function lean(text: string, options: LeanOptions = {}): Promise<LeanOutcome> {
-  const workspace = options.workspace ?? REPO
-  const built = leanBuild(workspace, options.buildTargets ?? ["TsLean"], options.buildTimeoutMs ?? 240000)
+  const { workspace = REPO, buildTargets = ["TsLean"], buildTimeoutMs = 240000, runTimeoutMs = 200000, name = "Probe" } = options
+  skipWhenAsked(`lake build ${buildTargets.join(" ")}`)
+  const cache = probeCacheDirectory()
+  const keyNow = (): string | null => {
+    const version = compilerVersion(workspace)
+    const found = version === null ? null : probeKey({ workspace, name, text, buildTargets, buildTimeoutMs, runTimeoutMs, version })
+    return found !== null && "key" in found ? found.key : null
+  }
+  const key = cache === null ? null : keyNow()
+  const recorded = cache === null || key === null ? null : readRecorded(cache, key)
+  if (recorded !== null) return recorded
+  const built = leanBuild(workspace, buildTargets, buildTimeoutMs)
   expect(built.status, built.output).toBe(0)
-  const name = options.name ?? "Probe"
-  const run = processToolchain(resolveLake(), { timeoutMs: options.runTimeoutMs ?? 200000 }).elaborate(workspace, { name, file: `${name}.lean`, text })
-  return { status: run.exit, output: renderRun(run) }
+  const run = processToolchain(resolveLake(), { timeoutMs: runTimeoutMs }).elaborate(workspace, { name, file: `${name}.lean`, text })
+  const outcome = { status: run.exit, output: renderRun(run) }
+  // The key again: a source edited while Lean ran makes the result nobody's.
+  if (cache !== null && key !== null && isVerdict(run, name, workspace) && keyNow() === key) record(cache, key, outcome)
+  return outcome
 }
 
 /** The emitted Lean of one module (a program of its own, `translate()`): its namespace blocks, without the
