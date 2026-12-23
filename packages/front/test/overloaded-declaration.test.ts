@@ -143,7 +143,7 @@ describe("the extraction: one id per overloaded declaration, refused once, locat
     expect(rows("v:src/o.ts#pick")).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E230"] })])
     const pickDiagnostics = program.diagnostics.filter((d) => d.span.file === "src/o.ts")
     expect(pickDiagnostics.map((d) => [d.code, d.span.line])).toEqual([["TSL-E230", 1]])
-    expect(pickDiagnostics[0]?.message).toContain(OVERLOAD_SET("function pick", 2, "1-3", "its implementation has no result annotation"))
+    expect(pickDiagnostics[0]?.message).toContain(OVERLOAD_SET("function pick", 2, "1-3", "call signature 1 returns `string` where the implementation returns `string | number`"))
     expect(fnNames).not.toContain("pick")
   })
 
