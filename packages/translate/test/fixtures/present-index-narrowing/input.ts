@@ -178,6 +178,17 @@ export function whole(t: readonly [number, string | Date], xs: readonly (string 
   return xs[0] ?? t[1]
 }
 
+export function boundWhole(xs: readonly (string | Date)[]): string | Date {
+  if (xs[0] === undefined) return "d"
+  const y = xs[0]
+  return y
+}
+export function boundText(xs: readonly string[]): number {
+  if (xs[0] === undefined) return 100
+  const y = xs[0]
+  return y.length
+}
+
 // Predicates that lie: the narrowed read of a `Date` is a model failure, never a string.
 function claims(x: string | Date | undefined): x is string {
   return x !== undefined

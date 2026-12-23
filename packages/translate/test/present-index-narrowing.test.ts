@@ -61,6 +61,8 @@ const ROWS: readonly Row[] = [
   ...each(["nullTypeof"], pairs([null, ...KINDS])),
   ...each(["bothTypeof"], pairs([null, undefined, ...KINDS])),
   ...pairs(MIXED).flatMap((t) => lists(MIXED).map((xs) => ({ fn: "whole", args: [t, xs] }))),
+  ...each(["boundWhole"], lists(MIXED)),
+  ...each(["boundText"], lists(TEXTS)),
   ...each(["liedMember"], pairs(TEXTS)),
   ...each(["liedElem", "liedBound"], lists(TEXTS)),
 ]
