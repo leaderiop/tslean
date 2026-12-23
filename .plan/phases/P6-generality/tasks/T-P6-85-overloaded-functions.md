@@ -3,7 +3,7 @@ id: T-P6-85
 title: "An overloaded function is extracted through its implementation: `sameDay` and `diffDays` of tempo"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf132-impl-T-P6-85
 claimed_at: 2026-12-22T23:24Z
 size: M
@@ -57,7 +57,7 @@ A function declaration with overload signatures and one implementation is lowere
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Overload sets with no implementation.
@@ -136,3 +136,8 @@ A function declaration with overload signatures and one implementation is lowere
 - Flakes: none; load 3 to 15. `pnpm check` → the train's (§9.1). baseline-only: no failure in the suites run.
 
 train: ready
+
+### 2026-12-23T03:35Z · wf132-train-3 · review → done (merge train §9.1)
+- full gate: train wf132-train-3, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top 627846ce6 ("run-check: all steps passed"; Test Files 1 failed | 635 passed, Tests 3 failed | 17780 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes). 1-minute load at start 9.39.
+- Stack: T-P6-88, T-P6-85. Position 2 of 2. Conflicts with T-P6-88, resolved by the train (§9.1 step 2): `spec/README.md` and `spec/components/008-tsl-diagnostics.md` (append-only, Change History and Revision rows only: all entries kept; CCR-EL-363 is now `spec/README.md` revision 1.372 and EL-COMP-008 revision 1.101) and `.reports/tsl/census/generality/{census.json,report.md}` (regenerated with `node scripts/tsl-census.mjs --corpus generality`: tempo `TSL-E230` 24 → 5, `TSL-E217` 34 → 52, `TSL-E103` 5 → 6, as the review recorded). The two earlier census commits of this branch became empty and were dropped. R4: TSIR goldens (53) and Lean corpus (158) byte-identical on the stack top; neither task lists the digest.
+- `main` moved during the gate (446f4ae7c to 2e09c1a9a) by plan files only (`.plan/**`, `.tasks/**`). The stack was rebased onto it without conflict; outside those directories the tree equals the gated one. Re-run on it (§9.1 step 6): `check-plan`, `check-links`, `check-registries`, `check-ccr` → exit 0.
