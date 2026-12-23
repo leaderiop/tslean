@@ -3,7 +3,7 @@ id: T-P6-97
 title: "The value of an absent union narrowed to one member: `return x`, `x || d`, `x ?? d` and `x?.length` after `if (x instanceof Date) …` emit ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-97
 claimed_at: 2026-12-23T10:11Z
 size: S
@@ -51,11 +51,11 @@ Also measured by the reviewer of T-P6-92, the same cause in a second `typeof` te
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/value-of-narrowed-unions.test.ts` → exit 0: Node-vs-Lean rows for a returned value, an argument, `||`, `&&`, `??` and `?.`, over a local, a field, a tuple member and an array element, with `null`, `undefined` and both
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] The same test has Node-vs-Lean rows for a second `typeof` test of an already narrowed union that may still be absent
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
+- [x] `npx vitest run packages/translate/test/value-of-narrowed-unions.test.ts` → exit 0: Node-vs-Lean rows for a returned value, an argument, `||`, `&&`, `??` and `?.`, over a local, a field, a tuple member and an array element, with `null`, `undefined` and both
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] The same test has Node-vs-Lean rows for a second `typeof` test of an already narrowed union that may still be absent
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -63,3 +63,26 @@ Also measured by the reviewer of T-P6-92, the same cause in a second `typeof` te
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T11:01Z · wf136-impl-T-P6-97 · in-progress → review
+- Did: `emitExpr` narrows the payload of a read whose Lean value is an option of the declared union and whose type is the option of fewer members (`narrowedPayload` in `packages/translate/src/expr.ts`, on T-P6-92's `heldType`): an absent value stays absent, `null` and `undefined` apart, and a present one is taken through `tsAs_<tag>` (or the sub-union's rebuild) with the failing `getDM`. One place serves a local, a module constant, a field, a tuple member, an array element and an optional chain, wherever the value lands.
+- Did: instruction 2's decision. A truthiness test (T-P6-92), a nil test (`=== null`, `=== undefined`) and a type test keep reading the declared option, pure, through the new `held` flag of `ConversionOverride`. A type test (`typeof`, `Array.isArray`, `instanceof Date`) is emitted at the type the value is held at, which fixes the second `typeof` test. The `some` binder of the `Array.isArray` test was a fixed `u`; it is a fresh name now (left open by T-P6-92; the new fixture emits it).
+- Red first: with `expr.ts` of `main`, the new Node-vs-Lean test fails in the real compiler ("Application type mismatch", "Type mismatch"), for `Option` and `TsLean.Nilable`. The fixture then had no loop, closure, object, list, long chain, `switch` or lying-predicate functions; those were added after the change.
+- Acceptance:
+  - `npx vitest run packages/translate/test/value-of-narrowed-unions.test.ts` → exit 0, 4 passed. Rows: a returned value, an argument, `||`, `&&`, `??`, `?.` and more, over a local, a field, a tuple member and an array element; a second type test over each; a lying predicate is a model failure
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: 15 of 15 killed (below)
+  - `npx vitest run packages/translate` → exit 0, 219 files, 3389 passed, on the rebased tree. An earlier run had one failure: `mutation-expr-s03.test.ts` pinned the ill-typed text `return r.osn` for a `string | number | undefined` field read at `string | undefined`. The pin is the narrowed read now.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (`TSL_CHECK_PROFILE=ci pnpm check`). baseline-only: not measured, no full check was run.
+- Gates, on the rebased tree, each → exit 0: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-97` (7 paths, all inside), `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh; `npx vitest run tests/vitest-projects.test.ts` (the new test is in `SPAWNING_TESTS`).
+- Implementer mutations → killing test. "rows" is the Node-vs-Lean test and "text" the emitted-form test of `value-of-narrowed-unions.test.ts`; "T-P6-92" is `truthiness-of-narrowed-unions.test.ts`:
+  - M1 payload never narrowed → rows, text, alias; M2 `held` ignored → rows, text, T-P6-92; M3 truthiness reads the narrowed value → T-P6-92
+  - M4 a nil test reads the narrowed value → text; M5 every equality reads the held value → rows; M6 a type test reads the narrowed value → rows, text
+  - M7 `typeof`, M8 `Array.isArray`, M9 `instanceof` at the type of the read → rows
+  - M10 both nils taken as an `Option`, M11 the two nils swapped → rows; M12 a wrong narrowing absent instead of a failure → rows (`lied`), text, alias
+  - M13 no early return for a node that reads no place → rows, text, alias; M14 the fixed `u` binder → `name-capture.test.ts`; M15 a present read taken as held → T-P6-92
+  - Not mutated: `held.k !== "option"` in `narrowedPayload`. It narrows the type for the compiler; a held type that differs from the read's is always an option.
+- Regenerated artifacts: unchanged. Flakes: none.
+- hub packages/translate/src/expr.ts: clean (no co-holder on `main` at the handoff).
+- Deviations: `touches` amended on `main` (+`mutation-expr-s03.test.ts`, the pin above).
+- Open, both loud (Lean rejects the module), measured in probes and filed: T-P6-104, a present element or tuple member narrowed to one kind (`return t[1]`); T-P6-105, a library call through `?.` on `T | null | undefined` (`x?.getTime()`), which needs no narrowing. `x && y` and `typeof x` over `T | null | undefined` stay refused TSL-E500, as before.
