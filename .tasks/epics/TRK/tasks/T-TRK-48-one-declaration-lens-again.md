@@ -18,6 +18,7 @@ touches:
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/src/ownership/exact.ts"
   - "tests/declaration-lens-guard.test.ts"
+  - "packages/translate/test/effect-requirement-projection.test.ts"
   - "packages/tsir/src/decls.ts"
   - "packages/front/test/ownership-exact-alias-chain.test.ts"
 kpis: []
