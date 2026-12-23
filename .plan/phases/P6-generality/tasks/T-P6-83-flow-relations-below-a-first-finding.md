@@ -3,7 +3,7 @@ id: T-P6-83
 title: "The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf133-impl-T-P6-83
 claimed_at: 2026-12-23T02:56Z
 size: S
@@ -172,3 +172,26 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 - Mutations: 22 run, 19 killed, 3 survivors (R2, R3 twice). The full front suite ran under R2's mutant; the two of R3 ran against this file and the `record-class*` tests (the message one also `*exact*` and `*widen*`).
 - Deviations: none new claimed, none found.
 - Baseline-only: not applicable (no failure); full check not run.
+
+### 2026-12-23T04:18Z · wf133-impl-T-P6-83 · in-progress → review (fix of R2 and R3)
+- Did: tests only, in `packages/front/test/flow-relations-below.test.ts`; no source change. Commits: 2fe706885 b8069a110 (on `main` `8de90bad0`; the rebase had no conflict).
+  - R2: `argOwnThenOnlyBelow` refused `TSL-E214` (`q` into Kinded), `argOnlyBelowThenOwn` refused `TSL-E214` (`z` at `.p` into Pt), `argOwnTwice` extracted. The reviewer's patch, applied as it was.
+  - R3: `argFirstPart` refused `TSL-E214` (`z` at `.p` into Pt), and `argSecondPart`'s message names the type of the part that drops the key. Same patch.
+  - Added beyond the patch: `argBelowTwice` (each part drops another key below; the message names the first). It kills a survivor I found in the same expression.
+- Red first: with `main`'s `expr.ts` and `exact.ts`, both tests of a union argument fail (exit 1).
+- Mutations in `widerRecordClassValue`, each by `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 1, 1 failed, 33 passed; 6 run, 6 killed on the final tests:
+  - R2: `flows.some(…)` for `flows.every(…)` → "an argument with one part that only drops a key below…" (`argOwnThenOnlyBelow`)
+  - R3: `flows.slice(-1).flatMap(…)` → "an argument of a union type is judged below in each part…" (`argFirstPart`)
+  - R3: `messageOf(flow.below, found.type)` → the same test (`argSecondPart`'s message)
+  - R1 again: `flows.slice(0, 1).flatMap(…)` → the same test (`argSecondPart`)
+  - new: `.at(-1)` for the `[0]` of the gaps below → the same test (`argBelowTwice`); it survived the reviewer's patch alone. It changes only which gap the message names, not the refusal
+  - new: `flows.at(-1)` for `flows[0]` → `argOwnThenOnlyBelow`
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 0, 34 passed
+  - `npx vitest run packages/front` → exit 0, 199 files, 9348 passed
+  - `pnpm check`: deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-83`, `node scripts/drt-mutation.mjs --check-fresh`, `npx vitest run packages/translate/test/convert.test.ts tests/vitest-projects.test.ts` → exit 0 each.
+- Generators and check-steps: `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check`, `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 each. Check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0 each. After `argBelowTwice` was added, this file, the front suite, typecheck, hygiene and step 85 ran again; the rest do not read this test file.
+- Hub `packages/front/src/lower/expr.ts`: clean; no other active task holds it.
+- Regenerated artifacts: unchanged. Baseline-only: yes for the front suite (no failure); full check not run.
+- Flakes: none. Deviations: none. Open: none new.
