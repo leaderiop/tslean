@@ -373,7 +373,7 @@ function picks(keys: readonly string[], swept: Set<string>): Map<string, string[
 }
 
 /** Every line of the three swept files that asks the adapter for a contained read or wraps one in `certain`. */
-const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|aliasTypeArguments|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter|conditionalCheckType|substitutionBase"
+const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|aliasTypeArguments|stringLiteralText|literalTypeIds|isAssignable|callSignatures|signatureOfDeclaration|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter|conditionalCheckType|substitutionBase"
 /** Lazy reads too: a signature shape's fields and the `tuple`/`array` facts cost a native round trip when first asked for. */
 const LAZY = String.raw`\bshape\.(?:parameters|typeParameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|typeParameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
 const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)
@@ -538,9 +538,9 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-packages/rest": ["get returnType [as returnType]", "parentOf", "typeText", "unionParts", "tupleElements"],
   "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "referenceName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol"],
-  "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "get returnType [as returnType]", "sourceFileOf"],
+  "panic-survivors": ["symbolAt", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "callSignatures", "signatureOfDeclaration", "get returnType [as returnType]", "sourceFileOf"],
   "checker-string-fidelity": ["resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "nodeText"],
-  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "callSignatures", "parameterType"],
+  "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "parameterType"],
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "typeSymbol"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "typeSymbol", "callSignatures", "constructSignatures", "indexInfos", "properties", "resolveAll"],
@@ -548,7 +548,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
-  "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol", "resolveAll"],
+  "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol", "resolveAll"],
   // T-P6-65: its `unionParts` read is the shared one of `types/substitution.ts` (`unionMembers`), swept in an earlier target.
   "flag-dependent-types": ["parentOf", "typeAt", "isAssignable", "properties"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
@@ -556,7 +556,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "symbolAt", "primaryDeclaration", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
   "unknown-holder-panic": ["symbolAt", "primaryDeclaration", "typeAt", "typeOfSymbol", "?"],
   "adapter-json": ["parentOf", "typeAt"],
-  "default-parameter-values": ["typeAt", "callSignatures", "parameterType"],
+  "default-parameter-values": ["parameterType"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol", "typeText"],
   "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf"],
