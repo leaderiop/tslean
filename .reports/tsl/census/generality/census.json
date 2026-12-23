@@ -82,22 +82,22 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 16,
+      "extracted": 17,
       "typeOnly": 19,
       "reexport": 72,
-      "refused": 113,
+      "refused": 112,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 21,
-        "rate": 0.1419,
+        "endToEnd": 22,
+        "rate": 0.1486,
         "reexports": 72,
         "values": {
           "declarations": 123,
-          "extracted": 16,
-          "translated": 16,
-          "endToEnd": 16,
-          "frontRefused": 107,
+          "extracted": 17,
+          "translated": 17,
+          "endToEnd": 17,
+          "frontRefused": 106,
           "translatorRefused": 0
         },
         "types": {
@@ -110,7 +110,7 @@
       },
       "verifyAgrees": true,
       "realmReliance": {
-        "extracted": 16,
+        "extracted": 17,
         "reliant": 2,
         "realms": {
           "realm.6": 0,
@@ -118,12 +118,12 @@
           "realm.8": 2
         }
       },
-      "errorDiagnostics": 118,
+      "errorDiagnostics": 117,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
-          "extracted": 16,
-          "emitted": 16,
+          "extracted": 17,
+          "emitted": 17,
           "refused": 0
         },
         "types": {
@@ -196,13 +196,13 @@
     "libraries": 3,
     "measured": 3,
     "declarations": 637,
-    "extracted": 49,
+    "extracted": 50,
     "typeOnly": 135,
     "reexport": 112,
-    "refused": 341,
+    "refused": 340,
     "values": {
-      "extracted": 49,
-      "emitted": 49,
+      "extracted": 50,
+      "emitted": 50,
       "refused": 0
     },
     "types": {
@@ -213,15 +213,15 @@
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 72,
-      "rate": 0.1371,
+      "endToEnd": 73,
+      "rate": 0.139,
       "reexports": 112,
       "values": {
         "declarations": 296,
-        "extracted": 48,
-        "translated": 48,
-        "endToEnd": 48,
-        "frontRefused": 248,
+        "extracted": 49,
+        "translated": 49,
+        "endToEnd": 49,
+        "frontRefused": 247,
         "translatorRefused": 0
       },
       "types": {
@@ -279,10 +279,10 @@
       },
       {
         "code": "TSL-E244",
-        "declarations": 17,
+        "declarations": 16,
         "libraries": {
           "std-semver@f834d02": 2,
-          "tempo@e80e7f2": 3,
+          "tempo@e80e7f2": 2,
           "zod@ca42965": 12
         }
       },
@@ -565,7 +565,7 @@
     {
       "stage": "extract",
       "code": "TSL-E244",
-      "construct": "<name> holds module state that the class <name>, which is not extracted",
+      "construct": "<name> holds module state that the initializer of <name>, which is not extracted",
       "class": "consequence",
       "declarations": 11,
       "diagnostics": 11,
@@ -574,8 +574,8 @@
       },
       "examples": {
         "zod@ca42965": {
-          "decl": "v:src/helpers/parseUtil.ts#INVALID",
-          "message": "Module state that code the model does not run can change: INVALID holds module state that the class ParseStatus, which is not extracted (src/helpers/parseUtil.ts:95:1) can write, and the model does not run that code"
+          "decl": "v:src/helpers/parseUtil.ts#EMPTY_PATH",
+          "message": "Module state that code the model does not run can change: EMPTY_PATH holds module state that the initializer of overrideErrorMap, which is not extracted (src/errors.ts:4:1) can write, and the model does not run that code"
         }
       }
     },
@@ -736,28 +736,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E244",
-      "construct": "<name> holds module state that the function <name>, which is not extracted",
-      "class": "consequence",
-      "declarations": 5,
-      "diagnostics": 5,
-      "libraries": {
-        "std-semver@f834d02": 2,
-        "tempo@e80e7f2": 3
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_constants.ts#ALL",
-          "message": "Module state that code the model does not run can change: ALL holds module state that the function handleCaretOperator, which is not extracted (semver/parse_range.ts:146:1) can write, and the model does not run that code"
-        },
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#genitiveTokens",
-          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
-        }
-      }
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E107",
       "construct": "type <name> depends on the refused class <name>",
       "class": "construct",
@@ -819,6 +797,28 @@
         }
       },
       "rank": 13
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E244",
+      "construct": "<name> holds module state that the function <name>, which is not extracted",
+      "class": "consequence",
+      "declarations": 4,
+      "diagnostics": 4,
+      "libraries": {
+        "std-semver@f834d02": 2,
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/_constants.ts#ALL",
+          "message": "Module state that code the model does not run can change: ALL holds module state that the function handleCaretOperator, which is not extracted (semver/parse_range.ts:146:1) can write, and the model does not run that code"
+        },
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#genitiveTokens",
+          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
+        }
+      }
     },
     {
       "stage": "extract",
@@ -2606,7 +2606,7 @@
     {
       "stage": "extract",
       "code": "TSL-E244",
-      "construct": "<name> holds module state that the initializer of <name>, which is not extracted",
+      "construct": "<name> holds module state that the class <name>, which is not extracted",
       "class": "consequence",
       "declarations": 1,
       "diagnostics": 1,
@@ -2615,8 +2615,8 @@
       },
       "examples": {
         "zod@ca42965": {
-          "decl": "v:src/helpers/parseUtil.ts#EMPTY_PATH",
-          "message": "Module state that code the model does not run can change: EMPTY_PATH holds module state that the initializer of overrideErrorMap, which is not extracted (src/errors.ts:4:1) can write, and the model does not run that code"
+          "decl": "v:src/helpers/parseUtil.ts#INVALID",
+          "message": "Module state that code the model does not run can change: INVALID holds module state that the class ParseStatus, which is not extracted (src/helpers/parseUtil.ts:95:1) can write, and the model does not run that code"
         }
       }
     },
@@ -2826,14 +2826,14 @@
         "project": "fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json",
         "problem": null,
         "declarations": 21,
-        "extracted": 3,
+        "extracted": 5,
         "typeOnly": 1,
         "reexport": 5,
-        "refused": 12,
+        "refused": 10,
         "tslC3": null,
         "verifyAgrees": null,
         "realmReliance": {
-          "extracted": 3,
+          "extracted": 5,
           "reliant": 0,
           "realms": {
             "realm.6": 0,
@@ -2841,12 +2841,12 @@
             "realm.8": 0
           }
         },
-        "errorDiagnostics": 12,
+        "errorDiagnostics": 10,
         "unattributedDiagnostics": 0,
         "translation": {
           "values": {
-            "extracted": 3,
-            "emitted": 3,
+            "extracted": 5,
+            "emitted": 5,
             "refused": 0
           },
           "types": {
