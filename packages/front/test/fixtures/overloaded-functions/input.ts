@@ -85,3 +85,10 @@ export function flag(on: false): string
 export function flag(on: boolean): string {
   return on ? "on" : "off"
 }
+
+/** A literal parameter of an overload, assignable to the implementation's `string`. */
+export function label(x: "id" | "name"): string
+export function label(x: string, suffix: string): string
+export function label(x: string, suffix?: string): string {
+  return suffix === undefined ? x : x + suffix
+}

@@ -1,4 +1,4 @@
-import { area, arity, countdown, diffDays, flag, sameDay, size, twice, type Circle, type DateInput, type MaybeDateInput, type Square } from "./input.ts"
+import { area, arity, countdown, diffDays, flag, label, sameDay, size, twice, type Circle, type DateInput, type MaybeDateInput, type Square } from "./input.ts"
 
 export function sameDayOne(a: DateInput): boolean {
   return sameDay(a)
@@ -58,4 +58,7 @@ export function heldSquare(s: Square): number {
 export function daysAndOne(a: MaybeDateInput, b?: MaybeDateInput): number {
   // @ts-ignore
   return diffDays(a, b) + 1
+}
+export function labels(): string {
+  return `${label("id")} ${label("x", "y")}`
 }

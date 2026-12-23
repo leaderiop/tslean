@@ -540,7 +540,7 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
-  "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol"],
+  "adapter-async": ["typeArguments", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "typeSymbol", "resolveAll"],
   // T-P6-65: its `unionParts` read is the shared one of `types/substitution.ts` (`unionMembers`), swept in an earlier target.
   "flag-dependent-types": ["parentOf", "typeAt", "properties"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
@@ -556,6 +556,8 @@ const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "type-parameters-in-bodies": ["substitutionBase"],
   "branded-string-intersection": ["typeAt"],
   "substitution-base": ["substitutionBase"],
+  "overloaded-functions": ["typeAt", "callSignatures", "get rest [as rest]", "get returnType [as returnType]", "get parameters [as parameters]", "parameterType", "unionParts", "isAssignable"],
+  "overloaded-functions/refused": ["typeText"],
 }
 
 afterAll(() => {

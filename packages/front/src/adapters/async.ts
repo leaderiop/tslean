@@ -180,11 +180,10 @@ function calleeFunction(ctx: LowerContext, callee: Node): Node | undefined {
   if (callee.kind !== SyntaxKind.Identifier) return undefined
   const symbol = certain(() => ctx.adapter.symbolAt(callee))
   if (symbol === undefined) return undefined
-  const target = certain(() => ctx.adapter.canonicalSymbol(symbol))
-  const declaration = certain(() => ctx.adapter.primaryDeclaration(target))
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(certain(() => ctx.adapter.canonicalSymbol(symbol))))
   if (declaration === undefined) return undefined
   if (declaration.kind === SyntaxKind.FunctionDeclaration) {
-    return certain(() => ctx.adapter.declarationsOf(target)).find((d) => d.kind === SyntaxKind.FunctionDeclaration && (d as unknown as { body?: Node }).body !== undefined)
+    return certain(() => ctx.adapter.declarationsOf(certain(() => ctx.adapter.canonicalSymbol(symbol)))).find((d) => d.kind === SyntaxKind.FunctionDeclaration && (d as unknown as { body?: Node }).body !== undefined)
   }
   if (declaration.kind === SyntaxKind.VariableDeclaration) {
     const initializer = (declaration as unknown as { initializer?: Node }).initializer

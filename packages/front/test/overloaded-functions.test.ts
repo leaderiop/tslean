@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
-import { extractTypeValid } from "../src/extract.ts"
+import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-85: a top-level overload set is lowered from its implementation, the code JavaScript runs whichever overload the
@@ -57,7 +57,7 @@ describe("an overload set whose signatures state what its implementation states 
   })
 
   it("the function and its outcome are the implementation: its span, its parameters, its result", () => {
-    for (const name of ["sameDay", "diffDays", "size", "arity", "area", "twice", "countdown", "flag"]) {
+    for (const name of ["sameDay", "diffDays", "size", "arity", "area", "twice", "countdown", "flag", "label"]) {
       const line = implementationLine(name)
       expect(named(e, name).span.line, name).toBe(line)
       expect(e.outcomes.find((o) => o.decl === `v:${DIR}/input.ts#${name}`)?.span?.line, name).toBe(line)
@@ -209,6 +209,16 @@ describe("the rules that read a function's statements read the implementation (T
     for (const name of ["kind", "bare", "dflt"]) expect(status(e, name), name).toEqual(["extracted"])
     expect(named(e, "bare").params.map((p) => p.name)).toEqual(["x"])
     expect(named(e, "dflt")).toMatchObject({ exported: true, defaultExport: true })
+  })
+
+  it("a parameter TypeScript itself rejects is refused by the rule too, when the program is extracted without the type check", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-overloads-"))
+    scratch.push(dir)
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", strict: true, noEmit: true, types: [] }, files: ["a.ts"] }))
+    writeFileSync(join(dir, "a.ts"), ["export function wide(x: string): number", "export function wide(x: string | null): number", "export function wide(x: string): number { return x.length }", ""].join("\n"))
+    const e = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(status(e, "wide")).toEqual(["refused TSL-E230"])
+    expect(e.program.diagnostics.map((d) => d.message)).toContainEqual(expect.stringContaining("call signature 2 passes `string | null` to the parameter `x` of the implementation, typed `string`"))
   })
 
   it("tempo's own `sameDay` and `diffDays` are extracted over a `date` that is", async () => {

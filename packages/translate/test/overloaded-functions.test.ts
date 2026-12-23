@@ -60,6 +60,8 @@ const ROWS: readonly Row[] = [
   [CALLS, "twiceAll", [1, -2]],
   [CALLS, "count", 7],
   [CALLS, "flags"],
+  ...[["id"], ["", "z"]].map((args): Row => [INPUT, "label", ...args]),
+  [CALLS, "labels"],
 ]
 
 const num = (v: number): string => {
