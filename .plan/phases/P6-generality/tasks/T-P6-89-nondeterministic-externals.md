@@ -3,7 +3,7 @@ id: T-P6-89
 title: "No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf132-impl-T-P6-89
 claimed_at: 2026-12-22T23:26Z
 size: M
@@ -149,3 +149,18 @@ index 667dafa6a..bf863c3fc 100644
   5. estimate miss: the amendments added a front `src` file and tests in two more packages (translate, cli).
 - Open: T-P6-91 (filed): `viaFn = (f: () => number) => f() - f()` is still extracted, and is 0 or NaN for every Lean `f`; EL-COMP-013 §3 states the limit, no register entry does. No function of the corpus, std-semver, tempo or zod has a function-typed parameter; 4 corpus functions call a port operation. `localeCompare` and the `toLocale*` members count as fixed because a host's default locale does not change during a run.
 - Next: reviewer: judge first the list of varying members (every other catalogue row is trusted as fixed) and deviation 3.
+
+### 2026-12-23T04:41Z · wf132-rev-T-P6-89 · review → in-progress (changes requested)
+The rule is right and I could not get past it. One gate failure stops the train: the new front source file is not in the mutation scope.
+- [ ] **F1 (blocks the train).** `packages/front/src/external-reads.ts` is in no list of `.plan/mutation-scope.json`. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 67-mutation-policy` → exit 1; `npx vitest run tests/mutation-scope.test.ts` → 2 failed ("covers every tracked front source file exactly once", "fails the coverage check for a front source file in neither list"). Fix: §6.3 amendment on `main` for `.plan/mutation-scope.json` and `tests/mutation-scope.test.ts` (no active task holds either); add the file to `front-core` (D-16 2(a)) and to the `FRONT_CORE` pin, both after `effects.ts`. Precedent: c5e7ec3b0 (T-P6-71). Then both commands exit 0. Step 67 reads the scope at HEAD, so commit first.
+- [ ] **F2 (minor, same pass).** `externalFixity("x:es/globalThis#Symbol")` answers `fixed`, but `Symbol("a") === Symbol("a")` is false in JavaScript: the row does not meet the definition of `fixed` in the function's comment and in EL-COMP-013 §3. No program reaches it today (`Symbol("a")` is refused `TSL-E213`). Add `globalThis#Symbol` to `VARYING_ROWS` and to the pinned list of `external-determinism.test.ts`. The rows that run code or read state the call does not carry (`globalThis#eval`, the `Function` constructor and `call`/`apply`/`bind`, `Reflect#apply`/`construct`, `RegExp#exec`/`test`) are also called `fixed`; probes of eval, Function, call, apply, construct, exec and test were all refused by older rules. List them too, or say in the comment that those rules refuse them first.
+
+Verified on tree cb357688e37571ddef703c7b493fda0ec9bb4d98 (main unmoved at 8de90bad0, so no rebase and no R4 change):
+- Diff: 30 paths, `check-plan --touches-diff T-P6-89` → exit 0; tracker diff empty. Deviations 1 to 5 accepted.
+- Before the change, reproduced on `main`: `randomDelta`, `elapsed`, `roll`, `SEED`, `sameId`, `logs`, `today` are all `extracted`. On the branch all are refused `TSL-E214`. I did not re-prove the Lean theorem of instruction 1.
+- Acceptance: `nondeterministic-externals` + `external-determinism` → exit 0, 20 passed; `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0; `tsl-census --corpus generality --check` → exit 0; `npx vitest run packages/tsir packages/front packages/translate packages/cli` → exit 0, 501 files, 15809 passed.
+- Cheap gates: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr` → exit 0. Check-steps 10, 11, 12, 14, both 71, 72 to 76, 83 to 86, 88, 89 → exit 0; 67 → exit 1 (F1). Train-bounce guards and `check-plan.test.ts`: 545 passed, 2 failed (F1).
+- Mutations: 18 of 20 killed. Two survivors, both equivalent: only the first refusal of a round reported (the fixpoint loop finds the rest), and the `continue` after the refusal (the implementer's argument holds). The adapted `lower-panic.test.ts` keeps its power: `certain` removed at `unionParts(restType)` fails its named kill on the faulted run.
+- Probes, about 95 declarations: Symbol, regular expressions with `lastIndex`, eval, Reflect, WeakRef, iterators, default parameters, classes, nested functions, loops, Effect bodies, package values, namespaces and classes, and `//@` annotations. No nondeterministic call was extracted.
+- Full gate: not run (train). Load 1.6 to 9.
+- Next review: the F1 and F2 diff, their two commands, the tsir and front suites if `catalogue.ts` changes, and the guards.
