@@ -3,7 +3,7 @@ id: T-TRK-50
 title: "`tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root"
 phase: TRK
 lane: process
-status: claimed
+status: review
 owner: wf133-impl-T-TRK-50
 claimed_at: 2026-12-23T02:55Z
 size: S
@@ -52,11 +52,11 @@ The read-only census tests pass whatever other census runs are alive on the mach
 - **Kept unchanged (regression guards):** `tests/qadi-snapshot.test.ts`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/tsl-census-readonly.test.ts` → exit 0
-- [ ] The staggered reproduction of *Why* → 0 failures of 16
-- [ ] Mutation: `removeRun` does nothing → the leftover assertions fail
+- [x] `npx vitest run tests/tsl-census-readonly.test.ts` → exit 0
+- [x] The staggered reproduction of *Why* → 0 failures of 16
+- [x] Mutation: `removeRun` does nothing → the leftover assertions fail
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - Do not drop or loosen the leftover assertions, and do not order the two files: both hide the defect.
@@ -67,3 +67,25 @@ The read-only census tests pass whatever other census runs are alive on the mach
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T03:01Z · wf133-impl-T-TRK-50 · claimed → in-progress → review
+- Did: `tests/tsl-census-readonly.test.ts` only. `runNode` starts every child with `TMPDIR` set to `<the file's scratch directory>/tmp`; `SCRATCH_BASE`, which `leftoverRuns` and the sweep case read, is that directory. Every assertion is unchanged. The `existsSync` guard of `leftoverRuns` and the sweep case's `mkdirSync` are gone: the directory is created when the file loads.
+- Acceptance:
+  - `npx vitest run tests/tsl-census-readonly.test.ts` → exit 0, 4 passed
+  - Staggered reproduction of *Why* (16 runs, delays 0 to 6.0 s in steps of 0.4 s, `tests/qadi-snapshot.test.ts` in the background, same `TMPDIR`): before the change 5 failures of 16 (delays 0.4 to 2.0 s, "the run removed its scratch directory"); after it 0 of 16. `qadi-snapshot` passed 16 of 16 both times.
+  - Mutation `removeRun` does nothing → exit 1, the 3 leftover assertions fail (hand-applied to `scripts/tsl-census.mjs`, reverted)
+  - `pnpm check` exits 0 → deferred to §9 step 5 / the merge train (no §7 exception applies: one test file changed)
+  - `node scripts/check-plan.mjs` → exit 0, 786 tasks valid
+- Cheap gates and pre-review gate: `npx vitest run tests/tsl-census-readonly.test.ts tests/qadi-snapshot.test.ts tests/vitest-projects.test.ts` → exit 0, 26 passed; `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-TRK-50` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → exit 0. No package is touched, and no generator or other check-step reads the changed file.
+- Tree: 59741c6669883551e62f885a430cdcf9eeccd9ec (code commit 495e46bba); base 1b60b8611
+- Baseline-only: not measured (no full check run)
+- Probes (implementer mutations, 3 of 3 killed):
+  - `TMPDIR: SCRATCH_BASE` removed from the child environment → the sweep case fails ("the killed run's directory is swept"), so the leftover checks cannot silently watch a directory no child uses
+  - `SCRATCH_BASE = tmpdir()` again, with a shell loop creating and removing `tsl-census-run-*` in the shared temp root → the 3 leftover assertions fail; the final code under the same kind of loop → 4 passed
+  - `removeRun` does nothing → see Acceptance
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry; 1-minute load average between 3.4 and 4.9 during the runs
+- Deviations: none
+- Open: none
+- Next: T-TRK-EXIT waits on this task.
