@@ -138,3 +138,14 @@ A union into another union, or into a record, below the value is extracted by th
 - Hub `packages/front/src/lower/expr.ts`: clean; no other active task holds it on `main`.
 - Baseline-only: yes for the front suite (no failure); full check not run. Flakes: none. Regenerated artifacts and spec: unchanged.
 - Open: T-P6-103, as before.
+
+### 2026-12-23T11:34Z · wf134-rev-T-P6-95 · review, verdict: approved (train)
+- F1 and F2 are fixed. Reviewed on `885ad505a`; the rebase onto `main` (`206f7e50b`) is a no-op. Diff inside `touches` on `main`, no tracker edit.
+- Acceptance, exit 0 each: `npx vitest run packages/front/test/wider-record-parts.test.ts packages/front/test/record-class-wider-value.test.ts` (40); `npx vitest run packages/front` (204 files, 9629); the goldens, corpus and loop example `--check`; `node scripts/tsl-census.mjs --corpus generality --check`. `pnpm check`: left to the train (§9.1).
+- Mutations: 9 hand-applied on `wider-record-parts.test.ts`, 8 killed: model check off on both sides (`handle`, `handleField`, `handleOfEffect`), on the target (`handleOfEffect`); error channel read; success direction swapped; parameter direction swapped; success union arm off; record into union arm off; variant filter inverted. Survivor: model check off on the source only. Accepted as equivalent: besides the types the implementer tried, an interface that extends `Effect.Effect<Pt>` is refused `TSL-E310` at its type and `Exit` `TSL-E401`, so no other library type reaches the arm with an Effect target.
+- Probes, `main` against the branch, then `extract` and `translate` with the branch: `Handle<W>` into `Handle<Pt>` directly, in a field, in an array, as a parameter and as an Effect's success is extracted and is the identity in Lean. An alias of Effect, an optional Effect, a nested Effect and an Effect of a function are refused `TSL-E214` (extracted on `main`). `Option`, `Result` and an Effect's error channel are extracted and refused `TSL-E512` by the translator: nothing silent.
+- Pre-merge gate, exit 0 each: the eight train-bounce guard files (312); `npx vitest run packages/tsir` (40 files, 2130); check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 85-extract-callers, 88-census-generality-fresh; `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-95`; `drt-mutation --check-fresh`. The related conversion, class, Effect and wider-record files of `tests`, `translate` and `cli`, which the fix had not re-run: 21 files, 343 passed.
+- R4: no regenerated artifact listed, none changed. Hub `packages/front/src/lower/expr.ts`: the edit is local to `widerRecordFlow`, its helper and imports.
+- Deviations accepted. Baseline-only: yes for the suites run (no failure); full check not run. Flakes: none.
+
+train: ready
