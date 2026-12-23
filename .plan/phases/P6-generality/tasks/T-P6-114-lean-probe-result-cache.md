@@ -141,3 +141,23 @@ Reviewed 0d5a0c772 (base ca662e1f4), not rebased. The design and the measured ga
 - Deviations: none new
 - Open: none
 - Next: review of the new diff, then the pre-merge gate after the rebase.
+
+### 2026-12-23T20:24Z · wf138-rev-T-P6-114 · review, approved (train)
+Second review: the diff since 973fb2b02, then the whole task on the rebased tree. The three findings are closed.
+- [x] F1: `node scripts/check-lean-seam.mjs` → exit 0; the gate and its exemptions are not in the diff; `packages/cli/test/lean-toolchain.test.ts` passes.
+- [x] F2: with the real compiler and an empty cache (scratch test, removed), the `bv_decide` example of the first review and a macro that expands to `bv_decide` leave no entry; `example : 1 = 1 := rfl` under the same import leaves one and is answered from it. In the 4.34.0 sources the SAT solver is the only wall-clock limit whose outcome reaches a message of an elaboration; the wording of the messages was checked there and in `libleanshared`. `bad import` is printed only by Lake's build, so dropping it is right.
+- [x] F3: every survivor of the first review is killed (below).
+- Tree: rebased onto bf8a5eb7a; 5b6d07823, tree 0d7275d5e6beb687eca9a14d0c2f49e03f3f3eb6. The suite runs were made on f93339b73 (base 6d2532125); after them only T-P6-117 landed (`scripts/lib/check-profile.mjs`, `tests/run-check.test.ts`), so the gates it can affect were run again.
+- Acceptance re-run:
+  - `npx vitest run packages/translate/test/lean-probe-cache.test.ts` → exit 0, 94 passed
+  - `npx vitest run packages/translate` twice, the first with an empty private `XDG_CACHE_HOME` → exit 0 and exit 0, 225 files and 3,500 tests each, the same status for every test. Wall 699 s → 235 s; load 10.9 → 29.3 and 29.3 → 15.7; 442 entries after each
+  - Mutants → below; `node scripts/check-plan.mjs` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → left to the merge train (§9.1)
+- Mutations: 38 applied to the two probe files, 38 killed, no survivor: the text by its length, each variable prefix, the variables without their values or their order; the solver and the code guard off, narrowed, or not called for the probe or for a module; each alternative of `NOT_A_VERDICT` and `ABOUT_FILES`; `timeout` added; both sweep rules; the exit code, the worktree path, the module content, the second key, `isVerdict` and the build result. With a warm cache, `JsSet.has` negated in `lean/TsLean/Set.lean` → 2 tests of `set-has.test.ts` fail; restored → 4 passed in 1.8 s (6.3 s with `TSL_LEAN_PROBE_CACHE=off`).
+- Pre-merge gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-114` → exit 0; check-steps 10, 82, 83, 84, 85, 87 → exit 0; the eight train-bounce files with `lean-toolchain`, `stryker-lean-skip` and `unknown-carrier` → exit 0, 377 passed; after the second rebase `vitest-projects`, `mutation-scope`, `stryker-lean-skip`, `lean-probe-cache`, `lean-toolchain`, `run-check` → exit 0, 194 passed. Tracker diff empty.
+- R4: no regenerated artifact. No §8.1 hub held. The `vitest.config.ts` change is one `SPAWNING_TESTS` entry, so §7 exception (b) does not apply.
+- Deviations: none new; the earlier ones stay accepted.
+- Baseline-only: not run (no full check here)
+- Flakes: none
+
+train: ready
