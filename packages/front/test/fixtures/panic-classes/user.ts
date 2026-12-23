@@ -19,7 +19,12 @@ export interface Merged {
   readonly inner: Holder
 }
 
-export class Merged {}
+export class Merged {
+  readonly own: number
+  constructor(own: number) {
+    this.own = own
+  }
+}
 
 export interface Mixed {
   readonly inside: Holder

@@ -1663,4 +1663,21 @@ describe("a panic while a record class is collected refuses the class and what u
     }
     expect(Object.keys(interrupted).sort()).toEqual(["Gauge", "Holder", "Unit"])
   }, 600_000)
+
+  it.skipIf(skipped)("either half of a class merged with an interface, faulted: the class is never the record of its own fields", async () => {
+    const base = await traceOf("panic-classes")
+    const merged = Object.keys(base.outcomes).find((id) => id.endsWith("user.ts#Merged"))!
+    const halves = new Set<string>()
+    for (const [at, key] of base.keys.entries()) {
+      if (!/^src\/types\/(?:collect|context)\.ts:/.test(consumerOf(key))) continue
+      const faulty = await run({ fixture: "panic-classes" }, at)
+      if (faulty.outcomes[merged] !== "refused:TSL-E241") continue
+      expect(faulty.outcomes[`${merged}.constructor`.replace("t:", "v:")], key).toBeUndefined()
+      const user = faulty.outcomes[merged.replace("t:", "v:").replace("#Merged", "#countMerged")]
+      // The class half alone: the interface's record stands. The interface half: no record is left, and its user is refused.
+      expect(faulty.items.get(merged), key).toBe(user === "extracted:" ? base.items.get(merged) : undefined)
+      halves.add(user!)
+    }
+    expect([...halves].sort()).toEqual(["extracted:", "refused:TSL-E241"])
+  }, 600_000)
 })

@@ -1897,14 +1897,11 @@ function lowerClass(
     const fieldType = typeAt(ctx, field.name)
     if ("code" in fieldType) return [{ decl: typeId, status: "refused", codes: [fieldType.code as DiagnosticCode] }]
   }
-  // The members are functions over the record `typeId`. Without it (T-P6-102: a contained checker panic made the collection
-  // set the class aside) the class is refused whole with the collection's refusal of its statement, and a caller of its
-  // constructor or of a method is refused with it (`closeOverRefusedDependencies`, TSL-E217).
-  if (!declarations(ctx.types).has(typeId)) {
-    const at = span(ctx, statement)
-    const refusal = declarationDiagnostics(ctx.types).find((d) => sameSpan(d.span, at)) ?? refuseStmt(ctx, "TSL-E241", statement, `the type collection declared no record for class ${name}`)
-    return [{ decl: typeId, status: "refused", codes: [refusal.code as DiagnosticCode] }]
-  }
+  // A contained checker panic made the collection set the class aside (T-P6-102): its members are functions over a record that
+  // was never declared, so the class is refused whole with the collection's `TSL-E241`, and a caller of its constructor or of
+  // a member is refused with it (`closeOverRefusedDependencies`, TSL-E217).
+  const at = span(ctx, statement)
+  if (declarationDiagnostics(ctx.types).some((d) => d.code === "TSL-E241" && sameSpan(d.span, at))) return [{ decl: typeId, status: "refused", codes: ["TSL-E241"] }]
   const classExported = isExported(statement)
   // Each member is its own declaration `Class.member` with its own outcome (T-P0-70, like the generic instances and the
   // service accessors): a refused member is located and the others are still lowered, so every function the class puts in

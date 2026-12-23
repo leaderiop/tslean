@@ -283,15 +283,20 @@ function collectTypeDeclsOnce(
   // Each cached class refusal and its class: an alias whose target maps to one is refused at the alias (pass 5).
   const classRefusals = new Map<Diagnostic, { readonly id: TypeId; readonly name: string }>()
   // Declaration merging joins the declarations of one name in one module scope: an interface of the class's name in its file.
-  // Read from the statements, not from `gathered`: an interface a contained panic set aside still merges with its class, whose
-  // record would otherwise be admitted without the interface's fields (T-P6-102).
-  const interfaceNames = new Set((files ?? [ctx.sourceFile]).flatMap((file) => file.statements
-    .filter((statement) => statement.kind === SyntaxKind.InterfaceDeclaration)
+  const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).map((entry) => `${entry.file.fileName}#${entry.name}`))
+  // An interface a contained panic set aside is not gathered, and still merges with its class (T-P6-102).
+  const asideInterfaces = new Set((files ?? [ctx.sourceFile]).flatMap((file) => file.statements
+    .filter((statement) => statement.kind === SyntaxKind.InterfaceDeclaration && asideKeys.has(declarationKey(statement, file)))
     .map((statement) => `${file.fileName}#${(statement as InterfaceDeclaration).name.text}`)))
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.ClassDeclaration) continue
     if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
+    if (asideInterfaces.has(`${entry.file.fileName}#${entry.name}`)) {
+      // Its record would be admitted without the interface's fields: the class is refused with the interface.
+      caches(ctx).diagnostics.push(refuse("TSL-E241", entry.declaration, entry.file, `the collection of the interface merged with class ${entry.name} failed`, ctx.repoRoot))
+      continue
+    }
     if (isAmbientClass(entry.declaration) || interfaceNames.has(`${entry.file.fileName}#${entry.name}`)) {
       caches(ctx).diagnostics.push(typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (an ambient or merged class is outside v0 records)`))
       continue
