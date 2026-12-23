@@ -17,6 +17,7 @@ touches:
   - "packages/front/test/adapter-json.test.ts"
   - "packages/front/test/fixtures/adapter-json/input.ts"
   - "packages/front/test/fixtures/panic-survivors/input.ts"
+  - ".reports/tsl/census/qadi.json"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/README.md"
