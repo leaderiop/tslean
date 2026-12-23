@@ -3,7 +3,7 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf134-impl-T-P6-90
 claimed_at: 2026-12-23T05:04:54Z
 size: M
@@ -167,3 +167,24 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 - Flakes: none
 - Deviations: none claimed.
 - Next: fix F3 and F4 (text, a comment and two fixture functions). The reviewer then reads that diff, re-applies the F4 mutant and runs the pre-merge gate.
+
+### 2026-12-23T08:20Z · wf134-impl-T-P6-90 · in-progress → review
+- Did (commit `ec782f6c0`; no change of behaviour: `expr.ts` changes in a comment only):
+  - [x] **F3.** The `TSL-E246` row of EL-COMP-008 and the doc comment of `uncheckedIndexReadType` give the two elements their own reasons. `null`: no type of the model is `null | undefined` (`TSL-E103` with the flag on). `T | null`: a limit of the lowering with the flag off, which builds only `T | undefined`; the model holds `T | null | undefined`, and the front-end lowers the read at that type with the flag on. The refusal is kept.
+  - [x] **F4.** Two functions over `(number | null)[]` are in the refused list: `nullableRead` (direct) and `nullableName`. One more test pins the reason given in F3: with the flag on both are extracted, at `option(num, both)`.
+- Acceptance:
+  - `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0, 134 passed
+  - `npx vitest run packages/front packages/translate tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/check-plan.test.ts` → exit 0, 421 files, 13123 passed. Three words of the spec row ("the front-end lowers") were edited just after this run started; the gates below ran on the final text.
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `tsl-census.mjs --corpus generality --check` → exit 0 each
+  - `pnpm check` → deferred to §9 step 5
+- Pre-review gate, one module each with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0: 10, 11, 12, 14, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 88. Not re-run, since no executable source changed: 80 to 87 and 89 (green in the previous entry).
+- Cheap gates → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-90`, `check-registries`, `check-links`, `check-ccr`.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-94 (`git merge-tree --write-tree --name-only tsl/T-P6-94-json-stringify-absent HEAD` → exit 1, conflicts in `spec/README.md` and `spec/components/008-tsl-diagnostics.md` only)
+- Tree: `6d19a25ddf1a5a2e8f6ff3d77d417cbc075a7dff` (before this entry), base `a139f4fb5` (`main` HEAD)
+- Baseline-only: n/a (no full check run)
+- Probes: the surviving mutant, `element.k !== "option"` removed → killed by `packages/front/test/unchecked-index-names.test.ts` (`nullableRead`, `nullableName`). Throwaway, flag off and on: a `Record<string, number | null>` read and a pattern name over `(string | null)[]` are `TSL-E246` with the flag off and extracted at `none: "both"` with it on, so the new sentence holds for them too.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open: none new
+- Next: review of this diff, then the pre-merge gate.
