@@ -2298,7 +2298,7 @@
         {
           "decl": "v:packages/core/src/PortKey.ts#canonicalKey",
           "codes": [
-            "TSL-E101"
+            "TSL-E214"
           ]
         }
       ]
@@ -4078,19 +4078,19 @@
       },
       {
         "code": "TSL-E101",
-        "count": 44
+        "count": 43
       },
       {
         "code": "TSL-E402",
         "count": 19
       },
       {
-        "code": "TSL-E217",
+        "code": "TSL-E214",
         "count": 17
       },
       {
-        "code": "TSL-E214",
-        "count": 16
+        "code": "TSL-E217",
+        "count": 17
       },
       {
         "code": "TSL-E251",
@@ -4596,7 +4596,7 @@
         "legacyExtracted": 0,
         "newExtracted": 1,
         "newRefusedCodes": [
-          "TSL-E101",
+          "TSL-E214",
           "TSL-E401"
         ]
       },
