@@ -43,13 +43,12 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 
 | Code | Declarations | std-semver@f834d02 | tempo@e80e7f2 | zod@ca42965 |
 |---|---:|---:|---:|---:|
-| TSL-E217 | 63 | 28 | 34 | 1 |
+| TSL-E217 | 81 | 28 | 52 | 1 |
 | TSL-E213 | 44 | 2 | 1 | 41 |
 | TSL-E100 | 39 | 3 | 2 | 34 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
-| TSL-E230 | 25 | 0 | 24 | 1 |
+| TSL-E103 | 16 | 1 | 6 | 9 |
 | TSL-E244 | 16 | 2 | 2 | 12 |
-| TSL-E103 | 15 | 1 | 5 | 9 |
 | TSL-E214 | 12 | 5 | 6 | 1 |
 | TSL-E117 | 10 | 0 | 7 | 3 |
 | TSL-E122 | 10 | 0 | 0 | 10 |
@@ -57,6 +56,7 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E313 | 9 | 1 | 8 | 0 |
 | TSL-E246 | 8 | 0 | 7 | 1 |
 | TSL-E205 | 7 | 5 | 1 | 1 |
+| TSL-E230 | 6 | 0 | 5 | 1 |
 | TSL-E115 | 5 | 0 | 3 | 2 |
 | TSL-E123 | 5 | 0 | 2 | 3 |
 | TSL-E235 | 3 | 3 | 0 | 0 |
@@ -85,17 +85,17 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 1 | extract | TSL-E107 | class <name> | 43 | 43 | 1 | 0 | 0 | 43 |
 | 2 | extract | TSL-E121 | class <name> has heritage | 36 | 36 | 1 | 0 | 0 | 36 |
 | 3 | extract | TSL-E100 | A value typed `any` cannot be verified | 23 | 23 | 1 | 0 | 0 | 23 |
-| 4 | extract | TSL-E230 | function <name> is overloaded | 22 | 22 | 2 | 0 | 21 | 1 |
-| 5 | extract | TSL-E117 | union mixes literal and object members | 10 | 10 | 2 | 0 | 7 | 3 |
-| 6 | extract | TSL-E100 | explicit `any` | 9 | 9 | 1 | 0 | 0 | 9 |
-| 7 | extract | TSL-E103 | no common literal tag property | 8 | 8 | 3 | 1 | 4 | 3 |
-| 8 | extract | TSL-E122 | <name> is generic | 8 | 8 | 1 | 0 | 0 | 8 |
-| 9 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 7 | 7 | 2 | 0 | 6 | 1 |
-| 10 | extract | TSL-E205 | new RegExp | 6 | 6 | 2 | 5 | 0 | 1 |
-| 11 | extract | TSL-E107 | type <name> depends on the refused class <name> | 5 | 5 | 1 | 0 | 0 | 5 |
-| 12 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
-| 13 | extract | TSL-E214 | object literal without a mapped record type | 4 | 4 | 2 | 2 | 2 | 0 |
-| 14 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
+| 4 | extract | TSL-E117 | union mixes literal and object members | 10 | 10 | 2 | 0 | 7 | 3 |
+| 5 | extract | TSL-E100 | explicit `any` | 9 | 9 | 1 | 0 | 0 | 9 |
+| 6 | extract | TSL-E103 | no common literal tag property | 8 | 8 | 3 | 1 | 4 | 3 |
+| 7 | extract | TSL-E122 | <name> is generic | 8 | 8 | 1 | 0 | 0 | 8 |
+| 8 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 7 | 7 | 2 | 0 | 6 | 1 |
+| 9 | extract | TSL-E205 | new RegExp | 6 | 6 | 2 | 5 | 0 | 1 |
+| 10 | extract | TSL-E107 | type <name> depends on the refused class <name> | 5 | 5 | 1 | 0 | 0 | 5 |
+| 11 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
+| 12 | extract | TSL-E214 | object literal without a mapped record type | 4 | 4 | 2 | 2 | 2 | 0 |
+| 13 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
+| 14 | extract | TSL-E230 | function <name> is overloaded | 3 | 3 | 2 | 0 | 2 | 1 |
 | 15 | extract | TSL-E214 | a read of `<name>` of a match array | 3 | 3 | 1 | 3 | 0 | 0 |
 | 16 | extract | TSL-E235 | a switch case label must be a string, boolean, null or integer literal | 3 | 3 | 1 | 3 | 0 | 0 |
 | 17 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
@@ -167,6 +167,14 @@ None.
 | extract | TSL-E217 | dayEnd uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | dayOfYear uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | dayStart uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffDays uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffHours uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffMilliseconds uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffMinutes uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffMonths uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffSeconds uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffWeeks uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | diffYears uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | equals uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | greaterOrEqual uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | greaterThan uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
@@ -182,6 +190,9 @@ None.
 | extract | TSL-E217 | hourEnd uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | hourStart uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | increment uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | isAfter uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | isBefore uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | isEqual uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | isFuture uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | isPast uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | isValidIP uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 0 | 1 |
@@ -201,6 +212,13 @@ None.
 | extract | TSL-E217 | rangeIntersects uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | rangesSatisfiable uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | removeOffset uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | sameDay uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | sameHour uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | sameMillisecond uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | sameMinute uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | sameMonth uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | sameSecond uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E217 | sameYear uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | satisfies uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | setHour uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | setMilliseconds uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
