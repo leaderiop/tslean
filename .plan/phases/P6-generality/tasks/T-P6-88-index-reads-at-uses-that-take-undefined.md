@@ -3,7 +3,7 @@ id: T-P6-88
 title: "With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf132-impl-T-P6-88
 claimed_at: 2026-12-22T23:24:45Z
 size: S
@@ -45,11 +45,11 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
 
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/unchecked-index-uses.test.ts packages/translate/test/unchecked-index-uses.test.ts` → exit 0: the shape of `iso8601`, each admitted use with an out-of-range read and an unmatched group, one refused use of each kind, Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/unchecked-index-uses.test.ts packages/translate/test/unchecked-index-uses.test.ts` → exit 0: the shape of `iso8601`, each admitted use with an out-of-range read and an unmatched group, one refused use of each kind, Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -57,3 +57,45 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T01:14Z · wf132-impl-T-P6-88 · in-progress → review
+- Note on the prompt: it called this a change-request fix with an existing worktree; there was none, the task was `todo`, and its own NEW CLAIM line applied. This is the first implementation. Claim `ba1208375` (CCR-EL-364; hub `packages/front/src/lower/expr.ts` shared 2/2 with T-P6-82; touches + spec 008, spec/README, generality census). Amendments on `main`: `03218e5ee` + spec 006, `9c1718773` + fixtures/README.
+- Did:
+  - Instruction 1, the uses clause (e) admitted: left of `??`, `===`/`!==`, `x!`, a returned value / argument / arrow body whose contextual type is `T | undefined`. The general rule now stated at `useTakesAbsent`: JavaScript defines the use on `undefined`, and the checker computes no type around the read from the (weakened) element. No function is named. Added: an argument whose parameter is declared `any`/`unknown`; `typeof`; a template literal typed `string`; a truthiness test (`if`, `while`, `do`, `for`, `?:`, through `!`, `&&`, `||`); `!xs[i]` as a `boolean`.
+  - Two places where the flag-off checker type would have leaked, handled: `!xs[i]` of an object element is typed `false` (now `boolean`, and admitted only in a test, at its own type `boolean`, or at a returned value / argument declared `boolean`); a tested `xs[i] || c` is typed as the element alone, so a tested `&&`/`||` holding such a read is lowered over the truth of its operands, typed `boolean`. The VALUE of `xs[i] || d` / `xs[i] && e` stays `TSL-E246`.
+  - `Number(v)` with `v: number | undefined` or `string | undefined` (`numberArgument`): `v ?? NaN` / `v ?? "NaN"`, then the one `Number` form. It was `TSL-E214` with the flag on too, so `iso8601` could not lower by admission alone. `Number` of a nullable or of an absent boolean, `String(v)` and `Boolean(v)` of an option stay `TSL-E214`.
+  - Instruction 2: `typeof matches[3] !== undefined` compares a string with the value `undefined`: true for every input in the rows.
+  - Spec: EL-COMP-008 1.99 (row `TSL-E246`), EL-COMP-006 1.10 (§5 row), spec/README 1.369. No new code.
+- Acceptance:
+  - `npx vitest run packages/front/test/unchecked-index-uses.test.ts packages/translate/test/unchecked-index-uses.test.ts` → exit 0, 75 passed (72 front, 3 translate: every row a `#guard` in real Lean against a Node run, with out-of-range reads and unmatched groups, and a control that must fail)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; no file changed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census. TSL-C3 stays 13.71 % (72/525): `TSL-E246` 7 → 6 declarations, `TSL-E217` 63 → 64; only tempo's `iso8601` changes its code.
+  - D-13 §6 core of tempo, before = after in every row (status and code), with the next refusal: `monthDays` E217 (`monthEnd`, E217), `yearDays` / `addDay` / `dayOfYear` E217 (`date`), `sameDay` / `diffDays` E230 (overloads, T-P6-85), `date` E217. What moved: `iso8601` E246 → E217 (its constant `iso8601Match`, E244, T-P6-87), and `date`'s named cause `iso8601` → `fromISO` (E230, T-P6-86). `wallClock` stays E246, now at its next read (`tzDate.ts:27`).
+  - mutants: under Probes
+  - `npx vitest run packages/front` → exit 0, 192 files, 9164 passed, on the final source before the last rebase
+  - `pnpm check` → deferred to §9 step 5
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 214 files, 3370 passed (before the NaN-id commit, whose TSIR is identical; the two task files and the goldens were re-run after it); `npx vitest run tests/vitest-projects.test.ts tests/check-plan.test.ts` → exit 0, 242 passed; check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 80-drt-pr, 80-lake-oracle, 83, 85, 87, 88, 89 each → exit 0 (83 failed once on a spelled `lib:es/` id, fixed in `dc3590dbd`); `gen-loop-examples.mjs --check` → exit 0; `node scripts/drt-mutation.mjs --check-fresh` → exit 0.
+- After the last rebase (onto `42657e44c`, which brought T-P6-81 and T-P6-84; the spec/README history conflict kept both entries): typecheck, the three spec checks, `check-plan.mjs`, `--touches-diff T-P6-88`, the two task files with `thrown-type-long-chain` and `lower-panic` (432 passed), both generators' `--check` and the census `--check` → each exit 0. The whole front and translate suites were not repeated on it.
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-lean-axioms.mjs TsLeanCorpus` → exit 0
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree --write-tree --name-only tsl/T-P6-82-flow-relation-depth HEAD` → exit 0)
+- Tree: `1682045ea046b20e135911ce6785406eea175080` (before this entry), base `42657e44c`
+- Baseline-only: n/a (no full check run)
+- Probes: 53 hand-applied mutants, 51 killed (each by an assertion in `unchecked-index-uses.test.ts` or `flag-dependent-types.test.ts`), 2 survivors, both equivalent. By group, mutation → killing test:
+  - `useTakesAbsent`: no `typeof` → iso8601; template always / never → literalTemplate / template; no test → ifTest; no `!` / always → negation / unaryPlus; `any`/`unknown` never, at a return, always, only `any`, only `unknown` → iso8601, unknownResult, numberParameter, unknownArgument, iso8601; parentheses not looked through → nullishParen
+  - `isTested`: without `if`, `while`, `do`, `for`, `?:` → ifTest, whileTest, doTest, forTest, conditionalTest; any child of `?:` → conditionalBranch; `!` with any operator, without the outer test, dropped → minusTest, negationLocal, negationTest; logic without the outer test, any operator, no `&&`, no `||` → orValue, relationTest, andTest, orTestOfBox
+  - `testsElementOption`: no `not`, no logic, left only, right only, no index / field / cond, no option → doubleNegationTest, nestedTest, innerRightTest, innerLeftTest, negationOfBox, recordNameTest, unionTest, tupleTest; `truthOf` identity / always wrapped → andTest / the boolean-operand test
+  - `negationTakesAbsent`: no own type, no context, any position, any contextual type → negatedLocal, negationOfBox, negationAnnotated, unaryPlus
+  - `Number`: not converted, any global, null as undefined, any kind, kinds swapped → iso8601, stringOf, numberOfNullable, numberOfBoolean, the NaN test
+  - tested logic: always, never, untested, left only, right only, `??` too → andTest, andTest, optionalElementValue, andTestOfBox, orTestOfBox, nullishTest; the type of `!`: kept / always `boolean` → negationOfBox / negationOfRecord
+  - Survivors: the callee guard of `isArgument` (moved unchanged; the checker gives a callee no contextual type, so the next test refuses it); the owner test of `Number` (no other catalogue row is named `Number`).
+- Regenerated artifacts: the generality census (`census.json`, `report.md`); goldens, Lean corpus and digest unchanged
+- Flakes: none
+- Evidence: the committed census; scratch logs under the worktree's `.tmp/`
+- Deviations:
+  1. The new fixture is not in the `lower-panic.test.ts` sweep, because T-P6-85 holds that file (§6 step 3(c)). The new code therefore reads the checker only at lines the sweep already reaches, and the file passes unchanged. With the fixture added temporarily (`PANIC_STATIC=0 PANIC_BY_CALLER=1 PANIC_FIXTURES=unchecked-index-uses`, reverted) → 6 passed, 139 skipped.
+  2. A tested `&&`/`||` with such a read is not byte-identical to the flag-on TSIR (above); its rows agree with Node.
+  3. The load was above 24 during some vitest runs; no full check was started.
+- Open:
+  - `JSON.stringify(xs[i])` now extracts with the flag off, as it already did with it on: its parameter is `any` and the external is typed `string`, though JavaScript returns `undefined` for `undefined`. The typing of that external is older than this task and has no task.
+  - `String(v)` / `Boolean(v)` of an option have no form; no tempo core declaration needs them.
+- Next: when T-P6-87 lands, `iso8601` should lower on tempo itself; its shape already runs in the rows here with a shorter pattern.
