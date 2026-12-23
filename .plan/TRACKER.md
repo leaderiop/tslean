@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 25 |
-| `claimed` | 7 |
+| `todo` | 24 |
+| `claimed` | 8 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -574,7 +574,7 @@ Sizes: S = 201, M = 242, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-98](phases/P6-generality/tasks/T-P6-98-function-types-in-overload-signatures.md) | A function type written alike in each signature of an overload set is one type: `format` of tempo | front | S |  | T-P6-93 |  | `todo` | — |
 | [T-P6-99](phases/P6-generality/tasks/T-P6-99-string-trim-call-form.md) | `String.prototype.trim` (`trimStart`, `trimEnd`) is a call form, not an opaque external that may throw: tempo's `date()` | translate | S | ★ | T-P6-90 |  | `claimed` | wf136-impl-T-P6-99 |
 | [T-P6-100](phases/P6-generality/tasks/T-P6-100-names-of-unknown-elements.md) | `const x = xs[i]` over `unknown[]`, then `typeof x === "string"`: the emitted Lean reads the name as if it were already a string | translate | S |  | T-P6-90, T-P6-97 |  | `todo` | — |
-| [T-P6-101](phases/P6-generality/tasks/T-P6-101-counted-assumption-owner.md) | An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement | front | S | ★ | T-P6-91 |  | `todo` | — |
+| [T-P6-101](phases/P6-generality/tasks/T-P6-101-counted-assumption-owner.md) | An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement | front | S | ★ | T-P6-91 |  | `claimed` | wf136-impl-T-P6-101 |
 | [T-P6-102](phases/P6-generality/tasks/T-P6-102-checker-panic-while-a-class-is-collected.md) | A contained checker panic while a record class is collected throws the extraction, or drops the class without a refusal | front | S |  | T-P6-90, T-P6-93, T-P6-94 |  | `todo` | — |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90, T-P6-91, T-P6-92, T-P6-93, T-P6-94, T-P6-95, T-P6-96, T-P6-97, T-P6-98, T-P6-99, T-P6-100, T-P6-101, T-P6-102 |  | `todo` | — |
 

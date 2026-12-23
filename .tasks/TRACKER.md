@@ -27,9 +27,7 @@ Sizes: S = 163, M = 82, L = 23 · remaining effort ≈ 2.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so |  | S | front | — |
+_None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -44,6 +42,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
+| T-P6-101 | `claimed` | wf136-impl-T-P6-101 | T-TRK-47 |
 | T-P6-95 | `claimed` | wf134-impl-T-P6-95 | T-TRK-48 |
 
 ## 4. Fulfils ledger
@@ -460,7 +459,7 @@ T-TRK-47 → T-TRK-EXIT
 | [T-TRK-44](epics/TRK/tasks/T-TRK-44-drt-mutation-report-regenerated-class.md) | Record the DRT mutation report (`.reports/tsl/drt/mutation.json`, generator `scripts/drt-mutation.mjs`, gate check-step 86) in the D-11 regenerated class, or rule it out, by a superseding decision | `done` | wf124-impl-T-TRK-44 | S |  | W0 | — | D-11, D-14 | T44 | — |
 | [T-TRK-45](epics/TRK/tasks/T-TRK-45-drt-mutation-report-gate-content.md) | Make `drt-mutation.mjs --check-fresh` (check-step 86) refuse a partial, non-default or failed DRT mutation report, and make `--only` refuse the default `--out` | `done` | wf128-impl-T-TRK-45 | M |  | W1 | T-TRK-44, T-P2-138 | D-11, D-14 | T45 | — |
 | [T-TRK-46](epics/TRK/tasks/T-TRK-46-check-default-no-stryker.md) | A plain `pnpm check` starts no Stryker while D-21 defers mutation: the default profile skips what the `ci` profile skips | `done` | wf126-impl-T-TRK-46 | S |  | W51 | T-PIPE-12 | D-21 | T46 | — |
-| [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) ★ | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60, T-P6-84, T-P6-91 | D-05, D-10 | C05.3 | — |
+| [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) ★ | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60, T-P6-84, T-P6-91, T-P6-101 | D-05, D-10 | C05.3 | — |
 | [T-TRK-48](epics/TRK/tasks/T-TRK-48-one-declaration-lens-again.md) | The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so | `todo` | — | S |  | W0 | T-P6-60, T-P6-82, T-P6-83, T-P6-95 | D-09, D-10 | C11.3, C11.5 | — |
 | [T-TRK-49](epics/TRK/tasks/T-TRK-49-one-owner-alias-site.md) | No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one | `done` | wf131-impl-T-TRK-49 | S |  | W0 | — | D-03 | C03.3 | — |
 | [T-TRK-50](epics/TRK/tasks/T-TRK-50-census-readonly-private-tmp.md) | `tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root | `done` | wf133-impl-T-TRK-50 | S |  | W0 | — | D-01 | T47 | — |

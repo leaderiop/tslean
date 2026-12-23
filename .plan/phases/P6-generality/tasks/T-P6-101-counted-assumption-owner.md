@@ -3,9 +3,9 @@ id: T-P6-101
 title: "An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf136-impl-T-P6-101
+claimed_at: 2026-12-23T10:11:52Z
 size: S
 priority: critical-path
 depends_on: [T-P6-91]
@@ -19,7 +19,7 @@ touches:
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-373
 ---
 
 # T-P6-101 — whose a counted assumption is when declarations share a span
