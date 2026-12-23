@@ -18,6 +18,7 @@ touches:
   - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/translate/src/facade.ts"
   - "packages/translate/test/facade.test.ts"
+  - "packages/translate/test/opaque-entries.test.ts"
   - "packages/translate/test/string-trim.test.ts"
   - "packages/translate/test/fixtures/string-trim/**"
   - "lean/TsLean/Tests/Facade.lean"
