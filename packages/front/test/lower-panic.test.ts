@@ -82,8 +82,13 @@ interface Target {
   readonly only?: string
   /** The fixture is lowered with the test-only `keepEffectComputations` option, so the Effect adapter's lowered fragments are compared, not withheld (TSL-E400). */
   readonly keepEffects?: boolean
+  /** The asking lines this target sweeps stay unswept for the targets after it: it adds panic positions and takes none away. */
+  readonly additive?: boolean
 }
 const FIXTURES: readonly Target[] = [
+  // T-P6-102: record classes and their callers, first so that the type collection's reads are swept on a class. Additive: the
+  // lines a small fixture reaches are swept again on the richer declarations of the targets below.
+  { fixture: "panic-classes", additive: true },
   { fixture: "panic" },
   { fixture: "panic", only: "packages/front/test/fixtures/panic/state.ts" },
   { fixture: "panic-packages" },
@@ -523,7 +528,7 @@ const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((target, k) =
   memoInTests(async () => {
     const swept = new Set(k === 0 ? [] : (await pickedRuns[k - 1]!()).swept)
     const trace = await traceOf(nameOf(target))
-    const byQuery = new Map([...picks(trace.keys, swept)].filter(([query]) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)))
+    const byQuery = new Map([...picks(trace.keys, target.additive === true ? new Set(swept) : swept)].filter(([query]) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)))
     return { byQuery, swept }
   }),
 )
@@ -532,6 +537,7 @@ const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((target, k) =
  * list is committed because the traces now run inside tests, after collection; the test "the sweep's list of (target, adapter query)
  * pairs is the set the traced targets reach" fails when it drifts from the traces, naming each pair to add or remove. */
 const SWEEP: Readonly<Record<string, readonly string[]>> = {
+  "panic-classes": ["symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "referenceName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments"],
   "panic": ["symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "signatureOfDeclaration", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "referenceName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType"],
   "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf"],
   "panic-packages": ["symbolAt", "typeOfSymbol", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "referenceName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText"],
@@ -1585,4 +1591,69 @@ describe("every census survivor of the four files is killed by name or argued (T
       expect(found![1]).toBe(entry.reached.outcome)
     })
   }
+})
+
+describe("a panic while a record class is collected refuses the class and what uses it (T-P6-102)", () => {
+  /** What a panic that interrupts the collection of each class in its own module changes: every other row stands. */
+  const REFUSED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    Holder: {
+      "input.ts#Holder": "refused:TSL-E241",
+      "input.ts#Holder.constructor": "none",
+      "input.ts#buildHolder": "refused:TSL-E205",
+      "input.ts#readHolder": "refused:TSL-E241",
+      "user.ts#Shelf": "refused:TSL-E217",
+      "user.ts#buildImported": "refused:TSL-E217",
+      "user.ts#readImported": "refused:TSL-E217",
+      "user.ts#readShelf": "refused:TSL-E217",
+      "user.ts#readInline": "refused:TSL-E217",
+      "user.ts#noHolders": "refused:TSL-E217",
+    },
+    Unit: {
+      "input.ts#Unit": "refused:TSL-E241",
+      "input.ts#Unit.constructor": "none",
+      "input.ts#Unit.one": "none",
+      "input.ts#buildUnit": "refused:TSL-E205",
+    },
+    Gauge: {
+      "input.ts#Gauge": "refused:TSL-E241",
+      "input.ts#Gauge.constructor": "none",
+      "input.ts#Gauge.doubled": "none",
+      "input.ts#Gauge.top": "none",
+      "input.ts#readDoubled": "refused:TSL-E205",
+      "input.ts#callTop": "refused:TSL-E217",
+      "user.ts#callImportedTop": "refused:TSL-E217",
+    },
+  }
+  const skipped = ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes("panic-classes")
+  const short = (id: string): string => id.slice(id.lastIndexOf("/") + 1)
+
+  it.skipIf(skipped)("the unfaulted run admits every declaration", async () => {
+    const base = await traceOf("panic-classes")
+    expect(Object.entries(base.outcomes).filter(([, outcome]) => outcome !== "extracted:").map(([id, outcome]) => `${short(id)} ${outcome}`)).toEqual(["user.ts#Shelf typeOnly:"])
+  })
+
+  it.skipIf(skipped)("each read of the collection, faulted once: the class, its members and its users are refused, and nothing else", async () => {
+    const base = await traceOf("panic-classes")
+    const interrupted: Record<string, number> = {}
+    for (const [at, key] of base.keys.entries()) {
+      if (!/^src\/types\/(?:collect|context)\.ts:/.test(consumerOf(key))) continue
+      const faulty = await run({ fixture: "panic-classes" }, at)
+      expect(faulty.error, key).toBeUndefined()
+      const program = JSON.parse(faulty.program) as { readonly modules: readonly { readonly types: readonly { readonly id: string }[] }[]; readonly diagnostics: readonly { readonly code: string; readonly message: string; readonly span: { readonly file: string } }[] }
+      // No reference is left to a type the program does not declare, whichever module's collection was interrupted.
+      const declared = new Set(program.modules.flatMap((module) => module.types.map((type) => type.id)))
+      const named = [...JSON.stringify(program.modules).matchAll(/"(?:decl|record)":"(t:[^"]+)"/g)].map((match) => match[1]!)
+      expect(named.filter((id) => !declared.has(id)), key).toEqual([])
+      const lost = Object.keys(REFUSED).find((name) => Object.entries(faulty.outcomes).some(([id, outcome]) => id.endsWith(`input.ts#${name}`) && outcome.startsWith("refused:")))
+      if (lost === undefined) continue
+      interrupted[lost] = (interrupted[lost] ?? 0) + 1
+      const changed = Object.entries(base.outcomes).filter(([id, outcome]) => faulty.outcomes[id] !== outcome)
+      expect(Object.fromEntries(changed.map(([id]) => [short(id), faulty.outcomes[id] ?? "none"])), key).toEqual(REFUSED[lost])
+      // One located refusal per named user, none for the anonymous record `readInline` names.
+      const uses = program.diagnostics.filter((d) => d.code === "TSL-E217").map((d) => `${short(d.span.file)}#${/: (\S+) uses /.exec(d.message)?.[1]}`)
+      expect(uses.sort(), key).toEqual(Object.entries(REFUSED[lost]!).filter(([, outcome]) => outcome === "refused:TSL-E217").map(([id]) => id).sort())
+      expect(program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => d.message), key).toEqual([expect.stringContaining(`the collection of the type declaration ${lost} failed`)])
+    }
+    expect(Object.keys(interrupted).sort()).toEqual(["Gauge", "Holder", "Unit"])
+  }, 600_000)
 })

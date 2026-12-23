@@ -3,7 +3,7 @@ id: T-P6-102
 title: "A contained checker panic while a record class is collected throws the extraction, or drops the class without a refusal"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf136-impl-T-P6-102
 claimed_at: 2026-12-23T18:53Z
 size: S
