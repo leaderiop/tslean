@@ -1,0 +1,421 @@
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, nextInQueue, ownerProvablyDead, SlotTimeoutError, testWorkers } from "../scripts/lib/check-slots.mjs"
+
+/** The heavy-run queue (T-P6-115): `scripts/heavy.mjs` over scripts/lib/check-slots.mjs, with real processes and a private slot directory. */
+
+const HEAVY = path.resolve("scripts/heavy.mjs")
+const RUN_CHECK = path.resolve("scripts/run-check.mjs")
+
+let dir: string
+let slots: string
+const children: ChildProcess[] = []
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(os.tmpdir(), "tsl-heavy-test-"))
+  slots = path.join(dir, "slots")
+})
+afterEach(async () => {
+  for (const child of children.splice(0)) {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM")
+    await exited(child)
+  }
+  rmSync(dir, { recursive: true, force: true })
+})
+
+// This file may itself run under a queued run: its variables are cleared, and the guard is off unless a test sets it.
+const environment = (extra: Record<string, string> = {}) => ({
+  ...process.env,
+  TSL_SLOT_DIR: slots,
+  TSL_CHECK_SLOT_HELD: "",
+  TSL_HEAVY_TOKEN: "",
+  TSL_HEAVY_MAX_LOAD: "1000000",
+  TSL_HEAVY_SETTLE_MS: "0",
+  TSL_HEAVY_POLL_MS: "50",
+  TSL_VITEST_WORKERS: "",
+  TSL_VITEST_SPAWN_WORKERS: "",
+  ...extra,
+})
+const heavy = (args: string[], extra?: Record<string, string>) => {
+  const result = spawnSync(process.execPath, [HEAVY, ...args], { encoding: "utf8", env: environment(extra), timeout: 25_000 })
+  return { status: result.status, signal: result.signal, stdout: result.stdout, stderr: result.stderr }
+}
+const start = (args: string[], extra?: Record<string, string>) => {
+  const child = spawn(process.execPath, [HEAVY, ...args], { env: environment(extra), stdio: "ignore" })
+  children.push(child)
+  return child
+}
+const exited = (child: ChildProcess) => new Promise<void>((resolve) => (child.exitCode !== null || child.signalCode !== null ? resolve() : child.on("exit", () => resolve())))
+const names = (prefix: string) => (existsSync(slots) ? readdirSync(slots).filter((name) => name.startsWith(prefix)).sort() : [])
+const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 })
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** A command that logs `in <label>`, waits for the file `go-<label>`, and logs `out <label>`. */
+const step = (label: string) => ["sh", "-c", `echo "in ${label}" >> "${dir}/log"; while [ ! -e "${dir}/go-${label}" ]; do sleep 0.02; done; echo "out ${label}" >> "${dir}/log"`]
+const go = (label: string) => writeFileSync(path.join(dir, `go-${label}`), "")
+const log = () => (existsSync(path.join(dir, "log")) ? readFileSync(path.join(dir, "log"), "utf8").trim().split("\n") : [])
+/** Long enough for several polls of every waiter (50 ms each): what has not started by then is held back. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 700))
+
+describe("which run is next", () => {
+  type Run = { kind: string; train?: boolean; token: string }
+  const full: Run = { kind: "full", token: "full" }
+  const suite: Run = { kind: "suite", token: "suite" }
+  const train: Run = { kind: "full", train: true, token: "train" }
+  const next = (live: string[], waiting: Run[]) => nextInQueue(live, waiting)?.token ?? null
+
+  it("one full check, three suites, one suite beside a live full check", () => {
+    expect(next([], [])).toBe(null)
+    expect(next([], [full])).toBe("full")
+    expect(next(["full"], [full])).toBe(null)
+    expect(next(["suite", "suite"], [suite])).toBe("suite")
+    expect(next(["suite", "suite", "suite"], [suite])).toBe(null)
+    expect(next(["full"], [suite])).toBe("suite")
+    expect(next(["full", "suite"], [suite])).toBe(null)
+  })
+  it("a full check starts beside at most one live suite", () => {
+    expect(next(["suite"], [full])).toBe("full")
+    expect(next(["suite", "suite"], [full])).toBe(null)
+  })
+  it("suites do not pass a full check that waits for suites, so a stream of suites cannot starve it", () => {
+    expect(next(["suite", "suite"], [full, suite])).toBe(null)
+  })
+  it("a suite passes a second full check while the first one runs, and never a waiting train", () => {
+    expect(next(["full"], [full, suite])).toBe("suite")
+    expect(next(["full", "suite"], [full, suite])).toBe(null)
+    expect(next(["full"], [train, suite])).toBe(null)
+    expect(next(["suite", "suite", "suite"], [suite, full])).toBe(null)
+  })
+})
+
+describe("heavy.mjs: limits and order", () => {
+  it("three suites run together, the fourth waits; a full check waits for all but one", async () => {
+    for (const label of ["a", "b", "c", "d"]) {
+      start(["--kind", "suite", "--", ...step(label)])
+      await until(() => expect(names("slot-").length + names("wait-").length).toBe("abcd".indexOf(label) + 1))
+    }
+    await until(() => expect(log().sort()).toEqual(["in a", "in b", "in c"]))
+    start(["--kind", "full", "--", ...step("full")])
+    await until(() => expect(names("wait-")).toHaveLength(2))
+    await settle()
+    expect(log()).toHaveLength(3)
+    expect(names("slot-suite-")).toHaveLength(3)
+    go("a")
+    await until(() => expect(log()).toContain("in d"))
+    go("b")
+    await until(() => expect(log()).toContain("out b"))
+    await settle()
+    expect(log()).not.toContain("in full")
+    go("c")
+    await until(() => expect(log()).toContain("in full"))
+    expect(log()).not.toContain("out d")
+    for (const label of ["d", "full"]) go(label)
+    await Promise.all(children.map(exited))
+    expect(readdirSync(slots)).toEqual(["gate"])
+    expect(readdirSync(path.join(slots, "gate"))).toEqual([])
+  }, 60_000)
+
+  it("beside a live full check one suite runs; a second full check waits; the train goes before runs that came first", async () => {
+    start(["--kind", "full", "--", ...step("first")])
+    await until(() => expect(log()).toEqual(["in first"]))
+    start(["--kind", "full", "--", ...step("second")])
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    start(["--kind", "suite", "--", ...step("suite")])
+    await until(() => expect(log()).toContain("in suite"))
+    start(["--kind", "suite", "--", ...step("late")])
+    await until(() => expect(names("wait-")).toHaveLength(2))
+    start(["--kind", "full", "--train", "--", ...step("train")])
+    await until(() => expect(names("wait-")).toHaveLength(3))
+    const status = heavy(["--status"]).stdout.split("\n")
+    expect(status.filter((line) => line.startsWith("slot-"))).toHaveLength(2)
+    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c /)
+    go("suite")
+    await until(() => expect(log()).toContain("out suite"))
+    await settle()
+    expect(log()).toHaveLength(3)
+    go("first")
+    await until(() => expect(log()).toContain("in train"))
+    await settle()
+    expect(log()).not.toContain("in second")
+    go("train")
+    await until(() => expect(log()).toContain("in second"))
+    for (const label of ["second", "late"]) go(label)
+    await Promise.all(children.map(exited))
+  }, 60_000)
+
+  it("many waiters that find the same free place never admit more than the limit", async () => {
+    const command = ["sh", "-c", `echo in >> "${dir}/log"; sleep 0.15; echo out >> "${dir}/log"`]
+    for (let index = 0; index < 8; index++) start(["--kind", "suite", "--", ...command], { TSL_HEAVY_POLL_MS: "10" })
+    await Promise.all(children.map(exited))
+    let running = 0
+    let peak = 0
+    for (const line of log()) peak = Math.max(peak, (running += line === "in" ? 1 : -1))
+    expect(log()).toHaveLength(16)
+    expect(peak).toBe(3)
+  }, 60_000)
+})
+
+describe("heavy.mjs: the command's result", () => {
+  it("passes the exit code, the arguments and the output on, and frees the slot", () => {
+    const result = heavy(["--kind", "suite", "--", "sh", "-c", 'echo "$1"; exit 37', "sh", "--kind x"])
+    expect(result.status).toBe(37)
+    expect(result.stdout).toBe("--kind x\n")
+    expect(heavy(["--kind", "full", "--", "true"]).status).toBe(0)
+    expect(readdirSync(slots)).toEqual(["gate"])
+  })
+  it("ends by the signal that ended the command", () => {
+    const result = heavy(["--kind", "suite", "--", "sh", "-c", "kill -KILL $$"])
+    expect([result.status, result.signal]).toEqual([null, "SIGKILL"])
+    expect(heavy(["--kind", "suite", "--", "sh", "-c", "kill -TERM $$"]).signal).toBe("SIGTERM")
+    expect(names("slot-")).toEqual([])
+  })
+  it("passes SIGTERM, SIGINT and SIGHUP to the whole process group of the command, and reports its exit code", async () => {
+    for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
+      const child = start(["--kind", "suite", "--", process.execPath, "-e", `
+        const { spawn } = require("node:child_process")
+        const inner = spawn(process.execPath, ["-e", "process.on('${signal}', () => process.exit(5)); console.log('up'); setInterval(() => {}, 1000)"], { stdio: ["ignore", "pipe", "ignore"] })
+        process.on("${signal}", () => {})
+        inner.stdout.once("data", () => require("node:fs").writeFileSync(${JSON.stringify(path.join(dir, signal))}, ""))
+        inner.on("exit", (code) => process.exit(code + 40))`])
+      await until(() => expect(existsSync(path.join(dir, signal))).toBe(true))
+      child.kill(signal)
+      await exited(child)
+      expect(child.exitCode, signal).toBe(45)
+      expect(names("slot-")).toEqual([])
+    }
+  }, 60_000)
+  it("a missing command exits 127, bad usage 2; neither leaves anything in the queue", () => {
+    const missing = heavy(["--kind", "suite", "--", path.join(dir, "no-such-command")])
+    expect(missing.status).toBe(127)
+    expect(missing.stderr).toContain("cannot start")
+    expect(readdirSync(slots)).toEqual(["gate"])
+    for (const args of [[], ["--kind", "suite"], ["--kind", "suite", "--"], ["--kind", "other", "--", "true"], ["--", "true"], ["--kind", "suite", "--fast", "--", "true"], ["--kind", "suite", "true"]]) {
+      expect(heavy(args).status, args.join(" ")).toBe(2)
+    }
+  })
+})
+
+describe("heavy.mjs: a killed agent does not block the queue", () => {
+  it("SIGKILL of a running heavy.mjs ends its command, and the next run gets the slot only after that", async () => {
+    const child = start(["--kind", "full", "--", "sh", "-c", `echo $$ > "${dir}/pid"; exec sleep 600`])
+    await until(() => expect(readFileSync(path.join(dir, "pid"), "utf8")).toMatch(/^\d+\n$/))
+    const pid = Number(readFileSync(path.join(dir, "pid"), "utf8"))
+    await until(() => expect(JSON.parse(readFileSync(path.join(slots, "slot-full-0", "owner.json"), "utf8")).group).toBe(pid))
+    child.kill("SIGKILL")
+    // spawnSync blocks this process, so it cannot collect the killed child: the queue has to see through the zombie.
+    const next = heavy(["--kind", "full", "--", "sh", "-c", `kill -s 0 ${pid} 2>/dev/null && echo alive || echo gone`])
+    expect(next.status).toBe(0)
+    expect(next.stdout).toBe("gone\n")
+    expect(alive(pid)).toBe(false)
+  }, 60_000)
+
+  it("a command that ignores TERM is killed", async () => {
+    const child = start(["--kind", "full", "--", "sh", "-c", `trap '' TERM; echo $$ > "${dir}/pid"; while :; do sleep 0.1; done`])
+    await until(() => expect(readFileSync(path.join(dir, "pid"), "utf8")).toMatch(/^\d+\n$/))
+    const pid = Number(readFileSync(path.join(dir, "pid"), "utf8"))
+    await until(() => expect(JSON.parse(readFileSync(path.join(slots, "slot-full-0", "owner.json"), "utf8")).group).toBe(pid))
+    child.kill("SIGKILL")
+    await exited(child)
+    await vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout: 25_000, interval: 100 })
+  }, 60_000)
+
+  it("a slot whose owner is dead but whose command group still runs is not free", async () => {
+    const group = spawn("sleep", ["600"], { detached: true, stdio: "ignore" })
+    const gone = spawnSync(process.execPath, ["-e", ""])
+    const start = spawnSync("ps", ["-o", "lstart=", "-p", String(group.pid)], { encoding: "utf8" }).stdout.trim()
+    const owner = { token: "t", pid: gone.pid, host: os.hostname(), group: group.pid, groupStart: start }
+    try {
+      expect(ownerProvablyDead(owner)).toBe(false)
+      expect(ownerProvablyDead({ ...owner, group: undefined })).toBe(true)
+      expect(ownerProvablyDead({ ...owner, groupStart: "Thu Jan  1 00:00:00 1970" }), "the group number belongs to another process").toBe(true)
+    } finally {
+      process.kill(-group.pid!, "SIGKILL")
+      await exited(group)
+    }
+    await until(() => expect(ownerProvablyDead(owner)).toBe(true))
+  })
+
+  it("the ticket of a killed waiter, or one that cannot be read, holds nobody back", async () => {
+    start(["--kind", "full", "--", ...step("holder")])
+    await until(() => expect(log()).toEqual(["in holder"]))
+    const waiter = start(["--kind", "full", "--train", "--", ...step("never")])
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    waiter.kill("SIGKILL")
+    mkdirSync(path.join(slots, "wait-unreadable"))
+    start(["--kind", "full", "--", ...step("next")])
+    go("holder")
+    await until(() => expect(log()).toContain("in next"))
+    expect(names("wait-")).toEqual(["wait-unreadable"])
+    go("next")
+  }, 60_000)
+
+  it("a waiter that is told to stop leaves the queue and never starts its command", async () => {
+    start(["--kind", "full", "--", ...step("holder")])
+    await until(() => expect(log()).toEqual(["in holder"]))
+    const waiter = start(["--kind", "full", "--", ...step("never")])
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    waiter.kill("SIGTERM")
+    await exited(waiter)
+    expect(waiter.exitCode).toBe(143)
+    expect(names("wait-")).toEqual([])
+    go("holder")
+    await exited(children[0]!)
+    expect(log()).toEqual(["in holder", "out holder"])
+  }, 60_000)
+})
+
+describe("the load guard", () => {
+  const guarded = (load: () => number, extra = {}) => acquireSlot({ dir: slots, kind: "suite", maxLoad: 24, pollMs: 20, readLoad: load, ...extra })
+
+  it("nothing starts above the limit; a run starts at the limit", async () => {
+    await expect(guarded(() => 24.01, { timeoutMs: 200 })).rejects.toThrow(/the 1-minute load is 24\.0, above 24/)
+    await expect(guarded(() => Number.NaN, { timeoutMs: 200 })).rejects.toThrow(SlotTimeoutError)
+    expect(readdirSync(slots)).toEqual([])
+    let load = 60
+    setTimeout(() => (load = 24), 300)
+    const queued = Date.now()
+    const slot = await guarded(() => load)
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(290)
+    slot.release()
+  })
+  it("the next run waits until the previous start shows in the load", async () => {
+    const first = await guarded(() => 0, { settleMs: 1000 })
+    const at = Date.now()
+    await expect(guarded(() => 0, { settleMs: 1000, timeoutMs: 100 })).rejects.toThrow(/started less than 1 s ago/)
+    const second = await guarded(() => 0, { settleMs: 1000 })
+    expect(Date.now() - at).toBeGreaterThanOrEqual(900)
+    first.release()
+    second.release()
+  })
+  it("heavy.mjs reads the guard: a run above the limit waits", async () => {
+    const child = start(["--kind", "suite", "--", ...step("held")], { TSL_HEAVY_MAX_LOAD: "0" })
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    await settle()
+    expect(log()).toEqual([])
+    child.kill("SIGTERM")
+    await exited(child)
+  })
+  it("the guard cannot be changed for the shared queue", async () => {
+    // XDG_STATE_HOME moves the default directory; "x" would be a usage error (exit 2) if it were read.
+    const shared = { TSL_SLOT_DIR: "", XDG_STATE_HOME: dir, TSL_HEAVY_MAX_LOAD: "x" }
+    expect(heavy(["--kind", "suite", "--", "true"], { TSL_HEAVY_MAX_LOAD: "x" }).status).toBe(2)
+    slots = path.join(dir, "tsl-check-slots")
+    const child = start(["--kind", "suite", "--", ...step("shared")], shared)
+    await until(() => expect(names("slot-").length + names("wait-").length).toBe(1))
+    child.kill("SIGTERM")
+    await exited(child)
+    expect(child.exitCode).not.toBe(2)
+  })
+})
+
+describe("one queue for the machine", () => {
+  it("the default directory does not follow TMPDIR, which differs per worktree", () => {
+    expect(defaultSlotDir({ TMPDIR: "/a" })).toBe(path.join(os.homedir(), ".local/state/tsl-check-slots"))
+    expect(defaultSlotDir({ XDG_STATE_HOME: "/state" })).toBe("/state/tsl-check-slots")
+    expect(defaultSlotDir({ XDG_STATE_HOME: "relative" })).toBe(path.join(os.homedir(), ".local/state/tsl-check-slots"))
+    expect(defaultSlotDir({ TSL_SLOT_DIR: "/own", XDG_STATE_HOME: "/state" })).toBe("/own")
+  })
+  it("an unknown kind is refused", async () => {
+    await expect(acquireSlot({ dir: slots, kind: "huge" })).rejects.toThrow(RangeError)
+  })
+})
+
+describe("heavy.mjs and run-check.mjs", () => {
+  const node = process.execPath
+
+  it("a nested heavy run is refused with exit 6, from heavy.mjs and from a running check", () => {
+    const nested = heavy(["--kind", "suite", "--", node, HEAVY, "--kind", "suite", "--", "true"])
+    expect(nested.status).toBe(6)
+    expect(nested.stderr).toContain("refusing a nested heavy run: this process already runs under slot-suite-0")
+    expect(heavy(["--kind", "suite", "--", "true"], { TSL_CHECK_SLOT_HELD: String(process.pid) }).status).toBe(6)
+  })
+  it("the token counts only for a live slot of the directory in force", async () => {
+    const slot = await acquireSlot({ dir: slots, kind: "full" })
+    expect(heldAdmission({ TSL_SLOT_DIR: slots, TSL_HEAVY_TOKEN: slot.token })).toEqual({ name: "slot-full-0", kind: "full", pid: process.pid })
+    expect(heldAdmission({ TSL_SLOT_DIR: path.join(dir, "other"), TSL_HEAVY_TOKEN: slot.token })).toBe(null)
+    expect(heldAdmission({ TSL_SLOT_DIR: slots, TSL_HEAVY_TOKEN: "other" })).toBe(null)
+    expect(heldAdmission({ TSL_SLOT_DIR: slots })).toBe(null)
+    slot.release()
+    expect(heldAdmission({ TSL_SLOT_DIR: slots, TSL_HEAVY_TOKEN: slot.token })).toBe(null)
+  })
+
+  /** A root with no fixture, a fake lake, and one heavy check step that records the slots and stops the run (exit 9) before vitest. */
+  const checkRoot = () => {
+    const root = path.join(dir, "root")
+    mkdirSync(path.join(root, "fixtures/apps"), { recursive: true })
+    mkdirSync(path.join(root, "scripts/check-steps"), { recursive: true })
+    const lake = path.join(dir, "lake")
+    writeFileSync(lake, "#!/bin/sh\nexit 0\n")
+    chmodSync(lake, 0o755)
+    // The fixed chain runs `node <file>`; a shim that exits 0 stands for it.
+    mkdirSync(path.join(dir, "bin"))
+    writeFileSync(path.join(dir, "bin/node"), "#!/bin/sh\nexit 0\n")
+    chmodSync(path.join(dir, "bin/node"), 0o755)
+    writeFileSync(
+      path.join(root, "scripts/check-steps/90-record.mjs"),
+      `import { readdirSync } from "node:fs"
+export const title = "record the slots"
+export const run = () => {
+  console.log("SLOTS " + readdirSync(process.env.TSL_SLOT_DIR).filter((name) => name.startsWith("slot-")).join(","))
+  console.log("WORKERS " + process.env.TSL_VITEST_WORKERS)
+  return 9
+}
+`,
+    )
+    return { cwd: root, env: environment({ TSL_LAKE: lake, TSL_MIN_FREE_GB: "0", TSL_CHECK_PROFILE: "ci", PATH: `${path.join(dir, "bin")}:${process.env.PATH ?? ""}` }) }
+  }
+  const run = (args: string[]) => {
+    const result = spawnSync(node, args, { ...checkRoot(), encoding: "utf8", timeout: 50_000 })
+    return { status: result.status, out: `${result.stdout}${result.stderr}` }
+  }
+
+  it("a full check outside heavy.mjs takes the same full slot by itself, with the same workers", () => {
+    const result = run([RUN_CHECK])
+    expect(result.status, result.out).toBe(9)
+    expect(result.out).toContain("SLOTS slot-full-0\n")
+    expect(result.out).toContain(`WORKERS ${testWorkers("full")}\n`)
+    expect(names("slot-")).toEqual([])
+  }, 60_000)
+  it("a full check under heavy.mjs uses the slot that is held, once", () => {
+    const result = run([HEAVY, "--kind", "full", "--", node, RUN_CHECK])
+    expect(result.status, result.out).toBe(9)
+    expect(result.out).toContain("SLOTS slot-full-0\n")
+    expect(result.out).toMatch(/heavy phase runs in slot-full-0 of .*, held by heavy\.mjs \(pid \d+\)/)
+  }, 60_000)
+  it("a full check is refused in a suite slot, before any step", () => {
+    const result = run([HEAVY, "--kind", "suite", "--", node, RUN_CHECK])
+    expect(result.status).toBe(6)
+    expect(result.out).toContain("refusing to run the full check in slot-suite-0")
+    expect(result.out).not.toContain("STEP ")
+  }, 60_000)
+})
+
+describe("vitest workers of an admitted run", () => {
+  it("is a share of the cores, never below 4, and never above what the caller asked for", () => {
+    expect(testWorkers("full", 32)).toBeGreaterThanOrEqual(testWorkers("suite", 32))
+    expect(testWorkers("full", 32) + testWorkers("suite", 32)).toBeLessThanOrEqual(24)
+    expect(3 * testWorkers("suite", 32)).toBeLessThanOrEqual(24)
+    expect([testWorkers("full", 4), testWorkers("suite", 4)]).toEqual([4, 4])
+    expect(testWorkers("full", 10)).toBeLessThanOrEqual(5)
+    expect([testWorkers("full", 32, "2"), testWorkers("full", 32, "99"), testWorkers("full", 32, ""), testWorkers("full", 32, "x")]).toEqual([2, testWorkers("full", 32), testWorkers("full", 32), testWorkers("full", 32)])
+  })
+  it("caps both worker knobs of vitest.config.ts", () => {
+    const env: Record<string, string | undefined> = { TSL_VITEST_SPAWN_WORKERS: "99" }
+    const workers = capTestWorkers(env, "suite", 32)
+    expect(env).toEqual({ TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SPAWN_WORKERS: String(workers) })
+    const unset = { TSL_VITEST_WORKERS: "3" }
+    capTestWorkers(unset, "suite", 32)
+    expect(unset).toEqual({ TSL_VITEST_WORKERS: "3" })
+    expect(heavy(["--kind", "suite", "--", "sh", "-c", 'echo "$TSL_VITEST_WORKERS"'], { TSL_VITEST_WORKERS: "99" }).stdout).toBe(`${testWorkers("suite")}\n`)
+  })
+})

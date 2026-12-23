@@ -26,6 +26,18 @@
  * the directory is put back, or, if its name was taken meanwhile, kept under
  * `slot-<i>.kept-…` where it still counts as an occupant. A live owner's
  * directory is therefore never deleted.
+ *
+ * The heavy-run queue (T-P6-115) is the same mechanism with a `kind`. A run that
+ * asks for a kind first enters the directory as a ticket `wait-<pid>-<rand>` (the
+ * same owner record), and is admitted by renaming that ticket to
+ * `slot-<kind>-<i>`. `nextInQueue` decides who is next from the names of the live
+ * slots and the owner records of the tickets; the decision and the rename happen
+ * under a one-slot semaphore of this module in `<dir>/gate`, so two waiters never
+ * admit themselves on the same picture. Dead tickets, slots and gate holders are
+ * reaped by the rules above. Plain slots (no kind) keep their own capacity.
+ *
+ * An owner that recorded the process group of its command (`group`) is dead only
+ * when that group is gone too: the machine is still busy while the command runs.
  */
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
@@ -33,12 +45,48 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import os from "node:os"
 import path from "node:path"
 
-const SLOT_NAME = /^slot-\d+/
+const SLOT_NAME = /^slot-(?:(full|suite)-)?\d+/
+const TICKET_NAME = /^wait-/
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Default slot directory; call BEFORE run-check redirects TMPDIR so it stays machine-wide. */
+/**
+ * Default slot directory: one per user, outside every worktree. Not under the temp directory: each agent
+ * points TMPDIR at its own worktree (PROTOCOL §14), which gave every worktree its own private semaphore.
+ */
 export function defaultSlotDir(env = process.env) {
-  return env.TSL_SLOT_DIR !== undefined && env.TSL_SLOT_DIR !== "" ? env.TSL_SLOT_DIR : path.join(os.tmpdir(), "tsl-check-slots")
+  if (env.TSL_SLOT_DIR !== undefined && env.TSL_SLOT_DIR !== "") return env.TSL_SLOT_DIR
+  const state = env.XDG_STATE_HOME !== undefined && path.isAbsolute(env.XDG_STATE_HOME) ? env.XDG_STATE_HOME : path.join(os.homedir(), ".local", "state")
+  return path.join(state, "tsl-check-slots")
+}
+
+export const RUN_KINDS = ["full", "suite"]
+/** Live runs of each kind at one time; `suiteBesideFull` is the suite limit while a full check is live. */
+export const RUN_LIMITS = { full: 1, suite: 3, suiteBesideFull: 1 }
+/** PROTOCOL §14 load guard: no heavy run starts while the 1-minute load average is above this. */
+export const MAX_START_LOAD = 24
+/** The 1-minute load shows a new run late: the next guarded start waits this long after the previous one. */
+export const START_SETTLE_MS = 60_000
+
+const FULL_WORKERS = 6
+const SUITE_WORKERS = 4
+
+/**
+ * vitest workers of an admitted run (measured in T-P6-115, see the README): its share of the cores, never above
+ * the count that measured best and never below 4 (the least vitest.config.ts accepts). A smaller TSL_VITEST_WORKERS of the caller is kept.
+ */
+export function testWorkers(kind, cores = os.availableParallelism(), requested = undefined) {
+  const share = Math.max(4, kind === "full" ? Math.min(FULL_WORKERS, Math.floor(cores / 2)) : Math.min(SUITE_WORKERS, Math.floor(cores / 5)))
+  const wanted = Number(requested)
+  return Number.isInteger(wanted) && wanted >= 1 ? Math.min(wanted, share) : share
+}
+
+/** Sets the worker knobs of vitest.config.ts in `env` to the share of `kind`. Returns the worker count. */
+export function capTestWorkers(env, kind, cores = os.availableParallelism()) {
+  const workers = testWorkers(kind, cores, env.TSL_VITEST_WORKERS)
+  env.TSL_VITEST_WORKERS = String(workers)
+  // vitest.config.ts reads an unset or empty spawn count as "the same as TSL_VITEST_WORKERS".
+  if (env.TSL_VITEST_SPAWN_WORKERS) env.TSL_VITEST_SPAWN_WORKERS = String(testWorkers(kind, cores, env.TSL_VITEST_SPAWN_WORKERS))
+  return workers
 }
 
 /** `TSL_SLOTS` (default floor(cores/4), at least 1). Capacity below 1 is rejected, never waited on. */
@@ -57,6 +105,12 @@ function processStart(pid) {
   return text === "" ? null : text
 }
 
+/** A killed process whose parent has not collected it yet still answers signal 0; it runs nothing. */
+function isZombie(pid) {
+  const result = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" })
+  return result.error === undefined && result.status === 0 && result.stdout.trim().startsWith("Z")
+}
+
 function pidAlive(pid) {
   try {
     process.kill(pid, 0)
@@ -66,16 +120,29 @@ function pidAlive(pid) {
   }
 }
 
+/** True while the process group of a queued command has a member. `start` is the start time of its leader. */
+function groupAlive(group, start) {
+  if (!Number.isInteger(group) || group < 2) return false
+  if (!pidAlive(-group)) return false
+  // The kernel does not reuse a pid while a group of that number exists, so only a live leader can be another process.
+  const current = processStart(group)
+  return current === null || typeof start !== "string" || current === start
+}
+
 /** True only when the owner is provably dead on this host. Unknown means alive. */
 export function ownerProvablyDead(owner) {
   if (owner === null || typeof owner !== "object") return false
+  return processProvablyDead(owner) && !groupAlive(owner.group, owner.groupStart)
+}
+
+function processProvablyDead(owner) {
   if (owner.host !== os.hostname() || !Number.isInteger(owner.pid) || owner.pid < 1) return false
   if (!pidAlive(owner.pid)) return true
   if (typeof owner.procStart === "string") {
     const current = processStart(owner.pid)
     if (current !== null && current !== owner.procStart) return true // pid reused by another process
   }
-  return false
+  return isZombie(owner.pid)
 }
 
 function readOwner(dir) {
@@ -129,7 +196,7 @@ export function reapStaleSlots(dir) {
   }
   const reaped = []
   for (const name of entries) {
-    if (SLOT_NAME.test(name)) {
+    if (SLOT_NAME.test(name) || TICKET_NAME.test(name)) {
       if (reapSlot(dir, name)) reaped.push(name)
     } else if (name.startsWith(".tmp-") || name.startsWith(".reap-")) {
       const pid = Number(name.split("-")[1])
@@ -150,16 +217,82 @@ function occupants(dir) {
   }
 }
 
+/** The queue: every readable ticket, trains first, then by arrival. An unreadable ticket cannot be ordered and never blocks. */
+function queue(dir) {
+  let names
+  try {
+    names = readdirSync(dir).filter((name) => TICKET_NAME.test(name))
+  } catch {
+    return []
+  }
+  return names
+    .map((name) => readOwner(path.join(dir, name)))
+    .filter((owner) => owner !== null && RUN_KINDS.includes(owner.kind) && typeof owner.token === "string")
+    .sort((a, b) => Number(b.train === true) - Number(a.train === true) || a.startedAt - b.startedAt || (a.token < b.token ? -1 : 1))
+}
+
+/**
+ * The waiting run that may start next, or null. `live` holds the kind of every live run, `waiting` is the ordered queue.
+ *
+ * A run that does not fit holds back everything behind it, with one exception: while a full check is live, a suite
+ * passes a second waiting full check, which has to wait for the first one anyway. Nothing passes a waiting train run.
+ */
+export function nextInQueue(live, waiting, limits = RUN_LIMITS) {
+  const full = live.filter((kind) => kind === "full").length
+  const suite = live.filter((kind) => kind === "suite").length
+  const fits = (kind) => (kind === "full" ? full < limits.full && suite <= limits.suiteBesideFull : suite < (full > 0 ? limits.suiteBesideFull : limits.suite))
+  for (const run of waiting) {
+    if (fits(run.kind)) return run
+    if (run.train === true || run.kind !== "full" || full < limits.full) return null
+  }
+  return null
+}
+
+/** The live queued runs of `dir`: `{ name, kind, owner }`. The kind comes from the name, so an unreadable owner still counts. */
+function liveRuns(dir) {
+  return occupants(dir).flatMap((name) => {
+    const kind = SLOT_NAME.exec(name)?.[1]
+    return kind === undefined ? [] : [{ name, kind, owner: readOwner(path.join(dir, name)) }]
+  })
+}
+
+const describeOwner = (owner) => (owner === null ? "unreadable owner" : `pid ${owner.pid} ${owner.label ?? owner.cwd ?? ""}`.trim())
+
+/** What runs and what waits, one line each (`heavy.mjs --status`). */
+export function describeQueue(dir) {
+  return [
+    ...occupants(dir).map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`),
+    ...queue(dir).map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : ""} ${describeOwner(owner)}`),
+  ]
+}
+
+/**
+ * The admission this process runs under (`heavy.mjs` gives its command TSL_HEAVY_TOKEN), or null. Only a live slot
+ * of the slot directory in force counts: a process with its own TSL_SLOT_DIR is not under the outer run.
+ */
+export function heldAdmission(env = process.env) {
+  const token = env.TSL_HEAVY_TOKEN
+  if (token === undefined || token === "") return null
+  const run = liveRuns(defaultSlotDir(env)).find(({ owner }) => owner?.token === token)
+  return run === undefined || ownerProvablyDead(run.owner) ? null : { name: run.name, kind: run.kind, pid: run.owner.pid }
+}
+
 export class SlotTimeoutError extends Error {}
 
 /**
  * Wait for a free slot and take it (at most `opts.timeoutMs`, then throws SlotTimeoutError). Resolves to `{ name, release() }`; `release` is idempotent
  * and only ever removes the directory that carries this call's own token. The slot is also
- * released on process exit, SIGINT and SIGTERM.
+ * released on process exit, SIGINT and SIGTERM (`signals: false` leaves the two signals to the caller).
+ *
+ * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head, and with
+ * `maxLoad` the run also waits until the 1-minute load is at most that and `settleMs` have passed since the last start.
+ * `slot.update(fields)` adds fields to the owner record (the process group of the command).
  */
 export async function acquireSlot(opts = {}) {
   const dir = opts.dir ?? defaultSlotDir()
-  const slots = opts.slots ?? slotCapacity()
+  const kind = opts.kind ?? null
+  if (kind !== null && !RUN_KINDS.includes(kind)) throw new RangeError(`run kind must be one of ${RUN_KINDS.join(", ")}, got "${kind}"`)
+  const slots = kind === null ? (opts.slots ?? slotCapacity()) : RUN_LIMITS[kind]
   if (!Number.isInteger(slots) || slots < 1) throw new RangeError(`slot capacity must be an integer >= 1, got ${slots}`)
   const log = opts.log ?? (() => {})
   const timeoutMs = opts.timeoutMs ?? null // null = wait forever; run-check passes a bound
@@ -168,8 +301,9 @@ export async function acquireSlot(opts = {}) {
   mkdirSync(dir, { recursive: true })
 
   const token = randomBytes(8).toString("hex")
-  const owner = {
+  let owner = {
     ...(opts.owner ?? {}),
+    ...(kind === null ? {} : { kind, train: opts.train === true }),
     token,
     pid: process.pid,
     host: os.hostname(),
@@ -177,7 +311,7 @@ export async function acquireSlot(opts = {}) {
     procStart: processStart(process.pid),
     cwd: process.cwd(),
   }
-  const mine = path.join(dir, `.tmp-${unique()}`)
+  let mine = path.join(dir, `.tmp-${unique()}`)
   mkdirSync(mine)
   writeFileSync(path.join(mine, "owner.json"), JSON.stringify(owner))
 
@@ -190,6 +324,57 @@ export async function acquireSlot(opts = {}) {
     const name = findHeld()
     if (name !== null) rmSync(path.join(dir, name), { recursive: true, force: true })
     rmSync(mine, { recursive: true, force: true })
+  }
+  /** Rewrite the owner record in `where` atomically: a reader sees the old record or the new one, never half of one. */
+  const writeOwner = (where, fields) => {
+    owner = { ...owner, ...fields }
+    const next = path.join(where, `.owner-${unique()}`)
+    writeFileSync(next, JSON.stringify(owner))
+    renameSync(next, path.join(where, "owner.json"))
+  }
+  const update = (fields) => {
+    const name = held === null ? null : findHeld()
+    if (name !== null) writeOwner(path.join(dir, name), fields)
+  }
+  /** Take the first free `<prefix><i>`; null when all `count` names are taken. */
+  const take = (prefix, count) => {
+    for (let index = 0; index < count; index++) {
+      const name = `${prefix}${index}`
+      try {
+        renameSync(mine, path.join(dir, name))
+        held = { name }
+        return { name, token, release, update }
+      } catch (error) {
+        if (!["EEXIST", "ENOTEMPTY", "EISDIR", "ENOTDIR"].includes(error.code)) throw error
+      }
+    }
+    return null
+  }
+  /** Why this queued run may not start now, or null when it is next and the guard allows it. */
+  const heldBack = () => {
+    const live = liveRuns(dir)
+    const waiting = queue(dir)
+    if (nextInQueue(live.map((run) => run.kind), waiting)?.token !== token) return `place ${waiting.findIndex((run) => run.token === token) + 1} of ${waiting.length} in the queue`
+    if (opts.maxLoad === undefined) return null
+    const load = (opts.readLoad ?? (() => os.loadavg()[0]))()
+    if (!(load <= opts.maxLoad)) return `next in the queue; the 1-minute load is ${load.toFixed(1)}, above ${opts.maxLoad}`
+    const last = Math.max(0, ...live.map((run) => run.owner?.admittedAt ?? 0))
+    return Math.abs(Date.now() - last) < (opts.settleMs ?? 0) ? `next in the queue; the previous run started less than ${opts.settleMs / 1000} s ago` : null
+  }
+  /** One admission attempt: `{ slot }` or `{ reason }`. The gate is only taken when this run looks admissible. */
+  const admit = async () => {
+    let reason = heldBack()
+    if (reason !== null) return { reason }
+    const gate = await acquireSlot({ dir: path.join(dir, "gate"), slots: 1, signals: opts.signals })
+    try {
+      reason = heldBack()
+      if (reason !== null) return { reason }
+      writeOwner(mine, { admittedAt: Date.now() })
+      const slot = take(`slot-${kind}-`, slots)
+      return slot === null ? { reason: "its slot names are taken" } : { slot }
+    } finally {
+      gate.release()
+    }
   }
   const onExit = () => release()
   const onSignal = (signal) => () => {
@@ -204,39 +389,44 @@ export async function acquireSlot(opts = {}) {
     process.off("SIGTERM", sigterm)
   }
   process.on("exit", onExit)
-  process.on("SIGINT", sigint)
-  process.on("SIGTERM", sigterm)
+  if (opts.signals !== false) {
+    process.on("SIGINT", sigint)
+    process.on("SIGTERM", sigterm)
+  }
   held = { pending: true }
 
   let lastLog = 0
   try {
+    if (kind !== null) {
+      const ticket = path.join(dir, `wait-${unique()}`)
+      renameSync(mine, ticket) // the queue sees the ticket with its owner record, or not at all
+      mine = ticket
+    }
     for (;;) {
       reapStaleSlots(dir)
-      for (let index = 0; index < slots; index++) {
-        const slotPath = path.join(dir, `slot-${index}`)
-        try {
-          renameSync(mine, slotPath)
-          held = { name: `slot-${index}` }
-          return { name: `slot-${index}`, release }
-        } catch (error) {
-          if (!["EEXIST", "ENOTEMPTY", "EISDIR", "ENOTDIR"].includes(error.code)) throw error
-        }
+      let reason = null
+      if (kind === null) {
+        const slot = take("slot-", slots)
+        if (slot !== null) return slot
+      } else {
+        const outcome = await admit()
+        if (outcome.slot !== undefined) return outcome.slot
+        reason = outcome.reason
       }
       const describeHolders = () =>
         occupants(dir)
-          .map((name) => {
-            const other = readOwner(path.join(dir, name))
-            return other === null ? `${name}: unreadable owner` : `${name}: pid ${other.pid} ${other.label ?? other.cwd ?? ""}`.trim()
-          })
-          .join("; ")
+          .map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`)
+          .join("; ") || "nobody"
+      const total = kind === null ? `${slots} total` : `${kind}: ${reason}`
       if (timeoutMs !== null && Date.now() - waitStart >= timeoutMs) {
-        throw new SlotTimeoutError(`no check slot became free within ${Math.round(timeoutMs / 1000)} s (${slots} total; held by ${describeHolders()})`)
+        throw new SlotTimeoutError(`no check slot became free within ${Math.round(timeoutMs / 1000)} s (${total}; held by ${describeHolders()})`)
       }
       if (Date.now() - lastLog > 30_000) {
         lastLog = Date.now()
-        log(`waiting for a check slot (${slots} total; held by ${describeHolders()})`)
+        log(`waiting for a check slot (${total}; held by ${describeHolders()})`)
       }
-      await sleep(200 + Math.floor(Math.random() * 100))
+      const poll = opts.pollMs ?? 200
+      await sleep(poll + Math.floor(Math.random() * (poll / 2)))
     }
   } catch (error) {
     release()

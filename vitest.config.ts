@@ -248,6 +248,7 @@ export const SPAWNING_TESTS = [
   "tests/check-fixture-types.test.ts",
   "tests/check-plan.test.ts",
   "tests/check-slots.test.ts",
+  "tests/heavy-queue.test.ts",
   "tests/check-step-10-adapter.test.ts",
   "tests/check-step-10-plan-lint.test.ts",
   "tests/check-translate-imports.test.ts",
@@ -294,8 +295,11 @@ const integerEnv = (name: string, fallback: number): number => {
 
 /** TSL_VITEST_SERIAL=1: every project runs its files one at a time (the pre-T-TRK-02 behaviour), for order-dependence debugging. */
 const serial = process.env.TSL_VITEST_SERIAL === "1"
-/** TSL_VITEST_WORKERS (unit project, and by default the spawning one): default 4, clamped to 4..6. */
-const unitWorkers = Math.min(6, Math.max(4, integerEnv("TSL_VITEST_WORKERS", 4)))
+/**
+ * TSL_VITEST_WORKERS (unit project, and by default the spawning one): default 4, clamped to 4..16. A run admitted by the
+ * heavy-run queue gets its share of the cores here (`capTestWorkers`, scripts/lib/check-slots.mjs).
+ */
+const unitWorkers = Math.min(16, Math.max(4, integerEnv("TSL_VITEST_WORKERS", 4)))
 /**
  * TSL_VITEST_SPAWN_WORKERS (spawning project): default = the unit project's worker count.
  * Vitest forbids two projects with different maxWorkers in one group and runs groups one after the

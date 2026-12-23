@@ -66,7 +66,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
-import { acquireSlot, defaultSlotDir, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
@@ -419,7 +419,11 @@ function freeGiB(dir) {
   return (stats.bavail * stats.bsize) / 2 ** 30
 }
 
-async function enterHeavyPhase(runTmp, originalTmp, slotDir) {
+/**
+ * `kind: "full"` (the whole `pnpm check`) takes the full-check slot of the heavy-run queue; the partial runs take a plain
+ * slot. Under `scripts/heavy.mjs` the slot is already held: it is used, never taken twice.
+ */
+async function enterHeavyPhase(runTmp, originalTmp, slotDir, kind = null) {
   const minFree = Number(process.env.TSL_MIN_FREE_GB ?? 5)
   if (!Number.isFinite(minFree) || minFree < 0) {
     console.error(`run-check: TSL_MIN_FREE_GB must be a number >= 0, got "${process.env.TSL_MIN_FREE_GB}"`)
@@ -444,6 +448,12 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir) {
     )
     finish(6)
   }
+  if (admission !== null) {
+    process.env.TSL_CHECK_SLOT_HELD = String(process.pid)
+    await mustPass("slot-wait", async () => 0) // no wait: heavy.mjs waited
+    console.log(`run-check: heavy phase runs in ${admission.name} of ${slotDir}, held by heavy.mjs (pid ${admission.pid})`)
+    return
+  }
   const slots = slotCapacity()
   const waitMin = Number(process.env.TSL_SLOT_WAIT_MIN ?? 120)
   if (!Number.isFinite(waitMin) || waitMin < 0) {
@@ -455,7 +465,7 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir) {
     try {
       slot = await acquireSlot({
         dir: slotDir,
-        slots,
+        ...(kind === null ? { slots } : { kind }),
         timeoutMs: waitMin * 60_000,
         owner: { label: `pnpm check in ${ROOT}`, task: path.basename(ROOT) },
         log: (message) => console.error(`run-check: ${message}`),
@@ -469,7 +479,8 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir) {
   })
   process.env.TSL_CHECK_SLOT_HELD = String(process.pid) // children inherit it: a nested heavy run fails fast (above)
   cleanups.push(() => slot.release())
-  console.log(`run-check: heavy phase holds ${slot.name} of ${slots} in ${slotDir}`)
+  if (kind !== null) capTestWorkers(process.env, kind)
+  console.log(`run-check: heavy phase holds ${slot.name}${kind === null ? ` of ${slots}` : ""} in ${slotDir}`)
 }
 
 // --- vitest under the known-failures ratchet --------------------------------
@@ -597,7 +608,8 @@ console.log(
 )
 
 const originalTmp = os.tmpdir()
-const slotDir = defaultSlotDir() // resolved before TMPDIR is redirected: the slots are machine-wide
+const slotDir = defaultSlotDir()
+const admission = heldAdmission() // the slot heavy.mjs holds for this run, if it started it
 const runTmp = setUpRunTmp()
 
 const stepOnly = process.argv.indexOf("--step")
@@ -635,6 +647,10 @@ if (vitestOnly !== -1) {
   finish(partialCode(0))
 }
 
+if (admission !== null && admission.kind !== "full") {
+  console.error(`run-check: refusing to run the full check in ${admission.name}: start it with \`node scripts/heavy.mjs --kind full -- pnpm check\``)
+  finish(6)
+}
 const checkSteps = await discoverCheckSteps()
 console.log(`check-steps: ${checkSteps.length} modules`)
 const staticSteps = checkSteps.filter((step) => step.number >= 10 && step.number <= 19)
@@ -654,7 +670,7 @@ for (const step of EARLY_STEPS.filter((s) => s.kind === "script")) {
 
 // 2. heavy phase: slot + disk guard, then the Lake group in numeric order (the cheap modules among
 //    them run under the slot too, which costs nothing), then the long vitest run last
-await enterHeavyPhase(runTmp, originalTmp, slotDir)
+await enterHeavyPhase(runTmp, originalTmp, slotDir, "full")
 await mustPass("lake-build:EffectLean", () => lakeBuild(["EffectLean"]))
 for (const step of heavySteps) await runCheckStep(step)
 await mustPass("vitest", () => runVitest(runTmp))

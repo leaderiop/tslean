@@ -16,7 +16,7 @@ All modules outside the static band run after the fixed legacy chain, ordered by
 
 ## Run order and timing
 
-`scripts/run-check.mjs` runs, in this order: the static band (10–19) and the spec gates; the legacy chain (contracts, then the `check(...)` fixtures through a bounded pool, then the report scripts); then the **heavy phase**, which holds one machine-wide slot: `lake build EffectLean`, every check-step from 49 on in numeric order (typecheck, front hygiene, goldens, Lake builds and audits, DRT, scenarios, seam), and **vitest last** (the oracle and DRT tests run `lake build tsl-oracle` themselves).
+`scripts/run-check.mjs` runs, in this order: the static band (10–19) and the spec gates; the legacy chain (contracts, then the `check(...)` fixtures through a bounded pool, then the report scripts); then the **heavy phase**, which holds the machine-wide full-check slot (see "The heavy-run queue"): `lake build EffectLean`, every check-step from 49 on in numeric order (typecheck, front hygiene, goldens, Lake builds and audits, DRT, scenarios, seam), and **vitest last** (the oracle and DRT tests run `lake build tsl-oracle` themselves).
 
 Every step prints `STEP <name> <ms>` as it ends. At the end of the run, green or red, a `STEP-SUMMARY` table lists all steps slowest first. A step name is the module file name without `.mjs` (`82-lean-seam`), or `check:<fixture>+<proof>`, `contract:<fixture>`, `script:<name>`, `static:<name>`, `lake-build:EffectLean`, `slot-wait`, `vitest`.
 
@@ -27,20 +27,31 @@ All optional. Defaults are chosen for a shared 12-core machine.
 | Variable | Default | Effect |
 |---|---|---|
 | `TSL_VITEST_SERIAL=1` | off | Every vitest project runs its files one at a time (the behaviour before T-TRK-02). Use it to debug an order-dependent file. |
-| `TSL_VITEST_WORKERS` | `4` | Worker threads of the `unit` project (Lean-free files) and, unless `TSL_VITEST_SPAWN_WORKERS` differs, of the `spawning` project too: one shared pool. Clamped to 4–6. |
+| `TSL_VITEST_WORKERS` | `4`; an admitted run: its share of the cores (below) | Worker threads of the `unit` project (Lean-free files) and, unless `TSL_VITEST_SPAWN_WORKERS` differs, of the `spawning` project too: one shared pool. Clamped to 4–16. An admitted run lowers a larger value to its share. |
 | `TSL_VITEST_SPAWN_WORKERS` | same as `TSL_VITEST_WORKERS` | Worker threads of the `spawning` project (files that start lake, lean, the CLI or tsl-oracle). A different value is allowed, but vitest then runs the two projects one after the other (spawning first), which is slower: measured 425 s with 2 against 285 s shared at load 9. |
 | `TSL_CHECK_JOBS` | `min(4, cores/3)` | Width of the in-process pools (the `check(...)` fixtures of `run-check`, the 47 fixtures of step 14). `1` restores the serial loop. |
-| `TSL_SLOTS` | `floor(cores/4)`, at least 1 | Capacity of the machine-wide semaphore taken for the heavy phase. `0` or a non-integer is rejected. |
+| `TSL_SLOTS` | `floor(cores/4)`, at least 1 | Capacity of the machine-wide semaphore taken for the heavy phase of a partial run (`--step`, `--vitest-only`). The full check takes the one full slot of the heavy-run queue instead. `0` or a non-integer is rejected. |
 | `TSL_SLOT_WAIT_MIN` | `120` | Minutes the heavy phase waits for a slot before failing with exit 6 (the message names the holders). |
 | `TSL_PARTIAL_OK` | unset | `1` makes a successful partial run (`--step`, `--vitest-only`, `--ratchet-report`) exit 0 instead of 3. Never needed for `pnpm check`. |
 | `TSL_CHECK_STEPS_DIR` | `scripts/check-steps` | Read by `--step` only (the full run ignores it): the directory whose modules `--step` discovers. For the run-check tests, which use a scratch directory. |
-| `TSL_SLOT_DIR` | `<os tmpdir>/tsl-check-slots` | Where the slot directories live. Each slot holds an `owner.json` (pid, host, start time, process start time, worktree, label). A slot whose owner is provably dead on this host (pid gone, or the pid now belongs to another process) is reaped; an owner on another host or with an unreadable record is never reaped. |
+| `TSL_SLOT_DIR` | `$XDG_STATE_HOME/tsl-check-slots`, else `~/.local/state/tsl-check-slots` | Where the slot directories and the heavy-run queue live: one directory for all worktrees (before T-P6-115 it followed `TMPDIR`, which every agent points at its own worktree). Setting it makes a private queue: for tests only. Each slot holds an `owner.json` (pid, host, start time, process start time, worktree, label). A slot whose owner is provably dead on this host (pid gone, or the pid now belongs to another process) is reaped; an owner on another host or with an unreadable record is never reaped. |
 | `TSL_MIN_FREE_GB` | `5` | The heavy phase refuses to start with less free space on the temp volume (and the worktree volume). The message names the `find` command that lists stale `tsl-*` directories; nothing outside the worktree is ever deleted by the script. |
 | `TSL_CHECK_PROFILE` | `ci` when `GITHUB_ACTIONS=true`; else, while mutation is deferred (D-21), the `ci` skips with the D-21 reason; else `local` | T-P4-22, owner decision 2026-12-13 ("do not run mutation tests on ci"; `scripts/lib/check-profile.mjs`). `ci` (set by `.github/workflows/check.yml`) skips check-step 68, excludes the six Stryker-launching test files from every vitest project, and makes step 65 refuse `TSL_MUTATION=pr\|nightly`; each skip prints one line ending in "skipped on CI (owner decision 2026-12-13)" and the step summary counts them apart. `local` skips nothing. Any other value is refused (exit 2). **While `MUTATION_DEFERRED` is true in that module** (D-21 item 6, T-TRK-46), unset or empty outside CI skips, excludes and refuses the same as `ci`, and each line names D-21. An excluded test file then needs `TSL_CHECK_PROFILE=local`, also in a direct `npx vitest run <file>`. |
 
 The vitest phase's echo cuts every line at 10,000 characters and names how many were cut (`scripts/lib/line-cap.mjs`, T-P4-22: a 2 MB line stalled the GitHub log for an hour); the JSON report and the unhandled-error scan read the whole output.
 
 `TMPDIR` of every child is `<worktree>/.reports/tmp/check-<pid>` (git-ignored) and the directory is removed when the run ends, green or red, so vitest's `tsl-scenario-*`, `tsl-verify-*` and axiom-audit scratch directories go with it. Directories of dead earlier runs in `.reports/tmp/` are swept at the start.
+
+## The heavy-run queue (T-P6-115)
+
+`node scripts/heavy.mjs --kind full|suite [--train] -- <command>` waits for room on the machine, runs the command and passes its exit code on. PROTOCOL §14 says which commands must use it. `--status` prints what runs and what waits.
+
+- **Limits** (`RUN_LIMITS` in `scripts/lib/check-slots.mjs`): one full check; three suites, or one beside a live full check. A full check starts when at most one suite is live.
+- **Order**: `--train` first, then arrival. A run that does not fit holds back the runs behind it, so suites cannot starve a full check. One exception: while a full check is live, a suite may pass a second waiting full check. Nothing passes a waiting train.
+- **Guard**: no start while the 1-minute load is above 24, nor in the 60 s after the previous start, because the load shows a new run late. `TSL_HEAVY_MAX_LOAD`, `TSL_HEAVY_SETTLE_MS` and `TSL_HEAVY_POLL_MS` change this for the tests and are read only with a private `TSL_SLOT_DIR`.
+- **Death**: the slot of a dead owner is freed by the next run that looks. The command runs in its own process group, whose number is in the owner record. When `heavy.mjs` is killed, a watchdog ends that group (TERM, then KILL after 10 s), and the slot counts as taken until the group is gone.
+- **`pnpm check` without `heavy.mjs`** takes the same full slot by itself, at its heavy phase, for at most `TSL_SLOT_WAIT_MIN` minutes and without the load guard. Under `heavy.mjs --kind full` it uses the slot already held. In a `suite` slot it refuses to run (exit 6), and so does any queued run started inside another.
+- **Workers**: WORKERS_TEXT
 
 ## Known failures (`tests/known-failures.json`)
 
