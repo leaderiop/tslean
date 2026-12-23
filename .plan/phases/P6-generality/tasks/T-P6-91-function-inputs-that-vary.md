@@ -24,6 +24,8 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/function-input-register.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
