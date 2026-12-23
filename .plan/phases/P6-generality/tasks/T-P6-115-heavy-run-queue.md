@@ -3,7 +3,7 @@ id: T-P6-115
 title: "Heavy commands of all agents go through one machine-wide queue, and the merge train goes first"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf138-impl-T-P6-115
 claimed_at: 2026-12-23T18:36Z
 size: M
@@ -122,3 +122,32 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
 - Deviations: 1 and 2 of the implementer accepted. The older-branch rule and the SIGSTOP waiter (its Open list) accepted.
 - Open: four `heavy.mjs` processes of this worktree still run since 19:56 to 20:03 CET with slot directories `/tmp/tsl-heavy-test-*` (pids 3455317, 3512970, 3588365, 3778569, one process group). They look like leftovers of the implementer's mutation runs; I did not start them and left them. The implementer ends them. They are in no shared queue.
 - Next: fix F1 to F3. §7 (a) and (b) still apply, so the next review runs the full check once and merges solo.
+
+### 2026-12-23T21:33Z · wf138-impl-T-P6-115 · in-progress → review
+- Did: the three findings of the review of 2026-12-23T21:26Z.
+  - **F1:** `processStart` (`scripts/lib/check-slots.mjs`) is exported and runs `ps` with `LC_ALL=C` and `TZ=UTC`; `scripts/heavy.mjs` uses it instead of its own copy. Three tests: a live run started in one zone keeps its slot under `--status` from another zone and a second full run from there waits; the same for the command group of a killed run; `ps` gets the fixed locale and zone (with a stand-in `ps`, so no installed locale is needed).
+  - **F2:** a test loads `vitest.config.ts` with `TSL_VITEST_WORKERS` = `testWorkers("full", 32)` and reads the worker count of each project.
+  - **F3:** a test with an older and a fresh live run, in both orders: the next run waits for the fresh one, and starts when both are old.
+  - `tests/check-slots.test.ts`: its own `ps` helper read the start time in the caller's zone, so it no longer matches the record; it uses `processStart`. Touches amended on `main` first (§6 step 3, plan commit c45549718; no active task held the file).
+- Acceptance:
+  - `npx vitest run` of heavy-queue, check-slots, check-plan, vitest-projects, run-check, run-check-known-failures, pipe-12-lean-scripts → exit 0, 359 passed (354 before, 5 new)
+  - `TZ=America/New_York npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` → exit 0, 50 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → deferred to §9 step 5; not run on this tree (Deviations 1)
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-115` 0
+- Reproduction of F1, repeated with a private `TSL_SLOT_DIR` and a live `--kind full -- sleep 12`: `TZ=UTC … --status` and `LC_ALL=fr_FR.UTF-8 … --status` both list `slot-full-0`; `TZ=UTC … --kind full -- true` started after 11 s, when the first run had ended.
+- Tree: e6ccc7f70c858ee95d315965a11b5ec79e9bd9e1 (before this entry); base c45549718
+- Baseline-only: not judged (no full run on this tree)
+- Probes: 9 mutants by hand against heavy-queue and check-slots, 9 killed. Mutation → killing test:
+  - no `TZ`; the caller's whole environment → "a live run keeps its slot …", "the command group of a killed run …", "ps gets a fixed locale and zone …"
+  - no `LC_ALL` → "ps gets a fixed locale and zone …"
+  - `groupStart` from a plain `ps`; `groupStart` not recorded → "the command group of a killed run …"
+  - `Math.min(16, …)` → `Math.min(6, …)` in `vitest.config.ts` → "vitest.config.ts runs the count …"
+  - settle time from the oldest start, from the first run only, from the last run only → "with several live runs, the latest start counts"
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry
+- Deviations:
+  1. No second full check: §7 allows one only to confirm the fix of a failure the first one found, and the first one was green. The reviewer's solo run covers this tree.
+- Open: the four `heavy.mjs` processes named in the review (pids 3455317, 3512970, 3588365, 3778569) still run. This session did not start them, so it did not stop them; the owner can end them. They use private slot directories and hold no place in the shared queue. The mutation runs of this entry left no process behind.
+- Next: §7 (a) and (b) still apply: one full check by the reviewer, then a solo merge.
