@@ -3,7 +3,7 @@ id: T-P6-91
 title: "What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf135-impl-T-P6-91
 claimed_at: 2026-12-23T06:15Z
 size: M
@@ -59,7 +59,7 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 - [x] `npx vitest run packages/front/test/function-parameter-determinism.test.ts` → exit 0: a parameter, a field, a port operation, a known function value (no entry)
 - [x] `ts-lean verify` lists the reliance for a theorem about `viaFn`
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [x] Hand-applied mutants of the new rule are killed
+- [ ] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -140,3 +140,31 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 - Baseline-only: not judged (no full check). Flakes: none. Load 8 to 17.
 - Deviations: none new. The analysis ignores the order of statements, so `f = () => 1; return f()` on a parameter has an entry it does not need.
 - Next: review.
+
+### 2026-12-23T08:24Z · wf135-rev-T-P6-91 · review → in-progress (changes requested, tests only)
+- F1 and F2 are fixed. The implementation has no known fault: this finding needs no change under `src/`.
+- Findings:
+  - [ ] **F3 (test gap, soundness rule).** Seven hand-applied mutants of `packages/front/src/external-reads.ts` each drop an entry of a declaration the front end extracts, and `function-parameter-determinism.test.ts` stays green (43 passed). The first is the sibling of F1: a `let` given the function and then assigned a known one. §7 asks a test for a survivor. Add these shapes to the fixture and one row each to `RELIES` (each has exactly one entry today; `Fn`, `one`, `Effect` are the fixture's):
+
+    | Mutant | Shape that kills it |
+    | --- | --- |
+    | `scopeOf`: only the last value kept (`else bindings.set(id, [value])`) | `(f: Fn, c: boolean): number => { let g = f; if (c) { g = () => 1 } return g() }` |
+    | `assumeCast` answers `[]` | `(f: Fn \| undefined): number => { const g = f as Fn; return g() }` |
+    | `call`: only the first source of the callee (`callee.slice(0, 1)`) | `(f: Fn, c: boolean): number => { const a = () => () => 1; const b = () => f; const h = c ? a : b; const g = h(); return g() }` |
+    | `answered`: only the first `return` (`.slice(0, 1)`) | `pickLate = (f: Fn, c: boolean): Fn => { if (c) { return one } return f }` (no entry), and `(f: Fn): number => { const g = pickLate(f, false); return g() }` |
+    | `sourcesOfName`: the key without `scope.owner` | `makeG = (f: Fn): Fn => { const g = f; return g }` (no entry), and `(f: Fn): number => { const g = makeG(f); return g() }` |
+    | `answersUnbuilt`: `sources.every` for `sources.some` | `(e: Effect.Effect<number>, c: boolean) => { const k = c ? () => Effect.succeed(1) : () => e; return Effect.flatMap(Effect.succeed(1), k) }` |
+    | `answersUnbuilt`: only the first `return` (`.slice(0, 1)` before `.some`) | `(e: Effect.Effect<number>, c: boolean) => Effect.flatMap(Effect.succeed(1), () => { if (c) { return Effect.succeed(1) } return e })` |
+
+    Record each mutant as killed by its row. The names without an entry go to `RELIES_NOT`.
+- Not blocking: `stored` without `flow.rest` survives and only adds an entry (`fs.push(f, f)`, none today); one row in `RELIES_NOT` would pin it. One key shared by all constants survives; I found no constant with an unknown source. `applied([e.arg], …, true)` at `yield*` and dropping the `appliedAs(arg.type) === "function"` filter for built-ins survive with no difference on any probe.
+- Mutations: 45 hand-applied: 34 killed, 11 survived: the seven of F3 and the four above. The reviewed rule of F1 (`!scope.lets.has(ref)`), dropped, inverted to `[]`, or defeated by recording assigned names as `let`s, is killed.
+- Probes: about 50 throwaway declarations; each extracted call or run of a given function has its entry (`for` initialiser and update, `??=` on a `let`, chained assignment, shadowing `let` and parameter, reassigned destructured parameters, `while`, `switch`, `try`, a callback's local, a returned closure). A `let` of known functions has none.
+- End to end: `ts-lean verify --project --proofs` on `reParam`, `viaFn` and a `let` reassigned after `f` → exit 0; three theorems PROVEN, `kernelChecked`, each listing its two `a:function-input.<name>.<n>`.
+- Checked on 946b021bc (`main` at a139f4fb5, already its base):
+  - `npx vitest run packages/front packages/cli packages/drt packages/tsir` with the train-bounce files → exit 0, 322 files, 13080 passed
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-91`, `check-registries`, `check-links`, `check-ccr`, `drt-mutation --check-fresh` → exit 0; tracker diff empty
+  - not run: the check-steps and the full check
+- Deviations accepted: `"unknown"` alone is enough, since every reader tests `includes("unknown")`; the entry of `f = () => 1; return f()` is one too many, never one too few.
+- Baseline-only: not judged (no full check). Flakes: none. Load 10 to 19.
+- Next: the implementer adds the rows of F3; the next review checks them and runs the pre-merge gate.
