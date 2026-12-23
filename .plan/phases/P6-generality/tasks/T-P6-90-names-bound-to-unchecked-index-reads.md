@@ -30,6 +30,7 @@ touches:
   - "packages/translate/test/index-semantics.test.ts"
   - "packages/translate/test/fixtures/index-semantics/unchecked/**"
   - "packages/translate/test/fixtures/flow-conversions/unchecked/**"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
