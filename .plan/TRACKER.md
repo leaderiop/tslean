@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 29 |
-| `claimed` | 5 |
+| `todo` | 28 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -580,7 +580,7 @@ Sizes: S = 207, M = 244, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-104](phases/P6-generality/tasks/T-P6-104-present-index-reads-of-narrowed-unions.md) | A present element or tuple member narrowed to one kind of a union: `if (t[1] instanceof Date) …; return t[1]` emits ill-typed Lean | translate | S |  | T-P6-97 |  | `todo` | — |
 | [T-P6-105](phases/P6-generality/tasks/T-P6-105-chain-calls-on-both-nils.md) | A library call through an optional chain on `T \| null \| undefined` (`x?.getTime()`, `x?.includes(s)`) emits ill-typed Lean | translate | S |  | T-P6-97 |  | `todo` | — |
 | [T-P6-106](phases/P6-generality/tasks/T-P6-106-class-merged-with-a-refused-interface.md) | A class merged with an interface the type mapper refuses throws the whole extraction | front | S |  | T-P6-96, T-P6-102 |  | `todo` | — |
-| [T-P6-107](phases/P6-generality/tasks/T-P6-107-unknown-elements-in-constant-initialisers.md) | A constant whose initialiser binds an element of `unknown[]` that is `null` or absent is refused TSL-E502, though Lean completes it | translate | S |  | T-P6-100, T-TRK-47 |  | `todo` | — |
+| [T-P6-107](phases/P6-generality/tasks/T-P6-107-unknown-elements-in-constant-initialisers.md) | A constant whose initialiser binds an element of `unknown[]` that is `null` or absent is refused TSL-E502, though Lean completes it | translate | S |  | T-P6-100, T-TRK-47 |  | `claimed` | wf137-impl-T-P6-107 |
 | [T-P6-108](phases/P6-generality/tasks/T-P6-108-unions-of-primitives-and-one-record.md) | A union of `string`, `number` or `Date` with one record (`DateInput \| FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow | front | M |  | T-P6-57, T-P6-98 |  | `todo` | — |
 | [T-P6-109](phases/P6-generality/tasks/T-P6-109-string-literals-beside-a-record.md) | A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117` | front | S |  | T-P6-108 |  | `todo` | — |
 | [T-P6-110](phases/P6-generality/tasks/T-P6-110-values-handed-to-supplied-functions.md) | A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it | front | M |  | T-P6-91, T-P6-98 |  | `todo` | — |
