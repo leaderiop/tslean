@@ -3,16 +3,15 @@ id: T-P6-102
 title: "A contained checker panic while a record class is collected throws the extraction, or drops the class without a refusal"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf136-impl-T-P6-102
+claimed_at: 2026-12-23T18:53Z
 size: S
 priority: normal
 depends_on: [T-P6-90, T-P6-93, T-P6-94]
 human_gate: null
 touches:
   - "packages/front/src/types/collect.ts"
-  - "packages/front/src/types/context.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/fixtures/panic-classes/**"
