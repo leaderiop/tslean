@@ -34,6 +34,7 @@ touches:
   - "packages/front/test/fixtures/external-and-callback-mutation/input.ts"
   - "packages/cli/test/smt-differential.test.ts"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/thrown-type-long-chain.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
