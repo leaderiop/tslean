@@ -158,6 +158,10 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
     expect(isMonadic(read(ref("List"), { k: "str" }), decls)).toBe(true)
     expect(isMonadic(read(ref("List"), { k: "undef" }), decls)).toBe(true)
     expect(isMonadic(read(UNKNOWN_TYPE, UNKNOWN_TYPE), decls)).toBe(true)
+    // Either operand alone binds.
+    const fallible = (type: TsirType) => ({ k: "call", callee: "v:m#f", args: [], type }) as unknown as TsirExpr
+    expect(isMonadic({ ...read(ref("List"), UNKNOWN_TYPE), arr: fallible(ref("List")) }, decls)).toBe(true)
+    expect(isMonadic({ ...read(ref("List"), UNKNOWN_TYPE), index: fallible(NUM) }, decls)).toBe(true)
   })
 
   it("an element read through an optional chain: an absent receiver is the carrier's `undefined` too", { timeout: 900000 }, async () => {
