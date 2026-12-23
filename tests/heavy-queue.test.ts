@@ -2,8 +2,9 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, nextInQueue, ownerProvablyDead, SlotTimeoutError, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, nextInQueue, ownerProvablyDead, processStart, SlotTimeoutError, testWorkers } from "../scripts/lib/check-slots.mjs"
 
 /** The heavy-run queue (T-P6-115): `scripts/heavy.mjs` over scripts/lib/check-slots.mjs, with real processes and a private slot directory. */
 
@@ -247,8 +248,7 @@ describe("heavy.mjs: a killed agent does not block the queue", () => {
   it("a slot whose owner is dead but whose command group still runs is not free", async () => {
     const group = spawn("sleep", ["600"], { detached: true, stdio: "ignore" })
     const gone = spawnSync(process.execPath, ["-e", ""])
-    const start = spawnSync("ps", ["-o", "lstart=", "-p", String(group.pid)], { encoding: "utf8" }).stdout.trim()
-    const owner = { token: "t", pid: gone.pid, host: os.hostname(), group: group.pid, groupStart: start }
+    const owner = { token: "t", pid: gone.pid, host: os.hostname(), group: group.pid, groupStart: processStart(group.pid!) }
     try {
       expect(ownerProvablyDead(owner)).toBe(false)
       expect(ownerProvablyDead({ ...owner, group: undefined })).toBe(true)
@@ -289,6 +289,50 @@ describe("heavy.mjs: a killed agent does not block the queue", () => {
   }, 60_000)
 })
 
+describe("one queue for callers in different time zones", () => {
+  const full = ["--kind", "full", "--"]
+  const recorded = () => JSON.parse(readFileSync(path.join(slots, "slot-full-0", "owner.json"), "utf8"))
+
+  it("a live run keeps its slot when a caller in another zone looks at the queue or wants to start", async () => {
+    start([...full, ...step("first")], { TZ: "Asia/Tokyo" })
+    await until(() => expect(log()).toEqual(["in first"]))
+    await until(() => expect(recorded().group).toBeGreaterThan(1))
+    expect(heavy(["--status"], { TZ: "America/New_York" }).stdout).toContain("\nslot-full-0: pid ")
+    expect(names("slot-")).toEqual(["slot-full-0"])
+    start([...full, ...step("second")], { TZ: "America/New_York" })
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    await settle()
+    expect(log()).toEqual(["in first"])
+    go("first")
+    await until(() => expect(log()).toEqual(["in first", "out first", "in second"]))
+    go("second")
+    await Promise.all(children.map(exited))
+  }, 60_000)
+  it("the command group of a killed run keeps the slot too", async () => {
+    const child = start([...full, "sh", "-c", "trap '' TERM; while :; do sleep 0.1; done"], { TZ: "Asia/Tokyo" })
+    await until(() => expect(recorded().group).toBeGreaterThan(1))
+    const { group, groupStart } = recorded()
+    try {
+      expect(groupStart).toBe(processStart(group))
+      child.kill("SIGKILL") // the watchdog sends KILL only 10 s after TERM: until then the group lives on without its owner
+      await exited(child)
+      heavy(["--status"], { TZ: "America/New_York" })
+      expect(alive(group)).toBe(true)
+      expect(names("slot-")).toEqual(["slot-full-0"])
+    } finally {
+      process.kill(-group, "SIGKILL")
+    }
+  }, 60_000)
+  it("ps gets a fixed locale and zone, whatever the caller has", () => {
+    // A stand-in `ps`: a test with a real locale would depend on the locales installed on the machine.
+    writeFileSync(path.join(dir, "ps"), '#!/bin/sh\necho "$LC_ALL $TZ"\n')
+    chmodSync(path.join(dir, "ps"), 0o755)
+    const script = `import { processStart } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href)}; console.log(processStart(process.pid))`
+    const env = environment({ PATH: `${dir}:${process.env.PATH ?? ""}`, LC_ALL: "fr_FR.UTF-8", TZ: "Asia/Tokyo" })
+    expect(spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env }).stdout).toBe("C UTC\n")
+  })
+})
+
 describe("the load guard", () => {
   const guarded = (load: () => number, extra = {}) => acquireSlot({ dir: slots, kind: "suite", maxLoad: 24, pollMs: 20, readLoad: load, ...extra })
 
@@ -311,6 +355,22 @@ describe("the load guard", () => {
     expect(Date.now() - at).toBeGreaterThanOrEqual(900)
     first.release()
     second.release()
+  })
+  it("with several live runs, the latest start counts", async () => {
+    const live = (name: string, ageMs: number) => {
+      mkdirSync(path.join(slots, name), { recursive: true })
+      writeFileSync(path.join(slots, name, "owner.json"), JSON.stringify({ token: name, pid: process.pid, host: os.hostname(), admittedAt: Date.now() - ageMs }))
+    }
+    const next = () => guarded(() => 0, { settleMs: 60_000, timeoutMs: 200 })
+    for (const [first, second] of [[600_000, 0], [0, 600_000]] as const) {
+      live("slot-suite-0", first)
+      live("slot-suite-1", second)
+      await expect(next(), `ages ${first} and ${second}`).rejects.toThrow(/started less than 60 s ago/)
+    }
+    live("slot-suite-0", 600_000)
+    const slot = await next()
+    expect(slot.name).toBe("slot-suite-2")
+    slot.release()
   })
   it("heavy.mjs reads the guard: a run above the limit waits", async () => {
     const child = start(["--kind", "suite", "--", ...step("held")], { TSL_HEAVY_MAX_LOAD: "0" })
@@ -447,5 +507,14 @@ describe("vitest workers of an admitted run", () => {
     capTestWorkers(unset, "suite", 32)
     expect(unset).toEqual({ TSL_VITEST_WORKERS: "3" })
     expect(heavy(["--kind", "suite", "--", "sh", "-c", 'echo "$TSL_VITEST_WORKERS"'], { TSL_VITEST_WORKERS: "99" }).stdout).toBe(`${testWorkers("suite")}\n`)
+  })
+  it("vitest.config.ts runs the count an admitted full check is given", () => {
+    const script = `const { default: config } = await import(${JSON.stringify(pathToFileURL(path.resolve("vitest.config.ts")).href)})
+      console.log(JSON.stringify(Object.fromEntries(config.test.projects.map(({ test }) => [test.name, test.maxWorkers]))))`
+    const workers = testWorkers("full", 32)
+    const env = environment({ TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SERIAL: "" })
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env })
+    expect(result.status, result.stderr).toBe(0)
+    expect(JSON.parse(result.stdout)).toEqual({ gherkin: 1, spawning: workers, unit: workers })
   })
 })

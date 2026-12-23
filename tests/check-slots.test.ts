@@ -1,10 +1,10 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { type ChildProcess, spawn } from "node:child_process"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { acquireSlot, ownerProvablyDead, reapSlot, reapStaleSlots, SlotTimeoutError, slotCapacity } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, ownerProvablyDead, processStart, reapSlot, reapStaleSlots, SlotTimeoutError, slotCapacity } from "../scripts/lib/check-slots.mjs"
 
 const SLOTS_MODULE = pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -45,16 +45,15 @@ const waitFor = async (predicate: () => boolean, ms = 15000) => {
   }
 }
 const slotNames = () => readdirSync(dir).filter((name) => name.startsWith("slot-"))
-const psStart = (pid: number) => spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim()
 const writeSlot = (name: string, owner: unknown) => {
   mkdirSync(path.join(dir, name))
   writeFileSync(path.join(dir, name, "owner.json"), typeof owner === "string" ? owner : JSON.stringify(owner))
 }
 /** pid of a process that has certainly exited. */
-async function deadPid(): Promise<{ pid: number; procStart: string }> {
+async function deadPid(): Promise<{ pid: number; procStart: string | null }> {
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" })
   const pid = child.pid as number
-  const procStart = psStart(pid)
+  const procStart = processStart(pid)
   child.kill("SIGKILL")
   await exited(child)
   return { pid, procStart }
@@ -96,7 +95,7 @@ describe("check slots: owner record and release", () => {
     const owner = JSON.parse(readFileSync(path.join(dir, slot.name, "owner.json"), "utf8"))
     expect(owner).toMatchObject({ pid: process.pid, host: os.hostname(), label: "unit-test", cwd: process.cwd() })
     expect(typeof owner.startedAt).toBe("number")
-    expect(owner.procStart).toBe(psStart(process.pid))
+    expect(owner.procStart).toBe(processStart(process.pid))
     const other = await acquireSlot({ dir, slots: 2, owner: { label: "second" } })
     expect(other.name).not.toBe(slot.name)
     slot.release()

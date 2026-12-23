@@ -13,9 +13,9 @@
  * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group, and the
  * slot stays taken until the group is gone. Own exit codes: 2 usage, 6 started inside another heavy run, 127 no such command.
  */
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import os from "node:os"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, MAX_START_LOAD, reapStaleSlots, RUN_KINDS, START_SETTLE_MS } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, MAX_START_LOAD, processStart, reapStaleSlots, RUN_KINDS, START_SETTLE_MS } from "./lib/check-slots.mjs"
 
 const USAGE = "usage: node scripts/heavy.mjs --kind full|suite [--train] -- <command> [args...]\n       node scripts/heavy.mjs --status"
 
@@ -120,8 +120,7 @@ running.on("error", (error) => {
 if (running.pid !== undefined) {
   child = running
   const stopWatchdog = watchdog(running.pid)
-  const started = spawnSync("ps", ["-o", "lstart=", "-p", String(running.pid)], { encoding: "utf8" }).stdout?.trim()
-  slot.update({ group: running.pid, ...(started ? { groupStart: started } : {}) })
+  slot.update({ group: running.pid, groupStart: processStart(running.pid) })
   running.on("exit", (status, signal) => {
     stopWatchdog()
     slot.release()

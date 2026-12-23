@@ -11,8 +11,8 @@
  * is never visible without its owner record (no mkdir-then-write window).
  *
  * Owner record: { token, pid, host, startedAt, procStart, cwd, label }.
- * `procStart` is `ps -o lstart= -p <pid>` of the owner; it makes a reused pid
- * (after a SIGKILL) distinguishable from the recorded owner.
+ * `procStart` is the start time of the owner (`processStart`); it makes a reused
+ * pid (after a SIGKILL) distinguishable from the recorded owner.
  *
  * An owner is PROVABLY DEAD only if it ran on this host AND (its pid is gone OR
  * the pid's current start time differs from the recorded one). An owner on
@@ -98,8 +98,12 @@ export function slotCapacity(env = process.env, cores = os.availableParallelism(
   return value
 }
 
-function processStart(pid) {
-  const result = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" })
+/**
+ * Start time of a process as text, or null. Owner records hold this text and other processes compare it, so it must not
+ * depend on the caller: `ps` prints it in the time zone and locale of its environment, which are fixed here.
+ */
+export function processStart(pid) {
+  const result = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC" } })
   if (result.error !== undefined || result.status !== 0) return null
   const text = result.stdout.trim()
   return text === "" ? null : text
