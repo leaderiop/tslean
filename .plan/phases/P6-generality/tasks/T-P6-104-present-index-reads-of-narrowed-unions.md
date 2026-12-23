@@ -3,9 +3,9 @@ id: T-P6-104
 title: "A present element or tuple member narrowed to one kind of a union: `if (t[1] instanceof Date) …; return t[1]` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf137-impl-T-P6-104
+claimed_at: 2026-12-23T17:29Z
 size: S
 priority: normal
 depends_on: [T-P6-97]
