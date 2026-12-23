@@ -3,7 +3,7 @@ id: T-P6-101
 title: "An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-101
 claimed_at: 2026-12-23T10:11:52Z
 size: S
@@ -50,9 +50,9 @@ export const xs: readonly number[] = [1], ca: number = [1][0]!, cb: number = [2]
 3. EL-COMP-011 §5 states what a Layer binding is assumed to do (neither write nor retain). Add what T-P6-91 records at each port operation call: that the handler answers equal calls equally (T-P6-94 held the file).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/cli/test/counted-assumption-owner.test.ts` → exit 0: two instances, two names of one statement, a kind no node names
-- [ ] `npx vitest run packages/cli` → exit 0
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/cli/test/counted-assumption-owner.test.ts` → exit 0: two instances, two names of one statement, a kind no node names
+- [x] `npx vitest run packages/cli` → exit 0
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -60,3 +60,22 @@ export const xs: readonly number[] = [1], ca: number = [1][0]!, cb: number = [2]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T10:27Z · wf136-impl-T-P6-101 · in-progress → review
+- Did: `assembleReport` (`packages/cli/src/commands/verify.ts`) gives a cast or a non-null assertion to the declarations whose TSIR holds its `assumeCast` node (`castHolders`: bodies, initialisers, `//@` lines), and an assumption no node names to every declaration of the smallest span around it (`smallestAround`). An id that names its declaration, a manifest reliance and a `//@ exact` boundary decide first, as before. The old search of the TSIR's text for the id is gone (a string literal could match it). Spec: EL-COMP-013 1.26 §4, EL-COMP-011 1.16 §5 (Instruction 3), CCR-EL-373. `vitest.config.ts`: the new test in `SPAWNING_TESTS` only (§8).
+- Measured with `ts-lean verify --project` on the program of *Why*: `a:cast.1`/`a:nonNull.2` are `pair__lit("a")`'s, `a:cast.3`/`a:nonNull.4` are `pair__lit(1)`'s, `a:nonNull.5` is `ca`'s, `a:nonNull.6` is `cb`'s, `xs` has none; the two number inputs of `pair` are both instances'.
+- Instruction 2: the corpus report is unchanged. `report.json` made with `main`'s `verify.ts` and with this one compare equal (`cmp`), and the regenerated digest equals the committed one.
+- Acceptance:
+  - `npx vitest run packages/cli/test/counted-assumption-owner.test.ts` → exit 0, 11 passed (with `main`'s `verify.ts`, the first version of the file, 9 tests, had 6 failing)
+  - `npx vitest run packages/cli tests/vitest-projects.test.ts` → exit 0, 49 files, 998 passed
+  - `pnpm check` exits 0: deferred to §9 step 5
+- Gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-101`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `check-registries`, `check-links`, `check-ccr`; check-steps `10-plan-lint`, `89-generality-proofs`, `90-report-claims` (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`).
+- Tree: base 906f23233; the code is in 5d87b5532, this commit changes the task file only.
+- Baseline-only: not determined (no full check run).
+- Probes: 19 hand-applied mutants of the rule, 19 killed (run on the new test and the five other report tests). Two survived the first run and got a test each: a node held by two declarations, a manifest reliance in two instances. By the new test: holders ignored; span fallback removed; only the first of the smallest; every span around; the largest; no containment; bodies, `ensures` or constants not walked, `requires` not walked; last holder only; manifest reliance ignored; scope label inverted; module entry on no row; only the first declaration on a row, or in the register. By `function-input-register`: id name ignored. By `reliance-id-collision`: exact boundary ignored; module-wide ids located.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: none under .reports.
+- Deviations: 1. The claim commit also added T-P6-101 to the `depends_on` of T-TRK-47 (`todo`, same file `verify.ts`): `check-plan` refuses the claim without it (D-01 V10).
+- Open: the number input of an instance is listed on its siblings too. That over-lists and never under-lists; the record names the function only in its note.
+- Next: T-TRK-47 waits for this merge.
