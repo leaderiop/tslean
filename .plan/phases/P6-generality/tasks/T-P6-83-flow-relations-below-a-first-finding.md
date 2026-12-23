@@ -3,7 +3,7 @@ id: T-P6-83
 title: "The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf133-impl-T-P6-83
 claimed_at: 2026-12-23T02:56Z
 size: S
@@ -101,3 +101,27 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 - Deviations: (1) the pitfall says to keep the hub edit inside `widerRecordFlow`; the deferral also needed local edits in `WiderRecordFlow`, `widerRecordClassValue`, `PENDING_NARROWINGS` and `noteNarrowedArguments`. (2) `lambdaReturnsExact`, private to `exact.ts`, is renamed because it no longer answers yes or no. (3) `touches` lists `test/fixtures/flow-relations-below/**`, not used.
 - Open: filed on `main` in `2e09c1a9a`, soundness: **T-P6-95**. `widerRecordFlow` does not relate a function's parameters, nor a record into a union below the value; both are extracted and translated with the key dropped. T-P6-EXIT and T-TRK-48 wait for it.
 - Next: T-P6-85 and T-P6-88 change the generality census; after they merge, the rebase needs check-step 88 again, since a declaration they newly extract can meet the new refusals.
+
+### 2026-12-23T03:26Z · wf133-rev-T-P6-83 · review → in-progress (changes requested)
+- Verdict: **changes requested**: one test is missing. No defect found in the implementation; the probes and mutants below stand for the next review while `packages/*/src` is unchanged.
+- Findings:
+  - [ ] **R1. A soundness-bearing branch has no test (§7, implementer mutations).** `widerRecordClassValue` (`packages/front/src/lower/expr.ts`) takes `below` from **every** flow of the argument (`flows.flatMap(…)[0]`), not only the first. Mutant `flows.slice(0, 1).flatMap(…)` survives `flow-relations-below`, `record-class-wider-value`, `record-class-argument-unobservable` and `npx vitest run packages/front -t 'class|narrow|wider|argument'` (892 passed). It is not equivalent: under it the function below goes from `refused` to `extracted`, with `z` dropped. The first union part drops only its tag, the second also a key at `.p`:
+
+    ```ts
+    export type OwnOrBelow = { readonly kind: "own"; readonly p: Pt } | { readonly kind: "below"; readonly p: W }
+    export type BothOwn = { readonly kind: "own"; readonly p: Pt } | { readonly kind: "too"; readonly p: Pt }
+    export function argSecondPart(o: OwnOrBelow): number { return readsOnly(o) } // refused TSL-E214: `z` (at `.p` of the value) … Pt
+    export function argBothParts(o: BothOwn): number { return readsOnly(o) }     // extracted
+    ```
+
+    Fix: add both to `packages/front/test/flow-relations-below.test.ts` and record the mutant as killed. The outcomes in the comments are the branch's today (checked), so no source change is needed.
+- Acceptance re-run on `b1fe23153` (based on `main` `2e09c1a9a`):
+  - `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 0, 32 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 each
+  - `npx vitest run packages/front` → exit 0, 197 files, 9212 passed
+  - `pnpm check`: not run (not approving)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-83`, `drt-mutation --check-fresh` → exit 0 each. Tracker diff empty. Check-steps and the train-bounce guards: left for the approving review.
+- Mutations: 26 run, 25 killed, 1 survivor (R1).
+- Probes: 31 throwaway functions, branch against `main`'s two source files. 16 unsound flows go from `extracted` to `refused` (a class field that is an option, a `Map`, a function, a tuple; an array of a class; a call result, a conditional, a list, a spread, a block lambda, a `map` callback for `missingOnWidening`), and no safe flow changes outcome. Two safe calls (`readsMaybe` with an option parameter, a callee of two class arguments) are refused on both sides by T-P6-70's callee judgement: not this task's.
+- Deviations judged: (1) the hub edits outside `widerRecordFlow` are local and needed to carry `below` to the deferral: accepted; (2) the rename of a private function: accepted; (3) the unused fixture glob: harmless.
+- Baseline-only: yes for the front suite (no failure); full check not run.
