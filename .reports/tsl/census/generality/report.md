@@ -27,7 +27,7 @@ The gate config of each library (`tsconfig.ts-lean.json`: the strict family, the
 | compare-versions@497a7e0 | controls | on | off | off | off / off | 0 | 0 | 0 | noUncheckedIndexedAccess: 3 | 0 |
 | luxon@4262a38 | controls | on | off | off | on / off | 0 | TSL-E007: 1 | 0 | 0 | 0 |
 | std-semver@f834d02 | scored | on | on | on | off / off | 0 | 0 | `any` reached through another declaration: 1; implicit `any` of a variable declared without a type <name> an initializer: 2 | 0 | 0 |
-| tempo@e80e7f2 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 5 | 0 |
+| tempo@e80e7f2 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 7 | 0 |
 | zod@ca42965 | scored | on | off | off | off / off | 0 | 0 | A value typed `any` cannot be verified: 23; `any` reached through another declaration: 2; explicit `any`: 9 | noUncheckedIndexedAccess: 1 | 0 |
 
 ## Controls (measured, not scored)
@@ -47,16 +47,16 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E213 | 44 | 2 | 1 | 41 |
 | TSL-E100 | 39 | 3 | 2 | 34 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
-| TSL-E230 | 27 | 0 | 26 | 1 |
+| TSL-E230 | 25 | 0 | 24 | 1 |
 | TSL-E244 | 17 | 2 | 3 | 12 |
 | TSL-E103 | 15 | 1 | 5 | 9 |
 | TSL-E214 | 12 | 5 | 6 | 1 |
 | TSL-E117 | 10 | 0 | 7 | 3 |
 | TSL-E122 | 10 | 0 | 0 | 10 |
 | TSL-E107 | 9 | 0 | 0 | 9 |
+| TSL-E246 | 9 | 0 | 8 | 1 |
 | TSL-E313 | 9 | 1 | 8 | 0 |
 | TSL-E205 | 7 | 5 | 1 | 1 |
-| TSL-E246 | 7 | 0 | 6 | 1 |
 | TSL-E115 | 5 | 0 | 3 | 2 |
 | TSL-E123 | 5 | 0 | 2 | 3 |
 | TSL-E235 | 3 | 3 | 0 | 0 |
@@ -89,9 +89,9 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 5 | extract | TSL-E117 | union mixes literal and object members | 10 | 10 | 2 | 0 | 7 | 3 |
 | 6 | extract | TSL-E100 | explicit `any` | 9 | 9 | 1 | 0 | 0 | 9 |
 | 7 | extract | TSL-E103 | no common literal tag property | 8 | 8 | 3 | 1 | 4 | 3 |
-| 8 | extract | TSL-E122 | <name> is generic | 8 | 8 | 1 | 0 | 0 | 8 |
-| 9 | extract | TSL-E205 | new RegExp | 6 | 6 | 2 | 5 | 0 | 1 |
-| 10 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 6 | 6 | 2 | 0 | 5 | 1 |
+| 8 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 8 | 8 | 2 | 0 | 7 | 1 |
+| 9 | extract | TSL-E122 | <name> is generic | 8 | 8 | 1 | 0 | 0 | 8 |
+| 10 | extract | TSL-E205 | new RegExp | 6 | 6 | 2 | 5 | 0 | 1 |
 | 11 | extract | TSL-E107 | type <name> depends on the refused class <name> | 5 | 5 | 1 | 0 | 0 | 5 |
 | 12 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
 | 13 | extract | TSL-E214 | object literal without a mapped record type | 4 | 4 | 2 | 2 | 2 | 0 |
@@ -113,33 +113,32 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 29 | extract | TSL-E201 | `in` operator | 2 | 2 | 1 | 0 | 2 | 0 |
 | 30 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
 | 31 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 2 | 2 | 1 | 0 | 2 | 0 |
-| 32 | extract | TSL-E230 | a default value in a destructuring declaration applies only when the read is `undefined` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 33 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
-| 34 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
-| 35 | extract | TSL-E232 | function <name> inside blocks hoist unpredictably | 2 | 2 | 1 | 0 | 2 | 0 |
-| 36 | extract | TSL-E313 | `Date#setDate` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 37 | extract | TSL-E313 | `Date#setFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 38 | extract | TSL-E313 | `Date#setMonth` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 39 | extract | TSL-E313 | `Date#setUTCFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 40 | extract | TSL-E309 | calendarDiff hands the parameter `<name>` to the function <name> `<name>`, whose body is not in the program | 1 | 3 | 1 | 0 | 1 | 0 |
-| 41 | extract | TSL-E107 | Class types are outside the verified subset | 1 | 1 | 1 | 0 | 0 | 1 |
-| 42 | extract | TSL-E115 | tuple with a rest member | 1 | 1 | 1 | 0 | 0 | 1 |
-| 43 | extract | TSL-E115 | tuple with an optional member | 1 | 1 | 1 | 0 | 1 | 0 |
-| 44 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
-| 45 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
-| 46 | extract | TSL-E205 | new Intl.DateTimeFormat | 1 | 1 | 1 | 0 | 1 | 0 |
-| 47 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
-| 48 | extract | TSL-E214 | `<name>` reads its fields in the host time zone | 1 | 1 | 1 | 0 | 1 | 0 |
-| 49 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
-| 50 | extract | TSL-E214 | unsupported expression form | 1 | 1 | 1 | 0 | 1 | 0 |
-| 51 | extract | TSL-E215 | `++`/`--` whose value is used here | 1 | 1 | 1 | 0 | 1 | 0 |
-| 52 | extract | TSL-E219 | the implicit ToString of a union of primitive members depends on the kind of value it holds | 1 | 1 | 1 | 0 | 1 | 0 |
-| 53 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
-| 54 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
-| 55 | extract | TSL-E247 | a lookbehind assertion, at offset 1 of `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
-| 56 | extract | TSL-E302 | the lambda assigns the captured local "d" | 1 | 1 | 1 | 0 | 1 | 0 |
-| 57 | extract | TSL-E313 | `Array#push` mutates its receiver, the local `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
-| 58 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
+| 32 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
+| 33 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
+| 34 | extract | TSL-E232 | function <name> inside blocks hoist unpredictably | 2 | 2 | 1 | 0 | 2 | 0 |
+| 35 | extract | TSL-E313 | `Date#setDate` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 36 | extract | TSL-E313 | `Date#setFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 37 | extract | TSL-E313 | `Date#setMonth` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 38 | extract | TSL-E313 | `Date#setUTCFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 39 | extract | TSL-E309 | calendarDiff hands the parameter `<name>` to the function <name> `<name>`, whose body is not in the program | 1 | 3 | 1 | 0 | 1 | 0 |
+| 40 | extract | TSL-E107 | Class types are outside the verified subset | 1 | 1 | 1 | 0 | 0 | 1 |
+| 41 | extract | TSL-E115 | tuple with a rest member | 1 | 1 | 1 | 0 | 0 | 1 |
+| 42 | extract | TSL-E115 | tuple with an optional member | 1 | 1 | 1 | 0 | 1 | 0 |
+| 43 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
+| 44 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
+| 45 | extract | TSL-E205 | new Intl.DateTimeFormat | 1 | 1 | 1 | 0 | 1 | 0 |
+| 46 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
+| 47 | extract | TSL-E214 | `<name>` reads its fields in the host time zone | 1 | 1 | 1 | 0 | 1 | 0 |
+| 48 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
+| 49 | extract | TSL-E214 | unsupported expression form | 1 | 1 | 1 | 0 | 1 | 0 |
+| 50 | extract | TSL-E215 | `++`/`--` whose value is used here | 1 | 1 | 1 | 0 | 1 | 0 |
+| 51 | extract | TSL-E219 | the implicit ToString of a union of primitive members depends on the kind of value it holds | 1 | 1 | 1 | 0 | 1 | 0 |
+| 52 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
+| 53 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
+| 54 | extract | TSL-E247 | a lookbehind assertion, at offset 1 of `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
+| 55 | extract | TSL-E302 | the lambda assigns the captured local "d" | 1 | 1 | 1 | 0 | 1 | 0 |
+| 56 | extract | TSL-E313 | `Array#push` mutates its receiver, the local `<name>` | 1 | 1 | 1 | 1 | 0 | 0 |
+| 57 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
 
 ### Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)
 

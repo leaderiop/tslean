@@ -271,9 +271,9 @@
       },
       {
         "code": "TSL-E230",
-        "declarations": 27,
+        "declarations": 25,
         "libraries": {
-          "tempo@e80e7f2": 26,
+          "tempo@e80e7f2": 24,
           "zod@ca42965": 1
         }
       },
@@ -327,6 +327,14 @@
         }
       },
       {
+        "code": "TSL-E246",
+        "declarations": 9,
+        "libraries": {
+          "tempo@e80e7f2": 8,
+          "zod@ca42965": 1
+        }
+      },
+      {
         "code": "TSL-E313",
         "declarations": 9,
         "libraries": {
@@ -340,14 +348,6 @@
         "libraries": {
           "std-semver@f834d02": 5,
           "tempo@e80e7f2": 1,
-          "zod@ca42965": 1
-        }
-      },
-      {
-        "code": "TSL-E246",
-        "declarations": 7,
-        "libraries": {
-          "tempo@e80e7f2": 6,
           "zod@ca42965": 1
         }
       },
@@ -650,6 +650,29 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E246",
+      "construct": "an index read whose use needs the element, with `<name>` off",
+      "class": "construct",
+      "declarations": 8,
+      "diagnostics": 8,
+      "libraries": {
+        "tempo@e80e7f2": 7,
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#escapeTokens",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
+        },
+        "zod@ca42965": {
+          "decl": "v:src/types.ts#floatSafeRemainder",
+          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
+        }
+      },
+      "rank": 8
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E122",
       "construct": "<name> is generic",
       "class": "construct",
@@ -664,7 +687,7 @@
           "message": "Generic declaration is outside the verified subset: DIRTY is generic — no monomorphic call site resolved a type-argument tuple (a type argument is not inferable or does not map to a verified type)"
         }
       },
-      "rank": 8
+      "rank": 9
     },
     {
       "stage": "extract",
@@ -687,7 +710,7 @@
           "message": "Constructor call is outside the registry: new RegExp: RegExp.literal expects 2 argument(s)"
         }
       },
-      "rank": 9
+      "rank": 10
     },
     {
       "stage": "extract",
@@ -710,29 +733,6 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"
         }
       }
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E246",
-      "construct": "an index read whose use needs the element, with `<name>` off",
-      "class": "construct",
-      "declarations": 6,
-      "diagnostics": 6,
-      "libraries": {
-        "tempo@e80e7f2": 5,
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#escapeTokens",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
-        },
-        "zod@ca42965": {
-          "decl": "v:src/types.ts#floatSafeRemainder",
-          "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
-        }
-      },
-      "rank": 10
     },
     {
       "stage": "extract",
@@ -1157,24 +1157,6 @@
     {
       "stage": "extract",
       "code": "TSL-E230",
-      "construct": "a default value in a destructuring declaration applies only when the read is `undefined`",
-      "class": "construct",
-      "declarations": 2,
-      "diagnostics": 2,
-      "libraries": {
-        "tempo@e80e7f2": 2
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#offsetToSecs",
-          "message": "This statement form is outside the verified subset: a default value in a destructuring declaration applies only when the read is `undefined` — read the element, then apply the default with `??`"
-        }
-      },
-      "rank": 32
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E230",
       "construct": "an object type with 2 call signatures",
       "class": "construct",
       "declarations": 2,
@@ -1188,7 +1170,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 33
+      "rank": 32
     },
     {
       "stage": "extract",
@@ -1206,7 +1188,7 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 34
+      "rank": 33
     },
     {
       "stage": "extract",
@@ -1224,7 +1206,7 @@
           "message": "Function declaration inside a block: function declarations inside blocks hoist unpredictably — declare at module level (P0-08) or bind an arrow to a const"
         }
       },
-      "rank": 35
+      "rank": 34
     },
     {
       "stage": "extract",
@@ -1242,7 +1224,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setDate` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 36
+      "rank": 35
     },
     {
       "stage": "extract",
@@ -1260,7 +1242,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setFullYear` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 37
+      "rank": 36
     },
     {
       "stage": "extract",
@@ -1278,7 +1260,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setMonth` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 38
+      "rank": 37
     },
     {
       "stage": "extract",
@@ -1296,7 +1278,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setUTCFullYear` mutates its receiver, the local `wall`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 39
+      "rank": 38
     },
     {
       "stage": "extract",
@@ -1314,7 +1296,7 @@
           "message": "A call hands a value to an external without the matching contract clause: calendarDiff hands the parameter `current` to the function value `addUnit`, whose body is not in the program: a write by it would not reach the model (spec 007 R-External)"
         }
       },
-      "rank": 40
+      "rank": 39
     },
     {
       "stage": "extract",
@@ -1332,7 +1314,7 @@
           "message": "union ZodIssueOptionalMessage is refused, member invalid_union, field unionErrors: Class types are outside the verified subset: class ZodError: TSL-E122 is generic — monomorphization lands in T-P0-19"
         }
       },
-      "rank": 41
+      "rank": 40
     },
     {
       "stage": "extract",
@@ -1350,7 +1332,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with a rest member (member index 1)"
         }
       },
-      "rank": 42
+      "rank": 41
     },
     {
       "stage": "extract",
@@ -1368,7 +1350,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with an optional member (member index 2)"
         }
       },
-      "rank": 43
+      "rank": 42
     },
     {
       "stage": "extract",
@@ -1386,7 +1368,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with rest or optional member"
         }
       },
-      "rank": 44
+      "rank": 43
     },
     {
       "stage": "extract",
@@ -1404,7 +1386,7 @@
           "message": "This type reference does not resolve to a declared type: `never` is unresolvable in v0"
         }
       },
-      "rank": 45
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1422,7 +1404,7 @@
           "message": "Constructor call is outside the registry: new Intl.DateTimeFormat"
         }
       },
-      "rank": 46
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1440,7 +1422,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 47
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1458,7 +1440,7 @@
           "message": "This expression form is outside the verified subset: `new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8, T-P6-54)"
         }
       },
-      "rank": 48
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1476,7 +1458,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 49
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1494,7 +1476,7 @@
           "message": "This expression form is outside the verified subset: unsupported expression form (SyntaxKind 231)"
         }
       },
-      "rank": 50
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1512,7 +1494,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 51
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1629,7 +1611,7 @@
       "examples": {
         "tempo@e80e7f2": {
           "decl": "v:src/applyOffset.ts#applyOffset",
-          "message": "This declaration depends on a declaration that is not extracted: applyOffset uses v:src/common.ts#offsetToSecs, and it is refused (TSL-E230)"
+          "message": "This declaration depends on a declaration that is not extracted: applyOffset uses v:src/common.ts#offsetToSecs, and it is refused (TSL-E246)"
         }
       }
     },
@@ -2292,7 +2274,7 @@
       "examples": {
         "tempo@e80e7f2": {
           "decl": "v:src/common.ts#offsetToMins",
-          "message": "This declaration depends on a declaration that is not extracted: offsetToMins uses v:src/common.ts#offsetToSecs, and it is refused (TSL-E230)"
+          "message": "This declaration depends on a declaration that is not extracted: offsetToMins uses v:src/common.ts#offsetToSecs, and it is refused (TSL-E246)"
         }
       }
     },
@@ -2496,7 +2478,7 @@
       "examples": {
         "tempo@e80e7f2": {
           "decl": "v:src/tzDate.ts#tzOffset",
-          "message": "This declaration depends on a declaration that is not extracted: tzOffset uses v:src/common.ts#offsetToSecs, and it is refused (TSL-E230)"
+          "message": "This declaration depends on a declaration that is not extracted: tzOffset uses v:src/common.ts#offsetToSecs, and it is refused (TSL-E246)"
         }
       }
     },
@@ -2601,7 +2583,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 52
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -2619,7 +2601,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 53
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -2654,7 +2636,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 54
+      "rank": 53
     },
     {
       "stage": "extract",
@@ -2672,7 +2654,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 55
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -2690,7 +2672,7 @@
           "message": "A closure mutates a captured local, or the capture is observed through another path: the lambda assigns the captured local \"d\" (line 25): JS mutates the shared binding, the model would mutate a copy inside the callback"
         }
       },
-      "rank": 56
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -2708,7 +2690,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 57
+      "rank": 56
     },
     {
       "stage": "extract",
@@ -2726,7 +2708,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 58
+      "rank": 57
     }
   ],
   "typeInput": [
@@ -2809,7 +2791,7 @@
       },
       "clauseE": {
         "exactOptionalPropertyTypes": 1,
-        "noUncheckedIndexedAccess": 5
+        "noUncheckedIndexedAccess": 7
       },
       "uncheckedExtracted": 0
     },
