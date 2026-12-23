@@ -3,7 +3,7 @@ id: T-P6-89
 title: "No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()`"
 phase: P6
 lane: front
-status: blocked
+status: in-progress
 owner: wf132-impl-T-P6-89
 claimed_at: 2026-12-22T23:26Z
 size: M
@@ -33,6 +33,7 @@ touches:
   - "packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts"
   - "packages/front/test/fixtures/external-and-callback-mutation/input.ts"
   - "packages/cli/test/smt-differential.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
