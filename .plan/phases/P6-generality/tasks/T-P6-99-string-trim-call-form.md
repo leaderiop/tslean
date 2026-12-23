@@ -3,7 +3,7 @@ id: T-P6-99
 title: "`String.prototype.trim` (`trimStart`, `trimEnd`) is a call form, not an opaque external that may throw: tempo's `date()`"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf136-impl-T-P6-99
 claimed_at: 2026-12-23T10:11Z
 size: S
