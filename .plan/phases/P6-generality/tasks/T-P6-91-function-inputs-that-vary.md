@@ -3,9 +3,9 @@ id: T-P6-91
 title: "What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf135-impl-T-P6-91
+claimed_at: 2026-12-23T06:15Z
 size: M
 priority: critical-path
 depends_on: [T-P6-89]
@@ -16,10 +16,18 @@ touches:
   - "packages/front/test/fixtures/function-parameter-determinism/**"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
+  - "packages/front/src/external-reads.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "fixtures/README.md"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-371
 ---
 
 # T-P6-91 — function-typed inputs that are not functions of their arguments
