@@ -3,7 +3,7 @@ id: T-TRK-47
 title: "No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: claimed
+status: in-progress
 owner: wf134-impl-T-TRK-47
 claimed_at: 2026-12-23T12:34Z
 size: S
