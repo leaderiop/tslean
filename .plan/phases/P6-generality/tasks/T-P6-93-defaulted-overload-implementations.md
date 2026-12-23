@@ -110,3 +110,28 @@ T-P6-85 lowers an overload set from its implementation but refuses these three f
 - Flakes: none
 - Deviations: those of the entry above stand. **`format` and `parse` of tempo are still not extracted**: `parse` waits on `TSL-E103` (`string | ParseOptions`), `format` on `TSL-E230` for the function type literal written in each signature (T-P6-98), then `TSL-E103`; the tests cover their signatures with a list for the options object and a named filter type.
 - Open: T-P6-96, T-P6-98 (both filed).
+
+### 2026-12-23T11:58Z · wf136-rev-T-P6-93 · review → review, approved (train)
+- Did: PROTOCOL §9 steps 1 to 5 up to the pre-merge gate; no source change by the reviewer. `git diff --name-only main...HEAD` lists no tracker.
+- Tree: 0f6b391270b1 (61a4f055f), base `main` 206f7e50b; the rebase was a no-op, `main` had not moved
+- Acceptance (re-run):
+  - `npx vitest run packages/front/test/overload-implementations.test.ts packages/translate/test/overload-implementations.test.ts packages/front/test/overloaded-functions.test.ts` → exit 0, 70 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - hand-applied mutants → 19 of 19 killed (Probes)
+  - `npx vitest run packages/front` → exit 0, 204 files, 9616 passed
+  - `pnpm check` → not run; left to the merge train's full gate (§9.1)
+- Pre-merge gate: `npx vitest run packages/translate` → exit 0, 219 files, 3387 passed; the train-bounce guards with the whole `packages/tsir` suite and `tests/check-plan.test.ts` → exit 0, 2467 passed; check-steps 10, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 83, 84, 85, 86, 88 → exit 0 each; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-93`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `drt-mutation.mjs --check-fresh` → exit 0
+- Baseline-only: yes (no failure in the suites run; the full gate is the train's)
+- Probes: 19 mutations, 19 killed, 0 survivors, over six front test files.
+  - `ownSignature` (6): answers the first listed signature; own beside others admitted; the `length > 1` test dropped; `some` → `every`; a function without call signature admitted; the old one-signature rule.
+  - parameter reads (2): the default's and the pattern's read at position 0.
+  - `overloadGap` (7): result not compared; compared only when annotated; `this` counted as a parameter; types read at the names; omission not judged; omission judged without the single-overload rule; the two advices swapped.
+  - `async.ts` (1): own signature dropped. `tsapi.ts` (2): panic not contained; the query always `undefined`. New test (1): a wrong expected boundary type.
+  - Throwaway programs (removed). Still refused: overloaded methods and static methods with defaults, overload sets inside a function body, type predicates, `never` and `any` results, an `any` default, a rest parameter. Extracted, and equal to Node in the real Lean compiler (16 more rows): a `this` parameter before a default, a recursive set, a default reading an earlier default or pattern name, a pattern over a record with an optional field, a narrower overload parameter, an inferred result that is a type predicate under `boolean` overloads. A default-exported set called from another module is extracted.
+- Regenerated artifacts: R4, the generality census regenerated on this tree is byte-identical to the committed one; goldens and Lean corpus fresh
+- Flakes: none
+- Deviations: 1. `format` and `parse` are not extracted: accepted. The three forms the task names no longer refuse them; what refuses them now is another construct (the census shows `TSL-E230` 5 → 4 and `TSL-E103` 6 → 7 for tempo; T-P6-98 is filed for `format`). The TSL-C3 count does not move with this task. 2. Three rows moved from T-P6-85's refused fixture: accepted, the behaviour changed on purpose and each form has rows in the new fixture. 3. The implementer's full check under §7 exception (c): accepted.
+- Open: T-P6-96 and T-P6-98 are filed, and T-P6-EXIT waits on both.
+- Verdict: approved (train)
+
+train: ready
