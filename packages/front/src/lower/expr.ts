@@ -1903,9 +1903,8 @@ function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], 
 
 /** Why `JSON.stringify` of a value of `type` may answer `undefined`, `undefined` when it always answers a string (or throws):
  * SerializeJSONProperty (ECMA-262 §25.5.2.2) answers `undefined` for `undefined`, a function and a symbol (which has no
- * TSIR type, `TSL-E102`). An element or a field that may be `undefined` is not this case: the array and the record are a
- * string. A type the model
- * holds only by name (a library's, `unknown`) is taken to be able to be one. */
+ * TSIR type, `TSL-E102`). An element or a field that may be `undefined` is not this case: the text of the array or the
+ * record is a string. A type the model holds only by name (a library's, `unknown`) is taken to be able to be one. */
 function unserializedValue(type: TsirType, types: TypeResolver): string | undefined {
   const resolved = types.resolve(type)
   switch (resolved.k) {
