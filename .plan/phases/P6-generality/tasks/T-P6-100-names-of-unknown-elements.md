@@ -3,7 +3,7 @@ id: T-P6-100
 title: "`const x = xs[i]` over `unknown[]`, then `typeof x === \"string\"`: the emitted Lean reads the name as if it were already a string"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-100
 claimed_at: 2026-12-23T13:16Z
 size: S
@@ -85,7 +85,7 @@ export function f(xs: unknown[], i: number): number { const x = xs[i]; if (typeo
 ### 2026-12-23T13:44Z · wf136-rev-T-P6-100 · review → in-progress (changes requested)
 - Verdict: changes requested. The names of the task are right, and the wrong values of `main` are gone, but the branch refuses programs that `main` translates correctly.
 - Findings:
-  - [ ] **F1 (regression, undisclosed).** With `noUncheckedIndexedAccess` off (the TypeScript default, and the setting of `fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json`), an element of `unknown[]` passed in place to an `unknown` parameter is now refused TSL-E500 ("an `unknown` element read at `option` has no narrowing of the carrier"):
+  - [x] **F1 (regression, undisclosed).** With `noUncheckedIndexedAccess` off (the TypeScript default, and the setting of `fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json`), an element of `unknown[]` passed in place to an `unknown` parameter is now refused TSL-E500 ("an `unknown` element read at `option` has no narrowing of the carrier"):
 
     ```ts
     function show(v: unknown): string { return typeof v }
@@ -93,8 +93,8 @@ export function f(xs: unknown[], i: number): number { const x = xs[i]; if (typeo
     ```
 
     `main` emits `show (Option.elim (getIndex xs i) .undef id)`; every row agrees with Node there, out-of-range reads and an element `undefined` included. Same for a local lambda's parameter and for `for (…; i < xs.length; …) n += len(xs[i])`. Cause: the front types the read `option (unknown)` (`uncheckedIndexReadType`, `packages/front/src/lower/expr.ts`), and `carrierAt` refuses every type that is neither the carrier nor a kind. "Out of scope: the same names with the flag off" covers names, not these reads. Accept that type in `carrierAt` so that the slot conversion still gives the carrier, or have the front keep `unknown` for such an element, which already admits `undefined` (then amend `touches` first, PROTOCOL §6 step 3). The same refusal hits a property passed in place, `isObj(v) ? show(v[k]) : "no"`, whose emission on `main` compiles (read, not evaluated).
-  - [ ] **F2.** Do not fix F1 by restoring the read of `main` for every use. With the flag off `main` is silently wrong on in-place tests: `xs[i] === undefined` is false for an element `undefined`, and `xs[i] === null` is the constant `false`. The branch refuses both; they must stay refused or agree with Node.
-  - [ ] **F3.** The tests have no fixture with the flag off, so neither F1 nor F2 is pinned. Add Node-vs-Lean rows for F1 (argument, lambda, loop; in range, `undefined`, `null`, out of range) and a row or a refusal for each test of F2, and give the mutation that kills each.
+  - [x] **F2.** Do not fix F1 by restoring the read of `main` for every use. With the flag off `main` is silently wrong on in-place tests: `xs[i] === undefined` is false for an element `undefined`, and `xs[i] === null` is the constant `false`. The branch refuses both; they must stay refused or agree with Node.
+  - [x] **F3.** The tests have no fixture with the flag off, so neither F1 nor F2 is pinned. Add Node-vs-Lean rows for F1 (argument, lambda, loop; in range, `undefined`, `null`, out of range) and a row or a refusal for each test of F2, and give the mutation that kills each.
 - Acceptance, re-run at e18895853:
   - `npx vitest run packages/translate/test/unknown-element-names.test.ts` → exit 0, 5 passed
   - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
@@ -104,3 +104,28 @@ export function f(xs: unknown[], i: number): number { const x = xs[i]; if (typeo
 - Mutations: 8 independent, 8 killed (kept option, absent as `null`, no refusal, property not narrowed, `isMonadic` narrowing, dropped bindings, `unknown` receiver, optional receiver).
 - Deviations: the `types.ts` amendment, the hand-modified TSIR for `xs?.[i]` and T-P6-107 are accepted. The TSL-E500 refusals with the flag on (`xs[i] === null || xs[i] === undefined` in place, a generic `T | undefined` read at `T = unknown`) replace wrong values, model failures or Lean that does not build: accepted.
 - Baseline-only: not applicable, no full check.
+
+### 2026-12-23T14:18Z · wf136-impl-T-P6-100 · in-progress → review (F1 to F3)
+- **F1, F2.** Fixed in the front end, so that no option of an `unknown` element reaches the translator for a read in place: `uncheckedIndexReadType` (`packages/front/src/lower/expr.ts`) keeps `unknown` where the use takes `undefined`, since `unknown` admits it, as with the flag on. `carrierAt` is unchanged and still refuses an option.
+  - F1: arguments, lambda arguments, loops, a generic call and `isObj(v) ? show(v[k]) : "no"` are emitted and agree with Node.
+  - F2: `xs[i] === undefined` and `xs[i] === null` (and `!==`, and the same tests of a property) are emitted as tests of the carrier and agree with Node on every row.
+  - Also emitted now, refused on `main`: `typeof xs[i]` (compared or switched on), `Array.isArray(xs[i])`, `ys.includes(xs[i])`. All have rows.
+  - Names stay refused TSL-E246 with the flag off (out of scope), through `bindsName`. A battery of about 60 flag-off functions run through the `src` of `main` and of the branch: nothing `main` emits is refused.
+- **F3.** New fixture `unknown-element-names/unchecked/` (flag off) and two tests: 25 functions with Node-vs-Lean rows (in range, `undefined`, `null`, out of range, negative, fractional, `NaN`), 4 refusals asserted with their codes.
+- Mutations, 8 of 8 killed by `unknown-element-names.test.ts`:
+  - the front keeps the option (F1) → every function with rows is refused TSL-E500, `argument`, `lambda` and `loop` included
+  - the option read of `main` restored (F2) → `isUndef`, `notUndef`, `isNull` and `notNull` disagree with Node, one row each (`includes` left out of the fixture for this run, as the front refuses it under the mutant)
+  - an absent element `null` → 17 functions and `includes` disagree with Node; `carrierAt` accepts an option → the refusal test
+  - names taken too; the pattern half, then the declaration half of `bindsName` removed → the refusals of `refusedName` / `refusedPattern`
+  - every element taken, not only `unknown` → the text test, and 50 tests of `packages/front/test/unchecked-index-uses.test.ts`
+- Acceptance:
+  - `npx vitest run packages/translate/test/unknown-element-names.test.ts` → exit 0, 7 passed
+  - `npx vitest run packages/front packages/translate tests/vitest-projects.test.ts` → exit 0, 428 files, 13058 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Gates, each → exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-100`; `--check` of `gen-tsir-goldens` (53) and `gen-loop-examples`; `node scripts/drt-mutation.mjs --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53, 70, 71 (both), 72, 73, 74, 75, 76, 79, 83, 84, 85, 86, 88, 89.
+- The suites and check-steps above precede the rebase over T-TRK-47 (merged). After it, each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` and `--touches-diff`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, and `npx vitest run packages/translate/test/unknown-element-names.test.ts packages/translate/test/unchecked-index packages/front/test/unchecked-index tests/id-grammar tests/vitest-projects.test.ts` (8 files, 252 passed). The whole suites were not re-run on that base.
+- Regenerated artifacts: unchanged. Flakes: none.
+- hub packages/front/src/lower/expr.ts: clean, shared 2/2 with T-TRK-48 (`git merge-tree` against its branch f52843c85, no conflict); T-TRK-47, the holder at the amendment, merged meanwhile and the rebase over it had no conflict. hub packages/translate/src/expr.ts: clean (no co-holder).
+- Deviations: `touches` amended on `main` (+`packages/front/src/lower/expr.ts`) before the edit. A second package: no estimate miss logged, one file.
+- Open: with the flag off, `typeof xs[0] === "string" ? f(xs[0]) : …` into an `unknown` parameter stays refused TSL-E500, as on `main` (the front types the narrowed read as an option of `string`). Loud, never a wrong value.
