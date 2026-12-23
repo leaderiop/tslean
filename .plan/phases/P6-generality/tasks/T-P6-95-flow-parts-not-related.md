@@ -3,7 +3,7 @@ id: T-P6-95
 title: "A wider record value that a function parameter or a union variant below the value narrows to a record class is judged"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf134-impl-T-P6-95
 claimed_at: 2026-12-23T10:10Z
 size: S
@@ -61,7 +61,7 @@ A union into another union, or into a record, below the value is extracted by th
 - [x] Hand-applied mutants: each new arm removed, and the parameter's direction swapped, each killed
 - [x] The goldens and corpus `--check` commands and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - `packages/front/src/lower/expr.ts` is a §8.1 hub: keep the edit inside `widerRecordFlow`.
@@ -149,3 +149,8 @@ A union into another union, or into a record, below the value is extracted by th
 - Deviations accepted. Baseline-only: yes for the suites run (no failure); full check not run. Flakes: none.
 
 train: ready
+
+### 2026-12-23T12:33Z · wf134-train-2 · review → done (merge train, §9.1)
+- full gate: train wf134-train-2, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 647 of 648 files, 18130 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (baseline-only: yes). It skips check-step 68 and the 6 Stryker-starting test files (§14).
+- Train: T-P6-95 alone, stacked on `main` f88d38c2f (T-P6-101 and T-P6-97 merged since the review) with no conflict; the gate ran on the top of the stack, 3ecbe6d71. `main` had not moved when it ended. Only this handoff commit follows it.
+- R4 on the top of the stack: `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0; nothing to regenerate.
