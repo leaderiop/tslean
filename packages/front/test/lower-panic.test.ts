@@ -537,7 +537,7 @@ const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((target, k) =
  * list is committed because the traces now run inside tests, after collection; the test "the sweep's list of (target, adapter query)
  * pairs is the set the traced targets reach" fails when it drifts from the traces, naming each pair to add or remove. */
 const SWEEP: Readonly<Record<string, readonly string[]>> = {
-  "panic-classes": ["symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "referenceName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments"],
+  "panic-classes": ["symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "referenceName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments", "typeText", "parentSymbol"],
   "panic": ["symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "signatureOfDeclaration", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "referenceName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType"],
   "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf"],
   "panic-packages": ["symbolAt", "typeOfSymbol", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "referenceName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText"],
@@ -1601,11 +1601,18 @@ describe("a panic while a record class is collected refuses the class and what u
       "input.ts#Holder.constructor": "none",
       "input.ts#buildHolder": "refused:TSL-E205",
       "input.ts#readHolder": "refused:TSL-E241",
-      "user.ts#Shelf": "refused:TSL-E217",
+      "shelf.ts#Shelf": "refused:TSL-E217",
+      "user.ts#Full": "refused:TSL-E217",
+      "user.ts#Stored": "refused:TSL-E217",
+      "user.ts#Merged": "refused:TSL-E217",
+      "user.ts#Merged.constructor": "refused:TSL-E217",
       "user.ts#buildImported": "refused:TSL-E217",
       "user.ts#readImported": "refused:TSL-E217",
-      "user.ts#readShelf": "refused:TSL-E217",
-      "user.ts#readInline": "refused:TSL-E217",
+      "user.ts#countShelves": "refused:TSL-E217",
+      "user.ts#countInline": "refused:TSL-E217",
+      "user.ts#countStored": "refused:TSL-E217",
+      "user.ts#countMerged": "refused:TSL-E217",
+      "user.ts#countMixed": "refused:TSL-E217",
       "user.ts#noHolders": "refused:TSL-E217",
     },
     Unit: {
@@ -1627,9 +1634,9 @@ describe("a panic while a record class is collected refuses the class and what u
   const skipped = ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes("panic-classes")
   const short = (id: string): string => id.slice(id.lastIndexOf("/") + 1)
 
-  it.skipIf(skipped)("the unfaulted run admits every declaration", async () => {
+  it.skipIf(skipped)("the unfaulted run admits every declaration but a mutable class", async () => {
     const base = await traceOf("panic-classes")
-    expect(Object.entries(base.outcomes).filter(([, outcome]) => outcome !== "extracted:").map(([id, outcome]) => `${short(id)} ${outcome}`)).toEqual(["user.ts#Shelf typeOnly:"])
+    expect(Object.entries(base.outcomes).filter(([, outcome]) => outcome !== "extracted:" && outcome !== "typeOnly:").map(([id, outcome]) => `${short(id)} ${outcome}`)).toEqual(["user.ts#Mixed refused:TSL-E121"])
   })
 
   it.skipIf(skipped)("each read of the collection, faulted once: the class, its members and its users are refused, and nothing else", async () => {
@@ -1649,7 +1656,7 @@ describe("a panic while a record class is collected refuses the class and what u
       interrupted[lost] = (interrupted[lost] ?? 0) + 1
       const changed = Object.entries(base.outcomes).filter(([id, outcome]) => faulty.outcomes[id] !== outcome)
       expect(Object.fromEntries(changed.map(([id]) => [short(id), faulty.outcomes[id] ?? "none"])), key).toEqual(REFUSED[lost])
-      // One located refusal per named user, none for the anonymous record `readInline` names.
+      // One located refusal per named user, none for the anonymous record of `countInline` or for `Mixed`, refused in any run.
       const uses = program.diagnostics.filter((d) => d.code === "TSL-E217").map((d) => `${short(d.span.file)}#${/: (\S+) uses /.exec(d.message)?.[1]}`)
       expect(uses.sort(), key).toEqual(Object.entries(REFUSED[lost]!).filter(([, outcome]) => outcome === "refused:TSL-E217").map(([id]) => id).sort())
       expect(program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => d.message), key).toEqual([expect.stringContaining(`the collection of the type declaration ${lost} failed`)])

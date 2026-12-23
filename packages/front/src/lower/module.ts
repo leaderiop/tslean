@@ -441,7 +441,7 @@ function collectExternalIds(value: unknown, out: Set<string>): void {
  * Before T-P0-29 this never fired: a caller of a refused function was refused
  * for its own signature. With named types collected first, the caller's
  * signature maps and the dependency is the only thing left to check.
- * A refused type no module declares is such a dependency too (T-P6-102): each module maps an imported class by itself, so a
+ * A type that has a row and that no module declares is such a dependency too (T-P6-102): each module maps an imported class by itself, so a
  * contained checker panic that refused the class in its own module left the importers' references to it dangling. A type
  * declaration that mentions one leaves the program with it. */
 function closeOverRefusedDependencies(
@@ -452,7 +452,7 @@ function closeOverRefusedDependencies(
 ): readonly TsirModule[] {
   void repoRoot
   let current = modules
-  const lost = new Set<string>(outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("t:")).map((o) => o.decl))
+  const lost = new Set<string>(outcomes.map((o) => o.decl))
   for (const module of modules) for (const type of module.types) lost.delete(type.id)
   for (;;) {
     const present = new Set<string>()
@@ -464,8 +464,8 @@ function closeOverRefusedDependencies(
     for (const module of current) {
       for (const type of module.types) {
         const missing = mentionedType(type, lost)
-        // A synthesized type has no row: it goes without a diagnostic, and the declaration that names it is refused.
-        const named = outcomes.some((o) => o.decl === type.id)
+        // A synthesized type has no row, and the row of a merged one may be refused already: it goes without a diagnostic.
+        const named = outcomes.some((o) => o.decl === type.id && o.status !== "refused")
         if (missing !== undefined) dangling.set(type.id, { callee: missing, span: named ? type.span : undefined, name: type.name })
       }
       for (const fn of module.functions) {
@@ -496,7 +496,7 @@ function closeOverRefusedDependencies(
       const outcome = outcomes[index]
       if (outcome !== undefined) outcomes[index] = { ...outcome, status: "refused", codes: ["TSL-E217"] }
     }
-    for (const id of dangling.keys()) if (id.startsWith("t:")) lost.add(id)
+    for (const id of dangling.keys()) lost.add(id)
     current = current.map((module) => {
       if (![...module.functions, ...module.constants, ...module.types].some((item) => dangling.has(item.id))) return module
       const types = module.types.filter((type) => !dangling.has(type.id))

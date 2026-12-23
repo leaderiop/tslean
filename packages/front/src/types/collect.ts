@@ -283,7 +283,11 @@ function collectTypeDeclsOnce(
   // Each cached class refusal and its class: an alias whose target maps to one is refused at the alias (pass 5).
   const classRefusals = new Map<Diagnostic, { readonly id: TypeId; readonly name: string }>()
   // Declaration merging joins the declarations of one name in one module scope: an interface of the class's name in its file.
-  const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).map((entry) => `${entry.file.fileName}#${entry.name}`))
+  // Read from the statements, not from `gathered`: an interface a contained panic set aside still merges with its class, whose
+  // record would otherwise be admitted without the interface's fields (T-P6-102).
+  const interfaceNames = new Set((files ?? [ctx.sourceFile]).flatMap((file) => file.statements
+    .filter((statement) => statement.kind === SyntaxKind.InterfaceDeclaration)
+    .map((statement) => `${file.fileName}#${(statement as InterfaceDeclaration).name.text}`)))
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.ClassDeclaration) continue
