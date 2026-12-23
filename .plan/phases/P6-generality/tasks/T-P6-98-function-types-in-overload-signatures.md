@@ -129,3 +129,17 @@ An overload set whose signatures each write the same function type (`partFilter?
 - Flakes: none
 - Deviations: none
 - Open: `format` has further refusals, measured on a scratch copy of tempo with its earlier ones rewritten away: `Date#toISOString` (`TSL-E214`), and `deviceOffset`, which it calls, writes a local `Date` (`TSL-E313`, the refusal of `addMonth` and six more). They are recorded here and not filed; T-P6-108 names the first.
+
+### 2026-12-23T17:04Z · wf136-rev-T-P6-98 · review → approved (train)
+- Reviewed `81e181e64` on `main` `6deb3f790` (unmoved: the rebase is a no-op). Since the last review only `overload-function-types.test.ts` changed; code, spec and census are as reviewed.
+- F1 closed: the three rows are in `PAIRS` and the three survivors are killed. F2 closed: T-P6-108, T-P6-109 and T-P6-110 are on `main` and `T-P6-EXIT` waits on them. Filing T-P6-109 as well is accepted: it is a refusal of the same function.
+- Step 1: tracker diff empty; `check-plan.mjs --touches-diff T-P6-98` → exit 0 (11 paths).
+- Step 2, exit 0 each: `npx vitest run packages/front/test/overload-function-types.test.ts packages/front/test/overloaded-functions.test.ts` (82 passed); `tsl-census.mjs --corpus generality --check`; `packages/front`, in the suites below.
+- Step 3: 12 mutants of `typeKey` and `functionTypeKey` against `overload-function-types.test.ts`, 12 killed: result by text, by `typeKey`, dropped; parameters by text, by `typeKey`, only the first compared; optional, rest; `this` and type parameters admitted; a lone type without a key; `every` → `some`. The 19 mutants and 32 pairs of the first review stand for the unchanged code.
+- Step 4, exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `drt-mutation.mjs --check-fresh`.
+- Step 5, pre-merge gate, exit 0 each: `npx vitest run packages/front packages/tsir` (247 files, 11840 passed); `run-check.mjs --step` 10, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 83, 84, 85, 86, 88; the eight train-bounce guard files with `tests/check-plan.test.ts` and the two overload test files of `packages/translate` (551 passed).
+- R4: generality census fresh (step 88), nothing to regenerate.
+- Full check: not run, left to the merge train (§9.1); its acceptance line stays unticked.
+- Baseline-only: yes (no failure in the suites run). Flakes: none. Hubs: none held.
+
+train: ready
