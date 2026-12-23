@@ -94,3 +94,19 @@ With T-P6-90, tempo's `fromISO` is extracted and `date()` (`src/date.ts:41`) is 
 - Deviations: none. Instruction 3 did not apply (no corpus function calls `trim`).
 - Open (not blocking): a string-enum receiver (`" a" | "b "`) keeps the opaque external, like the other `String` forms. The comments of `lean/TsLean/String.lean` (outside touches) still cite other clause numbers for `trim`. The model run has no row for the three forms (`undecided`, a loud refusal), as for `String.includes`; a constant such as `" a ".trim()` does not need it, it is emitted and builds.
 - Next: T-P6-03b is unblocked when this lands.
+
+### 2026-12-23T11:51Z · wf136-rev-T-P6-99 · review → review (approved, train)
+- Verdict: **approved (train)**. Head reviewed `9394dfc87`, base `206f7e50b` = `main` (the rebase is a no-op, so the tree reviewed is the final one).
+- Diff: three forms, three facade rows, the spec text and the tests; inside `touches` (`--touches-diff` exit 0), tracker diff empty, hub edits are additions only (one comment corrected), no co-holder. The `opaque-entries.test.ts` amendment is on `main` (`4c7aed740`) before the edit. No deviation.
+- Acceptance re-run, each exit 0: `npx vitest run packages/translate/test/string-trim.test.ts packages/translate/test/facade.test.ts packages/tsir` (2179 passed); `gen-tsir-goldens.mjs --check`; `gen-corpus-lean.mjs --check`; `tsl-census.mjs --corpus generality --check`; `npx vitest run packages/front packages/translate` (422 files, 12981 passed).
+- tempo re-measured with `ts-lean verify --project` in a fresh workspace: exit 0, 69/148 = 46.62 %, values 64/123; the seven core functions are extracted, translated and built; `nearestDay` is `TSL-E214`.
+- Cheap gates, exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `gen-loop-examples.mjs --check`, `gen-lean-tokens.mjs --check`, `check-lean-axioms.mjs TsLean`, `drt-mutation.mjs --check-fresh`.
+- Check-steps, exit 0: 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 86, 88. Train-bounce guards with `check-builtin-ids` and `check-plan` tests: exit 0, 10 files, 583 passed.
+- R4: the generality census is the one listed regenerated artifact; its `--check` is green on this tree. Goldens and Lean corpus unchanged; the digest is not regenerated (no input of it changed).
+- Mutations (15 applied by hand, 15 killed, tree restored): every receiver accepted; every receiver rejected; one argument admitted; `trimEnd` built with the id of `trim`; the `trimStart` row with no form; the `trimEnd` clause changed; facade `trimEnd` → `trimStart` and `trimStart` → `trim`; Lean: U+FEFF dropped, U+200B admitted, `trim` = `trimStart`, U+2028 dropped, `trimEnd` not reversed back; tests: U+180E listed as white space, the control guard made correct.
+- Throwaway probe: chained calls, a `map` callback, a template, a narrowed union and a `??` receiver take the forms and throw nothing; 15 guards over template, comparison and `??` agree with Node (the 5 `map` guards were ill-typed in the probe itself and prove nothing). A string-enum receiver and `trimLeft` stay the opaque external, as the spec says.
+- Not blocking: (1) the census groups the `nearestDay` refusal under the construct key `line 44`, because `constructOf` (`scripts/lib/census-generality.mjs`, outside touches) cuts the message at its line prefix; no figure depends on it. (2) `string-trim.test.ts` has raw U+200B and U+FEFF characters in a few literals where escapes would be readable.
+- Baseline-only: n/a (no full check run; `pnpm check` is the train's, its line stays unticked)
+- Flakes: none
+
+train: ready
