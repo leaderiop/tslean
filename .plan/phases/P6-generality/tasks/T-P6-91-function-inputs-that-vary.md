@@ -26,9 +26,9 @@ touches:
   - ".reports/tsl/verify/report.json"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/function-input-register.test.ts"
-  - "packages/front/src/registry/effect.ts"
   - "packages/drt/src/run.ts"
   - "packages/front/test/port-operation-contract.test.ts"
+  - "packages/front/src/adapters/effect.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
