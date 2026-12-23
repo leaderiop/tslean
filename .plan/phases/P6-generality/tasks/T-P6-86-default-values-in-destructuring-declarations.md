@@ -3,7 +3,7 @@ id: T-P6-86
 title: "A default value in a destructuring declaration is lowered: `const [, Y, M, D = d] = m`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf132-impl-T-P6-86
 claimed_at: 2026-12-22T23:26Z
 size: S
@@ -52,7 +52,7 @@ tempo's `fromISO` (`src/date.ts:14`) is refused `TSL-E230` at `D = "01"`, and `d
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Defaults in a `for…of` or `catch` pattern, and in module constants.
@@ -103,3 +103,8 @@ tempo's `fromISO` (`src/date.ts:14`) is refused `TSL-E230` at `D = "01"`, and `d
 - Not run: the full `pnpm check` (the train's, §9.1); its acceptance line stays unticked. baseline-only: not measured.
 
 train: ready
+
+### 2026-12-23T02:22Z · wf132-train-2 · review → done (merge train §9.1)
+- full gate: train wf132-train-2, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top 98a05581c ("run-check: all steps passed"; Test Files 1 failed | 630 passed, Tests 3 failed | 17621 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes). 1-minute load at start 9.07.
+- Stack: T-P6-86, T-P6-87. Position 1 of 2, no conflict. R4 was applied on the top of the stack; the generality census is regenerated on T-P6-87's branch.
+- `main` moved during a first full gate (42657e44c to a0533f674: T-TRK-49, which touches `packages/front`; that gate had also exited 0, on 2a4032bd2). The stack was rebased onto a0533f674 without conflict and the full gate above was run again on it (§9.1 step 6).
