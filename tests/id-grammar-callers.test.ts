@@ -1,11 +1,15 @@
+import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { combineClaims } from "../packages/cli/src/claims.ts"
+import { assembleReport } from "../packages/cli/src/commands/verify.ts"
+import { readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { outsideDrift, type DrtReport, type FunctionReport } from "../packages/drt/src/run.ts"
 import { programNames } from "../scripts/lib/census-generality.mjs"
 
 /* T-TRK-47 (C05.3): the callers that read ids of documents from outside (a report, a pin, a list of outcomes) go through
  * `idModule`/`idName`, which have no module for a malformed id. What each does with such an id is stated here. */
 
+const REPO = resolve(import.meta.dirname, "..")
 const H = (c: string) => c.repeat(64)
 
 describe("combineClaims: the module of a declaration row that states none", () => {
@@ -45,5 +49,18 @@ describe("programNames: an outcome id that is no declaration id", () => {
   it("names nothing", () => {
     const names = programNames(["v:src/a.ts#f", "t:src/a.ts#C", "v:src/a.ts#D.m", "v:noHash", "f", "x:pkg#ext"].map((decl) => ({ decl, status: "extracted" })))
     expect([...names].sort()).toEqual(["C", "D", "f"])
+  })
+})
+
+describe("verify: the register entry of a schema input domain", () => {
+  it("names the function by its source name and keeps the declaration's path in the entry's id", () => {
+    const { manifest, modules } = readTsirGoldens(join(REPO, "fixtures/golden/tsir"))
+    const steps = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
+    const report = assembleReport(
+      { root: REPO, lakeRoot: REPO, proofs: "TsLeanProofs", manifest, modules, maps: [], leanModules: new Map(), intro: null, drt: null } as unknown as Parameters<typeof assembleReport>[0],
+      steps as unknown as Parameters<typeof assembleReport>[1],
+    ) as { readonly assumptions: readonly { readonly id: string; readonly statement: string }[] }
+    const entry = report.assumptions.find((a) => a.id === "s:apps/schema-alias-widening.ts#describeRole.role")
+    expect(entry?.statement).toMatch(/^the argument role of describeRole is a value of the Effect schema apps\/schema-alias-widening\.ts#RoleName: /)
   })
 })
