@@ -14,6 +14,8 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/truthiness-of-narrowed-unions.test.ts"
   - "packages/translate/test/fixtures/truthiness-of-narrowed-unions/**"
+  - "packages/translate/test/mutation-expr-s05.test.ts"
+  - "packages/translate/test/mutation-expr-s08.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
