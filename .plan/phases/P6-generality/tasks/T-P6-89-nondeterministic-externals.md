@@ -3,7 +3,7 @@ id: T-P6-89
 title: "No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf132-impl-T-P6-89
 claimed_at: 2026-12-22T23:26Z
 size: M
@@ -64,12 +64,12 @@ An opaque external is one Lean constant applied to its arguments, so two calls w
 
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/nondeterministic-externals.test.ts` → exit 0: both measured functions no longer allow the equality; one row per class of instruction 2
-- [ ] A probe theorem `elapsed = 0` over an extracted program does not compile, or the function is refused
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/nondeterministic-externals.test.ts` → exit 0: both measured functions no longer allow the equality; one row per class of instruction 2
+- [x] A probe theorem `elapsed = 0` over an extracted program does not compile, or the function is refused
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -120,3 +120,32 @@ index 667dafa6a..bf863c3fc 100644
      const items = new Map<string, string>()
      const externals = new Map<string, string>()
 ```
+
+### 2026-12-23T04:16Z · wf132-impl-T-P6-89 · blocked → in-progress → review (T-P6-85 is done)
+- Did: a declaration that calls an external whose result its operands do not fix is refused `TSL-E214` at its first such call (`packages/front/src/external-reads.ts`, run in `extract.ts` after the ownership refusals, so a hand-off keeps `TSL-E309`). `externalFixity` (`packages/tsir/src/builtins/catalogue.ts`) answers `fixed` / `varies` / `unknown`; `LibraryModelEntry.deterministic` (`packages/front/src/registry/index.ts`) is the only way to admit a package function, and no entry carries it. Spec EL-COMP-013 §3 (the class table), EL-COMP-008, CCR-EL-367.
+- **Instruction 1, measured before the rule.** `randomDelta = () => Math.random() - Math.random()` and `elapsed = () => performance.now() - performance.now()`: the theorem `∀ v, f = pure v → v = .int 0 ∨ v = .nan` was proved for both, and `ts-lean verify --project … --proofs …` reported both PROVEN, `kernelChecked`, axioms `propext`, verdict pass. They rested on `a:realm.1` to `a:realm.8` and `b:model-fault`; `externals: []`, no `external-hypothesis`. None of the texts says that two calls are equal, so no existing assumption covers it. Node 26.13.0 returned 0.857… and -0.0002…. After the rule both are refused and the statement has no subject. (The plain `f = 0` is not the wrong theorem: the model fails on a fractional operand, so the theorem is about every value it returns.)
+- **Instruction 2, the classes** (one row each in the front test): listed member that varies, refused; host global or unlisted `Intl`/ES member, refused; package function, refused unless its entry says `deterministic`; listed member its operands fix, extracted; ambient declaration, interface method, `Math.random` as a value, `Date()`, already refused (`TSL-E217`, `TSL-E213`).
+- **The decision for an unknown external, with counts.** Extracted declarations with an `extCall`, all to listed members the operands fix: corpus 6 of 198, std-semver 4 of 27, tempo 5 of 16, zod 0, compare-versions 0 of 3, luxon 1 of 13. Calls of an unknown external: **0**. Refusing therefore costs no committed declaration, and the alternative (keep it with a located reliance) would add a register entry nothing uses.
+- Acceptance:
+  - `npx vitest run packages/front/test/nondeterministic-externals.test.ts` → exit 0, 16 passed
+  - probe theorem: both functions are refused (above)
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 identical; `gen-corpus-lean.mjs --check` → exit 0, 158 identical; `gen-loop-examples.mjs --check` → exit 0
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, census unchanged. tempo is the same before and after: 18 extracted, 19 type-only, 111 refused, 72 re-exports. D-13 §6 core, before = after: `sameDay`, `monthEnd`, `yearDays`, `addDay`, `diffDays` `TSL-E217` (use `date`), `monthDays` `TSL-E217` (uses `monthEnd`), `date` `TSL-E217` (uses `fromISO`), `fromISO` `TSL-E246` (T-P6-90).
+  - `npx vitest run packages/tsir packages/front packages/translate packages/cli` → exit 0, 501 files, 15809 passed
+  - `pnpm check` → deferred to §9 step 5
+- Pre-review gate: `packages/drt` and `packages/smt` also passed, in a run one commit earlier whose only failure was `thrown-type-long-chain.test.ts` (fixed since, test only). `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-89`, `check-registries`, `check-links`, `check-ccr` → exit 0. check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 83, 84, 85, 86, 88 → exit 0. `tests/vitest-projects.test.ts`, `tests/check-plan.test.ts` → exit 0.
+- Tree: 673c6b48c5dda547c8b4bcf6bb708ca48f0923fd (before this entry); base 8de90bad0
+- Baseline-only: yes for the suites run (no failure); the full check is the reviewer's
+- Probes: 18 of 18 killed on this tree. In `nondeterministic-externals.test.ts`: `Math#random` not listed; unlisted read as fixed; the varying check dropped; any registry entry admits; constants skipped; last call reported instead of first; the two reasons swapped; the flag accepted on an adapter entry, on an ES id, with a range, or never checked. In `external-determinism.test.ts`: `Atomics.load` not listed. In `external-and-callback-mutation.test.ts`: a package id read as fixed; the pass not run; only `varies` refused; the registry flag ignored; functions skipped; the pass before the ownership refusals.
+  - One survivor, argued: the `continue` after the refusal. Without it the ownership rules do not judge the smaller program again. Removing declarations only removes findings, and a removed declaration's reliances are filtered by `surviving`; two probe programs gave identical outcomes.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry; no report file
+- Deviations:
+  1. Tests of older tasks called `Math.random`, `console.log` or a package function as "some external". Those about the lowered program now read it with `reportOwnershipOnly` (`externals-params`, `class-member-kinds`, `effects-trust`, `throws`, `thrown-type-long-chain`). `call-flows` and `substitution-base` expect `TSL-E214` for a call the relation accepts. In three fixtures `Math.random` became `Math.sin`. T-P3-17's contracted externals are declared `deterministic` in their test registry: a contract alone no longer admits a call.
+  2. `lower-panic.test.ts` reads `tsl-shapes` under a registry that declares its functions deterministic. The two `kill` entries still fail by name with their `certain` removed (run on the tree before the last rebase).
+  3. The translator does not repeat the rule for a TSIR from elsewhere, unlike the clock rule: it still emits an opaque constant for `x:es/Math#random`.
+  4. The rule is stated in EL-COMP-013, not EL-COMP-005, which T-P6-87 held at claim time.
+  5. estimate miss: the amendments added a front `src` file and tests in two more packages (translate, cli).
+- Open: T-P6-91 (filed): `viaFn = (f: () => number) => f() - f()` is still extracted, and is 0 or NaN for every Lean `f`; EL-COMP-013 §3 states the limit, no register entry does. No function of the corpus, std-semver, tempo or zod has a function-typed parameter; 4 corpus functions call a port operation. `localeCompare` and the `toLocale*` members count as fixed because a host's default locale does not change during a run.
+- Next: reviewer: judge first the list of varying members (every other catalogue row is trusted as fixed) and deviation 3.
