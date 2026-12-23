@@ -85,3 +85,19 @@ The test `!x` is emitted as `!(Option.any (fun present => !present.units.isEmpty
 - hub packages/translate/src/expr.ts: clean (no co-holder on `main` at the handoff).
 - Deviations: `touches` amended on `main` (+`mutation-expr-s05.test.ts`, +`mutation-expr-s08.test.ts`: one pinned string each, the `u` binder). `string | number | null | undefined` is narrowed in the fixture by `x !== null && x !== undefined && typeof x === …`, because `typeof` over `T | null | undefined` is refused TSL-E500 on `main` already.
 - Open: the VALUE of such a read (`return x`, `x || d`, `x ?? d`, `x?.length`) is still ill-typed, measured and filed as T-P6-97. The `Array.isArray` test of an option (`unionIsArrayTerm`) keeps a fixed `u` binder: no fixture emits it, and no capture is possible.
+
+### 2026-12-23T06:06Z · wf134-rev-T-P6-92 · review: approved (train)
+- Diff: read against Goal, Instructions and Out of scope; no tracker edit on the branch; `node scripts/check-plan.mjs --touches-diff T-P6-92` → exit 0, 8 paths inside. The deviations are accepted: the two pinned strings were amended on `main` before the edit, the `u` binder change is needed by the new fixture, and T-P6-97 (the value reads) is outside this Goal and fails loudly.
+- Acceptance, re-run:
+  - `npx vitest run packages/translate` → exit 0, 217 files, 3382 passed (it includes `truthiness-of-narrowed-unions.test.ts`, 4 tests)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` → not run, left to the train's full gate (§9.1)
+- Probes: a throwaway fixture of 23 functions, Node vs Lean through the real compiler (reassigned and initialiser-narrowed locals, `!!x`, a closure, a loop variable, destructuring, a default, literal members, two-level and aliased chains, an aliased row, fallible right operands, nested `!`). 21 agree with Node in every row. Of these, 13 were also run on the `expr.ts` of `main`: all but the un-narrowed control failed to compile. The rest:
+  - `indexVar` (an index over `(T | null)[]`) is refused TSL-E500, and so were the two `?.` chain functions while their field held a `null` (with `undefined` they agree): both refusals are out of this diff
+  - a class `Box` in the same file is refused TSL-E121
+  - `triple`, a second `typeof` test of an already narrowed union, is ill-typed, on `main` too; loud, not a truthiness test. Added to T-P6-97 on `main` (a41ddee0a).
+- Mutations, independent, hand-applied: 13 of 13 killed by `truthiness-of-narrowed-unions.test.ts` or `mutation-expr-s08.test.ts`. Implementation (10): `typeofNarrowing` arguments swapped; the value-form guard inverted, and always off; tuple member 0; locals without constants; both operands required; the tuple guard inverted; `none: "both"` forced; the read's own type; the `typeof` nil tags swapped. New test (3): the guard's comparison inverted; a wrong `NaN` term; a wrong empty-string term.
+- Pre-merge gate, on 13da9602d (the later rebase onto a41ddee0a brings one plan-only commit), each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`; steps 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh; `npx vitest run packages/tsir` (2126 passed); the train-bounce guards (`vitest-projects`, `mutation-scope`, `t-p5-08-adapter-boundary`, `adapter-effect`: 78 passed; the others ran in the two package suites).
+- R4: no regenerated artifact listed, none stale. hub packages/translate/src/expr.ts: clean (T-P6-89, T-P6-90 and T-P6-93 do not change it). baseline-only: not measured, no full check was run.
+
+train: ready
