@@ -3,7 +3,7 @@ id: T-P6-104
 title: "A present element or tuple member narrowed to one kind of a union: `if (t[1] instanceof Date) …; return t[1]` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf137-impl-T-P6-104
 claimed_at: 2026-12-23T17:29Z
 size: S
@@ -48,10 +48,10 @@ export function truthy(t: readonly [number, string | number]): number { if (type
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/present-index-narrowing.test.ts` → exit 0: Node-vs-Lean rows for an element, a plain and an optional tuple member, a value, a truthiness and a type test of each
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
+- [x] `npx vitest run packages/translate/test/present-index-narrowing.test.ts` → exit 0: Node-vs-Lean rows for an element, a plain and an optional tuple member, a value, a truthiness and a type test of each
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -59,3 +59,31 @@ export function truthy(t: readonly [number, string | number]): number { if (type
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T18:29Z · wf137-impl-T-P6-104 · in-progress → review
+- Did: `emitIndex` and `emitTupleRead` take a present element or tuple member through the declared union's narrowing (`presentKind`, `indexNarrowing` in `packages/translate/src/expr.ts`, over `typeofNarrowing` and T-P6-97's `storedType`): a plain member directly, an optional one and an element after their option is unwrapped, a wrong narrowing the failing `getDM`. It narrows to one kind or to a smaller union.
+- Did: a binding `const y = xs[0]` keeps the element's option (`emitIndex` with `unwrap` false), so the option's payload is narrowed there. It shares T-P6-97's `match`, moved unchanged out of `narrowedPayload` into `optionOfKind`.
+- Red first: with `expr.ts` of `main` the Node-vs-Lean test fails in the real compiler ("Type mismatch", "Application type mismatch"). `boundWhole` and `boundText` were added after the change (mutant M8); they need no narrowing.
+- Acceptance:
+  - `npx vitest run packages/translate/test/present-index-narrowing.test.ts` → exit 0, 2 passed. Rows for an element, a plain and an optional (`null`, `undefined`, both) tuple member: a value, a truthiness and a type test of each; and lying predicates, each a model failure
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: 13 of 13 killed (below)
+  - `npx vitest run packages/translate` → exit 0, 225 files, 3408 passed. Run before the last rebase, which brought plan commits only
+  - `pnpm check` exits 0 → deferred to §9 step 5 (`TSL_CHECK_PROFILE=ci pnpm check`)
+- Tree before this entry: fc00f4c9cd8de4c8d07b8175de6b9427e5e634fd; base 9bbab70b6. Baseline-only: not measured, no full check was run.
+- Gates, on the rebased tree, each → exit 0: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-104` (6 paths, all inside), `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh`, `npx vitest run tests/vitest-projects.test.ts` (the new test is in `SPAWNING_TESTS`); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh.
+- Implementer mutations → killing test. "rows" is the Node-vs-Lean test of `present-index-narrowing.test.ts`; "T-P6-97" is `value-of-narrowed-unions.test.ts`:
+  - M1 a present read never narrowed; M2 a kept option not narrowed; M3 an optional place not looked through → rows
+  - M4 a plain tuple member, M5 an optional tuple member, M6 an element, each read as before → rows
+  - M7 a wrong narrowing to text the empty string instead of a failure → rows (the lying predicates)
+  - M8 a kept option, M9 a present read, each treated as narrowed when it is not → rows. M8 survived at first; `boundWhole` and `boundText` were added for it
+  - M10 an option-typed read not returned as it is → rows, `index-semantics.test.ts`, T-P6-97; M11 the kept option emitted as a `Nilable` → rows; M12 the read's own bindings dropped → rows; M13 the nil carrier inverted in `narrowedPayload` → T-P6-97
+  - Not mutated: `member === undefined ? read` in `narrowedPayload`. `heldType` returns a wider type only when that narrowing exists, so the branch is never taken; it narrows the type for the compiler.
+- Regenerated artifacts: unchanged.
+- Flakes: no test failed. The first run of the translate suite was killed (exit 137) while the kernel ran out of memory, 1-minute load 167 just after; it reported no result. The complete rerun, started at load 23, is the one cited.
+- hub packages/translate/src/expr.ts: clean (T-P6-105, the other planned holder, has no branch yet).
+- Deviations:
+  1. A setup command of mine ran in the primary checkout by mistake: the claim script had refused on load, so the `cd` into the worktree failed and the next command copied `.lake` into the primary's own `.lake/.lake`, then removed that nested directory. `.lake/build` and `.lake/config` kept their old dates and the tracked tree did not change. I did not look for an earlier `.lake/.lake` before removing it; one would have been a stray copy.
+  2. M7, M8 and M13 were rerun: two mutant runs had overlapped. The results above are from the clean run.
+- Open: T-P6-113 filed (T-P6-EXIT waits on it): an element or tuple member narrowed to a variant of a TAGGED union (`t[1]._tag === "A" ? t[1].a : …`) is ill-typed Lean too, loud, outside this Goal.
+- Next: without `noUncheckedIndexedAccess` the front refuses these reads (TSL-E246), so there is no row for that setting.
