@@ -815,7 +815,8 @@ export function lowerPatternPropertyRead(ctx: LowerContext, at: Node, obj: TsirE
  * element, where JavaScript reads `undefined` out of range, so that type is not evidence. The read is lowered from the
  * model instead: option-typed exactly as with the flag on (EL-COMP-014: out of range is `none`) where its use takes the
  * absent value ({@link useTakesAbsent}), and refused `TSL-E246` where the use needs the element (no in-range obligation
- * exists yet: a later ADR-EL-001 construct). The type is kept as it is when the checker's type already admits
+ * exists yet: a later ADR-EL-001 construct). A `null` element is refused too, whatever its use, as one typed `T | null`
+ * is: no TSIR type holds both `null` and the absent value (`TSL-E103` with the flag on). The type is kept as it is when the checker's type already admits
  * `undefined` (an element `T | undefined`, an optional-chain receiver), when the receiver is a tuple (a fixed member is
  * not read through an index signature), and when it is a deferred refusal (the declaration is refused anyway). */
 function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, type: TsirType, takesAbsent: () => boolean): TsirType | Diagnostic {
@@ -825,7 +826,7 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
   if (receiver.k === "tuple") return type
   const element = unaliased(type, decls)
   if ((element.k === "option" && element.none === "undef") || element.k === "undef" || element.k === "void") return type
-  if (element.k !== "option" && takesAbsent()) return { k: "option", some: type, none: "undef" }
+  if (element.k !== "option" && element.k !== "null" && takesAbsent()) return { k: "option", some: type, none: "undef" }
   return refuseExpr(
     ctx,
     "TSL-E246",

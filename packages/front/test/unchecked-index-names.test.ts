@@ -41,9 +41,10 @@ const REFUSED: Readonly<Record<string, string>> = {
   rightOfNullish: "x }", afterElseOnly: "x.length", afterHalfLeaves: "x.length", afterOtherHalfLeaves: "x.length", whileTest: "x.length", rightOfEquals: "x.length",
   nullishTest: "x + 1", typeofOtherName: "x.length", eitherRight: "x.length", reassignedShorthand: "x = xs[0]",
   inElseOfThen: "x.length", afterThenOnly: "x.length", beforeTest: "x.length", leftOfAnd: "x.length", rightOfWrongOr: "x.length", eitherAnd: "x.length", eitherOr: "x.length",
-  otherName: "x.length", comparedUnknown: "x.length", differsFromLiteral: "x.length", typeofOther: "x.length", negativeTest: "x + 1", forInitializer: "x.length", doBody: "x.length", heldTest: "x.length",
+  otherName: "x.length", comparedUnknown: "x.length", differsFromLiteral: "x.length", typeofOther: "x.length", negativeTest: "x + 1", differsFromInfinity: "x + 1", forInitializer: "x.length", doBody: "x.length", heldTest: "x.length",
   reassigned: "x = xs[i]", reassignedPattern: "a] = xs", reassignedInClosure: "x = xs[0]", unknownElement: "x = xs[i]", wider: "x: number | string", nestedPattern: "[a]",
   nullishOther: "x ??", nullishRead: "xs[i] ??", oneValue: "x) {", oneValueRead: "xs[i])",
+  nullRead: "xs[i] ===", nullName: "xs[i];", nullPattern: "x] = xs", nullMapRead: "m.k;", nullAliased: "xs[i];",
 }
 
 const directories: string[] = []
@@ -102,7 +103,7 @@ describe("names bound to an index read, `noUncheckedIndexedAccess` off (T-P6-90)
   })
 
   it("the fixture's functions are exactly the listed ones and their callees", () => {
-    const listed = new Set([...SAME_AS_ON, ...Object.keys(EXTRACTED), ...Object.keys(REFUSED), "fieldUpdate", "guardedWrite", "orZero", "increment", "isTrue", "isString", "Box", "iso"])
+    const listed = new Set([...SAME_AS_ON, ...Object.keys(EXTRACTED), ...Object.keys(REFUSED), "fieldUpdate", "guardedWrite", "orZero", "increment", "isTrue", "isString", "Box", "Nothing", "iso"])
     expect(off.outcomes.map((o) => o.decl.replace(/^.*#/, "")).filter((name) => !listed.has(name))).toEqual([])
   })
 

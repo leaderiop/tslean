@@ -156,6 +156,7 @@ export function negativeTest(xs: number[], i: number): number { const x = xs[i];
 export function forInitializer(xs: string[], i: number): number { const x = xs[i]; let n = 0; for (let k = x.length; x && k < 3; k++) { n = n + 1 } return n }
 export function doBody(xs: string[], i: number): number { const x = xs[i]; let n = 0; do { n = n + x.length + 1 } while (x && n < 3); return n }
 export function heldTest(xs: string[], i: number): number { const x = xs[i]; const has = x !== undefined; if (has) return x.length; return -1 }
+export function differsFromInfinity(xs: number[], i: number): number { const x = xs[i]; if (x !== Infinity) return x + 1; return -1 }
 // Refused: the name is assigned again, or declared at another type.
 export function reassigned(xs: number[], i: number): boolean { let x = xs[i]; x = 1; return x === undefined }
 export function reassignedPattern(xs: number[]): boolean { let [a] = xs; a = 1; return a === undefined }
@@ -169,3 +170,10 @@ export function nullishOther(xs: ("a" | "b")[], i: number): number { const x = x
 export function nullishRead(xs: ("a" | "b")[], i: number): number { const y = xs[i] ?? "c"; let r: 0 | 1 = 0; switch (y) { case "a": case "b": r = 1; break } return r ? 1 : 2 }
 export function oneValue(xs: "a"[], i: number, v: "a" | "b"): number { const x = xs[i]; let r: 0 | 1 = 0; if (v !== x) { switch (v) { case "b": r = 1; break } return r ? 1 : 2 } return 3 }
 export function oneValueRead(xs: "a"[], i: number, v: "a" | "b"): number { let r: 0 | 1 = 0; if (v !== xs[i]) { switch (v) { case "b": r = 1; break } return r ? 1 : 2 } return 3 }
+// Refused: a `null` element, since no type of the model holds both `null` and `undefined`.
+export type Nothing = null
+export function nullRead(xs: null[], i: number): boolean { return xs[i] === null }
+export function nullName(xs: null[], i: number): boolean { const x = xs[i]; return x === null }
+export function nullPattern(xs: null[]): boolean { const [x] = xs; return x !== null }
+export function nullMapRead(m: Record<string, null>): boolean { const x = m.k; return x === null }
+export function nullAliased(xs: Nothing[], i: number): number { const x = xs[i]; if (x === null) return 1; return 2 }
