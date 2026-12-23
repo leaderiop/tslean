@@ -3,7 +3,7 @@ id: T-P6-95
 title: "A wider record value that a function parameter or a union variant below the value narrows to a record class is judged"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf134-impl-T-P6-95
 claimed_at: 2026-12-23T10:10Z
 size: S
@@ -100,7 +100,7 @@ A union into another union, or into a record, below the value is extracted by th
 
 ### 2026-12-23T11:03Z · wf134-rev-T-P6-95 · review → in-progress (changes requested)
 - Findings:
-  - [ ] **F1. The `lib` arm of `widerRecordFlow` judges every library type, not only an Effect.** Its comment says "an Effect into another Effect type", but it relates `args[0]` of any `lib` type and checks no model. A member-less generic interface maps to `lib:ts/<name>#type` (`types/structural.ts`) and is `TsLean.TslValue` in Lean, so its conversion is the identity and drops nothing. These two were extracted and translated on `main` (`return h`, `return s`) and are now refused `TSL-E214`, with a message that says `z` is dropped at `(success)`:
+  - [x] **F1. The `lib` arm of `widerRecordFlow` judges every library type, not only an Effect.** Its comment says "an Effect into another Effect type", but it relates `args[0]` of any `lib` type and checks no model. A member-less generic interface maps to `lib:ts/<name>#type` (`types/structural.ts`) and is `TsLean.TslValue` in Lean, so its conversion is the identity and drops nothing. These two were extracted and translated on `main` (`return h`, `return s`) and are now refused `TSL-E214`, with a message that says `z` is dropped at `(success)`:
 
     ```ts
     export interface Handle<T> {}
@@ -110,10 +110,31 @@ A union into another union, or into a record, below the value is extracted by th
 
     `Option<W>` and `Result<W, E>` into the same type at `Pt` take the arm too, and are reported at an Effect's `(success)`; the translator has no conversion for them (`TSL-E512`), so nothing is silent there without the arm.
     Fix: read both sides through `effectChannels` (`adapters/effect.ts`, exported; `lower/expr.ts` already imports that module), `effectChannels(source)?.[0]` and `effectChannels(target)?.[0]`. Tried: the 32 tests pass, both functions are extracted again, every Effect refusal stays.
-  - [ ] **F2. No test guards F1.** The fix passes the present tests unchanged. Add `handle` and the field form to the "extracted" rows of the Effect block, and record the mutant (model check removed) as killed.
+  - [x] **F2. No test guards F1.** The fix passes the present tests unchanged. Add `handle` and the field form to the "extracted" rows of the Effect block, and record the mutant (model check removed) as killed.
 - Everything else holds. Diff inside `touches` on `main`, no tracker edit, hub edit local. Deviations 1 to 5 accepted, deviation 1 subject to F1: `main` translates `Effect<W>` into `Effect<Pt>` with `z` dropped. The instruction 3 choice is accepted.
 - Acceptance re-run on `b751f6e14`, exit 0 each: `npx vitest run packages/front/test/wider-record-parts.test.ts` (32), with `record-class-wider-value.test.ts` (37 in all); `npx vitest run packages/front` (204 files, 9626 passed); the goldens (53), corpus (158) and loop example `--check`; `node scripts/tsl-census.mjs --corpus generality --check`; `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-95`.
 - Mutations: 14 hand-applied, 14 killed (parameters unrelated, direction swapped, paired by position; result, union and Effect arms removed; own tag, variant tag and no-tag rule; every variant; first variant only; another channel; path lost).
 - Probes: about 75 functions, extracted with `main` and with the branch, and `main`'s output translated. Every flow the branch still extracts that drops `z` at a class is one of the two of T-P6-103 or refused by the translator. A named function given to `Effect.map` or `Effect.flatMap` is still extracted by the front end, but the translator refuses it `TSL-E500`: if those callbacks get an emission, this check must see them.
 - Not run: the rebase onto `main`, the train-bounce guards and the full check (§9: only when approving).
 - Next: after the fix, this review repeats steps 1 to 4 for the new diff, then the pre-merge gate.
+
+### 2026-12-23T11:17Z · wf134-impl-T-P6-95 · in-progress → review (F1 and F2 fixed)
+- Did (b2977af6f, rebased onto `206f7e50b`, which brought only plan files):
+  - **F1.** The `lib` arm reads both sides through `effectChannels(...)?.[0]`, so only an Effect into an Effect is related. The hub's import line of `adapters/effect.ts` gains that name.
+  - **F2.** `handle`, `handleField` and `handleOfEffect` (an `Effect<W>` into `Handle<Pt>`, for the target's own check) are "extracted" rows of the Effect block. Red first: the 3 failed on the reviewed code, the other 32 passed.
+- Probe, `ts-lean extract` then `ts-lean translate` on a scratch project: `handle` is `return h` and `handleField` is `return s`. `handleOfEffect` is extracted by the front end and refused `TSL-E512` by the translator, so nothing is silent.
+- Mutants of the changed lines, on the new test file (35 tests):
+  - model check removed on both sides → killed by `handle`, `handleField`, `handleOfEffect`
+  - model check removed on the target only → killed by `handleOfEffect`
+  - another channel read from the source; the arm turned off → each killed by `success`, `successOfResult`, `successFirst`, `successSecond`
+  - model check removed on the source only → **survives, judged equivalent**: it needs another library type assignable to an Effect. Tried: `Option`, `Result` and `Handle` are not assignable (`tsc`), and `Exit` is refused `TSL-E401` at its type.
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/front/test/wider-record-parts.test.ts packages/front/test/record-class-wider-value.test.ts` → exit 0, 40 passed (35 + 5)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `… gen-corpus-lean.mjs --check`, `… gen-loop-examples.mjs --check`, `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 each; no row changed
+  - `npx vitest run packages/front` → exit 0, 204 files, 9629 passed
+  - `pnpm check`: deferred to §9 step 5
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-95`, `node scripts/drt-mutation.mjs --check-fresh`. Check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0 each.
+- Not re-run for this fix: the 13 related files of `tests`, `tsir`, `translate` and `cli` of the first handoff.
+- Hub `packages/front/src/lower/expr.ts`: clean; no other active task holds it on `main`.
+- Baseline-only: yes for the front suite (no failure); full check not run. Flakes: none. Regenerated artifacts and spec: unchanged.
+- Open: T-P6-103, as before.
