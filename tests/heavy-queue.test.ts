@@ -165,6 +165,21 @@ describe("heavy.mjs: limits and order", () => {
   }, 60_000)
 })
 
+describe("the admission gate", () => {
+  it("a run that waited at the gate looks again before it starts: the places may be gone", async () => {
+    const gate = await acquireSlot({ dir: path.join(slots, "gate"), slots: 1 })
+    start(["--kind", "full", "--", ...step("full")])
+    await until(() => expect(readdirSync(path.join(slots, "gate")).filter((name) => name.startsWith(".tmp-"))).toHaveLength(1))
+    for (const name of ["slot-suite-0", "slot-suite-1"]) mkdirSync(path.join(slots, name)) // no owner record: counted as live
+    gate.release()
+    await settle()
+    expect(log()).toEqual([])
+    rmSync(path.join(slots, "slot-suite-1"), { recursive: true })
+    await until(() => expect(log()).toEqual(["in full"]))
+    go("full")
+  }, 60_000)
+})
+
 describe("heavy.mjs: the command's result", () => {
   it("passes the exit code, the arguments and the output on, and frees the slot", () => {
     const result = heavy(["--kind", "suite", "--", "sh", "-c", 'echo "$1"; exit 37', "sh", "--kind x"])
@@ -305,6 +320,17 @@ describe("the load guard", () => {
     child.kill("SIGTERM")
     await exited(child)
   })
+  it("heavy.mjs leaves time between two starts", async () => {
+    start(["--kind", "suite", "--", ...step("one")])
+    await until(() => expect(log()).toEqual(["in one"]))
+    const second = start(["--kind", "suite", "--", ...step("two")], { TSL_HEAVY_SETTLE_MS: "600000" })
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    await settle()
+    expect(log()).toEqual(["in one"])
+    second.kill("SIGTERM")
+    go("one")
+    await Promise.all(children.map(exited))
+  })
   it("the guard cannot be changed for the shared queue", async () => {
     // XDG_STATE_HOME moves the default directory; "x" would be a usage error (exit 2) if it were read.
     const shared = { TSL_SLOT_DIR: "", XDG_STATE_HOME: dir, TSL_HEAVY_MAX_LOAD: "x" }
@@ -326,7 +352,7 @@ describe("one queue for the machine", () => {
     expect(defaultSlotDir({ TSL_SLOT_DIR: "/own", XDG_STATE_HOME: "/state" })).toBe("/own")
   })
   it("an unknown kind is refused", async () => {
-    await expect(acquireSlot({ dir: slots, kind: "huge" })).rejects.toThrow(RangeError)
+    await expect(acquireSlot({ dir: slots, kind: "huge" })).rejects.toThrow(/run kind must be one of full, suite, got "huge"/)
   })
 })
 
@@ -347,6 +373,10 @@ describe("heavy.mjs and run-check.mjs", () => {
     expect(heldAdmission({ TSL_SLOT_DIR: slots })).toBe(null)
     slot.release()
     expect(heldAdmission({ TSL_SLOT_DIR: slots, TSL_HEAVY_TOKEN: slot.token })).toBe(null)
+    const gone = spawnSync(process.execPath, ["-e", ""])
+    mkdirSync(path.join(slots, "slot-full-0"))
+    writeFileSync(path.join(slots, "slot-full-0/owner.json"), JSON.stringify({ token: "dead", pid: gone.pid, host: os.hostname(), kind: "full" }))
+    expect(heldAdmission({ TSL_SLOT_DIR: slots, TSL_HEAVY_TOKEN: "dead" }), "the run that held it is dead").toBe(null)
   })
 
   /** A root with no fixture, a fake lake, and one heavy check step that records the slots and stops the run (exit 9) before vitest. */
