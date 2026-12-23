@@ -1,7 +1,7 @@
 import { spanOf } from "../span.ts"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
-import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
 import { certain } from "../tsapi.ts"
 import { findEmbeddedDiagnostic } from "../lower/context.ts"
@@ -211,6 +211,13 @@ interface DeclSite {
   readonly statement: boolean
 }
 
+/** A member of a union that is a class (T-P6-103): its tag, its type, and the node the union was mapped at. */
+export interface ClassMember {
+  readonly tag: TsirTag
+  readonly type: CheckerType
+  readonly at: Node
+}
+
 /** The mapper's caches. One class owns them so that a checkpoint and a
  * rollback cover ALL of them, and a new cache is added in one place. Every
  * cache but `diagnostics` (append-only, rolled back by its length) writes
@@ -269,6 +276,11 @@ class TypeMapCaches {
   /** The admitted record classes (T-P6-05): the record's id `t:<file>#<Class>` → the class name and the keys of its readonly
    * fields, the only members the record holds (a method is the function `Class.method` over `self`). */
   readonly recordClasses: Map<TypeId, RecordClassMembers> = new JournaledMap<TypeId, RecordClassMembers>(this.#journal)
+  /** The class members of each registered union (T-P6-103): a variant's record is the union's own, keyed by its fields, and
+   * names no class. Two unions of the same variants are one declaration, so a tag can have several. The types are kept, not
+   * the classes' records: asking for a class of another module while this one's types are collected could start that
+   * module's collection inside an import cycle. */
+  readonly classMembers: Map<TypeId, readonly ClassMember[]> = new JournaledMap<TypeId, readonly ClassMember[]>(this.#journal)
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
   readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
@@ -472,6 +484,23 @@ export function recordClassOf(ctx: TypeMapContext, decl: string): RecordClassMem
   return caches(ctx).recordClasses.get(decl as TypeId) ?? importedRecordClasses.get(ctx.adapter)?.get(`${ctx.repoRoot}\u0000${decl}`)
 }
 
+/** Notes a class among the members of the registered union `union` (T-P6-103), once per type. */
+export function noteClassMember(ctx: TypeMapContext, union: TypeId, member: ClassMember): void {
+  const known = caches(ctx).classMembers.get(union) ?? []
+  const id = ctx.adapter.typeId(member.type)
+  if (known.some((entry) => ctx.adapter.typeId(entry.type) === id)) return
+  caches(ctx).classMembers.set(union, [...known, member])
+}
+
+/** The admitted record classes the variant of `union` with the tag `tag` stands for (T-P6-103). */
+export function variantClassesOf(ctx: TypeMapContext, union: TypeId, tag: TsirTag): readonly RecordClassMembers[] {
+  return (caches(ctx).classMembers.get(union) ?? []).filter((member) => member.tag === tag).flatMap(({ type, at }) => {
+    const mapped = mapTypeDetached(ctx, type, at)
+    const cls = mapped?.k === "ref" ? recordClassOf(ctx, mapped.decl) : undefined
+    return cls === undefined ? [] : [cls]
+  })
+}
+
 /** The one writer outside the mapper (the Effect library adapter's data-class
  * records): registers a declaration, idempotent by id; a rollback undoes it. */
 export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): void {
@@ -589,7 +618,9 @@ export interface DetachedMapper {
   map(type: CheckerType, at: Node): TsirType | undefined
 }
 
-export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: DetachedMapper) => A): A {
+/** `keepUnknown`: a type that holds an `unknown` maps as it does in the program, for a caller that relates the rest of it
+ * (T-P6-103); without it such a type is unmapped. */
+export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: DetachedMapper) => A, keepUnknown = false): A {
   const checkpoint = checkpointTypeMap(ctx)
   let open = true
   try {
@@ -599,7 +630,7 @@ export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: Detache
         // The scratch session serves the call-flow relation (what a callee outside the program may do with a value): an
         // `unknown` there is the callee's, never an inspection the program makes, so it stays unmapped as before T-P0-45.
         const mapped = usableMapping(mapType(ctx, type, at, 0))
-        return mapped !== undefined && holdsUnknown(mapped, declarations(ctx)) ? undefined : mapped
+        return !keepUnknown && mapped !== undefined && holdsUnknown(mapped, declarations(ctx)) ? undefined : mapped
       },
     })
   } finally {

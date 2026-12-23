@@ -5,7 +5,7 @@ import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } 
 import type { Node, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { dataClassOfType, mapEffectType } from "../adapters/effect.ts"
-import { caches, checkpointTypeMap, declareType, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declareType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
@@ -593,6 +593,14 @@ export function unionIdentity(
   return { id, name: finalName }
 }
 
+/** Notes the classes among the `members` of the registered union `union`, with their `tags` (T-P6-103). */
+function noteClassMembers(ctx: TypeMapContext, union: TypeId, tags: readonly TsirTag[], members: readonly CheckerType[], at: Node): void {
+  for (const [index, type] of members.entries()) {
+    const symbol = certain(() => ctx.adapter.typeSymbol(type))
+    if (symbol !== undefined && ctx.adapter.symbolFacts(symbol).has("class")) noteClassMember(ctx, union, { tag: tags[index]!, type, at })
+  }
+}
+
 function mapDiscriminatedUnion(
   ctx: TypeMapContext,
   members: readonly CheckerType[],
@@ -745,6 +753,7 @@ function mapDiscriminatedUnion(
         const named = namedUnionOf(ctx, tagField, variants, memberDecls, members)
         if (named !== undefined) {
           rollbackTypeMap(ctx, preRegistration)
+          noteClassMembers(ctx, named, tags, members, at)
           // Its members are that union's members from now on (T-P2-82): a value of the inline union narrowed to one is
           // the named union's variant, not that of an earlier union of the same member shape.
           registerMemberUnion(ctx, members, named)
@@ -769,6 +778,7 @@ function mapDiscriminatedUnion(
       }
       caches(ctx).ids.set(identity.name, identity.id)
       declareType(ctx, { k: "union", id: identity.id, name: identity.name, tagField, variants }, at)
+      noteClassMembers(ctx, identity.id, tags, members, at)
       registerMemberUnion(ctx, members, identity.id)
       return { k: "ref", decl: identity.id }
     }

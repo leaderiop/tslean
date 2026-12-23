@@ -23,6 +23,7 @@ import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
+import { variantClassesOf } from "../types/context.ts"
 import { unionMembers } from "../types/substitution.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
@@ -3216,7 +3217,9 @@ function literalPropertyNamed(ctx: LowerContext, node: Node, key: string): Node 
  * are lowered, at the part's own position (an element, a branch), and an object literal after its own members
  * (`lowerObjectLiteral`), so T-P6-62's located refusal of a member key stays first. A binary expression is not either:
  * TypeScript gives its operands (`a ?? b`, `a || b`, `p = o`, `(f(), o)`) the contextual type, so each is judged. Nor
- * `new`: a `new C(…)` at a record class type is the class itself or a subclass, whose construction is refused TSL-E205. */
+ * `new`: a `new C(…)` at a record class type is the class itself or a subclass, whose construction is refused TSL-E205.
+ * A function literal is judged too, after its body (`lowerLambda`, T-P6-103): what it returns is judged at the returned
+ * expression, but its parameters' annotations, and a result annotation, are types of its own. */
 const WIDER_VALUE_KINDS: ReadonlySet<number> = new Set<number>([
   SyntaxKind.Identifier,
   SyntaxKind.PropertyAccessExpression,
@@ -3284,7 +3287,7 @@ function widerRecordClassFlows(ctx: LowerContext, node: Node): readonly (WiderRe
     for (const part of unionMembers(ctx.adapter, value)) {
       for (const target of targets) {
         if (certain(() => ctx.adapter.isAssignable(part, target)) !== true) continue
-        const to = scratch.map(target, node) ?? elementwiseTarget(ctx, scratch, target, node)
+        const to = scratch.map(target, node) ?? elementwiseTarget(ctx, scratch, target, node) ?? parametersTarget(ctx, scratch, target, node)
         const from = to === undefined ? undefined : scratch.map(part, node)
         if (to === undefined || from === undefined) continue
         const flow = widerRecordFlow(ctx, from, to, declarations(ctx.types), "", new RelatedPairs())
@@ -3292,7 +3295,8 @@ function widerRecordClassFlows(ctx: LowerContext, node: Node): readonly (WiderRe
       }
     }
     return found
-  })
+    // A part that holds an `unknown` is related too (T-P6-103): the predicate `filter` takes answers `unknown`.
+  }, true)
 }
 
 /** T-P6-70: the argument nodes of the call being lowered whose wider record value is judged after lowering: every
@@ -3345,6 +3349,21 @@ function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: C
   return mapped === undefined ? undefined : { k: "array", elem: mapped, readonly: true }
 }
 
+/** T-P6-103: a contextual function type the mapper has no TSIR type for as a whole, read as its parameters, so an argument
+ * the value narrows is still judged: the callback of `Array#flatMap` answers a `U | readonly U[]`, a union that is not
+ * discriminated. A part that does not map is an `unknown`, to which nothing is related. */
+function parametersTarget(ctx: LowerContext, scratch: DetachedMapper, target: CheckerType, node: Node): TsirType | undefined {
+  const signature = certain(() => ctx.adapter.callSignatures(target))[0]
+  if (signature === undefined) return undefined
+  const { parameters, rest } = certain(() => ctx.adapter.signatureShape(signature))
+  const params = certain(() => parameters).map((parameter, index) => {
+    const isRest = rest && index === parameters.length - 1
+    const type = certain(() => (isRest ? ctx.adapter.typeOfSymbol(parameter) : ctx.adapter.parameterType(signature, index)))
+    return (type === undefined ? undefined : scratch.map(type, node)) ?? UNKNOWN_TYPE
+  })
+  return { k: "fn", params, result: UNKNOWN_TYPE, throws: null, ...(rest ? { rest: true } : {}) }
+}
+
 /** The first key the conversion of a value of type `from` to `to` would drop at a record class (T-P6-67), or `undefined`.
  * A walk relates a pair of types once (`pairs`, new for each walk), so a recursive type ends it and no depth does (T-P6-82).
  * A record class's fields are related as a plain record's are (T-P6-83). A key dropped at the value itself can be excused
@@ -3370,15 +3389,14 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       if (record?.k !== "record") return undefined
       if (into?.k === "union") {
         for (const variant of variantsForRecord(record, into, decls)) {
-          const flow = widerRecordFlow(ctx, source, { k: "ref", decl: variant.record }, decls, path, pairs)
+          // The variant's record names no class: the union's members do (T-P6-103).
+          const flow = droppedKey(ctx, record, variantClassesOf(ctx.types, into.id, variant.tag), path) ?? widerRecordFlow(ctx, source, { k: "ref", decl: variant.record }, decls, path, pairs)
           if (flow !== undefined) return flow
         }
         return undefined
       }
       const cls = recordClassOf(ctx.types, target.decl)
-      const keys = cls === undefined ? [] : [...record.fields.map((field) => field.name), ...variantTagFields(ctx.types, source.decl)]
-      const key = keys.find((name) => cls?.fields.has(name) === false)
-      const own = cls === undefined || key === undefined ? undefined : { cls, key, path }
+      const own = cls === undefined ? undefined : droppedKey(ctx, record, [cls], path)
       if (own !== undefined && path !== "") return own
       if (into?.k !== "record") return own
       const walk = own === undefined ? pairs : new RelatedPairs()
@@ -3431,6 +3449,15 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
     default:
       return undefined
   }
+}
+
+/** The first own property of a value of the record `record` that the record of one of `classes` would drop, or `undefined`. */
+function droppedKey(ctx: LowerContext, record: Extract<TsirTypeDecl, { readonly k: "record" }>, classes: readonly RecordClassMembers[], path: string): WiderRecordFlow | undefined {
+  for (const cls of classes) {
+    const key = [...record.fields.map((field) => field.name), ...variantTagFields(ctx.types, record.id)].find((name) => !cls.fields.has(name))
+    if (key !== undefined) return { cls, key, path }
+  }
+  return undefined
 }
 
 type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
@@ -4208,6 +4235,9 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0
     ? (body as TsirExpr | TsirStmt[])
     : prependHeadBindings(head, blockBody ? (body as readonly TsirStmt[]) : [{ k: "return", value: body as TsirExpr }])
+  // After its body, so a wider value it returns is refused where it is returned (T-P6-103).
+  const wider = widerRecordClassValue(ctx, node)
+  if (wider !== undefined) return wider
   return { k: "lambda", params, body: withDefaults, captures, type, span: ctxSpan(ctx, node) }
 }
 
