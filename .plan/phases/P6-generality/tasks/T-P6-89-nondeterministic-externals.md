@@ -77,3 +77,46 @@ An opaque external is one Lean constant applied to its arguments, so two calls w
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T00:49Z · wf132-impl-T-P6-89 · in-progress → blocked
+- Did: the rule, its tests, spec 008/013 (CCR-EL-367) are on the branch. One file is missing: `packages/front/test/lower-panic.test.ts`, held on `main` by T-P6-85 (§6 step 3(c)). Its five entries on `panic-packages/rest` (`call-flows.ts:469`, `:471`, `module.ts:1503`, `:1642`, `:1665`) expect callers of package functions to be extracted, and this task refuses them.
+- Unblocking condition: T-P6-85 `done`. Then: rebase, §6.3 amendment for that file, apply the patch below, run the file and the §7 gates, hand off.
+- The patch, run in a throwaway detached worktree (removed): 351 passed (load 34); the two `kill` entries keep their power (`certain` removed at `unionParts(restType)` and at `intersectionParts(type)`: the named kills fail). It applies to T-P6-85's branch.
+
+```diff
+diff --git a/packages/front/test/lower-panic.test.ts b/packages/front/test/lower-panic.test.ts
+index 667dafa6a..bf863c3fc 100644
+--- a/packages/front/test/lower-panic.test.ts
++++ b/packages/front/test/lower-panic.test.ts
+@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
+ import { join } from "node:path"
+ import { afterAll, describe, expect, it } from "vitest"
+ import { extractProgram } from "../src/extract.ts"
++import { LibraryRegistry, discoverAreaEntries, type LibraryModelEntry } from "../src/registry/index.ts"
+ import { extractProgram as extractKeepingEffects } from "../src/lower/module.ts"
+ import { probeNativeReads } from "../src/tsapi.ts"
+ import { memoInTests } from "./support/extract-cache.ts"
+@@ -63,6 +64,13 @@ import { memoInTests } from "./support/extract-cache.ts"
+  * (with `PANIC_SITE_ALL=1` for every read of the line) narrow a run; `PANIC_STATIC=0`
+  * skips the two source scans, so a mutation is judged by fault injection alone. */
+ const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
++/** The default registry, every function of `tsl-shapes` declared deterministic: extraction refuses a caller of a package
++ * function whose result nothing fixes (T-P6-89), and a refused caller would hide a lost read of the external's record. */
++class ShapesRegistry extends LibraryRegistry {
++  override get(id: LibraryModelEntry["id"]): LibraryModelEntry | undefined {
++    return super.get(id) ?? (id.startsWith("pkg:tsl-shapes/") ? { id, kind: "fn", status: "opaque", deterministic: true } : undefined)
++  }
++}
+ /** The panic fixture first (it holds the refusals the property is built around); the others reach the
+  * contained reads it does not. A key already swept in an earlier fixture is not swept again. */
+ interface Target {
+@@ -230,7 +238,7 @@ async function run(target: Target, at: number | undefined, trace = false, sticky
+           },
+     )
+     const project = projectOf(target)
+-    const options = { repoRoot: project.repoRoot, ...(target.only === undefined ? {} : { onlyModule: target.only }) }
++    const options = { repoRoot: project.repoRoot, ...(target.package === undefined ? {} : { registry: new ShapesRegistry(await discoverAreaEntries()) }), ...(target.only === undefined ? {} : { onlyModule: target.only }) }
+     const result = await (target.keepEffects === true ? extractKeepingEffects(project.tsconfig, { ...options, keepEffectComputations: true }) : extractProgram(project.tsconfig, options))
+     const items = new Map<string, string>()
+     const externals = new Map<string, string>()
+```
