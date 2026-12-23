@@ -3,7 +3,7 @@ id: T-TRK-50
 title: "`tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf133-impl-T-TRK-50
 claimed_at: 2026-12-23T02:55Z
 size: S
@@ -55,7 +55,7 @@ The read-only census tests pass whatever other census runs are alive on the mach
 - [x] `npx vitest run tests/tsl-census-readonly.test.ts` → exit 0
 - [x] The staggered reproduction of *Why* → 0 failures of 16
 - [x] Mutation: `removeRun` does nothing → the leftover assertions fail
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -113,3 +113,9 @@ The read-only census tests pass whatever other census runs are alive on the mach
 - Next: the merge train runs the full check and merges.
 
 train: ready
+
+### 2026-12-23T05:03Z · wf133-train-1 · review → done
+- full gate: train wf133-train-1, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top 7cb4a38a4 (T-TRK-50, T-P6-83 on `main` 8de90bad0): "run-check: all steps passed"; Test Files 1 failed | 636 passed, Tests 3 failed | 17814 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes. 1-minute load 5.52 at start, 5.01 at the end.
+- Acceptance: `pnpm check` exits 0 → ticked from that run.
+- Rebase: no conflict. R4: no carried task lists a regenerated artifact, so nothing was re-run beyond the gate's own freshness steps.
+- `main` moved during the gate to 18478ed95 by one plan commit (the T-P6-89 task file only): after the final rebase the tree outside `.plan` and `.tasks` is identical to the gated one, and `node scripts/check-plan.mjs` → exit 0.
