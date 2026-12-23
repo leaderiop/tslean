@@ -23,6 +23,8 @@ touches:
   - "scripts/lib/census-generality.mjs"
   - "packages/tsir/src/clock.ts"
   - "tests/id-grammar-guard.test.ts"
+  - "tests/id-grammar-callers.test.ts"
+  - "packages/translate/test/id-grammar-names.test.ts"
 kpis: []
 adrs: []
 evidence: []
