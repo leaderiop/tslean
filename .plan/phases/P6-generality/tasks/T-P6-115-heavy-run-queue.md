@@ -12,7 +12,10 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/heavy.mjs"
-  - "scripts/lib/heavy-queue.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/check-steps/README.md"
+  - "vitest.config.ts"
   - "tests/heavy-queue.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
@@ -38,13 +41,14 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
 - D-01 (the full check stays a gate every task can rely on). No assertion is removed and no merge skips the full check.
 
 ## Read first
+- `scripts/lib/check-slots.mjs` (the machine-wide slot of the full check: extend it, do not write a second mechanism), `vitest.config.ts` (`unitWorkers`, `spawnWorkers`)
 - PROTOCOL §7, §9, §9.1, §14; `tests/check-plan.test.ts` (it parses PROTOCOL)
 
 ## Instructions
 1. `node scripts/heavy.mjs --kind full|suite [--train] -- <command>` waits for a slot, runs the command, passes its exit code on and frees the slot. Slots are counted across worktrees, in a directory outside them.
 2. While a `full` run is live, at most one `suite` run is admitted; without one, at most three. `--train` goes to the head of the queue. Choose other numbers if a measurement supports them, and record it.
 3. A slot whose process is dead is freed. The load of other users still counts: no start above 24.
-4. Cap the vitest workers of an admitted run by its share of the cores (`TSL_TEST_WORKERS` or the existing knob of `vitest.config.ts`).
+4. A full check runs vitest with 4 to 6 workers on a machine of 32 cores (`unitWorkers` is capped at 6). Measure an otherwise quiet full check with 4, 8, 12 and 16 workers (wall time, peak memory, failures) and give an admitted full check the best number; memory is 62 GB, shared with other users. Cap the vitest workers of an admitted run by its share of the cores (`TSL_TEST_WORKERS` or the existing knob of `vitest.config.ts`).
 5. Amend PROTOCOL §7, §9 and §14: agents start these commands through the queue. Targeted tests stay outside it.
 
 ## Acceptance criteria

@@ -14,9 +14,6 @@ touches:
   - "packages/translate/test/support/lean-probe.ts"
   - "packages/translate/test/support/lean-probe-cache.ts"
   - "packages/translate/test/lean-probe-cache.test.ts"
-  - "scripts/run-check.mjs"
-  - "scripts/check-steps/README.md"
-  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
