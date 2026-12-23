@@ -21,6 +21,15 @@ touches:
   - "fixtures/README.md"
   - ".reports/tsl/census/generality/**"
   - "packages/front/src/lower/context.ts"
+  - "packages/front/test/flag-dependent-types.test.ts"
+  - "packages/front/test/destructuring-declarations.test.ts"
+  - "packages/front/test/destructuring-defaults.test.ts"
+  - "packages/front/test/destructuring-parameters.test.ts"
+  - "packages/translate/test/flag-dependent-types.test.ts"
+  - "packages/translate/test/flow-conversions.test.ts"
+  - "packages/translate/test/index-semantics.test.ts"
+  - "packages/translate/test/fixtures/index-semantics/unchecked/**"
+  - "packages/translate/test/fixtures/flow-conversions/unchecked/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
