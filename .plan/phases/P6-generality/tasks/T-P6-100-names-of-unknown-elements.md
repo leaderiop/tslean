@@ -3,15 +3,16 @@ id: T-P6-100
 title: "`const x = xs[i]` over `unknown[]`, then `typeof x === \"string\"`: the emitted Lean reads the name as if it were already a string"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf136-impl-T-P6-100
+claimed_at: 2026-12-23T13:16Z
 size: S
 priority: normal
 depends_on: [T-P6-90, T-P6-97]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/convert.ts"
   - "packages/translate/test/unknown-element-names.test.ts"
   - "packages/translate/test/fixtures/unknown-element-names/**"
 kpis: [TSL-C3]
