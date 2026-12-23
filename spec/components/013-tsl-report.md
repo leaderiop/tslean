@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.23 |
+> | Revision | 1.24 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.24 (2026-12-23): CCR-EL-367 — T-P6-89 (soundness; EL-COMP-008 revision 1.102): §3 states what an opaque external is, one function of its operands, and that the front end refuses a call that is not one (`TSL-E214`): a library member whose result varies (`Math.random()`), a host global and a package function. Before, `Math.random() - Math.random()` and `performance.now() - performance.now()` had PROVEN theorems saying that any value they return is 0 or NaN, and no assumption of the register covered it. No key of the report changes, and no corpus declaration. |
 > | Change History | 1.23 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*, EL-COMP-009 §8.1): §7 states the clock-path note of a `tsl-drt-report/1`: a declaration that can read the host clock lists its excluded cases under `outside` (`clock-read`) and in a warning that those paths are PROVEN-only. No key of `tsl-report/1`, `tsl-claims/0` or `tsl-drt-report/1` changes, and a clock read adds no assumption to the register. |
 > | Change History | 1.22 (2026-12-22): CCR-EL-359 — T-P6-79: §4 extends the register id rule to the ids the lowering counts per module (`a:cast.<n>`, `a:nonNull.<n>`): `<id>@<module>` for each module when several carry the id, so only the module-wide `a:realm.<n>` is one entry of several modules. §4 states when `source` is `null`: a located `a:realm.4.<name>` or `a:effect.sequential.<name>` entry now has its declaration's. The keys of `tsl-report/1` do not change. |
 > | Change History | 1.21 (2026-12-22): CCR-EL-356 — T-P6-77 (realm.8, EL-COMP-007 §10): §7 states the `zone` of a `tsl-drt-report/1` and that `ts-lean drt --zones matrix` writes one report per zone, `<out>/<zone>/<profile>.json`. No key of `tsl-report/1` or `tsl-claims/0` changes. |
@@ -347,6 +348,31 @@ the statement says, not an assumption: a precondition on the inputs (e.g.
 `colonFree s`, or `shapeOf spec = pure s`, which holds of the model whatever
 the external returns), or a proposition about defined constants only (a
 false one makes the theorem vacuous, never unsound).
+
+**An external is a function of its operands (T-P6-89).** The Lean constant of
+an external is applied to the call's operands (the receiver first), so two
+calls with equal operands are equal without any hypothesis, and so are two
+calls of a declaration that makes one such call. No assumption of the register
+says this, so it must be true of every external that reaches Lean. The front
+end refuses `TSL-E214`, located at the call, a declaration that calls any other
+(`packages/front/src/external-reads.ts`; `externalFixity` of the built-in
+catalogue):
+
+| Class | Examples | Decision |
+| --- | --- | --- |
+| a listed ES member whose result (a throw included) ECMA-262 or the host's fixed locale data determines from its operands | `s.padStart(2, "0")`, `Math.sin(x)`, `a.localeCompare(b)` | an opaque external |
+| a listed ES member two calls of which may differ on the same operands | `Math.random()`, the `Atomics` operations | refused |
+| the host clock, `Date.now()` and `new Date()` | | no external: the clock reads of EL-COMP-007 §10 |
+| what no catalogue row lists: a host global, an unlisted ES or `Intl` member | `performance.now()`, `crypto.randomUUID()`, `console.log(s)`, `Intl.DateTimeFormat("en").format()` | refused: unknown is never read as fixed |
+| a package function or member | `next()` imported from a package | refused, unless its library registry entry declares it `deterministic`, a reviewed claim about the package's code; none does today |
+| a declaration with no body in the program | `declare function next(): number` | refused before this rule (`TSL-E243`, `TSL-E213`) |
+
+A contract (EL-COMP-007 §9) does not make an external deterministic: a function
+that writes and keeps nothing can still read the clock. The rule is about
+externals. A call of a function-typed parameter applies an input of the
+theorem, which is quantified over Lean functions: such a theorem says nothing of
+a call whose argument is a JavaScript function that answers two equal calls
+differently (T-P6-91).
 
 **Rests on.** A theorem's `assumptions` are the union, over the declarations
 it is about and every corpus declaration they reach (`deps`), of those

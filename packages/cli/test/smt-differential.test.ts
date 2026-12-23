@@ -340,7 +340,7 @@ export function sumIdx(xs: readonly number[]): number {
   for (let i = 0; i <= xs.length; i = i + 1) s = s + xs[i]!
   return s
 }
-// Unsupported forms end unknown: try/finally, Math.random, Math.floor (Date.now() reads the clock and is refused at
+// Unsupported forms end unknown: try/finally, Math.sin, Math.floor (Date.now() reads the clock and is refused at
 // extraction since T-P6-32, TSL-E214: it has no verdict to pin).
 //@ ensures __result > 0
 export function tryFinally(a: number): number {
@@ -348,8 +348,8 @@ export function tryFinally(a: number): number {
   return 1
 }
 //@ ensures __result > 0
-export function randomUse(a: number): number {
-  return Math.random() < 2 ? 1 : -1
+export function sineUse(a: number): number {
+  return Math.sin(a) < 2 ? 1 : -1
 }
 //@ ensures __result <= x
 export function floorX(x: number): number {
@@ -774,7 +774,7 @@ const CASES: Readonly<Record<string, Case>> = {
   fracLit: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
   sumIdx: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   tryFinally: { pinned: { spec: "unknown", "no-fail": "unknown" } },
-  randomUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
+  sineUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   // T-PS-15: Math.floor(x) is encoded; x = NaN violates __result <= x.
   floorX: { pinned: { spec: "exact", "no-fail": "exact" } },
   eqLe: { pinned: { spec: "bounded", "no-fail": "bounded" } },

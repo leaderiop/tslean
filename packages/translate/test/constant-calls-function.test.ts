@@ -565,7 +565,7 @@ describe("a constant that calls a module function using a modelled, pure library
       // the walk naming the external ends on a cycle (a self-recursive callee, a mutually recursive pair)
       ["RC", /calls `rec`, which reaches an external library operation that has no model: `es\/Math#sin`/],
       ["PP", /calls `pong`, which reaches an external library operation that has no model: `es\/Math#sin`/],
-      // a function that reaches it is itself reached as a value over the value edge, and named
+      // a function passed as a value: the external is reached over the value edge, and named
       ["VV", /calls `viaValue`, which reaches an external library operation that has no model: `es\/Math#sin`/],
     ] as const) {
       expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
