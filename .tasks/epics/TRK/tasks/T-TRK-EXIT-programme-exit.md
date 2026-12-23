@@ -3,8 +3,8 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: blocked
-owner: wf130-impl-T-TRK-EXIT
+status: in-progress
+owner: wf137-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
 priority: normal
