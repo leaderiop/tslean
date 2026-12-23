@@ -3,7 +3,7 @@ id: T-P6-114
 title: "A Lean probe of a test whose inputs did not change reuses its recorded result"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf138-impl-T-P6-114
 claimed_at: 2026-12-23T19:30:35+01:00
 size: M
@@ -47,10 +47,10 @@ Measured from the agent logs of waves wf132 to wf136 (87 agents, 57.0 agent-hour
 5. A switch turns it off (`TSL_LEAN_PROBE_CACHE=off`). GitHub CI and `TSL_CHECK_PROFILE=local` run with it off, so a run without recordings happens regularly.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/lean-probe-cache.test.ts` → exit 0: hit, and a miss for each key part changed on its own (text, toolchain, options, one imported file); a timeout is not recorded; a damaged entry is a miss; two writers at once
-- [ ] `npx vitest run packages/translate` twice, second run with the cache: the same tests pass; both wall times and loads are in the handoff
-- [ ] Hand-applied mutants: each key part dropped, each killed
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `npx vitest run packages/translate/test/lean-probe-cache.test.ts` → exit 0: hit, and a miss for each key part changed on its own (text, toolchain, options, one imported file); a timeout is not recorded; a damaged entry is a miss; two writers at once
+- [x] `npx vitest run packages/translate` twice, second run with the cache: the same tests pass; both wall times and loads are in the handoff
+- [x] Hand-applied mutants: each key part dropped, each killed
+- [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -62,3 +62,36 @@ Measured from the agent logs of waves wf132 to wf136 (87 agents, 57.0 agent-hour
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T19:14Z · wf138-impl-T-P6-114 · in-progress → review
+- Did:
+  - **Measurement first** (instruction 1; `packages/translate` with a timer around each probe, load 17.4 → 23.5, wall 657 s, 224 files, 3,406 tests). The files sum to 2,587 s: **elaboration 1,745 s (67 %, 452 runs, 450 distinct texts)**, `lake build TsLean` before each probe 95 s (4 %, 450 runs), the nine other builds 39 s (2 %), the rest 708 s (27 %: extraction, translation, the oracle processes). Elaboration is the main cost, so it is what is recorded; a hit also skips the build before it. 201 of the 452 elaborations exit 1 (the negative controls; `LongBodyControl` alone is 132 s), so a refusal is recorded too, when it is a verdict on the text (below).
+  - `packages/translate/test/support/lean-probe-cache.ts` (new): the key, the entries, the size bound, the switch. `lean-probe.ts` `lean()` reads and writes it; `leanBuild()` never does (its callers use what the build leaves on disk). No other file imports it.
+  - **Key** = hash of: text, name, build targets, both timeouts, `lean-toolchain`, what `lake env lean --version` reports at that moment (one start of about 70 ms per probe, so an elan override is seen), `lakefile.toml`, `lake-manifest.json`, the `LEAN*`/`LAKE*`/`ELAN*`/`LD_*` variables, the source of every module in the import closure of the build targets, and the harness code (the two probe files and `packages/cli/src/lean/*.ts`, because the recorded text is what they render). No worktree path and no time.
+  - **No key, so Lean runs**: an import outside the closure of the build targets (its `.olean` may be stale), a module with no or two sources, an import name that is not plain, `lakefile.lean`, a `require`, options in the lakefile, no version, and a text or imported file that can run code while it elaborates (`#eval`, `include_str`, `elab`, `initialize`, …).
+  - **Recorded only** after a successful build, for exit 0, or exit 1 with an error located in the probe file; never a crash code, a panic, an error about `.olean` files, an unlocated error, or a text holding the worktree's path. A timeout, a signal and a failure to start throw in the port. The key is computed again after the run: a source edited meanwhile means no recording.
+  - Entries: `${XDG_CACHE_HOME:-~/.cache}/tslean/lean-probe/<key>.json` with a checksum over key, status and output, written by rename; at most 20,000 entries and 256 MiB, least recently used dropped first (checked at a process's first write and every 100 writes; `packages/translate` is 442 entries, 3.0 MB).
+  - Off with `TSL_LEAN_PROBE_CACHE=off` (another value is an error), on GitHub Actions, and under `TSL_CHECK_PROFILE=local`. `TSL_LEAN_PROBE=skip` is judged before the cache.
+- Acceptance:
+  - `npx vitest run packages/translate/test/lean-probe-cache.test.ts` → exit 0, 72 passed
+  - `npx vitest run packages/translate` twice, the first with an empty cache (`XDG_CACHE_HOME=$PWD/.tmp/xdg`) → exit 0 and exit 0, 225 files and 3,476 tests passed each, the same status for every test (and the same as the measurement run for its 3,406). **Wall 714 s → 244 s; CPU 3,210 s → 1,033 s; file time 2,802 s → 816 s.** Load 31.3 → 22.8 and 22.8 → 25.2. 442 entries for the 450 distinct texts; the others import what they do not build, or use `#eval`.
+  - Hand-applied mutants → 63 of 64 killed, every key part among them, 1 equivalent; list under Probes
+  - `node scripts/check-plan.mjs` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-114` → exit 0, 5 paths; `npx vitest run packages/drt/test/unknown-carrier.test.ts tests/vitest-projects.test.ts tests/differential/for-of-head.differential.test.ts tests/stryker-lean-skip.test.ts packages/translate/test/lean-probe-cache.test.ts` (the other users of the probe, and the classification) → exit 0, 101 passed. No generator or check-step reads a changed file.
+- Tree: b98a30a052a71f5957b87a65285d57b5258ddf50 (c17feb055); base ca662e1f43c834d1393f5cf82b67fb32b1f21169. The two suite runs were made on the commit before; since then only two tests were added to `lean-probe-cache.test.ts`.
+- Baseline-only: not run (no full check by the implementer; the only `vitest.config.ts` change is one `SPAWNING_TESTS` entry)
+- Probes: mutation → killing test, all in `lean-probe-cache.test.ts`:
+  - key parts dropped: text, name, build targets, build timeout, run timeout, version, `lean-toolchain`, variables, lakefile, manifest → the row of the same name under "one input changed on its own is a miss"; modules, module content → "an imported file"; transitive imports, nested comments → "a file imported by an imported file"; harness, each half of its file list → "the code that renders the result"; the worktree path added → "answers in another worktree with the same content"
+  - unknown inputs: import outside the closure, toolchain root as target, source count, plain name, header modifiers, `import all`, line comments, `lakefile.lean`, requires, forbidden keys, no toolchain file, version form, probe runs code, library runs code → the matching row under "an unknown input is always a miss"
+  - verdict: crash and panic text, worktree path, exit code, located error (dropped, any file), `.olean` errors, unlocated error → the matching row under "only a verdict on the text is recorded"; failures not recorded → "a refusal of the text is a result too"; second key dropped → "a source edited while Lean runs"; verdict check dropped in `lean()` → "a crash code is not"; build result unchecked → "a failed build is not"
+  - entries: checksum unchecked, or without key, status or output → "a damaged entry is a miss" and "an entry copied to another key"; no rename, one shared temporary → "two writers at once"; no LRU touch, either limit, sweep order, no sweep → "both limits hold"; write failure thrown → "a directory that cannot be written"
+  - switch: off, CI, local, typo, relative XDG, no HOME → the rows under "the switch"; `TSL_LEAN_PROBE` after the cache → "TSL_LEAN_PROBE is judged before the cache"; never reads → "answers the second time"
+  - **Survivor, equivalent**: `lean()` calling `probeKey` with a null version. `probeKey` then throws on `null.startsWith` inside its own `try` and answers "no key", the same result; `tsc` rejects the mutant.
+  - With the real compiler: `set-has.test.ts` recorded and passing; `JsSet.has` negated in `lean/TsLean/Set.lean` → 2 tests fail (Lean ran, nothing stale passed); file restored → 4 passed in 2.1 s from the recording.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry; commits on `tsl/T-P6-114-lean-probe-result-cache`
+- Deviations: (1) the timeouts are in the key although they cannot change a finished result: they are options, and each test's are constant. (2) The suite ran three times: the measurement of instruction 1 and the two runs the acceptance asks for.
+- Open: what is left in a warm `packages/translate` run is not elaboration: `name-capture` 243 s, `oracle` 94 s, `expression-chain-depth` 88 s, `long-function-body` 48 s (T-P6-119 is filed for the slowest files).
+- Next: a change of `packages/cli/src/lean/*.ts` or of the two probe files empties the cache in effect, by design. To judge a result without recordings: `TSL_LEAN_PROBE_CACHE=off`. Worktree setup: `.lake/config` is tracked, so `cp -a <primary>/.lake ./.lake` nests into `.lake/.lake`; `cp -a <primary>/.lake/. ./.lake/` copies the warm build.
