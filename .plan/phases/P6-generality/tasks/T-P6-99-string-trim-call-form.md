@@ -3,7 +3,7 @@ id: T-P6-99
 title: "`String.prototype.trim` (`trimStart`, `trimEnd`) is a call form, not an opaque external that may throw: tempo's `date()`"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-99
 claimed_at: 2026-12-23T10:11Z
 size: S
@@ -51,11 +51,11 @@ With T-P6-90, tempo's `fromISO` is extracted and `date()` (`src/date.ts:41`) is 
 3. Any corpus function that calls `trim` loses its external: regenerate the goldens, the Lean corpus and the digest when they change, and amend `touches` first (§6 step 3; D-22 for the DRT mutation report).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/string-trim.test.ts packages/translate/test/facade.test.ts packages/tsir` → exit 0, the rows of instruction 2 among them
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
-- [ ] Hand-applied mutants of the new rows are killed
-- [ ] `npx vitest run packages/front packages/translate` → exit 0
+- [x] `npx vitest run packages/translate/test/string-trim.test.ts packages/translate/test/facade.test.ts packages/tsir` → exit 0, the rows of instruction 2 among them
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
+- [x] Hand-applied mutants of the new rows are killed
+- [x] `npx vitest run packages/front packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -63,3 +63,34 @@ With T-P6-90, tempo's `fromISO` is extracted and `date()` (`src/date.ts:41`) is 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T11:23Z · wf136-impl-T-P6-99 · in-progress → review
+- Did (commit `0421fef1a`):
+  - three call forms, `String.trim`, `String.trimStart` and `String.trimEnd`: no argument, over a string or string-literal receiver, no throw (`forms.ts`, `es/string.ts`); emitted pure as `TsLean.JsString.trim`, `trimStart`, `trimEnd` (`facade.ts`). The Lean functions are unchanged.
+  - the doc comment of `jsonStringifyShape` says that a call that may answer `undefined` is refused `TSL-E214` (T-P6-94) and only the others stay the opaque external.
+  - EL-COMP-012 1.12 §6 and §9, CCR-EL-372.
+  - rows (instruction 2): `string-trim.test.ts` runs 25 white space units and 25 others at both ends and inside, U+200B, the empty and the all-white string and lone surrogates, for each member, in Node and in Lean. One test compares the white space list with the running engine over all 65536 code units. `Facade.lean` has 18 guards.
+- tempo, D-13 §6 core, before → after: `date`, `monthDays`, `yearDays`, `sameDay`, `addDay`, `diffDays`, `dayOfYear`: `TSL-E240` → **extracted**, translated and built in Lean. No next refusal: none of the seven is refused.
+  - All tempo: values extracted 19 → 64 of 123; no `TSL-E240` is left of 46. 45 of the 46 are extracted; `nearestDay` is now `TSL-E214` (`addDay`, which reads the host clock, is called in a loop: H-18, T-P6-60). TSL-C3: tempo 16.22 % → 46.62 %, the corpus 14.29 % → 22.86 %.
+  - `ts-lean verify --project fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json` (workspace in `.tmp`) → exit 0, `lake build` ok, axiom audit clean, verdict pass, 69/148 end to end: the census figure.
+- Acceptance, on the branch rebased onto `206f7e50b`:
+  - `npx vitest run packages/tsir packages/front packages/translate tests/{vitest-projects,check-builtin-ids,mutation-scope,check-plan}.test.ts` → exit 0, 466 files, 15397 passed. It contains the first and the fifth acceptance commands.
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0, no file changed (no corpus function calls `trim`)
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census
+  - `pnpm check` → deferred to §9 step 5
+- Cheap gates → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-99`, `check-registries`, `check-links`, `check-ccr`, `gen-loop-examples.mjs --check`, `gen-lean-tokens.mjs --check`, `check-lean-axioms.mjs TsLean`, `drt-mutation.mjs --check-fresh`.
+- Pre-review gate, one module each with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0: 10, 11, 12, 14, 50, 51, 52, 53, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 82, 83, 84, 85, 86, 88, 89, 90. Also `npx vitest run packages/smt packages/cli/test/{verify,adapters-corpus}.test.ts` (with `packages/tsir` and the two translate files) → exit 0, 2492 passed.
+- Mutations (11 applied by hand, 11 killed):
+  - receiver `null` check removed; string test removed; one argument admitted → `mutation-forms.test.ts`
+  - the form of `trim` built with the id of `trimStart`; the row of `trimStart` given the form of `trimEnd`; the row of `trimEnd` with no form → `builtins-forms`, `mutation-forms`, `string-trim`
+  - facade `trim` → `trimStart`, `trimStart` → `trimEnd`, `trimEnd` → `trim`, `trim` made monadic → `facade.test.ts`, `string-trim.test.ts`
+  - U+202F dropped from `isWhiteSpace` (`String.lean`, reverted) → `lake build TsLean.Tests.Facade`
+- hub packages/tsir/src/builtins/forms.ts, hub packages/translate/src/facade.ts: no co-holder, so no `git merge-tree` run. New rows and one new local function; the only existing text changed is the comment above.
+- Tree: `80d87087f37064d855322f9ff68cd39e4de019a5` (before this entry), base `206f7e50b`
+- Baseline-only: n/a (no full check run)
+- Regenerated artifacts: the generality census (`census.json`, `report.md`); goldens, Lean corpus and digest unchanged. The catalogue golden of `packages/tsir` is regenerated (three rows gain a form and their clause).
+- Touches: +`packages/translate/test/opaque-entries.test.ts` by a plan commit on `main` before the edit (its table pinned `String#trim` as opaque); the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry.
+- Flakes: none
+- Deviations: none. Instruction 3 did not apply (no corpus function calls `trim`).
+- Open (not blocking): a string-enum receiver (`" a" | "b "`) keeps the opaque external, like the other `String` forms. The comments of `lean/TsLean/String.lean` (outside touches) still cite other clause numbers for `trim`. The model run has no row for the three forms (`undecided`, a loud refusal), as for `String.includes`; a constant such as `" a ".trim()` does not need it, it is emitted and builds.
+- Next: T-P6-03b is unblocked when this lands.
