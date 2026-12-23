@@ -211,14 +211,16 @@ describe("the rules that read a function's statements read the implementation (T
     expect(named(e, "dflt")).toMatchObject({ exported: true, defaultExport: true })
   })
 
-  it("a parameter TypeScript itself rejects is refused by the rule too, when the program is extracted without the type check", async () => {
+  it("a parameter TypeScript itself rejects and a set with no implementation are refused by the rule too, when the program is extracted without the type check", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-overloads-"))
     scratch.push(dir)
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", strict: true, noEmit: true, types: [] }, files: ["a.ts"] }))
-    writeFileSync(join(dir, "a.ts"), ["export function wide(x: string): number", "export function wide(x: string | null): number", "export function wide(x: string): number { return x.length }", ""].join("\n"))
+    writeFileSync(join(dir, "a.ts"), ["export function wide(x: string): number", "export function wide(x: string | null): number", "export function wide(x: string): number { return x.length }", "export function bodiless(x: string): number", "export function bodiless(x: number): number", ""].join("\n"))
     const e = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(status(e, "wide")).toEqual(["refused TSL-E230"])
     expect(e.program.diagnostics.map((d) => d.message)).toContainEqual(expect.stringContaining("call signature 2 passes `string | null` to the parameter `x` of the implementation, typed `string`"))
+    expect(status(e, "bodiless")).toEqual(["refused TSL-E230"])
+    expect(e.program.diagnostics.map((d) => d.message)).toContainEqual(expect.stringContaining("function bodiless is overloaded: 2 call signatures and no implementation (lines 4-5); an overload set is outside v0"))
   })
 
   it("tempo's own `sameDay` and `diffDays` are extracted over a `date` that is", async () => {
