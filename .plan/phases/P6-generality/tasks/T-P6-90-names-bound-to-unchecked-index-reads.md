@@ -3,7 +3,7 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf134-impl-T-P6-90
 claimed_at: 2026-12-23T05:04:54Z
 size: M
