@@ -34,7 +34,7 @@ All optional. Defaults are chosen for a shared 12-core machine.
 | `TSL_SLOT_WAIT_MIN` | `120` | Minutes the heavy phase waits for a slot before failing with exit 6 (the message names the holders). |
 | `TSL_PARTIAL_OK` | unset | `1` makes a successful partial run (`--step`, `--vitest-only`, `--ratchet-report`) exit 0 instead of 3. Never needed for `pnpm check`. |
 | `TSL_CHECK_STEPS_DIR` | `scripts/check-steps` | Read by `--step` only (the full run ignores it): the directory whose modules `--step` discovers. For the run-check tests, which use a scratch directory. |
-| `TSL_SLOT_DIR` | `$XDG_STATE_HOME/tsl-check-slots`, else `~/.local/state/tsl-check-slots` | Where the slot directories and the heavy-run queue live: one directory for all worktrees (before T-P6-115 it followed `TMPDIR`, which every agent points at its own worktree). Setting it makes a private queue: for tests only. Each slot holds an `owner.json` (pid, host, start time, process start time, worktree, label). A slot whose owner is provably dead on this host (pid gone, or the pid now belongs to another process) is reaped; an owner on another host or with an unreadable record is never reaped. |
+| `TSL_SLOT_DIR` | `$XDG_STATE_HOME/tsl-check-slots`, else `~/.local/state/tsl-check-slots` | Where the slot directories and the heavy-run queue live: one directory for all worktrees (until T-P6-115 it followed `TMPDIR`, which every agent points at its own worktree). Setting it makes a private queue: for tests only. Each slot holds an `owner.json` (pid, host, start time, process start time, worktree, label). A slot whose owner is provably dead on this host (pid gone, or the pid now belongs to another process) is reaped; an owner on another host or with an unreadable record is never reaped. |
 | `TSL_MIN_FREE_GB` | `5` | The heavy phase refuses to start with less free space on the temp volume (and the worktree volume). The message names the `find` command that lists stale `tsl-*` directories; nothing outside the worktree is ever deleted by the script. |
 | `TSL_CHECK_PROFILE` | `ci` when `GITHUB_ACTIONS=true`; else, while mutation is deferred (D-21), the `ci` skips with the D-21 reason; else `local` | T-P4-22, owner decision 2026-12-13 ("do not run mutation tests on ci"; `scripts/lib/check-profile.mjs`). `ci` (set by `.github/workflows/check.yml`) skips check-step 68, excludes the six Stryker-launching test files from every vitest project, and makes step 65 refuse `TSL_MUTATION=pr\|nightly`; each skip prints one line ending in "skipped on CI (owner decision 2026-12-13)" and the step summary counts them apart. `local` skips nothing. Any other value is refused (exit 2). **While `MUTATION_DEFERRED` is true in that module** (D-21 item 6, T-TRK-46), unset or empty outside CI skips, excludes and refuses the same as `ci`, and each line names D-21. An excluded test file then needs `TSL_CHECK_PROFILE=local`, also in a direct `npx vitest run <file>`. |
 
@@ -51,7 +51,16 @@ The vitest phase's echo cuts every line at 10,000 characters and names how many 
 - **Guard**: no start while the 1-minute load is above 24, nor in the 60 s after the previous start, because the load shows a new run late. `TSL_HEAVY_MAX_LOAD`, `TSL_HEAVY_SETTLE_MS` and `TSL_HEAVY_POLL_MS` change this for the tests and are read only with a private `TSL_SLOT_DIR`.
 - **Death**: the slot of a dead owner is freed by the next run that looks. The command runs in its own process group, whose number is in the owner record. When `heavy.mjs` is killed, a watchdog ends that group (TERM, then KILL after 10 s), and the slot counts as taken until the group is gone.
 - **`pnpm check` without `heavy.mjs`** takes the same full slot by itself, at its heavy phase, for at most `TSL_SLOT_WAIT_MIN` minutes and without the load guard. Under `heavy.mjs --kind full` it uses the slot already held. In a `suite` slot it refuses to run (exit 6), and so does any queued run started inside another.
-- **Workers**: WORKERS_TEXT
+- **Workers**: an admitted full check runs vitest with 8 workers and a suite with 4, less on a machine with fewer cores (`testWorkers`: half of the cores, a fifth of the cores, never below 4). The whole vitest phase was measured on 2026-12-23 (32 cores, 62 GB, other users active; one run each, started at a load of at most 24):
+
+  | Workers | Wall | Load at start, mean, max | Peak memory of the run | Unexpected failures |
+  |---|---|---|---|---|
+  | 4 | 1886 s | 22.6, 21.7, 34.9 | 18.8 GiB | 0 |
+  | 8 | 1700 s | 23.8, 25.8, 38.3 | 20.2 GiB | 0 |
+  | 12 | 1557 s | 23.0, 28.4, 46.8 | 31.7 GiB | 0 |
+  | 16 | 1367 s | 11.4, 22.4, 49.0 | 51.7 GiB | 2 |
+
+  The machine was not quiet, so the choice is the conservative one: 12 workers save 8 % more for half the memory of the machine, and 16 fail. One file, `packages/front/test/lower-panic.test.ts`, takes about 800 s in every run, which bounds what more workers can gain.
 
 ## Known failures (`tests/known-failures.json`)
 

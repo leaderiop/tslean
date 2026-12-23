@@ -67,7 +67,7 @@ export const MAX_START_LOAD = 24
 /** The 1-minute load shows a new run late: the next guarded start waits this long after the previous one. */
 export const START_SETTLE_MS = 60_000
 
-const FULL_WORKERS = 6
+const FULL_WORKERS = 8
 const SUITE_WORKERS = 4
 
 /**
