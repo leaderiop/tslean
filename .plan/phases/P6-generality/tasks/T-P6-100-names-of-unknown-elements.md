@@ -129,3 +129,25 @@ export function f(xs: unknown[], i: number): number { const x = xs[i]; if (typeo
 - hub packages/front/src/lower/expr.ts: clean, shared 2/2 with T-TRK-48 (`git merge-tree` against its branch f52843c85, no conflict); T-TRK-47, the holder at the amendment, merged meanwhile and the rebase over it had no conflict. hub packages/translate/src/expr.ts: clean (no co-holder).
 - Deviations: `touches` amended on `main` (+`packages/front/src/lower/expr.ts`) before the edit. A second package: no estimate miss logged, one file.
 - Open: with the flag off, `typeof xs[0] === "string" ? f(xs[0]) : …` into an `unknown` parameter stays refused TSL-E500, as on `main` (the front types the narrowed read as an option of `string`). Loud, never a wrong value.
+
+### 2026-12-23T14:59Z · wf136-rev-T-P6-100 · review (second review, approved for the train)
+- Verdict: approved (train). F1, F2 and F3 are closed. Rebased onto `main` 5f05d14e9 (no conflict); the gate below ran on the rebased tree.
+- Acceptance, re-run:
+  - `npx vitest run packages/translate/test/unknown-element-names.test.ts` → exit 0, 7 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate` → exit 0 (in the gate run below)
+  - `pnpm check` exits 0 → left to the merge train (§9.1)
+- Probes, a throwaway fixture of about 85 functions run through the `src` of `main` and of the branch, rows compared with Node in Lean:
+  - flag off: 181 rows evaluated, no wrong value on the branch, and nothing `main` emits correctly is refused. `main` has wrong values on `xs[0] === undefined ? show(xs[0]) : …`, on `while (xs[i] !== undefined)`, on `while (xs[i] !== null && …)` and on a generic `T[]` element tested against `undefined`.
+  - flag on: 565 rows evaluated, no wrong value on the branch. The functions the branch newly refuses (TSL-E500) are, on `main`, wrong, model failures or Lean that does not build.
+- Mutations, 9 independent: 7 killed (`bindsName` inverted; comparisons keep the option; `typeof` keeps the option; `carrierAt` never refuses; the absent element another value; the `unknown` receiver dropped; the fixture with the flag on). 2 survivors, both accepted:
+  - `isUnknownType(type)` for `isUnknownType(element)`: no alias of `unknown` reached the read in the fixture's `aliased`, which passes under it; taken as equivalent.
+  - an `unknown` element accepted without `takesAbsent()`: the whole front suite passes too (9651). It only accepts more programs (`return xs[i]`, an arrow body, a property value, a branch of `?:`), and every such row agrees with Node. The guard is the one of `main`, kept: an over-refusal, not a wrong value.
+- Pre-merge gate, each → exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-100`; `--check` of `gen-tsir-goldens` (53), `gen-corpus-lean` (158), `gen-loop-examples`; `drt-mutation --check-fresh`; `npx vitest run tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/t-p5-08-adapter-boundary.test.ts packages/tsir packages/translate` (266 files, 5552 passed); `npx vitest run packages/front` (205 files, 9651 passed); check-steps 53, 70, 71 (both), 72, 73, 74, 75, 76, 79, 83, 84, 85, 86, 88, 89. The train-bounce guards are all in those runs.
+- R4: no regenerated artifact listed, none changed. Tracker diff empty.
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree` against the branch of T-TRK-48, exit 0). hub packages/translate/src/expr.ts: clean (no co-holder).
+- Deviations: the `touches` amendment is on `main` and accepted. The whole suites not re-run by the implementer after its rebase: run here.
+- Open, not of this task and not filed: with the flag off, `show(first(xs, i))`, where `first<T>(vs: T[], i: number): T | undefined` is called at `T = unknown`, emits Lean that does not build (an option passed to an `unknown` parameter), on `main` as on the branch. Loud, never a wrong value.
+- Baseline-only: not applicable, no full check run here. Flakes: none.
+
+train: ready
