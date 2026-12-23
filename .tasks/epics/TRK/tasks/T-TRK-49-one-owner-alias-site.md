@@ -3,7 +3,7 @@ id: T-TRK-49
 title: "No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one"
 phase: TRK
 lane: front
-status: review
+status: done
 owner: wf131-impl-T-TRK-49
 claimed_at: 2026-12-22T22:38Z
 size: S
@@ -60,7 +60,7 @@ C03.3: owner aliases "are handled again in each table". D-03 Verification: "Owne
 - [x] §7 exception (a) applies (`scripts/**`): one full `TSL_CHECK_PROFILE=ci pnpm check` by the implementer
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -99,3 +99,21 @@ C03.3: owner aliases "are handled again in each table". D-03 Verification: "Owne
   2. Rule (d) also refuses `CallableFunction` / `NewableFunction`, which `canonicalOwner` rewrites too, and a `case` of a `switch` over an `owner`. The repository has neither.
 - Open: rule (d)'s residue is stated in the script header and pinned green (membership tests such as `["ReadonlyMap"].includes(ref.owner)`, regular expressions, an `owner` in parentheses, behind a cast or as `ref["owner"]`, a spelling held by a name). DoD merge-gate row 47 (`spec/process/definitions-of-done.md`) describes rules (a) to (c) only; naming rule (d) there needs a CCR and is outside this task, not filed.
 - Next: `main` moved past the base (T-P6-60 merged). Rebase, then solo merge (§7 exception (a)). `node scripts/check-builtin-ids.mjs --root <primary checkout>` on `main` with T-P6-60 reports only the two sites this branch removes.
+
+### 2026-12-23T01:39Z · wf131-rev-T-TRK-49 · review → done (approved, train: solo, §7 exception (a))
+- Did: reviewed the diff against Deliverables, Pitfalls and D-03; no code change. No tracker edit on the branch; `--touches-diff T-TRK-49` exit 0. Both rebases were clean (`git range-diff`: all commits equal).
+- Rule (d) red: `node scripts/check-builtin-ids.mjs --root <primary checkout>` on `main` `95af1c77f` → exit 1, exactly 2 findings, `receiver-mutation.ts:593` and `:693`.
+- Acceptance:
+  - the `rg` line → exit 1, no match; `node scripts/check-builtin-ids.mjs` → exit 0; `--self-test` → exit 0
+  - `npx vitest run tests/check-builtin-ids.test.ts packages/front` → exit 0, 193 files, 9129 tests
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0 each
+  - `TSL_CHECK_PROFILE=ci pnpm check` → run 1 (base `b01a71b5e`) exit 1, see Flakes; run 2 → exit 0, "all steps passed", 17557 tests, 3 failures, all known. Run 2 was needed whatever run 1 said: `main` had gained T-P6-84 (`packages/front/src/throws.ts`), the same package (§9)
+- Tree: run 2 on `1ac705772ae88ea40c25d9459fd0cc6292f1fed6`, base `42657e44c`. Later commits on `main` change plan files only
+- Baseline-only: yes (run 2)
+- Probes: 30 own mutants (25 of rule (d), 5 of the edited front lines, one of which restores the removed alias key), 30 killed. 15 throwaway inputs for rule (d) (line breaks, comments between tokens, template substitutions, object keys, type positions, defaults, truncated text): each as the header states. The implementer's one survivor (`owner !== "Map"` removed) is equivalent: `mapOk` requires `maps.has(map)`, filled only from `Map.new`.
+- Regenerated artifacts: unchanged
+- Flakes: `tests/tsl-census-readonly.test.ts` "measureQadiTimings (bench-front.mjs's import) leaves the read-only qadi checkout untouched" failed in run 1 ("no scratch directory left"). The load at that moment was not recorded: 22.57 before the run, 14.82 just after it. Alone it passes (4/4, load 14.82). Cause: a test isolation race that this diff does not touch. `tests/qadi-snapshot.test.ts` runs censuses in the same temp root, and the test counts their live directory as its own leftover. Started together the two pass (0/12 fail); with the overlap staggered over 0 to 6 s, 6 of 16 fail. Filed as T-TRK-50.
+- Deviations: 1 (the test file for the surviving mutant) accepted, amended on `main`; 2 (`CallableFunction`, `NewableFunction`, `switch` cases) accepted: `canonicalOwner` rewrites both names, and a test holds the two lists in agreement.
+- Open: T-TRK-50. DoD merge-gate row 47 names rules (a) to (c) only; it needs a CCR and is not filed.
+- Next: T-TRK-EXIT re-checks C03.3; it now also waits on T-TRK-50.
