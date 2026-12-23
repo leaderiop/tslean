@@ -43,6 +43,10 @@ const FUNCTIONS: Readonly<Record<string, Signature>> = {
   kindOf: { params: ["numArr", "num"], result: "str", rows: at(NUMBERS) },
   isNumber: { params: ["numArr", "num"], result: "bool", rows: at(NUMBERS) },
   kindIsNotUndefinedValue: { params: ["numArr", "num"], result: "bool", rows: at(NUMBERS) },
+  switchKindDefault: { params: ["numArr", "num"], result: "num", rows: at(NUMBERS) },
+  switchKindDefaultFirst: { params: ["numArr", "num"], result: "num", rows: at(NUMBERS) },
+  switchKindLocal: { params: ["numArr", "num"], result: "num", rows: at(NUMBERS) },
+  switchKindParenthesized: { params: ["numArr", "num"], result: "num", rows: at(NUMBERS) },
   ifTest: { params: ["strArr", "num"], result: "num", rows: at(STRINGS) },
   ifTestOfBox: { params: ["boxArr", "num"], result: "num", rows: at(BOXES) },
   conditionalTest: { params: ["numArr", "num"], result: "num", rows: at(NUMBERS) },
@@ -129,6 +133,7 @@ describe("index reads at uses that take `undefined` agree with Node in the real 
     const fixture = await node()
     expect(fixture.numberOfString!(["1"], 1)).toBeNaN()
     expect(fixture.template!(["1"], 1)).toBe("<undefined>")
+    expect([fixture.switchKindDefault!([4], 0), fixture.switchKindDefault!([4], 9)]).toEqual([1, 2])
     expect(fixture.groupIsUndefined!("2024-02")).toBe(true)
     expect(fixture.iso8601!("2024-02")).toBe(true)
   })

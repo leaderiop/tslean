@@ -38,6 +38,11 @@ export function templateOfNumber(xs: number[], i: number): string { return `${xs
 export function kindOf(xs: number[], i: number): string { return typeof xs[i] }
 export function isNumber(xs: number[], i: number): boolean { return typeof xs[i] === "number" }
 export function kindIsNotUndefinedValue(xs: number[], i: number): boolean { return typeof xs[i] !== undefined }
+// Admitted: `typeof` as the scrutinee of a `switch` whose exhaustiveness the checker does not decide from the element.
+export function switchKindDefault(xs: number[], i: number): number { let k: "" | "b" = ""; switch (typeof xs[i]) { case "number": k = "b"; break; default: break } return k ? 1 : 2 }
+export function switchKindDefaultFirst(xs: number[], i: number): number { switch (typeof xs[i]) { default: return 2; case "number": return 1 } }
+export function switchKindLocal(xs: number[], i: number): number { const t = typeof xs[i]; let k: "" | "b" = ""; switch (t) { case "number": k = "b"; break } return k ? 1 : 2 }
+export function switchKindParenthesized(xs: number[], i: number): number { let k: "" | "b" = ""; switch ((typeof xs[i])) { case "number": k = "b"; break } return k ? 1 : 2 }
 // Admitted: truthiness.
 export function ifTest(xs: string[], i: number): number { if (xs[i]) return 1; return 0 }
 export function ifTestOfBox(xs: Box[], i: number): number { if (xs[i]) return 1; return 0 }
@@ -96,6 +101,9 @@ export function doubleNegationValue(xs: Box[], i: number): boolean { return !!xs
 export function negatedAndValue(xs: Box[], i: number, c: boolean): boolean { return !xs[i] && c }
 export function conditionalResult(xs: number[], i: number, c: boolean): string { return `${c ? xs[i] : 1}` }
 export function switchValue(xs: string[], i: number): number { switch (xs[i]) { case "a": return 1; default: return 2 } }
+// Without a `default`, the checker decides from the element that the clauses are exhaustive: `k` would be `"b"` after them.
+export function switchKind(xs: number[], i: number): number { let k: "" | "b" = ""; switch (typeof xs[i]) { case "number": k = "b"; break } return k ? 1 : 2 }
+export function switchKindInner(xs: number[], i: number): number { let k: 0 | 1 = 0; switch (typeof (xs[i])) { case "number": k = 1; break } return k || 2 }
 export function unknownResult(xs: number[], i: number): unknown { return xs[i] }
 // Refused by the conversion itself: no form converts it (with the flag on too).
 export function numberOfBoolean(xs: boolean[], i: number): number { return Number(xs[i]) }

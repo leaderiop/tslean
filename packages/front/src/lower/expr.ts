@@ -832,7 +832,8 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
  * what JavaScript does. The rule (T-P6-27, T-P6-88): JavaScript defines the use on `undefined` without the element, and
  * no checker type around the read is computed from the (weakened) element. So: the left operand of `??`; an operand of a
  * strict comparison `===`/`!==`; the operand of a non-null assertion `!` (recorded as an assumption, as with the flag on);
- * the operand of `typeof` (typed by the operator alone); an interpolation of a template literal typed `string`; a test of
+ * the operand of `typeof` (typed by the operator alone), except a `typeof` that is the scrutinee of a `switch` without a
+ * `default` ({@link isScrutineeWithoutDefault}); an interpolation of a template literal typed `string`; a test of
  * truthiness ({@link isTested}, {@link negationTakesAbsent}); or a position whose contextual type admits `undefined` (a
  * returned value, an argument, an arrow body; not an item of an enclosing literal or conditional), an argument whose
  * parameter is declared `any` or `unknown` included (`Number(value?: any)`). Not the initializer of a declaration nor the
@@ -840,7 +841,8 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
  * (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
 function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   const { site, parent } = useOf(ctx, node)
-  if (parent?.kind === SyntaxKind.NonNullExpression || parent?.kind === SyntaxKind.TypeOfExpression) return true
+  if (parent?.kind === SyntaxKind.NonNullExpression) return true
+  if (parent?.kind === SyntaxKind.TypeOfExpression) return !isScrutineeWithoutDefault(ctx, parent)
   // A template literal is typed `string`, or a literal type built from the element's (`as const`, a contextual literal
   // union: `x-${ks[i]}` is `"x-a" | "x-b"`), which is then the weakened type.
   if (parent?.kind === SyntaxKind.TemplateSpan) {
@@ -875,6 +877,17 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   if (contextual === undefined) return false
   const resolved = unaliased(contextual, declarations(ctx.types))
   return resolved.k === "option" && resolved.none === "undef"
+}
+
+/** `node` is directly the scrutinee of a `switch` with no `default` clause (T-P6-88). For `switch (typeof xs[i])` the checker
+ * decides from the weakened element that the clauses are exhaustive: it takes the path that matches none, the one
+ * `undefined` takes, as unreachable, and narrows by it every variable the clauses assign. A parenthesized `typeof` is not
+ * the scrutinee the checker looks for, and a `default` clause leaves no such path. */
+function isScrutineeWithoutDefault(ctx: LowerContext, node: Node): boolean {
+  const { site, parent } = useOf(ctx, node)
+  if (parent?.kind !== SyntaxKind.SwitchStatement || !sameNode(site, node)) return false
+  const { clauses } = (parent as unknown as { caseBlock: { clauses: readonly Node[] } }).caseBlock
+  return !clauses.some((clause) => clause.kind === SyntaxKind.DefaultClause)
 }
 
 /** The use of the value of `node`: the outermost parentheses around it (the node itself when there are none), and their

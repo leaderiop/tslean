@@ -17,6 +17,7 @@ const SAME_AS_ON = [
   "iso8601",
   "numberOfString", "numberOfNumber", "numberOfUnit", "numberOfUnion", "unknownArgument", "numberOfOptional",
   "template", "templateOfNumber", "kindOf", "isNumber", "kindIsNotUndefinedValue",
+  "switchKindDefault", "switchKindDefaultFirst", "switchKindLocal", "switchKindParenthesized",
   "ifTest", "ifTestOfBox", "conditionalTest", "whileTest", "forTest", "doTest",
   "negation", "negationOfBox", "negationArgument", "negationTest", "doubleNegationTest", "negatedLocal",
   "tupleTest", "optionalElementValue", "nullishTest", "negationOfRecord",
@@ -30,7 +31,7 @@ const TESTED_LOGIC = ["andTest", "andTestOfBox", "orTestOfBox", "negatedAndTest"
 const REFUSED: Readonly<Record<string, string>> = {
   numberParameter: "TSL-E246", genericParameter: "TSL-E246", unaryPlus: "TSL-E246", minusTest: "TSL-E246", relationTest: "TSL-E246", relation: "TSL-E246", member: "TSL-E246",
   optionalMember: "TSL-E246", literalTemplate: "TSL-E246", orValue: "TSL-E246", andValue: "TSL-E246", negationLocal: "TSL-E246", negationAnnotated: "TSL-E246", negationUnknown: "TSL-E246",
-  doubleNegationValue: "TSL-E246", negatedAndValue: "TSL-E246", conditionalResult: "TSL-E246", switchValue: "TSL-E246", unknownResult: "TSL-E246",
+  doubleNegationValue: "TSL-E246", negatedAndValue: "TSL-E246", conditionalResult: "TSL-E246", switchValue: "TSL-E246", switchKind: "TSL-E246", switchKindInner: "TSL-E246", unknownResult: "TSL-E246",
   numberOfBoolean: "TSL-E214", numberOfNullable: "TSL-E214", stringOf: "TSL-E214", booleanOf: "TSL-E214",
 }
 
