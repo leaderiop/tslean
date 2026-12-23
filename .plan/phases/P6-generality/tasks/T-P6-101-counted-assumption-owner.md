@@ -116,3 +116,21 @@ export const xs: readonly number[] = [1], ca: number = [1][0]!, cb: number = [2]
 - Deviations: none new.
 - Open: none.
 - Next: the first handoff missed the finding because it ran `packages/cli` only; the repo guard on call spreads is in `packages/tsir`.
+
+### 2026-12-23T11:07Z · wf136-rev-T-P6-101 · review (approved for the train)
+- Verdict: **approved (train)**. The finding of the last review is fixed: `smallestAround` uses `minOf` (`packages/tsir/src/bulk.ts`), `BOUNDED` is unchanged, and an empty list still gives `[]`.
+- Did: rebased onto `main` 206f7e50b (no conflict); this commit changes the task file only.
+- Acceptance:
+  - `npx vitest run packages/cli/test/counted-assumption-owner.test.ts` → exit 0, 11 passed
+  - `TSL_CHECK_PROFILE=ci npx vitest run packages/cli packages/tsir tests/vitest-projects.test.ts tests/mutation-scope.test.ts tests/t-p5-08-adapter-boundary.test.ts packages/translate/test/sourcemap.test.ts packages/front/test/adapter-effect.test.ts` → exit 0, 93 files, 3223 passed (the whole `packages/cli` and `packages/tsir` suites and the train-bounce guards, `spread-calls` included)
+  - `pnpm check` exits 0: not run; left to the merge train (§9.1)
+- Gates on the rebased tree, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-101`; `check-registries`, `check-links`, `check-ccr`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; check-steps `10-plan-lint`, `89-generality-proofs`, `90-report-claims`. Tracker diff empty.
+- Tree: c4d7c3d4bcc23f3fc9ff01cae7e1cf600c7630a2 (f5e96b086); base 206f7e50b.
+- Baseline-only: not determined (no full check run).
+- Probes: 11 hand-applied mutants, 10 killed by the new test: the largest span; the minimum over every declaration; every span around; only the first, only the last of the smallest; no containment; holders ignored; no span fallback; holders and span together; a module entry on no row. **1 survivor, not equivalent**: the length read as `span.end` alone. It differs when a function is the last name of its statement and both end together (`const beside = 2, within = (b) => { … }`): the mutant lists `within`'s suppression on `beside` too. The code is right on that program (the test with the two names swapped: 11 passed; with the mutant: 1 failed). Accepted: the mutant only over-lists, and the length is the one `main` already used. The other rule mutants and the two-module comparison of the last review were not repeated: their code is unchanged.
+- Regenerated artifacts: none listed (R4: nothing to regenerate); the `--check` forms above pass, and `packages/cli/test/verify.test.ts` passes on the committed digest.
+- Flakes: none.
+- Evidence: none under .reports.
+- Deviations: none new; the two accepted in the last review stand.
+- Open: swapping the two names of the test's `within` statement would kill the survivor; for the next task that edits this test.
+- train: ready
