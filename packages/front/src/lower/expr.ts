@@ -17,7 +17,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, isDateMember, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, alignFunctionParams, isDateMember, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -3234,8 +3234,9 @@ const WIDER_VALUE_KINDS: ReadonlySet<number> = new Set<number>([
 ])
 
 /** One own property a record class's record would drop: the class, the value's type, the key, and where below the
- * value (`""` the value itself, `[]` an element, `.f` a field, `()` a function's result). `below`: a value that drops a
- * key itself (`path` is `""`) and has a flow below it too, the first one (T-P6-83). */
+ * value (`""` the value itself, `[]` an element, `.f` a field, `(param n)` an argument a function takes, `()` its result,
+ * `(success)` an Effect's success value). `below`: a value that drops a key itself (`path` is `""`) and has a flow below it
+ * too, the first one (T-P6-83). */
 interface WiderRecordFlow {
   readonly cls: RecordClassMembers
   readonly key: string
@@ -3250,7 +3251,8 @@ interface WiderRecordFlow {
  * compares an instance of a record class by its own data properties, T-P6-49). The position is the value's contextual
  * type (a return, an argument, an annotated binding, an assignment, a field, an element, an assertion), so one check
  * judges every syntax site; below it the flow is followed through an option, an array, a tuple, a `Set`, a `Map`'s
- * values, a function's result and a record's fields. Each part of the value's type is related only to the parts of the
+ * values, a function's parameters and result, an Effect's success value, a record's fields and the variant of a union a
+ * record is rebuilt as (T-P6-95). Each part of the value's type is related only to the parts of the
  * contextual type it is assignable to (`TagB` is no `TagA` of `TagA | TagB`). The types are mapped in a detached session,
  * so the check registers no declaration. A key beyond the record is a field of the value's record, or the tag of a union
  * it is a variant of (the variant record leaves the tag out; the object holds it). `undefined` when nothing is dropped. */
@@ -3351,7 +3353,9 @@ function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: C
 /** The first key the conversion of a value of type `from` to `to` would drop at a record class (T-P6-67), or `undefined`.
  * A walk relates a pair of types once (`pairs`, new for each walk), so a recursive type ends it and no depth does (T-P6-82).
  * A record class's fields are related as a plain record's are (T-P6-83). A key dropped at the value itself can be excused
- * (T-P6-70), one below it cannot: `below` is what a new walk finds from the fields, where the value's own pair can recur. */
+ * (T-P6-70), one below it cannot: `below` is what a new walk finds from the fields, where the value's own pair can recur.
+ * A function's arguments are narrowed too, from the target's parameter types to the value's (T-P6-95): refused whatever the
+ * function does with them, since its type does not say whether it lets one out. */
 function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, path: string, pairs: RelatedPairs): WiderRecordFlow | undefined {
   const source = unaliased(from, decls)
   const target = unaliased(to, decls)
@@ -3360,13 +3364,27 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
     case "ref": {
       if (source.k !== "ref" || source.decl === target.decl) return undefined
       const record = decls.get(source.decl)
+      const into = decls.get(target.decl)
+      // An Effect's success is the one place below a value where a union is rebuilt as a record, each variant in turn.
+      if (record?.k === "union" && into?.k === "record") {
+        for (const variant of record.variants) {
+          const flow = widerRecordFlow(ctx, { k: "ref", decl: variant.record }, target, decls, path, pairs)
+          if (flow !== undefined) return flow
+        }
+      }
       if (record?.k !== "record") return undefined
+      if (into?.k === "union") {
+        for (const variant of variantsForRecord(record, into, decls)) {
+          const flow = widerRecordFlow(ctx, source, { k: "ref", decl: variant.record }, decls, path, pairs)
+          if (flow !== undefined) return flow
+        }
+        return undefined
+      }
       const cls = recordClassOf(ctx.types, target.decl)
       const keys = cls === undefined ? [] : [...record.fields.map((field) => field.name), ...variantTagFields(ctx.types, source.decl)]
       const key = keys.find((name) => cls?.fields.has(name) === false)
       const own = cls === undefined || key === undefined ? undefined : { cls, key, path }
       if (own !== undefined && path !== "") return own
-      const into = decls.get(target.decl)
       if (into?.k !== "record") return own
       const walk = own === undefined ? pairs : new RelatedPairs()
       for (const field of into.fields) {
@@ -3402,10 +3420,33 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
     case "map":
       return source.k === "map" ? widerRecordFlow(ctx, source.value, target.value, decls, `${path}[]`, pairs) : undefined
     case "fn":
-      return source.k === "fn" ? widerRecordFlow(ctx, source.result, target.result, decls, `${path}()`, pairs) : undefined
+      if (source.k !== "fn") return undefined
+      for (const pair of alignFunctionParams(source, target)) {
+        const flow = widerRecordFlow(ctx, pair.dst, pair.src, decls, `${path}${pair.label}`, pairs)
+        if (flow !== undefined) return flow
+      }
+      return widerRecordFlow(ctx, source.result, target.result, decls, `${path}()`, pairs)
+    case "lib": {
+      // An Effect into another Effect type: the success value, its first type argument, is the only channel converted.
+      const given = source.k === "lib" ? source.args[0] : undefined
+      const into = target.args[0]
+      return given === undefined || into === undefined ? undefined : widerRecordFlow(ctx, given, into, decls, `${path}(success)`, pairs)
+    }
     default:
       return undefined
   }
+}
+
+type UnionTypeDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
+
+/** T-P6-95: the variants of `union` a record of another declaration can be rebuilt as below a value: the one its
+ * discriminant names, which is its own literal field or, when it is itself a variant record (it leaves its tag out), the
+ * tag it has in its union; every variant when neither names one. The tag, which the variant's record leaves out, is no
+ * dropped key: the union's constructor holds it. */
+function variantsForRecord(record: Extract<TsirTypeDecl, { readonly k: "record" }>, union: UnionTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): UnionTypeDecl["variants"] {
+  const own = record.fields.find((field) => field.name === union.tagField)?.type
+  const tags = own?.k === "lit" ? [own.value] : [...decls.values()].flatMap((decl) => (decl.k === "union" ? decl.variants.filter((variant) => variant.record === record.id).map((variant) => variant.tag) : []))
+  return tags.length === 0 ? union.variants : union.variants.filter((variant) => tags.includes(variant.tag))
 }
 
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {

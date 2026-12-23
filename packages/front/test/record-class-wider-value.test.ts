@@ -460,7 +460,7 @@ describe("a value of a wider record type at a record class type is refused TSL-E
     expect(outcome("okInterface")?.status).toBe("extracted")
     // A recursive wider record at a recursive interface: the walk ends (no class below it), the flow is extracted.
     expect(outcome("okChain")?.status).toBe("extracted")
-    // A discriminated union below a field, at an interface: a union is no record the walk reads fields of.
+    // A discriminated union below a field, at an interface: no class to drop a key at.
     expect(outcome("okNestedUnion")?.status).toBe("extracted")
     expect(outcome("okIntoUnion")?.status).toBe("extracted")
     // `Array#concat` at an interface element: no class below it.
