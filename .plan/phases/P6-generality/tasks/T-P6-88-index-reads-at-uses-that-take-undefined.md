@@ -3,7 +3,7 @@ id: T-P6-88
 title: "With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf132-impl-T-P6-88
 claimed_at: 2026-12-22T23:24:45Z
 size: S
@@ -115,3 +115,24 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
 - Mutations: 7 independent, 6 killed (`"NaN"` → `""`; one negation in `truthOf`; tested logic with the flag on; option type kept by `numberArgument`; `negationTakesAbsent` without the position test; any mapped template type). 1 survivor, equivalent (`isTested` for `if`/`while`/`do` without the child test: an expression child is always the condition).
 - Noted, not this task's: `if (typeof xs[i] === "number") return …; return Number(xs[i])` over `(number | string)[]` (also a template literal, `?:` or `!`) emits Lean that does not type-check, with the flag on as well.
 - Not run: the whole translate suite, the pre-merge gate, the rebase and the full check (only when approving). Baseline-only: n/a.
+
+### 2026-12-23T01:58Z · wf132-impl-T-P6-88 · in-progress → review (changes of the review above)
+- Did (`1ae727779`):
+  - **F1**, fixed: `useTakesAbsent` no longer admits a `typeof` that is directly the scrutinee of a `switch` with no `default` clause (new `isScrutineeWithoutDefault`), so `q1` is `TSL-E246` again. Still admitted: a `switch` with a `default` (in any position), `if (typeof xs[i] === …)`, a local holding the `typeof`, a parenthesized `typeof`. The optional admission of a `switch` whose clauses also cover `"undefined"` was not taken: it stays refused.
+  - **F2**, added to the fixture: refused `switchKind` (= `q1`) and `switchKindInner` (`typeof (xs[i])`, `k: 0 | 1`, `k || 2`); admitted `switchKindDefault`, `switchKindDefaultFirst`, `switchKindLocal`, `switchKindParenthesized`, each the flag-on TSIR and each with the 18 Node-vs-Lean rows of `at(NUMBERS)`, out-of-range reads included.
+  - **F3**, stated in the `useTakesAbsent` comment, in the `TSL-E246` row of EL-COMP-008 and in its 1.99 history entry.
+  - **F4**, filed on `main` as T-P6-94 (`c618e4895`; T-P6-EXIT waits on it). Its measured cases are worse than the finding says: `JSON.stringify(v) === undefined` with `v?: number` is emitted as `return false`, and Node answers `true`.
+- Mutations of the new guard: 8 hand-applied, 8 killed, each by `packages/front/test/unchecked-index-uses.test.ts`: guard removed → switchKind, switchKindInner; guard inverted → isNumber, iso8601 and others; `default` ignored → switchKindDefault, switchKindDefaultFirst; `default` inverted → switchKind, switchKindDefault; `some` → `every` → switchKindDefault, switchKindDefaultFirst; parentheses looked through → switchKindParenthesized; only a parenthesized one → switchKind, switchKindParenthesized; the `SwitchStatement` test dropped → isNumber and others.
+- Acceptance and pre-review gate, before the rebase onto `a0533f674` (same source of this task):
+  - `npx vitest run packages/front` → exit 0, 193 files, 9176 passed; `npx vitest run packages/translate` → exit 0, 214 files, 3370 passed
+  - check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 79, 83, 85, 88 with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → each exit 0
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, census unchanged by this fix
+- After the rebase onto `a0533f674` (it brought T-TRK-49; no conflict), each exit 0: the two task test files with `t-trk-49-map-read`, `flag-dependent-types`, `lower-panic`, `tests/check-builtin-ids.test.ts` and `tests/vitest-projects.test.ts` (7 files, 517 passed); check-steps 83 and 88; `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples` `--check`; `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `--touches-diff T-P6-88`; the three spec checks; `drt-mutation.mjs --check-fresh`. The whole front and translate suites were not repeated on it.
+- `pnpm check` → deferred to §9 step 5
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree --write-tree --name-only tsl/T-P6-82-flow-relation-depth HEAD` → exit 0)
+- Tree: `6f70b50c1323988ec2ec2141b0bfaafeef191684` (before this entry), base `a0533f674`
+- Baseline-only: n/a (no full check run)
+- Regenerated artifacts: none changed by this fix
+- Flakes: none
+- Deviations: `npx vitest run packages/front` ran twice at the same time by my mistake (a stale exit file of the first round read as a failure); both runs passed. The temporary `lower-panic` sweep over this fixture (deviation 1 above) was not repeated: the new code has no checker read of its own, only a call of `useOf`.
+- Open: none new. / Next: review of the diff `1ae727779`.
