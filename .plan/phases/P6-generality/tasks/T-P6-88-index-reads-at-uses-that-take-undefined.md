@@ -3,7 +3,7 @@ id: T-P6-88
 title: "With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf132-impl-T-P6-88
 claimed_at: 2026-12-22T23:24:45Z
 size: S
@@ -99,3 +99,19 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
   - `JSON.stringify(xs[i])` now extracts with the flag off, as it already did with it on: its parameter is `any` and the external is typed `string`, though JavaScript returns `undefined` for `undefined`. The typing of that external is older than this task; I found no open task for it.
   - `String(v)` / `Boolean(v)` of an option have no form; no tempo core declaration needs them.
 - Next: when T-P6-87 lands, `iso8601` should lower on tempo itself; its shape already runs in the rows here with a shorter pattern.
+
+### 2026-12-23T01:29Z · wf132-rev-T-P6-88 · review → in-progress (changes requested)
+- Reviewed `240f6e47e` on base `42657e44c`.
+- Findings:
+  - [ ] **F1 (blocking, soundness): `switch (typeof xs[i])` without a `default` is miscompiled.** The checker decides that such a switch is exhaustive from the weakened element (`isExhaustiveSwitchStatement`), so with the flag off it takes the path that matches no clause as unreachable, and narrows every variable assigned in the clauses. This breaks the task's own rule ("the checker computes no type around the read from the element"). `main` refuses it `TSL-E246`; this branch extracts it, and the emitted Lean gives a wrong value:
+    `export function q1(xs: number[], i: number): number { let k: "" | "b" = ""; switch (typeof xs[i]) { case "number": k = "b"; break } return k ? 1 : 2 }`
+    `q1([4], 9)`: Node 2, Lean `.ok (int 1)`. Also wrong with `k: 0 | 1` and `k ? 1 : 2`, and with `k || "z"`, `k && "z"`, `!k`, `if (k)`. Related, but failing closed (`ModelError.unsupported` where Node has an answer): `let r: number | undefined = undefined; switch (typeof xs[i]) { case "number": r = 1; break } return r ?? 5`; and `switch (typeof xs[i]) { case "number": return 1 }` as a whole `number` body, which the flag-on checker rejects (TS2366).
+    Required: refuse `TSL-E246` when the `typeof` is directly the scrutinee of a `switch` with no `default` clause (admitting it when the clauses also cover `"undefined"` is optional). Checked in a reverted trial edit of `useTakesAbsent`: every wrong case above is refused and the 72 front tests still pass. Agreeing with Node today, to be kept: a `switch` with a `default`, `if (typeof xs[i] === …)`, `const t = typeof xs[i]; switch (t)`, `switch ((typeof xs[i]))`.
+  - [ ] **F2: tests.** No fixture function has a `switch (typeof xs[i])`. Add the refused shape (with `q1`'s narrowing), and an admitted one with a `default` that has out-of-range Node-vs-Lean rows; show that removing the new guard is killed.
+  - [ ] **F3: text.** Name the exception in the `useTakesAbsent` comment and in the `TSL-E246` row of EL-COMP-008 (it now lists `typeof` without condition).
+  - [ ] **F4 (follow-up, not a code change here): file a task (§6 step 5)** for `JSON.stringify(xs[i])`, typed `string` where JavaScript returns `undefined`. It is older than this task with the flag on, but this task makes it reachable with the flag off. I found no open task for it either.
+- Deviations 1 to 4: accepted. For 2, my own rows over tested `&&` / `||`, nested and negated, agree with Node.
+- Re-run, each exit 0: the two task test files (75 passed); `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples` `--check`; the generality census `--check`; `npx vitest run packages/front` (193 files, 9170 passed); `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `--touches-diff T-P6-88`; the three spec checks. Tracker diff empty.
+- Mutations: 7 independent, 6 killed (`"NaN"` → `""`; one negation in `truthOf`; tested logic with the flag on; option type kept by `numberArgument`; `negationTakesAbsent` without the position test; any mapped template type). 1 survivor, equivalent (`isTested` for `if`/`while`/`do` without the child test: an expression child is always the condition).
+- Noted, not this task's: `if (typeof xs[i] === "number") return …; return Number(xs[i])` over `(number | string)[]` (also a template literal, `?:` or `!`) emits Lean that does not type-check, with the flag on as well.
+- Not run: the whole translate suite, the pre-merge gate, the rebase and the full check (only when approving). Baseline-only: n/a.
