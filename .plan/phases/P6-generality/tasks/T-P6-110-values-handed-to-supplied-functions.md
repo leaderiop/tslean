@@ -15,7 +15,7 @@ touches:
   - "packages/front/src/external-reads.ts"
   - "packages/front/test/supplied-function-hand-off.test.ts"
   - "packages/front/test/fixtures/supplied-function-hand-off/**"
-  - "spec/components/007-ownership-subset.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
@@ -36,7 +36,7 @@ A decided and tested rule for a function value of unknown body that is handed a 
 ## Why
 R-External (spec 007 §9) refuses it `TSL-E309`, because the function could write what it is handed and the model would keep the old value. The refusal is sound: `mk(s).filter(f).map((p) => p.value)` does read each part again after `f`. Two tempo declarations need the form:
 - `format`, once its earlier refusals are gone (T-P6-108, T-P6-109): `parts(…).filter(partFilter ?? (() => true))`. The function comes from the caller of an exported function. Probed on T-P6-98's branch: `ps.filter(f)`, `ps.filter(f ?? (() => true))`, the same through a `const`, `ps.filter((p) => f === undefined || f(p))` and `mk(s).filter(…)` over a fresh array are all `TSL-E309`; `readonly` fields do not help, since `readonly` is not a contract.
-- `calendarDiff` (`src/diff.ts`, refused today): `diffUnit(current, target)` and `addUnit(current, -amount)`. It is not exported, and its two callers pass functions of the program.
+- `calendarDiff` (`src/diff.ts`, refused today): `diffUnit(current, target)` and `addUnit(current, -amount)`. It is not exported, and its two calls (in `diff`) pass functions of the program.
 
 ## Read first
 - the head comment of `packages/front/src/ownership/external.ts`, spec 007 §9, `functionInputAssumptions` in `packages/front/src/external-reads.ts` (T-P6-91), T-P3-17, T-P6-72 (the ASSUMED contract of a port operation)
