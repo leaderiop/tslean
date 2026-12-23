@@ -3,7 +3,7 @@ id: T-P6-91
 title: "What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf135-impl-T-P6-91
 claimed_at: 2026-12-23T06:15Z
 size: M
@@ -100,7 +100,7 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 
 ### 2026-12-23T07:42Z · wf135-rev-T-P6-91 · review → in-progress (changes requested)
 - Findings:
-  - [ ] **F1 (soundness; the task's own gap is still open for a reassigned input).** A parameter or a `for...of` binding that the body also assigns gets no entry when the assigned value is known. `Scope.bindings` (`packages/front/src/external-reads.ts`) holds only initialisers and assigned values, and `sourcesOfName` falls back to `"unknown"` only for a name with no binding at all: one `f = () => 1` hides the value the caller gave. All of these are extracted with 0 entries:
+  - [x] **F1 (soundness; the task's own gap is still open for a reassigned input).** A parameter or a `for...of` binding that the body also assigns gets no entry when the assigned value is known. `Scope.bindings` (`packages/front/src/external-reads.ts`) holds only initialisers and assigned values, and `sourcesOfName` falls back to `"unknown"` only for a name with no binding at all: one `f = () => 1` hides the value the caller gave. All of these are extracted with 0 entries:
     - `reParam = (f: () => number, c: boolean): number => { if (c) { f = () => 1 } return f() - f() }` (a `function` declaration too), and its caller `f => reParam(f, false)`
     - `reLoop`: `for (let g of fs) { if (c) { g = () => 1 } t = t + g() }`
     - `reSort`: `if (c) { by = (a, b) => a - b } return [...xs].sort(by)`
@@ -108,7 +108,7 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
     - `reEffect`: `if (c) { e = Effect.succeed(1) } return Effect.map(e, (n) => n)`
     Reproduced end to end: `reParam f false = pure v → v = .int 0 ∨ v = .nan` is PROVEN, `kernelChecked`, by `ts-lean verify --project --proofs`, and lists only `a:realm.1` to `a:realm.8`; `viaFn` in the same project has its two entries.
     Fix: a name no `let` of the scope declares also has the source `"unknown"`, whatever is assigned to it. Tried here and reverted: `scopeOf` records the `let` ids and `sourcesOfName` returns `["unknown", ...values]` for any other name; every case above then has its entries and the two new test files stay green. Correct the doc comment of `Scope` with it ("A name it does not hold takes its value from elsewhere").
-  - [ ] **F2.** Add these shapes to the fixture and to `RELIES` (parameter, loop binding, library operand, `??=`, Effect value), and record the mutant that drops the new rule as killed.
+  - [x] **F2.** Add these shapes to the fixture and to `RELIES` (parameter, loop binding, library operand, `??=`, Effect value), and record the mutant that drops the new rule as killed.
 - Checked, results on aa3107e25 (base 6a65e934d; not rebased, since the outcome is not *approve*):
   - `npx vitest run packages/front packages/drt` → exit 0, 231 files, 9924 passed; the two new files and `port-operation-contract.test.ts` → 66 passed
   - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-91`, `check-registries`, `check-links`, `check-ccr` → exit 0; tracker diff empty
@@ -117,3 +117,26 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 - Probes: about 75 more shapes. Every other call or run of a given function that the front end extracts has its entry (default parameter, destructuring, tuple, map, `find`, swap, `try`, `switch`, generic identity, class field, spread call, nested `yield*`, `catch`/`result`/`option`/`sync`).
 - Deviations 1 to 6 accepted: 1 is reproduced by the instance tests and its mutants; 2 is the same fault, since an Effect is a function of its services. The missing EL-COMP-011 §5 sentence (T-P6-101) is accepted.
 - Baseline-only: not judged (no full check). Next: fix F1 and F2, then review.
+
+### 2026-12-23T08:04Z · wf135-impl-T-P6-91 · in-progress → review
+- Did:
+  - **F1.** Only a name that a `let` of the declaration declares is known by its bindings; every other name (parameter, loop or catch binding) has the source `"unknown"`, whatever the body assigns to it (`Scope.lets`, `scopeOf`, `sourcesOfName`). The doc comment of `Scope` and the first row of the EL-COMP-013 §3 table say so. The assigned values are not listed next to `"unknown"`, as the finding proposed: no reader looks at the other sources once one is unknown.
+  - **F2.** Fixture and `RELIES`: `viaReassigned`, `viaReassignedDeclaration`, `viaReassignedLoop`, `viaOrAssigned`, `viaReassignedSort`, `mapsReassigned`. Without an entry of their own: `callsReassigned` (the caller) and `knownLate` (a `let` with no initialiser, assigned known functions).
+- End to end: `ts-lean verify --project --proofs` on the reviewer's `reParam`: `reParam f false = pure v → v = .int 0 ∨ v = .nan` is PROVEN, `kernelChecked`, and now lists `a:function-input.reParam.1` and `.2`.
+- Mutations, 9 of 9 killed by `function-parameter-determinism.test.ts`:
+  - the new rule dropped (unknown only when a name has no binding at all, the reviewed code) → the six new `RELIES` rows
+  - the guard removed; the `let` test inverted → `viaFn` and others
+  - every name unknown; `lets` never filled → `viaShadowed` and others
+  - constants not exempt; a `let` recorded only with an initialiser → "nothing else has an entry"
+  - initialiser not bound → `viaField` and others; assigned value not bound → `viaAssigned`
+- Probes (thrown away), an entry in each: a reassigned default parameter, destructured parameter, `||=`, `f = f ?? g`, a copy after the assignment, `yield* e` after one. Refused as before: `for (g of fs)` and `[g] = fs` on a declared `let`, an assignment to an arrow callback's own parameter, an assignment from a closure.
+- Acceptance and pre-review gate, on the tree rebased onto `main`:
+  - `npx vitest run packages/front` → exit 0, 9407 passed; `packages/cli` → exit 0, 980 passed; `packages/drt` → exit 0, 523 passed
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0; no committed output changes
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-91`, `check-registries`, `check-links`, `check-ccr`, `drt-mutation --check-fresh` → exit 0
+  - check-steps 71 (both), 72 to 76, 80-drt-pr, 86, 88, 89, 90 → exit 0
+  - `pnpm check` → deferred to §9 step 5
+- Tree: 8028b166a6fb0f4abb713c842944c8a8434170f0 (before this entry); base a139f4fb5dde9b32578b8f3e31c67d7750586077
+- Baseline-only: not judged (no full check). Flakes: none. Load 8 to 17.
+- Deviations: none new. The analysis ignores the order of statements, so `f = () => 1; return f()` on a parameter has an entry it does not need.
+- Next: review.
