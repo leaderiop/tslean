@@ -3,7 +3,7 @@ id: T-P6-95
 title: "A wider record value that a function parameter or a union variant below the value narrows to a record class is judged"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf134-impl-T-P6-95
 claimed_at: 2026-12-23T10:10Z
 size: S
