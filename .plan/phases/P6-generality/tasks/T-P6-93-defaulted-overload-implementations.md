@@ -3,8 +3,8 @@ id: T-P6-93
 title: "An overload implementation with a defaulted or destructuring parameter, or no result annotation, is lowered: `format` and `parse` of tempo"
 phase: P6
 lane: front
-status: blocked
-owner: wf134-impl-T-P6-93
+status: in-progress
+owner: wf136-impl-T-P6-93
 claimed_at: 2026-12-23T05:05Z
 size: S
 priority: normal
@@ -28,6 +28,7 @@ touches:
   - "packages/front/test/fixtures/overloaded-functions/refused/input.ts"
   - "packages/front/test/tsapi.test.ts"
   - "packages/front/test/overloaded-declaration.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
