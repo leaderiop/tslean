@@ -99,3 +99,25 @@ This is older than T-P6-88. With `noUncheckedIndexedAccess` off, T-P6-88 also ma
   2. Other library functions whose declared result omits a value they return: `Date#toJSON` is declared `string` and answers `null` for an invalid date; it is already refused (`TSL-E214`). I know of no other, and did not search the library's declarations systematically.
   3. `JSON.stringify` of a `bigint` stays the external: it throws a `TypeError`, and the emitted external returns a `JsResult`, which can carry a throw.
 - Next: review. A reviewer probe worth making: any other way a `toJSON` can reach a value that R-Exact accepts.
+
+### 2026-12-23T08:34Z · wf135-rev-T-P6-94 · review → review (approved (train))
+- Did: PROTOCOL §9 steps 1 to 5, pre-merge gate. The diff meets the Goal and stays in scope; `--touches-diff` → exit 0 (16 paths); tracker diff empty; the hub edit is local (two new functions, one new branch).
+- Acceptance (re-run by the reviewer):
+  - `npx vitest run packages/front/test/json-stringify-absent.test.ts packages/front/test/adapter-json.test.ts` → exit 0, 114 passed
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `npx vitest run packages/front` → exit 0, 201 files, 9412 passed
+  - `pnpm check` exits 0: left to the merge train (§9.1)
+- Gates: `pnpm typecheck:packages`, check-front-hygiene, check-plan, check-registries, check-links, check-ccr, `gen-loop-examples --check` → exit 0. Check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 83, 88 → exit 0, one module at a time. `npx vitest run packages/tsir` → exit 0, 2130 passed. `npx vitest run packages/translate` → exit 0, 216 files, 3378 passed. The eight train-bounce guard files → exit 0, 312 passed.
+- Tree: 9a6e2ff4a2f41fb84e8c829b31d7b59b9b138add (before this entry); base a139f4fb5 (rebase was a no-op)
+- Baseline-only: not measured (no full check run; the train runs it)
+- Probes: 14 reviewer mutants, 13 killed. Survivor: `certain` removed around `symbolName`, equivalent: `symbolName` is a plain property read of the symbol (`tsapi.ts:567`) and cannot be a contained panic. Killed: option `both`, `toJSON` name, `certain` around `typeAt` and around `properties` (by `lower-panic.test.ts`), replacer location, arguments swapped, optional replacer, `unknown` guard, `void`, `fn`, `lib`, the code, the replacer rule skipped.
+  About 125 throwaway declarations at `extractProgram` looked for a `toJSON`, a function or an `undefined` that still reaches the external: an instance in a nullable, a union, an upcast, a cast, a generic or `this`; private, optional, inherited and field `toJSON`; a spread instance; a callable interface; aliased, destructured, `.call` and spread-argument calls. None is accepted. `v!`, `v as number` and a cast replacer are extracted under their recorded cast assumption, as elsewhere.
+- Regenerated artifacts: goldens, corpus and generality census unchanged. `qadi.json`: one declaration's code, reproduced by check-step 71.
+- Flakes: `packages/cli/test/report.test.ts` (T-CLAIM-10) and `packages/translate/test/oracle.test.ts` failed once when run together in a sweep of 100 files: two first `lake build`s of the same `.lake` (`no such file or directory` on an `.olean`), 1-minute load between 10.5 and 14. Re-run without file parallelism → exit 0, 85 passed, load 16.6. Not from this diff.
+- Hub: `packages/front/src/lower/expr.ts`: clean against tsl/T-P6-90-unchecked-index-names; `spec/README.md` and `spec/components/008-tsl-diagnostics.md` conflict there (§8 append-only).
+- Deviations: 1, 2, 4, 5 accepted. 3 accepted as a comment-only leftover: the doc comment of `jsonStringifyShape` (`packages/tsir/src/builtins/forms.ts:633-635`) is out of date; the next task that holds the file corrects it.
+- Open: T-P6-102 (filed by the implementer) read and accepted.
+- Next: the merge train.
+
+train: ready
