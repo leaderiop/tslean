@@ -22,8 +22,9 @@ export interface TypeTable {
   decl(id: TypeId | string): TsirTypeDecl | undefined
 }
 
+/** A table is a resolver only when its `resolve` is a function: a map that carries another `resolve` value is a map. */
 const lookup = (decls: DeclTable, id: string): TsirTypeDecl | undefined =>
-  "resolve" in decls ? decls.resolve(id) : decls.get(id)
+  "resolve" in decls && typeof decls.resolve === "function" ? decls.resolve(id) : (decls as ReadonlyMap<string, TsirTypeDecl>).get(id)
 
 /** Normalise a `Map`, a `{ resolve }` object or a plain iterable of declarations
  * (indexed by `id`) to one lookup function. */
