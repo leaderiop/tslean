@@ -5,7 +5,7 @@ import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.
 import { externalSignature } from "./externals.ts"
 import { libraryArgTypes } from "./library-args.ts"
 import { assignPlace, emitStmts, unreachableEnd } from "./stmt.ts"
-import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from "./types.ts"
+import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType, tupleReadNarrows } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
@@ -39,7 +39,8 @@ import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./
  *            index: the read itself is pure (`getIndex` / `JsString.get` return an `Option`, T-BLT-13). It is
  *            monadic only when `arr` or `index` is, or when the read is narrowed: the node's type is neither an
  *            option nor nil (`!(isOptionType(type) || isNilType(type))`), so the option is unwrapped with the failing
- *            `getDM`. A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
+ *            `getDM`. An element of `unknown` values is the carrier, its absent value `.undef`: monadic only when read at
+ *            a kind the checker narrowed it to (T-P6-100). A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
  *            A read (a local, a constant, a field, an index) of an option of a union the checker narrowed binds its payload's
  *            narrowing too (`narrowedPayload`, T-P6-97), decided from the declared type of the place, not here.
  *   rel      pure on two strings (`JsString.lt`), monadic otherwise (`JsStrNum.lt`, ToNumeric), or through its operands
@@ -102,7 +103,9 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       if (isUnknownType(expr.arr.type)) return true
       // The read itself is pure (`getIndex` / `get`: an `Option`). It binds only through
       // its operands, or through the narrowing of the option to the element type
-      // (`getDM`, which can fail) when the node's type is not itself optional.
+      // (`getDM`, which can fail) when the node's type is not itself optional. An element of `unknown` values is the
+      // carrier: only its narrowing to a kind can fail.
+      if (readsCarrierElement(expr, decls)) return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !isUnknownType(expr.type)
       return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !(isOptionType(expr.type) || isNilType(expr.type))
     case "libCall":
       return facadeMonadic(expr, declResolver(decls))
@@ -2037,7 +2040,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   // (`TsLean.Unknown.getProp`); a key it does not own reads the prototype chain, a model failure.
   if (isUnknownType(expr.arr.type)) {
     const bound = bindMonadic("prop", `TsLean.Unknown.getProp ${arg(arr.doc)} ${arg(idx.doc)}`, ctx)
-    return { bindings: [...arr.bindings, ...idx.bindings, bound.binding], doc: ident(bound.name) }
+    return carrierAt({ bindings: [...arr.bindings, ...idx.bindings, bound.binding], doc: ident(bound.name) }, expr.type, ctx)
   }
   // `o?.a[i]`: the receiver is the chain's `T | undefined` (the checker accepts
   // the plain `[i]` only because the chain short-circuits). An absent receiver
@@ -2071,9 +2074,23 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
     ]
     read = ident(at.name)
   }
+  // An element of `unknown` values (T-P6-100): `undefined` is a value of the carrier, so an element that is not there is
+  // that value, never an option.
+  if (readsCarrierElement(expr, declsOf(ctx))) return carrierAt({ bindings, doc: raw(`(${arg(read)}.getD TsLean.Unknown.undef)`) }, expr.type, ctx)
   if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
   const some = bindMonadic("idx_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [...bindings, some.binding], doc: ident(some.name) }
+}
+
+/** An element or property that is the `unknown` carrier, at the type it is read: the carrier itself, or the kind the
+ * checker narrowed the read to (`typeof xs[0] === "string" ? xs[0].length : 0`), extracted as from a local declared
+ * `unknown` (`narrow`), a wrong narrowing a model failure. */
+function carrierAt(read: Emission, useType: TsirType, ctx: DeclarationScope): Emission {
+  if (isUnknownType(useType)) return read
+  const extractor = unknownExtractor(useType)
+  if (extractor === undefined) return refuse("TSL-E500", `an \`unknown\` element read at \`${useType.k}\` has no narrowing of the carrier`)
+  const bound = bindMonadic("elem_kind", `(${extractor} ${arg(read.doc)}).getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [...read.bindings, bound.binding], doc: ident(bound.name) }
 }
 
 /** T-BLT-15, the ONE place a nested option is decided: the element type of an array receiver, the value type of a map

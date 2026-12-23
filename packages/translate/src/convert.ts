@@ -7,7 +7,7 @@ import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { shapeOfRecord } from "./shapes.ts"
-import { isNeverType, isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
+import { isNeverType, isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { asFnName, ctorName, tagTerm, unionOf, variantOf } from "./unions.ts"
@@ -81,6 +81,8 @@ export interface ConversionSite {
 export function declaredIndexKeepsOption(init: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl> = new Map()): boolean {
   // A tuple member read (through aliases) is the product's projection: it always exists, so there is no `Option` to keep.
   if (init.k === "index" && tupleOfType(init.arr.type, decls) !== undefined) return false
+  // An `unknown` element: the carrier holds `undefined` itself, so the local is the carrier (T-P6-100).
+  if (init.k === "index" && readsCarrierElement(init, decls)) return false
   return init.k === "index" && !isOptionType(init.type) && !isNilType(init.type)
 }
 
