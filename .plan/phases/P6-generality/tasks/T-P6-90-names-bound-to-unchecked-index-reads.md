@@ -3,7 +3,7 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf134-impl-T-P6-90
 claimed_at: 2026-12-23T05:04:54Z
 size: M
@@ -108,3 +108,22 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
   2. A tested `&&` / `||` of a name differs from the flag-on TSIR, as for a direct read (T-P6-88); its rows agree with Node.
 - Open: `x.n++` below a name that may be absent is refused `TSL-E215`, whose text does not name the cause. Not followed as proofs, so refused: a test held in a variable, a type predicate, `x && x.length` as a value.
 - Next: T-P6-99, then T-P6-03b's core can be measured again. T-P6-93 waits on this task for `lower-panic.test.ts`.
+
+### 2026-12-23T07:11Z · wf134-rev-T-P6-90 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (blocking, silent wrong value).** A read of a `null` element is held as `option(null, undef)`, a type the mapper itself refuses (`TSL-E103`, "union of only null and undefined"; flag on, every function below is `TSL-E103`). The translator folds `x === null` over it to `false`: `export function f(xs: null[], i: number): boolean { const x = xs[i]; return x === null }` on `([null], 0)` is `true` in Node and `false` in the emitted Lean, which compiles. Same for `x !== null`, `if (x === null)`, `const [x] = xs`; `m.k` of a `Record<string, null>` and an element declared by an alias (`type Nu = null`) are admitted too, and `v === x` with `v: number | null` emits Lean that does not type-check. On `main` every one of these names is refused `TSL-E246`: this branch admits them. The direct read `xs[i] === null` has the same wrong value on `main` (T-P6-88); it goes through the same line, so close both. Tried by the reviewer: in `expr.ts` `uncheckedIndexReadType`, `if (element.k !== "option" && element.k !== "null" && takesAbsent())` refuses all of them `TSL-E246`, and `unchecked-index-names`, `unchecked-index-uses` and `flag-dependent-types` (front) stay green (241 passed). Add refused fixture functions for a direct read, a name, a pattern name, a map read and an aliased `null` element, and name the case in the `TSL-E246` row of EL-COMP-008.
+  - [ ] **F2 (missing test).** Surviving mutant: `constantOperand` taking any library constant as `undefined` (`=== constantBySpelling("undefined")!.id ? ABSENT` → `!== undefined ? ABSENT`). It then takes `if (x !== Infinity) return x + 1` (or `NaN`) over `number[]` as a proof that `x` is present. The code is right today; add that function to the refused list.
+- Acceptance, on the branch rebased onto `b7b6ece4d` (plan commits only):
+  - `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0, 125 passed
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `tsl-census.mjs --corpus generality --check` → exit 0 each
+  - `npx vitest run packages/front packages/translate` → exit 0, 418 files, 12868 passed
+  - `pnpm check` → not run (no approval)
+- Cheap gates → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-90`, `check-registries`, `check-links`, `check-ccr`, `tests/{vitest-projects,mutation-scope}.test.ts`. No tracker edit on the branch. The per-module check-steps were not re-run.
+- Tree: `b69f717f87cdc1b7bb086d6a981b64604efd5596` (before this entry), base `b7b6ece4d`
+- Baseline-only: n/a (no full check run)
+- Probes: 20 hand-applied mutants, 19 killed, 1 survivor (F2). About 130 throwaway functions extracted flag off and flag on, the extracted ones with rows run in Node and in Lean: the only wrong values are F1's.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1 to 5 accepted.
+- Open (not blocking): `if (x === s) switch (s) …` with `s?: "a" | "b"`, both absent, fails the model where Node returns a value, since the checker narrows `s` by the element type. It is loud, and the shared rule for direct reads admits the same comparison.
+- Next: fix F1 and F2, then repeat the acceptance commands; the census must stay fresh. The reviewer re-runs the finding tests and the pre-merge gate.
