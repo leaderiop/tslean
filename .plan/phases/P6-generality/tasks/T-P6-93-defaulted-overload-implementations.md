@@ -27,6 +27,7 @@ touches:
   - "packages/front/test/overloaded-functions.test.ts"
   - "packages/front/test/fixtures/overloaded-functions/refused/input.ts"
   - "packages/front/test/tsapi.test.ts"
+  - "packages/front/test/overloaded-declaration.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
