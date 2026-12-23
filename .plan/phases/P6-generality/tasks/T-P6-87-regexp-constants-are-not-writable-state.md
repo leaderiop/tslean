@@ -104,3 +104,25 @@ An exported `const r = /…/` is refused `TSL-E244` only when code the model doe
   3. A first version also checked at the use that the pattern is a regular expression. It was redundant for soundness, and it moved reads between targets of the panic sweep, whose list (`lower-panic.test.ts`) T-P6-85 holds; it was removed and that file is untouched. As a result a T-P0-69 lookup table given as a pattern (`s.match(TABLE as …)`) keeps its value too: it is converted to a string and holds no function (row TABLE, stated in §2.1).
 - Open: none filed. The generality census and the spec registers are shared with T-P6-85, 86 and 88: whichever lands later regenerates the census and re-bumps the revisions.
 - Next: review. Can board the train.
+
+### 2026-12-23T01:11Z · wf132-rev-T-P6-87 · review → approved (train)
+- Rebased onto `main` 42657e44c; the only conflict was the `spec/README.md` Change History cell (T-P6-81's CCR-EL-362 took revision 1.368): both entries kept, this one is now 1.369. `git range-diff`: every other commit unchanged. No tracker edit; `check-plan --touches-diff T-P6-87` → exit 0, 14 paths inside.
+- R4: `tsl-census --corpus generality` re-run on the rebased tree → exit 0, no change. Goldens, corpus: `--check` exit 0. qadi census: step 71 replay, 95/986, fresh.
+- Acceptance, re-run on the rebased tree:
+  - `npx vitest run packages/front/test/regexp-constants.test.ts` → exit 0, 35 passed
+  - `gen-tsir-goldens --check` → exit 0 (53 identical); `gen-corpus-lean --check` → exit 0 (158 identical)
+  - `tsl-census --corpus generality --check` → exit 0. Tempo's outcomes re-extracted: `iso8601Match` extracted; `iso8601` E246, `fromISO` / `sameDay` / `diffDays` E230, `date` / `addDay` / `dayOfYear` / `yearDays` / `monthDays` E217, as the implementer lists.
+  - `npx vitest run packages/front packages/tsir` plus census-generality, vitest-projects, mutation-scope, t-p5-08-adapter-boundary and translate's sourcemap → exit 0, 237 files, 11351 passed (contains the train-bounce guards)
+  - `pnpm check`: left to the train (§9.1).
+- Gates, all exit 0: typecheck:packages, check-front-hygiene, check-plan, check-registries, check-links, check-ccr, gen-loop-examples --check, drt-mutation --check-fresh, check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 88.
+- Mutations (own, 10; beside the implementer's 15): 8 killed, 2 survived.
+  - Killed: the `eval` sweep sparing expressions; any called member in `lastIndexFreeCall`; `test`/`exec` not called; flag `i` made state; any property read inert; an assignment target inert; a non-primitive receiver in `patternOf`; `patternOf` off for a table (its first form did not change the behaviour and was rewritten).
+  - Survived: `regexConstant` widened to an array literal, and to a `new` expression (each with the `"/g"` fallback removed too; with the fallback they are equivalent). The committed guard refuses both kinds, and dropping it is killed by SECOND_NAME (implementer's mutant).
+- Probes at the public interface (throwaway, removed), all refused `TSL-E244`: `Reflect.set`, `Reflect.defineProperty`, `Reflect.setPrototypeOf`, `RegExp(R).compile` (returns R itself), `compile.call(R)`, destructuring and `for…of` targets `R.lastIndex`, `(R as any)[k] =`, `++`, `ns.R.compile`, destructuring a namespace, a spread argument, a conditional argument, a class field, a default parameter, module-level `R.lastIndex =` and `R.compile`, a branded string with its own `match`, a generic receiver. A `__proto__` table is refused `TSL-E214`, so the table case of `patternOf` cannot run user code.
+- The ECMA-262 claim run in Node: with `lastIndex` made non-writable, `match`, `search`, `replace`, `split`, `test`, `exec` under each of no flag, `i m s u v d` never throw, so none writes it.
+- Deviations judged: 1 harmless; 2 amended on `main`, correct; 3 sound (row TABLE, spec §2.1 says it).
+- Nit, not blocking: the fixture's `BUILT` row has no assertion (it is refused `TSL-E205` before this analysis).
+- Baseline-only: no failure in any run above; the full check is the train's.
+- Verdict: approved (train)
+
+train: ready
