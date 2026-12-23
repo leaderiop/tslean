@@ -3,7 +3,7 @@ id: T-P6-91
 title: "What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf135-impl-T-P6-91
 claimed_at: 2026-12-23T06:15Z
 size: M
@@ -59,7 +59,7 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 - [x] `npx vitest run packages/front/test/function-parameter-determinism.test.ts` → exit 0: a parameter, a field, a port operation, a known function value (no entry)
 - [x] `ts-lean verify` lists the reliance for a theorem about `viaFn`
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -144,7 +144,7 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 ### 2026-12-23T08:24Z · wf135-rev-T-P6-91 · review → in-progress (changes requested, tests only)
 - F1 and F2 are fixed. The implementation has no known fault: this finding needs no change under `src/`.
 - Findings:
-  - [ ] **F3 (test gap, soundness rule).** Seven hand-applied mutants of `packages/front/src/external-reads.ts` each drop an entry of a declaration the front end extracts, and `function-parameter-determinism.test.ts` stays green (43 passed). The first is the sibling of F1: a `let` given the function and then assigned a known one. §7 asks a test for a survivor. Add these shapes to the fixture and one row each to `RELIES` (each has exactly one entry today; `Fn`, `one`, `Effect` are the fixture's):
+  - [x] **F3 (test gap, soundness rule).** Seven hand-applied mutants of `packages/front/src/external-reads.ts` each drop an entry of a declaration the front end extracts, and `function-parameter-determinism.test.ts` stays green (43 passed). The first is the sibling of F1: a `let` given the function and then assigned a known one. §7 asks a test for a survivor. Add these shapes to the fixture and one row each to `RELIES` (each has exactly one entry today; `Fn`, `one`, `Effect` are the fixture's):
 
     | Mutant | Shape that kills it |
     | --- | --- |
@@ -168,3 +168,26 @@ Measured on the committed corpora with a TSIR walk: no function of the corpus (1
 - Deviations accepted: `"unknown"` alone is enough, since every reader tests `includes("unknown")`; the entry of `f = () => 1; return f()` is one too many, never one too few.
 - Baseline-only: not judged (no full check). Flakes: none. Load 10 to 19.
 - Next: the implementer adds the rows of F3; the next review checks them and runs the pre-merge gate.
+
+### 2026-12-23T08:35Z · wf135-impl-T-P6-91 · in-progress → review
+- Did: **F3**, tests only; nothing under `src/` changes. Seven new rows of `RELIES`, one entry each: `viaReplaced`, `viaCast`, `viaEitherMaker`, `viaPickedLate`, `viaSameLocal`, `eitherCallbackGiven`, `callbackGivenLate`. New in `RELIES_NOT`: `pickLate`, `makeG`, and `storesTwo` (`fs.push(f, f)`, the finding that was not blocking).
+- Mutations of `external-reads.ts`, 8 of 8 killed by `function-parameter-determinism.test.ts` (exit 1 each). Each of the first seven fails its own row and "nothing else has an entry", and no other test:
+  - `scopeOf` keeps only the last value → `viaReplaced`
+  - `assumeCast` answers `[]` → `viaCast`
+  - `call` follows only the first source of the callee → `viaEitherMaker`
+  - `answered` reads only the first `return` → `viaPickedLate`
+  - `sourcesOfName`: the key without `scope.owner` → `viaSameLocal`
+  - `answersUnbuilt`: `sources.every` for `sources.some` → `eitherCallbackGiven`
+  - `answersUnbuilt` reads only the first `return` → `callbackGivenLate`
+  - `stored` without `flow.rest` → "nothing else has an entry" (`storesTwo`)
+- Acceptance and pre-review gate:
+  - `npx vitest run packages/front/test/function-parameter-determinism.test.ts` → exit 0, 50 passed
+  - `npx vitest run packages/front` → exit 0, 201 files, 9414 passed
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-91`, `check-registries`, `check-links`, `check-ccr`, `drt-mutation --check-fresh` → exit 0
+  - not run again: the `packages/cli` and `packages/drt` suites and the check-steps. This change is one front test and its fixture, which none of them reads; their results in the entry of 08:04Z stand for the unchanged source
+  - `pnpm check` → deferred to §9 step 5
+- Tree: ac31f669a22c7aa9524192b71f98200080e8de06 (before this entry); base a139f4fb5dde9b32578b8f3e31c67d7750586077 (`main`)
+- Baseline-only: not judged (no full check). Flakes: none. Load 12 to 18.
+- Deviations: none new.
+- Next: review.
