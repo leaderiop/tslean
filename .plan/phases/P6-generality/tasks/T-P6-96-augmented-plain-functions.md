@@ -3,9 +3,9 @@ id: T-P6-96
 title: "An overload that a module augmentation adds to a plain function is not judged: the call takes the overload's result type"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf136-impl-T-P6-96
+claimed_at: 2026-12-23T13:16Z
 size: S
 priority: critical-path
 depends_on: [T-P6-93]
@@ -19,7 +19,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-374
 ---
 
 # T-P6-96 — overloads added to a plain function by another declaration
