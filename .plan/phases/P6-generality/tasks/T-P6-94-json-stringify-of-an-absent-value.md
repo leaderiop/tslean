@@ -91,7 +91,7 @@ This is older than T-P6-88. With `noUncheckedIndexedAccess` off, T-P6-88 also ma
 - Hub: `packages/front/src/lower/expr.ts`: clean against tsl/T-P6-90-unchecked-index-names (`git merge-tree`). The append-only `spec/README.md` and `spec/components/008-tsl-diagnostics.md` conflict there (§8: keep both, renumber the second).
 - Flakes: none.
 - Deviations:
-  1. Touches amended three times on `main`, each before the edit: `fixtures/adapter-json/input.ts` (its row `opaqueMaybeUndefined` is now `refusedMaybeUndefined`), `fixtures/panic-survivors/input.ts` and `.reports/tsl/census/qadi.json`. `fixtures/panic/input.ts` was added, then dropped, and is unchanged.
+  1. Touches amended by four plan commits on `main`, each before the edit: `fixtures/adapter-json/input.ts` (its row `opaqueMaybeUndefined` is now `refusedMaybeUndefined`), `fixtures/panic-survivors/input.ts` and `.reports/tsl/census/qadi.json`. `fixtures/panic/input.ts` was added, then dropped, and is unchanged.
   2. `lower-panic.test.ts` requires every checker read of the lowering to be reached by its sweep and pins the queries of each target; T-P6-90 holds that file. The `toJSON` read is made for class instances only, which leaves the pinned list right, and a class added to the `panic-survivors` target makes the sweep reach it. The test file is unchanged.
   3. The doc comment of `jsonStringifyShape` (`packages/tsir/src/builtins/forms.ts`, not in touches) still says that a value that may be `undefined` stays the opaque external.
 - Open:
