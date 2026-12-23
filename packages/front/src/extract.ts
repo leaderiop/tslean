@@ -20,7 +20,7 @@ import { asyncAssumptions } from "./adapters/async.ts"
 import { effectAssumptions } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
-import { externalReadRefusals } from "./external-reads.ts"
+import { externalReadRefusals, functionInputAssumptions } from "./external-reads.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
@@ -232,6 +232,9 @@ export async function extractProgram(
         records.push({ decl: reliance.decl, assumption: REALM_EIGHT, id: `${REALM_EIGHT}.${idName(reliance.decl)}.${n}` as Assumption["id"], span: reliance.span, note: reliance.note })
       }
       realmReliances = records
+      // Every call of a function the program is given (T-P6-91, EL-COMP-013 §3): it is assumed to answer equal calls
+      // equally, one located assumption each, read off the final program.
+      const functionInputs = functionInputAssumptions(program)
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
@@ -243,6 +246,7 @@ export async function extractProgram(
         // Every surviving declaration that builds or returns an Effect computation: sequential semantics only
         // (T-P5-17, EL-COMP-011 §7, located).
         pushAll(assumptions, effectAssumptions(module))
+        pushAll(assumptions, functionInputs.get(module.path) ?? [])
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)

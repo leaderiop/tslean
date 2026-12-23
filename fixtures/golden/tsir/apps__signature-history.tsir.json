@@ -131,6 +131,18 @@
         "line": 40,
         "start": 1643
       }
+    },
+    {
+      "id": "a:function-input.SignatureHistory.signaturesFor.1",
+      "k": "external",
+      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler a Layer binds to the port operation `signaturesFor` answers equal calls equally (an Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call",
+      "span": {
+        "column": 33,
+        "end": 1724,
+        "file": "apps/signature-history.ts",
+        "line": 41,
+        "start": 1702
+      }
     }
   ],
   "constants": [],

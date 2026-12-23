@@ -107,6 +107,30 @@
         "line": 44,
         "start": 1571
       }
+    },
+    {
+      "id": "a:function-input.activate.1",
+      "k": "external",
+      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler a Layer binds to the port operation `findUser` answers equal calls equally (an Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call",
+      "span": {
+        "column": 25,
+        "end": 1754,
+        "file": "apps/service-port.ts",
+        "line": 49,
+        "start": 1739
+      }
+    },
+    {
+      "id": "a:function-input.activate.2",
+      "k": "external",
+      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler a Layer binds to the port operation `record` answers equal calls equally (an Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call",
+      "span": {
+        "column": 28,
+        "end": 1936,
+        "file": "apps/service-port.ts",
+        "line": 54,
+        "start": 1898
+      }
     }
   ],
   "constants": [

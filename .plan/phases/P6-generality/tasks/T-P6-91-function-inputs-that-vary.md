@@ -3,7 +3,7 @@ id: T-P6-91
 title: "What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf135-impl-T-P6-91
 claimed_at: 2026-12-23T06:15Z
 size: M

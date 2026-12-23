@@ -315,6 +315,14 @@ export function fixtureDeviations(root: string, file: string): { module: string;
  * assumption is one trust point of one module, `a:realm.4.<name>` included. */
 const MODULE_WIDE_ID = /^a:realm\.\d+$/
 
+/** The declaration a located assumption's id names (`a:realm.4.<name>`, `a:effect.sequential.<name>`,
+ * `a:function-input.<name>.<n>`), or `null`. The name decides before the span does: the instances of one generic share
+ * their span, and so do the assumptions located in it (T-P6-91). */
+const namedDeclaration = (id: string): string | null => {
+  const m = /^a:(?:(?:realm\.4|effect\.sequential)\.(.+)|function-input\.(.+)\.\d+)$/.exec(id)
+  return m === null ? null : (m[1] ?? m[2]!)
+}
+
 /** The register id of a module's TSIR assumption (EL-COMP-013 §4, T-P6-78, T-P6-79). An id that names a declaration
  * (`a:realm.7.<name>.<n>`, `a:exact.<fn>.<param>`, …) or counts within its module (`a:cast.<n>`) does not name the
  * module: when several modules carry the same one, each gets an entry of its own, `<id>@<module>`, so no entry states
@@ -419,13 +427,15 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   // contains them, or that names them, e.g. `a:exact.<fn>.<param>`).
   const registerIdOf = registerIds(ctx.modules)
   for (const mod of ctx.modules) {
-    const owners = [...mod.functions, ...mod.constants].map((f) => ({ id: f.id as string, span: f.span, text: JSON.stringify(f) }))
+    const owners = [...mod.functions, ...mod.constants].map((f) => ({ id: f.id as string, name: f.name, span: f.span, text: JSON.stringify(f) }))
     for (const a of mod.assumptions) {
       const reliance = ctx.manifest.realmReliances.find((r) => r.id === a.id && moduleOf(r.decl) === mod.path)
       const moduleWide = MODULE_WIDE_ID.test(a.id)
       let decl: string | null = reliance?.decl ?? null
       const exact = /^a:exact\.([^.]+)\./.exec(a.id)
       if (decl === null && exact !== null) decl = `v:${mod.path}#${exact[1]}`
+      const name = namedDeclaration(a.id)
+      if (decl === null && name !== null) decl = owners.find((o) => o.name === name)?.id ?? null
       if (decl === null && !moduleWide) {
         const inside = owners.filter((o) => spanContains(o.span, a.span)).sort((x, y) => (x.span.end - x.span.start) - (y.span.end - y.span.start))[0]
         const naming = owners.find((o) => o.text.includes(JSON.stringify(a.id)))

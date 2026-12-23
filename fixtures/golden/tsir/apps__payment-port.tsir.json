@@ -119,6 +119,18 @@
         "line": 63,
         "start": 1997
       }
+    },
+    {
+      "id": "a:function-input.checkout.1",
+      "k": "external",
+      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler a Layer binds to the port operation `charge` answers equal calls equally (an Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call",
+      "span": {
+        "column": 24,
+        "end": 2374,
+        "file": "apps/payment-port.ts",
+        "line": 70,
+        "start": 2353
+      }
     }
   ],
   "constants": [],
