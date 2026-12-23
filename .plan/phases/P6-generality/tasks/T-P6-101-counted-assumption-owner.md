@@ -3,7 +3,7 @@ id: T-P6-101
 title: "An assumption counted per module belongs to the declaration it was recorded in: the second instance of a generic, the second name of a `const` statement"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf136-impl-T-P6-101
 claimed_at: 2026-12-23T10:11:52Z
 size: S
@@ -53,7 +53,7 @@ export const xs: readonly number[] = [1], ca: number = [1][0]!, cb: number = [2]
 - [x] `npx vitest run packages/cli/test/counted-assumption-owner.test.ts` → exit 0: two instances, two names of one statement, a kind no node names
 - [x] `npx vitest run packages/cli` → exit 0
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - New assumption kinds, and any change of the ids.
@@ -134,3 +134,8 @@ export const xs: readonly number[] = [1], ca: number = [1][0]!, cb: number = [2]
 - Deviations: none new; the two accepted in the last review stand.
 - Open: swapping the two names of the test's `within` statement would kill the survivor; for the next task that edits this test.
 - train: ready
+
+### 2026-12-23T12:02Z · wf136-train-1 · review → done (merge train, §9.1)
+- full gate: train wf136-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 646 of 647 files, 18095 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (baseline-only: yes). It skips check-step 68 and the 6 Stryker-starting test files (§14).
+- Train: T-P6-101, then T-P6-97, stacked on `main` 206f7e50b with no conflict; the gate ran on the top of the stack, 344b91318. `main` had not moved when it ended. Only the handoff commits follow it.
+- R4 on the top of the stack: `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0; nothing to regenerate.
