@@ -3,7 +3,7 @@ id: T-P6-107
 title: "A constant whose initialiser binds an element of `unknown[]` that is `null` or absent is refused TSL-E502, though Lean completes it"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf137-impl-T-P6-107
 claimed_at: 2026-12-23T17:27Z
 size: S

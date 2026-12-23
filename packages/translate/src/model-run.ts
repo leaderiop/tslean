@@ -1,10 +1,11 @@
-import { idName } from "@ts-lean/tsir"
+import { idName, isUnknownType } from "@ts-lean/tsir"
 import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
-import { isNilType, isOptionType } from "./types.ts"
+import { isNilType, isOptionType, readsCarrierElement } from "./types.ts"
 import { unionOf } from "./unions.ts"
+import { unknownExtractor } from "./unknown-match.ts"
 
 /** The reference run of a module constant (T-OUT-17, C10.14).
  *
@@ -540,6 +541,17 @@ const isMap = (v: Value): v is MapV => typeof v === "object" && v !== null && v.
 const isFn = (v: Value): v is Fn => typeof v === "object" && v !== null && v.k === "fn"
 const arr = (a: readonly Value[]): Arr => ({ k: "arr", a })
 
+/** The values each extractor of the `unknown` carrier answers (`lean/TsLean/Value.lean`, `TsLean.Unknown.as…`); it fails on any other. */
+const EXTRACTS: Readonly<Record<string, (v: Value) => boolean>> = {
+  "TsLean.Unknown.asStr": (v) => typeof v === "string",
+  "TsLean.Unknown.asNum": isNum,
+  "TsLean.Unknown.asBool": (v) => typeof v === "boolean",
+  "TsLean.Unknown.asArr": isArr,
+  "TsLean.Unknown.asObj": isRec,
+  "TsLean.Unknown.asNull": (v) => v === null,
+  "TsLean.Unknown.asUndef": (v) => v === undefined,
+}
+
 /** ECMA-262 ToBoolean (`expr.ts#truthiness`): a non-integral number is truthy, `0` and `NaN` are falsy. */
 function truthy(v: Value): boolean {
   if (typeof v === "boolean") return v
@@ -762,7 +774,8 @@ class Run {
     switch (s.k) {
       case "let": {
         // `const x = a[i]` keeps the option the read returns; the uses narrow it (`convert.ts#declaredIndexKeepsOption`).
-        const keeps = s.init !== null && s.init.k === "index" && !isOptionType(s.init.type) && !isNilType(s.init.type)
+        // An element of `unknown` values is the carrier, which holds `undefined` itself: no option is kept (T-P6-100).
+        const keeps = s.init !== null && s.init.k === "index" && !readsCarrierElement(s.init, this.program.facts.types) && !isOptionType(s.init.type) && !isNilType(s.init.type)
         const v = s.init === null ? undefined : keeps ? this.indexRead(s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : this.ev(s.init, scope, fr)
         scope.cells.set(String(s.id), { v, t: keeps ? { k: "option", some: s.type, none: "undef" } : s.type })
         fr.depth += reference.letCost
@@ -901,11 +914,21 @@ class Run {
 
   /* -- expressions ------------------------------------------------- */
 
-  /** The narrowing of a value read at a type without `undefined`: Lean unwraps the option with `getDM`, which fails on `none`. */
+  /** The narrowing of a value read at a type without `undefined`: Lean unwraps the option with `getDM`, which fails on `none`. A
+   * value declared `unknown` is extracted from its carrier instead. */
   narrowed(v: Value, at_: TsirType, declared: TsirType | undefined, what: string): Value {
+    if (declared !== undefined && isUnknownType(this.types.resolve(declared))) return this.extracted(v, at_, what)
     if (isNil(v) && declared !== undefined && this.types.resolve(declared).k === "option" && !isOptionType(this.types.resolve(at_)) && !isNilType(this.types.resolve(at_))) {
       return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
     }
+    return v
+  }
+
+  /** A value of the `unknown` carrier read at the type `at_`: every value at the carrier itself, at a kind only a value the kind's
+   * extractor answers. A type with no extractor has no emission (`TSL-E500`), so the read is not judged here. */
+  extracted(v: Value, at_: TsirType, what: string): Value {
+    const extractor = unknownExtractor(this.types.resolve(at_))
+    if (extractor !== undefined && !EXTRACTS[extractor]!(v)) return fail("unsupported", `${what} (an \`unknown\` value narrowed to a kind it does not hold)`)
     return v
   }
 
@@ -1132,11 +1155,15 @@ class Run {
   }
 
   /** `a[i]` / `s[i]` (`expr.ts#emitIndex`): a property lookup, `undefined` out of range; read at a type without `undefined` it
-   * is narrowed with `getDM` (`unwrap`), which fails on the absent value. A `const x = a[i]` keeps the option instead. */
+   * is narrowed with `getDM` (`unwrap`), which fails on the absent value. A `const x = a[i]` keeps the option instead. An element
+   * of `unknown` values is the carrier, absent or not (T-P6-100). */
   indexRead(e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, unwrap: boolean): Value {
     const obj = this.ev(e.arr, scope, fr)
     if (isNil(obj) && this.types.resolve(e.arr.type).k === "option") return undefined
     const index = this.ev(e.index, scope, fr)
+    const what = `the index read at ${at(e)}`
+    // `v[k]` of an `unknown` value (`TsLean.Unknown.getProp`): no initialiser the translator emits builds a plain object as the carrier.
+    if (isUnknownType(this.types.resolve(e.arr.type))) throw new Undecided("a property read of an `unknown` value")
     let v: Value
     if (isArr(obj)) {
       v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.a.length) ? obj.a[Number(index.v)] : undefined
@@ -1147,10 +1174,11 @@ class Run {
     } else {
       throw new Undecided("an index read of a value that is neither an array, a string nor a record")
     }
+    if (readsCarrierElement(e, this.program.facts.types)) return this.extracted(v, e.type, what)
     const resolved = this.types.resolve(e.type)
     if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
       this.bind(fr)
-      return fail("unsupported", `the index read at ${at(e)} is out of range, where its type has no \`undefined\``)
+      return fail("unsupported", `${what} is out of range, where its type has no \`undefined\``)
     }
     return v
   }
