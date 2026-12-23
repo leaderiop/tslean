@@ -3,7 +3,7 @@ id: T-P6-88
 title: "With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf132-impl-T-P6-88
 claimed_at: 2026-12-22T23:24:45Z
 size: S
@@ -50,7 +50,7 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Turning the flag on for a corpus library.
@@ -149,3 +149,8 @@ tempo's `iso8601` is refused `TSL-E246` at `Number(matches[2])` (`src/iso8601.ts
 - Full check: not run here; the "`pnpm check` exits 0" line stays for the train. Baseline-only: n/a. Flakes: none.
 
 train: ready
+
+### 2026-12-23T03:35Z · wf132-train-3 · review → done (merge train §9.1)
+- full gate: train wf132-train-3, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top 627846ce6 ("run-check: all steps passed"; Test Files 1 failed | 635 passed, Tests 3 failed | 17780 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes). 1-minute load at start 9.39.
+- Stack: T-P6-88, T-P6-85. Position 1 of 2. Conflicts with T-P6-86 and T-P6-87 on `main`, resolved by the train (§9.1 step 2): `spec/README.md` and `spec/components/008-tsl-diagnostics.md` (append-only, Change History and Revision rows only: all entries kept; CCR-EL-364 is now `spec/README.md` revision 1.371 and EL-COMP-008 revision 1.100, and its citations in `spec/README.md` and EL-COMP-006 follow) and `.reports/tsl/census/generality/{census.json,report.md}` (regenerated with `node scripts/tsl-census.mjs --corpus generality`: tempo 17 → 18 extracted, TSL-C3 13.90 % → 14.10 %, 74/525). R4: TSIR goldens (53) and Lean corpus (158) byte-identical on the stack top; neither task lists the digest.
+- `main` moved during the gate (446f4ae7c to 2e09c1a9a) by plan files only (`.plan/**`, `.tasks/**`). The stack was rebased onto it without conflict; outside those directories the tree equals the gated one. Re-run on it (§9.1 step 6): `check-plan`, `check-links`, `check-registries`, `check-ccr` → exit 0.
