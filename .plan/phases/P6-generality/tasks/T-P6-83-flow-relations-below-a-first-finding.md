@@ -3,7 +3,7 @@ id: T-P6-83
 title: "The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf133-impl-T-P6-83
 claimed_at: 2026-12-23T02:56Z
 size: S
@@ -138,3 +138,37 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 - Hub `packages/front/src/lower/expr.ts`: clean; the co-holder T-P6-88 is merged and the rebase had no conflict.
 - Baseline-only: yes for the front suite (no failure); full check not run.
 - Flakes: none. Deviations: none new. Open: none new.
+
+### 2026-12-23T03:59Z · wf133-rev-T-P6-83 · review → in-progress (changes requested, second review)
+- Verdict: **changes requested**: tests only, again for an argument of a union type. R1 is fixed (its mutant is killed). No defect found in the implementation; no source change is needed.
+- Findings:
+  - [ ] **R2. A flow this task newly refuses has no test (§7, "a test that fails if it regresses").** An argument is deferred to its callee only when **every** part drops its key at the value (`flows.every((flow) => flow.path === "")`, `widerRecordClassValue`). The line is T-P6-70's, but the class fields this task walks are what give one part a flow only below the value. `argOwnThenOnlyBelow` and `argOnlyBelowThenOwn` (below) are `extracted` on `main`'s two source files and `refused` here. Mutant `flows.some(…)` extracts both again, with `z` dropped, and `npx vitest run packages/front` stays green under it (exit 0, 9347 passed). The first review should have found this with R1.
+  - [ ] **R3. The order of the parts is tested one way only.** Mutant `flows.slice(-1).flatMap(…)` survives: `argFirstPart` (below in the first part, own key in the second) goes from `refused` to `extracted`. Mutant `messageOf(flow.below, found.type)` survives too: the message names the wrong part's type.
+  - Fix, checked by the reviewer (34 passed on the branch; each of the three mutants fails one test). It is also a patch: `.tmp/r2-tests.patch` in the worktree, `git apply .tmp/r2-tests.patch`.
+
+    ```ts
+    // SRC, after argBothParts
+    export type BelowOrOwn = { readonly kind: "below"; readonly p: W } | { readonly kind: "own"; readonly p: Pt }
+    export function argFirstPart(o: BelowOrOwn): number { return readsOnly(o) }
+    export class Kinded {
+      readonly kind: "a" | "b"
+      readonly p: Pt
+      constructor(kind: "a" | "b", p: Pt) { this.kind = kind; this.p = p }
+    }
+    function readsKinded(o: Kinded): number { return o.p.x }
+    export type OwnThenOnlyBelow = { readonly kind: "a"; readonly p: Pt; readonly q: number } | { readonly kind: "b"; readonly p: W }
+    export type OnlyBelowThenOwn = { readonly kind: "a"; readonly p: W } | { readonly kind: "b"; readonly p: Pt; readonly q: number }
+    export type OwnTwice = { readonly kind: "a"; readonly p: Pt; readonly q: number } | { readonly kind: "b"; readonly p: Pt; readonly q: number }
+    export function argOwnThenOnlyBelow(o: OwnThenOnlyBelow): number { return readsKinded(o) }
+    export function argOnlyBelowThenOwn(o: OnlyBelowThenOwn): number { return readsKinded(o) }
+    export function argOwnTwice(o: OwnTwice): number { return readsKinded(o) }
+    // expected: argFirstPart TSL-E214 `z` (at `.p`) into Pt; argOwnThenOnlyBelow TSL-E214 own property `q` into Kinded;
+    // argOnlyBelowThenOwn TSL-E214 `z` (at `.p`) into Pt; argOwnTwice extracted;
+    // argSecondPart's message contains: a value of type `{ readonly kind: "below"
+    ```
+- Reviewed at `f54093123` (base `main` `d412bea3a`). `git range-diff` against the first review: the three implementation commits are unchanged; the diff since is the R1 test and the handoff.
+- Acceptance and cheap gates, exit 0 each: `npx vitest run packages/front/test/flow-relations-below.test.ts` (33 passed); `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `node scripts/tsl-census.mjs --corpus generality --check`; `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-83`; `drt-mutation --check-fresh`. Tracker diff empty.
+- Not run, left for the approving review: the unmutated `npx vitest run packages/front`, the check-steps, the train-bounce guards, `pnpm check`.
+- Mutations: 22 run, 19 killed, 3 survivors (R2, R3 twice). The full front suite ran under R2's mutant; the two of R3 ran against this file and the `record-class*` tests (the message one also `*exact*` and `*widen*`).
+- Deviations: none new claimed, none found.
+- Baseline-only: not applicable (no failure); full check not run.
