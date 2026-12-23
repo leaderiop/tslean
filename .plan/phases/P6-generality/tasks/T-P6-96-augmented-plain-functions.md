@@ -3,7 +3,7 @@ id: T-P6-96
 title: "An overload that a module augmentation adds to a plain function is not judged: the call takes the overload's result type"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf136-impl-T-P6-96
 claimed_at: 2026-12-23T13:16Z
 size: S
