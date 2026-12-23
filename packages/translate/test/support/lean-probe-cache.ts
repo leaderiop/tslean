@@ -26,6 +26,7 @@ declare module "node:path" {
  *   be older than its source;
  * - a text or an imported file that can run code with effects while it elaborates (`#eval`, `include_str`, `elab`, …):
  *   it could read a file, the clock or the environment;
+ * - a text or an imported file that asks the SAT solver (`bv_decide`, …), whose time limit makes the answer depend on the load;
  * - a workspace whose lakefile is not the plain form read here.
  *
  * `TSL_LEAN_PROBE_CACHE=off` turns it off; it is always off on GitHub Actions and under `TSL_CHECK_PROFILE=local`.
@@ -121,9 +122,15 @@ const TOOLCHAIN_ROOTS = new Set(["Init", "Std", "Lean", "Lake"])
 const RUNS_CODE =
   /#eval|#time|\bprofiler\b|@\[[^\]]*\bextern\b|\b(?:include_str|include_bytes|run_cmd|run_elab|run_meta|run_tac|by_elab|initialize|builtin_initialize|elab|elab_rules|d?simproc(?:_decl)?|command_elab|term_elab|Elab|Meta)\b|\b\w*(?:Elab|Tactic|Meta|Core|Simp|Command|Term)M\b|\bunsafe(?:Base|E)?IO\b/
 
-const refuseCode = (text: string, where: string): void => {
-  const found = RUNS_CODE.exec(text)
-  if (found !== null) throw new Unknown(`${where} can run code while it elaborates (${found[0]})`)
+/** The tactics that wait for the SAT solver under a wall-clock limit (`sat.timeout`, 10 s): the same text passes on an idle
+ * machine and is refused on a busy one. `bv_normalize` and `bv_omega` do not call it. */
+const ASKS_SOLVER = /\bbv_(?:decide|check)\b/
+
+const refuseUnsteady = (text: string, where: string): void => {
+  const code = RUNS_CODE.exec(text)
+  if (code !== null) throw new Unknown(`${where} can run code while it elaborates (${code[0]})`)
+  const solver = ASKS_SOLVER.exec(text)
+  if (solver !== null) throw new Unknown(`${where} asks a solver that has a time limit (${solver[0]})`)
 }
 
 /** The import closure of the build targets: every workspace module a build of them brings up to date, with the hash of its source. */
@@ -139,7 +146,7 @@ function closureOf(workspace: string, targets: readonly string[]): Map<string, s
     if (sources.length === 0 && !target && TOOLCHAIN_ROOTS.has(module.split(".")[0]!)) return
     if (sources.length !== 1) throw new Unknown(`the module ${module} has ${sources.length} sources in the workspace`)
     const text = sources[0]!
-    refuseCode(text, module)
+    refuseUnsteady(text, module)
     closure.set(module, sha256(text))
     for (const next of importsOf(text, module)) visit(next, false)
   }
@@ -166,7 +173,7 @@ export function probeKey(request: ProbeRequest, env: Env = process.env, harness:
     const toolchain = readOrNull(join(workspace, "lean-toolchain"))
     if (toolchain === null) throw new Unknown("the workspace has no lean-toolchain")
     if (!request.version.startsWith("Lean (version ")) throw new Unknown("the compiler does not report a version")
-    refuseCode(text, "the probe")
+    refuseUnsteady(text, "the probe")
     const closure = closureOf(workspace, request.buildTargets)
     for (const module of importsOf(text, "the probe")) {
       if (!closure.has(module) && !TOOLCHAIN_ROOTS.has(module.split(".")[0]!)) throw new Unknown(`the probe imports ${module}, which its build targets do not build`)
@@ -189,10 +196,11 @@ export function probeKey(request: ProbeRequest, env: Env = process.env, harness:
   }
 }
 
-/** A crash or a failing machine, which may print this and still exit 0 or 1. */
-const NOT_A_VERDICT = /PANIC|uncaught exception|stack overflow|out of memory|no space left|cannot allocate/i
+/** A crash, a failing machine, or a limit of time, stack or memory, which may print this and still exit 0 or 1. Lean's own
+ * limits (heartbeats, `maxRecDepth`) are counted, not measured, so what they report is a verdict. */
+const NOT_A_VERDICT = /PANIC|uncaught exception|stack overflow|out of memory|no space left|cannot allocate|timed out|deep recursion (?:was )?detected|excessive memory consumption/i
 /** An error about the build products instead of the text: another process may be writing them. */
-const ABOUT_FILES = /object file|\.olean|unknown module prefix|bad import|failed to (?:read|open|load)/i
+const ABOUT_FILES = /object file|\.olean|unknown module prefix|failed to (?:read|open)/i
 
 /** Is this run the compiler's verdict on the text? Exit 0, or exit 1 with an error located in the probe file. A timeout,
  * a signal and a failure to start never get here: the port throws (`LeanToolchainError`). */

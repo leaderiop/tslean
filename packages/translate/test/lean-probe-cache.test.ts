@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import { appendFileSync, chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, LeanToolchainTimeout } from "../../cli/src/lean/index.ts"
 import { HEADER, LEAN_PROBE_ENV, REPO, lean } from "./support/lean-probe.ts"
 import type { LeanOptions } from "./support/lean-probe.ts"
@@ -38,6 +38,8 @@ const setEnv = (name: string, value: string | undefined): void => {
 }
 
 const write = (path: string, text: string): void => writeFileSync(join(dir, path), text)
+/** The stand-in for `lake`. */
+const writeLake = (text: string): void => writeFileSync(join(dir, "lake"), text)
 /** What the stand-in does when it elaborates: a shell fragment; `$1` is the probe file. */
 const elaboration = (script: string): void => write("elaborate.sh", script)
 const starts = (): string[] => (exists(join(dir, "starts")) ? readFileSync(join(dir, "starts"), "utf8").split("\n").filter((l) => l !== "") : [])
@@ -67,7 +69,7 @@ beforeEach(() => {
   write("version", `${VERSION}\n`)
   elaboration("exit 0\n")
   write("build.sh", "exit 0\n")
-  write("lake", `#!/bin/sh
+  writeLake(`#!/bin/sh
 here='${dir}'
 if [ "$1" = build ]; then echo build >> "$here/starts"; . "$here/build.sh"; fi
 if [ "$3" = --version ]; then echo version >> "$here/starts"; cat "$here/version"; exit 0; fi
@@ -125,17 +127,21 @@ describe("a recorded probe", () => {
 describe("one input changed on its own is a miss", () => {
   const rows: Record<string, () => { readonly text?: string; readonly options?: LeanOptions } | void> = {
     "the text": () => ({ text: `${TEXT}\n` }),
+    "the text, at the same length": () => ({ text: TEXT.replace("two = 2", "two = 3") }),
     "the file name": () => ({ options: { name: "Probe2" } }),
     "the build targets": () => ({ options: { buildTargets: ["Lib", "Lib.Deep"] } }),
     "the build timeout": () => ({ options: { buildTimeoutMs: 50_001 } }),
     "the run timeout": () => ({ options: { runTimeoutMs: 40_001 } }),
-    "lean-toolchain": () => write("ws/lean-toolchain", "leanprover/lean4:v4.34.0\n"),
+    "lean-toolchain": () => write("ws/lean-toolchain", "leanprover/lean4:4.33.0\n"),
     "the version the compiler reports": () => write("version", `${VERSION.replace("0123456789ab", "ba9876543210")}\n`),
     "lakefile.toml": () => appendFileSync(join(ws, "lakefile.toml"), "# x\n"),
     "lake-manifest.json": () => write("ws/lake-manifest.json", '{"packages": [], "x": 1}\n'),
     "an imported file": () => appendFileSync(join(ws, "src/Lib.lean"), "\n"),
     "a file imported by an imported file": () => write("ws/src/Lib/Deep.lean", "def one := 2\n"),
-    "a compiler variable": () => setEnv("LEAN_NUM_THREADS", "1"),
+    "a LEAN variable": () => setEnv("LEAN_NUM_THREADS", "1"),
+    "a LAKE variable": () => setEnv("LAKE_NO_CACHE", "1"),
+    "an ELAN variable": () => setEnv("ELAN_TOOLCHAIN", "leanprover/lean4:v4.34.0"),
+    "a variable of the dynamic linker": () => setEnv("LD_LIBRARY_PATH", "/nonexistent"),
   }
   for (const [what, change] of Object.entries(rows)) {
     it(what, async () => {
@@ -147,6 +153,11 @@ describe("one input changed on its own is a miss", () => {
       expect(elaborations()).toBe(2)
     })
   }
+
+  it("the order of the variables is not an input", () => {
+    expect(probeKey(request(), { LEAN_B: "1", LEAN_A: "2" })).toEqual(probeKey(request(), { LEAN_A: "2", LEAN_B: "1" }))
+    expect(probeKey(request(), { LEAN_B: "1", LEAN_A: "2" })).not.toEqual(probeKey(request(), { LEAN_B: "2", LEAN_A: "1" }))
+  })
 
   it("the code that renders the result", () => {
     const names = harnessFiles().map((f) => f.slice(REPO.length + 1))
@@ -179,6 +190,8 @@ describe("an unknown input is always a miss", () => {
     "a text that defines an elaborator": { why: /the probe can run code.*elab/, text: 'import Lib\nelab "x" : command => pure ()\n' },
     "a text that names a foreign function": { why: /the probe can run code.*extern/, text: 'import Lib\n@[inline, extern "f"] opaque f : Nat → Nat\n' },
     "an imported file that reads a file": { why: /Lib\.Deep can run code.*include_str/, setup: () => write("ws/src/Lib/Deep.lean", 'def s := include_str "x.txt"\n') },
+    "a text that asks the solver": { why: /the probe asks a solver that has a time limit \(bv_decide\)/, text: "import Lib\nexample (a b : BitVec 10) : a * b = b * a := by bv_decide\n" },
+    "an imported file that asks the solver": { why: /Lib\.Deep asks a solver that has a time limit \(bv_check\)/, setup: () => write("ws/src/Lib/Deep.lean", 'theorem t (a : BitVec 1) : a = a := by bv_check "x.lrat"\n') },
     "a lakefile.lean": { why: /lakefile\.lean/, setup: () => write("ws/lakefile.lean", "") },
     "a required package": { why: /requires packages/, setup: () => appendFileSync(join(ws, "lakefile.toml"), '\n[[require]]\nname = "x"\npath = "../x"\n') },
     "options in the lakefile": { why: /passes options/, setup: () => appendFileSync(join(ws, "lakefile.toml"), '\n[[lean_lib]]\nname = "L"\nmoreLeanArgs = ["-DmaxRecDepth=1"]\n') },
@@ -210,6 +223,14 @@ it("every way to run code while a text elaborates gives up the key", () => {
   for (const text of ["-- extern signatures for a.ts", "failModel .unsafeNumber", "-- elaborated as written"]) expect(probeKey(request({ text: `${TEXT}${text}\n` }), {})).toHaveProperty("key")
 })
 
+it("every tactic that asks the solver gives up the key", () => {
+  for (const tactic of ["bv_decide", "bv_decide?", "bv_decide (timeout := 60)", 'bv_check "x.lrat"', "grind => bv_decide"]) {
+    expect([tactic, probeKey(request({ text: `${TEXT}example : True := by ${tactic}\n` }), {})]).toEqual([tactic, { uncached: expect.stringContaining("the probe asks a solver") }])
+  }
+  // These two do not.
+  for (const tactic of ["bv_normalize", "bv_omega"]) expect(probeKey(request({ text: `${TEXT}example : True := by ${tactic}\n` }), {})).toHaveProperty("key")
+})
+
 describe("only a verdict on the text is recorded", () => {
   it("a timeout is not", async () => {
     elaboration("sleep 30\n")
@@ -231,7 +252,7 @@ describe("only a verdict on the text is recorded", () => {
   })
 
   it("a compiler that cannot say its version leaves the run as it was", async () => {
-    write("lake", readFileSync(join(dir, "lake"), "utf8").replace("exit 0; fi\necho elaborate", "exit 3; fi\necho elaborate"))
+    writeLake(readFileSync(join(dir, "lake"), "utf8").replace("exit 0; fi\necho elaborate", "exit 3; fi\necho elaborate"))
     expect((await run()).status).toBe(0)
     expect(starts()).toEqual(["version", "build", "elaborate"])
     expect(entries()).toEqual([])
@@ -249,11 +270,28 @@ describe("only a verdict on the text is recorded", () => {
     "an exit 1 without an error in the probe": "exit 1\n",
     "an error in another file": 'echo "src/Lib.lean:2:0: error: no"\nexit 1\n',
     "an error with no place": 'echo "$1:2:0: error: no"\necho "error: something else"\nexit 1\n',
-    "a missing build product": `echo "$1:1:0: error: object file 'Lib.olean' of module Lib does not exist"\nexit 1\n`,
-    "a panic that exits 0": 'echo "INTERNAL PANIC: out of memory"\nexit 0\n',
-    "a full disk": 'echo "$1:2:0: error: no"\necho "uncaught exception: no space left on device"\nexit 1\n',
     "a text with the worktree's path": 'echo "$1:2:0: warning: in $PWD/x"\nexit 0\n',
   }
+  // One alternative of the two patterns each: the words of Lean 4.34.0, cut so that no other alternative matches.
+  const located = (message: string): string => `echo "$1:2:0: error: ${message}"\nexit 1\n`
+  const printed = (line: string): string => `echo "${line}"\nexit 0\n`
+  Object.assign(rows, {
+    "a missing build product": located("object file 'Lib.ir' of module Lib does not exist"),
+    "an incompatible build product": located("the header of 'Lib.olean' is not this compiler's"),
+    "a library that is not there": located("unknown module prefix 'Lib'"),
+    "a build product that cannot be read": located("failed to read file 'Lib.ir'"),
+    "a build product that cannot be opened": located("failed to open file 'Lib.ir'"),
+    "a panic that exits 0": printed("PANIC at f Lib:1:0: unreachable"),
+    "an uncaught exception": printed("uncaught exception: no"),
+    "a stack overflow": printed("Stack overflow detected. Aborting."),
+    "an exhausted memory": printed("out of memory"),
+    "a full disk": printed("no space left on device"),
+    "a failed allocation": printed("GNU MP: Cannot allocate memory (size=8)"),
+    "a solver out of time": located("The SAT solver timed out while solving the problem."),
+    "a kernel out of stack": located("(kernel) deep recursion detected, use maxRecDepth"),
+    "an elaborator out of stack": located("deep recursion was detected at 'whnf' (potential solution: increase stack space in your system)"),
+    "a kernel over its memory": located("(kernel) excessive memory consumption detected"),
+  })
   for (const [what, script] of Object.entries(rows)) {
     it(`${what} is not`, async () => {
       elaboration(script)
@@ -263,6 +301,15 @@ describe("only a verdict on the text is recorded", () => {
       expect(entries()).toEqual([])
     })
   }
+
+  it("the limits Lean counts are verdicts: they do not depend on the machine", async () => {
+    for (const message of ["(deterministic) timeout at whnf, maximum number of heartbeats (200000) has been reached", "maximum recursion depth has been reached"]) {
+      elaboration(located(message))
+      const text = `${TEXT}-- ${message}\n`
+      expect(await run(text)).toEqual(await run(text))
+    }
+    expect(elaborations()).toBe(2)
+  })
 
   it("a source edited while Lean runs is not: the result belongs to neither content", async () => {
     elaboration(`echo "" >> '${join(ws, "src/Lib/Deep.lean")}'\nexit 0\n`)
@@ -337,6 +384,17 @@ describe("the entries", () => {
     expect(readdirSync(cacheDir()).filter((f) => ["a.json", "b.json", "c.json"].includes(f))).not.toContain("a.json")
     expect(readdirSync(cacheDir())).toContain("e.json")
     expect(readdirSync(cacheDir()).length).toBeLessThan(4)
+  })
+
+  it("a process sweeps at its first write: most write fewer entries than lie between two sweeps", async () => {
+    const limits = { entries: 1, bytes: 1_000_000, sweepEvery: 1000 }
+    const fresh = async () => { vi.resetModules(); return (await import("./support/lean-probe-cache.ts")).record }
+    for (const key of ["a", "b"]) (await fresh())(cacheDir(), key, { status: 0, output: "" }, limits)
+    expect(entries()).toHaveLength(1)
+    // and not at each of the next ones
+    const again = await fresh()
+    for (const key of ["c", "d", "e"]) again(cacheDir(), key, { status: 0, output: "" }, limits)
+    expect(entries()).toHaveLength(3)
   })
 
   it("a directory that cannot be written keeps nothing and fails nothing", async () => {
