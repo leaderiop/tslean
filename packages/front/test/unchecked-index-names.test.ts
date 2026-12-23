@@ -45,6 +45,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   reassigned: "x = xs[i]", reassignedPattern: "a] = xs", reassignedInClosure: "x = xs[0]", unknownElement: "x = xs[i]", wider: "x: number | string", nestedPattern: "[a]",
   nullishOther: "x ??", nullishRead: "xs[i] ??", oneValue: "x) {", oneValueRead: "xs[i])",
   nullRead: "xs[i] ===", nullName: "xs[i];", nullPattern: "x] = xs", nullMapRead: "m.k;", nullAliased: "xs[i];",
+  nullableRead: "xs[i] ===", nullableName: "xs[i];",
 }
 
 const directories: string[] = []
@@ -116,6 +117,13 @@ describe("names bound to an index read, `noUncheckedIndexedAccess` off (T-P6-90)
   it("a name is judged in its own declaration only: a parameter of the same name elsewhere is not one", async () => {
     const result = await extract(false, "export function a(xs: number[]): boolean { const x = xs[0]; return x === undefined }\nexport function b(x: number): number { return x + 1 }\n")
     expect([outcome(result, "a"), outcome(result, "b")]).toMatchObject([{ status: "extracted" }, { status: "extracted" }])
+  })
+
+  it("a `T | null` element, refused with the flag off, is lowered with the flag on, at an option that holds both", () => {
+    for (const name of ["nullableRead", "nullableName"]) {
+      expect(outcome(on, name)).toMatchObject({ status: "extracted", codes: [] })
+      expect(text(on, name)).toContain('"type":{"k":"option","some":{"k":"num"},"none":"both"}')
+    }
   })
 
   it("a module constant bound to an index read stays refused", async () => {

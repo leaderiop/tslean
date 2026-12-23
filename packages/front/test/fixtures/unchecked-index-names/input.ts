@@ -170,10 +170,13 @@ export function nullishOther(xs: ("a" | "b")[], i: number): number { const x = x
 export function nullishRead(xs: ("a" | "b")[], i: number): number { const y = xs[i] ?? "c"; let r: 0 | 1 = 0; switch (y) { case "a": case "b": r = 1; break } return r ? 1 : 2 }
 export function oneValue(xs: "a"[], i: number, v: "a" | "b"): number { const x = xs[i]; let r: 0 | 1 = 0; if (v !== x) { switch (v) { case "b": r = 1; break } return r ? 1 : 2 } return 3 }
 export function oneValueRead(xs: "a"[], i: number, v: "a" | "b"): number { let r: 0 | 1 = 0; if (v !== xs[i]) { switch (v) { case "b": r = 1; break } return r ? 1 : 2 } return 3 }
-// Refused: a `null` element, since no type of the model holds both `null` and `undefined`.
+// Refused: a `null` element, since no type of the model is `null | undefined`.
 export type Nothing = null
 export function nullRead(xs: null[], i: number): boolean { return xs[i] === null }
 export function nullName(xs: null[], i: number): boolean { const x = xs[i]; return x === null }
 export function nullPattern(xs: null[]): boolean { const [x] = xs; return x !== null }
 export function nullMapRead(m: Record<string, null>): boolean { const x = m.k; return x === null }
 export function nullAliased(xs: Nothing[], i: number): number { const x = xs[i]; if (x === null) return 1; return 2 }
+// Refused: a `T | null` element, since with the flag off the lowering builds `T | undefined` only. The flag on lowers both.
+export function nullableRead(xs: (number | null)[], i: number): boolean { return xs[i] === null }
+export function nullableName(xs: (number | null)[], i: number): boolean { const x = xs[i]; return x === null }
