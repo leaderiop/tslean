@@ -188,3 +188,24 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 - Deviations: none
 - Open: none new
 - Next: review of this diff, then the pre-merge gate.
+
+### 2026-12-23T08:45Z · wf134-rev-T-P6-90 · review: approved (train)
+- F3 and F4 are fixed. The `TSL-E246` row and the comment give each element its own reason, and both reasons hold: 13 throwaway functions over `T | null` elements (template, `??`, return, map, pattern, parameter, alias, test, …), extracted flag off and flag on; every index read of such an element that may be out of range is `TSL-E246` with the flag off and extracted with it on.
+- Acceptance, on the branch at base `a139f4fb5` (`main` HEAD, no rebase needed):
+  - `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0, 134 passed
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `npx vitest run packages/front packages/translate` → exit 0, 418 files, 12877 passed
+  - `pnpm check` → not run: the merge train's (§9.1)
+- Pre-merge gate: `npx vitest run packages/tsir` → exit 0, 2130 passed; the eight train-bounce guard files → exit 0, 312 passed. One module each with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0: 10, 11, 12, 14, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 76, 79, 80-drt-pr, 80-lake-oracle, 82 to 89.
+- Cheap gates → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-90`, `check-registries`, `check-links`, `check-ccr`, `drt-mutation.mjs --check-fresh`. No tracker edit on the branch.
+- Tree: `7480266c990bcd65f4b756bf647e9fa18df70e55` (before this entry), base `a139f4fb5`
+- Baseline-only: n/a (no full check run)
+- Probes: 13 hand-applied mutants (10 of `expr.ts`, 1 of `stmt.ts`, 1 of the test, 1 of the fixture), 13 killed by `packages/front/test/unchecked-index-names.test.ts`. The survivor of the last review (`element.k !== "option"` removed) is killed by `nullableRead` and `nullableName`, the first review's by `differsFromInfinity`.
+- Regenerated artifacts: the generality census, fresh; goldens, Lean corpus and digest unchanged (R4: nothing to commit)
+- Flakes: none
+- Deviations: none claimed; those of the first handoff were accepted in the first review.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-94 (conflicts in `spec/README.md` and `spec/components/008-tsl-diagnostics.md` only). Both tasks hold the hub: §8.1 rule 5 keeps them off the same train unless they are rebased onto each other and gated together.
+- Open (not blocking, older than this task): an index read of a `T | null | undefined` element, whose checker type does admit `undefined`, is `TSL-E246` too with the flag off, by the same line; the comment and the spec row do not name it. It is a loud refusal.
+
+train: ready
