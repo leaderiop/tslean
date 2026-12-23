@@ -1570,7 +1570,7 @@ export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: Conver
 function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride, outer: boolean): Emission {
   const asValue = (): Emission => {
     const e = emitExpr(expr, ctx, override)
-    const test = testDoc(e.doc, expr.type, ctx)
+    const test = testDoc(e.doc, heldType(expr, ctx), ctx)
     // An identifier is a name the value's own bindings bind by `←` (a source variable is emitted `raw`): a fallible
     // `&&` / `||` VALUE over a union (`let and_N ← if …`) may get its type from Lean only after the condition is
     // elaborated, and a statement or term `if` then elaborates the bare `match` of its truthiness against `Prop` and
@@ -1581,10 +1581,14 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
     return { bindings: e.bindings, doc: bound ? raw(`(${render(test)} : Bool)`) : test }
   }
   if (expr.k !== "logic" || expr.op === "nullish") return asValue()
-  try {
-    return asValue()
-  } catch (error) {
-    if (!(error instanceof TranslatorRefusal && error.code === "TSL-E500")) throw error
+  // The VALUE of a `&&` / `||` over a narrowed option of a union (`x || y`, T-P6-92) does not elaborate, and only its
+  // truthiness is read: the condition form, each operand tested where it is held.
+  if (!testsHeldUnion(expr, ctx)) {
+    try {
+      return asValue()
+    } catch (error) {
+      if (!(error instanceof TranslatorRefusal && error.code === "TSL-E500")) throw error
+    }
   }
   const l = conditionOf(expr.l, ctx, { to: expr.l.type }, false)
   const r = conditionOf(expr.r, ctx, { to: expr.r.type }, false)
@@ -1593,6 +1597,43 @@ function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: Conversion
   // ascription keeps it the `Bool` it is (review F1). An `&&` / `||` of two terms needs none (its arguments are `Bool`).
   const left: Emission = r.bindings.length === 0 ? l : { bindings: l.bindings, doc: raw(`(${render(l.doc)} : Bool)`) }
   return boolLogic(expr.op, left, r, ctx)
+}
+
+/** The type at which the Lean value of the tested `expr` is held (T-P6-92). It is `expr.type`, except for a read of an
+ * option of a union of primitive members (or with a `Date`) whose payload the checker narrowed (`x: string | Date | null`
+ * after `if (x instanceof Date) return`, read at `string | null`): Lean does not follow the narrowing and the read keeps
+ * the option of the DECLARED union (`narrow` extracts a member only from a present value), so the payload is tested as
+ * that union, one arm per member. ToBoolean is a function of the value alone (ECMA-262 §7.1.2), so the answer is the
+ * narrowed read's. Which nils the option holds is still the read's (`narrow` has already removed a nil the checker did). */
+function heldType(expr: TsirExpr, ctx: DeclarationScope): TsirType {
+  const types = declResolver(declsOf(ctx))
+  const read = types.resolve(expr.type)
+  const stored = read.k === "option" ? storedType(expr, ctx) : undefined
+  if (read.k !== "option" || stored === undefined) return expr.type
+  const at = types.resolve(stored)
+  const payload = at.k === "option" ? at.some : at
+  return typeofNarrowing(payload, read.some, declsOf(ctx), ctx.lean) === undefined ? expr.type : { ...read, some: payload }
+}
+
+/** The declared type of the place `expr` reads: a local or a module constant, a record field (through an optional chain
+ * too), a tuple member at a literal index, an array element; `undefined` for any other expression. */
+function storedType(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
+  if (expr.k === "var") return localType(String(expr.ref), ctx)
+  if (expr.k === "field") return fieldTypeOf(expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type, expr.name, ctx)
+  if (expr.k !== "index") return undefined
+  const tuple = tupleOf(expr.arr.type, ctx)
+  if (tuple !== undefined) return expr.index.k === "lit" && typeof expr.index.value === "number" ? tuple.elems[expr.index.value] : undefined
+  const types = declResolver(declsOf(ctx))
+  const receiver = types.resolve(expr.arr.type)
+  const array = receiver.k === "option" ? types.resolve(receiver.some) : receiver
+  return array.k === "array" ? array.elem : undefined
+}
+
+/** Is an operand of the tested `&&` / `||` `expr` (at any depth) an option held at a wider union than it is read at
+ * ({@link heldType})? */
+function testsHeldUnion(expr: TsirExpr, ctx: DeclarationScope): boolean {
+  if (expr.k === "logic") return testsHeldUnion(expr.l, ctx) || testsHeldUnion(expr.r, ctx)
+  return heldType(expr, ctx) !== expr.type
 }
 
 /** A `filter` whose callback is a type predicate removing the absent value: the receiver's elements are `W | undefined`
