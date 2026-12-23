@@ -81,3 +81,18 @@ Neither accepts a wrong program. The first loses the whole project's output to o
 - Filed: T-P6-120 (with no panic, the constructor of a class merged with an interface builds a record without the interface's fields); T-P6-EXIT waits on it.
 - Hubs: none held. baseline-only: not applicable (no full check run).
 - Next: review.
+
+### 2026-12-23T21:12Z · wf136-rev-T-P6-102 · review: approved (train)
+- Base: `main` bf8a5eb7a, already the branch's merge base, so no rebase was needed. R4: the task lists no regenerated artifact.
+- Diff: inside `touches` on `main` (`check-plan --touches-diff` → exit 0), no tracker edit. The dropped `types/context.ts` and the `TSL-E205` of a same-module `new` are accepted: both refuse, located.
+- Acceptance:
+  - `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0, 397 passed. Red without the guard: mutation M2 below, 8 failed.
+  - `npx vitest run packages/front` → exit 0, 208 files, 9742 passed (load 8.85 at the start)
+  - `pnpm check`: deferred to the merge train (§9.1)
+- Gates, all exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`; steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`; train-bounce guards and the whole `packages/tsir` suite, 44 files, 2174 passed (`adapter-effect` ran in the `packages/front` suite).
+- Mutations (`PANIC_FIXTURES=panic-classes PANIC_STATIC=0`, own list): 14 of 15 killed. Killed: M1 guard ignores the span; M2 guard removed; M3 `record` ignored; M4 `decl` ignored; M5 functions unchecked; M6 constants unchecked; M7 `lost` not extended; M8 `typeOnly` row kept; M9 declared types stay `lost`; M10 set-aside interface falls through; M11 no diagnostic for it; M12 no interface set aside; M13 only parameters checked; M15 no row for the class.
+  - Survivor M14: the set-aside interface matched by name in any file. Not blocking: it can only refuse more (`TSL-E241`), and only under a panic. T-P6-106 or T-P6-120, which edit this area, can add a same-named class in a second file.
+- Probes without a panic, `lower/module.ts` of the branch against `main`'s: 34 declarations (classes, error class, enums, aliases, generics, unions, importers) have the same outcomes. A field-less class merged with a refused interface changes: its constructor and method go from `extracted` over an undeclared type to `TSL-E217`, and no dangling reference is left. The change is sound and matches the T-P6-106 goal for that shape.
+- baseline-only: not applicable (no full check run).
+
+train: ready
