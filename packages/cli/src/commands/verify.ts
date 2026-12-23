@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { minOf, pushAll } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
@@ -345,7 +345,7 @@ function castHolders(mod: TsirModule): ReadonlyMap<string, ReadonlySet<string>> 
 function smallestAround(decls: readonly { readonly id: string; readonly span: SourceSpan }[], inner: SourceSpan): readonly string[] {
   const around = decls.filter((d) => spanContains(d.span, inner))
   const length = (d: { readonly span: SourceSpan }): number => d.span.end - d.span.start
-  const smallest = Math.min(...around.map(length))
+  const smallest = minOf(around.map(length))
   return around.filter((d) => length(d) === smallest).map((d) => d.id)
 }
 
