@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 27 |
-| `claimed` | 6 |
+| `claimed` | 5 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 469 |
+| `done` | 470 |
 | `dropped` | 18 |
 | **total** | **529** |
 
@@ -568,7 +568,7 @@ Sizes: S = 204, M = 242, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-92](phases/P6-generality/tasks/T-P6-92-truthiness-of-an-absent-narrowed-union.md) | The truthiness of an absent union value narrowed to one member: `if (x instanceof Date) …; if (!x) …` emits ill-typed Lean | translate | S |  | T-P6-85 |  | `done` | wf134-impl-T-P6-92 |
 | [T-P6-93](phases/P6-generality/tasks/T-P6-93-defaulted-overload-implementations.md) | An overload implementation with a defaulted or destructuring parameter, or no result annotation, is lowered: `format` and `parse` of tempo | front | S |  | T-P6-85, T-P6-86, T-P6-81, T-P6-87, T-P6-90 |  | `in-progress` | wf136-impl-T-P6-93 |
 | [T-P6-94](phases/P6-generality/tasks/T-P6-94-json-stringify-of-an-absent-value.md) | `JSON.stringify(v)` of a value that may be `undefined` is not an external typed `string` | front | S | ★ | T-P6-88 |  | `done` | wf135-impl-T-P6-94 |
-| [T-P6-95](phases/P6-generality/tasks/T-P6-95-flow-parts-not-related.md) | A wider record value that a function parameter or a union variant below the value narrows to a record class is judged | front | S | ★ | T-P6-83 |  | `claimed` | wf134-impl-T-P6-95 |
+| [T-P6-95](phases/P6-generality/tasks/T-P6-95-flow-parts-not-related.md) | A wider record value that a function parameter or a union variant below the value narrows to a record class is judged | front | S | ★ | T-P6-83 |  | `done` | wf134-impl-T-P6-95 |
 | [T-P6-96](phases/P6-generality/tasks/T-P6-96-augmented-plain-functions.md) | An overload that a module augmentation adds to a plain function is not judged: the call takes the overload's result type | front | S | ★ | T-P6-93 |  | `todo` | — |
 | [T-P6-97](phases/P6-generality/tasks/T-P6-97-value-of-an-absent-narrowed-union.md) | The value of an absent union narrowed to one member: `return x`, `x \|\| d`, `x ?? d` and `x?.length` after `if (x instanceof Date) …` emit ill-typed Lean | translate | S |  | T-P6-92 |  | `done` | wf136-impl-T-P6-97 |
 | [T-P6-98](phases/P6-generality/tasks/T-P6-98-function-types-in-overload-signatures.md) | A function type written alike in each signature of an overload set is one type: `format` of tempo | front | S |  | T-P6-93 |  | `todo` | — |

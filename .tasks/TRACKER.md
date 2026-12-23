@@ -30,10 +30,11 @@ Sizes: S = 163, M = 82, L = 23 · remaining effort ≈ 2.5 agent-days (S = ½, M
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so |  | S | front | — |
+| [T-TRK-48](epics/TRK/tasks/T-TRK-48-one-declaration-lens-again.md) | The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so |  | S | front | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-95)
+- `packages/front/src/lower/expr.ts`: 0/2
 - `packages/translate/src/expr.ts`: 0/2
 - `packages/tsir/src/builtins/forms.ts`: 1/2 (T-P6-99)
 - `packages/translate/src/facade.ts`: 1/2 (T-P6-99)
@@ -42,9 +43,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > `.plan` tasks that `.tasks` work depends on and that are not done.
 
-| .plan task | Status | Owner | Waiting |
-|---|---|---|---|
-| T-P6-95 | `claimed` | wf134-impl-T-P6-95 | T-TRK-48 |
+_None._
 
 ## 4. Fulfils ledger
 
