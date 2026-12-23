@@ -59,6 +59,9 @@ const FUNCTIONS: Readonly<Record<string, Signature>> = {
   orTestOfBox: { params: ["boxArr", "num", "bool"], result: "num", rows: atWith(BOXES, [true, false]) },
   negatedAndTest: { params: ["boxArr", "num", "str"], result: "num", rows: atWith(BOXES, ["s", ""]) },
   nestedTest: { params: ["boxArr", "num", "num", "bool"], result: "num", rows: atWith(BOXES, [0, 9]).flatMap((row) => [[...row, true], [...row, false]]) },
+  negatedLocal: { params: ["strArr", "num"], result: "bool", rows: at(STRINGS) },
+  innerLeftTest: { params: ["boxArr", "num", "bool", "str"], result: "num", rows: atWith(BOXES, [true, false]).flatMap((row) => [[...row, "s"], [...row, ""]]) },
+  innerRightTest: { params: ["boxArr", "num", "bool", "bool"], result: "num", rows: atWith(BOXES, [true, false]).flatMap((row) => [[...row, true], [...row, false]]) },
   groupNumber: { params: ["str"], result: "num", rows: dates },
   groupTemplate: { params: ["str"], result: "str", rows: dates },
   groupKind: { params: ["str"], result: "str", rows: dates },
@@ -111,8 +114,8 @@ async function extracted(): Promise<TsirModule> {
   const { program, outcomes } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
   for (const fn of Object.keys(FUNCTIONS)) expect(outcomes.find((o) => o.decl === `v:${REL}#${fn}`), fn).toMatchObject({ status: "extracted" })
   const whole = program.modules.find((m) => m.path === REL)!
-  // `numberOfUnion` has no row (its parameter is a generated union) but its emission is compiled with the others.
-  const keep = new Set([...Object.keys(FUNCTIONS), "numberOfUnion", "isAbsent", "same"].map((name) => `v:${REL}#${name}`))
+  // No row: their parameter is a generated union or a map. Their emission is compiled with the others.
+  const keep = new Set([...Object.keys(FUNCTIONS), "numberOfUnion", "recordTest", "recordNameTest", "unionTest", "isAbsent", "same"].map((name) => `v:${REL}#${name}`))
   return { ...whole, functions: whole.functions.filter((f) => keep.has(f.id)), externals: [] }
 }
 

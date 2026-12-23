@@ -56,6 +56,17 @@ export function andTestOfBox(xs: Box[], i: number, c: boolean): number { if (c &
 export function orTestOfBox(xs: Box[], i: number, c: boolean): number { if (xs[i] || c) return 1; return 0 }
 export function negatedAndTest(xs: Box[], i: number, s: string): number { if (!xs[i] && s) return 1; return 0 }
 export function nestedTest(xs: Box[], i: number, j: number, c: boolean): number { return (xs[i] && xs[j]) || c ? 1 : 0 }
+export function negatedLocal(xs: string[], i: number): boolean { const absent = !xs[i]; return absent }
+export function innerLeftTest(xs: Box[], i: number, c: boolean, d: string): number { return (xs[i] && c) || d ? 1 : 0 }
+export function innerRightTest(xs: Box[], i: number, c: boolean, d: boolean): number { return (c && xs[i]) || d ? 1 : 0 }
+export function recordTest(m: Record<string, string>, k: string, c: boolean): number { if (c && m[k]) return 1; return 0 }
+export function recordNameTest(m: Record<string, string>, c: boolean): number { if (c && m.key) return 1; return 0 }
+export function unionTest(u: string | string[], i: number, c: boolean): number { if (c && u[i]) return 1; return 0 }
+// Not affected: no read here has a weakened type.
+export function tupleTest(t: [string, number]): number { if (t[0] && t[1]) return 1; return 0 }
+export function optionalElementValue(xs: (string | undefined)[], i: number, d: string): string { return xs[i] || d }
+export function nullishTest(xs: boolean[], i: number, c: boolean): number { if (xs[i] ?? c) return 1; return 0 }
+export function negationOfRecord(b: Box): boolean { return !b }
 // Admitted: the same uses of a capture group that did not participate (index 3 of `pattern`).
 export function groupNumber(s: string): number { const m = s.match(pattern); if (m) { return Number(m[3]) } return -1 }
 export function groupTemplate(s: string): string { const m = s.match(pattern); if (m) { return `<${m[3]}>` } return "" }
@@ -69,6 +80,8 @@ export function numberParameter(xs: number[], i: number): boolean { return isFin
 export function genericParameter(xs: number[], i: number): number { return identity(xs[i]) }
 function identity<T>(v: T): T { return v }
 export function unaryPlus(xs: number[], i: number): number { return +xs[i] }
+export function minusTest(xs: number[], i: number): number { if (-xs[i]) return 1; return 0 }
+export function relationTest(xs: number[], i: number): number { if (xs[i] < 1) return 1; return 0 }
 export function relation(xs: number[], i: number): boolean { return xs[i] < 1 }
 export function member(xs: string[], i: number): number { return xs[i].length }
 // Refused: the checker types the enclosing expression from the weakened element.
@@ -77,6 +90,8 @@ export function literalTemplate(xs: ("a" | "b")[], i: number): "x-a" | "x-b" { r
 export function orValue(xs: string[], i: number): string { return xs[i] || "d" }
 export function andValue(xs: string[], i: number): string { return xs[i] && "d" }
 export function negationLocal(xs: Box[], i: number): boolean { const absent = !xs[i]; return absent }
+export function negationAnnotated(xs: Box[], i: number): boolean { const absent: boolean = !xs[i]; return absent }
+export function negationUnknown(xs: Box[], i: number): unknown { return !xs[i] }
 export function doubleNegationValue(xs: Box[], i: number): boolean { return !!xs[i] }
 export function negatedAndValue(xs: Box[], i: number, c: boolean): boolean { return !xs[i] && c }
 export function conditionalResult(xs: number[], i: number, c: boolean): string { return `${c ? xs[i] : 1}` }
@@ -84,4 +99,6 @@ export function switchValue(xs: string[], i: number): number { switch (xs[i]) { 
 export function unknownResult(xs: number[], i: number): unknown { return xs[i] }
 // Refused by the conversion itself: no form converts it (with the flag on too).
 export function numberOfBoolean(xs: boolean[], i: number): number { return Number(xs[i]) }
+export function stringOf(xs: string[], i: number): string { return String(xs[i]) }
+export function booleanOf(xs: string[], i: number): boolean { return Boolean(xs[i]) }
 export function numberOfNullable(s: string | null): number { return Number(s) }

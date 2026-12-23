@@ -948,9 +948,9 @@ function truthOf(e: TsirExpr): TsirExpr {
 
 /** A `!e` that is not tested takes the absent value of `e` where it is a `boolean` (T-P6-88). For an element that is always
  * truthy (an object) the checker types `!xs[i]` as the literal `false`, a type computed from the weakened element: it is
- * taken only at a returned value or an argument declared `boolean`, where nothing else is typed from it. */
+ * taken only at a returned value or an argument declared `boolean`, where nothing else is typed from it. The result of any
+ * other prefix operator (`-xs[i]`) is no boolean and lands at none. */
 function negationTakesAbsent(ctx: LowerContext, negation: Node): boolean {
-  if ((negation as unknown as { operator: SyntaxKind }).operator !== SyntaxKind.ExclamationToken) return false
   if (mappedKind(typeAt(ctx, negation)) === "bool") return true
   const { site, parent } = useOf(ctx, negation)
   return contextualTypeIsTheRead(parent, site) && contextualType(ctx, site)?.k === "bool"
@@ -1793,7 +1793,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   }
 
   // T-P6-88: `Number(o)` of an option: the absent value converts to NaN before the form is selected.
-  if (!isNew && ref?.owner === GLOBAL_OWNER && ref.member === "Number" && args[0] !== undefined) args[0] = numberArgument(ctx, args[0])
+  if (ref?.owner === GLOBAL_OWNER && ref.member === "Number" && args[0] !== undefined) args[0] = numberArgument(ctx, args[0])
 
   // T-P6-58: `Math[k](…)`, the library's own `Math` by symbol and a key that is not a constant: a match on the key whose
   // arms call the modelled `Math` rows (`lowerMathKeyedCall`). Such a callee has no origin (the checker gives a computed
@@ -2610,7 +2610,7 @@ function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
     const checked = deferredType(typeAt(ctx, node))
     // T-P6-88: `!xs[i]` of an object element, which the checker types `false` from the weakened element (and `!!xs[i]`,
     // `true`), is a `boolean`.
-    const type: TsirType = checked.k === "lit" && testsElementOption(operand) ? { k: "bool" } : checked
+    const type: TsirType = testsElementOption(operand) ? { k: "bool" } : checked
     return { k: "not", arg: operand, type, span: ctxSpan(ctx, node) }
   }
   if (view.operator === SyntaxKind.PlusPlusToken || view.operator === SyntaxKind.MinusMinusToken) {

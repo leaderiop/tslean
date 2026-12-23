@@ -18,19 +18,20 @@ const SAME_AS_ON = [
   "numberOfString", "numberOfNumber", "numberOfUnit", "numberOfUnion", "unknownArgument", "numberOfOptional",
   "template", "templateOfNumber", "kindOf", "isNumber", "kindIsNotUndefinedValue",
   "ifTest", "ifTestOfBox", "conditionalTest", "whileTest", "forTest", "doTest",
-  "negation", "negationOfBox", "negationArgument", "negationTest", "doubleNegationTest",
+  "negation", "negationOfBox", "negationArgument", "negationTest", "doubleNegationTest", "negatedLocal",
+  "tupleTest", "optionalElementValue", "nullishTest", "negationOfRecord",
   "groupNumber", "groupTemplate", "groupKind", "groupTest", "groupNegation", "groupIsUndefined",
 ]
 
 /** A tested `&&` / `||` of an element read: the flag-on checker types the node with the operands' values, the flag-off
  * lowering with their truth, since the flag-off checker's type comes from the weakened element. */
-const TESTED_LOGIC = ["andTest", "andTestOfBox", "orTestOfBox", "negatedAndTest", "nestedTest"]
+const TESTED_LOGIC = ["andTest", "andTestOfBox", "orTestOfBox", "negatedAndTest", "nestedTest", "innerLeftTest", "innerRightTest", "recordTest", "recordNameTest", "unionTest"]
 
 const REFUSED: Readonly<Record<string, string>> = {
-  numberParameter: "TSL-E246", genericParameter: "TSL-E246", unaryPlus: "TSL-E246", relation: "TSL-E246", member: "TSL-E246",
-  optionalMember: "TSL-E246", literalTemplate: "TSL-E246", orValue: "TSL-E246", andValue: "TSL-E246", negationLocal: "TSL-E246",
+  numberParameter: "TSL-E246", genericParameter: "TSL-E246", unaryPlus: "TSL-E246", minusTest: "TSL-E246", relationTest: "TSL-E246", relation: "TSL-E246", member: "TSL-E246",
+  optionalMember: "TSL-E246", literalTemplate: "TSL-E246", orValue: "TSL-E246", andValue: "TSL-E246", negationLocal: "TSL-E246", negationAnnotated: "TSL-E246", negationUnknown: "TSL-E246",
   doubleNegationValue: "TSL-E246", negatedAndValue: "TSL-E246", conditionalResult: "TSL-E246", switchValue: "TSL-E246", unknownResult: "TSL-E246",
-  numberOfBoolean: "TSL-E214", numberOfNullable: "TSL-E214",
+  numberOfBoolean: "TSL-E214", numberOfNullable: "TSL-E214", stringOf: "TSL-E214", booleanOf: "TSL-E214",
 }
 
 const directories: string[] = []
@@ -67,16 +68,21 @@ describe("index reads at uses that take `undefined`, `noUncheckedIndexedAccess` 
 
   it.each(TESTED_LOGIC)("%s: a tested `&&` / `||` is lowered over the truth of its operands, no weakened type in it", (name) => {
     expect(outcome(off, name)).toMatchObject({ status: "extracted", codes: [] })
-    const types: string[] = []
-    const visit = (value: unknown): void => {
-      if (typeof value !== "object" || value === null) return
-      const node = value as { k?: string; type?: { k: string } }
-      if (node.k === "logic") types.push(node.type!.k)
-      for (const child of Object.values(value)) visit(child)
+    // Of each `&&` / `||`: its type and its operands' types.
+    const kinds = (result: ExtractResult): readonly string[] => {
+      const found: string[] = []
+      const visit = (value: unknown): void => {
+        if (typeof value !== "object" || value === null) return
+        const node = value as { k?: string; type?: { k: string }; l?: { type: { k: string } }; r?: { type: { k: string } } }
+        if (node.k === "logic") found.push(node.type!.k, node.l!.type.k, node.r!.type.k)
+        for (const child of Object.values(value)) visit(child)
+      }
+      visit(body(result, name))
+      return found
     }
-    visit(body(off, name))
-    expect(types.length).toBeGreaterThan(0)
-    expect(new Set(types)).toEqual(new Set(["bool"]))
+    expect(new Set(kinds(off))).toEqual(new Set(["bool"]))
+    // With the flag on the checker's types are evidence and stay.
+    expect(new Set(kinds(on))).not.toEqual(new Set(["bool"]))
     // The element read itself is option-typed.
     expect(text(off, name)).toMatch(/"type":\{"k":"option","some":\{[^{}]*\},"none":"undef"\}/)
   })
@@ -94,6 +100,16 @@ describe("index reads at uses that take `undefined`, `noUncheckedIndexedAccess` 
     expect(text(off, "numberOfNumber")).toContain('"r":{"k":"libConst","model":"lib:es/NaN#value","type":{"k":"num"}}')
     expect(text(off, "numberOfString")).toContain('"r":{"k":"lit","value":"NaN","type":{"k":"lit","value":"NaN"}}')
     for (const name of ["numberOfNumber", "numberOfString"]) expect(text(off, name)).toContain('"form":"globalThis.Number"')
+  })
+
+  it("a boolean operand of a tested `&&` is itself, any other its truth `!!e`", () => {
+    const test = (body(off, "andTestOfBox") as unknown as [{ cond: { l: object; r: object } }])[0].cond
+    expect(test.l).toMatchObject({ k: "var", ref: "l:c" })
+    expect(test.r).toMatchObject({ k: "not", arg: { k: "not", arg: { k: "index" } } })
+  })
+
+  it("`!b` of a record keeps the checker's `false`: only an element read that may be absent is retyped", () => {
+    expect(text(off, "negationOfRecord")).toContain('"type":{"k":"lit","value":false}')
   })
 
   it("`!xs[i]` of an object element is a boolean, not the `false` the flag-off checker gives it", () => {
