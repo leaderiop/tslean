@@ -33,6 +33,7 @@ const TYPES = [
   "export type Filter = (part: Part) => boolean",
   "export type Step = (n: number) => number",
   "export type Map1<T> = (x: T) => T",
+  "export function defaulted(n: number = 1): number { return n }",
 ]
 
 describe("a function type literal that states the same in each signature is one type (T-P6-98)", () => {
@@ -110,6 +111,8 @@ const PAIRS: readonly (readonly [string, string, string, boolean])[] = [
   ["predicate", "(x: unknown) => x is number", "(x: unknown) => x is string", false],
   ["predicateLost", "(x: unknown) => x is number", "(x: unknown) => boolean", false],
   ["generic", "<T>(n: number) => number", "<T>(n: number) => number", false],
+  // Not a literal: the type of a declaration, whose defaulted parameter is optional with no `?`.
+  ["declaration", "typeof defaulted", "(n: number) => number", false],
   // Inside the literal a type is compared by the checker's identity: an object type literal is a declaration per site.
   ["objectLiteral", "(p: { readonly a: number }) => number", "(p: { readonly a: number }) => number", false],
 ]
@@ -137,6 +140,26 @@ describe("two function type literals are one type only when each parameter and t
     // Two overloads, and the function type a constituent of the implementation's optional parameter.
     expect(status(e, `${name}Two`)).toEqual([same ? "extracted" : "refused TSL-E230"])
     expect(messages(e, `${name}Two`)).toEqual(same ? [] : [expect.stringContaining("call signature 1 passes ")])
+  })
+
+  it("a union is compared by its other constituents too, in any order, and keeps its own identity when it has no function type literal", async () => {
+    const step = "(n: number) => number"
+    const e = await project([
+      `export function absent(x: string): (${step}) | undefined`,
+      `export function absent(x: string): (${step}) | null { return null }`,
+      // The checker orders constituents by their declarations: `Mid` stands after the first literal and before the second.
+      `type First = ${step}`,
+      "interface Mid { readonly mid: string }",
+      "export function other(x: string): First | Mid",
+      `export function other(x: string): Mid | (${step}) { return { mid: x } }`,
+      "export type Kind = \"text\" | \"count\"",
+      "export function kind(x: string): Kind",
+      "export function kind(x: string): \"text\" | \"count\" { return x === \"\" ? \"text\" : \"count\" }",
+    ], extractProgram)
+    expect(messages(e, "absent")).toEqual([expect.stringContaining("call signature 1 returns `((n: number) => number) | undefined` where the implementation returns `((n: number) => number) | null`")])
+    // The set states one type; the union itself is not a modelled one.
+    expect(status(e, "other")).toEqual(["refused TSL-E103"])
+    expect(messages(e, "kind")).toEqual([expect.stringContaining("call signature 1 returns `Kind`")])
   })
 
   it("an object type literal inside the function type: the advice is to name the type once", () => {
