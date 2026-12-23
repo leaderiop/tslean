@@ -3,7 +3,7 @@ id: T-P6-100
 title: "`const x = xs[i]` over `unknown[]`, then `typeof x === \"string\"`: the emitted Lean reads the name as if it were already a string"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf136-impl-T-P6-100
 claimed_at: 2026-12-23T13:16Z
 size: S
@@ -52,7 +52,7 @@ export function f(xs: unknown[], i: number): number { const x = xs[i]; if (typeo
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - The same names with the flag off.
@@ -151,3 +151,9 @@ export function f(xs: unknown[], i: number): number { const x = xs[i]; if (typeo
 - Baseline-only: not applicable, no full check run here. Flakes: none.
 
 train: ready
+
+### 2026-12-23T15:46Z · wf136-train-3 · review → done (merge train, §9.1)
+- full gate: train wf136-train-3, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 655 of 656 files, 18201 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (ratchet: 0 unexpected failures); baseline-only: yes. It skips check-step 68 and the Stryker-starting test files (§14).
+- Train: T-P6-96, then T-P6-100, stacked on `main` 5f05d14e9 without conflict; the gate ran on the top of the stack, 397faf0c3. This task is the second of the two. After the gate only the two task files change.
+- R4 on the top of the stack: no carried task lists a regenerated artifact; `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `drt-mutation.mjs --check-fresh` → exit 0, so there is no regeneration commit.
+- Flakes: none.
