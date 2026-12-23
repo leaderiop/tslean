@@ -3,7 +3,7 @@ id: T-P6-86
 title: "A default value in a destructuring declaration is lowered: `const [, Y, M, D = d] = m`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf132-impl-T-P6-86
 claimed_at: 2026-12-22T23:26Z
 size: S
@@ -47,11 +47,11 @@ tempo's `fromISO` (`src/date.ts:14`) is refused `TSL-E230` at `D = "01"`, and `d
 
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/destructuring-defaults.test.ts packages/translate/test/destructuring-defaults.test.ts` → exit 0: array and object patterns, a default with an effect or a throw (evaluated only when selected), order, flag on and off, Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/destructuring-defaults.test.ts packages/translate/test/destructuring-defaults.test.ts` → exit 0: array and object patterns, a default with an effect or a throw (evaluated only when selected), order, flag on and off, Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -59,3 +59,30 @@ tempo's `fromISO` (`src/date.ts:14`) is refused `TSL-E230` at `D = "01"`, and `d
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23 · wf132-impl-T-P6-86 · in-progress → review
+- Did: `packages/front/src/lower/stmt.ts` lowers an element with a default in a `const`/`let` pattern (nested patterns and `for` initialisers included) to the default's selection over its read (`defaultedRead`). The read is typed from the model (`patternReadType`), never from the checker's type at the name, so the TSIR is the same with `noUncheckedIndexedAccess` on and off. A read that also admits `null` is held in a temp and tested `=== undefined`; one that is never `undefined` is bound as it is, its default still lowered so that a refused one refuses; one that is only ever `undefined` is the default. `selectDefault` is the one owner of the selection; `default-params.ts` (T-P6-31, T-P6-56) now calls it. No TSIR form, no diagnostic code.
+- Found while probing, and closed: `const { v = 5 } = { v: x }` with `x: number | null` was emitted returning 5 for `null` (Node: `null`). The literal's own type is refused (`TSL-E123`), and the lowering then took its contextual type, which the checker infers from the pattern (`{ v?: number }`). `refusePatternTypedValue` refuses such a value with its own type's refusal, for an unannotated pattern and for an inner pattern's default.
+- Refused, `TSL-E230` at the element: a default over a read typed `unknown` or `void`, over `null[]`, over a property its type does not declare or declares differently in the members of a union. A default inside a PARAMETER's pattern stays refused (the goal is declarations).
+- **Instruction 3, what still refuses `fromISO`:** `TSL-E246` at `Y` (`src/date.ts:14:12`), a name WITHOUT a default bound to an index read with the flag off; then `M`, `const tz = m[8]` and `sign`, `oh`, `om` for the same reason. On a scratch copy with a default on each of those names the whole body is extracted and emitted, so nothing else in it is refused. T-P6-88 covers uses of a read, not names bound to one: filed **T-P6-90** (`depends_on` T-P6-86, T-P6-88; T-P6-03b and T-P6-EXIT wait on it). This task alone does not unblock T-P6-03b.
+- tempo, D-13 §6 core, before → after (16 of 220 extracted, unchanged): `fromISO` `TSL-E230` → `TSL-E246`; `common.ts#offsetToSecs` `TSL-E230` → `TSL-E246` (`_`, line 370); unchanged: `date`, `monthDays`, `yearDays`, `addDay`, `monthEnd` `TSL-E217`; `sameDay`, `diffDays` `TSL-E230` (overloads, T-P6-85); `iso8601` `TSL-E246` (T-P6-88); `iso8601Match` `TSL-E244` (T-P6-87).
+- Acceptance:
+  - `npx vitest run packages/front/test/destructuring-defaults.test.ts packages/translate/test/destructuring-defaults.test.ts` (with `tests/vitest-projects.test.ts`) → exit 0, 41 passed. The Node-vs-Lean rows run on both flag settings, plus a negative control.
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0, byte-identical.
+  - `node scripts/tsl-census.mjs --corpus generality`, then `--check` → exit 0. The group `TSL-E230 a default value in a destructuring declaration` (2, tempo) is gone; `TSL-E246` 7 → 9, the same two declarations; the other rows only change rank.
+  - `npx vitest run packages/front` → exit 0, 192 files, 9118 passed (final tree).
+  - `pnpm check` → deferred to §9 step 5.
+- Gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-86`, `check-registries`, `check-links`, `check-ccr` → exit 0. `npx vitest run packages/translate` → exit 0, 214 files, 3373 passed. Check-steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `83`, `84`, `85`, `86-drt-mutation-fresh`, `88` → exit 0, one command each. Not run: `75-lake-corpus`, `76-lake-proofs` (the emitted corpus is byte-identical and no Lean file changed).
+- Mutations (`mutation → killing test`), 27 of 27 killed on the final code by the front files, in `destructuring-defaults.test.ts` unless named:
+  - parameter-site guard removed → `destructuring-parameters.test.ts` "elemDefault stays refused"
+  - only-`undefined` read not replaced by the default; never-`undefined` guard removed; `null`-only option taken as selectable; missing tuple member not `undefined` → "a read that is never `undefined` is bound as it is"
+  - `both` selected with `??` (at the call and in `selectDefault`); test negated; narrowed type always `T | null`; `null` element not `both` → "held once and tested against `undefined` alone"
+  - array element not possibly `undefined`; index not advanced by an element with a default → "arrD lowers exactly as the hand-written reads"
+  - `unknown` element / tuple member / field, option of `unknown` (two forms), `void`, `null` element, union members that differ → the `unknownD`, `unknownTupleD`, `unknownFieldD`, `voidD`, `onlyNullD`, `differD` rows
+  - value's own-type check removed (declaration, inner default), its exemption widened to any array literal → `literalD`, `innerD`, `itemD`; exemption removed → "the read of an array element is possibly `undefined`"; annotation exemption or parentheses removed → "nested patterns, `let` patterns, …"
+  - dead default's refusal dropped → `deadRefusedD`
+  - Also killed by the Node-vs-Lean rows alone: `both` selected with `??`, the two arms swapped, the array default dropped as dead.
+- Deviations: `touches` amended on `main` before editing (0eca1a91e): spec 008, `spec/README.md`, `default-params.ts`, `destructuring-declarations.test.ts` (its rows asserted the lifted refusal; the form-order rows now use a rest element), the translate fixtures, the generality census. The `SPAWNING_TESTS` entry is a membership-only change (§8). `packages/front/test/fixtures/destructuring-defaults/**` is not used: the front test's source is inline, as T-P6-19's is.
+- Known limits, refused and located: a default over an index read of `(T | null)[]` is extracted, but the translator refuses that read (`TSL-E500`, as for the hand-written `xs[0]`); `{ l = [1] } = { l: [] }` (`TSL-E116`) and `{ v = 5, w = 6 } = { v: x }` (`TSL-E230`).
+- CCR-EL-366 (EL-COMP-008 revision 1.99, `spec/README.md` 1.368). No hub held. baseline-only: not measured (no full check run by the implementer).
+- Next: review. T-P6-90 after T-P6-88.
