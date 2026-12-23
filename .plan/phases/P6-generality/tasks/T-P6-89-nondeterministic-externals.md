@@ -3,7 +3,7 @@ id: T-P6-89
 title: "No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf132-impl-T-P6-89
 claimed_at: 2026-12-22T23:26Z
 size: M
@@ -70,7 +70,7 @@ An opaque external is one Lean constant applied to its arguments, so two calls w
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - A model of randomness or of a monotonic clock.
@@ -196,3 +196,9 @@ F1 and F2 are fixed. Reviewed: the two commits after the last review, then the p
 - Baseline-only: yes (no failure at all in the suites run). Flakes: none. Load 3 to 23.
 
 train: ready
+
+### 2026-12-23T06:13Z · wf132-train-4 · review → done (merge train)
+full gate: train wf132-train-4, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0 (run-check: all steps passed; 638 test files passed, 17834 tests passed, 3 failed, all three the listed KNOWN-FAILURE rows of evaluate-decision.differential; ratchet OK, 0 unexpected).
+- Stack: this task alone, gated at d00b6ed89 on `main` 0fbbb2ec7. Load 15 at the start, 8 at the end. Check-step 68 and the six Stryker-starting test files are skipped by the profile (§14, D-21).
+- `main` moved to a41ddee0a during the gate, plan files only (§9 step 3). Rebased clean, `git range-diff` shows every commit unchanged. Re-run on the rebased tree → exit 0: `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `tsl-census --corpus generality --check`, `typecheck:packages`, `check-plan`, `check-plan --touches-diff T-P6-89`, `check-registries`, `check-links`, `check-ccr`, `tests/check-plan.test.ts` + `tests/mutation-scope.test.ts` (239 passed).
+- R4: regenerated artifacts unchanged. Flakes: none.
