@@ -3,7 +3,7 @@ id: T-P6-115
 title: "Heavy commands of all agents go through one machine-wide queue, and the merge train goes first"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf138-impl-T-P6-115
 claimed_at: 2026-12-23T18:36Z
 size: M
@@ -53,9 +53,9 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
 5. Amend PROTOCOL §7, §9 and §14: agents start these commands through the queue. Targeted tests stay outside it.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/heavy-queue.test.ts` → exit 0: the limits, train first, a dead holder, exit code and signal passed on
-- [ ] `npx vitest run tests/check-plan.test.ts` → exit 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `npx vitest run tests/heavy-queue.test.ts` → exit 0: the limits, train first, a dead holder, exit code and signal passed on
+- [x] `npx vitest run tests/check-plan.test.ts` → exit 0
+- [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -67,3 +67,38 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T21:09Z · wf138-impl-T-P6-115 · in-progress → review
+- Did:
+  - `scripts/lib/check-slots.mjs`: the slot mechanism takes a `kind` (`full`, `suite`). A waiting run is a ticket `wait-…` with the same owner record; it is admitted by a rename to `slot-<kind>-<i>`, under a one-slot gate of the same module. `nextInQueue` holds the order: one full check, three suites, one suite beside a live full check, train first. New: the load and 60 s settle guards, a zombie counts as dead, an owner's command group counts as alive.
+  - **Defect fixed:** the default slot directory followed `TMPDIR`, which every agent points at its own worktree (§14), so each worktree had a private semaphore. It is now `~/.local/state/tsl-check-slots`.
+  - `scripts/heavy.mjs`: the command, `--train`, `--status`, exit code and signals passed on, the command's own process group, and a watchdog that ends that group when `heavy.mjs` is killed outright.
+  - `scripts/run-check.mjs`: uses the slot `heavy.mjs` holds; without it, the full check takes the same full slot itself (limits and order, no load guard, at most `TSL_SLOT_WAIT_MIN`). It refuses to run in a suite slot (exit 6).
+  - `vitest.config.ts`: `TSL_VITEST_WORKERS` is clamped to 4..16 (was 4..6). An admitted full check gets 8 workers, a suite 4, less with fewer cores.
+  - PROTOCOL §7, §9 step 5, §9.1 step 3, §14; `scripts/check-steps/README.md`.
+- Acceptance:
+  - `npx vitest run tests/heavy-queue.test.ts` → exit 0, 31 passed
+  - `npx vitest run tests/check-plan.test.ts` → exit 0 (before and after the PROTOCOL edit)
+  - `node scripts/check-plan.mjs` → exit 0
+  - `node scripts/heavy.mjs --kind full -- pnpm check` with `TSL_CHECK_PROFILE=ci` (§7 exceptions (a) and (b), one run, the only one) → exit 0; 18196 tests, 0 unexpected, 3 known failures; vitest phase 1396 s with 8 workers; load 9.3 at the start, 44.7 at the highest reading, 12.9 at the end. The box stays open: deferred to §9 step 5.
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-115` 0; the seven affected test files (heavy-queue, check-slots, check-plan, run-check, run-check-known-failures, pipe-12-lean-scripts, vitest-projects) → exit 0, 354 passed. No package is touched, so no package suite was run alone.
+- Worker measurement (instruction 4): the whole vitest phase (`run-check --vitest-only`), one run per count, on `main` 602b0a331 plus the wider clamp. Wall / mean load / peak memory / unexpected failures: 4 → 1886 s / 21.7 / 18.8 GiB / 0; 8 → 1700 s / 25.8 / 20.2 GiB / 0; 12 → 1557 s / 28.4 / 31.7 GiB / 0; 16 → 1367 s / 22.4 / 51.7 GiB / 2 (`name-capture`, `scale-sweep`). The machine was not quiet, and my own mutation runs ran beside the first one, so 8 is the conservative choice.
+- Tree: acca760b5e96c0120c90b2c0e905bd4d49cc455a (the tree of the full check, before this entry); base bf8a5eb7a
+- Baseline-only: yes
+- Probes: 46 mutants applied by hand, each run against `tests/heavy-queue.test.ts`. 43 were killed at once; three survived (the second look under the gate, the token of a dead run, the unknown kind) and got a test, then were killed. Mutation → killing test:
+  - each limit of `nextInQueue`, the hold-back rule, the overtaking rule, the train order → "which run is next" and "beside a live full check …"
+  - no second look under the gate → "a run that waited at the gate looks again …"
+  - load guard removed, `<` for `<=`, NaN let through; settle removed, in the module and in heavy.mjs → "the load guard"
+  - tickets not reaped, unreadable ticket kept in the queue → "the ticket of a killed waiter …"
+  - group ignored, group start ignored, zombie counted alive, no watchdog, no KILL, group not recorded → "a killed agent does not block the queue"
+  - directory under `TMPDIR`, relative `XDG_STATE_HOME` → "the default directory does not follow TMPDIR …"; guard knobs read for the shared queue → "the guard cannot be changed …"
+  - signal sent to the leader only, SIGHUP not passed on, waiter not stopped, signal death turned into an exit code, slot kept after a failed start → "the command's result", "a waiter that is told to stop …"
+  - either nested refusal, held slot ignored by run-check, suite slot accepted for a full check, full check on a plain slot, worker caps removed → "heavy.mjs and run-check.mjs", "vitest workers of an admitted run"
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the table in `scripts/check-steps/README.md`, "The heavy-run queue"
+- Deviations:
+  1. The measurement ran the vitest phase, not four whole checks: it is the only phase the worker count changes.
+  2. A bare `pnpm check` obeys the limits but not the load guard, so that CI and the owner's own runs cannot hang on load; PROTOCOL makes agents use `heavy.mjs`.
+- Open: a worktree whose branch predates this change still uses the old per-`TMPDIR` slot inside its own `pnpm check`; the queue counts it only when it is started through the primary checkout's `heavy.mjs` (PROTOCOL §14 says so). A waiter suspended with SIGSTOP at the head of the queue holds it; `--status` shows it. `packages/front/test/lower-panic.test.ts` takes about 800 s and bounds the vitest phase (T-P6-119).
+- Next: the diff matches §7 (a) and (b), so §9 step 5 makes it a solo merge.
