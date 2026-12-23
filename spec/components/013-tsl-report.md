@@ -361,7 +361,7 @@ catalogue):
 | Class | Examples | Decision |
 | --- | --- | --- |
 | a listed ES member whose result (a throw included) ECMA-262 or the host's fixed locale data determines from its operands | `s.padStart(2, "0")`, `Math.sin(x)`, `a.localeCompare(b)` | an opaque external |
-| a listed ES member two calls of which may differ on the same operands | `Math.random()`, the `Atomics` operations | refused |
+| a listed ES member two calls of which may differ on the same operands | `Math.random()`, the `Atomics` operations, `Symbol("a")`, `eval(s)`, `f.call(o)`, `re.test(s)` where no form models it | refused, by this rule or an older one |
 | the host clock, `Date.now()` and `new Date()` | | no external: the clock reads of EL-COMP-007 §10 |
 | what no catalogue row lists: a host global, an unlisted ES or `Intl` member | `performance.now()`, `crypto.randomUUID()`, `console.log(s)`, `Intl.DateTimeFormat("en").format()` | refused: unknown is never read as fixed |
 | a package function or member | `next()` imported from a package | refused, unless its library registry entry declares it `deterministic`, a reviewed claim about the package's code; none does today |

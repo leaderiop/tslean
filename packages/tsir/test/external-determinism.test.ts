@@ -8,8 +8,11 @@ describe("externalFixity (T-P6-89)", () => {
     expect(varying).toEqual([
       ...["add", "and", "compareExchange", "exchange", "load", "notify", "or", "pause", "store", "sub", "wait", "waitAsync", "xor"].map((member) => `lib:es/Atomics#${member}`),
       "lib:es/Date#now",
+      ...["constructor", "prototype.apply", "prototype.bind", "prototype.call"].map((member) => `lib:es/Function#${member}`),
       "lib:es/Math#random",
-      "lib:es/globalThis#Date",
+      ...["apply", "construct"].map((member) => `lib:es/Reflect#${member}`),
+      ...["exec", "test"].map((member) => `lib:es/RegExp#prototype.${member}`),
+      ...["Date", "Function", "Symbol", "eval"].map((member) => `lib:es/globalThis#${member}`),
     ])
   })
 
@@ -21,7 +24,7 @@ describe("externalFixity (T-P6-89)", () => {
   })
 
   it("the varying members vary under each spelling", () => {
-    for (const id of ["x:es/Math#random", "x:es/DateConstructor#now", "x:es/globalThis#Date"]) expect(externalFixity(id), id).toBe("varies")
+    for (const id of ["x:es/Math#random", "x:es/DateConstructor#now", "x:es/globalThis#Date", "x:es/globalThis#Symbol", "x:es/CallableFunction#prototype.call", "x:es/FunctionConstructor#constructor", "x:es/RegExp#prototype.test"]) expect(externalFixity(id), id).toBe("varies")
   })
 
   it("what no row lists is unknown: a host global, an unlisted owner or member, the same name at another placement, a package", () => {

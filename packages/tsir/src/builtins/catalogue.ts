@@ -300,12 +300,27 @@ const REFUSED_REALM_ROWS: ReadonlySet<string> = new Set([
 
 /** The rows whose result ECMA-262 does not fix by the operands (T-P6-89, EL-COMP-013 §3; canonical owner#member): a random
  * number (§21.3.2.27), the host clock (§21.4.3.1; `Date()` called as a function, §21.4.2.1 step 1) and the operations on
- * memory other agents write (`Atomics`, §25.4). `new Date(…)` is not a row here: its arguments decide, and the front end
+ * memory other agents write (`Atomics`, §25.4); a fresh identity (`Symbol("a") !== Symbol("a")`, §20.4.1.1); code the
+ * operands name or carry, which may read anything (`eval`, the `Function` constructor, `call`, `apply`, `bind`,
+ * `Reflect.apply`/`construct`); a match that starts at the `lastIndex` the last one left (`RegExp` `exec`/`test`,
+ * §22.2.7.2). Older rules refuse the calls of the last three groups that no form models; they are listed so that `fixed`
+ * does not rest on those rules. `new Date(…)` is not a row here: its arguments decide, and the front end
  * refuses the shapes no form models. */
 const VARYING_ROWS: ReadonlySet<string> = new Set([
   "Math#random",
   "Date#now",
   "globalThis#Date",
+  "globalThis#Symbol",
+  "globalThis#eval",
+  "globalThis#Function",
+  "Function#constructor",
+  "Function#prototype.apply",
+  "Function#prototype.bind",
+  "Function#prototype.call",
+  "Reflect#apply",
+  "Reflect#construct",
+  "RegExp#prototype.exec",
+  "RegExp#prototype.test",
   ...["add", "and", "compareExchange", "exchange", "load", "notify", "or", "pause", "store", "sub", "wait", "waitAsync", "xor"].map((member) => `Atomics#${member}`),
 ])
 
