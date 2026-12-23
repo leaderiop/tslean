@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68, T-P6-75, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-90]
+depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32, T-P6-44, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-60, T-P6-68, T-P6-75, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-90, T-P6-99]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/B/**"
