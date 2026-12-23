@@ -3,7 +3,7 @@ id: T-P6-83
 title: "The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf133-impl-T-P6-83
 claimed_at: 2026-12-23T02:56Z
 size: S
@@ -59,10 +59,10 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 4. `lambdaReturnsExact` reads the same answer.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 0: both misses, the recursive form and the lambda-result form refused; a deeply exact value still extracted
-- [ ] Hand-applied mutants: each new look below removed, each killed
-- [ ] The goldens and corpus `--check` commands and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 0: both misses, the recursive form and the lambda-result form refused; a deeply exact value still extracted
+- [x] Hand-applied mutants: each new look below removed, each killed
+- [x] The goldens and corpus `--check` commands and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -73,3 +73,31 @@ Measured with a scratch project on T-P6-82's branch; every function below is `ex
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T03:12Z · wf133-impl-T-P6-83 · in-progress → review
+- Did:
+  - `lower/expr.ts` `widerRecordFlow`: a record class's fields are related as a plain record's are. A class pair below the value that drops a key is reported at once, as before.
+  - `ownership/exact.ts` `missingOnWidening`: the first gap is what it was; when it is at the value, a second walk that passes over the value's own missing fields gives the first gap below it as `below`. `unexcusedGap` judges the first at its own depth and `below` deeply. `lambdaReturnsExact` is now `lambdaResultGap`: the same judgement on the lambda's returns, answering the path to report.
+  - New `packages/front/test/flow-relations-below.test.ts` (32 tests; the source is in the test, no fixture file).
+- **Class pair that drops a key and has a flow below (instruction 2).** At a return, a binding or an element it is refused with the key of the pair, as today. At an argument of a program call, T-P6-70 excuses only the key dropped at the value: `WiderRecordFlow.below` goes with the deferred narrowing, and a callee that excuses the first is refused `TSL-E214` naming the flow below. A flow below alone was already never deferred, so the two agree. When the callee can let the value out, the message is today's. The walk below such a pair is a new one, because the pair can recur in its own fields (`linkWide`).
+- Red first, on `main`'s code: `extracted` for `classField`, `classElements`, `classInClass`, `classBelowRecord`, `argBelow`, `argBoth`, `linkWide`, `sibling`, `recursive`, `intoVariant`, `lambda`, `lambdaRecursive`. All refused now.
+- Acceptance:
+  - `npx vitest run packages/front/test/flow-relations-below.test.ts` → exit 0, 32 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `… gen-corpus-lean.mjs --check`, `… gen-loop-examples.mjs --check`, `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 each; no row changed
+  - `npx vitest run packages/front` → exit 0, 197 files, 9212 passed
+  - `pnpm check`: deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-83`, `node scripts/drt-mutation.mjs --check-fresh`, `npx vitest run packages/translate/test/convert.test.ts tests/vitest-projects.test.ts` → exit 0 each. Check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0 each. The front suite ran before the rebase onto `2e09c1a9a`, which brought only plan files and trackers; the other gates ran after it.
+- Probes: 37 mutants, 37 killed: 36 by the new test file, "a class pair's own key lost" by `record-class-argument-unobservable.test.ts` or `record-class-wider-value.test.ts`. Three survived a first run and got `lambdaRecursiveAfter`, `lambdaThrows` and the container test.
+  - `widerRecordFlow`: class fields not walked → `classField`; class pair below the value not reported at once → `linkWide`; class pair at the value returned at once, `below` dropped → `argBoth`; own key hidden by the one below → `bothReturned`; the walk below shares the pairs → `linkWide`, always new → `linkSafe`; new set at the array arm (T-P6-82's survivor) → `treeSafe`/`treeWide`
+  - deferral: `below` not handed over, callee excuses it, it replaces today's message → "an argument its callee only reads…"
+  - `missingOnWidening`: second walk removed, run when the first gap is nested, or reporting the value's own fields; own fields not passed over → `sibling`, "names the first gap…"; the position lost at each of the three option arms, at a record, at a variant, below a field, below a container → `sibling`, `intoVariant`, "names the first gap…", "starts below the value…"
+  - `unexcusedGap`: `below` never judged, always reported, judged shallowly; first gap skipped, always deep, always shallow → `sibling`, `siblingDeep`, `siblingAfter`
+  - `lambdaResultGap`: gap lost, excused lambda refused, path taken from the result's walk, path always the first, guard on no return removed → `lambda`, `lambdaDeep`, `lambdaRecursiveAfter`, `lambdaThrows`
+  - `nonRecordFlow` (T-P6-82's two survivors): variants not judged, only the first judged; narrowed option not judged → the two `nonRecordFlow` tests
+- Hub `packages/front/src/lower/expr.ts`: clean with T-P6-88 (`git merge-tree --write-tree --name-only tsl/T-P6-88-unchecked-index-uses HEAD`: `expr.ts` auto-merges; the command exits 1 on the census, `spec/README.md` and `spec/components/008-tsl-diagnostics.md`, none of which this branch changes).
+- Regenerated artifacts: unchanged. Spec: unchanged, no CCR (007 §6 already asks for a deeply exact value when the missing field is nested).
+- Baseline-only: yes for the front suite (no failure); full check not run.
+- Flakes: none.
+- Deviations: (1) the pitfall says to keep the hub edit inside `widerRecordFlow`; the deferral also needed local edits in `WiderRecordFlow`, `widerRecordClassValue`, `PENDING_NARROWINGS` and `noteNarrowedArguments`. (2) `lambdaReturnsExact`, private to `exact.ts`, is renamed because it no longer answers yes or no. (3) `touches` lists `test/fixtures/flow-relations-below/**`, not used.
+- Open: filed on `main` in `2e09c1a9a`, soundness: **T-P6-95**. `widerRecordFlow` does not relate a function's parameters, nor a record into a union below the value; both are extracted and translated with the key dropped. T-P6-EXIT and T-TRK-48 wait for it.
+- Next: T-P6-85 and T-P6-88 change the generality census; after they merge, the rebase needs check-step 88 again, since a declaration they newly extract can meet the new refusals.
