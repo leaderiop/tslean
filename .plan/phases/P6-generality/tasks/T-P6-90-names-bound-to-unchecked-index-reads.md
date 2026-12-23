@@ -3,7 +3,7 @@ id: T-P6-90
 title: "With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf134-impl-T-P6-90
 claimed_at: 2026-12-23T05:04:54Z
 size: M
@@ -148,3 +148,22 @@ With T-P6-86, tempo's `fromISO` is refused `TSL-E246` at the name `Y` (`src/date
 - Deviations: none
 - Open: none new
 - Next: review of this diff, then the pre-merge gate.
+
+### 2026-12-23T07:58Z · wf134-rev-T-P6-90 · review → in-progress (changes requested)
+- F1 and F2 of the first review are fixed: every `null` element read tried is `TSL-E246` (list under Probes), and the `Infinity` mutant is killed. Two small findings remain, both on the `T | null` half of the same line. No wrong value was found.
+- Findings:
+  - [ ] **F3 (false statement in the spec).** The `TSL-E246` row of EL-COMP-008 now says of an element typed `null`, "or `T | null`": "no type of the model holds both `null` and `undefined` (`TSL-E103` with the flag on)". That is true of a `null` element and false of a `T | null` one: `number | null | undefined` is `option(num, both)`, and with the flag on `export function f(xs: (number | null)[], i: number): boolean { return xs[i] === null }` is extracted, as are the same read bound to a name, in a template, returned at `number | null | undefined`, and under `??`. The doc comment of `uncheckedIndexReadType` (`expr.ts`) says the same. Give the two cases their own reasons: a `null` element has no type for `null | undefined` (`TSL-E103` with the flag on); a `T | null` element is refused with the flag off as a limit of this lowering, which builds only `T | undefined` and not `none: "both"`. Keep the refusal; lowering that read is not part of this task.
+  - [ ] **F4 (missing test).** Surviving mutant: `element.k !== "option"` removed from that line. All of `packages/front` (9493 tests) and `packages/translate` (3381) stay green with it. `const x = xs[i]; return x === null` over `(number | null)[]` is then extracted at the nested type `option(option(num, null), undef)`, which only the translator stops (`TSL-E500`). Before this task such a name was refused at its declaration; now this guard alone refuses it. Add two refused fixture functions over `(number | null)[]`: a direct read and a name.
+- Acceptance, on the branch rebased onto `a139f4fb5` (plan commits only, no conflict):
+  - `npx vitest run packages/front/test/unchecked-index-names.test.ts packages/translate/test/unchecked-index-names.test.ts` → exit 0, 131 passed
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `tsl-census.mjs --corpus generality --check` → exit 0 each
+  - `npx vitest run packages/front` and `npx vitest run packages/translate` → exit 0 each, but run with the F4 mutant applied; not re-run on the clean tree
+  - `pnpm check` → not run (no approval)
+- Cheap gates → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-90`, `check-registries`, `check-links`, `check-ccr`; the eight train-bounce guard files → exit 0, 312 passed. No tracker edit on the branch. The per-module check-steps were not re-run.
+- Tree: `ebe4a0bd96db21f9264cf6c41848b78ff3f939f0` (before this entry), base `a139f4fb5`
+- Baseline-only: n/a (no full check run)
+- Probes: 11 hand-applied mutants of `expr.ts` and `stmt.ts` against `unchecked-index-names` and `unchecked-index-uses` (front): 9 killed, 2 survivors. One is F4. The other, `type.k` for `element.k` in the `null` clause, is equivalent as far as tried: an alias of `null`, and an alias of that alias, already read as `null`. Dropping `nullAliased` from the test's list is caught. About 50 throwaway functions extracted flag off and flag on (`null` elements through aliases, maps, patterns, parameters, `??`, `!`, `typeof`, a test, a nested array, a generic; constants and labels as tests): each one extracted with the flag off is extracted with it on. Extraction only: no new Node-against-Lean rows beyond the committed ones.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none claimed.
+- Next: fix F3 and F4 (text, a comment and two fixture functions). The reviewer then reads that diff, re-applies the F4 mutant and runs the pre-merge gate.
