@@ -1193,6 +1193,12 @@ function lowerFunctionDeclaration(
   externals: TsirExternal[],
 ): DeclarationOutcome[] {
   const name = declarationName(statement) ?? "<anonymous>"
+  // Another declaration of the name (a module augmentation) adds an overload (T-P6-96): a call may be typed by it, and the
+  // body is not checked against it. `overloadGap` has judged a set the file writes before its implementation comes here.
+  if (ownSignature(ctx, statement) === undefined) {
+    const diagnostic = refuseStmt(ctx, "TSL-E230", statement, `another declaration of ${name} (a module augmentation, for example) adds a call signature: a call may be typed by it, and the body is not checked against it`)
+    return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
   if (hasTypeParameters(statement)) {
     return lowerGenericInstances(ctx, statement, name, rel, functions, externals, (node, instanceName, bindings) =>
       instanceOf(hoisted(lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings)), name, isDefaultExport(statement)),

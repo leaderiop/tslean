@@ -166,8 +166,7 @@ describe("the other readers of a function's own signature (T-P6-93)", () => {
         "}",
       ],
     })
-    for (const name of ["defaulted", "pattern", "inferred", "set"]) expect(e.outcomes.filter((o) => o.decl === `v:src/a.ts#${name}`).map((o) => [o.status, ...o.codes]), name).toEqual([["refused", "TSL-E230"]])
-    expect(e.outcomes.filter((o) => o.decl === "v:src/a.ts#awaited").map((o) => [o.status, ...o.codes])).toEqual([["refused", "TSL-E406"]])
+    for (const name of ["defaulted", "pattern", "inferred", "awaited", "set"]) expect(e.outcomes.filter((o) => o.decl === `v:src/a.ts#${name}`).map((o) => [o.status, ...o.codes]), name).toEqual([["refused", "TSL-E230"]])
     expect(e.program.diagnostics.map((d) => d.message)).toContainEqual(expect.stringContaining("the checker sees 2 call signatures: another declaration of the name adds one"))
     expect(status(e, "control")).toEqual(["extracted"])
   })
