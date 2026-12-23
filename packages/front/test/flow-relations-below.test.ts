@@ -90,6 +90,10 @@ export function lambdaDeep(): number { return call((p): HS => ({ inner: { a: p.a
 export function lambdaParam(s: HS): number { return call((_p): HS => s) }
 function callRecursive(f: (p: Bare) => Extra): number { return f({ next: undefined }).next === undefined ? 0 : 1 }
 export function lambdaRecursive(): number { return callRecursive((p): Bare => ({ next: p })) }
+export interface ExtraAfter { readonly next: ExtraAfter | undefined; readonly extra?: string }
+function callRecursiveAfter(f: (p: Bare) => ExtraAfter): number { return f({ next: undefined }).next === undefined ? 0 : 1 }
+export function lambdaRecursiveAfter(): number { return callRecursiveAfter((p): Bare => ({ next: p })) }
+export function lambdaThrows(): number { return call((_p): HS => { throw new Error("none") }) }
 `
 
 const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
@@ -163,6 +167,9 @@ describe("a gap excused at the value does not excuse one below it", () => {
     ["lambda", "reads `(result).inner.n`"],
     ["lambdaParam", "reads `(result).note`"],
     ["lambdaRecursive", "reads `(result).next.extra`"],
+    // Refused before too, by the widening's own first path.
+    ["lambdaRecursiveAfter", "reads `(result).extra`"],
+    ["lambdaThrows", "reads `(result).note`"],
   ])("%s is refused: it %s", T, (name, text) => refused(name, "TSL-E305", text))
 
   it.each(["siblingDeep", "ownOnly", "recursiveDeep", "intoVariantDeep", "lambdaDeep"])("%s, exact as deep as its gaps, is extracted", T, (name) => extracted(name))
@@ -188,6 +195,12 @@ describe("the relations of exact.ts on declaration tables", () => {
     expect(missingOnWidening(ref("HS"), ref("DH"), decls)).toEqual({ path: "inner.n", nested: true })
     expect(missingOnWidening(array(ref("HS")), array(ref("HD")), decls)).toEqual({ path: "[].note", nested: true })
     expect(missingOnWidening(ref("S"), ref("D"), decls)).toEqual({ path: "n", nested: false })
+  })
+
+  it("missingOnWidening starts below the value inside a container: a recursive element keeps its shortest path", () => {
+    const decls = table({ Bare: { next: option(ref("Bare")) }, After: { next: option(ref("After")), extra: option(NUM) } })
+    expect(missingOnWidening(array(ref("Bare")), array(ref("After")), decls)).toEqual({ path: "[].extra", nested: true })
+    expect(missingOnWidening(ref("Bare"), ref("After"), decls)).toEqual({ path: "next.extra", nested: true })
   })
 
   it("missingOnWidening looks below in every variant the value can be", () => {
