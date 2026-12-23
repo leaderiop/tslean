@@ -3,9 +3,9 @@ id: T-P6-92
 title: "The truthiness of an absent union value narrowed to one member: `if (x instanceof Date) …; if (!x) …` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf134-impl-T-P6-92
+claimed_at: 2026-12-23T05:04Z
 size: S
 priority: normal
 depends_on: [T-P6-85]
