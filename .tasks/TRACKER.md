@@ -27,13 +27,11 @@ Sizes: S = 163, M = 82, L = 23 · remaining effort ≈ 2.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-TRK-48](epics/TRK/tasks/T-TRK-48-one-declaration-lens-again.md) | The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so |  | S | front | — |
+_None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 1/2 (T-TRK-47)
+- `packages/front/src/lower/expr.ts`: 2/2 (T-P6-100, T-TRK-47)
 - `packages/translate/src/expr.ts`: 1/2 (T-P6-100)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
@@ -743,7 +741,7 @@ T-TRK-47 → T-TRK-EXIT
 
 ## 9. Warnings
 
-_None._
+- active overlap: T-TRK-47 and T-P6-100: packages/front/src/lower/expr.ts
 
 ## 10. Regenerated artifacts
 
