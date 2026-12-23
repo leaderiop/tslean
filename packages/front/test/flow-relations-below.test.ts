@@ -44,6 +44,10 @@ export function argBelow(o: { readonly p: W }): number { return readsOnly(o) }
 export function argOwn(o: OwnOnly): number { return readsOnly(o) }
 export function argBoth(o: OwnAndBelow): number { return readsOnly(o) }
 export function argBothEscapes(o: OwnAndBelow): number { return handsBack(o).p.x }
+export type OwnOrBelow = { readonly kind: "own"; readonly p: Pt } | { readonly kind: "below"; readonly p: W }
+export type BothOwn = { readonly kind: "own"; readonly p: Pt } | { readonly kind: "too"; readonly p: Pt }
+export function argSecondPart(o: OwnOrBelow): number { return readsOnly(o) }
+export function argBothParts(o: BothOwn): number { return readsOnly(o) }
 
 export class Link {
   readonly next: Link | undefined
@@ -147,6 +151,11 @@ describe("widerRecordFlow looks at the fields of a record class", () => {
     await refused("argBoth", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
     await refused("argBothEscapes", "TSL-E214", "own property `q` flows to the class type Outer")
     expect((await judged("argBothEscapes")).messages).toContain("handsBack can let the narrowed value out")
+  })
+
+  it("an argument of a union type is judged below in each part, not only in the first", T, async () => {
+    await extracted("argBothParts")
+    await refused("argSecondPart", "TSL-E214", "`z` (at `.p` of the value) flows to the class type Pt")
   })
 
   it("a recursive class pair met again below the value drops its key there too", T, () => refused("linkWide", "TSL-E214", "`w` (at `.next` of the value) flows to the class type Link"))
