@@ -3,7 +3,7 @@ id: T-P6-98
 title: "A function type written alike in each signature of an overload set is one type: `format` of tempo"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf136-impl-T-P6-98
 claimed_at: 2026-12-23T15:47Z
 size: S
@@ -48,7 +48,7 @@ An overload set whose signatures each write the same function type (`partFilter?
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - `DateInput | FormatOptions`.
@@ -143,3 +143,13 @@ An overload set whose signatures each write the same function type (`partFilter?
 - Baseline-only: yes (no failure in the suites run). Flakes: none. Hubs: none held.
 
 train: ready
+
+### 2026-12-23T18:50Z · wf136-train-4 · review → done (merge train, §9.1)
+- full gate: train wf136-train-4, `TSL_CHECK_PROFILE=ci pnpm check` → exit 1, vitest the only step not ok (97 others ok): 655 of 660 files, 18255 passed, 16 failed: the 3 known `evaluate-decision.differential` tests and 13 load flakes (below). Accepted as green under §11 rule 10 (baseline-only: yes apart from those flakes); the "`pnpm check` exits 0" box is ticked on that basis, no run exited 0. It skips check-step 68 and the 6 Stryker-starting test files (§14).
+- Flakes: 13 tests in 4 files, each a timeout of the test or of a process it starts. Load (1 minute): 22.33 at the start of the gate, 209.31 at the highest reading during it, 20.45 at the end; not recorded at each failure. Each file re-run alone once, whole, on the same tree → exit 0 (load before, after):
+  - `packages/translate/test/oracle.test.ts` (3 failed: "loops agree with Node; …", "`++`/`--`, compound assignment, …", "a plain `export default function f` …"): 16 passed (19.36, 23.05)
+  - `packages/cli/test/pipeline.test.ts` (1: "project-sorry: …"): 60 passed (23.05, 23.98)
+  - `tests/mutation-gate.test.ts` (7: five of "(a) a red package admits only its remediation …", "exit-scope", "exit-hash"): 107 passed (23.98, 22.90)
+  - `packages/cli/test/verify.test.ts` (2: "exits 0, writes a schema-valid report …", "a well-typed project: …"): 42 passed (22.90, 32.72)
+- Train: T-P6-98 alone, on `main` b4661d8ad (after train wf134-train-3), no conflict; the gate ran on fa7b0e09a. `main` then moved by plan commits only (to 602b0a331); the branch was rebased onto it without conflict, identical to the gated tree outside `.plan` and `.tasks`, and `check-plan`, `check-plan --touches-diff T-P6-98`, `tests/check-plan.test.ts`, `typecheck:packages`, `check-registries`, `check-links`, `check-ccr` were re-run → exit 0.
+- R4 on the top of the stack: `--check` of `gen-tsir-goldens`, `gen-corpus-lean` and the generality census, `drt-mutation.mjs --check-fresh` → exit 0; nothing to regenerate.
