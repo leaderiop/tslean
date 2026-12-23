@@ -87,7 +87,7 @@ C03.3: owner aliases "are handled again in each table". D-03 Verification: "Owne
   - `pnpm check` exits 0 (reviewer line): deferred to §9 step 5
 - Tree: code tree `31c7c20d58c79862650a17e2a5e5a191c6acd7e0` (this entry changes only the task file); base `8d4b7588a`
 - Baseline-only: yes
-- Probes: 42 hand mutants of rule (d) (each owner class, anchor, operator, chain step, switch boundary, scope, both-readings loop, sort and the `findAll` wiring), 42 killed by the rule (d) and self-test cases of `tests/check-builtin-ids.test.ts`. The first round left 8 survivors: 3 guards were redundant and are removed, 5 got samples. On the edited front lines:
+- Probes: 42 hand mutants of rule (d) (each owner class, anchor, operator, chain step, switch boundary, scope, both-readings loop, sort and the `findAll` wiring), 42 killed by the rule (d) and self-test cases of `tests/check-builtin-ids.test.ts`. The first round left 9 survivors: 3 guards were redundant and are removed, 6 got samples. On the edited front lines:
   - `owner !== "Map"` inverted → `receiver-mutation.test.ts` "admits the group-by-head shape"
   - `member === "Map#get"` → `false` → the same test, and `t-trk-49-map-read.test.ts`
   - `member === "Map#get"` → `true` → `t-trk-49-map-read.test.ts`. It survived the whole front suite (9089 tests) before this file: no test read a write-back map with `has`
