@@ -3,7 +3,7 @@ id: T-P6-93
 title: "An overload implementation with a defaulted or destructuring parameter, or no result annotation, is lowered: `format` and `parse` of tempo"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-93
 claimed_at: 2026-12-23T05:05Z
 size: S
@@ -54,10 +54,10 @@ T-P6-85 lowers an overload set from its implementation but refuses these three f
 3. State the rule of T-P6-85 where functions are specified (EL-COMP-005) and in the `FunctionDeclaration` row of EL-COMP-016.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/overload-implementations.test.ts packages/translate/test/overload-implementations.test.ts packages/front/test/overloaded-functions.test.ts` → exit 0: the shapes of `format` and `parse`, one overload whose parameter type is not the implementation's, an inferred result an overload does not honour (refused), Node-vs-Lean rows
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/overload-implementations.test.ts packages/translate/test/overload-implementations.test.ts packages/front/test/overloaded-functions.test.ts` → exit 0: the shapes of `format` and `parse`, one overload whose parameter type is not the implementation's, an inferred result an overload does not honour (refused), Node-vs-Lean rows
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -91,3 +91,22 @@ T-P6-85 lowers an overload set from its implementation but refuses these three f
 - Flakes: none
 - Deviations: 1. the goal of extracting `format` and `parse` themselves is not reached (above). 2. A union of a string and a record is not modelled, so the fixture's options object is a list of strings. 3. Three rows of T-P6-85's refused fixture (`defaulted`, `pattern`, `unannotated`) are now extracted and moved to the new fixture.
 - Open: T-P6-96 (filed, critical-path): on `main`, an overload that a module augmentation adds to a PLAIN annotated function is not judged and its callers are extracted at the overload's result type. T-P6-98 (filed): function types written in each signature.
+
+### 2026-12-23T11:19Z · wf136-impl-T-P6-93 · blocked → in-progress → review
+- Did: unblocked (T-P6-90 `done`; plan commit 7908155f6 takes the task over and adds `packages/front/test/lower-panic.test.ts` to `touches`), rebased onto `main` (T-P6-90, T-P6-91 and T-P6-94 landed since), and made the four `lower-panic.test.ts` edits the entry above lists. No source change since that entry.
+  - Rebase conflicts, all in §8 files: `spec/README.md` (entry renumbered to revision 1.377) and `spec/components/008-tsl-diagnostics.md` (now revision 1.105, the 1.103 of the entry above is T-P6-90's); the generality census was not merged but regenerated on the rebased tree.
+- Acceptance:
+  - `npx vitest run packages/front/test/overload-implementations.test.ts packages/translate/test/overload-implementations.test.ts packages/front/test/overloaded-functions.test.ts` → exit 0, 70 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census: tempo `TSL-E230` 5 → 4, `TSL-E103` 6 → 7, extracted unchanged
+  - hand-applied mutants, all re-applied on the rebased tree → 17 of 17 killed (Probes)
+  - `npx vitest run packages/front` → exit 0, 204 files, 9616 passed, on the final tree
+  - `pnpm check` → box deferred to §9 step 5. I ran it once under §7 exception (c) (the signature reads of three call sites moved to `ownSignature`, a new import in `adapters/async.ts`): `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, 18104 passed, 3 failed, the known `evaluate-decision.differential` tests
+- Gates: `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0, 360 passed. `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-93`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples`, `drt-mutation.mjs --check-fresh`, `npx vitest run tests/vitest-projects.test.ts tests/check-plan.test.ts` → exit 0; check-steps 10, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 74, 75, 83, 84, 85, 86, 88 → exit 0
+- After the full check the branch was rebased once more, over plan commits only (`7908155f6..206f7e50b`), before the front run above.
+- Baseline-only: yes
+- Probes (mutation → a killing test; the front `overload-implementations.test.ts` unless named): `ownSignature` answers the first listed signature → `overloaded-declaration.test.ts`; admits no call signature → `destructuring-parameters.test.ts` constructor; admits its own beside others → augmentation; refuses every set → `overloaded-declaration.test.ts`; refuses its own whenever listed → `default-parameter-values.test.ts`; default value read from the first listed signature → extraction row; pattern, inferred result, async result read from it → augmentation (each); inferred result of a set refused → extraction row; async result of a set refused → the async row; parameters compared at the name's type → extraction row; set compared with its first overload, inferred result not compared → `overloaded-declaration.test.ts`; advice never → refused rows; advice always → `overloaded-functions.test.ts`; panic not contained → `tsapi.test.ts`
+- Regenerated artifacts: generality census (above); goldens, Lean corpus and DRT mutation report unchanged
+- Hubs: none held
+- Flakes: none
+- Deviations: those of the entry above stand. **`format` and `parse` of tempo are still not extracted**: `parse` waits on `TSL-E103` (`string | ParseOptions`), `format` on `TSL-E230` for the function type literal written in each signature (T-P6-98), then `TSL-E103`; the tests cover their signatures with a list for the options object and a named filter type.
+- Open: T-P6-96, T-P6-98 (both filed).
