@@ -1934,17 +1934,16 @@ function refuseUnserialized(ctx: LowerContext, args: readonly TsirExpr[], nodes:
   const types = typeResolverOf(ctx)
   const declared = "`JSON.stringify` then answers `undefined`, which its declared type `string` does not say"
   const [value, replacer] = args
-  if (value !== undefined && !("code" in value.type) && !isUnknownType(value.type)) {
+  if (value !== undefined && !isUnknownType(value.type)) {
     const why = unserializedValue(value.type, types)
     if (why !== undefined) return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` ${why}: ${declared}; test the value first, or serialize it inside an array or a record`)
-    if (types.fields?.(value.type) !== undefined) {
-      const checked = certain(() => ctx.adapter.typeAt(nodes[0]!))
-      if (checked === undefined || certain(() => ctx.adapter.properties(checked)).some((p) => certain(() => ctx.adapter.symbolName(p)) === "toJSON")) {
-        return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` has a \`toJSON\`, whose result is serialized in its place and may be \`undefined\`: ${declared}`)
-      }
+    // Read from the checker: the record of a class does not hold its methods.
+    const checked = certain(() => ctx.adapter.typeAt(nodes[0]!))
+    if (checked === undefined || certain(() => ctx.adapter.properties(checked)).some((p) => certain(() => ctx.adapter.symbolName(p)) === "toJSON")) {
+      return refuseExpr(ctx, "TSL-E214", nodes[0]!, `the argument of \`JSON.stringify\` has a \`toJSON\`, whose result is serialized in its place and may be \`undefined\`: ${declared}`)
     }
   }
-  if (replacer === undefined || "code" in replacer.type) return undefined
+  if (replacer === undefined) return undefined
   const resolved = types.resolve(replacer.type)
   const called = resolved.k === "option" ? types.resolve(resolved.some) : resolved
   const why = called.k === "fn" ? unserializedValue(called.result, types) : undefined

@@ -3,6 +3,8 @@
 // three of the finding (`h`, `n`, `len`) answers `undefined` for some argument and is refused; each `text*` export always
 // answers a string and stays the form or the opaque external.
 
+import { Option } from "effect"
+
 export type MaybeNumber = number | undefined
 export type Kind = "a" | "b"
 export interface Point {
@@ -73,6 +75,8 @@ export const absentToJson = (): string => JSON.stringify({ toJSON: (): undefined
 export const absentUnknown = (v: unknown): string => JSON.stringify(v)
 export const absentAny = (v: any): string => JSON.stringify(v)
 export const libraryValue = (): string => JSON.stringify(new Date(0))
+export const libraryOption = (v: Option.Option<number>): string => JSON.stringify(v)
+export const absentParsed = (s: string): string => JSON.stringify(JSON.parse(s))
 // A replacer or an indent changes nothing for the first argument, however the call is spelled.
 export const absentIndent = (v?: number): string => JSON.stringify(v, null, 2)
 export const absentReplacer = (v?: number): string => JSON.stringify(v, () => 1)
