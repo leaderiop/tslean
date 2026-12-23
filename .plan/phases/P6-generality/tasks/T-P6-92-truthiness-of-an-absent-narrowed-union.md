@@ -3,7 +3,7 @@ id: T-P6-92
 title: "The truthiness of an absent union value narrowed to one member: `if (x instanceof Date) …; if (!x) …` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf134-impl-T-P6-92
 claimed_at: 2026-12-23T05:04Z
 size: S
@@ -55,7 +55,7 @@ The test `!x` is emitted as `!(Option.any (fun present => !present.units.isEmpty
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - New narrowings.
@@ -101,3 +101,8 @@ The test `!x` is emitted as `!(Option.any (fun present => !present.units.isEmpty
 - R4: no regenerated artifact listed, none stale. hub packages/translate/src/expr.ts: clean (T-P6-89, T-P6-90 and T-P6-93 do not change it). baseline-only: not measured, no full check was run.
 
 train: ready
+
+### 2026-12-23T09:20Z · wf134-train-1 · review → done (merge train, §9.1)
+- full gate: train wf134-train-1, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; vitest 641 of 642 files, 17973 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (baseline-only: yes). It skips check-step 68 and the 6 Stryker-starting test files (§14).
+- Train: T-P6-92, then T-P6-90, stacked on `main` a139f4fb5 with no conflict; the gate ran on the top of the stack, 2115d3dca. `main` had not moved when it ended. Only the handoff commits follow it.
+- R4 on the top of the stack: `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0; nothing to regenerate.
