@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { LibraryRegistry, discoverAreaEntries, type LibraryModelEntry } from "../src/registry/index.ts"
 import { extractProgram as extractKeepingEffects } from "../src/lower/module.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
@@ -63,6 +64,13 @@ import { memoInTests } from "./support/extract-cache.ts"
  * (with `PANIC_SITE_ALL=1` for every read of the line) narrow a run; `PANIC_STATIC=0`
  * skips the two source scans, so a mutation is judged by fault injection alone. */
 const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+/** The default registry, every function of `tsl-shapes` declared deterministic: extraction refuses a caller of a package
+ * function whose result nothing fixes (T-P6-89), and a refused caller would hide a lost read of the external's record. */
+class ShapesRegistry extends LibraryRegistry {
+  override get(id: LibraryModelEntry["id"]): LibraryModelEntry | undefined {
+    return super.get(id) ?? (id.startsWith("pkg:tsl-shapes/") ? { id, kind: "fn", status: "opaque", deterministic: true } : undefined)
+  }
+}
 /** The panic fixture first (it holds the refusals the property is built around); the others reach the
  * contained reads it does not. A key already swept in an earlier fixture is not swept again. */
 interface Target {
@@ -234,7 +242,7 @@ async function run(target: Target, at: number | undefined, trace = false, sticky
           },
     )
     const project = projectOf(target)
-    const options = { repoRoot: project.repoRoot, ...(target.only === undefined ? {} : { onlyModule: target.only }) }
+    const options = { repoRoot: project.repoRoot, ...(target.package === undefined ? {} : { registry: new ShapesRegistry(await discoverAreaEntries()) }), ...(target.only === undefined ? {} : { onlyModule: target.only }) }
     const result = await (target.keepEffects === true ? extractKeepingEffects(project.tsconfig, { ...options, keepEffectComputations: true }) : extractProgram(project.tsconfig, options))
     const items = new Map<string, string>()
     const externals = new Map<string, string>()
