@@ -69,6 +69,11 @@ export function successOfResult(f: (n: number) => Effect.Effect<W>): (n: number)
 export function successFirst(e: Effect.Effect<FirstWide>): Effect.Effect<Rec> { return e }
 export function successSecond(e: Effect.Effect<SecondWide>): Effect.Effect<Rec> { return e }
 export function successNone(e: Effect.Effect<NoneWide>): Effect.Effect<Rec> { return e }
+
+export interface Handle<T> {}
+export function handle(h: Handle<W>): Handle<Pt> { return h }
+export function handleField(s: { readonly h: Handle<W> }): { readonly h: Handle<Pt> } { return s }
+export function handleOfEffect(e: Effect.Effect<W>): Handle<Pt> { return e }
 `
 
 const FLAGS = { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], lib: ["es2022"] }
@@ -153,4 +158,8 @@ describe("an Effect's success value is converted", () => {
   ])("%s is refused at %s", T, refused)
 
   it.each(["successSafe", "successNone"])("%s, which drops nothing at a class, is extracted", T, extracted)
+
+  // `Handle` is opaque in the model: no conversion rebuilds its type argument (between two of them it is the identity, and
+  // the translator has none from an Effect).
+  it.each(["handle", "handleField", "handleOfEffect"])("%s, into a library type that is no Effect, is extracted", T, extracted)
 })

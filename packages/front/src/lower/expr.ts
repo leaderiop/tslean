@@ -31,7 +31,7 @@ import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
-import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
+import { effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
 import { RelatedPairs, noteArgumentNarrowings, type ArgumentNarrowing } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
@@ -3427,9 +3427,10 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
       }
       return widerRecordFlow(ctx, source.result, target.result, decls, `${path}()`, pairs)
     case "lib": {
-      // An Effect into another Effect type: the success value, its first type argument, is the only channel converted.
-      const given = source.k === "lib" ? source.args[0] : undefined
-      const into = target.args[0]
+      // An Effect into another Effect type: the success value is the only channel converted. Any other library type's
+      // arguments are no part a conversion rebuilds: an opaque one is passed as it is, or the translator refuses it.
+      const given = effectChannels(source)?.[0]
+      const into = effectChannels(target)?.[0]
       return given === undefined || into === undefined ? undefined : widerRecordFlow(ctx, given, into, decls, `${path}(success)`, pairs)
     }
     default:
