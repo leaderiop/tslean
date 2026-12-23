@@ -3356,9 +3356,8 @@ function parametersTarget(ctx: LowerContext, scratch: DetachedMapper, target: Ch
   const signature = certain(() => ctx.adapter.callSignatures(target))[0]
   if (signature === undefined) return undefined
   const { parameters, rest } = certain(() => ctx.adapter.signatureShape(signature))
-  const params = certain(() => parameters).map((parameter, index) => {
-    const isRest = rest && index === parameters.length - 1
-    const type = certain(() => (isRest ? ctx.adapter.typeOfSymbol(parameter) : ctx.adapter.parameterType(signature, index)))
+  const params = certain(() => parameters).map((parameter) => {
+    const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
     return (type === undefined ? undefined : scratch.map(type, node)) ?? UNKNOWN_TYPE
   })
   return { k: "fn", params, result: UNKNOWN_TYPE, throws: null, ...(rest ? { rest: true } : {}) }

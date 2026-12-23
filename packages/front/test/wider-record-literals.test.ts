@@ -18,7 +18,7 @@ export class TB { readonly k: "b" = "b"; readonly y: number = 0 }
 const FILES: Readonly<Record<string, string>> = {
   "classes.ts": CLASSES,
   "literals.ts": `import { Effect } from "effect"
-import { each, eachAny, eachRest } from "callbacks"
+import { eachAny, eachRest, readsAny } from "callbacks"
 export class Pt { readonly x: number = 0; readonly y: number = 0 }
 export interface W { readonly x: number; readonly y: number; readonly z: number }
 export interface Same { readonly x: number; readonly y: number }
@@ -60,7 +60,8 @@ export function holdsUnknown(h: HoldW): HoldPt { return h }
 export function anyBeside(): number { return eachAny((p: Pt) => p.x) }
 export function restOfTarget(): number { return eachRest((n: number, a: Pt, b: Pt) => 1) }
 export function restOfBoth(): number { return eachRest((n: number, ...ps: readonly Pt[]) => 1) }
-export function noFunction(): number { return each(new Pt()) }
+export function restSecond(): number { return eachRest((n: number, a: Same, b: Pt) => 1) }
+export function noFunction(p: Pt): number { return readsAny(p) }
 `,
   "unions.ts": `${CLASSES}export interface WTA { readonly k: "a"; readonly x: number; readonly z: number }
 export interface WTB { readonly k: "b"; readonly y: number; readonly z: number }
@@ -103,7 +104,7 @@ export function reads(o: { readonly h: XY }): { readonly h: Reads | TB } { retur
 
 /** A package whose callbacks have no whole TSIR type (an \`any\`). */
 const CALLBACKS = `export interface W { readonly x: number; readonly y: number; readonly z: number }
-export declare function each(p: { readonly x: number }): number
+export declare function readsAny(p: { readonly x: number; readonly extra?: any }): number
 export declare function eachAny(f: (w: W, extra: any) => any): number
 export declare function eachRest(f: (n: number, ...ws: readonly W[]) => any): number
 `
@@ -195,7 +196,13 @@ describe("a type the mapper has no whole TSIR type for, or that holds an `unknow
     ["anyBeside", "(param 1)", "Pt"],
     ["restOfTarget", "(param 2)", "Pt"],
     ["restOfBoth", "(param 2)", "Pt"],
+    ["restSecond", "(param 3)", "Pt"],
   ])("%s is refused at %s", T, refusedIn("literals.ts"))
+
+  it("noFunction, whose target has no TSIR type and is no function, is refused for its callee alone", T, async () => {
+    const got = await judged("literals.ts", "noFunction")
+    expect(got.found.map((d) => d.message)).toEqual([expect.stringContaining("hands the parameter `p` to the external")])
+  })
 
   it("safeFlat, which drops nothing at a class, is extracted", T, () => extractedIn("literals.ts")("safeFlat"))
 })
