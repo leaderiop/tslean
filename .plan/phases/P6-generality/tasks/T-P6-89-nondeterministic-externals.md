@@ -3,12 +3,12 @@ id: T-P6-89
 title: "No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()`"
 phase: P6
 lane: front
-status: claimed
+status: blocked
 owner: wf132-impl-T-P6-89
 claimed_at: 2026-12-22T23:26Z
 size: M
 priority: critical-path
-depends_on: [T-P6-60]
+depends_on: [T-P6-60, T-P6-85]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/catalogue.ts"
