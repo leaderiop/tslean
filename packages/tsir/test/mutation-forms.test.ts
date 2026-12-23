@@ -286,6 +286,14 @@ describe("the string, Math and Set.has forms (T-P2-63)", () => {
     expect(formById("String.includes").accepts(recv(str, []), identity)).toBe("an `includes` needle that is not a string")
   })
 
+  it.each(["trim", "trimStart", "trimEnd"])("%s (T-P6-99): no argument, over a string value", (member) => {
+    const of = (receiver: TsirType | null, args: readonly TsirType[] = []) => outcome(`lib:es/String#prototype.${member}`, recv(receiver, args, str))
+    expect(of(str)).toBe(`String.${member}`)
+    expect(of(lit(" ab "))).toBe(`String.${member}`)
+    for (const receiver of [null, num, lit(1), arr(str), opt(str), opaque]) expect(of(receiver)).toBe("refused: the receiver is not a string value")
+    expect(of(str, [str])).toBe(`refused: String.${member} expects 0 argument(s)`)
+  })
+
   it("every Math form names itself when an argument is not a plain number", () => {
     for (const member of ["floor", "ceil", "trunc", "round", "abs", "sign"]) {
       expect(outcome(`lib:es/Math#${member}`, recv(null, [lit(1.5)]))).toBe(`Math.${member}`)

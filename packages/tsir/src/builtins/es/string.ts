@@ -19,6 +19,10 @@ const rows: RowSeed[] = [
   { owner: "String", member: "at", placement: "instance", facts: {}, forms: ["String.at"], spec: "ECMA-262 §22.1.3.2" },
   // T-P0-78: a search over UTF-16 code units, `TsLean.JsString.includes` (EL-COMP-012 §6, §8).
   { owner: "String", member: "includes", placement: "instance", facts: {}, forms: ["String.includes"], spec: "ECMA-262 §22.1.3.8" },
+  // T-P6-99: the white space of ECMA-262 §22.1.3.32.1 off the ends, `TsLean.JsString.trim` and its halves (EL-COMP-012 §9).
+  { owner: "String", member: "trim", placement: "instance", facts: {}, forms: ["String.trim"], spec: "ECMA-262 §22.1.3.32" },
+  { owner: "String", member: "trimEnd", placement: "instance", facts: {}, forms: ["String.trimEnd"], spec: "ECMA-262 §22.1.3.33" },
+  { owner: "String", member: "trimStart", placement: "instance", facts: {}, forms: ["String.trimStart"], spec: "ECMA-262 §22.1.3.34" },
 ]
 
 registerArea(

@@ -95,6 +95,20 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     expect(row.facts.throws).toEqual({ k: "never" })
   })
 
+  it("String.trim, trimStart, trimEnd (T-P6-99): each row is modelled by its one form, which never throws; the Annex B aliases have none", () => {
+    for (const [member, spec] of [["trim", "§22.1.3.32"], ["trimEnd", "§22.1.3.33"], ["trimStart", "§22.1.3.34"]] as const) {
+      const id = `lib:es/String#prototype.${member}`
+      const row = rowOf(id)
+      expect(row.forms.map((f) => f.id), member).toEqual([`String.${member}`])
+      expect(row.spec, member).toBe(`ECMA-262 ${spec}`)
+      expect(selectForm(row, { receiver: str, args: [], result: str }, identity), member).toEqual({ k: "form", form: expect.objectContaining({ id: `String.${member}` }) })
+      const call: Extract<TsirExpr, { readonly k: "libCall" }> = { k: "libCall", model: id, form: `String.${member}`, receiver: null, args: [], type: str } as never
+      expect(libCallThrows(call), member).toBeNull()
+      expect(row.facts.throws, member).toEqual({ k: "never" })
+    }
+    for (const member of ["trimLeft", "trimRight"]) expect(rowOf(`lib:es/String#prototype.${member}`).forms, member).toEqual([])
+  })
+
   it("Array.concat is modelled only for exactly one array argument of the same element type", () => {
     const row = rowOf("lib:es/Array#prototype.concat")
     expect(selectForm(row, { receiver: numArray, args: [numArray], result: numArray }, identity).k).toBe("form")

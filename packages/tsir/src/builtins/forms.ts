@@ -38,6 +38,9 @@ export const FORM_IDS = [
   "String.split",
   "String.at",
   "String.includes",
+  "String.trim",
+  "String.trimStart",
+  "String.trimEnd",
   "String.replace:regexp",
   "String.split:regexp",
   "RegExp.literal",
@@ -632,7 +635,8 @@ function nestedWitness(expr: TsirExpr): JsonWitness {
  * parameter, a local, a field, a call) has a key SET R-Exact fixes but an ORDER the model does not carry. Such a value
  * serializes without user code and without a JavaScript throw. A top-level value that may be `undefined` is not modelled
  * (`JSON.stringify(undefined)` is `undefined`, not a string), nor a union, a `bigint` (a TypeError), a Map or Set
- * (`{}`). The call stays the opaque external then. */
+ * (`{}`). A call that is not modelled stays the opaque external only when it always answers a string (or throws): one
+ * that may answer `undefined` is refused `TSL-E214` by the front end (T-P6-94, EL-COMP-011 §12). */
 export function jsonStringifyShape(type: TsirType, element: boolean, witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string> = new Set()): JsonShape | string {
   if (!isTypeShaped(type)) return "a value whose type has no TSIR mapping"
   if (types.enumerates?.(type) === true) return { k: "str" }
@@ -824,6 +828,11 @@ function jsonParseResultRejection(result: TsirType, types: TypeResolver): string
   if (isUnknownType(result)) return undefined
   const shape = jsonParseShape(result, types)
   return typeof shape === "string" ? `a \`JSON.parse\` cast to ${shape}` : undefined
+}
+
+/** A white-space trimming member (T-P6-99): no argument, over a string value. */
+function trimForm(id: "String.trim" | "String.trimStart" | "String.trimEnd"): CallForm {
+  return { id, args: { min: 0, max: 0 }, accepts: (call) => (call.receiver !== null && isStrType(call.receiver) ? undefined : "the receiver is not a string value") }
 }
 
 const FORMS: Record<FormId, CallForm> = {
@@ -1124,6 +1133,12 @@ const FORMS: Record<FormId, CallForm> = {
       return call.args[1] === undefined || isNumType(call.args[1]) ? undefined : "an `includes` position that is not a plain number"
     },
   },
+  // `s.trim()` / `s.trimStart()` / `s.trimEnd()` (ECMA-262 §22.1.3.32, .34, .33; T-P6-99): the string without the
+  // WhiteSpace and LineTerminator code units at both ends, the start or the end (`TsLean.JsString.trim` and its two
+  // halves, EL-COMP-012 §9), over a string value (a string-literal-typed receiver included). No argument, no throw.
+  "String.trim": trimForm("String.trim"),
+  "String.trimStart": trimForm("String.trimStart"),
+  "String.trimEnd": trimForm("String.trimEnd"),
   "Math.max": { id: "Math.max", args: { min: 0, max: Infinity }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.max` argument that is not a plain number") },
   "Math.min": { id: "Math.min", args: { min: 0, max: Infinity }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.min` argument that is not a plain number") },
   "Math.floor": { id: "Math.floor", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Math.floor` argument that is not a plain number") },

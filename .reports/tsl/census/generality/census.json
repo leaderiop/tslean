@@ -82,22 +82,22 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 19,
+      "extracted": 64,
       "typeOnly": 19,
       "reexport": 72,
-      "refused": 110,
+      "refused": 65,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 24,
-        "rate": 0.1622,
+        "endToEnd": 69,
+        "rate": 0.4662,
         "reexports": 72,
         "values": {
           "declarations": 123,
-          "extracted": 19,
-          "translated": 19,
-          "endToEnd": 19,
-          "frontRefused": 104,
+          "extracted": 64,
+          "translated": 64,
+          "endToEnd": 64,
+          "frontRefused": 59,
           "translatorRefused": 0
         },
         "types": {
@@ -110,20 +110,20 @@
       },
       "verifyAgrees": true,
       "realmReliance": {
-        "extracted": 19,
-        "reliant": 3,
+        "extracted": 64,
+        "reliant": 42,
         "realms": {
           "realm.6": 0,
-          "realm.7": 2,
-          "realm.8": 3
+          "realm.7": 41,
+          "realm.8": 37
         }
       },
-      "errorDiagnostics": 114,
-      "unattributedDiagnostics": 0,
+      "errorDiagnostics": 69,
+      "unattributedDiagnostics": 6,
       "translation": {
         "values": {
-          "extracted": 19,
-          "emitted": 19,
+          "extracted": 64,
+          "emitted": 64,
           "refused": 0
         },
         "types": {
@@ -196,13 +196,13 @@
     "libraries": 3,
     "measured": 3,
     "declarations": 637,
-    "extracted": 52,
+    "extracted": 97,
     "typeOnly": 135,
     "reexport": 112,
-    "refused": 338,
+    "refused": 293,
     "values": {
-      "extracted": 52,
-      "emitted": 52,
+      "extracted": 97,
+      "emitted": 97,
       "refused": 0
     },
     "types": {
@@ -213,15 +213,15 @@
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 75,
-      "rate": 0.1429,
+      "endToEnd": 120,
+      "rate": 0.2286,
       "reexports": 112,
       "values": {
         "declarations": 296,
-        "extracted": 51,
-        "translated": 51,
-        "endToEnd": 51,
-        "frontRefused": 245,
+        "extracted": 96,
+        "translated": 96,
+        "endToEnd": 96,
+        "frontRefused": 200,
         "translatorRefused": 0
       },
       "types": {
@@ -235,13 +235,6 @@
     "endToEndLibraries": 3,
     "valueTranslationRate": 1,
     "codeRanking": [
-      {
-        "code": "TSL-E240",
-        "declarations": 46,
-        "libraries": {
-          "tempo@e80e7f2": 46
-        }
-      },
       {
         "code": "TSL-E213",
         "declarations": 44,
@@ -296,10 +289,10 @@
       },
       {
         "code": "TSL-E214",
-        "declarations": 12,
+        "declarations": 13,
         "libraries": {
           "std-semver@f834d02": 5,
-          "tempo@e80e7f2": 6,
+          "tempo@e80e7f2": 7,
           "zod@ca42965": 1
         }
       },
@@ -916,7 +909,7 @@
       },
       "examples": {
         "tempo@e80e7f2": {
-          "decl": "v:src/diffHours.ts#diffHours",
+          "decl": "src/diffHours.ts@1147",
           "message": "Malformed spec annotation: `//@ts-ignore` — the keyword must be `requires`, `ensures` or `exact`, not `ts-ignore`"
         }
       },
@@ -934,7 +927,7 @@
       },
       "examples": {
         "tempo@e80e7f2": {
-          "decl": "v:src/diffHours.ts#diffHours",
+          "decl": "src/diffHours.ts@1147",
           "message": "Spec annotation is not attached to a function: no declaration follows the `//@` block"
         }
       },
@@ -1470,6 +1463,24 @@
     {
       "stage": "extract",
       "code": "TSL-E214",
+      "construct": "line 44",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/nearestDay.ts#nearestDay",
+          "message": "This expression form is outside the verified subset: line 44: `addDay`, which reads the host clock, is called in a loop: every iteration is a new read, and one place in the program names one read (H-18, T-P6-60)"
+        }
+      },
+      "rank": 49
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E214",
       "construct": "unsupported expression form",
       "class": "construct",
       "declarations": 1,
@@ -1483,7 +1494,7 @@
           "message": "This expression form is outside the verified subset: unsupported expression form (SyntaxKind 231)"
         }
       },
-      "rank": 49
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1501,7 +1512,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 50
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -2131,7 +2142,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 51
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -2149,835 +2160,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 52
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "addDay throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/addDay.ts#addDay",
-          "message": "Function throws values of several distinct types: addDay throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
       "rank": 53
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "addHour throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/addHour.ts#addHour",
-          "message": "Function throws values of several distinct types: addHour throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 54
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "addMillisecond throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/addMillisecond.ts#addMillisecond",
-          "message": "Function throws values of several distinct types: addMillisecond throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 55
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "addMinute throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/addMinute.ts#addMinute",
-          "message": "Function throws values of several distinct types: addMinute throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 56
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "addSecond throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/addSecond.ts#addSecond",
-          "message": "Function throws values of several distinct types: addSecond throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 57
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "date throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/date.ts#date",
-          "message": "Function throws values of several distinct types: date throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 58
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "dayEnd throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/dayEnd.ts#dayEnd",
-          "message": "Function throws values of several distinct types: dayEnd throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 59
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "dayOfYear throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/dayOfYear.ts#dayOfYear",
-          "message": "Function throws values of several distinct types: dayOfYear throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 60
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "dayStart throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/dayStart.ts#dayStart",
-          "message": "Function throws values of several distinct types: dayStart throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 61
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffDays throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffDays.ts#diffDays",
-          "message": "Function throws values of several distinct types: diffDays throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 62
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffHours throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffHours.ts#diffHours",
-          "message": "Function throws values of several distinct types: diffHours throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 63
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffMilliseconds throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffMilliseconds.ts#diffMilliseconds",
-          "message": "Function throws values of several distinct types: diffMilliseconds throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 64
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffMinutes throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffMinutes.ts#diffMinutes",
-          "message": "Function throws values of several distinct types: diffMinutes throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 65
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffMonths throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffMonths.ts#diffMonths",
-          "message": "Function throws values of several distinct types: diffMonths throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 66
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffSeconds throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffSeconds.ts#diffSeconds",
-          "message": "Function throws values of several distinct types: diffSeconds throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 67
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffWeeks throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffWeeks.ts#diffWeeks",
-          "message": "Function throws values of several distinct types: diffWeeks throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 68
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "diffYears throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/diffYears.ts#diffYears",
-          "message": "Function throws values of several distinct types: diffYears throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 69
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "hourEnd throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/hourEnd.ts#hourEnd",
-          "message": "Function throws values of several distinct types: hourEnd throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 70
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "hourStart throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/hourStart.ts#hourStart",
-          "message": "Function throws values of several distinct types: hourStart throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 71
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "isAfter throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/isAfter.ts#isAfter",
-          "message": "Function throws values of several distinct types: isAfter throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 72
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "isBefore throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/isBefore.ts#isBefore",
-          "message": "Function throws values of several distinct types: isBefore throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 73
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "isEqual throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/isEqual.ts#isEqual",
-          "message": "Function throws values of several distinct types: isEqual throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 74
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "isFuture throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/isFuture.ts#isFuture",
-          "message": "Function throws values of several distinct types: isFuture throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 75
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "isPast throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/isPast.ts#isPast",
-          "message": "Function throws values of several distinct types: isPast throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 76
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "minuteEnd throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/minuteEnd.ts#minuteEnd",
-          "message": "Function throws values of several distinct types: minuteEnd throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 77
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "minuteStart throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/minuteStart.ts#minuteStart",
-          "message": "Function throws values of several distinct types: minuteStart throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 78
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "monthDays throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/monthDays.ts#monthDays",
-          "message": "Function throws values of several distinct types: monthDays throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 79
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "monthEnd throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/monthEnd.ts#monthEnd",
-          "message": "Function throws values of several distinct types: monthEnd throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 80
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "monthStart throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/monthStart.ts#monthStart",
-          "message": "Function throws values of several distinct types: monthStart throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 81
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "nearestDay throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/nearestDay.ts#nearestDay",
-          "message": "Function throws values of several distinct types: nearestDay throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 82
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "sameDay throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/sameDay.ts#sameDay",
-          "message": "Function throws values of several distinct types: sameDay throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 83
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "sameHour throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/sameHour.ts#sameHour",
-          "message": "Function throws values of several distinct types: sameHour throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 84
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "sameMillisecond throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/sameMillisecond.ts#sameMillisecond",
-          "message": "Function throws values of several distinct types: sameMillisecond throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 85
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "sameMinute throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/sameMinute.ts#sameMinute",
-          "message": "Function throws values of several distinct types: sameMinute throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 86
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "sameMonth throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/sameMonth.ts#sameMonth",
-          "message": "Function throws values of several distinct types: sameMonth throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 87
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "sameSecond throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/sameSecond.ts#sameSecond",
-          "message": "Function throws values of several distinct types: sameSecond throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 88
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "sameYear throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/sameYear.ts#sameYear",
-          "message": "Function throws values of several distinct types: sameYear throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 89
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "setHour throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/setHour.ts#setHour",
-          "message": "Function throws values of several distinct types: setHour throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 90
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "setMilliseconds throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/setMilliseconds.ts#setMilliseconds",
-          "message": "Function throws values of several distinct types: setMilliseconds throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 91
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "setMinutes throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/setMinutes.ts#setMinutes",
-          "message": "Function throws values of several distinct types: setMinutes throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 92
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "setSeconds throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/setSeconds.ts#setSeconds",
-          "message": "Function throws values of several distinct types: setSeconds throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 93
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "weekEnd throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/weekEnd.ts#weekEnd",
-          "message": "Function throws values of several distinct types: weekEnd throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 94
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "weekStart throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/weekStart.ts#weekStart",
-          "message": "Function throws values of several distinct types: weekStart throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 95
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "yearDays throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/yearDays.ts#yearDays",
-          "message": "Function throws values of several distinct types: yearDays throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 96
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "yearEnd throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/yearEnd.ts#yearEnd",
-          "message": "Function throws values of several distinct types: yearEnd throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 97
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E240",
-      "construct": "yearStart throws 2 distinct types",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/yearStart.ts#yearStart",
-          "message": "Function throws values of several distinct types: yearStart throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything)) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)"
-        }
-      },
-      "rank": 98
     },
     {
       "stage": "extract",
@@ -3012,7 +2195,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 99
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -3030,7 +2213,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 100
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -3048,7 +2231,7 @@
           "message": "A closure mutates a captured local, or the capture is observed through another path: the lambda assigns the captured local \"d\" (line 25): JS mutates the shared binding, the model would mutate a copy inside the callback"
         }
       },
-      "rank": 101
+      "rank": 56
     },
     {
       "stage": "extract",
@@ -3066,7 +2249,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 102
+      "rank": 57
     },
     {
       "stage": "extract",
@@ -3084,7 +2267,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 103
+      "rank": 58
     }
   ],
   "typeInput": [

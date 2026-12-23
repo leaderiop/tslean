@@ -232,4 +232,44 @@ theorem pow_neg_exp_fails :
 -- Node truncates a fractional position ("ab".includes("b", 1.5) === true); the model erased it and fails nonIntegral.
 #guard (JsString.includes (JsString.ofUnits #[0x61, 0x62]) (JsString.ofUnits #[0x62]) (some .frac) : JsResult Unit Bool).run = some (.error (.model .nonIntegral))
 
+-- JsString.trim, trimStart, trimEnd, the call forms of the same names (T-P6-99, ECMA-262 §22.1.3.32 to .34): total
+-- functions that take the WhiteSpace and LineTerminator units off the ends. Each expected value is Node's, shown in the
+-- comment above the guard; U+FEFF is white space, U+200B is not, and an inner white space unit stays.
+-- Node: " \u0009ab\u00a0\u000a".trim() === "ab"
+#guard JsString.trim (JsString.ofUnits #[0x20, 0x09, 0x61, 0x62, 0xA0, 0x0A]) = (JsString.ofUnits #[0x61, 0x62])
+-- Node: " \u0009ab\u00a0\u000a".trimStart() === "ab\u00a0\u000a"
+#guard JsString.trimStart (JsString.ofUnits #[0x20, 0x09, 0x61, 0x62, 0xA0, 0x0A]) = (JsString.ofUnits #[0x61, 0x62, 0xA0, 0x0A])
+-- Node: " \u0009ab\u00a0\u000a".trimEnd() === " \u0009ab"
+#guard JsString.trimEnd (JsString.ofUnits #[0x20, 0x09, 0x61, 0x62, 0xA0, 0x0A]) = (JsString.ofUnits #[0x20, 0x09, 0x61, 0x62])
+-- Node: "\ufeffa\ufeffb\ufeff".trim() === "a\ufeffb"
+#guard JsString.trim (JsString.ofUnits #[0xFEFF, 0x61, 0xFEFF, 0x62, 0xFEFF]) = (JsString.ofUnits #[0x61, 0xFEFF, 0x62])
+-- Node: "\ufeffa\ufeffb\ufeff".trimStart() === "a\ufeffb\ufeff"
+#guard JsString.trimStart (JsString.ofUnits #[0xFEFF, 0x61, 0xFEFF, 0x62, 0xFEFF]) = (JsString.ofUnits #[0x61, 0xFEFF, 0x62, 0xFEFF])
+-- Node: "\ufeffa\ufeffb\ufeff".trimEnd() === "\ufeffa\ufeffb"
+#guard JsString.trimEnd (JsString.ofUnits #[0xFEFF, 0x61, 0xFEFF, 0x62, 0xFEFF]) = (JsString.ofUnits #[0xFEFF, 0x61, 0xFEFF, 0x62])
+-- Node: "\u200ba\u200b".trim() === "\u200ba\u200b"
+#guard JsString.trim (JsString.ofUnits #[0x200B, 0x61, 0x200B]) = (JsString.ofUnits #[0x200B, 0x61, 0x200B])
+-- Node: "\u200ba\u200b".trimStart() === "\u200ba\u200b"
+#guard JsString.trimStart (JsString.ofUnits #[0x200B, 0x61, 0x200B]) = (JsString.ofUnits #[0x200B, 0x61, 0x200B])
+-- Node: "\u200ba\u200b".trimEnd() === "\u200ba\u200b"
+#guard JsString.trimEnd (JsString.ofUnits #[0x200B, 0x61, 0x200B]) = (JsString.ofUnits #[0x200B, 0x61, 0x200B])
+-- Node: " \ud83d\u2028\ude00 ".trim() === "\ud83d\u2028\ude00"
+#guard JsString.trim (JsString.ofUnits #[0x20, 0xD83D, 0x2028, 0xDE00, 0x20]) = (JsString.ofUnits #[0xD83D, 0x2028, 0xDE00])
+-- Node: " \ud83d\u2028\ude00 ".trimStart() === "\ud83d\u2028\ude00 "
+#guard JsString.trimStart (JsString.ofUnits #[0x20, 0xD83D, 0x2028, 0xDE00, 0x20]) = (JsString.ofUnits #[0xD83D, 0x2028, 0xDE00, 0x20])
+-- Node: " \ud83d\u2028\ude00 ".trimEnd() === " \ud83d\u2028\ude00"
+#guard JsString.trimEnd (JsString.ofUnits #[0x20, 0xD83D, 0x2028, 0xDE00, 0x20]) = (JsString.ofUnits #[0x20, 0xD83D, 0x2028, 0xDE00])
+-- Node: "\u3000\u1680\u2000\u200a\u202f\u205f\u2029\u000d\u000b\u000c".trim() === ""
+#guard JsString.trim (JsString.ofUnits #[0x3000, 0x1680, 0x2000, 0x200A, 0x202F, 0x205F, 0x2029, 0x0D, 0x0B, 0x0C]) = (JsString.ofUnits #[])
+-- Node: "\u3000\u1680\u2000\u200a\u202f\u205f\u2029\u000d\u000b\u000c".trimStart() === ""
+#guard JsString.trimStart (JsString.ofUnits #[0x3000, 0x1680, 0x2000, 0x200A, 0x202F, 0x205F, 0x2029, 0x0D, 0x0B, 0x0C]) = (JsString.ofUnits #[])
+-- Node: "\u3000\u1680\u2000\u200a\u202f\u205f\u2029\u000d\u000b\u000c".trimEnd() === ""
+#guard JsString.trimEnd (JsString.ofUnits #[0x3000, 0x1680, 0x2000, 0x200A, 0x202F, 0x205F, 0x2029, 0x0D, 0x0B, 0x0C]) = (JsString.ofUnits #[])
+-- Node: "".trim() === ""
+#guard JsString.trim (JsString.ofUnits #[]) = (JsString.ofUnits #[])
+-- Node: "".trimStart() === ""
+#guard JsString.trimStart (JsString.ofUnits #[]) = (JsString.ofUnits #[])
+-- Node: "".trimEnd() === ""
+#guard JsString.trimEnd (JsString.ofUnits #[]) = (JsString.ofUnits #[])
+
 end TsLean.Tests.Facade

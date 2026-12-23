@@ -214,6 +214,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/spread-merge-optional.test.ts",
   "packages/translate/test/spread-merge.test.ts",
   "packages/translate/test/string-includes.test.ts",
+  "packages/translate/test/string-trim.test.ts",
   "packages/translate/test/string-or-array-unions.test.ts",
   "packages/translate/test/string-or-date-union.test.ts",
   "packages/translate/test/string-relational-comparison.test.ts",

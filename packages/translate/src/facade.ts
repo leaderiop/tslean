@@ -233,6 +233,10 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
     // includes (s t : JsString) (fromIdx : Option JsNum)
     emit: (call) => ({ fn: "TsLean.JsString.includes", monadic: true, args: [...recv(call), call.args[0]!, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`] }),
   },
+  // `s.trim()`, `s.trimStart()`, `s.trimEnd()` (ECMA-262 §22.1.3.32 to .34, T-P6-99): total functions of the receiver.
+  "String.trim": pureFirst("TsLean.JsString.trim"),
+  "String.trimStart": pureFirst("TsLean.JsString.trimStart"),
+  "String.trimEnd": pureFirst("TsLean.JsString.trimEnd"),
   // T-P6-07 (EL-COMP-012 §6.1): the modelled regular-expression engine of `lean/TsLean/Regex.lean`. A literal builds its
   // value from the compiled pattern (pure); a match can exhaust the engine's fuel bound, so the members are fallible.
   // re.test(s): `test (re : RegExp) (s : JsString)`.

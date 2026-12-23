@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.11 |
+> | Revision | 1.12 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.12 (2026-12-23): CCR-EL-372 — T-P6-99 (ADR-EL-005; TSL-C3) §6: `s.trim()`, `s.trimStart()` and `s.trimEnd()` are the call forms `String.trim`, `String.trimStart` and `String.trimEnd`, emitted as the total functions of the same names, where each call was an opaque external that may throw anything. A receiver that is not a string value stays the opaque external. §9 cites the clauses of the edition the built-in catalogue cites. The white space set is unchanged. |
 > | Change History | 1.11 (2026-12-18): CCR-EL-340 — T-P6-73 (ADR-EL-001, ADR-EL-009, ADR-EL-015) §6.1: `String#matchAll` and a function replacement of `replace`/`replaceAll` run the engine. `s.matchAll(re)` is the form `String.matchAll:regexp` (`TsLean.JsString.matchAllRegExp`: the list of every match array) only where its iterator is consumed at once, as the iterable of a `for…of` or the operand of a spread in an array literal, and only for a literal with `g` at the call; there the front end types the call `REGEXP_MATCH_LIST_TYPE` (`(string | undefined)[][]`). Every other use (the iterator as a value, `Array.from`, a spread argument, no `g`, a `const` with `g`) keeps the iterator type, refused `TSL-E102`/`TSL-E305`/`TSL-E214`. `s.replace(re, fn)` and `s.replaceAll(re, fn)` are `String.replace:regexp:fn` / `String.replaceAll:regexp:fn` (`TsLean.JsString.replaceRegExpFn` / `replaceAllRegExpFn`): every match found first, then the replacer called per match with `TsLean.JsString.ReplacerCall` (the match array, the position, the string); each declared parameter is read at its kind (`replacerParamKind`: `string`, `string | undefined`, `number`), and a wrong one fails the model. The two `:fn` forms are `LASTINDEX_FREE_FORMS`; `matchAll` writes no argument (it matches on a clone). |
 > | Change History | 1.10 (2026-12-17): CCR-EL-335 — T-P6-44 (ADR-EL-001, ADR-EL-009, ADR-EL-015) §6.1: the match array and three more call forms of the engine. The TypeScript lib's `RegExpMatchArray` and `RegExpExecArray` map to `(string | undefined)[]` (`REGEXP_MATCH_ARRAY_TYPE`, Lean `List (Option JsString)`): the lib types the elements `string`, but a capture that did not participate is `undefined`, so every producer (a call form, a parameter, an opaque external) carries it; an element read at the lib's `string` type is a narrowing that fails the model on `undefined`, and a read of the array's own `index`, `input`, `groups` or `indices` is refused `TSL-E214`. New forms: `RegExp.exec` (`TsLean.RegExp.exec`, `test`'s receiver rule), `String.match:regexp` (`TsLean.JsString.matchRegExp`: `exec`'s array without `g`, every matched substring with `g`), `String.search:regexp` (`TsLean.JsString.searchRegExp`) and `String.replaceAll:regexp` (`TsLean.JsString.replaceAllRegExp`, only for a literal with `g` at the call: without `g` JavaScript throws a `TypeError`); all are `LASTINDEX_FREE_FORMS`. The module-state scan (EL-COMP-005 §2.1, `TSL-E244`) reads a `test`/`exec` call on a fresh literal or a `const` literal without `g` as writing nothing, through the lowering's own reading of the source (`regexSourceAt`). `matchAll` and a function replacement of `replace` stay the opaque external. A symbol-keyed member is no record field (`TSL-E102`, `symbolKeyOf`). |
 > | Change History | 1.9 (2026-12-13): CCR-EL-308 — T-P6-07 (ADR-EL-001, ADR-EL-009, ADR-EL-015) adds §6.1: a regular-expression literal is the modelled value `TsLean.RegExp` (the call form `RegExp.literal`, its pattern compiled by `compileRegex` of `@ts-lean/tsir/builtins`), matched by a backtracking engine over UTF-16 code units (code points under `u`) that follows ECMA-262 §22.2.2 (`lean/TsLean/Regex.lean`); the call forms `RegExp.test`, `String.replace:regexp` (a string replacement, GetSubstitution with `$n`) and `String.split:regexp` (RegExp.prototype[@@split], captures spliced in) are emitted to it. `RegExp.test` and `String.replace:regexp` are selected only on a fresh literal or a `const` literal without `g` (`lastIndex` unobservable), `String.split:regexp` on a literal or any `const` literal; every other receiver stays the opaque external (`TSL-E313`), every other pattern of `replace`/`split` too (a parameter may be sticky or a subclass), and a `replace`/`replaceAll`/`match`/`search` given a regular expression records the `lastIndex` write on it. Under `u` a back-reference compares characters, and a `\B` or negative lookahead that can match between the halves of a surrogate pair (a position V8 tries) is refused. What the engine does not carry is `TSL-E247` (EL-COMP-008); §6's regex sentence and §14's list narrow accordingly. |
@@ -142,6 +143,11 @@ search over UTF-16 code units, so a surrogate half matches inside a pair (`"😀
 empty needle is found at every clamped position (`"".includes("")` is `true`). A needle of another type (JavaScript
 converts it with `ToString`, and a RegExp needle throws a `TypeError`), a position that is not a plain number and a
 receiver that is not a string value stay the opaque external.
+
+The translator rows of `trim`, `trimStart` and `trimEnd` (§9) are the call forms `String.trim`, `String.trimStart` and
+`String.trimEnd`, recorded the same way: no argument, over a string value. Each emits the function of its name, which is
+total: the call throws nothing and cannot fail the model. A receiver that is not a string value stays the opaque external,
+and so do the Annex B aliases `trimLeft` and `trimRight`.
 
 A string serialized by the call form `JSON.stringify` (the JSON adapter, EL-COMP-011 §12) is quoted by
 `QuoteJSONString` (ECMA-262 §25.5.2.3, well-formed since ES2019) over its **code units**: a surrogate pair is copied,
@@ -323,8 +329,9 @@ A `frac` position fails `nonIntegral` in every row of this section.
 
 ## 9. `trim`
 
-`trim` / `trimStart` / `trimEnd` strip exactly the WhiteSpace ∪ LineTerminator
-set of ECMA-262 §22.1.3.33: `0x09 0x0A 0x0B 0x0C 0x0D 0x20 0xA0 0x1680
+`trim` / `trimStart` / `trimEnd` (ECMA-262 §22.1.3.32, §22.1.3.34, §22.1.3.33) strip
+exactly the WhiteSpace ∪ LineTerminator set of TrimString (§22.1.3.32.1; the sets are
+§12.2 and §12.3): `0x09 0x0A 0x0B 0x0C 0x0D 0x20 0xA0 0x1680
 0x2000–0x200A 0x2028 0x2029 0x202F 0x205F 0x3000 0xFEFF`. Notably `0x200B` is
 **not** whitespace, while `0xFEFF` and `0xA0` are. The grids pin both sides of
 this boundary.

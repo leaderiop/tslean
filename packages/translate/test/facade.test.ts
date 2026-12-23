@@ -187,6 +187,13 @@ describe("per-form emission (no Lean)", () => {
     expect(FORM_IDS.filter((form) => FACADE[form].names.includes("TsLean.JsString.includes"))).toEqual(["String.includes"])
   })
 
+  it("String.trim, trimStart, trimEnd (T-P6-99) are pure functions of the receiver, each its own Lean name", () => {
+    for (const member of ["trim", "trimStart", "trimEnd"] as const) {
+      expect(emit(call(`String.${member}`, { receiver: R, args: [], receiverType: STR })), member).toEqual({ fn: `TsLean.JsString.${member}`, monadic: false, args: [R] })
+      expect(FORM_IDS.filter((form) => FACADE[form].names.includes(`TsLean.JsString.${member}`)), member).toEqual([`String.${member}`])
+    }
+  })
+
   it("includes and indexOf lead with their equality function", () => {
     expect(emit(call("Array.includes:num", { receiver: R, args: ["(x)"] }))).toEqual({ fn: "TsLean.Array.includesM", monadic: true, args: ["TsLean.Array.sameValueZeroNumM", R, "(x)"] })
     expect(emit(call("Array.indexOf:num", { receiver: R, args: ["(x)"] }))).toEqual({ fn: "TsLean.Array.indexOfM", monadic: true, args: ["TsLean.Array.strictNumM", R, "(x)"] })

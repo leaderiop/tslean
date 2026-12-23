@@ -36,14 +36,15 @@ const RECOVERED = [
 
 /** The entries of that list a task modelled ON PURPOSE, each with its one form and the task that did: `Number.isFinite` /
  * `isInteger` / `isNaN` over a number are the `Number.*` forms onto the `TsLean.JsNum` predicates (T-P2-26); a string
- * needle in a string value is the `String.includes` form onto `TsLean.JsString.includes` (T-P0-78). Every other entry
- * stays opaque. */
-const INTERPRETED = ["lib:es/Number#isFinite", "lib:es/Number#isInteger", "lib:es/Number#isNaN", "lib:es/String#prototype.includes"] as const
+ * needle in a string value is the `String.includes` form onto `TsLean.JsString.includes` (T-P0-78), and `trim` of a string
+ * value the `String.trim` form onto `TsLean.JsString.trim` (T-P6-99). Every other entry stays opaque. */
+const INTERPRETED = ["lib:es/Number#isFinite", "lib:es/Number#isInteger", "lib:es/Number#isNaN", "lib:es/String#prototype.includes", "lib:es/String#prototype.trim"] as const
 const INTERPRETED_FORM: Readonly<Record<(typeof INTERPRETED)[number], string>> = {
   "lib:es/Number#isFinite": "Number.isFinite",
   "lib:es/Number#isInteger": "Number.isInteger",
   "lib:es/Number#isNaN": "Number.isNaN",
   "lib:es/String#prototype.includes": "String.includes",
+  "lib:es/String#prototype.trim": "String.trim",
 }
 
 /** The entries T-P0-45 gave a form over an `unknown` value ONLY (`Object.hasOwn` / `keys` of the carrier, onto
@@ -80,7 +81,6 @@ const TABLE: readonly Entry[] = [
   { lib: "lib:es/String#prototype.indexOf", ext: "x:es/String#prototype.indexOf", receiver: STR, args: [STR], result: NUM },
   { lib: "lib:es/String#prototype.slice", ext: "x:es/String#prototype.slice", receiver: STR, args: [NUM], result: STR },
   { lib: "lib:es/String#prototype.startsWith", ext: "x:es/String#prototype.startsWith", receiver: STR, args: [STR], result: BOOL },
-  { lib: "lib:es/String#prototype.trim", ext: "x:es/String#prototype.trim", receiver: STR, args: [], result: STR },
 ]
 
 const ARG_NAMES = ["a", "b", "c"]
@@ -108,14 +108,14 @@ const facadeNamesIn = (text: string): string[] => facadeNames().filter((name) =>
 const EXTERNAL = `${DEFAULT_LEAN_ROOT}.External`
 
 describe("the formerly pinned opaque built-ins stay opaque (T-BLT-21, C03.19)", () => {
-  it("the table is the deleted file's opaque list (13) minus the 4 entries T-P2-26 and T-P0-78 modelled: every other entry, once (9)", () => {
+  it("the table is the deleted file's opaque list (13) minus the 5 entries T-P2-26, T-P0-78 and T-P6-99 modelled: every other entry, once (8)", () => {
     expect(RECOVERED).toHaveLength(13)
     expect(TABLE.map((e) => e.lib)).toEqual(RECOVERED.filter((id) => !(INTERPRETED as readonly string[]).includes(id)))
-    expect(new Set(TABLE.map((e) => e.lib)).size).toBe(9)
-    expect(TABLE).toHaveLength(9)
+    expect(new Set(TABLE.map((e) => e.lib)).size).toBe(8)
+    expect(TABLE).toHaveLength(8)
   })
 
-  it("the 4 modelled entries have exactly their own form (T-P2-26, T-P0-78), so their removal from the table is deliberate", () => {
+  it("the 5 modelled entries have exactly their own form (T-P2-26, T-P0-78, T-P6-99), so their removal from the table is deliberate", () => {
     for (const id of INTERPRETED) {
       const row = builtinRow(builtinRef(id)!)
       expect(row.forms.map((f) => f.id), id).toEqual([INTERPRETED_FORM[id]])
