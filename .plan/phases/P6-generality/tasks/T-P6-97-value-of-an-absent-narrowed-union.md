@@ -39,6 +39,8 @@ export function chain(x: string | Date | undefined): number | undefined { if (x 
 
 The read is typed `Option JsString` and its Lean value is still the `Option` of the declared sum (`narrow` in `expr.ts` returns no narrowing when the use type is an option): "Application type mismatch: … has type `Option Sum_StringOrDate`". The failure is loud (the module does not build), never a wrong value. Fields, tuple members and array elements read the declared option the same way.
 
+Also measured by the reviewer of T-P6-92, the same cause in a second `typeof` test: `x: string | number | boolean | null`, `if (typeof x === "string" || typeof x === "boolean") …` emits `Sum_NumberOrBoolean.tsTypeof present_2` over a payload that is still `Sum_StringOrNumberOrBoolean` ("Application type mismatch", loud; `typeofTerm` in `expr.ts`). Fix it here with a row of its own.
+
 ## Read first
 - `narrow`, `heldType` and `storedType` of `packages/translate/src/expr.ts` (hub), `typeofNarrowing` (`typeof-unions.ts`), T-P6-92, T-P6-57, T-P6-56
 
@@ -50,6 +52,7 @@ The read is typed `Option JsString` and its Lean value is still the `Option` of 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/translate/test/value-of-narrowed-unions.test.ts` → exit 0: Node-vs-Lean rows for a returned value, an argument, `||`, `&&`, `??` and `?.`, over a local, a field, a tuple member and an array element, with `null`, `undefined` and both
 - [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] The same test has Node-vs-Lean rows for a second `typeof` test of an already narrowed union that may still be absent
 - [ ] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
