@@ -818,7 +818,8 @@ export function lowerPatternPropertyRead(ctx: LowerContext, at: Node, obj: TsirE
  * exists yet: a later ADR-EL-001 construct). Two elements are refused whatever the use. A `null` element: no TSIR type is
  * `null | undefined` (`TSL-E103` with the flag on). A `T | null` element: a limit of this lowering, which builds only
  * `T | undefined`; the type of the read exists (an option with `none: "both"`, what the flag on gives), and an option
- * around the element's own would be another type. The type is kept as it is when the checker's type already admits
+ * around the element's own would be another type. An `unknown` element read in place stays `unknown`, which holds
+ * `undefined` (T-P6-100); bound to a name it keeps the option, and `stmt.ts` `bindName` refuses it. The type is kept as it is when the checker's type already admits
  * `undefined` (an element `T | undefined`, an optional-chain receiver), when the receiver is a tuple (a fixed member is
  * not read through an index signature), and when it is a deferred refusal (the declaration is refused anyway). */
 function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, type: TsirType, takesAbsent: () => boolean): TsirType | Diagnostic {
@@ -828,13 +829,23 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
   if (receiver.k === "tuple") return type
   const element = unaliased(type, decls)
   if ((element.k === "option" && element.none === "undef") || element.k === "undef" || element.k === "void") return type
-  if (element.k !== "option" && element.k !== "null" && takesAbsent()) return { k: "option", some: type, none: "undef" }
+  if (element.k !== "option" && element.k !== "null" && takesAbsent()) {
+    // `unknown` admits `undefined` itself: the read is an `unknown` value, absent or not, as with the flag on (T-P6-100).
+    if (isUnknownType(element) && !bindsName(ctx, node)) return type
+    return { k: "option", some: type, none: "undef" }
+  }
   return refuseExpr(
     ctx,
     "TSL-E246",
     node,
     "an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range",
   )
+}
+
+/** Is the read at `node` bound to a name: the initializer of a declaration, or an element of an array pattern (located at
+ * its name)? */
+function bindsName(ctx: LowerContext, node: Node): boolean {
+  return node.kind === SyntaxKind.Identifier || useOf(ctx, node).parent?.kind === SyntaxKind.VariableDeclaration
 }
 
 /** The use of an index read takes the absent value `undefined` as JavaScript produces it, so the option-typed read means
