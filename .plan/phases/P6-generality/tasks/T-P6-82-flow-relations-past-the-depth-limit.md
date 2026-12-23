@@ -111,3 +111,25 @@ The refusals protect against a model that differs from JavaScript (a dropped key
 - Deviations: (1) the path in the message changes for one kind of flow refused before: a recursive type whose gap comes after the recursive field. The old path repeated the field until the limit (`next.next.next.next.next.next.next.s.note`), the new one names an early occurrence (`next.s.note`). Paths of non-recursive flows are unchanged. (2) A second walk key, the position (above). (3) `touches` lists `test/fixtures/deep-flow-relations/**`, not used.
 - Open: filed on `main` in `3671983c9`, both soundness: **T-P6-83** (`widerRecordFlow` does not look at the fields of a record class; a first gap excused by shallow exactness hides a gap below it), which T-TRK-48 now waits for; **T-P6-84** (`throws.ts`, above), which T-TRK-47 now waits for. T-P6-EXIT depends on both.
 - Next: T-P6-83 starts from the `position` key.
+
+### 2026-12-23T00:00Z · wf131-rev-T-P6-82 · review, approved (train)
+- Verdict: **approved (train)**. The full gate is the train's (§9.1); the "`pnpm check` exits 0" line stays unticked.
+- Diff: the two source files, the new test and this file; no tracker. `node scripts/check-plan.mjs --touches-diff T-P6-82` → exit 0. Hub edit local to `widerRecordFlow`.
+- Rebased onto `main` twice: over T-P6-60 (code; `git range-diff`: all three commits identical), after which the gate below ran in full; then over four plan-only commits (`738545365..95af1c77f`), after which `deep-flow-relations.test.ts`, `check-plan` and check-step 87 ran.
+- Acceptance, re-run:
+  - `npx vitest run packages/front/test/deep-flow-relations.test.ts` → exit 0, 20 passed
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `tsl-census.mjs --corpus generality --check` → exit 0 each, before and after the first rebase
+  - `npx vitest run packages/front` → exit 0, 192 files, 9112 passed
+- Pre-merge gate: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `drt-mutation.mjs --check-fresh`; check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 87-mutation-demo-copy, 88-census-generality-fresh; `npx vitest run packages/tsir` (39 files, 2126 passed); the train-bounce guards plus `packages/translate/test/convert.test.ts` (9 files, 418 passed) → exit 0 each, 1-minute load 27 to 33.
+- Differential probe of the two `exact.ts` relations, `main` against this branch on random declaration tables: 92 890 comparisons on recursive tables, 120 000 on acyclic ones. No verdict differs, nor `nested`, nor `kind`. The path differs on recursive tables only, and is never longer. This confirms deviation (1), and the position key of deviation (2).
+- Extraction probe, `main` against branch: `W` 30 arrays deep into `Pt`, and `W` below 8 arrays with options between, go from extracted to refused `TSL-E214`; a recursion through an array is refused when unsafe (path `.p`, before `.kids[].kids[].kids[].p`) and extracted when safe.
+- Mutations: 19 on the new test file, 15 killed.
+  - Killed: a walk limit restored in each relation, unordered key, key without position, key of kinds only, a cap of 24 pairs, a set shared by all walks, a new set per record field or per step below, the walk started inside, a `Map`'s entry tuple dropped, a function's result swapped.
+  - Survivor on the new walk: a new set at the array arm of `widerRecordFlow`; `record-class-wider-value`, `ownership-exact`, `call-flows` and `record-wider-value-plain` do not kill it either. It overflows on a recursion through an array and is reported `TSL-E241`, so it refuses and never extracts. Not blocking: the code is right (probe above). T-P6-83 edits this function and should add that row (`Tree { kids: Tree[]; p }`, safe and unsafe).
+  - Survivors on arms that this task only re-plumbs: the option arm of `widerRecordFlow` (killed by `record-class-wider-value.test.ts`); in `nonRecordFlow`, the arm of a union's variants and the arm of a narrowed option (not killed by the same four files; the rest of the front suite was not tried). For T-P6-83 too.
+- Audit (instruction 4): I searched the bounds again and read the code of `properlyContains`, `holdsNoRecord`, `unifyAgainst`, `typeArgumentsOf`, `mentionsTypeParameter`, `holdsRecord` and `keysWithin`; the table is right for those. The other rows I did not re-derive. `throws.ts` is the one unsafe walk found; T-P6-84 has it.
+- Deviations: (1) to (3) accepted. (1) departs from instruction 3, but only in the text of a refusal of a recursive type, where the old path was a product of the limit.
+- Hub `packages/front/src/lower/expr.ts`: clean (`git merge-tree --write-tree --name-only tsl/T-P6-88-unchecked-index-uses HEAD` → exit 0; T-P6-60 is merged).
+- R4: no regenerated artifact listed, none changed. Baseline-only: yes for the suites run; full check not run. Flakes: none.
+
+train: ready
