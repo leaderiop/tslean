@@ -3,7 +3,7 @@ id: T-P6-102
 title: "A contained checker panic while a record class is collected throws the extraction, or drops the class without a refusal"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf136-impl-T-P6-102
 claimed_at: 2026-12-23T18:53Z
 size: S
@@ -46,9 +46,9 @@ Neither accepts a wrong program. The first loses the whole project's output to o
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0 with the new target, red before the fix
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0 with the new target, red before the fix
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -56,3 +56,28 @@ Neither accepts a wrong program. The first loses the whole project's output to o
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T20:36Z · wf136-impl-T-P6-102 · in-progress → review
+- Did:
+  - `lowerClass` (`lower/module.ts`) refuses whole, `TSL-E241`, a class the type collection set aside after a contained panic; its constructor and members leave the program with it.
+  - `closeOverRefusedDependencies` also follows types: a function, constant or type that mentions a type with an outcome row and no declaration in any module is refused `TSL-E217`, to the fixpoint. Without it an importing module kept `extracted` functions over the missing record; the sweep does not see that, the new test does.
+  - `collect.ts`: a panic on the interface half of a class merged with an interface admitted the class as the record of its own fields only, and its users stayed `extracted` (a wrong type accepted). The class is now refused with the interface.
+  - Tests: sweep target `panic-classes`, first in the list. It is `additive`: it does not mark its lines as swept, so the later targets keep every panic position they had. Three tests state the exact outcomes and that no reference to an undeclared type is left.
+- Red before the fix: with the target added and `src` unchanged, 6 sweep tests failed (`symbolAt`, `typeAt`, `properties`, `typeOfSymbol`, `nodeText`, `sourceFileOf`), each `the extraction threw (… record slot n not found …)`.
+- Acceptance:
+  - `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0 (also after the rebase onto `main`)
+  - `npx vitest run packages/front` → exit 0, 9742 passed (load 5.36 at the end), before the rebase; the rebase brought no change under `packages/`
+  - `pnpm check` exits 0: deferred to §9 step 5
+- Cheap and pre-review gates, all exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-102`; `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`.
+- Mutations (hand-applied; run on `lower-panic.test.ts` with `PANIC_FIXTURES=panic-classes PANIC_STATIC=0`, and `unknown-passthrough-params.test.ts`): 20 of 21 killed. [each read] is "each read of the collection, faulted once", [half] is "either half of a class merged with an interface".
+  - set-aside guard removed → [each read]; guard on any code → `Slot.constructor is refused TSL-E101`; guard on any span → [each read]
+  - `lost` empty, functions / constants / types not checked, not transitive, `typeOnly` row kept, refused row overwritten, anonymous type reported, already refused type reported, `decl` ignored, `record` ignored → [each read]
+  - `lost` keeps declared types → `Batch is a type-only declaration`; any string key → `batchOf is extracted`
+  - dangling type kept, module of types only skipped → the closure does not end: killed by the 150 s limit (rc 124), not by an assertion
+  - set-aside interface forgotten → [half]; every interface taken as set aside → [each read]
+  - survivor: the `InterfaceDeclaration` filter of `asideInterfaces`. Equivalent on input that type-checks: an alias, an enum or a second class of the class's name is a duplicate identifier.
+- Behaviour change without a panic: a member that mentions a class record refused for an ordinary cause is now `TSL-E217` where it stayed `extracted` over an undeclared type. Goldens and the census are unchanged. This overlaps T-P6-106, whose implementer should re-measure first.
+- Deviations: `types/context.ts` was dropped from `touches` in the claim commit (Instruction 3): T-P6-103 holds it, and the fix does not need it. v0 never lowers a call of an instance method (`TSL-E213` with no panic), so the callers in the fixture are of constructors, an accessor and a static method. A same-module `new` of the class is refused `TSL-E205`, not `TSL-E217`: its type no longer maps. An intermediate full front run failed 2 tests (`RefusedClass`, `Slot.constructor`): the first guard was too wide, and it was narrowed.
+- Filed: T-P6-120 (with no panic, the constructor of a class merged with an interface builds a record without the interface's fields); T-P6-EXIT waits on it.
+- Hubs: none held. baseline-only: not applicable (no full check run).
+- Next: review.
