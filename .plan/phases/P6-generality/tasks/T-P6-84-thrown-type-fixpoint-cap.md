@@ -72,3 +72,23 @@ Measured with a scratch project on T-P6-82's branch (`throws.ts` is the same as 
 - Deviations: none
 - Open: none
 - Next: T-TRK-47 waits on this task.
+
+### 2026-12-23T00:01Z · wf132-rev-T-P6-84 · review → review (approved (train))
+- Verdict: approved (train). The diff is the cap's removal, the termination argument at the loop and the new test file; tracker diff empty; `check-plan.mjs --touches-diff T-P6-84` → exit 0.
+- Acceptance (re-run on the tree rebased onto 03218e5ee):
+  - `npx vitest run packages/front/test/thrown-type-long-chain.test.ts` → exit 0, 6 passed
+  - Cap restored at 100 → exit 1, 5 of the 6 tests fail (this and the probes below ran just before that rebase, on e2718903f; it brought only plan files)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `npx vitest run packages/front` → exit 0, 192 files, 9098 passed
+  - `pnpm check` exits 0 → not run: the merge train's (§9.1)
+- Pre-merge gate (same tree): `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `gen-corpus-lean.mjs --check` (158 files), `gen-loop-examples.mjs --check` → each exit 0; `npx vitest run packages/tsir` → exit 0, 2126 passed; the train-bounce guards (8 files) → exit 0, 312 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh → each exit 0.
+- Tree: f4b194bd39e8b5b303c1093326c623767c9e4748 before this entry; base 95af1c77f. The commits of `main` between 03218e5ee and this base change only `.plan/` files, so the runs above stand; `node scripts/check-plan.mjs` re-run after this last rebase.
+- Baseline-only: not applicable (no full check run)
+- Probes: 5 mutants run, 5 killed: cap 100 (5 tests fail), cap 129 (2), cap 500 (1), `changed` never set (5), only a caller's first callee merged (1). Throwaway probe (not committed): on 60 random call graphs of 20 to 299 functions, with cycles and several thrown types, `thrownByFn` equals an independent reachability computation at every function.
+- Regenerated artifacts: unchanged; none listed (R4: nothing to regenerate)
+- Flakes: none (1-minute load 18 to 31 during the runs)
+- Deviations: none claimed, none found
+- Open: a wording nit, not blocking: "declared callers first" (the loop's comment and the test) is the order of the synthetic programs; an extracted module's functions are sorted by name (`lower/module.ts`), so its rounds depend on the names. The conclusion is unaffected.
+- Next: board the train.
+
+train: ready
