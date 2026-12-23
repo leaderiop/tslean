@@ -3,9 +3,9 @@ id: T-P6-83
 title: "The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf133-impl-T-P6-83
+claimed_at: 2026-12-23T02:56Z
 size: S
 priority: critical-path
 depends_on: [T-P6-82]

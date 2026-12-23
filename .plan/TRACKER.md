@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 26 |
-| `claimed` | 6 |
+| `todo` | 25 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
@@ -556,7 +556,7 @@ Sizes: S = 193, M = 242, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-80](phases/P6-generality/tasks/T-P6-80-zone-offsets-after-the-table.md) | The DRT's zone is right after 2041: the oracle's zone of an offset table repeats the zone's final rules over the 400-year Gregorian cycle, so an instant past the table is no false divergence | lean | M |  | T-P6-77 |  | `done` | wf127-impl-T-P6-80 |
 | [T-P6-81](phases/P6-generality/tasks/T-P6-81-instanceof-date-spec-007-016.md) | Spec 007 §10 and spec 016 state the `instanceof Date` test: its located realm.7 reliance and its coverage row | process | S |  | T-P6-57, T-P6-60 |  | `done` | wf132-impl-T-P6-81 |
 | [T-P6-82](phases/P6-generality/tasks/T-P6-82-flow-relations-past-the-depth-limit.md) | The three flow relations decide every nesting depth: no widened record or non-record value is extracted past a walk limit | front | M | ★ | — |  | `done` | wf131-impl-T-P6-82 |
-| [T-P6-83](phases/P6-generality/tasks/T-P6-83-flow-relations-below-a-first-finding.md) | The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted | front | S | ★ | T-P6-82 |  | `todo` | — |
+| [T-P6-83](phases/P6-generality/tasks/T-P6-83-flow-relations-below-a-first-finding.md) | The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted | front | S | ★ | T-P6-82 |  | `claimed` | wf133-impl-T-P6-83 |
 | [T-P6-84](phases/P6-generality/tasks/T-P6-84-thrown-type-fixpoint-cap.md) | The thrown-type fixpoint runs until it is stable: no call chain is long enough to lose a thrown type | front | S | ★ | — |  | `done` | wf132-impl-T-P6-84 |
 | [T-P6-85](phases/P6-generality/tasks/T-P6-85-overloaded-functions.md) | An overloaded function is extracted through its implementation: `sameDay` and `diffDays` of tempo | front | M | ★ | T-P6-60 |  | `claimed` | wf132-impl-T-P6-85 |
 | [T-P6-86](phases/P6-generality/tasks/T-P6-86-default-values-in-destructuring-declarations.md) | A default value in a destructuring declaration is lowered: `const [, Y, M, D = d] = m` | front | S | ★ | T-P6-60 |  | `done` | wf132-impl-T-P6-86 |
