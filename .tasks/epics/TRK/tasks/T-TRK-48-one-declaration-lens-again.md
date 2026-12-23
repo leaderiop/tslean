@@ -3,7 +3,7 @@ id: T-TRK-48
 title: "The record and alias lookups that grew back outside `decls.ts` read the declaration lens, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: review
+status: done
 owner: wf134-impl-T-TRK-48
 claimed_at: 2026-12-23T14:06Z
 size: S
@@ -80,7 +80,7 @@ No wrong output is known: `holdsRecord` answers `true` past the bound (it refuse
 - [x] `npx vitest run tests/declaration-lens-guard.test.ts packages/tsir/test/decls.test.ts packages/front packages/translate` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -146,3 +146,11 @@ No wrong output is known: `holdsRecord` answers `true` past the bound (it refuse
 - Next: the merge train.
 
 train: ready
+
+### 2026-12-23T17:21Z · wf134-train-3 · review → done (merge train §9.1)
+- Did: boarded the branch alone at d3a1841ab, already linear on `main` 6deb3f790 (no rebase, no conflict); `main` did not move during the gate.
+- full gate: train wf134-train-3, `TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed", 658 of 659 test files, 18222 passed, 3 failed (the known `evaluate-decision.differential` tests)
+- Tree: the gate ran on d3a1841ab; only this task file changed after it.
+- Baseline-only: yes.
+- Regenerated artifacts: none listed, R4 not needed.
+- Flakes: none.
