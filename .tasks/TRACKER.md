@@ -27,11 +27,13 @@ Sizes: S = 163, M = 82, L = 23 · remaining effort ≈ 3 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-47](epics/TRK/tasks/T-TRK-47-one-id-parser-again.md) | No source outside `ids.ts` parses a TSIR id by hand, and a guard test keeps it so |  | S | front | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 2/2 (T-P6-83, T-P6-88)
+- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-83)
 - `packages/translate/src/expr.ts`: 0/2
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2

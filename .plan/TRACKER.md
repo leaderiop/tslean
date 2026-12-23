@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 26 |
-| `claimed` | 7 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 459 |
+| `done` | 461 |
 | `dropped` | 18 |
 | **total** | **519** |
 
@@ -558,10 +558,10 @@ Sizes: S = 194, M = 242, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-82](phases/P6-generality/tasks/T-P6-82-flow-relations-past-the-depth-limit.md) | The three flow relations decide every nesting depth: no widened record or non-record value is extracted past a walk limit | front | M | ★ | — |  | `done` | wf131-impl-T-P6-82 |
 | [T-P6-83](phases/P6-generality/tasks/T-P6-83-flow-relations-below-a-first-finding.md) | The flow relations look below a class pair and below a first finding: no second gap of one flow is extracted | front | S | ★ | T-P6-82 |  | `claimed` | wf133-impl-T-P6-83 |
 | [T-P6-84](phases/P6-generality/tasks/T-P6-84-thrown-type-fixpoint-cap.md) | The thrown-type fixpoint runs until it is stable: no call chain is long enough to lose a thrown type | front | S | ★ | — |  | `done` | wf132-impl-T-P6-84 |
-| [T-P6-85](phases/P6-generality/tasks/T-P6-85-overloaded-functions.md) | An overloaded function is extracted through its implementation: `sameDay` and `diffDays` of tempo | front | M | ★ | T-P6-60 |  | `claimed` | wf132-impl-T-P6-85 |
+| [T-P6-85](phases/P6-generality/tasks/T-P6-85-overloaded-functions.md) | An overloaded function is extracted through its implementation: `sameDay` and `diffDays` of tempo | front | M | ★ | T-P6-60 |  | `done` | wf132-impl-T-P6-85 |
 | [T-P6-86](phases/P6-generality/tasks/T-P6-86-default-values-in-destructuring-declarations.md) | A default value in a destructuring declaration is lowered: `const [, Y, M, D = d] = m` | front | S | ★ | T-P6-60 |  | `done` | wf132-impl-T-P6-86 |
 | [T-P6-87](phases/P6-generality/tasks/T-P6-87-regexp-constants-are-not-writable-state.md) | A module constant regular expression that no code can write is not module state: tempo's `iso8601Match` | front | S | ★ | T-P6-60 |  | `done` | wf132-impl-T-P6-87 |
-| [T-P6-88](phases/P6-generality/tasks/T-P6-88-index-reads-at-uses-that-take-undefined.md) | With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])` | front | S | ★ | T-P6-60 |  | `claimed` | wf132-impl-T-P6-88 |
+| [T-P6-88](phases/P6-generality/tasks/T-P6-88-index-reads-at-uses-that-take-undefined.md) | With `noUncheckedIndexedAccess` off, an index read is lowered where its use takes `undefined`: `Number(matches[2])` | front | S | ★ | T-P6-60 |  | `done` | wf132-impl-T-P6-88 |
 | [T-P6-89](phases/P6-generality/tasks/T-P6-89-nondeterministic-externals.md) | No call of a nondeterministic external is modelled as a constant: `Math.random()`, `performance.now()` | front | M | ★ | T-P6-60, T-P6-85 |  | `blocked` | wf132-impl-T-P6-89 |
 | [T-P6-90](phases/P6-generality/tasks/T-P6-90-names-bound-to-unchecked-index-reads.md) | With `noUncheckedIndexedAccess` off, a name bound to an index read is lowered where its uses take `undefined`: `const tz = m[8]`, `const [, Y] = m` | front | M | ★ | T-P6-86, T-P6-88 |  | `todo` | — |
 | [T-P6-91](phases/P6-generality/tasks/T-P6-91-function-inputs-that-vary.md) | What a theorem over a function-typed parameter or a port operation says of a JavaScript function that answers two equal calls differently: `f() - f()` | front | M | ★ | T-P6-89 |  | `todo` | — |
