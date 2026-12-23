@@ -3,7 +3,7 @@ id: T-P6-87
 title: "A module constant regular expression that no code can write is not module state: tempo's `iso8601Match`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf132-impl-T-P6-87
 claimed_at: 2026-12-22T23:25Z
 size: S
@@ -51,7 +51,7 @@ An exported `const r = /…/` is refused `TSL-E244` only when code the model doe
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census; the handoff lists tempo's outcomes before and after for the D-13 §6 core and names the next refusal of each
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Other module state.
@@ -126,3 +126,8 @@ An exported `const r = /…/` is refused `TSL-E244` only when code the model doe
 - Verdict: approved (train)
 
 train: ready
+
+### 2026-12-23T02:22Z · wf132-train-2 · review → done (merge train §9.1)
+- full gate: train wf132-train-2, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top 98a05581c ("run-check: all steps passed"; Test Files 1 failed | 630 passed, Tests 3 failed | 17621 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes). 1-minute load at start 9.07.
+- Stack: T-P6-86, T-P6-87. Position 2 of 2. Conflicts with T-P6-86, all resolved by the train (§9.1 step 2): `spec/README.md` (append-only: both entries kept, CCR-EL-365 is now revision 1.370; registries, links and ccr checks exit 0) and `.reports/tsl/census/generality/{census.json,report.md}` (regenerated with `node scripts/tsl-census.mjs --corpus generality`, then `--check` exit 0: tempo 17 extracted, TSL-C3 13.90 %, 73/525; compare-versions 5 extracted). R4: TSIR goldens (53) and Lean corpus (158) byte-identical; neither task lists the digest.
+- `main` moved during a first full gate (42657e44c to a0533f674: T-TRK-49, which touches `packages/front`; that gate had also exited 0, on 2a4032bd2). The stack was rebased onto a0533f674 without conflict and the full gate above was run again on it (§9.1 step 6).
