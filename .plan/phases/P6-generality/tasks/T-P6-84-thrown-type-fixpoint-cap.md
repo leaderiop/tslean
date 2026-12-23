@@ -3,7 +3,7 @@ id: T-P6-84
 title: "The thrown-type fixpoint runs until it is stable: no call chain is long enough to lose a thrown type"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf132-impl-T-P6-84
 claimed_at: 2026-12-22T23:24Z
 size: S
@@ -44,7 +44,7 @@ Measured with a scratch project on T-P6-82's branch (`throws.ts` is the same as 
 - [x] Hand-applied mutant: the cap restored, killed
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Any other rule of the thrown-type analysis.
@@ -92,3 +92,8 @@ Measured with a scratch project on T-P6-82's branch (`throws.ts` is the same as 
 - Next: board the train.
 
 train: ready
+
+### 2026-12-23T00:50Z · wf132-train-1 · review → done (merge train §9.1)
+- full gate: train wf132-train-1, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top c4b4a632c ("run-check: all steps passed"; Test Files 1 failed | 626 passed, Tests 3 failed | 17549 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes). 1-minute load at start 20.35.
+- Stack: T-P6-81, T-P6-84, no conflict. Position 2 of 2. R4: neither task lists a regenerated artifact, none changed.
+- `main` moved during the gate (95af1c77f to fd39f3951, `.plan/` files only). On the stack rebased onto fd39f3951, whose files outside `.plan/` are identical to the gated tree: `node scripts/check-plan.mjs`, `pnpm typecheck:packages`, `gen-tsir-goldens.mjs --check` (53), `gen-corpus-lean.mjs --check` (158), `npx vitest run tests/check-plan.test.ts` (235 passed), `check-registries`, `check-links`, `check-ccr` → each exit 0.
