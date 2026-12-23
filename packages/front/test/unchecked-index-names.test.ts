@@ -17,9 +17,10 @@ const FIXTURE = new URL("./fixtures/unchecked-index-names/", import.meta.url)
 const SAME_AS_ON = [
   "fromISO", "fromISODate",
   "unused", "number", "template", "kind", "isUndefined", "equals", "equalsLiteral", "twoNames", "nullish", "tested", "negated", "returned", "argument", "asserted",
-  "group", "property", "shared", "annotatedOption", "letName", "letShadowed", "letPattern", "forName", "alias", "parameterPattern", "callback",
+  "group", "property", "shared", "annotatedOption", "letName", "letShadowed", "letPattern", "forName", "oneValueConstant", "oneValueUndefined", "alias", "parameterPattern", "callback",
   "inThen", "inElse", "afterReturn", "afterElse", "afterBothReturn", "afterThrow", "afterContinue", "afterBreak", "inSwitch", "conditional", "conditionalElse",
   "rightOfAnd", "rightOfOr", "literalTest", "typeofTest", "typeofUndefined", "orTest", "bothTest", "closure", "called", "present",
+  "afterLongBlock", "templateTest", "numberTest", "trueTest", "falseTest", "provenTest", "honestElement", "honestAlias", "honestTest",
 ]
 
 /** Extracted, and different from the flag-on TSIR for the stated reason. */
@@ -37,6 +38,8 @@ const REFUSED: Readonly<Record<string, string>> = {
   returnedElement: "x }", member: "x.length", optionalMember: "x?.a", arithmetic: "x + 1", elementArgument: "x) }", item: "x] }", shorthand: "x } }", orValue: "x ||",
   switchValue: "x) {", switchKind: "x) {", calledAbsent: "f(1)", calledOptional: "f?.(1)", closureElement: "x.length", patternElement: "y.length", aliasElement: "y.length",
   parameterElement: "a.length", fieldWrite: "x.n",
+  rightOfNullish: "x }", afterElseOnly: "x.length", afterHalfLeaves: "x.length", afterOtherHalfLeaves: "x.length", whileTest: "x.length", rightOfEquals: "x.length",
+  nullishTest: "x + 1", typeofOtherName: "x.length", eitherRight: "x.length", reassignedShorthand: "x = xs[0]",
   inElseOfThen: "x.length", afterThenOnly: "x.length", beforeTest: "x.length", leftOfAnd: "x.length", rightOfWrongOr: "x.length", eitherAnd: "x.length", eitherOr: "x.length",
   otherName: "x.length", comparedUnknown: "x.length", differsFromLiteral: "x.length", typeofOther: "x.length", negativeTest: "x + 1", forInitializer: "x.length", doBody: "x.length", heldTest: "x.length",
   reassigned: "x = xs[i]", reassignedPattern: "a] = xs", reassignedInClosure: "x = xs[0]", unknownElement: "x = xs[i]", wider: "x: number | string", nestedPattern: "[a]",
@@ -93,12 +96,13 @@ describe("names bound to an index read, `noUncheckedIndexedAccess` off (T-P6-90)
     expect(located.map((d) => lines[line]!.slice(d.span.column - 1).startsWith(at))).toEqual([true])
   })
 
-  it("an update below a name that may be absent is refused", () => {
+  it("a write below a name: refused as with the flag on where a test proves it present, an update refused where none does", () => {
+    for (const result of [off, on]) expect(outcome(result, "guardedWrite")).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     expect(outcome(off, "fieldUpdate")).toMatchObject({ status: "refused", codes: ["TSL-E215"] })
   })
 
   it("the fixture's functions are exactly the listed ones and their callees", () => {
-    const listed = new Set([...SAME_AS_ON, ...Object.keys(EXTRACTED), ...Object.keys(REFUSED), "fieldUpdate", "orZero", "increment", "Box", "iso"])
+    const listed = new Set([...SAME_AS_ON, ...Object.keys(EXTRACTED), ...Object.keys(REFUSED), "fieldUpdate", "guardedWrite", "orZero", "increment", "isTrue", "isString", "Box", "iso"])
     expect(off.outcomes.map((o) => o.decl.replace(/^.*#/, "")).filter((name) => !listed.has(name))).toEqual([])
   })
 

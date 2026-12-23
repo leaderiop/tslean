@@ -906,9 +906,9 @@ function assignableAt(ctx: LowerContext, value: Node, target: Node): boolean {
 
 /** The type `T | undefined` of `value`, the read at `node` (an initializer, or a name of a binding pattern), when it may
  * be absent and the checker types it `T` (T-P6-90): an index read, or a read of a name that holds one. `undefined` for
- * any other value, whose checker type is evidence. */
+ * any other value, whose checker type is evidence, and so for every value with `noUncheckedIndexedAccess` on. */
 export function absentElementType(ctx: LowerContext, node: Node, value: TsirExpr): ElementOption | undefined {
-  if (flagEvidence(ctx).indexReads || value.type.k !== "option" || !testsElementOption(ctx, value)) return undefined
+  if (value.type.k !== "option" || !testsElementOption(ctx, value)) return undefined
   return value.k === "var" || mappedKind(typeAt(ctx, node)) !== "option" ? value.type : undefined
 }
 
@@ -1008,7 +1008,7 @@ function provesPresent(ctx: LowerContext, condition: Node, truth: boolean, name:
     const read = stripParens(subject!)
     if (isNameRead(ctx, read, name)) return equal === (constant !== ABSENT)
     if (read.kind !== SyntaxKind.TypeOfExpression || !isNameRead(ctx, stripParens(childOf(read, 0)), name)) return false
-    return typeof constant === "string" && equal === (constant !== "undefined")
+    return equal === (constant !== "undefined")
   })
 }
 

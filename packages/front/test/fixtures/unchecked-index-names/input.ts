@@ -63,6 +63,8 @@ export function annotatedOption(xs: number[], i: number): boolean { const x: num
 export function letName(xs: number[], i: number): boolean { let x = xs[i]; return x === undefined }
 export function letPattern(xs: number[]): string { let [a, b] = xs; return `${a},${b}` }
 export function forName(xs: number[]): number { let n = 0; for (const x = xs[0]; n < 3; n++) { if (x === undefined) return 9 } return n }
+export function oneValueConstant(xs: "a"[], i: number): boolean { const x = xs[i]; return x === "a" }
+export function oneValueUndefined(xs: "a"[], i: number): boolean { const x = xs[i]; return undefined === x }
 export function alias(xs: number[], i: number): string { const x = xs[i]; const y = x; return `${y}` }
 export function parameterPattern([a, b]: string[]): string { return `${a},${b}` }
 export function callback(xs: string[][]): string[] { return xs.map(([a, b]) => `${a},${b}`) }
@@ -94,6 +96,20 @@ export function closure(xs: string[], i: number, ys: string[]): string[] { const
 export function called(fs: ((n: number) => number)[], i: number): number { const f = fs[i]; if (f) return f(1); return -1 }
 export function present(xs: string[], i: number): string[] { const x = xs[i]; if (x === undefined) return []; const y = x; return [x, y] }
 
+export function afterLongBlock(xs: string[], i: number): number { const x = xs[i]; let n = 0; if (x === undefined) { n = 1; return -n } return x.length }
+export function templateTest(xs: string[], i: number): number { const x = xs[i]; if (x === `x`) return x.length; return -1 }
+export function numberTest(xs: number[], i: number): number { const x = xs[i]; if (x === 7) return x + 1; return -1 }
+export function trueTest(xs: boolean[], i: number, b: boolean): boolean { const x = xs[i]; if (x === true) return isTrue(x); return b }
+export function falseTest(xs: boolean[], i: number, b: boolean): boolean { const x = xs[i]; if (x === false) return isTrue(x); return b }
+function isTrue(b: boolean): boolean { return b }
+export function provenTest(xs: string[], i: number, c: boolean): number { const x = xs[i]; if (x === undefined) return -1; if (x && c) return 1; return 0 }
+
+// Not affected: the checker's type of the name is evidence.
+export function honestElement(xs: (string | undefined)[], i: number): number { const x = xs[i]; return isString(x) ? x.length : -1 }
+export function honestAlias(o?: string): number { const x = o; return isString(x) ? x.length : -1 }
+export function honestTest(o: string | undefined, c: boolean): number { const x = o; if (x && c) return 1; return 0 }
+function isString(v: string | undefined): v is string { return v !== undefined }
+
 // Refused: the use needs the element.
 export function returnedElement(xs: number[], i: number): number { const x = xs[i]; return x }
 export function member(xs: string[], i: number): number { const x = xs[i]; return x.length }
@@ -104,6 +120,7 @@ function increment(v: number): number { return v + 1 }
 export function item(xs: number[], i: number): (number | undefined)[] { const x = xs[i]; return [x] }
 export function shorthand(xs: number[], i: number): { readonly x?: number } { const x = xs[i]; return { x } }
 export function orValue(xs: string[], i: number): string { const x = xs[i]; return x || "d" }
+export function rightOfNullish(xs: number[], i: number, d?: number): number { const x = xs[i]; return d ?? x }
 export function switchValue(xs: string[], i: number): number { const x = xs[i]; switch (x) { case "a": return 1; default: return 2 } }
 export function switchKind(xs: number[], i: number): number { const x = xs[i]; let k: "" | "b" = ""; switch (typeof x) { case "number": k = "b"; break } return k ? 1 : 2 }
 export function calledAbsent(fs: ((n: number) => number)[], i: number): number { const f = fs[i]; return f(1) }
@@ -114,12 +131,21 @@ export function aliasElement(xs: string[], i: number): number { const x = xs[i];
 export function parameterElement([a]: string[]): number { return a.length }
 export function fieldWrite(xs: { n: number }[], i: number): number { const x = xs[i]; x.n = 1; return 0 }
 export function fieldUpdate(xs: { n: number }[], i: number): number { const x = xs[i]; x.n++; return 0 }
+export function guardedWrite(xs: { n: number }[], i: number): number { const x = xs[i]; if (x) { x.n = 1 } return 0 }
 // Refused: no test proves the name present there.
 export function inElseOfThen(xs: string[], i: number): number { const x = xs[i]; if (x) { return 1 } else { return x.length } }
 export function afterThenOnly(xs: string[], i: number): number { const x = xs[i]; let n = 0; if (!x) { n = 1 } return x.length + n }
 export function beforeTest(xs: string[], i: number): number { const x = xs[i]; const n = x.length; if (x === undefined) return -1; return n }
 export function leftOfAnd(xs: string[], i: number): boolean { const x = xs[i]; return x.length > 1 && x !== undefined }
 export function rightOfWrongOr(xs: string[], i: number): boolean { const x = xs[i]; return !!x || x.length > 1 }
+export function afterElseOnly(xs: string[], i: number): number { const x = xs[i]; let n = 0; if (x !== undefined) { n = 1 } else { n = 2 } return x.length + n }
+export function afterHalfLeaves(xs: string[], i: number, c: boolean): number { const x = xs[i]; let n = 0; if (x === undefined) { if (c) { return -1 } else { n = 1 } } return x.length + n }
+export function afterOtherHalfLeaves(xs: string[], i: number, c: boolean): number { const x = xs[i]; let n = 0; if (x === undefined) { if (c) { n = 1 } else { return -1 } } return x.length + n }
+export function whileTest(xs: string[], i: number): number { const x = xs[i]; let n = 0; while (x.length > n && x) { n = n + 1 } return n }
+export function rightOfEquals(xs: string[], i: number): boolean { const x = xs[i]; return (x === undefined) === (x.length > 1) }
+export function nullishTest(xs: number[], i: number): number { const x = xs[i]; if (x ?? 0) return 1; return x + 1 }
+export function typeofOtherName(xs: string[], i: number, u: string | number): number { const x = xs[i]; if (typeof u === "string") return x.length; return -1 }
+export function eitherRight(xs: string[], i: number, c: boolean): number { const x = xs[i]; if (c || x) return x.length; return -1 }
 export function eitherAnd(xs: string[], i: number, c: boolean): number { const x = xs[i]; if (!x && c) return -1; return x.length }
 export function eitherOr(xs: string[], i: number, c: boolean): number { const x = xs[i]; if (x || c) return x.length; return -1 }
 export function otherName(xs: string[], i: number, j: number): number { const x = xs[i]; const y = xs[j]; if (y) return x.length; return -1 }
@@ -133,6 +159,7 @@ export function heldTest(xs: string[], i: number): number { const x = xs[i]; con
 // Refused: the name is assigned again, or declared at another type.
 export function reassigned(xs: number[], i: number): boolean { let x = xs[i]; x = 1; return x === undefined }
 export function reassignedPattern(xs: number[]): boolean { let [a] = xs; a = 1; return a === undefined }
+export function reassignedShorthand(xs: number[], o: { readonly x: number }): boolean { let x = xs[0]; ({ x } = o); return x === undefined }
 export function reassignedInClosure(xs: number[], ys: number[]): boolean { let x = xs[0]; ys.forEach((y) => { x = y }); return x === undefined }
 export function unknownElement(xs: unknown[], i: number): boolean { const x = xs[i]; return x === undefined }
 export function wider(xs: number[], i: number): boolean { const x: number | string = xs[i]; return x === undefined }

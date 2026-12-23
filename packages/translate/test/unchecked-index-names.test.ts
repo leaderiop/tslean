@@ -86,6 +86,12 @@ const FUNCTIONS: Readonly<Record<string, Signature>> = {
   bothTest: strings("num"),
   closure: { params: ["strArr", "num", "strArr"], result: "strArr", rows: atWith(STRINGS, [["p", "q"]]) },
   present: strings("strArr"),
+  afterLongBlock: strings("num"),
+  templateTest: strings("num"),
+  numberTest: numbers("num"),
+  provenTest: { params: ["strArr", "num", "bool"], result: "num", rows: atWith(STRINGS, [true, false]) },
+  oneValueConstant: { params: ["strArr", "num"], result: "bool", rows: at([["a"], []]) },
+  oneValueUndefined: { params: ["strArr", "num"], result: "bool", rows: at([["a"], []]) },
 }
 
 /** Compiled with the others, without a row: a parameter or a result with no term here, a run that throws, or an assumption (`x!`). */
