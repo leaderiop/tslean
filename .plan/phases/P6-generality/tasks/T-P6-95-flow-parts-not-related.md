@@ -3,7 +3,7 @@ id: T-P6-95
 title: "A wider record value that a function parameter or a union variant below the value narrows to a record class is judged"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf134-impl-T-P6-95
 claimed_at: 2026-12-23T10:10Z
 size: S
@@ -57,10 +57,10 @@ A union into another union, or into a record, below the value is extracted by th
 4. Measure the generality census; explain each changed row.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/wider-record-parts.test.ts` → exit 0: both misses refused `TSL-E214` with their path, the same flows that drop nothing extracted
-- [ ] Hand-applied mutants: each new arm removed, and the parameter's direction swapped, each killed
-- [ ] The goldens and corpus `--check` commands and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front/test/wider-record-parts.test.ts` → exit 0: both misses refused `TSL-E214` with their path, the same flows that drop nothing extracted
+- [x] Hand-applied mutants: each new arm removed, and the parameter's direction swapped, each killed
+- [x] The goldens and corpus `--check` commands and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -72,3 +72,28 @@ A union into another union, or into a record, below the value is extracted by th
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-23T10:37Z · wf134-impl-T-P6-95 · in-progress → review
+- Did:
+  - `lower/expr.ts` `widerRecordFlow`: a function's parameters are related from the target's to the value's (`alignFunctionParams`, so rest parameters too); a record into a union is related to the variant its discriminant names (new `variantsForRecord`: its own literal field, or the tag it has as a variant record of another union; every variant when neither names one, as `missingOnWidening` does); an Effect's success value is related, and there a union into a record variant by variant.
+  - New `packages/front/test/wider-record-parts.test.ts` (32 tests; the source is in the test, no fixture file). One comment of `record-class-wider-value.test.ts` corrected.
+- **Third miss, found here: an Effect's success value.** `effectConversion` rebuilds it under `mapM`, so `(e: Effect<W>): Effect<Pt> => e` was extracted and its Lean dropped `z`; a union success into one record is rebuilt too (`unionIntoRecord`). It is a part of a type the conversion rebuilds (the Goal) and the edit is inside `widerRecordFlow`, so it is fixed here. The other two channels are never rebuilt.
+- **Choice of instruction 3: a function value that narrows its argument is refused whatever it does with it**, `ws.map(readsPt)` included. The walk has only the two types, and a function's type does not say whether it lets its argument out; the callee judgement of T-P6-70 hangs on a call node, which a function value has none of. The remedy is a lambda, `ws.map((w) => readsPt(w))`: that is a direct call, which T-P6-70 excuses (`mapWrapped`, extracted). No generality row is lost by it.
+- Red first: with the task's test on `main`'s `expr.ts`, 21 of 32 tests failed (all 20 refusals and `mapNamed`).
+- Acceptance:
+  - `npx vitest run packages/front/test/wider-record-parts.test.ts` → exit 0, 32 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` (53), `… gen-corpus-lean.mjs --check` (158), `… gen-loop-examples.mjs --check`, `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 each; no row changed
+  - `npx vitest run packages/front` → exit 0, 204 files, 9626 passed
+  - `pnpm check`: deferred to §9 step 5
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-95`, `node scripts/drt-mutation.mjs --check-fresh`, `npx vitest run tests/vitest-projects.test.ts` (the new file spawns nothing). Check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0 each. 13 related files of `tests`, `tsir`, `translate` and `cli` (conversions, classes, Effect emission, `drt-record-wider-value-plain`) → exit 0, 210 passed. The front suite ran before the rebase onto `4c7aed740`, which brought only plan files and trackers; the rest ran after it.
+- Probes: 18 mutants, 18 killed by the new test file:
+  - parameters: not related; only the first → `paramSecond`, `paramRest`; direction swapped, alignment swapped, path lost → `param`; result not related → `resultAfterParam`
+  - union: not related → `union`; first variant's answer always taken → `unionEitherTagLast`; own literal tag ignored → `unionOtherVariant`; tag of a variant record ignored → `unionFromVariantB`; no variant without a tag → `unionEitherTag`; every variant related → `unionOtherVariant`
+  - Effect: success not related, another channel related, path lost → `success`; union into a record not related, only its first or only its last variant → `successFirst`, `successSecond`
+  - Three guards survived an earlier draft: two were redundant and are removed (the union's own variant record, which the equal-declaration test already passes; equal library models), one got `unionEitherTagLast`.
+- Hub `packages/front/src/lower/expr.ts`: clean; no other active task holds it.
+- Regenerated artifacts: unchanged. Spec: unchanged, no CCR (as T-P6-83).
+- Baseline-only: yes for the front suite (no failure); full check not run.
+- Flakes: none.
+- Deviations: (1) the Effect success value goes beyond the two misses of *Why*, for the reason above. (2) Beside `widerRecordFlow`, the hub gains one helper and one type alias, and two doc comments are completed. (3) A union into a record below the value outside an Effect, which the translator refused `TSL-E512`, is now refused `TSL-E214` when it drops a class's key. (4) `touches` lists `test/fixtures/wider-record-parts/**`, not used.
+- Open: **T-P6-103** filed on `main` in `99a0493a7`, soundness, T-P6-EXIT waits for it. Two misses still extracted with the key dropped, both outside this walk: a function literal whose own parameter is annotated with the class (`ws.map((p: Pt) => p)`: `WIDER_VALUE_KINDS` never starts the walk), and a union of record classes below the value (the variant's record no longer names its class). T-TRK-48 is not made to wait for it.
