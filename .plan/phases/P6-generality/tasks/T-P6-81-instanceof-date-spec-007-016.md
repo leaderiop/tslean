@@ -3,7 +3,7 @@ id: T-P6-81
 title: "Spec 007 §10 and spec 016 state the `instanceof Date` test: its located realm.7 reliance and its coverage row"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf132-impl-T-P6-81
 claimed_at: 2026-12-22T23:24:30Z
 size: S
@@ -41,7 +41,7 @@ T-P6-57 (CCR-EL-360) lowers `x instanceof Date` to the `typeTest` operation `ins
 
 ## Acceptance criteria
 - [x] both specs state the behaviour of `packages/front/test/string-or-date-union.test.ts` — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - The statement of realm.7.
@@ -78,3 +78,8 @@ T-P6-57 (CCR-EL-360) lowers `x instanceof Date` to the `typeTest` operation `ins
 - Baseline-only: no failing test in the files run. Flakes: none.
 
 train: ready
+
+### 2026-12-23T00:50Z · wf132-train-1 · review → done (merge train §9.1)
+- full gate: train wf132-train-1, `TSL_CHECK_PROFILE=ci pnpm check` exit 0 on the stack top c4b4a632c ("run-check: all steps passed"; Test Files 1 failed | 626 passed, Tests 3 failed | 17549 passed: the 3 failures are the KNOWN-FAILURE baseline `tests/differential/evaluate-decision.differential.test.ts`; baseline-only: yes). 1-minute load at start 20.35.
+- Stack: T-P6-81, T-P6-84, no conflict. Position 1 of 2. R4: neither task lists a regenerated artifact, none changed.
+- `main` moved during the gate (95af1c77f to fd39f3951, `.plan/` files only). On the stack rebased onto fd39f3951, whose files outside `.plan/` are identical to the gated tree: `node scripts/check-plan.mjs`, `pnpm typecheck:packages`, `gen-tsir-goldens.mjs --check` (53), `gen-corpus-lean.mjs --check` (158), `npx vitest run tests/check-plan.test.ts` (235 passed), `check-registries`, `check-links`, `check-ccr` → each exit 0.
