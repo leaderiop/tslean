@@ -33,7 +33,7 @@ Sizes: S = 163, M = 82, L = 23 · remaining effort ≈ 2.5 agent-days (S = ½, M
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 0/2
+- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-95)
 - `packages/translate/src/expr.ts`: 0/2
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
@@ -44,7 +44,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P6-95 | `todo` | — | T-TRK-48 |
+| T-P6-95 | `claimed` | wf134-impl-T-P6-95 | T-TRK-48 |
 
 ## 4. Fulfils ledger
 
