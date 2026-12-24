@@ -57,8 +57,6 @@ export function compileLiteral(pattern: string, flags: string): CompiledRegex | 
   return isRegexRefusal(re) ? `${re.refused} at offset ${re.offset}` : re
 }
 
-export { REGEXP_NO_CODEC } from "./codec.ts"
-
 /** Does `type` mention the regex value anywhere inside it (an element, a field of a structural type, a parameter or the
  * result of a function type, a library type argument)? References are not followed (a declaration's codec is refused
  * on its own field, and the codec closure refuses every declaration that holds it). */

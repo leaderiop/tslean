@@ -3,7 +3,7 @@ id: T-P6-159
 title: "29 test files of `packages/translate` do not load: `builders.ts` reads `FACADE` through an import cycle before it exists"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf150-impl-T-P6-159
 claimed_at: 2026-12-24T22:55Z
 size: S
