@@ -1680,8 +1680,9 @@ function presentStored(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefi
 }
 
 /** How the present value of the read `expr` (an index, or any place that may still be absent, {@link narrowedPayload}) is
- * taken from the union its place is declared at to what the checker narrowed the read to: the kinds of a union of primitive members (`typeofNarrowing`, T-P6-104), or the
- * variant of a tagged union (`variantNarrowing`, T-P6-113). As for a local (`narrow`) or a field, a wrong narrowing is a
+ * taken from the union its place is declared at to what the checker narrowed the read to: the kinds of a union of
+ * primitive members (`typeofNarrowing`, T-P6-104), or the variant of a tagged union (`variantNarrowing`, T-P6-113).
+ * As for a local (`narrow`) or a field, a wrong narrowing is a
  * model failure, never a wrong value, and a value narrowed by a type predicate to an intersection is refused whole
  * (T-P6-42; a field read of it is {@link memberFieldReceiver}'s). `undefined` when the read is not narrowed.
  * `base` names the binding of a kind. */
