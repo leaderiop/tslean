@@ -14,6 +14,8 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/narrowed-to-nil.test.ts"
   - "packages/translate/test/fixtures/narrowed-to-nil/**"
+  - "packages/translate/test/mutation-expr-s03.test.ts"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
