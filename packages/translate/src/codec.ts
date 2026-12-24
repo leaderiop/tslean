@@ -174,7 +174,7 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
     case "typeofUnion": {
       // The member's own encoding: of a primitive the same in both modes, of the record member (T-P6-135) the record's.
       const union = typeofUnionDecl(form.decl, view)
-      const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.kind)} v => ${leanEncoder(m.form, view, mode)} v`)
+      const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.tag)} v => ${leanEncoder(m.form, view, mode)} v`)
       return `(fun (u : ${view.names.ref(union.id, "typeofUnion")}) => match u with ${arms.join(" ")})`
     }
     case "raw": return `${O}.encRaw`
@@ -225,8 +225,8 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
       // Dispatch on the value's kind (a string, a number, a boolean, a list, a record), then the member's own decoder: exactly
       // `ValueCodec.inhabits`, which checks the value at the member its kind names.
       const union = typeofUnionDecl(form.decl, view)
-      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.kind]} => ${typeofCtorName(view.names, union, m.kind)} <$> ${leanDecoder(m.form, view)} v`)
-      return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => typeofOfKind(m.kind)).join(" or ")} (${union.name})`)} v)`
+      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${leanDecoder(m.form, view)} v`)
+      return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => typeofOfKind(m.tag)).join(" or ")} (${union.name})`)} v)`
     }
     case "raw": return `${O}.decRaw`
   }

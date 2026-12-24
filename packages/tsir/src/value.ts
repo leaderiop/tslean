@@ -362,9 +362,9 @@ export type ValueForm =
   | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
   /** A `typeofUnion` declaration (`tsir/0.7`): the value is its member's own encoding, the member chosen by the value's
    * kind (a string, a number, a boolean, an array: `tsir/0.16`, a record: `tsir/0.18`); `members` are the member forms in
-   * declaration order, with their kinds. The record member is a `record` form, by id, so a record that holds the union
+   * declaration order, with their kinds (`tag`). The record member is a `record` form, by id, so a record that holds the union
    * keeps the form finite. */
-  | { readonly k: "typeofUnion"; readonly decl: TypeId; readonly members: readonly { readonly kind: MemberKind; readonly form: ValueForm }[] }
+  | { readonly k: "typeofUnion"; readonly decl: TypeId; readonly members: readonly { readonly tag: MemberKind; readonly form: ValueForm }[] }
   | { readonly k: "raw" } // lib / opaque
 
 export type FormOutcome = { readonly form: ValueForm } | { readonly refused: string }
@@ -584,7 +584,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         // The members are primitives, enums, an array of strings, a `Date` and a record (`tsir/0.18`, T-P6-135). The record
         // is settled with the declaration group that mentions the union, which may be its own (`interface Tree { left:
         // string | Tree }`): the union is no node of the group, only a step in the text of a refusal.
-        const members: { kind: MemberKind; form: ValueForm }[] = []
+        const members: { tag: MemberKind; form: ValueForm }[] = []
         for (const member of decl.members) {
           const kind = kindOfMember(member)
           const at = (why: string): string => FORM_REFUSALS.noCodec(decl.name, `member ${kind}: ${why}`)
@@ -593,7 +593,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
           const inner = isDateMember(member) ? { refused: FORM_REFUSALS.date } : build(member, aliases, local)
           if ("refused" in inner) return { refused: at(inner.refused) }
           for (const dep of local ?? []) deps!.push({ id: dep.id, wrap: (why) => at(dep.wrap(why)) })
-          members.push({ kind, form: inner.form })
+          members.push({ tag: kind, form: inner.form })
         }
         return { form: { k: "typeofUnion", decl: decl.id, members } }
       }

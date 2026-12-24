@@ -32,8 +32,8 @@ const wire = (x: unknown, type: string): unknown => toJson(codec.encode(x, ref(t
 
 describe("the form of a union with a record member (T-P6-135)", () => {
   it("names each member's kind and form; the record is a reference, so a recursive family stays finite", () => {
-    expect(codec.form(ref("SO"))).toEqual({ form: { k: "typeofUnion", decl: id("SO"), members: [{ kind: "string", form: { k: "str" } }, { kind: "record", form: { k: "record", decl: id("Options") } }] } })
-    expect(codec.form(ref("ST"))).toMatchObject({ form: { members: [{ kind: "string" }, { kind: "record", form: { decl: id("Tree") } }] } })
+    expect(codec.form(ref("SO"))).toEqual({ form: { k: "typeofUnion", decl: id("SO"), members: [{ tag: "string", form: { k: "str" } }, { tag: "record", form: { k: "record", decl: id("Options") } }] } })
+    expect(codec.form(ref("ST"))).toMatchObject({ form: { members: [{ tag: "string" }, { tag: "record", form: { decl: id("Tree") } }] } })
     expect(codec.recordForm(id("Tree")).fields?.map((f) => f.form.k)).toEqual(["typeofUnion", "typeofUnion"])
     expect(codec.form({ k: "array", elem: ref("NL"), readonly: true })).toHaveProperty("form")
   })
@@ -44,6 +44,7 @@ describe("the form of a union with a record member (T-P6-135)", () => {
       [{ text: "a" }, "SO", { rec: [["text", "a"]] }],
       [{ size: undefined, text: "NaN" }, "SO", { rec: [["text", { utf16: [78, 97, 78] }], ["size", { undef: true }]] }],
       [-0, "All", { negZero: true }],
+      [["a"], "SA", { arr: ["a"] }],
       [true, "All", true],
       [{ text: "", size: 2 }, "All", { rec: [["text", ""], ["size", { int: "2" }]] }],
       [{ left: { left: "l" }, right: { up: [1, { up: [] }] } }, "ST", { rec: [["left", { rec: [["left", "l"]] }], ["right", { rec: [["up", { arr: [{ int: "1" }, { rec: [["up", { arr: [] }]] }] }]] }]] }],
