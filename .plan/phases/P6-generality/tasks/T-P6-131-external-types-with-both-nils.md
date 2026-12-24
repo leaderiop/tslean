@@ -3,7 +3,7 @@ id: T-P6-131
 title: "An external call whose type holds `T | null | undefined` (`m.get(k)` on a `Map<string, number | null>`, `xs.at(0)` on a `(number | null)[]`) is declared with `Option` and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf142-impl-T-P6-131
 claimed_at: 2026-12-24T14:13Z
 size: S
@@ -50,10 +50,10 @@ export function mget(m: Map<string, Date | null | undefined>, k: string): number
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/nilable-externals.test.ts` → exit 0: the three probes, compiled by Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
+- [x] `npx vitest run packages/translate/test/nilable-externals.test.ts` → exit 0: the three probes, compiled by Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -61,3 +61,24 @@ export function mget(m: Map<string, Date | null | undefined>, k: string): number
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T14:24Z · wf142-impl-T-P6-131 · in-progress → review
+- Did: `generalisedType` of `packages/translate/src/externals.ts` spells an option that holds both nils `TsLean.Nilable`; one nil stays `Option`. The emitter and `External.lean` share the function, so the name a module calls and the declaration change together. New test, its fixture, a provenance row and a `SPAWNING_TESTS` row. The wrong comment of `nilable-chain-calls.test.ts` ("no front end records one today") is corrected.
+- Red first, through the real compiler, before the fix: `plainAt`, `plainGet`, `mget`, and in the same probe an element (`atBoth`, `toReversed`), an argument (`includes`, `indexOf`, `with`) and a callback parameter (`forEach`). The old rule restored (M1) fails all 4 tests of the new file.
+- Acceptance:
+  - `npx vitest run packages/translate/test/nilable-externals.test.ts` → exit 0, 4 passed: the module compiled by Lean against the `opaque` declarations as they are written; every fixture function run in Node and `#guard`ed on the emitted Lean, each external implemented at its declared type; a control guard that must fail; the signature's text at every place
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: 6 of 6 killed (below)
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 229 files, 3511 passed, record a41269843b59aabc
+  - `pnpm check` exits 0 → deferred to §9 step 5 (`TSL_CHECK_PROFILE=ci pnpm check`)
+- Gates, each → exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-131` (8 paths); `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`; `node scripts/drt-mutation.mjs --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/nilable-externals.test.ts packages/translate/test/nilable-chain-calls.test.ts` (16 passed).
+- Tree: e60063bbf8867cc20aa16b03717f49034a20974b (before this entry); base 7ab89ff6b
+- Baseline-only: not measured, no full check was run.
+- Implementer mutations → killing test, all in `nilable-externals.test.ts`:
+  - M1 always `Option` (the old rule), M2 always `Nilable`, M3 the test inverted, M4 `null` alone also `Nilable` → all four tests; M5 `undefined` alone also `Nilable` → declared, rows, signature text
+  - M6 a chain receiver with both nils not read as its payload (code not changed here, now pinned) → signature text only
+- Regenerated artifacts: unchanged. Flakes: none.
+- hub: none held.
+- Deviations: 1. `packages/translate/test/nilable-chain-calls.test.ts` (the comment) and `fixtures/README.md` (append-only row) added to `touches` in the claim commit.
+- Open: T-P6-132 filed. An assertion that removes both nils (`m.get(k)!`) is still ill-typed Lean, loudly. It is not about externals: `x!` on a parameter `number | null | undefined` fails the same way, in `convert.ts`. So one consumer of these externals' results does not compile yet. Nothing in the fixture uses it.
+- Next: `x?.at(0)` over `(number | null)[]` stays refused (TSL-E500, T-P6-105); checked in a probe.
