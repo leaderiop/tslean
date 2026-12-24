@@ -164,7 +164,7 @@ One such failure turns a full check red and costs its task another one.
 - Flakes: none
 - Deviations: none
 - Open:
-  1. The literals case costs more: about 22 to 39 s for its n run (wall, loads 23 to 53), against about 8 to 9 s at n = 10,000 and a load near 20.
+  1. The literals case costs more: about 20 to 39 s for its n run (wall, loads 23 to 53), against about 8 to 9 s at n = 10,000 and a load near 20.
   2. `ct0.01` can pass the literals case (1 of 21 runs at bound 15); the interfaces case is what kills it. Its least single measurement there is 7.98 against 7.5, and the lower of two measurements decides.
   3. The CPU quotients are not independent of the load: the literals' cpu was at most 9.2 at loads of 19 to 23 and up to 11.86 above 40.
   4. Opens 1 to 4 of the first entry still hold.
