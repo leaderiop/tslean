@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/nilable-externals.test.ts"
   - "packages/translate/test/fixtures/nilable-externals/**"
   - "packages/translate/test/nilable-chain-calls.test.ts"
+  - "packages/translate/test/mutation-emit-shapes.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
