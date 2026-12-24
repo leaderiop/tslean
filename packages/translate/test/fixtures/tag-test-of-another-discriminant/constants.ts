@@ -9,3 +9,9 @@ function whole(k: K): boolean {
 export const holds: boolean = whole({ kind: "x", _tag: "q" })
 export const holdsNot: boolean = whole({ kind: "x", _tag: "r" })
 export const discriminant: boolean = whole({ kind: "x", _tag: "x" }) && whole({ kind: "y", _tag: "x" })
+
+function optional(k: K | undefined): boolean {
+  return k?._tag === "q"
+}
+export const absent: boolean = optional(undefined)
+export const held: boolean = optional({ kind: "y", _tag: "q" })

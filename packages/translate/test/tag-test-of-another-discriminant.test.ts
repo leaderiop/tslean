@@ -161,6 +161,6 @@ describe("a `_tag` test on a union that another field discriminates (T-P6-158)",
     const program = indexProgram([mod])
     const values = mod.constants.map((c) => [c.name, runConstant(c, program).value] as const)
     expect(values).toEqual(Object.entries(exports).map(([name, value]) => [name, value]))
-    expect(Object.fromEntries(values)).toEqual({ holds: true, holdsNot: false, discriminant: false })
+    expect(Object.fromEntries(values)).toEqual({ holds: true, holdsNot: false, discriminant: false, absent: false, held: true })
   })
 })
