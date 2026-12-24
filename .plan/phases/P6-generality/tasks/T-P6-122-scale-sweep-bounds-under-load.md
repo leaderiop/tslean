@@ -3,7 +3,7 @@ id: T-P6-122
 title: "scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf141-impl-T-P6-122
 claimed_at: 2026-12-24T12:03Z
 size: M
@@ -57,7 +57,7 @@ One such failure turns a full check red and costs its task another one.
 - [x] `packages/front` through the heavy-run queue, or as PROTOCOL §7 says at that time → exit 0
 - [x] Hand-applied mutants: a checkpoint that copies the mapper's tables, a walk of every declaration per literal, and a constant-factor slowdown, each killed
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Pitfalls
 - The test titles are ids in `scripts/test-time-budgets.json`.
@@ -199,3 +199,8 @@ One such failure turns a full check red and costs its task another one.
   2. For the interfaces the unchanged maximum (7.53) and the least `ct0.01` value (7.93) are 5 % apart; the lower of two measurements decides.
 
 train: ready
+
+### 2026-12-24T19:03Z · orchestrator · review → done
+- Did: merged on the pre-merge gate of PROTOCOL §9.2 (D-29) instead of a train. The review of wf141-rev-T-P6-122 stands, its `packages/front` suite run included (exit 0).
+- On the tree rebased again (0dcd08746, no code of the task changed), exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs --touches-diff T-P6-122`. The front suite was not repeated.
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not measured.
