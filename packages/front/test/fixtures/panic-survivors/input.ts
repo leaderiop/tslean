@@ -136,3 +136,9 @@ export class Kept {
   readonly n: number = 0
 }
 export const asyncWider: (wide: { readonly n: number; readonly extra: number }) => Promise<Kept> = async (kept: Kept) => kept
+// T-P6-139: an alias of a tagged union with a nil. The parts of the alias hold its nil: a lost read types the parameter, or the field
+// of the alias itself, as the union without the nil.
+export type LinkNil = { readonly _tag: "l1"; readonly near: LinkNil } | { readonly _tag: "l2"; readonly s: string } | undefined
+export const linkGone = (l: LinkNil): boolean => l === undefined
+export type BothNil = Both | undefined
+export const bothGone = (b: BothNil): boolean => b === undefined

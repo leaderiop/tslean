@@ -206,8 +206,9 @@ const SURVIVORS: readonly Survivor[] = [
     text: "`effect-adapter` `AnyFailure = AppError | Missing` (a union alias flattening another union alias, T-CHK-05): without the part list of the nested alias, the flattened members are the alias itself and the tagged union is mapped from the wrong members (the T-CHK-04 sweep did not have this fixture). `panic-survivors` `Outer`/`OuterSame` are the attempts to build it from plain records: they refuse either way (see types.ts:998)",
   },
   {
-    key: "types.ts:998", how: "proof", sites: ["src/types/map-type.ts|return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, aliasName)"],
-    text: "a miss returns the part list `[type]`, the union ITSELF as its only part. `mapUnion` of one part that is a union: it is neither `undefined` nor `null`, `literalParts` is undefined (a union has no literal value: `isLiteralType` is false for a union type), and a union is not an `object` fact, so neither the discriminated-union branch nor the literal branch applies and the last statement returns TSL-E103 (a refusal, never a mapped union). Exhaustive faults over `panic`, `panic-survivors` and `checker-string-fidelity`: no violation",
+    key: "types.ts:998", how: "fixture", sites: ["src/types/map-type.ts|const parts = certain(() => adapter.unionParts(type))"],
+    check: { target: "panic-survivors", decl: "input.ts#linkGone", outcome: "extracted:", item: { id: "input.ts#linkGone", contains: '"none":"undef"' } },
+    text: "the parts of a named union: a miss returns the part list `[type]`, the union ITSELF as its only part. Until T-P6-139 that was refused either way (TSL-E103). The parts now also tell the nils of the alias, so a miss types `LinkNil` (`panic-survivors`, `linkGone`) as the bare union: the nil is lost, another accepted fragment. Killed by name in `NAMED_KILLS`; with `certain` the panic throws and the declaration is refused",
   },
   {
     key: "types.ts:1004", how: "proof", sites: ["src/types/map-type.ts|return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)"],
@@ -265,6 +266,9 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/types/map-type.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types/map-type.ts|const checkerProps = certain(() => ctx.adapter.properties(member))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types/map-type.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))", target: "panic-survivors", read: 0, sticky: false },
+  // T-P6-139: the parts of an alias with a nil, at a parameter (`linkGone`) and at a field of the alias itself (`LinkNil.near`): lost, the nil is gone and the type is the bare union.
+  { site: "src/types/map-type.ts|const parts = certain(() => adapter.unionParts(type))", target: "panic-survivors", read: 49, sticky: false },
+  { site: "src/types/map-type.ts|return splitNils(ctx, certain(() => ctx.adapter.unionParts(type))).none !== undefined", target: "panic-survivors", read: 1, sticky: false },
   // The parts of a union alias flattened into another union (`AnyFailure = AppError | Missing`).
   { site: "src/types/naming.ts|const flat = members.flatMap((member) => certain(() => ctx.adapter.unionParts(member)))", target: "effect-adapter", read: 0, sticky: true },
   // The parameter symbols and the return type of a signature (`String#replace`'s callback parameter, `replaceCallback`).
@@ -943,9 +947,9 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
     text: "the schema-text tag read of a union member (pass 1 of `mapDiscriminatedUnion`), asked when the member's property table has no string-literal tag for the attempt: a miss is `\"\"`, `schemaMemberShape` finds no `const` of that name and the attempt fails, as it does whenever the member's text names no schema const (every plain TypeScript member: its text is a type literal or a type name with no `Schema.Struct` const). It differs only for a member whose text names a schema const that tags it, with a second tag candidate in the same struct (the next attempt would then re-read the text and tag by that candidate). Argued: no input built reaches that case unfaulted: `panic-packages` `Wrapped` (`SA | SB`, schema consts) is refused TSL-E103 unfaulted, and a variant with a second candidate (`Schema.Struct({ _tag, kind, ... })`, tried during this task) is refused the same way. Census: mode A, 54 positions over `panic`, `panic-survivors`, `checker-string-fidelity`: no violation",
   },
   {
-    key: "types.ts:1412", site: "src/types/map-type.ts|if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint) {", wrap: 1, query: "ctx.adapter.typeText(propType)", how: "proof",
+    key: "types.ts:1412", site: "src/types/map-type.ts|if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint && !isNilableUnion(ctx, propType)) {", wrap: 1, query: "ctx.adapter.typeText(propType)", how: "proof",
     reached: { target: "panic-survivors", decl: "panic-survivors/input.ts#bothTag", outcome: "extracted:" },
-    text: "the self-reference shortcut of pass 2 (a field whose type prints as the union's own name maps to the pre-registered `ref`): a miss is `\"\"`, never the name, so the field is mapped by `mapPropertyField` instead; a field whose type IS the named union reaches it again by that name (pre-registered in `ids` before pass 2: the alias-name lookup or the alias symbol answers the same `ref`), and any other field never took the shortcut. Census: mode A, 96 positions over 6 fixtures (`panic` `LoneTag` and `Shape`, `panic-collect`, `panic-survivors` `Both` and `Inner`): no violation",
+    text: "the self-reference shortcut of pass 2 (a field whose type prints as the union's own name maps to the pre-registered `ref`): a miss is `\"\"`, never the name, so the field is mapped by `mapPropertyField` instead; a field whose type IS the named union reaches it again by that name (pre-registered in `ids` before pass 2: the alias-name lookup or the alias symbol answers the same `ref`), and any other field never took the shortcut (a field of an alias with a nil never takes it, T-P6-139). Census: mode A, 96 positions over 6 fixtures (`panic` `LoneTag` and `Shape`, `panic-collect`, `panic-survivors` `Both` and `Inner`): no violation",
   },
   {
     key: "types.ts:1602", site: "src/types/structural.ts|const refName = certain(() => ctx.adapter.referenceName(type))", wrap: 1, query: "ctx.adapter.referenceName(type)", how: "proof",
