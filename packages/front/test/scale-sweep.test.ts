@@ -118,13 +118,13 @@ const BUDGET_MS = 150_000
  * It hides the checker's side of the cost, which the round trips cover: they are a count, the same in every run, so
  * their bound can be close. What neither sees is a question that costs the checker more at the same number of questions.
  *
- * Measured (T-P6-122 handoff), unchanged code over 50 runs of this file at loads of 11 to 41, against the least value under
+ * Measured (T-P6-122 handoff), unchanged code over 100 runs of this file at loads of 11 to 41, against the least value under
  * the planted regressions (a copying checkpoint, a walk of every declaration per literal, busy-waits that double the
  * extraction's time, every question asked twice). Each bound lies between the two:
  *
  *   | case       | growth                          | cpu                     | round trips             |
  *   | interfaces | 3.6 to 6.1, copy 13.8           | 3.4 to 6.7, slower 10.2 | 2.72 always, twice 5.43 |
- *   | literals   | 3.1 to 5.8, walk 6.9, copy 10.7 | 6.9 to 9.0, walk 14.8   | 3.57 always, twice 7.07 |
+ *   | literals   | 3.1 to 5.8, walk 6.9, copy 10.7 | 6.8 to 9.6, walk 14.8   | 3.57 always, twice 7.07 |
  *
  * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
  * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
