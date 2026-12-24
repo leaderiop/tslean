@@ -118,7 +118,7 @@ export function idleMeter(windowMs, read = readCpuTimes, now = () => performance
  * Measurements: scripts/check-steps/README.md.
  */
 export const START_MEMORY = { full: 24, suite: 16 }
-/** A run that only memory holds back starts without it after this long: the memory may belong to somebody outside the queue. */
+/** A run starts without the memory once memory alone has held it back for this long in all: the memory may belong to somebody outside the queue. */
 export const MEMORY_WAIT_MS = 15 * 60_000
 
 /** GiB of memory the kernel can give out without swapping, or null where `file` cannot be read. */
@@ -388,8 +388,9 @@ export class SlotTimeoutError extends Error {}
  * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
  * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
  * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
- * that many GiB of memory were available over the last `idleWindowMs`, for at most `memoryWaitMs`; memory that cannot be
- * read holds nothing back. `slot.measure` is what the guard read; the owner record keeps it as `measure`.
+ * that many GiB of memory were available over the last `idleWindowMs`. It does so for at most `memoryWaitMs`, counting only
+ * the time in which nothing else held it back; memory that cannot be read holds nothing back. `slot.measure` is what the
+ * guard read; the owner record keeps it as `measure`.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command).
  */
 export async function acquireSlot(opts = {}) {
@@ -457,12 +458,15 @@ export async function acquireSlot(opts = {}) {
   const meter = opts.minIdle === undefined ? null : idleMeter(opts.idleWindowMs ?? IDLE_WINDOW_MS, opts.readCpu)
   const memory = opts.minMemory === undefined ? null : memoryMeter(opts.idleWindowMs ?? IDLE_WINDOW_MS, opts.readMemory)
   const memoryWaitMs = opts.memoryWaitMs ?? MEMORY_WAIT_MS
-  let shortSince = null // when memory alone first held this run back
+  let shortMs = 0 // how long memory alone has held this run back, added up over interruptions
+  let shortAt = null // the time of the last poll, if memory alone held the run back then
   let measure = null
   /** Why this queued run may not start now, or null when it is next and the guard allows it. */
   const heldBack = () => {
     const cpu = meter === null ? null : meter() // also while others are ahead: the window is full when the turn comes
     const free = memory === null ? null : memory()
+    const shortBefore = shortAt
+    shortAt = null
     const live = liveRuns(dir)
     const waiting = queue(dir)
     if (nextInQueue(live.map((run) => run.kind), waiting)?.token !== token) return `place ${waiting.findIndex((run) => run.token === token) + 1} of ${waiting.length} in the queue`
@@ -484,9 +488,10 @@ export async function acquireSlot(opts = {}) {
     const last = Math.max(0, ...live.map((run) => run.owner?.admittedAt ?? 0))
     if (Math.abs(Date.now() - last) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
     if (free === null || free >= opts.minMemory) return null
-    shortSince ??= performance.now()
+    shortAt = performance.now()
+    if (shortBefore !== null) shortMs += shortAt - shortBefore
     const minutes = `${memoryWaitMs / 60_000} min`
-    if (performance.now() - shortSince < memoryWaitMs) return `${NEXT}${gib(free)} of memory available, below ${gib(opts.minMemory)} (it waits ${minutes} for that at most)`
+    if (shortMs < memoryWaitMs) return `${NEXT}${gib(free)} of memory available, below ${gib(opts.minMemory)} (it waits ${minutes} for that at most)`
     measure += `, below ${gib(opts.minMemory)} after a wait of ${minutes}`
     return null
   }

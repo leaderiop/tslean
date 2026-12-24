@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -581,7 +581,13 @@ describe("the memory guard (T-P6-157)", () => {
     const slot = await guarded(0.9, { free: 10 })
     const owner = JSON.parse(readFileSync(path.join(slots, slot.name, "owner.json"), "utf8"))
     expect(owner.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s, 10\.0 GiB of memory available$/)
+    expect(owner.waitsFor, "the reason of the wait is gone").toBe(null)
     slot.release()
+  })
+  it("enough of both does not end the pause after the previous start", async () => {
+    const live = await guarded(0.9, { free: 30 })
+    await expect(guarded(0.9, { free: 30 }, { settleMs: undefined, timeoutMs: 500 })).rejects.toThrow(/started less than 40 s ago/)
+    live.release()
   })
   it("memory does not replace the processor: a busy one holds the run back", async () => {
     await expect(guarded(0.1, { free: 60 }, { timeoutMs: 500 })).rejects.toThrow(/10\.0 % of the processor was idle over the last \d s, below 25\.0 %/)
@@ -629,6 +635,56 @@ describe("the memory guard (T-P6-157)", () => {
     expect(Date.now() - idle).toBeGreaterThanOrEqual(590)
     slot.release()
   })
+  /** Why the one waiting run of this test waits, from its ticket; "started" when no ticket is left. */
+  const reason = () => {
+    const ticket = names("wait-").find((name) => name !== "wait-train")
+    return ticket === undefined ? "started" : String(JSON.parse(readFileSync(path.join(slots, ticket, "owner.json"), "utf8")).waitsFor)
+  }
+  const train = () => path.join(slots, "wait-train")
+  it.each([
+    ["the processor is busy", /below 25\.0 %/, (cpu: { share: number }) => (cpu.share = 0), (cpu: { share: number }) => (cpu.share = 1)],
+    ["the processor is busy and the memory is there", /below 25\.0 %/, (cpu: { share: number }, memory: { free: number }) => ([cpu.share, memory.free] = [0, 50]), (cpu: { share: number }, memory: { free: number }) => ([cpu.share, memory.free] = [1, 2])],
+    [
+      "a train is ahead",
+      /^null$/,
+      () => {
+        mkdirSync(path.join(slots, ".train"))
+        writeFileSync(path.join(slots, ".train", "owner.json"), JSON.stringify({ token: "train", kind: "full", train: true, pid: process.pid, host: os.hostname(), startedAt: Date.now() }))
+        renameSync(path.join(slots, ".train"), train())
+      },
+      () => rmSync(train(), { recursive: true }),
+    ],
+  ])("the longest wait stands still while %s", async (_, other, begin, end) => {
+    const cpu = processor(1)
+    const memory = { free: 2 }
+    const queued = Date.now()
+    const waiting = guarded(1, memory, { readCpu: cpu.read, memoryWaitMs: 1500 })
+    await until(() => expect(reason()).toMatch(/of memory available/))
+    begin(cpu.state, memory)
+    await until(() => expect(reason()).toMatch(other))
+    const before = Date.now() - queued // memory alone held the run back for less than this
+    await pause(2000)
+    end(cpu.state, memory)
+    const again = Date.now()
+    const slot = await waiting
+    expect(before + Date.now() - again).toBeGreaterThanOrEqual(1490)
+    slot.release()
+  }, 30_000)
+  it("the longest wait adds up over interruptions, so a processor that is busy now and then cannot make it endless", async () => {
+    let load = 1
+    const waiting = guarded(0, { free: 2 }, { readCpu: () => null, readLoad: () => load, memoryWaitMs: 600, timeoutMs: 15_000 })
+    for (let round = 0; round < 20 && reason() !== "started"; round++) {
+      load = 1
+      await until(() => expect(reason()).toMatch(/of memory available|started/))
+      await pause(150)
+      load = 100
+      await until(() => expect(reason()).toMatch(/above 24|started/))
+    }
+    expect(reason()).toBe("started")
+    const slot = await waiting
+    expect(slot.measure).toMatch(/after a wait of 0\.01 min$/)
+    slot.release()
+  }, 30_000)
   it("reads MemAvailable in GiB; anything else is unreadable", () => {
     const file = path.join(dir, "meminfo")
     const read = (text: string) => {
