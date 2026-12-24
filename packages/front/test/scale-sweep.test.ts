@@ -123,8 +123,8 @@ const BUDGET_MS = 150_000
  * extraction's time, every question asked twice). Each bound lies between the two:
  *
  *   | case       | growth                          | cpu                     | round trips             |
- *   | interfaces | 3.6 to 6.1, copy 15.5           | 3.4 to 6.7, slower 11.3 | 2.72 always, twice 5.43 |
- *   | literals   | 3.1 to 5.8, walk 7.7, copy 11.2 | 6.9 to 9.0, walk 14.8   | 3.57 always, twice 7.07 |
+ *   | interfaces | 3.6 to 6.1, copy 13.8           | 3.4 to 6.7, slower 10.2 | 2.72 always, twice 5.43 |
+ *   | literals   | 3.1 to 5.8, walk 6.9, copy 10.7 | 6.9 to 9.0, walk 14.8   | 3.57 always, twice 7.07 |
  *
  * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
  * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
