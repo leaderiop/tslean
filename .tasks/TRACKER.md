@@ -6,7 +6,7 @@
 
 | Epic | Programme | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | R1 | 4 | 0 | 0 | 1 | 0 | 0 | 52 | 0 | 57 | 83 % |
+| [TRK](epics/TRK/README.md) | R1 | 3 | 1 | 0 | 1 | 0 | 0 | 52 | 0 | 57 | 83 % |
 | [BUG](epics/BUG/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | — | 4 | 0 | 0 | 1 | 0 | 0 | 269 | 0 | 274 | 98 % |
+| **all** | — | 3 | 1 | 0 | 1 | 0 | 0 | 269 | 0 | 274 | 98 % |
 
 Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | soundness | M | translate | — |
 | [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided |  | M | translate | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
@@ -203,7 +202,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | C03.45 | Coverage regression of T-BLT-24 (C03.23): `Set.new:array` requires `sameType` of the arra… | T-BLT-36 (`done`) | closed |
 | C03.46 | Loud Lean elaboration gap (pre-existing, found by the T-BLT-34 implementer): `x ?? d` wit… | T-BLT-37 (`done`) | closed |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
-| C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-TRK-55 (`todo`), T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`done`) | open |
+| C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-TRK-55 (`claimed`), T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`done`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
 | C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`done`) | closed |
 | C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second L… | T-VAL-05 (`done`) | closed |
@@ -471,7 +470,7 @@ T-TRK-52 → T-TRK-EXIT
 | [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `todo` | — | M |  | W1 | T-TRK-51, T-P6-108 | D-03 | C03.1 | — |
 | [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided | `todo` | — | M |  | W0 | T-P6-107, T-P6-129 | D-03 | C03.1 | — |
 | [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so | `todo` | — | M |  | W0 | — | D-03 | C03.1, C03.6 | — |
-| [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `todo` | — | M | soundness | W0 | T-P6-129 | D-04 | C04.2 | — |
+| [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `claimed` | wf145-impl-T-TRK-55 | M | soundness | W0 | T-P6-129 | D-04 | C04.2 | — |
 | [T-TRK-56](epics/TRK/tasks/T-TRK-56-drt-carries-no-level-words.md) | DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check | `done` | wf143-impl-T-TRK-56 | S | soundness | W0 | — | D-08 | C08.6 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `blocked` | wf137-impl-T-TRK-EXIT | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49, T-TRK-50, T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56 | D-01, D-10, D-11, D-12 | — | — |
 

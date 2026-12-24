@@ -3,9 +3,9 @@ id: T-TRK-55
 title: "One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree"
 phase: TRK
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf145-impl-T-TRK-55
+claimed_at: 2026-12-24T17:40:13Z
 size: M
 priority: critical-path
 depends_on: [T-P6-129]
