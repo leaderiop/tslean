@@ -1,7 +1,7 @@
 import { builtinCallOf, DATE_FORM_MEMBERS } from "@ts-lean/tsir/builtins"
 import { exprParts, FIELD_ROLES, stmtParts, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import type { FacadeEmission } from "./facade.ts"
-import { setKey } from "./facade.ts"
+import { FACADE, setKey } from "./facade.ts"
 
 /** Local builders as rebindings (T-P2-31, spec 007 §4a, ADR-EL-012).
  *
@@ -49,7 +49,7 @@ const keyed = (pure: string, fallible: string, valueArgs: number): RebindingRow 
 
 /** The `Date` setters a local builder may be updated by (T-P6-53): the members of T-P6-52's `Date.setUTC` form, and of
  * T-P6-54's `Date.setLocal` (the local-time setters over the parametric zone, realm.8). */
-const DATE_SETTERS: readonly string[] = [...DATE_FORM_MEMBERS].filter(([, row]) => row.form === "Date.setUTC" || row.form === "Date.setLocal").map(([member]) => member)
+const DATE_SETTERS: readonly string[] = [...DATE_FORM_MEMBERS].filter(([, row]) => FACADE[row.form].dateSetter === true).map(([member]) => member)
 
 /** A `Date` setter's update (T-P6-53, spec 007 §4a): the cell of the new time value the setter returns,
  * `TsLean.JsDate.ofTime =<< TsLean.JsDate.<member> d a (some b | none) …`. ECMA-262 §21.4.4.27-36: each setter stores

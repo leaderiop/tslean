@@ -3,7 +3,7 @@ id: T-TRK-54
 title: "The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so"
 phase: TRK
 lane: translate
-status: claimed
+status: in-progress
 owner: wf146-impl-T-TRK-54
 claimed_at: 2026-12-24T19:05Z
 size: M

@@ -62,6 +62,23 @@ export interface FacadeRow {
    * and an absent one are one JavaScript value, so the emitter joins it (`flattenOption`, T-BLT-15). Whether the row's
    * result is an option under an optional chain is `memberResultOf`'s (`@ts-lean/tsir/builtins`, T-BLT-31); `String.at` is not one (a string's element is a string, never an option). */
   readonly elementResult?: true
+  // What the emitters must know of the form beyond its term (D-03, T-TRK-54): they read the row and never test a form id
+  // (`tests/translate-form-guard.test.ts`).
+  /** The row takes a list of LISTS, so a receiver whose elements are tuples has no emission: a tuple is an array in
+   * JavaScript and a product in Lean. */
+  readonly tupleElements?: "refused"
+  /** The row appends a LIST, so an argument that is a tuple has no emission, for the same reason. */
+  readonly tupleArgument?: "refused"
+  /** The term names no type of its own, so it is emitted with the Lean type of the call's result (`(fn : T)`, C03.25). */
+  readonly annotateResult?: true
+  /** The result keeps the receiver's elements a callback accepts: under a type predicate `x is W` over `W | undefined`
+   * elements it holds the present payloads (T-BLT-34). */
+  readonly predicateNarrows?: true
+  /** The form's members are the `Date` setters: each returns the time value it stores, so a local builder is rebound to
+   * the cell of that value (`builders.ts`, T-P6-53). */
+  readonly dateSetter?: true
+  /** The form reads the host clock: the Lean function applied to the declaration's clock and the read's site (T-P6-60). */
+  readonly clockRead?: string
 }
 
 /** The `Date.UTC` arguments' defaults, by position (ECMA-262 §21.4.3.4 steps 2-8); the year is never absent (the form takes
@@ -112,6 +129,10 @@ const receiverFirst = (fn: string): FacadeRow => ({ names: [fn], emit: (call) =>
 
 /** A pure member with the receiver first. */
 const pureFirst = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: false, args: [...recv(call), ...call.args] }) })
+
+/** A read of the host clock (T-P6-60, H-18): pure, and a position in the enclosing function's clock, which `emit` does
+ * not see: `expr.ts` (`emitClockRead`) applies `clockRead` to it. */
+const clockRead = (fn: string): FacadeRow => ({ names: [fn], emit: () => ({ fn, monadic: false, args: [] }), clockRead: fn })
 
 const math = (member: string): FacadeRow => receiverFirst(`TsLean.Math.${member}`)
 
@@ -165,8 +186,8 @@ function replacerRow(fn: string): FacadeRow {
 export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.map": receiverLast("TsLean.Array.mapM"),
   "Array.map:idx": receiverLast("TsLean.Array.mapIdxM"),
-  "Array.filter": receiverLast("TsLean.Array.filterM"),
-  "Array.filter:idx": receiverLast("TsLean.Array.filterIdxM"),
+  "Array.filter": { ...receiverLast("TsLean.Array.filterM"), predicateNarrows: true },
+  "Array.filter:idx": { ...receiverLast("TsLean.Array.filterIdxM"), predicateNarrows: true },
   "Array.find": { ...receiverLast("TsLean.Array.findM"), elementResult: true },
   "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), elementResult: true },
   "Array.some": receiverLast("TsLean.Array.someM"),
@@ -177,8 +198,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // array yields `init` (the no-initial-value form throws a TypeError and is no form: the call stays opaque).
   "Array.reduce": receiverLast("TsLean.Array.reduceM"),
   "Array.reduce:idx": receiverLast("TsLean.Array.reduceIdxM"),
-  // `xs.flat()` (depth 1): pure.
-  "Array.flat": pureFirst("TsLean.Array.flat"),
+  // `xs.flat()` (depth 1): pure. It flattens the members that are arrays, tuples included (T-CHK-06 audit).
+  "Array.flat": { ...pureFirst("TsLean.Array.flat"), tupleElements: "refused" },
   // `xs.slice(b?, e?)`: clamped relative bounds, BOTH explicit in the facade: an absent start is `0` and an absent
   // end is `xs.length` (ECMA-262 §23.1.3.27 steps 3-9). Fallible on a `frac` bound.
   "Array.slice": {
@@ -194,8 +215,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `atIndex`: the bracket read `xs[i]` is `getIndex` (T-BLT-13). Fallible (`JsResult`); the Lean result is already
   // the `T | undefined` option.
   "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), elementResult: true },
-  // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
-  "Array.concat": pureFirst("TsLean.Array.concat"),
+  // `xs.concat(ys)` for an array of the receiver's element type: pure `++`. JavaScript spreads an array argument, a tuple included.
+  "Array.concat": { ...pureFirst("TsLean.Array.concat"), tupleArgument: "refused" },
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
   // `xs.includes(v)` over `unknown` elements (T-P0-45): SameValueZero over the carrier, decided where the carrier can
   // decide it; a pair of objects (identity, R-Identity) or of erased fracs fails the model unless a decided match exists.
@@ -315,7 +336,10 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
       return { fn: numeric ? "TsLean.JsMap.getM" : "TsLean.JsMap.get", monadic: numeric, args: [...recv(call), ...call.args.map((a) => `(${key} ${a})`)] }
     },
   },
-  "Map.new": pureFirst("TsLean.JsMap.empty"),
+  // `new Map()`: `JsMap.empty` names no value type, and a receiver position (`new Map<K, V>().size`) or the copy
+  // constructor (`new Map(new Map<K, V>())`) gives Lean none to unify with (C03.25, T-BLT-25). `JsSet` has no parameter,
+  // so `Set.new` needs no annotation.
+  "Map.new": { ...pureFirst("TsLean.JsMap.empty"), annotateResult: true },
   // `new Map(m)` (ECMA-262 §24.1.1.1): the copy iterates the source in insertion order and `set`s each entry, so under
   // value semantics it is the same value: the identity `JsMap.copy` (`copy_eq`, `rfl`). Pure; no key is compared.
   "Map.new:copy": { names: ["TsLean.JsMap.copy"], emit: (call) => ({ fn: "TsLean.JsMap.copy", monadic: false, args: [...call.args] }) },
@@ -367,10 +391,9 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Date.new:parse": { names: ["TsLean.JsDate.ofString"], emit: (call) => ({ fn: "TsLean.JsDate.ofString", monadic: true, args: [...call.args] }) },
   // `Date.parse(s)` of a string (T-P6-55): the time value of `new Date(s)`, `TsLean.JsDate.parse s`. Fallible, like it.
   "Date.parse": { names: ["TsLean.JsDate.parse"], emit: (call) => ({ fn: "TsLean.JsDate.parse", monadic: true, args: [...call.args] }) },
-  // `Date.now()` / `new Date()` (T-P6-60, H-18): a position in the enclosing function's clock, which a row does not see:
-  // `expr.ts` (`emitClockRead`) emits it. The row states the names and that the read is pure.
-  "Date.now": { names: ["TsLean.JsDate.Clock.now"], emit: () => ({ fn: "TsLean.JsDate.Clock.now", monadic: false, args: [] }) },
-  "Date.new:now": { names: ["TsLean.JsDate.Clock.date"], emit: () => ({ fn: "TsLean.JsDate.Clock.date", monadic: false, args: [] }) },
+  // `Date.now()` / `new Date()` (T-P6-60, H-18).
+  "Date.now": clockRead("TsLean.JsDate.Clock.now"),
+  "Date.new:now": clockRead("TsLean.JsDate.Clock.date"),
   // `new Date(d)` of a `Date`: the slot read of §21.4.2.1 step 4.a, a cell with the same time value. Pure.
   "Date.new:copy": { names: ["TsLean.JsDate.copy"], emit: (call) => ({ fn: "TsLean.JsDate.copy", monadic: false, args: [...call.args] }) },
   // `d.getTime()`, `d.valueOf()` and the number-hint coercion of `d`: the time value. Pure.
@@ -387,6 +410,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // optional argument an `Option` (an absent one is the date's own field). Fallible like `Date.UTC`. The front end selects
   // it on a fresh receiver only (`TSL-E313` elsewhere), so the written cell is unobservable.
   "Date.setUTC": {
+    dateSetter: true,
     names: ["TsLean.JsDate.setTime", ...DATE_SETTERS.map((m) => `TsLean.JsDate.${m}`)],
     emit: (call) => {
       const member = dateMember(call, ["setTime", ...DATE_SETTERS])
@@ -408,6 +432,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `d.set<Field>(…)` (T-P6-54, realm.8): the new time value, `TsLean.JsDate.<member> d a (some b | none) …` over the zone
   // instance, like `Date.setUTC`. Fallible (a non-integral argument fails `nonIntegral`).
   "Date.setLocal": {
+    dateSetter: true,
     names: [...DATE_LOCAL_SETTER_OPTIONALS.keys()].map((m) => `TsLean.JsDate.${m}`),
     emit: (call) => {
       const member = dateMember(call, [...DATE_LOCAL_SETTER_OPTIONALS.keys()])

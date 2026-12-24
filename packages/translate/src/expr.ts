@@ -1,4 +1,4 @@
-import { clockFormOf, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
+import { fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -25,6 +25,7 @@ import { carrierGuard, matchedRead, readsNarrowed, unknownExtractor, withMatched
 import type { CarrierGuard } from "./unknown-match.ts"
 import type { Rebinding } from "./builders.ts"
 import { builtinConstant, builtinRef, declResolver, isDateValueType, memberResultOf } from "@ts-lean/tsir/builtins"
+import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { unaliased } from "@ts-lean/tsir"
@@ -183,10 +184,11 @@ function bindMonadic(base: string, doc: string, ctx: DeclarationScope): { readon
  * other constructors so it is a valid application argument. */
 const numLit = (value: number): LeanDoc => raw(leanNumLiteral(value))
 
-/** A read of the host clock (T-P6-60, H-18): the value at the read's own site of the function's clock. */
-function emitClockRead(form: string, ctx: DeclarationScope): Emission {
+/** A read of the host clock (T-P6-60, H-18), `read` being the row's `clockRead`: the value at the read's own site of the
+ * function's clock. */
+function emitClockRead(form: FormId, read: string, ctx: DeclarationScope): Emission {
   if (ctx.clock === null) throw new Error(`ts-lean internal error: a clock read (${form}) in a declaration with no clock`)
-  return pure(app(form === "Date.now" ? ident("TsLean.JsDate.Clock.now") : ident("TsLean.JsDate.Clock.date"), ident(ctx.clock.name), raw(String(ctx.clock.site()))))
+  return pure(app(ident(read), ident(ctx.clock.name), raw(String(ctx.clock.site()))))
 }
 
 /** The clock argument of a call: the reads below the call's own site for a callee that reads the clock (its first
@@ -1035,8 +1037,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const rebinding = ctx.rebindings.get(expr)
       if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
       refuseDroppedLocalWrite(expr, ctx)
-      const clockForm = clockFormOf(expr)
-      if (clockForm !== undefined) return emitClockRead(clockForm, ctx)
+      const clockRead = expr.form === null ? undefined : FACADE[expr.form].clockRead
+      if (expr.form !== null && clockRead !== undefined) return emitClockRead(expr.form, clockRead, ctx)
       // An Effect row (EL-COMP-011 §4, §10): the adapter's emission (`effect.ts`, T-P5-03b).
       if (expr.model.startsWith("pkg:effect/")) return emitEffectCall(expr, ctx)
       // The form is the front end's recorded decision (`libCall.form`); the translator only looks its row up. `null`
@@ -1051,13 +1053,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (receiverType !== null && receiverTuple(receiverType, ctx) !== undefined) {
         return refuse("TSL-E500", `the library call \`${expr.model}\` on a tuple receiver has no emission (a tuple is a product, not a list: the array rows do not apply)`)
       }
-      // `xs.flat()` flattens the members that are arrays, and a tuple is an array in JavaScript: the row takes a
-      // `List (List a)`, so over tuple elements it has no emission (T-CHK-06 audit, array methods over tuples).
-      if (form === "Array.flat" && receiverType !== null && receiverType.k === "array" && tupleOf(receiverType.elem, ctx) !== undefined) {
+      // A tuple is an array in JavaScript and a product in Lean: a row that takes lists says so (T-CHK-06 audit).
+      if (FACADE[form].tupleElements === "refused" && receiverType !== null && receiverType.k === "array" && tupleOf(receiverType.elem, ctx) !== undefined) {
         return refuse("TSL-E500", `the library call \`${expr.model}\` over tuple elements has no emission (JavaScript flattens a tuple's members; the row takes a list of lists)`)
       }
-      // `xs.concat(t)` spreads an array argument and a tuple is one: the row appends a list, never a product.
-      if (form === "Array.concat" && expr.args.some((a) => tupleOf(a.type, ctx) !== undefined)) {
+      if (FACADE[form].tupleArgument === "refused" && expr.args.some((a) => tupleOf(a.type, ctx) !== undefined)) {
         return refuse("TSL-E500", `the library call \`${expr.model}\` with a tuple argument has no emission (JavaScript spreads a tuple's members; the row appends a list)`)
       }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
@@ -1103,10 +1103,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined, unwrap)
       }
       const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
-      // C03.25 (T-BLT-25): `JsMap.empty` names no value type, and a receiver position (`new Map<K, V>().size`) or the
-      // copy constructor (`new Map(new Map<K, V>())`) gives Lean none to unify with: the term carries the Lean type of
-      // the call's result. `JsSet` has no parameter, so `new Set<T>()` needs none.
-      const fn = form === "Map.new" ? `(${rowFn} : ${tyOf(rowResult, ctx)})` : rowFn
+      const fn = FACADE[form].annotateResult === true ? `(${rowFn} : ${tyOf(rowResult, ctx)})` : rowFn
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
       if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? fn : `(${applied})`), elementOption) }
@@ -1729,8 +1726,8 @@ function testsHeldUnion(expr: TsirExpr, ctx: DeclarationScope): boolean {
 /** A `filter` whose callback is a type predicate removing the absent value: the receiver's elements are `W | undefined`
  * and the call's (narrowed) elements are `W` itself. A `filter` that keeps the receiver's element type (no predicate),
  * or narrows to anything else, is not one. */
-function predicatePayload(form: string, receiverType: TsirType | null, resultType: TsirType, ctx: DeclarationScope): TsirType | undefined {
-  if (form !== "Array.filter" && form !== "Array.filter:idx") return undefined
+function predicatePayload(form: FormId, receiverType: TsirType | null, resultType: TsirType, ctx: DeclarationScope): TsirType | undefined {
+  if (FACADE[form].predicateNarrows !== true) return undefined
   if (receiverType === null || receiverType.k !== "array" || resultType.k !== "array") return undefined
   const types = declResolver(declsOf(ctx))
   const elem = types.resolve(receiverType.elem)

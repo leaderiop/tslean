@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { FORM_IDS, ownResultOf } from "@ts-lean/tsir/builtins"
+import { DATE_FORM_MEMBERS, FORM_IDS, ownResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
+import { CLOCK_FORMS } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { isMonadic } from "../src/expr.ts"
 import { elementResultViolations, FACADE, facadeMonadic, facadeNames, optionResultForm } from "../src/facade.ts"
@@ -139,6 +140,39 @@ describe("rows that return an option (T-BLT-12: the optional-chain call flattens
       ({ k: "libCall", model: "lib:es/Set#prototype.has", form: "Set.has", receiver: { k: "var", ref: "l:s", type: { k: "option", some: setOf(elem), none: "undef" } }, args: [{ k: "var", ref: "l:x", type: elem }], type: { k: "option", some: BOOL, none: "undef" } }) as unknown as Extract<TsirExpr, { readonly k: "libCall" }>
     expect(facadeMonadic(chainHas(STR), types)).toBe(false)
     expect(facadeMonadic(chainHas(NUM), types)).toBe(true)
+  })
+})
+
+describe("the facts of a form that the emitters read from its row (T-TRK-54)", () => {
+  const declaring = (has: (row: FacadeRow) => boolean): readonly FormId[] => FORM_IDS.filter((form) => has(FACADE[form]))
+
+  it("tupleElements: Array.flat alone takes a list of lists", () => {
+    expect(declaring((row) => row.tupleElements === "refused")).toEqual(["Array.flat"])
+  })
+
+  it("tupleArgument: Array.concat alone appends a list argument", () => {
+    expect(declaring((row) => row.tupleArgument === "refused")).toEqual(["Array.concat"])
+  })
+
+  it("annotateResult: Map.new alone emits a term that names no type", () => {
+    expect(declaring((row) => row.annotateResult === true)).toEqual(["Map.new"])
+  })
+
+  it("predicateNarrows: the two filter forms", () => {
+    expect(declaring((row) => row.predicateNarrows === true)).toEqual(["Array.filter", "Array.filter:idx"])
+  })
+
+  it("dateSetter: the two Date setter forms, and they are the forms of every `set…` member of a Date", () => {
+    const setters = declaring((row) => row.dateSetter === true)
+    expect(setters).toEqual(["Date.setUTC", "Date.setLocal"])
+    for (const [member, { form }] of DATE_FORM_MEMBERS) expect(setters.includes(form), member).toBe(member.startsWith("set"))
+  })
+
+  it("clockRead: exactly the clock forms, each the function its row emits", () => {
+    expect(new Set(declaring((row) => row.clockRead !== undefined))).toEqual(CLOCK_FORMS)
+    expect(FACADE["Date.now"].clockRead).toBe("TsLean.JsDate.Clock.now")
+    expect(FACADE["Date.new:now"].clockRead).toBe("TsLean.JsDate.Clock.date")
+    for (const form of ["Date.now", "Date.new:now"] as const) expect(emit(call(form)), form).toEqual({ fn: FACADE[form].clockRead, monadic: false, args: [] })
   })
 })
 
