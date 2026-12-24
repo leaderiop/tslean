@@ -3,7 +3,7 @@ id: T-P6-134
 title: "`xs.filter` with a callback that narrows a union (`filter((u) => typeof u === \"string\")`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf148-impl-T-P6-134
 claimed_at: 2026-12-24T23:47Z
 size: M

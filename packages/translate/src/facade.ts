@@ -71,8 +71,8 @@ export interface FacadeRow {
   readonly tupleArgument?: "refused"
   /** The term names no type of its own, so it is emitted with the Lean type of the call's result (`(fn : T)`, C03.25). */
   readonly annotateResult?: true
-  /** The result keeps the receiver's elements a callback accepts: under a type predicate `x is W` over `W | undefined`
-   * elements it holds the present payloads (T-BLT-34). */
+  /** The result keeps the receiver's elements a callback accepts, or the first one: under a type predicate `x is W` they
+   * are typed `W`, and each is narrowed to it (`expr.ts#predicateNarrowing`, T-BLT-34, T-P6-134). */
   readonly predicateNarrows?: true
   /** The form's members are the `Date` setters: each returns the time value it stores, so a local builder is rebound to
    * the cell of that value (`builders.ts`, T-P6-53). */
@@ -188,8 +188,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.map:idx": receiverLast("TsLean.Array.mapIdxM"),
   "Array.filter": { ...receiverLast("TsLean.Array.filterM"), predicateNarrows: true },
   "Array.filter:idx": { ...receiverLast("TsLean.Array.filterIdxM"), predicateNarrows: true },
-  "Array.find": { ...receiverLast("TsLean.Array.findM"), elementResult: true },
-  "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), elementResult: true },
+  "Array.find": { ...receiverLast("TsLean.Array.findM"), elementResult: true, predicateNarrows: true },
+  "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), elementResult: true, predicateNarrows: true },
   "Array.some": receiverLast("TsLean.Array.someM"),
   "Array.some:idx": receiverLast("TsLean.Array.someIdxM"),
   "Array.every": receiverLast("TsLean.Array.everyM"),

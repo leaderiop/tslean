@@ -9,11 +9,11 @@ import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType, tu
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
-import { asFnName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
+import { asFnName, ctorName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
 import { hasDateMember, hasRecordMember, memberTagOf, memberTags, typeofAsFnName, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
-import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
+import { applyConversion, conversion, leanKey, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -1131,9 +1131,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const payload = ctx.names.fresh("v")
         const plain = rowCall(payload)
         const relation = resultType.k !== "option" ? "unit" : wraps ? "wrap" : "flatten"
-        // `o?.ys.filter(x => x !== undefined)`: the member's own result is the type predicate's `W[]`, unwrapped as below
-        const unwrap = plain.monadic && predicatePayload(form, receiverType, memberResult, ctx) !== undefined
-        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined, unwrap)
+        // `o?.ys.filter(x => x !== undefined)`: the member's own result is the type predicate's `W[]`, narrowed as below
+        const narrowing = predicateNarrowing(form, receiverType, memberResult, elementOption, ctx)
+        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined, narrowing)
       }
       const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
       const fn = FACADE[form].annotateResult === true ? `(${rowFn} : ${tyOf(rowResult, ctx)})` : rowFn
@@ -1141,16 +1141,16 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
       if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? fn : `(${applied})`), elementOption) }
       const bound = bindMonadic(fn.split(".").pop() ?? "lib", applied, ctx)
-      const present = predicatePayload(form, receiverType, resultType, ctx)
-      if (present !== undefined) {
+      const value = flattenOption(ident(bound.name), elementOption)
+      const narrowing = predicateNarrowing(form, receiverType, resultType, elementOption, ctx)
+      if (narrowing !== undefined) {
         // `ys.filter(x => x !== undefined)` over `(W | undefined)[]` typed `W[]`: the callback is a type predicate `x is W`
-        // (inferred, so proved by the checker, or explicit, the author's claim). The kept elements are its present
-        // payloads, in order, with the callback run once per element by `filterM`; an absent element the predicate kept
-        // (a false explicit claim) fails the model, never yields a list that violates its own type (T-BLT-34).
-        const unwrapped = bindMonadic("present", presentPayloads(bound.name, ctx), ctx)
-        return { bindings: [...allBindings, bound.binding, unwrapped.binding], doc: ident(unwrapped.name) }
+        // and runs once per element, by the row; what it kept is then narrowed. An element kept by a false written claim
+        // fails the model, never yields a value that violates its own type (T-BLT-34, T-P6-134).
+        const narrowed = bindMonadic("present", narrowing(arg(value)), ctx)
+        return { bindings: [...allBindings, bound.binding, narrowed.binding], doc: ident(narrowed.name) }
       }
-      return { bindings: [...allBindings, bound.binding], doc: flattenOption(ident(bound.name), elementOption) }
+      return { bindings: [...allBindings, bound.binding], doc: value }
     }
     case "extCall": {
       if (isEffectScope(ctx)) return refuse("TSL-E500", `the external call \`${expr.ext}\` inside an Effect computation has no emission: its exception could not be routed to the defect channel (EL-COMP-011 §2)`)
@@ -1796,24 +1796,95 @@ function testsHeldUnion(expr: TsirExpr, ctx: DeclarationScope): boolean {
   return heldType(expr, ctx) !== expr.type
 }
 
-/** A `filter` whose callback is a type predicate removing the absent value: the receiver's elements are `W | undefined`
- * and the call's (narrowed) elements are `W` itself. A `filter` that keeps the receiver's element type (no predicate),
- * or narrows to anything else, is not one. */
-function predicatePayload(form: FormId, receiverType: TsirType | null, resultType: TsirType, ctx: DeclarationScope): TsirType | undefined {
-  if (FACADE[form].predicateNarrows !== true) return undefined
-  if (receiverType === null || receiverType.k !== "array" || resultType.k !== "array") return undefined
-  const types = declResolver(declsOf(ctx))
-  const elem = types.resolve(receiverType.elem)
-  const kept = types.resolve(resultType.elem)
-  if (elem.k !== "option" || kept.k === "option" || isNilType(kept)) return undefined
-  return tyOf(elem.some, ctx) === tyOf(kept, ctx) ? kept : undefined
+/** A step that takes a value (its Lean term, an argument) to a narrower type: a monadic term, a model failure on a value
+ * the narrowing does not hold. Its later lines are indented relative to its first. */
+type NarrowingStep = (value: string) => string
+
+/** A `filter` or a `find` whose callback is a type predicate, inferred (so proved by the checker) or written (the author's
+ * claim): the row keeps the receiver's elements and the call is typed at the narrowed ones. The step from the row's value
+ * to the call's: every element of the kept list, in order, or the element found when there is one, after the callback ran.
+ * `undefined` when the call keeps the receiver's element type (T-BLT-34, T-P6-134). `found` is the option `find` returns
+ * over elements that are options themselves ({@link elementOptionOf}). */
+function predicateNarrowing(form: FormId, receiverType: TsirType | null, resultType: TsirType, found: TsirType | undefined, ctx: DeclarationScope): NarrowingStep | undefined {
+  if (FACADE[form].predicateNarrows !== true || receiverType?.k !== "array") return undefined
+  if (FACADE[form].elementResult === true) return elementNarrowing(found ?? { k: "option", some: receiverType.elem, none: "undef" }, resultType, ctx)
+  // A discarded value (`o?.xs.filter(p)` as a statement) is no list.
+  if (resultType.k !== "array") return undefined
+  const element = elementNarrowing(receiverType.elem, resultType.elem, ctx)
+  if (element === undefined) return undefined
+  return (list) => {
+    const kept = ctx.names.fresh("kept")
+    return `TsLean.Array.mapM (fun ${kept} => ${element(kept)}) ${list}`
+  }
 }
 
-/** The present payloads of `list`, a `filterM` result kept by a type predicate `x is W`, in order: an absent element (kept
- * by a false explicit claim) fails the model (T-BLT-34). */
-function presentPayloads(list: string, ctx: DeclarationScope): string {
-  const x = ctx.names.fresh("kept")
-  return `TsLean.Array.mapM (fun ${x} => ${x}.getDM (${NARROW_FAIL})) ${list}`
+/** The step from an element of type `from` to `to`, the type a predicate narrows it to, taken as a read of a narrowed
+ * local is (`narrow`): a nil removed, a kind of a union of primitive members, a variant of a tagged union; and the
+ * tagged union of some of its variants. `undefined` when the two are one Lean type; any other narrowing is refused. */
+function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+  const key = leanKey(from, ctx)
+  if (key !== undefined && key === leanKey(to, ctx)) return undefined
+  const types = declResolver(declsOf(ctx))
+  const held = types.resolve(from)
+  const kept = types.resolve(to)
+  const steps = (lines: readonly string[]): string => ["do", ...indentBlock(lines, 4)].join("\n")
+  const taken = (read: string): string => `${read}.getDM (${NARROW_FAIL})`
+  if (held.k === "option") {
+    const both = held.none === "both"
+    if (isNilType(kept)) return (value) => [`match ${value} with`, `  | ${both ? `TsLean.Nilable.${kept.k}` : "none"} => pure ()`, `  | _ => ${NARROW_FAIL}`].join("\n")
+    if (kept.k === "option" && kept.none === held.none) {
+      const payload = elementNarrowing(held.some, kept.some, ctx)
+      if (payload === undefined) return undefined
+      const [some, nils] = both ? ["TsLean.Nilable.val", ["TsLean.Nilable.undef", "TsLean.Nilable.null"]] : ["some", ["none"]]
+      return (value) => {
+        const present = ctx.names.fresh("present")
+        const bound = bindMonadic("kind", payload(present), ctx)
+        return [`match ${value} with`, `  | ${some} ${present} => do`, ...indentBlock([bound.binding, `pure (${some} ${bound.name})`], 4), ...nils.map((nil) => `  | ${nil} => pure ${nil}`)].join("\n")
+      }
+    }
+    // Every nil removed, or one of `T | null | undefined` (an option of the other).
+    const present = kept.k !== "option" ? "val?" : kept.none === "null" ? "notUndef?" : "notNull?"
+    const unwrap: NarrowingStep = (value) => taken(both ? `(TsLean.Nilable.${present} ${value})` : value)
+    const rest = elementNarrowing(kept.k === "option" ? { ...held, none: kept.none } : held.some, kept, ctx)
+    if (rest === undefined) return unwrap
+    return (value) => {
+      const bound = bindMonadic("some", unwrap(value), ctx)
+      return steps([bound.binding, rest(bound.name)])
+    }
+  }
+  const member = typeofNarrowing(held, kept, declsOf(ctx), ctx.lean)
+  if (member !== undefined) return (value) => taken(`(${member} ${value})`)
+  const union = unionOf(held, declsOf(ctx))
+  if (union !== undefined) {
+    const variant = variantNarrowing(union, kept, ctx)
+    if (variant !== undefined) {
+      if (variant.asRecord === undefined) return (value) => taken(`(${variant.asFn} ${value})`)
+      return (value) => {
+        const read = narrowedVariant("elem", value, variant, [], ctx)
+        return steps([...read.bindings, `pure ${arg(read.doc)}`])
+      }
+    }
+    const intersection = memberNarrowing(union, kept, ctx)
+    if (intersection !== undefined) refuseMemberWhole(intersection)
+    const variants = variantsNarrowing(union, kept, ctx)
+    if (variants !== undefined) return (value) => taken(`(${variants} ${value})`)
+  }
+  return refuse("TSL-E500", "a `filter` or `find` whose type predicate narrows the elements to a type the model has no narrowing to has no emission: a nil, a kind of a union of primitive members and a variant of a tagged union are narrowed")
+}
+
+/** The function from a value of the tagged union `declared` to the option of the union `to` of some of its variants
+ * (`u.k !== "b"`): each kept variant rebuilt with `to`'s constructor, `none` for the others. `undefined` when `to` is no
+ * tagged union whose variants are all `declared`'s, each the same Lean record (a record holds every field of the member but
+ * the tag, so the two unions then have one tag field). */
+function variantsNarrowing(declared: UnionDecl, to: TsirType, ctx: DeclarationScope): string | undefined {
+  const target = unionOf(to, declsOf(ctx))
+  if (target === undefined) return undefined
+  const own = (v: UnionDecl["variants"][number]): boolean => declared.variants.some((d) => d.tag === v.tag && (d.record === v.record || sameShape(d.record, v.record, ctx)))
+  if (!target.variants.every(own)) return undefined
+  const arms = target.variants.map((v) => `| ${ctorName(ctx.lean, declared, v.tag)} v => some (${ctorName(ctx.lean, target, v.tag)} v)`)
+  // A wildcard arm only for the variants the target lacks: Lean rejects a redundant alternative.
+  const rest = target.variants.length < declared.variants.length ? " | _ => none" : ""
+  return `(fun (o : ${tyOf({ k: "ref", decl: declared.id }, ctx)}) => match o with ${arms.join(" ")}${rest})`
 }
 
 /** `a ?? b` with an option `a`, an option (or `undefined`) `b` and an option result (ECMA-262 §13.13.2, T-BLT-34): `a`
@@ -2810,8 +2881,8 @@ function emitOptionalChainCall(
   ctx: DeclarationScope,
   /** The row's own result is `Option (Option W)` (an element reader over `(W | undefined)[]): joined into the chain's value. */
   joined = false,
-  /** The (monadic) row is a `filter` by a type predicate: its value is the present payloads of what it kept (T-BLT-34). */
-  unwrap = false,
+  /** The (monadic) row is a `filter` or `find` by a type predicate: its value is narrowed (T-BLT-34, {@link predicateNarrowing}). */
+  narrowing?: NarrowingStep,
 ): Emission {
   const applied = [call.fn, ...call.args].join(" ")
   const term = call.args.length === 0 ? call.fn : `(${applied})`
@@ -2822,11 +2893,10 @@ function emitOptionalChainCall(
   }
   const bound = bindMonadic("chain", "", ctx)
   const value = ctx.names.fresh("res")
-  const unwrapping = unwrap && call.monadic && result !== "unit"
-  const kept = unwrapping ? ctx.names.fresh("present") : value
-  const run = call.monadic ? [`let ${result === "unit" ? "_" : value} ← ${applied}`, ...(unwrapping ? [`let ${kept} ← ${presentPayloads(value, ctx)}`] : [])] : []
-  const plain = call.monadic ? kept : term
-  const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${plain})` : `pure ${joined ? `(_root_.Option.join ${plain})` : plain}`
+  const plain = call.monadic ? (joined ? `(_root_.Option.join ${value})` : value) : term
+  const kept = narrowing !== undefined && result !== "unit" ? ctx.names.fresh("present") : undefined
+  const run = call.monadic ? [`let ${result === "unit" ? "_" : value} ← ${applied}`, ...(kept !== undefined ? [`let ${kept} ← ${narrowing!(plain)}`] : [])] : []
+  const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${kept ?? plain})` : `pure ${kept ?? plain}`
   return {
     bindings: [
       ...receiver.bindings,
