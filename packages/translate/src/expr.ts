@@ -860,10 +860,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // The tag of an option of a union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`) is the option of
       // the union's tag: absent when `u` is (T-P2-81). A projection on the `Option` itself does not elaborate.
       const optionTagged = optionTagUnion(expr, ctx)
-      if (optionTagged !== undefined) {
-        const objTag = emitExpr(expr.obj, ctx)
-        return { bindings: objTag.bindings, doc: raw(`(_root_.Option.map ${tagFnName(ctx.lean, optionTagged)} ${arg(objTag.doc)})`) }
-      }
+      if (optionTagged !== undefined) return emitOptionTag(optionTagged, expr.obj, ctx)
       // A union value (or an option of one) has one field of its own, the discriminant: any other property, a second
       // literal-typed candidate the discriminant rule did not choose included (T-P6-14), is a variant's, read only once
       // the value is narrowed to that variant.
@@ -1274,8 +1271,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // never equal to a tag literal (ECMA-262 §7.2.15), so the test holds only on a present value of that variant.
         const optionUnion = expr.arg.type.k === "option" ? unionOf(expr.arg.type.some, declsOf(ctx)) : undefined
         if (optionUnion !== undefined) {
-          const subject = emitExpr(expr.arg, ctx)
-          return { bindings: subject.bindings, doc: paren(binop("==", raw(`(_root_.Option.map ${tagFnName(ctx.lean, optionUnion)} ${arg(subject.doc)})`), raw(`(some ${arg(literal)})`))) }
+          const tag = emitOptionTag(optionUnion, expr.arg, ctx)
+          return { bindings: tag.bindings, doc: paren(binop("==", tag.doc, raw(`(some ${arg(literal)})`))) }
         }
         // Already narrowed to a variant: the answer is static.
         const narrowed = variantOf(expr.arg.type, declsOf(ctx))
@@ -2929,4 +2926,11 @@ function optionTagUnion(expr: TsirExpr, ctx: DeclarationScope): ReturnType<typeo
   if (expr.k !== "field" || expr.obj.type.k !== "option") return undefined
   const union = unionOf(expr.obj.type.some, declsOf(ctx))
   return union !== undefined && expr.name === union.tagField ? union : undefined
+}
+
+/** The tag of `value`, an option of `union`, as an `Option`: absent for either nil of a `U | null | undefined`, whose
+ * carrier is read through {@link chainOption} (T-P6-128). */
+function emitOptionTag(union: NonNullable<ReturnType<typeof unionOf>>, value: TsirExpr, ctx: DeclarationScope): Emission {
+  const option = chainOption(emitExpr(value, ctx), value.type, declResolver(declsOf(ctx)))
+  return { bindings: option.bindings, doc: raw(`(_root_.Option.map ${tagFnName(ctx.lean, union)} ${arg(option.doc)})`) }
 }

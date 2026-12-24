@@ -182,6 +182,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/narrow-translator-refusals.test.ts",
   "packages/translate/test/nested-option.test.ts",
   "packages/translate/test/nilable-chain-calls.test.ts",
+  "packages/translate/test/nilable-chain-tag.test.ts",
   "packages/translate/test/nilable-externals.test.ts",
   "packages/translate/test/nilable-local-writes.test.ts",
   "packages/translate/test/null-undef.test.ts",
