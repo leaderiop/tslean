@@ -70,7 +70,8 @@ function hitsOf(file: string, source: string): readonly Hit[] {
     (Object.keys(LINE_PATTERNS) as (keyof typeof LINE_PATTERNS)[])
       .filter((p) => file.startsWith(SCOPE[p] ?? "") && LINE_PATTERNS[p].test(text))
       .map((pattern): Hit => ({ file, line: i + 1, pattern, text: text.trim() })))
-  const lists = [...source.matchAll(/\bnew\s+(Set|Map)\s*(?:<[^()]*?>)?\s*\(\s*\[/g)].flatMap((m): readonly Hit[] => {
+  // The type arguments may hold a function type (`new Map<FormId, (x: number) => string>([…])`), and no other parenthesis.
+  const lists = [...source.matchAll(/\bnew\s+(Set|Map)\s*(?:<(?:[^()]|\([^()]*\)\s*=>)*?>)?\s*\(\s*\[/g)].flatMap((m): readonly Hit[] => {
     const keys = keysOf(source, m.index + m[0].length, m[1] as "Set" | "Map")
     if (keys.length === 0 || !keys.every((k) => FORMS.has(k))) return []
     const line = source.slice(0, m.index).split("\n").length
@@ -130,6 +131,8 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
     ["a key list of form ids", 'const ONE = new Set(["Map.new"]), other = keep(["a", "b"])'],
     ["a key list of form ids", 'const NAMES: ReadonlyMap<string, string> = new Map([["Date.now", "now"], ["Date.new:now", "date"]])'],
     ["a key list of form ids", 'const NAMES = new Map<string, { readonly n: number }>([["Date.now", { n: 1 }]])'],
+    ["a key list of form ids", 'const RULES = new Map<string, () => void>([["Date.now", rule]])'],
+    ["a key list of form ids", 'const RULES = new Map<string, (n: number) => string>([["Array.map", (n) => "a"], ["Array.filter", rule]])'],
   ]
   it.each(planted)("%s is red: %s", (pattern, line) => {
     const found = hitsOf("packages/front/src/lower/planted.ts", `const before = 1\n${line}\n`)
@@ -146,6 +149,11 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
     expect(hitsOf("packages/tsir/src/planted.ts", source)).toEqual([{ file: "packages/tsir/src/planted.ts", line: 2, pattern: KEY_LIST, text: "const B: ReadonlySet<string> = new Set([" }])
   })
 
+  it("an empty set before a key list does not take the list's place", () => {
+    const source = 'const seen = new Set<string>()\nconst S = new Set<string>(["Date.now"])\n'
+    expect(hitsOf("packages/tsir/src/planted.ts", source).map((h) => [h.pattern, h.line])).toEqual([[KEY_LIST, 2]])
+  })
+
   it("scans every package for a key list, and front alone for a compared literal", () => {
     expect(hitsOf("packages/smt/src/planted.ts", 'const S = new Set(["Date.now"])').map((h) => h.pattern)).toEqual([KEY_LIST])
     expect(hitsOf("packages/translate/src/planted.ts", 'if (form === "Date.now") return')).toEqual([])
@@ -159,7 +167,7 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
   })
 
   it("leaves a read through the row alone", () => {
-    for (const line of ["if (selected.form.typeTest !== undefined) {", "arms.push({ member, form: selected.form.id })", "const position = formById(form.id as FormId).callback?.arg", "const ids = new Set<string>()", 'if (outcome.form.k === "raw") return e', 'if (formById(e.form).unknownOperands === "inspected") return e', 'const MEMBERS = new Set(["now", "parse"])', 'const TERMS = new Map([["now", "Date.now"]])', 'const NESTED = new Set([idOf("Date.now")])']) {
+    for (const line of ["if (selected.form.typeTest !== undefined) {", "arms.push({ member, form: selected.form.id })", "const position = formById(form.id as FormId).callback?.arg", "const ids = new Set<string>()", 'if (outcome.form.k === "raw") return e', 'if (formById(e.form).unknownOperands === "inspected") return e', 'const MEMBERS = new Set(["now", "parse"])', 'const MIXED = new Set(["Date.now", "now"])', 'const TERMS = new Map([["now", "Date.now"]])', 'const NESTED = new Set([idOf("Date.now")])']) {
       expect(hitsOf("packages/front/src/lower/planted.ts", line)).toEqual([])
     }
   })
