@@ -116,7 +116,7 @@ function twinModule(mod: TsirModule): Emitted {
       const [first, ...rest] = f.body
       const x = f.params[0]!
       if (first?.k !== "let") throw new Error(`${f.name} does not start with its local`)
-      return { ...f, body: [{ ...first, init: { k: "var", ref: x.id, type: x.type, span: first.span } as unknown as TsirExpr }, ...rest] }
+      return { ...f, body: [{ ...first, init: { k: "var", ref: x.id, type: x.type } as unknown as TsirExpr }, ...rest] }
     })
   return emitted({ ...mod, functions, constants: [] })
 }
