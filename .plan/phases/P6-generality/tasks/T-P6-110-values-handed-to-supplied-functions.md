@@ -3,7 +3,7 @@ id: T-P6-110
 title: "A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf147-impl-T-P6-110
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -75,8 +75,8 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
 - [x] `npx vitest run packages/front/test/supplied-function-hand-off.test.ts` → exit 0: both shapes, a supplied function that writes and one that retains its argument
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An external's contract (T-P3-17); whether a supplied function answers equal calls equally (T-P6-91).
@@ -111,7 +111,7 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
 ### 2026-12-24T20:58Z · wf147-rev-T-P6-110 · review → in-progress (changes requested)
 - Did: §9 steps 1 to 4 on 43086af3e. D-30 is accepted as a decision, and so are deviations 1 to 6. One defect in the code, in the accepting direction, so it goes back (§9.2 rule 2).
 - Findings:
-  - [ ] **F1 (soundness).** `searchName` in `packages/front/src/ownership/external.ts` keys `seen` by `scope.fn?.id ?? ""`, so every module constant shares one key space, and local ids are unique only inside a declaration (`l:g` in both constants below). The second constant's `g` is taken for the first's and never followed. A function that is the result of a call then reaches a private function's parameter with no refusal and no assumption, against D-30 (c):
+  - [x] **F1 (soundness).** `searchName` in `packages/front/src/ownership/external.ts` keys `seen` by `scope.fn?.id ?? ""`, so every module constant shares one key space, and local ids are unique only inside a declaration (`l:g` in both constants below). The second constant's `g` is taken for the first's and never followed. A function that is the result of a call then reaches a private function's parameter with no refusal and no assumption, against D-30 (c):
 
     ```ts
     export interface Box { v: number }
@@ -124,7 +124,7 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
     ```
 
     Observed: `collA` extracted, its entry without the hand-off clause. Expected, and observed when `C1` is removed: `collA` `TSL-E309`, `C2` `TSL-E217`. Fix tried and reverted: give `Scope` the id of its declaration (function or constant) and key by it; the example is then refused and the 54 task tests pass.
-  - [ ] **F2 (test).** Add that shape to the fixture, with the good constant first, and show that the row kills the mutant that puts the shared key back for constants (the existing rows kill only the one that drops a function's id).
+  - [x] **F2 (test).** Add that shape to the fixture, with the good constant first, and show that the row kills the mutant that puts the shared key back for constants (the existing rows kill only the one that drops a function's id).
 - Acceptance: the task test and 7 other affected files → exit 0, 472 passed; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; package suites and `pnpm check` not run (the outcome is not an approval).
 - Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-110`, `check-registries`, `check-links`, `check-ccr` → exit 0. Tracker diff empty.
 - Baseline-only: not run
@@ -155,3 +155,22 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
 - Deviations: none
 - Open: none
 - Next: review the diff of f8585556b, then rebase and run the pre-merge gate.
+
+### 2026-12-24T22:47Z · wf147-rev-T-P6-110 · review → done (approved)
+- Did: §9 steps 1 to 5 for the new diff (f8585556b), under §9.2. F1 and F2 are closed. No code or test change by the reviewer; the rebase conflict in `spec/README.md` (append-only) kept both rows, CCR-EL-379 renumbered to revision 1.386 above CCR-EL-380.
+- Acceptance:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10040 passed (record fd162d12754e057e), on base debfb216b
+  - `npx vitest run packages/front/test/supplied-function-hand-off.test.ts` → exit 0, 55 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Pre-merge gate: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3741 passed (record e2c92152c298d334), on base 6c6fd9d62; the 8 files the wave names → exit 0, 312 passed. `main` then moved (T-P6-132, T-P6-135, T-P6-138, T-TRK-52): the test files those merges and this task change, and other affected ones → exit 0, on the final base (27 files, 1581 passed) and on the one before it (11 files, 182 passed).
+- Cheap gates on the final tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-110`, `check-registries`, `check-links`, `check-ccr`, the `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`; check-steps `70`, `71-census-freshness`, `71-tsir-determinism`, `73`, `85` → exit 0. Check-steps `11`, `53`, `72`, `74`, `88` → exit 0 on the first rebase. Tracker diff empty.
+- Tree: bd27a85d5f59 (before this entry); base af23a2156001
+- Baseline-only: not run (no full check)
+- Probes: 7 hand-applied mutants of `external.ts` and `callers.ts` (the shared key for constants; no declaration in the key; one key for the calls entered from constants, and from functions; a hidden caller taken for a body; no writers-only search; other mentions ignored), 7 killed by `supplied-function-hand-off.test.ts`; the shared key for constants by the `refusedByConstants` row alone. Throwaway declarations: a local `g` shared by a function and a constant in both orders, by two lambdas of one constant, an alias of a call's result, a lambda's parameter: each refused `TSL-E309`; two constants that both hand on `read`: extracted.
+- Regenerated artifacts: unchanged by the rebase; `qadi.json` fresh at 96/986.
+- Flakes:
+  - the first run of the whole front suite → exit 1, 10 failed of 10004, in `front-hygiene`, `mutation-specs-effects-specs`, `scale-sweep` and `types`, 9 timeouts and one time budget, 1-minute load 52 at its end (15-minute 96). The four files together at load 27 to 52 → exit 0, 722 passed, and the second run of the suite passed. The test over its budget (20000 functions, 607 s) takes 26 s alone on the branch and 22 to 26 s on `main`: no slowdown.
+  - `71-census-freshness` failed once, in the middle of the rebase, with two census workers `extraction-failed` (`Errors.ts`, `PortSpanEncode.ts`), on a machine short of memory; it passed on the final tree.
+- Deviations: none
+- Open: none beyond the implementer's note on `format` (T-P6-109).
