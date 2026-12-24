@@ -5,7 +5,7 @@
  * run-check.mjs in a scratch directory whose only check-step is a stand-in; the last part checks what the real steps declare.
  */
 import { spawnSync } from "node:child_process"
-import { chmodSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -105,6 +105,7 @@ describe("a change of one input runs the step", () => {
     "a file renamed": () => renameSync(path.join(root, "src/a.ts"), path.join(root, "src/z.ts")),
     "a file renamed in its place": () => renameSync(path.join(root, "src/a.ts"), path.join(root, "src/aa.ts")),
     "two files with their contents exchanged": () => { put("src/a.ts", "b"); put("src/deep/b.ts", "a") },
+    "a file made executable": () => chmodSync(path.join(root, "src/a.ts"), 0o755),
     "a fixture": () => put("fixture.json", "[]"),
     "a second match of a glob": () => put("installed/other", ""),
     "an installed package": () => put("installed/node_modules/lib/index.js", "LIB"),
@@ -420,6 +421,16 @@ describe("the steps that declare their inputs", () => {
     expect(() => inputs({ root: ROOT, env: { QADI_ROOT: scratch } })).toThrow("the pinned qadi commit cannot be exported")
   })
 
+  /** The directory of an installed package as Node finds it from `dir`: its real place, "" when there is none (a built-in, a word in a comment). */
+  const installed = (specifier: string, dir: string): string => {
+    const name = specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/")
+    for (let at = dir; at.startsWith(ROOT); at = path.dirname(at)) {
+      const place = path.join(at, "node_modules", name)
+      // A package of this workspace is its `src`: that is what its package.json exports.
+      if (existsSync(place)) return specifier.startsWith("@ts-lean/") ? path.join(realpathSync(place), "src") : realpathSync(place)
+    }
+    return ""
+  }
   const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g
   it.each(DECLARING)("%s: every declared path exists, and what the declared code imports is declared", async (name) => {
     const step = await load(name)
@@ -438,8 +449,7 @@ describe("the steps that declare their inputs", () => {
     const undeclared = new Set<string>()
     for (const file of code) {
       for (const [, target] of readFileSync(file, "utf8").matchAll(IMPORT)) {
-        if (!target!.startsWith(".")) continue
-        const resolved = path.resolve(path.dirname(file), target!)
+        const resolved = target!.startsWith(".") ? path.resolve(path.dirname(file), target!) : installed(target!, path.dirname(file))
         if (existsSync(resolved) && !isCovered(resolved)) undeclared.add(`${path.relative(ROOT, file)} -> ${path.relative(ROOT, resolved)}`)
       }
     }

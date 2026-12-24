@@ -75,7 +75,7 @@ const TOOLS = {
   git: (root, env) => reported("git", ["--version"], root, env),
 }
 
-/** The content of `file`: `[label, kind, hash]` rows, in name order, pushed to `rows`. */
+/** The content of `file`, a directory with everything below it: one row per name, in name order, pushed to `rows`. */
 function describe(file, label, rows) {
   const stat = lstatSync(file)
   if (stat.isDirectory()) {
@@ -86,7 +86,7 @@ function describe(file, label, rows) {
     // A link to a directory is one place more to declare. pnpm's are known: the packages they lead to are declared.
     if (target?.isDirectory() && !label.split("/").includes("node_modules")) throw new Error(`${label} is a link to a directory`)
     rows.push([label, "link", readlinkSync(file), target?.isFile() ? sha256(readFileSync(file)) : null])
-  } else if (stat.isFile()) rows.push([label, "file", sha256(readFileSync(file))])
+  } else if (stat.isFile()) rows.push([label, "file", (stat.mode & 0o111) !== 0, sha256(readFileSync(file))])
   else throw new Error(`${label} is not a file, a directory or a link`)
 }
 
