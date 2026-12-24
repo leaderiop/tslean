@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/tag-of-a-claimed-variant.test.ts"
   - "packages/translate/test/fixtures/tag-of-a-claimed-variant/**"
+  - "packages/translate/test/mutation-expr-s03.test.ts"
   - "packages/translate/test/predicate-intersection-narrowing.test.ts"
   - "lean/TsLeanCorpus/**"
   - "fixtures/README.md"
