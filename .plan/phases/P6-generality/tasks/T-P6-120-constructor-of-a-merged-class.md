@@ -3,7 +3,7 @@ id: T-P6-120
 title: "The constructor of a class merged with an interface builds a record without the interface's fields"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf145-impl-T-P6-120
 claimed_at: 2026-12-24T17:50Z
 size: S
@@ -51,8 +51,8 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
 - [x] `npx vitest run packages/front/test/merged-class-constructor.test.ts` → exit 0, red before the fix
 - [x] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A class merged with an interface the type mapper refuses (T-P6-106).
@@ -92,7 +92,7 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
 
 ### 2026-12-24T18:16Z · wf145-rev-T-P6-120 · review → in-progress (changes requested)
 - Verdict: **changes requested**, one defect in the code. The rule exempts every optional field; the exemption is wrong for an optional field that is a **method of the class body**, and the result is a silent wrong translation.
-- [ ] **`m?()` with a body in the class.** Type-valid, `target: ES2022`:
+- [x] **`m?()` with a body in the class.** Type-valid, `target: ES2022`:
 
   ```ts
   export interface C {}
@@ -105,7 +105,7 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
   - Fix tried by hand and reverted: `(!f.optional || shape.methods.some((m) => m.key === f.name)) && !values.has(f.name)`. Both merged-class test files stay green, `C.constructor` is refused `TSL-E121`, `f`, `h` and `make` `TSL-E217`.
   - Correct the code comment, and the message: such a field is not one "the record requires".
   - Add the row (with and without a built field), and record the mutant "the optional method exempt again" → that row.
-- [ ] File the `declare module` gap of the *Open* line as a task (§6 step 5), or show with a test that every read of the augmented field is refused; one probe is not evidence for a rule that is known not to apply.
+- [x] File the `declare module` gap of the *Open* line as a task (§6 step 5), or show with a test that every read of the augmented field is refused; one probe is not evidence for a rule that is known not to apply.
 - Accepted: the required-method decision (a merged class with an instance method has no extracted constructor): the record requires it, and `new` does not build it. Deviations 1 and 2: both paths are in `touches` on `main`, and the changed rows follow from the rule.
 - Acceptance: `npx vitest run` of `merged-class-constructor`, `merged-class-records`, `lower-panic`, `lower-panic-classes` → 276 passed. `npx vitest run packages/front`: not run (step 5, only on approval).
 - Cheap gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-120` (5 paths inside). Tracker diff empty. The generators' `--check` were not re-run.
@@ -141,3 +141,19 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
 - Deviations: none new
 - Open: T-P6-141, T-P6-142
 - Next: reviewer: rebase, `packages/front` suite.
+
+### 2026-12-24T18:48Z · wf145-rev-T-P6-120 · review → done
+- Verdict: **approved**, merged under §9.2. Both findings of the first review are closed: the optional method of the class body is refused, and the module augmentation is T-P6-142. The two older deviations stand as accepted; no new one.
+- Acceptance, on the branch rebased onto 9539f4fe8:
+  - `npx vitest run` of `merged-class-constructor`, `merged-class-records`, `lower-panic`, `lower-panic-classes` → exit 0, 279 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 214 files, 9838 passed; record 95550f2562e3efad
+  - the wave's 8 cross-package files (`tests/vitest-projects.test.ts` … `adapter-effect.test.ts`) → exit 0, 312 passed
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-120` (5 paths inside); `gen-tsir-goldens.mjs --check` (53), `gen-corpus-lean.mjs --check` (158), `gen-loop-examples.mjs --check`; check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh. Tracker diff empty.
+- main moved after the gate by plan commits and T-P6-123 (`scripts/check-steps/89-generality-proofs.mjs`, `tests/step-record.test.ts`), which this diff does not affect; after the second rebase only the merged-class tests, `check-plan.mjs` and `--touches-diff` were run again.
+- Probes: 5 mutants, 5 killed, on the two merged-class files: the optional method exempt → 2 rows; required fields exempt → 7; `isMethod` compares another key → 2; the refusal only without a constructor → 2; only the first field of the record looked at → 4. 19 throwaway shapes (inherited and overridden members, a merged base, a static of the same name, async, generator, generic, overloaded, computed, numeric, private and symbol methods): each is refused or built correctly, but one:
+- **Found, filed as T-P6-144 (critical-path; T-P6-EXIT waits on it):** an optional field named as an `Object.prototype` member (`hasOwnProperty?`) is read as absent; Node finds the inherited member. It needs no class (`v({})`), so it is not this task's defect.
+- Regenerated artifacts (R4): none listed, all byte-identical
+- Baseline-only: no full check run
+- Flakes: none
+- Next: none
