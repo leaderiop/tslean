@@ -56,7 +56,6 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
     case "ref": {
       const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "alias") return term(v, decl.type, mod)
       if (decl?.k === "record") return `{ n := ${term((v as { readonly n: number }).n, { k: "num" }, mod)} }`
     }
   }
