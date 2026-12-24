@@ -99,3 +99,25 @@ export function truthy(t: readonly [number, string | number]): number { if (type
 - Baseline-only: not measured, no full check was run. Flakes: none.
 - hub packages/translate/src/expr.ts: clean; no other active task on main lists it. `git merge-tree` with the branches of T-P6-103 and T-P6-107 reports no conflict.
 - Deviations: none new. Open: T-P6-113, as above.
+
+### 2026-12-24T10:09Z · wf139-rev-T-P6-104 · review → review, verdict: approved (train)
+- Diff read against Goal, Deliverables, Out of scope and §7: 6 paths, all inside `touches` on main; no tracker edit; the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry (no solo exception).
+- Rebased onto main 273081e4f (plan commits only), no conflict; reviewed head 4f2f61419. R4: goldens and corpus unchanged, no regeneration commit.
+- Acceptance and gates, run by me on the rebased tree, each → exit 0:
+  - `npx vitest run packages/translate/test/present-index-narrowing.test.ts` (2 passed)
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → `REUSED`, 3502 passed, record b6ef10a9522f9173, tree 40e65380548cdeaa, printed in my own run
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/tsir` → `RECORDED`, 2134 passed, record 4563326107d43702
+  - train-bounce guards (the 8 files of the wave prompt): 312 passed
+  - `gen-corpus-lean --check`, `gen-loop-examples --check`, `gen-tsir-goldens --check`, `drt-mutation --check-fresh`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-104`
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh
+- Reviewer mutations, against `present-index-narrowing` (P), `value-of-narrowed-unions` (V), `truthiness-of-narrowed-unions` (T); 8 of 9 killed:
+  - R0 `expr.ts` of main → P; R1 a target that is a smaller union not narrowed → P; R2 a single-kind target not narrowed → P; R3 a tuple member always read as member 0 → P, T; R5 a present kept option made absent → P, V; R6 the two nils of a `Nilable` merged → V; R7 the read's operand bindings dropped → P; R8 an optional-chain receiver not looked through → V, T
+  - R4 `indexNarrowing` not resolving the stored type → survives. Judged equivalent for extracted programs: throwaway rows over an alias of `string | Date | null`, an alias of that alias, and an element alias with `undefined` pass with and without it, because the front expands such an alias to its option. The call matches `heldType`.
+- Throwaway probes (removed), Node against real Lean, agree: conditional and template, a member narrowed to `null`, a nested tuple, an array in a tuple and a tuple in an array, a binding annotated wider, one narrowed to a smaller union, one of an optional and of a chained element, a loop test, record, array and tuple literals, numeric and string comparison, `switch` on the value, `??`, a `T | null | undefined` member with one nil left, a closure, a `for … of`.
+- Not covered by a probe result: a method call on a narrowed element (my harness did not import the generated externals), and a literal-union member (its Lean compiled; no value row).
+- Deviations judged: the primary `.lake/.lake` copy is accepted as reported (it cannot be re-verified); the overlapped mutants were rerun and my own set is independent; the "context canceled" lines of the implementer's suite run stay untraced, no test failed.
+- Found, outside this task, not filed: `const y: string | undefined = xs[0]; return y` after `xs[0] === undefined` is excluded is ill-typed Lean (`some y_some` of an `Option`). It fails the same way over a plain `readonly string[]`, so the union narrowing is not its cause. It is loud, never a wrong value. For the orchestrator to file.
+- hub packages/translate/src/expr.ts: clean; no other unmerged `tsl/T-P6*` branch changes it.
+- Baseline-only: not measured, no full check was run; the "`pnpm check` exits 0" line stays unticked for the train (§9.1). Flakes: none.
+
+train: ready
