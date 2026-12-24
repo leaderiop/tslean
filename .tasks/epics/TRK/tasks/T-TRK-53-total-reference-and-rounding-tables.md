@@ -3,7 +3,7 @@ id: T-TRK-53
 title: "Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided"
 phase: TRK
 lane: translate
-status: review
+status: done
 owner: wf145-impl-T-TRK-53
 claimed_at: 2026-12-24T17:50Z
 size: M
@@ -80,10 +80,10 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }
 - [x] `rg -n 'no reference row' packages/translate/src/model-run.ts` → only inside `Undecidable` reason text, not in a `default:` branch; `rg -n 'switch \(form\)' packages/translate/src/model-run.ts` → no match
 - [x] Deleting one `REFERENCE` entry fails `pnpm -r exec tsc --noEmit`; deleting one `ROUNDING` entry fails it too (shown once, handoff)
 - [x] The number of `Undecidable` rows equals the number of forms that reached the `default` on `main` before the change (handoff), and `model-run-forms.test.ts` pins it
-- [ ] `npx vitest run packages/translate/test/model-run-forms.test.ts packages/smt/test/encode-rounding.test.ts packages/translate packages/smt` → exit 0
+- [x] `npx vitest run packages/translate/test/model-run-forms.test.ts packages/smt/test/encode-rounding.test.ts packages/translate packages/smt` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical); the digest's claims part is unchanged (PROTOCOL §8 R3 `jq` compare)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): deferred to the sentinel (§9.2)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -128,3 +128,24 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }
   4. The five groups of instruction 3 were moved in one commit; the byte-identity check and the differential run above cover the result.
 - Open: none
 - Next: T-P6-111 replaces a `noReference(…)` entry by its row and deletes the form from `UNDECIDABLE` (and lowers the count) in `model-run-forms.test.ts`.
+
+### 2026-12-24T18:13Z · wf145-rev-T-TRK-53 · review → done
+- Verdict: approved, merged under §9.2 (merge first, check after).
+- Diff: inside Deliverables and `touches`; tracker diff empty; `check-plan --touches-diff T-TRK-53` → exit 0, 5 paths. No string test on the id is left, and `form` has its `FormId` type from the TSIR node, with no cast.
+- Acceptance, re-run by the reviewer (rebased on `1bc741c7c`; the later rebase on `cf994c595` only adds plan files):
+  - `rg` `no reference row` → one match, in `noReference`; `rg` `switch \(form\)` → exit 1
+  - Without `"Set.has"` in `REFERENCE` and `"Error.new"` in `ROUNDING`: `pnpm typecheck:packages` 0 → 1, one TS2741 for each table; `pnpm -r --no-bail exec tsc --noEmit` prints both too
+  - The forms without a `case` in `main`'s switch, read from its source: 36 of 89, equal to the `Undecidable` rows, in the same order
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 233 files, 3626 passed (record f85030c24fc80908); the same for `packages/smt` → exit 0, 20 files, 362 passed (record 21402786ec16bb2e)
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check` → exit 0; the digest is byte-identical to `main`'s (R4: nothing to regenerate)
+  - check-steps 53, 67, 74, 83, 84, 85 and 86 → exit 0; `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0
+  - The 8 cross-cutting files named by the wave prompt → exit 0, 312 passed
+  - `TSL_CHECK_PROFILE=ci pnpm check`: deferred to the sentinel (§9.2)
+- Probes:
+  - Own differential run, `main` against the branch through the test harness, 1 708 290 calls (89 forms and one unknown id, 25 values and none for the receiver, up to two arguments): 0 differences.
+  - 35 own mutants of the rows, the refusal and the `ROUNDING` use: 33 killed; 2 survived, both in behaviour that `main` had without a test. Rows added by the reviewer to `model-run-forms.test.ts` kill them: "`Map.get` charges ELEMENT_COST per entry it compares" (the depth note removed) and "`String.split` with a limit of 0 is empty, also without a separator" (the limit guard removed). 2 deleted entries killed by `tsc`.
+- Deviations: 1, 3, 4 and 5 accepted. 2 accepted, with a limit its text does not state: `REFERENCE[form] ?? …` and `ROUNDING[form] ?? null` also find the names of `Object.prototype`, so the id `constructor` completes with `undefined`, where `main` was undecided. No program reaches it: the schema refuses an id outside `FormId`, and the emitter's `FACADE[form]` throws on one. Not a finding; T-FORM-03 deletes this table.
+- Baseline-only: no full check run (§9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Open: none
