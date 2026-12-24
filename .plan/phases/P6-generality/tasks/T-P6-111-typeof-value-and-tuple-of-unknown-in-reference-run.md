@@ -3,7 +3,7 @@ id: T-P6-111
 title: "The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown`"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf146-impl-T-P6-111
 claimed_at: 2026-12-24T19:05Z
 size: S
@@ -58,8 +58,8 @@ All are loud, never a wrong value.
 - [x] `npx vitest run packages/translate/test/typeof-value-in-constants.test.ts` → exit 0: the constants above, Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - Any other row of the reference run.
@@ -120,3 +120,15 @@ All are loud, never a wrong value.
 - Deviations: none
 - Open: T-P6-149, as before.
 - Next: the reviewer runs the translate suite and merges (§9.2).
+
+### 2026-12-24T20:57Z · wf146-rev-T-P6-111 · review → done
+- Verdict: approved, merged under §9.2. F1 is closed as recommended (A): one row for the one name, a type query; `touches` were amended on `main` first (0de036683). No code change in this round.
+- Commands:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 238 files, 3726 passed (record 7de31d2e16f94596), on the branch rebased onto c58e08d8c
+  - `main` then moved by T-P6-137 (front, `lower/stmt.ts`). On the tree rebased onto e6e798cc6, code tree 4c2272b23: the task's test, the import guard, the neighbours (unknown-elements-in-constants, present-index-optional-binding, constant-calls-function, constant-initialiser-16/-17) and the new test files of the merges since the last review base → exit 0, 11 files, 235 passed; the eight wave test files → exit 0, 312 passed. Later commits on `main` before the merge: plan files only
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-translate-imports`, `check-plan`, `check-plan --touches-diff T-P6-111`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `run-check --step 74-corpus-lean` → exit 0 each, on the same tree
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Mutations: 8 new ones. Killed 6: the tag of `undefined`; the value form tested against `undefined`; the declared option of a `let` ignored; the member read against its own type; no extraction of an `unknown` member; the guard's row naming another export. Survivors 2, equivalent on every reachable input: `declaredIndexKeepsOption` without the declarations, and `tupleOfType` without them. Both only matter for a tuple type behind a reference; the front inlines a tuple alias (plain, generic, exported, in an interface: measured) and refuses a recursive one (TSL-E118).
+- Probes (throwaway): 17 constants more. The 9 that are emitted hold Node's value in the real Lean compiler (`T | null | undefined` members, generic and exported aliases, a tuple in a record, tags compared or in a template); 4 are refused by the translator for reasons outside the run (TSL-E512, TSL-E507) and 4 by the front (TSL-E118).
+- baseline-only: yes (no failure in any run; no full check, §9.2)
+- Regenerated artifacts: unchanged
