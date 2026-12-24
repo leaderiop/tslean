@@ -1,5 +1,6 @@
 import { gherkinTags, gherkinWatchTriggers } from "@effect-cucumber/vitest"
 import { configDefaults, defineConfig } from "vitest/config"
+import type { TestSequencer, TestSpecification, Vitest } from "vitest/node"
 import { checkProfile, excludedTests } from "./scripts/lib/check-profile.mjs"
 
 /**
@@ -65,9 +66,12 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/reliance-id-collision.test.ts",
   "packages/cli/test/replay-target.test.ts",
   "packages/cli/test/report.test.ts",
+  "packages/cli/test/report-wide.test.ts",
   "packages/cli/test/schema-domain-report.test.ts",
   "packages/cli/test/string-or-date-union.test.ts",
   "packages/cli/test/verify.test.ts",
+  "packages/cli/test/verify-interrupt.test.ts",
+  "packages/cli/test/verify-project.test.ts",
   "packages/cli/test/verify-matcher-deps.test.ts",
   "packages/drt/test/arbitrary.test.ts",
   "packages/drt/test/compare.test.ts",
@@ -191,6 +195,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/effect-oracle.test.ts",
   "packages/translate/test/oracle-post-state.test.ts",
   "packages/translate/test/oracle.test.ts",
+  "packages/translate/test/oracle-native.test.ts",
   "packages/translate/test/permission-provenance.test.ts",
   "packages/translate/test/primitive-unions.test.ts",
   "packages/translate/test/program.test.ts",
@@ -288,6 +293,49 @@ export const SPAWNING_TESTS = [
   "tests/v0-non-null-index-read.test.ts",
 ]
 
+/**
+ * T-P6-119: the files that take about a minute or more alone, longest first. They start first in their project, so none of them is
+ * left running alone at the end. Vitest orders files by their last duration only when it has one for both, which a fresh worktree
+ * (every merge train) does not; without it the larger SOURCE file goes first, and a sweep of a few lines would start last.
+ */
+export const LONGEST_FIRST: readonly string[] = [
+  "packages/front/test/lower-panic-fixtures.test.ts",
+  "packages/front/test/lower-panic-classes.test.ts",
+  "packages/front/test/lower-panic-queries.test.ts",
+  "packages/front/test/lower-panic.test.ts",
+  "packages/cli/test/verify-project.test.ts",
+  "packages/translate/test/oracle-native.test.ts",
+  "packages/translate/test/name-capture.test.ts",
+]
+
+/** `files` with those of `LONGEST_FIRST` at the head of their own project; the order of the projects and of the other files stands. */
+export function longestFirst<File extends { readonly moduleId: string; readonly project: { readonly name: string } }>(files: readonly File[]): File[] {
+  const rank = (file: File): number => {
+    const at = LONGEST_FIRST.findIndex((name) => file.moduleId.endsWith(`/${name}`))
+    return at < 0 ? LONGEST_FIRST.length : at
+  }
+  const projects = [...new Set(files.map((file) => file.project.name))]
+  return projects.flatMap((name) => files.filter((file) => file.project.name === name).sort((a, b) => rank(a) - rank(b)))
+}
+
+/** Vitest's own order, then `longestFirst`. `vitest/node` is loaded only by a run: tests and scripts import this file for its lists. */
+class LongestFirstSequencer implements TestSequencer {
+  private readonly ctx: Vitest
+  constructor(ctx: Vitest) {
+    this.ctx = ctx
+  }
+  private async base(): Promise<TestSequencer> {
+    const { BaseSequencer } = await import("vitest/node")
+    return new BaseSequencer(this.ctx)
+  }
+  async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
+    return (await this.base()).shard(files)
+  }
+  async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    return longestFirst(await (await this.base()).sort(files))
+  }
+}
+
 const integerEnv = (name: string, fallback: number): number => {
   const raw = process.env[name]
   if (raw === undefined || raw === "") return fallback
@@ -352,6 +400,7 @@ export default defineConfig({
   test: {
     isolate: false,
     pool: "threads",
+    sequence: { sequencer: LongestFirstSequencer },
     projects: PROJECT_DEFINITIONS.map((definition) => ({
       extends: true,
       test: {

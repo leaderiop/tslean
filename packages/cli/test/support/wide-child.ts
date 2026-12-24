@@ -1,4 +1,4 @@
-/** Run in a child `node` process (default stack) by report.test.ts F6: a wide input must never throw RangeError.
+/** Run in a child `node` process (default stack) by report-wide.test.ts F6: a wide input must never throw RangeError.
  * Usage: node --experimental-strip-types wide-child.ts <case>; prints `ok <n>` (n: violations or reasons found).
  * T-TRK-35: `claimInvariants` turns an exception inside `claimsViolations` (a stack overflow of a reintroduced call
  * spread among them) into ONE violation that starts with CLAIMS_INTERNAL, so counting violations cannot see it. Every
@@ -19,7 +19,7 @@ const theoremRow = (i: number): unknown => ({ name: `T${i}`, headline: { level: 
 
 /** A violation that starts with CLAIMS_INTERNAL is the swallowed error of `claimsViolations` (its message, e.g.
  * `Maximum call stack size exceeded`, follows the marker): the child throws, so it exits non-zero with the message on
- * stderr, which report.test.ts F6 rejects. */
+ * stderr, which report-wide.test.ts F6 rejects. */
 const noInternal = (violations: readonly string[], label: string): readonly string[] => {
   const internal = violations.find((v) => v.startsWith(CLAIMS_INTERNAL))
   if (internal !== undefined) throw new Error(`${label}: ${CLAIMS_INTERNAL} (a swallowed error is a failure of the case, never a count): ${internal.slice(0, 500)}`)

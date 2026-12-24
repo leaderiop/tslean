@@ -331,6 +331,25 @@ function goldens(): TsirModule[] {
   }).modules)
 }
 
+/** `mod` and every module of `all` its text names, transitively (a TSIR id carries its module's path). */
+function closureOf(mod: TsirModule, all: readonly TsirModule[]): TsirModule[] {
+  const kept = new Set<TsirModule>()
+  const visit = (m: TsirModule): void => {
+    if (kept.has(m)) return
+    kept.add(m)
+    const text = JSON.stringify(m)
+    for (const other of all) if (text.includes(`:${other.path}#`)) visit(other)
+  }
+  visit(mod)
+  return all.filter((m) => kept.has(m))
+}
+
+/** What `translation` says of `path`: the emitted text and every outcome (its status, its invented names). */
+const emissionOf = (translation: Translation, path: string): unknown => ({
+  text: translation.files[translation.modules.get(path)!.file],
+  outcomes: [...translation.declarations.values()].filter((d) => d.module === path),
+})
+
 /** Every translator fixture project (a directory with a `tsconfig.json`). */
 const FIXTURE_DIRS = readdirSync(join(REPO, "packages/translate/test/fixtures"))
   .filter((d) => {
@@ -382,6 +401,11 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
     const all = goldens()
     const base = translateWith(all)
     for (const mod of all) {
+      // T-P6-119: a respelling is translated with the modules its module names, not with the whole corpus. The two emit the
+      // same module, pinned here for the module as it is and below for its first respelling.
+      const closure = closureOf(mod, all)
+      expect(emissionOf(translateWith(closure), mod.path), mod.path).toEqual(emissionOf(base, mod.path))
+      let whole = false
       const c = checkModule(mod, base, problems, mod.path)
       declarations += c.declarations
       invented += c.invented
@@ -393,7 +417,13 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
         if (local === undefined) continue
         for (const to of targets) {
           const variant: TsirModule = { ...mod, functions: mod.functions.map((f) => (f === fn ? respell(f, local, to) : f)) }
-          checkModule(variant, translateWith(all.map((m) => (m === mod ? variant : m))), problems, `${mod.path} [${fn.name}: ${local}→${to}]`)
+          const within = (modules: readonly TsirModule[]): Translation => translateWith(modules.map((m) => (m === mod ? variant : m)))
+          const translation = within(closure)
+          if (!whole) {
+            expect(emissionOf(translation, mod.path), `${mod.path} [${fn.name}: ${local}→${to}]`).toEqual(emissionOf(within(all), mod.path))
+            whole = true
+          }
+          checkModule(variant, translation, problems, `${mod.path} [${fn.name}: ${local}→${to}]`)
           respelled++
         }
       }
