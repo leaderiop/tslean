@@ -3,7 +3,7 @@ id: T-P6-115
 title: "Heavy commands of all agents go through one machine-wide queue, and the merge train goes first"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf138-impl-T-P6-115
 claimed_at: 2026-12-23T18:36Z
 size: M
@@ -151,3 +151,30 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
   1. No second full check: §7 allows one only to confirm the fix of a failure the first one found, and the first one was green. The reviewer's solo run covers this tree.
 - Open: the four `heavy.mjs` processes named in the review (pids 3455317, 3512970, 3588365, 3778569) still run. This session did not start them, so it did not stop them; the owner can end them. They use private slot directories and hold no place in the shared queue. The mutation runs of this entry left no process behind.
 - Next: §7 (a) and (b) still apply: one full check by the reviewer, then a solo merge.
+
+
+### 2026-12-24T00:20Z · wf138-rev-T-P6-115 · review → in-progress
+- Did: second review, of 78cafeb60, rebased to 1ba7eea29 on `main` afb2d5305 for the full check. Verdict: **changes requested**. F1 to F3 are fixed. The full check is red, and one branch of the queue has no test.
+- Findings:
+  - [ ] **G1 (blocking): the full check exits 1**, so its acceptance line stays open. 18233 tests, 3 known failures and 3 unexpected ones, all of them timing, all in `packages/front`, which this branch does not change:
+    - `receiver-mutation.test.ts` "refuses no corpus declaration with TSL-E313 …" (hook timeout, 30 s) and `record-field-accounting.test.ts` "accounts for every field of every interface in fixtures/apps" (test timeout, 30 s): each passes alone. Load flakes: highest load read during the check 56.6, load 10.1 and 9.7 at the reruns.
+    - `scale-sweep.test.ts` "10,000 interfaces, each with an object literal …" (host 7.86, bound 6): it **failed again alone** (6.31; load 9.3 at the start, 16.3 at the end), so §7 makes it a finding, not a flake. Filed as T-P6-122, with all the measurements. It is not caused by the 8 workers: see Probes.
+    - Nothing to change here for G1. The next review runs the full check again. If `scale-sweep` is again the only unexpected failure, that reviewer or the orchestrator decides whether this task waits for T-P6-122.
+  - [ ] **G2 (missing test, §7): a command group whose leader has ended.** In `groupAlive`, `return current === null || typeof start !== "string" || current === start` → `return current !== null && current === start` survives heavy-queue and check-slots. This is the usual state after `heavy.mjs` is killed: the leader dies of TERM and its children live on. With the mutant the slot is freed while they run. The code is right: with `sh -c "sleep 60 & sleep 1"` as the group and a dead owner, `ownerProvablyDead` is false after the leader's end and true once the group is gone. Add that as a test.
+  - [ ] **G3 (small, same edit): `groupStart` of the wrong process.** `groupStart: processStart(running.pid)` → `processStart(process.pid)` in `heavy.mjs` survives, because both start in the same second in "the command group of a killed run keeps the slot too". Let that run wait in the queue for more than 1 s first.
+- Acceptance:
+  - `npx vitest run` of heavy-queue, check-slots, check-plan, vitest-projects, run-check, run-check-known-failures, pipe-12-lean-scripts → exit 0, 359 passed (load 61)
+  - `TZ=America/New_York npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` → exit 0, 50 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` → **exit 1** (G1); every step before vitest passed; vitest phase 1567 s with 8 workers; load 12.6 at the start
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-115` 0; tracker diff empty
+- F1 repeated with a private `TSL_SLOT_DIR` and a live `--kind full -- sleep 12`: `--status` with `TZ=UTC`, with `LC_ALL=fr_FR.UTF-8` and with `TZ=Asia/Kolkata LC_TIME=fr_FR.UTF-8` keeps the slot; a second full run with `TZ=UTC` started after 11 s.
+- Tree: b7694d232edaa748c38309b3eeeeb43ff92284c5 (the tree of the full check); base afb2d5305. After it the branch was rebased onto a `main` that differs by plan files only.
+- Baseline-only: no
+- Probes:
+  - 13 own mutants against heavy-queue and check-slots: 10 killed, 3 survived. Two are G2 and G3. The third, `current !== null &&` removed from `processProvablyDead` (a failed `ps` would count as a dead owner), is a line older than this task; a test is welcome, not required.
+  - Worker count, `packages/front` through `--kind full`, order 8, 4, 4, 8: 8 workers → 9742 passed twice (612 s and 888 s; mean load 24.9 and 50.4, highest 98.2); 4 workers → `scale-sweep` failed twice (605 s and 555 s; mean load 26.9 and 19.6). So 8 workers stay accepted. One pair each: this says nothing finer about speed.
+- Regenerated artifacts: none listed (R4 not applicable)
+- Flakes: the two timeouts of G1
+- Deviations: 1 and 2 of the implementer accepted. 3: the four leftover `heavy.mjs` processes (pids 3455317, 3512970, 3588365, 3778569) still run, with a few test shells of the same time (3490341, 3588386, 3678370, 3708102, 3778606). I did not start them and left them. They hold no place in the shared queue.
+- Next: G2 and G3, then one full check by the reviewer and a solo merge (§7 (a) and (b)).
