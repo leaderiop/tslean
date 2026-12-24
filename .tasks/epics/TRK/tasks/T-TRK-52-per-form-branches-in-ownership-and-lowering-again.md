@@ -17,6 +17,8 @@ touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/src/lower/visited-set.ts"
   - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/clock.ts"
+  - "packages/translate/src/program.ts"
   - "packages/tsir/test/forms-site-facts.test.ts"
   - "tests/builtin-facts-guard.test.ts"
 hub_exclusive:
