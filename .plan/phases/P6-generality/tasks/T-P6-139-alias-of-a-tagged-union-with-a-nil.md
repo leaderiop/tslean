@@ -18,6 +18,9 @@ touches:
   - "packages/translate/test/nilable-union-alias.test.ts"
   - "packages/translate/test/fixtures/nilable-union-alias/**"
   - "fixtures/README.md"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-survivors/input.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
