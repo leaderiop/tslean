@@ -119,7 +119,7 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
 - Tree: full check on 456de421424a989497f6b0c32390eee55d4bdbf4 (base dacccd2db). `main` then moved by T-P6-107 and T-P6-131 (translate) and plan commits; rebased without conflict to fdffdeb1d74c135be10ca2cc1fce92e9a1b3b5ac (base b3b8a8b95). Re-run there, exit 0: `packages/translate` whole, the three acceptance files, the census and every cheap gate below. Since then only this entry.
 - Cheap gates, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-108` (45 paths), `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `check-registries`, `check-links`, `check-ccr`, `npx vitest run tests/vitest-projects.test.ts`. The check-steps ran inside the full check.
 - Baseline-only: yes.
-- Probes: 64 hand-applied mutants (T1 to T8 tsir, F1 to F17 with F5b, F5c, F5d and F6b front mapping and type walks, E1 to E5 `lower/expr.ts`, X1 to X15 `exact.ts`, R1 to R14 translate), each against the `primitive-or-record-union` file of its package. 60 killed; 9 of them (F5d, F9, F14, F17, E3, E4, X5, R11, R13) survived first and got a row. Not killed:
+- Probes: 63 hand-applied mutants (T1 to T8 tsir, F1 to F17 with F5b, F5c, F5d and F6b front mapping and type walks, E1 to E5 `lower/expr.ts`, X1 to X15 `exact.ts`, R1 to R14 translate), each against the `primitive-or-record-union` file of its package. 59 killed; 9 of them (F5d, F9, F14, F17, E3, E4, X5, R11, R13) survived first and got a row. Not killed:
   - F6, the check that the mapped `ref` names a record: equivalent, no object type maps to a `ref` of another kind today; kept so such a union would be refused and not reach the decoder.
   - F11, `isAssignable` unanswered counts as assignable: equivalent, `certain` refuses on the panic first.
   - X14, a reliance on `isUndef`/`isNull` too: equivalent, the front end emits neither.
@@ -132,7 +132,7 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
 - Deviations:
   1. The assignment names reviewer findings and an existing worktree; the task was `todo` with neither, so it was a new claim (a72d31e01).
   2. The claim made T-TRK-52 (todo) overlap a claimed task (V10), so `main` failed `check-plan` for seconds until dbb27117f added the `depends_on` edge.
-  3. Estimate miss: the claim lists 15 more paths than the filing (the passes that follow types; `ownership/realm.ts` and `extract.ts` turned out not to change), and two amendments add six test and fixture files whose example of a refused or purely primitive union was a primitive and one record.
+  3. Estimate miss: the claim lists 18 more paths than the filing (the passes that follow types; `ownership/realm.ts` and `extract.ts` turned out not to change), and two amendments add six test and fixture files whose example of a refused or purely primitive union was a primitive and one record.
   4. `packages/tsir/src/value.ts` gives the union no form, so the DRT runs no function that takes one: T-P6-135.
   5. A destructuring ASSIGNMENT (`({ date: input, … } = input)`), which tempo writes, is `TSL-E215` for any type, so the fixture assigns field by field.
 - Open: T-P6-134 (`filter` with a narrowing callback, and `find` as a probe showed, emit ill-typed Lean for any union, on `main` too; loud, never a wrong value), T-P6-135.
