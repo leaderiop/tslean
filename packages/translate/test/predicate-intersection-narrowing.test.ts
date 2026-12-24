@@ -114,8 +114,8 @@ describe("a union narrowed by a type predicate to an intersection with an extra 
     // The holder's own narrowing binding is emitted before the field-path receiver that reads through it.
     expect(emitted).toMatch(/def nested [^\n]*\n(?:[^\n]*\n)*? *let (x_A_\d+) ← \(TsLeanCorpus\.[\w.]*\.Union_Outer\.tsAs_A x\)\.getDM[^\n]*\n(?:[^\n]*\n)*? *let inner_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_OutAlt\.tsAs_Ok \1\.inner\)\.getDM/)
     expect(emitted).toMatch(/def holderData [^\n]*\n(?:[^\n]*\n)*? *let inner_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_OutAlt\.tsAs_Ok h\.inner\)\.getDM/)
-    // The tag of the narrowed value is the member's literal, not a projection.
-    expect(emitted).toMatch(/def richTag [^\n]*\n(?:[^\n]*\n)*?[^\n]*then \(TsLean\.JsString\.ofUtf16 "Ok"\)/)
+    // The tag of the narrowed value is the tag of the union value, which the predicate may have claimed wrongly (T-P6-145).
+    expect(emitted).toMatch(/def richTag [^\n]*\n(?:[^\n]*\n)*?[^\n]*then \(TsLeanCorpus\.[\w.]*\.Union_OutAlt\.tsTag u\)/)
     // No field is projected on a union value.
     expect(emitted).not.toMatch(/\b(?:u|s|r|o|h\.inner)\.(?:data|code|error|extra|r|side|label|meta|_tag|kind|success|«meta»|v)\b/)
   })

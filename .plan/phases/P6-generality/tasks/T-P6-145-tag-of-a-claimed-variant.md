@@ -3,7 +3,7 @@ id: T-P6-145
 title: "The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf149-impl-T-P6-145
 claimed_at: 2026-12-24T22:06Z
 size: S

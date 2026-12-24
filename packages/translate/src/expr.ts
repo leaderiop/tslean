@@ -465,30 +465,41 @@ function refuseMemberWhole(m: MemberNarrowing): never {
 
 /** The receiver of the field read `expr` when it is a {@link MemberNarrowing}: a local declared at the union, a field
  * stored at the union (`h.inner`), or an array element or tuple member of it (`t[1]`, T-P6-113), typed at the merged record (a field receiver is no flow site: it is read where it
- * is, so emitting it here skips no conversion of `emitExpr`'s). The tag read is the
- * member's literal (`tag`); a read of a field the member holds (same optionality, same Lean type) is emitted on the
- * union's own variant (`receiver`, its bindings first); any other field is refused. `undefined` when the receiver is no
- * such value. */
-function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): { readonly tag: Emission } | { readonly receiver: Emission } | undefined {
+ * is, so emitting it here skips no conversion of `emitExpr`'s). A read of a field the
+ * member holds (same optionality, same Lean type) is emitted on the union's own variant (its bindings first); any other
+ * field is refused, and the tag is read by {@link storedUnionTag}. `undefined` when the receiver is no such value. */
+function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Emission | undefined {
   const obj = expr.obj
   if (expr.optionalChain) return undefined
   const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(obj.obj.type, obj.name, ctx) : obj.k === "index" ? presentStored(obj, ctx) : undefined
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
   if (m === undefined) return undefined
-  if (expr.name === m.union.tagField) return { tag: pure(raw(tagTerm(m.narrowing.tag))) }
   const own = m.variantRecord.fields.find((f) => f.name === expr.name)
   const typed = m.record.fields.find((f) => f.name === expr.name)
   if (own === undefined || typed === undefined || own.optional !== typed.optional || tyOf(own.type, ctx) !== tyOf(typed.type, ctx)) {
     return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and the member holds no field \`${expr.name}\` of the narrowed record's optionality and type`)
   }
-  if (obj.k === "var") return { receiver: narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx) }
+  if (obj.k === "var") return narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx)
   // The element, or the member, read at the union's own variant.
-  if (obj.k === "index") return { receiver: emitIndex({ ...obj, type: { k: "ref", decl: m.variantRecord.id } }, ctx, true) }
+  if (obj.k === "index") return emitIndex({ ...obj, type: { k: "ref", decl: m.variantRecord.id } }, ctx, true)
   // A field path (`declared` is defined only for a local, an index or a field receiver).
   if (obj.k !== "field") return undefined
   const holder = emitExpr(obj.obj, ctx)
-  return { receiver: narrowedVariant(obj.name, arg(proj(holder.doc, obj.name)), m.narrowing, holder.bindings, ctx) }
+  return narrowedVariant(obj.name, arg(proj(holder.doc, obj.name)), m.narrowing, holder.bindings, ctx)
+}
+
+/** The tag read `obj.<name>` (`s._tag`, or the one a test `s._tag === "A"` compares) of a value the checker narrowed from a place stored at a tagged union (a local, a
+ * field, a tuple member, an array element; {@link presentStored}): the tag of the stored value itself (`Union_X.tsTag`),
+ * an absent value a model failure. A user type predicate may narrow it to a variant it is not (T-P6-145), and nothing
+ * in the narrowed type tells that from a checked narrowing: the claimed variant's literal would be a wrong value where
+ * Node reads the real tag. `undefined` for any other read. */
+function storedUnionTag(obj: TsirExpr, name: string, ctx: DeclarationScope): Emission | undefined {
+  const stored = presentStored(obj, ctx)
+  const union = stored === undefined ? undefined : unionOf(stored, declsOf(ctx))
+  if (stored === undefined || union === undefined || name !== union.tagField) return undefined
+  const value = emitExpr({ ...obj, type: stored }, ctx)
+  return { bindings: value.bindings, doc: raw(`(${tagFnName(ctx.lean, union)} ${arg(value.doc)})`) }
 }
 
 /** The tag literal (string or boolean) the record type `type` holds in its required field `tagField`, if any. */
@@ -854,15 +865,20 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     }
     case "field": {
       // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
-      // on a value already narrowed to a variant it is that variant's literal.
+      // on a value declared at a variant it is that variant's literal.
       const tagged = expr.optionalChain ? undefined : unionOf(expr.obj.type, declsOf(ctx))
       if (tagged !== undefined && expr.name === tagged.tagField) {
         const objTag = emitExpr(expr.obj, ctx)
         return { bindings: objTag.bindings, doc: raw(`(${tagFnName(ctx.lean, tagged)} ${arg(objTag.doc)})`) }
       }
+      // Narrowed from a place stored at the union: the tag of the value stored there (T-P6-145), through a `?.` too when
+      // the checker narrowed the nils away.
+      const storedTag = expr.obj.type.k === "option" ? undefined : storedUnionTag(expr.obj, expr.name, ctx)
+      if (storedTag !== undefined) return storedTag
       const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, declsOf(ctx))
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
-        return pure(raw(tagTerm(narrowedTag.tag)))
+        // The receiver is still evaluated: a call may throw, and a cast to the variant may fail.
+        return { bindings: emitExpr(expr.obj, ctx).bindings, doc: raw(tagTerm(narrowedTag.tag)) }
       }
       // The tag of an option of a union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`) is the option of
       // the union's tag: absent when `u` is (T-P2-81). A projection on the `Option` itself does not elaborate.
@@ -876,9 +892,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return refuse("TSL-E500", `\`.${expr.name}\` of a value of the union \`${receiverUnion.name}\` has no emission: the union is discriminated by \`${receiverUnion.tagField}\`, and \`${expr.name}\` is read only on a value narrowed to one variant (test \`${receiverUnion.tagField}\` first)`)
       }
       // A union value narrowed by a type predicate to an intersection with a record the union does not hold (T-P6-42):
-      // its tag is the member's literal, a field of the member is read on the union's own variant, any other is refused.
+      // a field of the member is read on the union's own variant, any other is refused (its tag is `storedUnionTag`'s).
       const member = memberFieldReceiver(expr, ctx)
-      if (member !== undefined && "tag" in member) return member.tag
       // A property of a string-keyed plain object (`Record<string, V>`, the `map` marked `plain`) is its own-property read
       // (T-P2-158). An ES `Map` (`TsLean.JsMap`, no marker) has one property read, `size` (T-P2-143); any other is refused.
       const plainObject = plainObjectOf(expr.obj.type, ctx)
@@ -886,7 +901,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (mapReceiver(expr.obj.type, ctx) && expr.name !== "size") {
         return refuse("TSL-E500", `\`.${expr.name}\` of an ES \`Map\` value has no emission: a \`Map\` holds its entries apart from its properties, and its only property read is \`size\``)
       }
-      const obj = member?.receiver ?? emitExpr(expr.obj, ctx)
+      const obj = member ?? emitExpr(expr.obj, ctx)
       // A tuple is a Lean product, not a list or a record: its `length` is the constant arity (a built-in member row,
       // D-03), and it has no other member the model reads (T-CHK-06 audit rows 3, 7).
       const tupleReceiver = receiverTuple(expr.obj.type, ctx)
@@ -1276,9 +1291,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           const tag = emitOptionTag(optionTag, expr.arg, ctx)
           return { bindings: tag.bindings, doc: paren(binop("==", tag.doc, raw(`(some ${arg(literal)})`))) }
         }
-        // Already narrowed to a variant: the answer is static.
+        // Narrowed from a place stored at the union: the tag of the value stored there is compared (T-P6-145).
+        const storedTag = storedUnionTag(expr.arg, "_tag", ctx)
+        if (storedTag !== undefined) return { bindings: storedTag.bindings, doc: paren(binop("==", storedTag.doc, literal)) }
+        // Any other value of a variant's type: the answer is static, once the value is evaluated.
         const narrowed = variantOf(expr.arg.type, declsOf(ctx))
-        if (narrowed !== undefined) return pure(ident(narrowed.tag === wanted ? "true" : "false"))
+        if (narrowed !== undefined) return { bindings: emitExpr(expr.arg, ctx).bindings, doc: ident(narrowed.tag === wanted ? "true" : "false") }
         if (tupleOf(expr.arg.type, ctx) !== undefined) return refuse("TSL-E500", "a `_tag` test of a tuple has no emission (a tuple is a product, not a record)")
         // A plain record with a `_tag` field: an ordinary string comparison.
         const subject = emitExpr(expr.arg, ctx)
