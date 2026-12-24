@@ -56,7 +56,8 @@ export const keptFunctionToPort = (): Effect.Effect<number, string, StoreShape> 
   })
 
 // 3. A function value of unknown body that is no port operation: uncontracted, still refused.
-export const refusedFunctionValue = (query: Query, f: (q: Query) => number): number => f(query)
+// Private and never called: nothing is known of `f` (D-30).
+const refusedFunctionValue = (query: Query, f: (q: Query) => number): number => f(query)
 
 export const refusedLocalFunctionValue = (query: Query, pick: () => (q: Query) => number): number => {
   const g = pick()

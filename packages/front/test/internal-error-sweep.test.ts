@@ -198,6 +198,9 @@ function invalid(kind: Kind, type: CalleeType, form: Form): string | undefined {
   return undefined
 }
 
+/** The callee kinds R-External admits a writable argument to (D-30). */
+const ADMITTED: ReadonlySet<string> = new Set(["parameter", "local of a property read", "local of an optional property read", "local of a destructuring", "module constant with a conditional initializer"])
+
 /** The refusal a valid cell ends in, or `extracted`. Every row is a located code of spec 008. */
 function formOutcome(kind: Kind, type: CalleeType, form: Form, arg: ArgKind): string {
   // A module constant takes the type of its initializer (the checker narrows the annotation): always a plain `fn`.
@@ -218,9 +221,11 @@ function formOutcome(kind: Kind, type: CalleeType, form: Form, arg: ArgKind): st
   if (kind.refusal !== undefined) return `refused:${kind.refusal}`
   // An optional call of a callee that may be either nil has no call emission (TSL-E214, T-P6-56).
   if (bothNils && form.name === "optional call ?.()") return "refused:TSL-E214"
-  // R-External (T-P3-10, spec 007 §9): every callee left here is a function value whose body is not in the program (a
-  // parameter, a local of a read, a call result or a conditional, a mutable local, a for-of or lambda binding), so handing
-  // it the parameter `r` or `xs` (a value it could write, held by the caller) is refused; a number or a lambda is not.
+  // R-External (T-P3-10, spec 007 §9): a callee whose body is not in the program (a local of an element read or of a call
+  // result, a mutable local, a for-of or lambda binding) is refused when it is handed the parameter `r` or `xs` (a value it
+  // could write, held by the caller); a number or a lambda is not. A function the cell's own caller supplies, as a
+  // parameter or a field of one, is admitted under a reliance, and a choice of lambdas is known (D-30).
+  if (ADMITTED.has(kind.name)) return "extracted"
   if (arg.name === "record" || arg.name === "array") return "refused:TSL-E309"
   return "extracted"
 }

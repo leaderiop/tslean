@@ -40,7 +40,8 @@ export function takeGenericRest<T>(f: (...xs: T[]) => T): number {
   return 0
 }
 
-export function mapWith(xs: number[], f: (...a: number[]) => number): number[] {
+// Private and never called: nothing is known of `f`, so R-External refuses it (D-30).
+function mapWith(xs: number[], f: (...a: number[]) => number): number[] {
   return xs.map(f)
 }
 

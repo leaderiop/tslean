@@ -4,12 +4,12 @@
 // and in a constant's initializer.
 // The callback is a lambda (its body is in the program): `map` hands a function
 // value of unknown body its receiver, which T-P3-10 refuses (`TSL-E309`), as
-// `mapWithThisValue` states.
+// `mapWithThisValue`, private and never called (D-30), states.
 export function mapWithThis(xs: readonly number[], f: (n: number) => number): readonly number[] {
   return xs.map((n) => f(n), undefined)
 }
 
-export function mapWithThisValue(xs: readonly number[], f: (n: number) => number): readonly number[] {
+function mapWithThisValue(xs: readonly number[], f: (n: number) => number): readonly number[] {
   return xs.map(f, undefined)
 }
 

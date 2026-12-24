@@ -46,6 +46,7 @@ const ROWS: readonly Row[] = [
   ...[3, 0].flatMap((n) => [{ fn: "optionalPresent", args: [n] }, { fn: "optionalAbsent", args: [n] }, { fn: "earlyPresent", args: [n] }, { fn: "earlyAbsent", args: [n] }]),
   // passed to a library callback
   ...[3, 0].map((n) => ({ fn: "lambdaMapDbl", args: [n] })),
+  ...[3, 0].map((n) => ({ fn: "mapDbl", args: [n] })),
   // returned, then applied
   ...[3, 0].map((n) => ({ fn: "returnedApplied", args: [n] })),
   ...[3, 0].map((n) => ({ fn: "returnedLocalApplied", args: [n] })),
@@ -76,7 +77,7 @@ const ROWS: readonly Row[] = [
 ]
 
 const GENERIC = ["dbl", "inc", "noRecord", "readsOther", "buildsOnly", "builtApplied", "plain", "otherRead", "storeLambda", "storeModuleFn", "storeIntoArray", "storedIntoArray", "viaPlain", "PLAIN", "HOLDER", "buildsFromCall", "buildsFromCallApplied"]
-const FIXED = ["viaLocal", "viaTypedLocal", "viaOptional", "viaOptionalEarly", "viaLambdaMap", "returned", "returnedLocal", "viaNested", "viaClosure", "viaLoop", "viaThrowing", "viaThrowingField", "callsReader", "callsReaderTwice", "callerOfReader", "localDbl", "typedLocalInc", "optionalPresent", "optionalAbsent", "earlyPresent", "earlyAbsent", "lambdaMapDbl", "returnedApplied", "returnedLocalApplied", "nestedDbl", "closureDbl", "loopInc", "throwingOk", "throwingThrows", "fieldThrows", "manyFirst", "manyLoop", "pairFirst", "manyFirstApplied", "manyEmpty", "manyLoopApplied", "pairFirstApplied", "storeParam", "storeParamLambda", "storeTypedLocal", "storeInferredLocal", "storeTernary", "storeUpdate", "callsStore", "storedParam", "storedParamLambda", "storedTypedLocal", "storedInferredLocal", "storedTernary", "storedUpdate", "storedViaCaller", "storedLambda", "storedModuleFn", "viaFromField", "viaChained", "viaFields", "viaMake", "viaAliased", "viaMapField", "aliasedApplied", "callsThrower", "callsThrowerApplied", "typedRead", "typedStore", "typedReadApplied", "typedStoreApplied", "typedCaught", "FROM_FIELD", "CHAINED", "FIELDS", "MAKE"]
+const FIXED = ["viaLocal", "viaTypedLocal", "viaOptional", "viaOptionalEarly", "viaMap", "viaLambdaMap", "returned", "returnedLocal", "viaNested", "viaClosure", "viaLoop", "viaThrowing", "viaThrowingField", "callsReader", "callsReaderTwice", "callerOfReader", "localDbl", "typedLocalInc", "optionalPresent", "optionalAbsent", "earlyPresent", "earlyAbsent", "mapDbl", "lambdaMapDbl", "returnedApplied", "returnedLocalApplied", "nestedDbl", "closureDbl", "loopInc", "throwingOk", "throwingThrows", "fieldThrows", "manyFirst", "manyLoop", "pairFirst", "manyFirstApplied", "manyEmpty", "manyLoopApplied", "pairFirstApplied", "storeParam", "storeParamLambda", "storeTypedLocal", "storeInferredLocal", "storeTernary", "storeUpdate", "callsStore", "storedParam", "storedParamLambda", "storedTypedLocal", "storedInferredLocal", "storedTernary", "storedUpdate", "storedViaCaller", "storedLambda", "storedModuleFn", "viaFromField", "viaChained", "viaFields", "viaMake", "viaAliased", "viaMapField", "aliasedApplied", "callsThrower", "callsThrowerApplied", "typedRead", "typedStore", "typedReadApplied", "typedStoreApplied", "typedCaught", "FROM_FIELD", "CHAINED", "FIELDS", "MAKE"]
 
 function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly value: unknown } | { readonly value: unknown } {
   try {
@@ -121,11 +122,9 @@ describe("a function that reads a function value out of a record field has the e
   it("every function of the fixture is extracted and emitted; the readers and their callers are TslValue, the rest stay generic", async () => {
     const { mod, outcomes } = await extracted()
     const translation = translate([mod])
-    // R-External (T-P3-10): `xs.map(o.g)` hands the field's function value, whose body is not in the program, the array `xs`
-    // (`map` passes its receiver to the callback), so `viaMap` is refused TSL-E309 and its caller `mapDbl` TSL-E217.
-    const refusedByExtraction = new Map([[id("viaMap"), ["TSL-E309"]], [id("mapDbl"), ["TSL-E217"]]])
-    for (const [decl, codes] of refusedByExtraction) expect(outcomes.find((o) => o.decl === decl)).toMatchObject({ status: "refused", codes })
-    for (const o of outcomes.filter((x) => x.decl.startsWith("v:") && x.decl.startsWith(`v:${REL}#`) && !refusedByExtraction.has(x.decl))) {
+    // `viaMap` (`xs.map(o.g)`) hands the field's function the array `xs`: its caller supplies that function, so R-External
+    // admits it under a reliance (D-30).
+    for (const o of outcomes.filter((x) => x.decl.startsWith("v:") && x.decl.startsWith(`v:${REL}#`))) {
       expect({ decl: o.decl, extraction: o.status }).toEqual({ decl: o.decl, extraction: "extracted" })
       expect({ decl: o.decl, translation: translation.declarations.get(o.decl)?.status }).toEqual({ decl: o.decl, translation: "emitted" })
     }

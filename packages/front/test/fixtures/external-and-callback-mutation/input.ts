@@ -68,17 +68,19 @@ export function keptPkgResult(): number {
   return make().v
 }
 
-// 2. Function values whose body is not in the program.
-export function refusedFnParam(f: (xs: number[]) => void): number {
+// 2. Function values whose body is not in the program. A `refused*` declaration whose function is a parameter is private
+// and never called, so the program shows no function that reaches it; an exported one would be admitted under a reliance
+// (D-30, `supplied-function-hand-off`).
+function refusedFnParam(f: (xs: number[]) => void): number {
   const xs = [1]
   f(xs)
   return xs.length
 }
-export function refusedFnParamReadonly(f: (xs: readonly number[]) => number): number {
+function refusedFnParamReadonly(f: (xs: readonly number[]) => number): number {
   const xs = [1]
   return f(xs)
 }
-export function refusedFnSharedArgument(b: Box, f: (b: Box) => void): number {
+function refusedFnSharedArgument(b: Box, f: (b: Box) => void): number {
   f(b)
   return b.v
 }
@@ -90,8 +92,9 @@ export function refusedFnMutableLocal(xs: number[], other: (ys: number[]) => num
   g = other
   return g(xs)
 }
+// A choice of two lambdas: both bodies are in the program.
 const chosen: (ys: number[]) => number = Math.sin(1) > 2 ? (ys) => ys.length : (ys) => ys.length + 1
-export function refusedFnModuleConstant(xs: number[]): number {
+export function keptFnModuleConstant(xs: number[]): number {
   return chosen(xs)
 }
 export function keptFnFresh(f: (xs: number[]) => number): number {
@@ -102,7 +105,7 @@ export function keptFnFreshSpread(f: (...xs: number[]) => number, ys: number[]):
   return f(...ys) + ys.length
 }
 // A fresh copy whose elements are arrays `xss` also holds: the function value can write them.
-export function refusedFnFreshHoldingArrays(f: (xss: number[][]) => number, xss: number[][]): number {
+function refusedFnFreshHoldingArrays(f: (xss: number[][]) => number, xss: number[][]): number {
   return f([...xss])
 }
 export function keptFnPrimitive(f: (n: number) => number): number {
@@ -113,7 +116,7 @@ export function keptFnTypeofUnion(f: (x: SN) => number, v: SN): number {
 }
 // The refusing sibling: a record holding an `SN` field holds a writable slot (the field itself).
 export interface HoldsSN { sn: SN }
-export function refusedFnTypeofUnionRecord(f: (h: HoldsSN) => number, h: HoldsSN): number {
+function refusedFnTypeofUnionRecord(f: (h: HoldsSN) => number, h: HoldsSN): number {
   return f(h) + (typeof h.sn === "number" ? h.sn : 0)
 }
 export function keptFnKnownLocal(xs: number[]): number {
@@ -133,17 +136,17 @@ export function keptFnKnownFunction(xs: number[]): number {
 }
 
 // 3. A built-in that calls a function value of unknown body with what its catalogue row says.
-export function refusedCbReceiver(xs: number[], f: (n: number) => number): number[] {
+function refusedCbReceiver(xs: number[], f: (n: number) => number): number[] {
   return xs.map(f)
 }
-export function refusedCbElements(xss: number[][], f: (xs: number[]) => void): number {
+function refusedCbElements(xss: number[][], f: (xs: number[]) => void): number {
   xss.forEach(f)
   return xss.length
 }
-export function refusedCbStatic(xss: number[][], f: (xs: number[]) => number): number[] {
+function refusedCbStatic(xss: number[][], f: (xs: number[]) => number): number[] {
   return Array.from(xss, f)
 }
-export function refusedCbSeed(xs: number[], acc: { n: number }, f: (acc: { n: number }, x: number) => { n: number }): number {
+function refusedCbSeed(xs: number[], acc: { n: number }, f: (acc: { n: number }, x: number) => { n: number }): number {
   return xs.reduce(f, acc).n
 }
 export function keptCbComparator(xs: number[], cmp: (a: number, b: number) => number): number[] {
@@ -164,7 +167,7 @@ export function keptCbFromString(s: string, f: (c: string) => number): number[] 
 export function keptCbGroupBy(xs: readonly number[], f: (n: number, i: number) => string): number {
   return Map.groupBy(xs, f).size
 }
-export function refusedCbGroupByRecords(xs: readonly Box[], f: (b: Box, i: number) => string): number {
+function refusedCbGroupByRecords(xs: readonly Box[], f: (b: Box, i: number) => string): number {
   return Map.groupBy(xs, f).size
 }
 

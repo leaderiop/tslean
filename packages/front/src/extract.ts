@@ -11,7 +11,9 @@ import { idModule, idName, pushAll } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
+import type { HandOffReliance } from "./ownership/external.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
+import { callersInSource } from "./ownership/callers.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { programFreshResults } from "./ownership/local.ts"
 import { provisionalBuilderRefusals } from "./lower/receiver-mutation.ts"
@@ -170,10 +172,14 @@ export async function extractProgram(
       // lowering, thrown-type and ownership refusals are in, and the
       // ownership passes run again over what is left.
       let moduleStateChecked = false
+      // Who can call a function (D-30), read off the source: a refused declaration's calls are no longer in the program.
+      const callers = callersInSource(new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file])), options.repoRoot)
+      let handOffs: readonly HandOffReliance[] = []
       for (;;) {
-        const findings = ownershipFindings(program, { registry, exactParamNames: boundaries.paramNames })
+        const findings = ownershipFindings(program, { registry, exactParamNames: boundaries.paramNames, callers })
         for (const f of findings.exactness) exactness.set(`${f.decl}\u0000${f.message}`, f)
         reliances = findings.reliances
+        handOffs = findings.handOffs
         if (options.reportOwnershipOnly === true) break
         if (findings.refusals.length > 0) {
           refuseAfterLowering(program, outcomes, findings.refusals)
@@ -233,8 +239,9 @@ export async function extractProgram(
       }
       realmReliances = records
       // Every call of a function the program is given (T-P6-91, EL-COMP-013 §3): it is assumed to answer equal calls
-      // equally, one located assumption each, read off the final program.
-      const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS)
+      // equally, one located assumption each, read off the final program. One that hands the function a value it could write also
+      // states that it does not (D-30, EL-COMP-007 §9).
+      const functionInputs = functionInputAssumptions(program, EFFECT_APPLICATIONS, handOffs)
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path

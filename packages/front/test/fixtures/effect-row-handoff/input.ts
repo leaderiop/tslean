@@ -48,6 +48,7 @@ export const refusedPushAfterSucceed = (): Effect.Effect<number[]> => {
 }
 
 // 3. An Effect handed to code whose body is not in the program: judged by its success and error channels.
-export const refusedHandFailure = (e: Err, run: (eff: Effect.Effect<number, Err>) => number): number => run(Effect.fail(e))
-export const refusedHandSuccess = (b: Box, run: (eff: Effect.Effect<Box>) => number): number => run(Effect.sync(() => b))
+// Private and never called: nothing is known of `run` (D-30).
+const refusedHandFailure = (e: Err, run: (eff: Effect.Effect<number, Err>) => number): number => run(Effect.fail(e))
+const refusedHandSuccess = (b: Box, run: (eff: Effect.Effect<Box>) => number): number => run(Effect.sync(() => b))
 export const keptHandNumber = (run: (eff: Effect.Effect<number>) => number): number => run(Effect.succeed(1))

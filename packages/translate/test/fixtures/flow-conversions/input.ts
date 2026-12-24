@@ -169,8 +169,8 @@ export function optionalSlot(s: string): string {
 
 // --- a function value at a calling type of a differing record type ------------------------------------------
 
-// `g`'s body is not in the program, so each caller below hands it a fresh record: handing it `r` itself is refused by
-// R-External (T-P3-10, TSL-E309), as `applyShared` states.
+// Each function below hands `g` a fresh record. Handing it `r` itself is refused by R-External (T-P3-10, TSL-E309) where
+// nothing is known of `g`, as in `applyShared`, private and never called (D-30).
 function applyOne(g: (r: NotedRule) => string, r: NotedRule): string {
   return g({ condition: r.condition, effect: r.effect })
 }
@@ -179,7 +179,7 @@ function applyTwo(g: (r: NotedRule, k: number) => string, r: NotedRule, k: numbe
   return g({ condition: r.condition, effect: r.effect }, k)
 }
 
-export function applyShared(g: (r: NotedRule) => string, r: NotedRule): string {
+function applyShared(g: (r: NotedRule) => string, r: NotedRule): string {
   return g(r)
 }
 

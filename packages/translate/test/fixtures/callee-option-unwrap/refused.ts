@@ -39,5 +39,6 @@ export interface Wide {
   readonly n: number
   readonly m: number
 }
-export const viaRecordShared = (g: ((r: Rec) => number) | undefined, w: Wide): number => (g === undefined ? -1 : g(w))
-export const optRecordShared = (g: ((r: Rec) => number) | undefined, w: Wide): number => g?.(w) ?? -1
+// Private and never called: nothing is known of `g`, so R-External refuses the hand-off (D-30).
+const viaRecordShared = (g: ((r: Rec) => number) | undefined, w: Wide): number => (g === undefined ? -1 : g(w))
+const optRecordShared = (g: ((r: Rec) => number) | undefined, w: Wide): number => g?.(w) ?? -1

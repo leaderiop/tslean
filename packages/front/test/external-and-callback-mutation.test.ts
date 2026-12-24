@@ -91,7 +91,7 @@ const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   refusedFnLambdaParameter: ["the parameter `xs`", "the function value `g`"],
   refusedFnMutableLocal: ["the parameter `xs`", "the function value `g`"],
   chosen: null,
-  refusedFnModuleConstant: ["the parameter `xs`", "the function value `chosen`"],
+  keptFnModuleConstant: null,
   keptFnFresh: null,
   keptFnFreshSpread: null,
   refusedFnFreshHoldingArrays: ["a fresh value that holds a value another name reaches", "the function value `f`"],
@@ -245,7 +245,7 @@ describe("R-External: known function values and writable types (hand-built TSIR)
     syntheticProgram([
       { name: "touch", exported: false, params: [{ name: "p", type: arr }], mutated: ["p"], body: [ret({ k: "lit", value: 0, type: { k: "num" }, span: span(1) })] },
       { name: "calm", exported: false, params: [{ name: "p", type: arr }], body: [ret({ k: "lit", value: 0, type: { k: "num" }, span: span(2) })] },
-      { name: "probe", exported: true, params: [{ name: "xs", type: arr }], body },
+      { name: "probe", exported: false, params: [{ name: "xs", type: arr }], body },
       ...extra,
     ])
   const messages = (p: TsirProgram) => externalHandOffViolations(p).map((x) => x.message)
@@ -284,7 +284,7 @@ describe("R-External: known function values and writable types (hand-built TSIR)
     const rec: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
     const fromWith = (type: TsirType) => {
       const from: TsirExpr = { k: "extCall", ext: "x:es/ArrayConstructor#from" as never, args: [v("l:probe_a", type), v("l:probe_f", fnType)], type: arr, span: span(30) }
-      const p = syntheticProgram([{ name: "probe", exported: true, params: [{ name: "a", type }, { name: "f", type: fnType }], body: [ret(from)] }])
+      const p = syntheticProgram([{ name: "probe", exported: false, params: [{ name: "a", type }, { name: "f", type: fnType }], body: [ret(from)] }])
       ;(p.modules[0] as { types: unknown }).types = [
         { k: "alias", id: "t:input.ts#Strs", name: "Strs", target: { k: "array", elem: str, readonly: true } },
         { k: "alias", id: "t:input.ts#Recs", name: "Recs", target: { k: "array", elem: rec, readonly: true } },
@@ -313,7 +313,7 @@ describe("R-External: known function values and writable types (hand-built TSIR)
 
   it("a primitive, an option of one, a function and an enum hold no writable slot; a record, an array and an unknown type do", () => {
     const withParam = (type: TsirType) =>
-      messages(syntheticProgram([{ name: "probe", exported: true, params: [{ name: "a", type }, { name: "f", type: fnType }], body: [ret(call("l:probe_f", [v("l:probe_a", type)]))] }]))
+      messages(syntheticProgram([{ name: "probe", exported: false, params: [{ name: "a", type }, { name: "f", type: fnType }], body: [ret(call("l:probe_f", [v("l:probe_a", type)]))] }]))
     expect(withParam({ k: "num" })).toEqual([])
     expect(withParam({ k: "option", some: { k: "str" }, none: "undef" })).toEqual([])
     expect(withParam(fnType)).toEqual([])
@@ -334,7 +334,7 @@ describe("R-External: known function values and writable types (hand-built TSIR)
     ]
     const withRef = (decl: string) => {
       const type: TsirType = { k: "ref", decl: decl as never }
-      const p = syntheticProgram([{ name: "probe", exported: true, params: [{ name: "a", type }, { name: "f", type: fnType }], body: [ret(call("l:probe_f", [v("l:probe_a", type)]))] }])
+      const p = syntheticProgram([{ name: "probe", exported: false, params: [{ name: "a", type }, { name: "f", type: fnType }], body: [ret(call("l:probe_f", [v("l:probe_a", type)]))] }])
       ;(p.modules[0] as { types: unknown }).types = decls
       return messages(p)
     }

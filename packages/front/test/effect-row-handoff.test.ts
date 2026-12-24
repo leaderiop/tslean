@@ -27,10 +27,10 @@ let fixture: Promise<ExtractResult> | undefined
 const extracted = (): Promise<ExtractResult> => (fixture ??= extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() }))
 const outcomeOf = (x: ExtractResult, name: string) => x.outcomes.find((o) => o.decl === `v:${DIR}/input.ts#${name}`)
 const SOURCE = readFileSync(join(repositoryRoot(), DIR, "input.ts"), "utf8").split("\n")
-/** The 1-based lines of the declaration `name` in the fixture: from its `export const` line to the next one. */
+/** The 1-based lines of the declaration `name` in the fixture: from its `const` line to the next declaration. */
 const linesOf = (name: string): readonly [number, number] => {
-  const start = SOURCE.findIndex((line) => line.startsWith(`export const ${name} `))
-  const next = SOURCE.findIndex((line, i) => i > start && line.startsWith("export "))
+  const start = SOURCE.findIndex((line) => line.replace(/^export /, "").startsWith(`const ${name} `))
+  const next = SOURCE.findIndex((line, i) => i > start && /^(export|const) /.test(line))
   return [start + 1, next < 0 ? SOURCE.length : next]
 }
 /** The located error `code` inside the declaration `name`. */
@@ -128,7 +128,7 @@ describe("T-P5-13 R-External over hand-built TSIR", () => {
     const handed = (type: TsirType) => {
       const fnType: TsirType = { k: "fn", params: [type], result: NUM, throws: null }
       const body = [ret({ k: "call", callee: "l:probe_run" as never, args: [v("l:probe_eff", type)], type: NUM, span: span(30) })]
-      return messages(withRec(syntheticProgram([{ name: "probe", exported: true, params: [{ name: "eff", type }, { name: "run", type: fnType }], body }])))
+      return messages(withRec(syntheticProgram([{ name: "probe", exported: false, params: [{ name: "eff", type }, { name: "run", type: fnType }], body }])))
     }
     expect(handed(effect(NUM, NEVER, NEVER))).toEqual([])
     expect(handed(effect(REC, NEVER, NEVER))).toHaveLength(1)

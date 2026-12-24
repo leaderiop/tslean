@@ -2,7 +2,7 @@ import { walkExpr, walkStmts, type TsirVisitor, type DeclId, type TsirExpr, type
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { analyzeExactness, argumentNarrowingRefusals, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
-import { externalHandOffViolations } from "./external.ts"
+import { externalHandOffs, type CallersOf, type HandOffReliance } from "./external.ts"
 import { checkIdentityKey, isPrimitiveIdentityType, type IdentityOptions } from "./identity.ts"
 import { analyzeLocalMutation } from "./local.ts"
 import { analyzeParamOwnership } from "./params.ts"
@@ -31,7 +31,8 @@ import { analyzeParamOwnership } from "./params.ts"
  *    external (a package export, a host global outside ECMA-262) or to a
  *    function value whose body is not in the program; and a function value
  *    of unknown body handed to a built-in that calls it over a writable
- *    operand;
+ *    operand. A function the caller of an export supplies is admitted and
+ *    returned as a reliance (`handOffs`, D-30);
  *
  *  - R-Exact (`exact.ts`, `TSL-E305`), enforced since T-P3-11 (H-12 option b):
  *    a first-position spread over a non-exact value of a declared record is
@@ -61,6 +62,8 @@ export interface OwnershipOptions {
   readonly registry?: LibraryRegistry
   /** The declared `//@ exact <param>` boundaries per function (T-P3-11). */
   readonly exactParamNames?: ReadonlyMap<DeclId, readonly string[]>
+  /** Who can call a function, for R-External (D-30). Without it, one that is not exported may have callers the program does not hold. */
+  readonly callers?: CallersOf
 }
 
 export interface OwnershipFindings {
@@ -73,6 +76,8 @@ export interface OwnershipFindings {
   readonly reliances: readonly RealmReliance[]
   /** The reflective reads accepted through a declared `//@ exact` boundary. */
   readonly exactAssumptions: readonly ExactnessAssumption[]
+  /** The calls that hand a writable value to a function the caller of an export supplies (D-30, spec 007 §9). */
+  readonly handOffs: readonly HandOffReliance[]
 }
 
 /** Run every wired pass over the program. Pure: the program is not changed. */
@@ -81,11 +86,12 @@ export function ownershipFindings(program: TsirProgram, options: OwnershipOption
   const params = analyzeParamOwnership(program, options.registry === undefined ? {} : { registry: options.registry })
   const exact = analyzeExactness(program, options.exactParamNames === undefined ? {} : { exactParamNames: options.exactParamNames })
   const exactness = exact.violations
+  const external = externalHandOffs(program, options.callers)
   const findings: OwnershipRefusal[] = [
     ...local.violations,
     ...params.violations,
     ...identityKeyViolations(program),
-    ...externalHandOffViolations(program),
+    ...external.violations,
     ...exactness,
     ...argumentNarrowingRefusals(program),
   ]
@@ -98,7 +104,7 @@ export function ownershipFindings(program: TsirProgram, options: OwnershipOption
       return true
     })
     .sort((a, b) => (a.decl === b.decl ? a.code.localeCompare(b.code) : a.decl.localeCompare(b.decl)))
-  return { refusals, exactness, reliances: exact.reliances, exactAssumptions: exact.assumptions }
+  return { refusals, exactness, reliances: exact.reliances, exactAssumptions: exact.assumptions, handOffs: external.reliances }
 }
 
 /** Fill every function's `ownership` field (spec 007 §2: `ownedLocals`,

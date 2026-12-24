@@ -21,11 +21,11 @@ const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value })
 const ext = (id: string, receiver: TsirExpr | undefined, args: readonly TsirExpr[]): TsirExpr =>
   ({ k: "extCall", ext: id, ...(receiver === undefined ? {} : { receiver }), args, type: num, span: span(30) }) as unknown as TsirExpr
 
-/** `probe(xs, f)` returning `body`, beside `touch` (writes its parameter) and the record `Rec`. */
+/** `probe(xs, f)`, private and never called, so nothing is known of `f` (D-30), returning `body`, beside `touch` (writes its parameter) and the record `Rec`. */
 function program(xsType: TsirType, body: TsirExpr, extraParams: readonly { name: string; type: TsirType }[] = []): TsirProgram {
   const p = syntheticProgram([
     { name: "touch", exported: false, params: [{ name: "p", type: rec }], mutated: ["p"], body: [ret({ k: "lit", value: 0, type: num, span: span(1) } as TsirExpr)] },
-    { name: "probe", exported: true, params: [{ name: "xs", type: xsType }, { name: "f", type: fnType }, ...extraParams], body: [ret(body)] },
+    { name: "probe", exported: false, params: [{ name: "xs", type: xsType }, { name: "f", type: fnType }, ...extraParams], body: [ret(body)] },
   ])
   ;(p.modules[0] as { types: unknown }).types = [{ k: "record", id: "t:input.ts#Rec", name: "Rec", fields: [{ name: "n", type: num, optional: false, readonly: false }], exact: true }]
   return p

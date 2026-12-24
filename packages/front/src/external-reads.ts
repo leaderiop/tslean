@@ -15,6 +15,7 @@
 import { idName, pushAll, typeTable, walkExpr, walkStmts, type Assumption, type DeclId, type LibModelId, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinCallOf, externalFixity } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./lower/module.ts"
+import { spanKey, type HandOffReliance } from "./ownership/external.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
 
 type ExternalCall = Extract<TsirExpr, { readonly k: "extCall" }>
@@ -53,6 +54,9 @@ export function externalReadRefusals(program: TsirProgram, registry: LibraryRegi
  * order of the declaration's body. The id names the declaration, so `ts-lean verify` attributes the entry by it: the
  * instances of one generic share their span. */
 export const FUNCTION_INPUT_PREFIX = "a:function-input."
+
+/** What the entry of a call adds when the call hands the function a value it could write (D-30). */
+const HAND_OFF_CLAUSE = "; it is also assumed to write nothing it is handed here and to keep none of it (EL-COMP-007 §9 R-External, ASSUMED): one that writes it, during the call or later, breaks every claim about this declaration"
 
 type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" }>
 
@@ -128,8 +132,11 @@ type Source = "unknown" | { readonly body: Body; readonly scope: Scope }
  *    two runs of it are equal like two calls of a function.
  *
  * A function value is KNOWN, and has no entry, when every value it can be is a lambda or a function of the program: the
- * calls in that body are judged where they are, and a theorem about a caller lists them (`deps`). */
-export function functionInputAssumptions(program: TsirProgram, library: LibraryApplications): ReadonlyMap<string, readonly Assumption[]> {
+ * calls in that body are judged where they are, and a theorem about a caller lists them (`deps`).
+ *
+ * `handOffs`: the calls R-External admits because the function comes from the caller of an export (D-30, EL-COMP-007 §9).
+ * The entry of such a call also states that the function neither writes nor keeps what it is handed. */
+export function functionInputAssumptions(program: TsirProgram, library: LibraryApplications, handOffs: readonly HandOffReliance[] = []): ReadonlyMap<string, readonly Assumption[]> {
   const functions = new Map<string, TsirFunction>()
   const constants = new Map<string, TsirExpr>()
   const decls: TsirTypeDecl[] = []
@@ -214,14 +221,21 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
   /** Whether a function of `sources` answers a computation the program does not build. */
   const answersUnbuilt = (sources: readonly Source[]): boolean =>
     sources.some((source) => source !== "unknown" && answersOf(source.body).some((value) => appliedAs(value.type) === "computation" && sourcesOf(value, source.scope, new Set()).includes("unknown")))
+  const callKey = (decl: string, span: SourceSpan): string => `${decl} ${spanKey(span)}`
+  const relied = new Set(handOffs.map(({ decl, span }) => callKey(decl, span)))
+  const stated = new Set<string>()
   const out = new Map<string, readonly Assumption[]>()
   for (const module of program.modules) {
     const found: Assumption[] = []
     const judge = (name: string, scope: Scope, walk: (visitor: TsirVisitor) => void): void => {
       let n = 0
-      const assume = (span: SourceSpan, what: string): void => {
+      /** `given`: the entry is of a function value, which a hand-off reliance at the same call is about. */
+      const assume = (span: SourceSpan, what: string, given = false): void => {
         n += 1
-        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call` })
+        const key = callKey(scope.owner, span)
+        const handed = given && relied.has(key)
+        if (handed) stated.add(key)
+        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call${handed ? HAND_OFF_CLAUSE : ""}` })
       }
       const label = (e: TsirExpr): string => (e.k === "var" ? ` \`${idName(e.ref)}\`` : e.k === "field" ? ` \`${e.name}\`` : "")
       /** The operands `by` calls or runs, judged one by one; with `runs`, `by` also runs the computation a function operand
@@ -232,7 +246,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
           if (as === null) continue
           const sources = sourcesOf(operand, scope, new Set())
           const unknown = sources.includes("unknown")
-          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`)
+          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`, true)
           else if (unknown) assume(span, `the ${library.noun} value${label(operand)}, which ${by} runs and the program does not build, ${RUNS}`)
           else if (runs && as === "function" && answersUnbuilt(sources)) assume(span, `an ${library.noun} value the program does not build, answered by the function ${by} calls and run by it, ${RUNS}`)
         }
@@ -241,7 +255,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
         expr: (e) => {
           if (e.k === "call") {
             if (!sourcesOfName(e.callee, scope, new Set()).includes("unknown")) return
-            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`)
+            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`, true)
           } else if (e.k === "yieldStar") {
             applied([e.arg], "this `yield*`", e.span, false)
           } else if (e.k === "libCall" || e.k === "extCall") {
@@ -268,5 +282,8 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
     }
     if (found.length > 0) out.set(module.path, found)
   }
+  // A reliance that reached no entry would be trust the report does not show.
+  const silent = [...relied].find((key) => !stated.has(key))
+  if (silent !== undefined) throw new Error(`ts-lean/front: internal error: the hand-off reliance at ${silent} has no function-input entry (D-30)`)
   return out
 }
