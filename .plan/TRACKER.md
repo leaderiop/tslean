@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 31 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 516 |
+| `done` | 517 |
 | `dropped` | 18 |
 | **total** | **583** |
 
@@ -583,7 +583,7 @@ Sizes: S = 245, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-107](phases/P6-generality/tasks/T-P6-107-unknown-elements-in-constant-initialisers.md) | A constant whose initialiser binds an element of `unknown[]` that is `null` or absent is refused TSL-E502, though Lean completes it | translate | S |  | T-P6-100, T-TRK-47 |  | `done` | wf137-impl-T-P6-107 |
 | [T-P6-108](phases/P6-generality/tasks/T-P6-108-unions-of-primitives-and-one-record.md) | A union of `string`, `number` or `Date` with one record (`DateInput \| FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow | front | M |  | T-P6-57, T-P6-98 |  | `done` | wf142-impl-T-P6-108 |
 | [T-P6-109](phases/P6-generality/tasks/T-P6-109-string-literals-beside-a-record.md) | A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117` | front | S |  | T-P6-108 |  | `claimed` | wf147-impl-T-P6-109 |
-| [T-P6-110](phases/P6-generality/tasks/T-P6-110-values-handed-to-supplied-functions.md) | A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it | front | M |  | T-P6-91, T-P6-98 |  | `claimed` | wf147-impl-T-P6-110 |
+| [T-P6-110](phases/P6-generality/tasks/T-P6-110-values-handed-to-supplied-functions.md) | A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it | front | M |  | T-P6-91, T-P6-98 |  | `done` | wf147-impl-T-P6-110 |
 | [T-P6-111](phases/P6-generality/tasks/T-P6-111-typeof-value-and-tuple-of-unknown-in-reference-run.md) | The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown` | translate | S |  | T-P6-107, T-TRK-53 |  | `done` | wf146-impl-T-P6-111 |
 | [T-P6-112](phases/P6-generality/tasks/T-P6-112-array-of-nils-into-unknown.md) | An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build | translate | S |  | T-P6-107 |  | `done` | wf147-impl-T-P6-112 |
 | [T-P6-113](phases/P6-generality/tasks/T-P6-113-index-reads-narrowed-to-a-variant.md) | An array element or tuple member narrowed to a variant of a tagged union: `t[1]._tag === "A" ? t[1].a : …` emits ill-typed Lean | translate | S |  | T-P6-104 |  | `done` | wf143-impl-T-P6-113 |
