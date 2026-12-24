@@ -78,6 +78,6 @@ export function chainPop(ys: (number | undefined)[]): number | undefined { const
 - hub packages/translate/src/expr.ts: clean (no co-holder at the claim, shared 1/2)
 - Flakes: none (1-minute load 59.30 at this entry)
 - Evidence: the test file and its fixture
-- Deviations: 1. touches amended on `main` with `packages/translate/src/builders.ts` for the conversion fix. 2. `node scripts/check-lean-axioms.mjs TsLeanCorpus` was tried and exited 1 in this worktree, not investigated; the diff holds no Lean file and the corpus is byte-identical.
+- Deviations: 1. touches amended on `main` with `packages/translate/src/builders.ts` for the conversion fix. 2. `node scripts/check-lean-axioms.mjs TsLeanCorpus` exits 1 in this worktree because `TsLeanCorpus` is not built there (no `TsLeanCorpus.olean`), so it audited nothing; the diff holds no Lean file and the corpus is byte-identical.
 - Open: `typeof x` on an element of `(string | number | null)[]` is still refused, located (`TSL-E500`, a type test on an option of both nils): not a taking-call defect.
 - Next: the reviewer's pre-merge gate (§9.2 rule 3)
