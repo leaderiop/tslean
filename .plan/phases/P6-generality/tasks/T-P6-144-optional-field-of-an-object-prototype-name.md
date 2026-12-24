@@ -88,7 +88,7 @@ Measured on the branch of T-P6-120 rebased onto `9539f4fe8`: outcomes and Lean t
 - Next: an alias of a type literal or of an intersection carries two `TSL-E310` diagnostics, the record's (which names the field) and the alias's as its dependent.
 
 ### 2026-12-24T19:38Z · wf146-rev-T-P6-144 · review → done (approved, merged under §9.2)
-- Verdict: approved. The diff is inside the touches and no tracker is touched. Tree `03c820fbc`, rebased; the only commit of `main` since the implementer's base files a task (T-P6-148).
+- Verdict: approved. The diff is inside the touches and no tracker is touched. Tree `03c820fbc`, first review tree.
 - Acceptance:
   - `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, 15 passed.
   - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 9853 passed, 215 files (record 1d26d0a3c544df3b, load 33).
@@ -97,9 +97,13 @@ Measured on the branch of T-P6-120 rebased onto `9539f4fe8`: outcomes and Lean t
 - Mutants: 13 of the reviewer's own, 12 killed. The survivor swapped "is optional" and "admits `undefined`" in the message; two assertions added by the reviewer kill it (2 failed).
 - Probes, extracted and translated (24 programs): an inherited, picked, mapped, destructured, imported, recursive, array-element, generic-function and subclass field of such a name is refused with its reader. A required field of type `unknown` is kept; `u`, which widens an object without the key to it, is refused `TSL-E512`.
 - Deviations judged:
-  1. Goal only partly met for a union or an intersection mapped at its use: reproduced for the union (the function is `extracted`; the translator refuses the direct read of my two probes with `TSL-E500`). The intersection was not probed. Accepted: the file is held by T-P6-108, the acceptance lines do not ask for it, and T-P6-147 is filed, critical path.
+  1. Goal only partly met for a union or an intersection mapped at its use: reproduced. Over `{ a: number } & { hasOwnProperty?: … }` the reader and its caller are `extracted` and emitted by the translator, so the silent error remains there; over a tagged union the reader is `extracted` and the translator refuses the direct read of my two probes with `TSL-E500`. Accepted: the file is held by T-P6-108, the acceptance lines do not ask for it, and T-P6-147 is filed, critical path.
   2. The refusal of a required field that admits `undefined` is the same error and answers instruction 2. Accepted.
   3. The row of a non-merged class: reproduced (`C extracted`, its reader refused); T-P6-130. Accepted.
+- `main` moved three times before the merge:
+  1. T-P6-108 (the same package): rebased, everything above run again, `packages/front` → exit 0, 9865 passed, 216 files (record 9a6c96bb528a59d6). Its new form is covered: `string | R`, with `R` an interface or a type literal with such a field, is refused with its reader (probe).
+  2. T-P6-130 and T-TRK-54: rebased, and only what they can affect run again (§9.2 item 3): 22 files (this task's, the class files, `types`, `lower-panic*`, `type-decl-spans`, `record-identity`, `vitest-projects`, `translate-form-guard`) → exit 0, 715 passed; typecheck, hygiene, the three generators' `--check`, 71-census-freshness → exit 0.
+  3. T-P6-146 (`packages/translate/src/types.ts` and its test only, nothing the front reads): rebased; this task's test, `no-codec-agreement`, typecheck and the corpus `--check` → exit 0.
 - Baseline-only: not measured (no full check).
 - Flakes: none.
 - Open: T-P6-147.
