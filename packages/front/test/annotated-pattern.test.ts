@@ -37,6 +37,7 @@ export function literalD(n: number): number { const { n: a, m = 7 }: W = { n }; 
 export function innerD(s: string): string { const { o: { a } }: { o: { a: string | number } } = { o: { a: s } }; return typeof a }
 export function plainD(p: P): number { const { n } = p; return n }
 export function sameD(p: P): number { const { n }: P = p; return n }
+export function emptyD(): number { const { v = 5 } = {}; return v }
 export function indexD(ps: P[]): number { const { n }: P = ps[0]; return n }
 export function parenD(ps: P[]): number { const { n }: P = (ps[0]); return n }
 export function nameD(ps: P[]): number { const p = ps[0]; const { n }: P = p; return n }
@@ -107,6 +108,11 @@ describe("the annotation of a destructuring declaration (T-P6-137)", () => {
 
   it("an annotation that is the value's own type changes nothing", () => {
     expect(bare(fn("sameD"))).toBe(bare(fn("plainD")))
+  })
+
+  it("without an annotation the temp has the type of the lowered value, not the checker's type at the pattern", () => {
+    const temp = types("emptyD")["l:pat'"] as { decl?: string }
+    expect(result.program.modules[0]!.types.find((t) => t.id === temp.decl)).toMatchObject({ k: "record", fields: [{ name: "v" }] })
   })
 
   it.each(["indexD", "parenD", "nameD", "rowD"])("%s: a value that may be absent where the checker does not say so is no value of the annotation", (name) => {
