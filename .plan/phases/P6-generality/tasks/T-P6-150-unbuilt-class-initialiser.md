@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/unbuilt-class-initialiser.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
