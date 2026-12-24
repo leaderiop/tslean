@@ -81,7 +81,8 @@ export interface ClassShapeEnv {
  * `extends B` is admitted when `B` is named by an identifier without type arguments and is an admitted program class (the
  * record is B's fields then the class's; a field may not be redeclared, a method may be overridden) or `Error`/a
  * NativeError or such an error class (the {@link ErrorClassShape}); every other `extends` (an expression, a generic base, a
- * library class, a mixin) is refused TSL-E121, located at the heritage clause. */
+ * library class, a mixin) is refused TSL-E121, located at the heritage clause. A class to whose type another declaration adds
+ * a member is refused TSL-E121 at the class (T-P6-142, {@link addedMember}). */
 export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShapeEnv): RecordClassShape | ErrorClassShape | RecordClassRefusal {
   const view = statement as unknown as { readonly heritageClauses?: readonly Node[]; readonly members: readonly Node[] }
   // A decorator runs when the module loads and may replace the class or the member it decorates: the model would describe
@@ -167,11 +168,38 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
       return { code: "TSL-E121", node: fn.node, detail: `has a static method ${fn.key} whose function \`${(statement as unknown as { readonly name?: { readonly text?: string } }).name?.text ?? "<anonymous>"}.${fn.key}\` would share its name with ${fn.key === "constructor" ? "the constructor's" : "an instance member's"}` }
     }
   }
+  const added = addedMember(sf, statement, env.adapter, base !== undefined)
+  if (added !== undefined) {
+    return { code: "TSL-E121", node: statement, detail: `has ${added} that its class body does not define: an interface of its name adds it (a module augmentation, another file, or one merged with a base), and the record of an instance does not hold it` }
+  }
   if (base === undefined) return { fields, methods, getters, statics, ctor, derived: false }
   const own = new Set([...methods, ...getters].map((method) => method.key))
   const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
   const inheritedGetters = base.getters.filter((getter) => !own.has(getter.key)).map((getter) => ({ ...getter, inherited: true }))
   return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true }
+}
+
+/** T-P6-142: what the type of an instance has beyond the members that the class body, or that of a class it extends, declares:
+ * an index signature, a call signature or a property, named for the refusal. An interface of the class's name adds it, from
+ * `declare module`, `declare global` or another script file, or merged with a base. TypeScript then types a read, a call or
+ * a widening of an instance by a member that no code gives it. A member the interface only declares again (an overload of a
+ * method, a field with its type) adds nothing. `undefined` without one, and for a class merged with an interface of its own
+ * file: its record is that of the whole instance type (T-P6-106, T-P6-120). */
+function addedMember(sf: SourceFile, statement: Node, adapter: CheckerAdapter, derived: boolean): string | undefined {
+  // A class without a name has no record, and nothing can name it to add a member.
+  const name = (statement as unknown as { readonly name?: Node }).name
+  const symbol = name === undefined ? undefined : certain(() => adapter.symbolAt(name))
+  if (name === undefined || symbol === undefined) return undefined
+  // Declared once, and extending nothing: the class body is the whole type, so the checker is not asked for its members.
+  if (!derived && adapter.declarationPaths(symbol).length === 1) return undefined
+  const ownFile = new Set<Node>(sf.statements ?? [])
+  if (certain(() => adapter.declarationsOf(symbol)).some((d) => d.kind === SyntaxKind.InterfaceDeclaration && ownFile.has(d))) return undefined
+  const type = certain(() => adapter.typeAt(name))
+  if (type === undefined) return undefined
+  if (certain(() => adapter.indexInfos(type)).length > 0) return "an index signature"
+  if (certain(() => adapter.callSignatures(type)).length > 0) return "a call signature"
+  const property = certain(() => adapter.properties(type)).find((p) => !certain(() => adapter.declarationsOf(p)).some((d) => certain(() => adapter.parentOf(d))?.kind === SyntaxKind.ClassDeclaration))
+  return property === undefined ? undefined : `the member ${adapter.symbolName(property)}`
 }
 
 /** The member kind a class member outside the record+methods shape is (T-P6-09), named so the refusal says which kind:

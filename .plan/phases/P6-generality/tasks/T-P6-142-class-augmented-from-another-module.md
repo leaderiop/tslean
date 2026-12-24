@@ -3,7 +3,7 @@ id: T-P6-142
 title: "A field that a module augmentation adds to a class is read or passed on without a refusal"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf148-impl-T-P6-142
 claimed_at: 2026-12-24T22:04Z
 size: S
