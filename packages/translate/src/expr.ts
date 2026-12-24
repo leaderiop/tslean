@@ -2938,9 +2938,10 @@ function emitTakenRead(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebin
 }
 
 /** `taken`, the `Option` of an element a taking call reads from a builder of type `builder`, in the carrier of the call's
- * value (T-P6-138). No element is `undefined`, and so is an element `undefined`: elements `W | undefined` are the `Option`
- * joined ({@link flattenOption}), elements that are only `undefined` the one value `()`. An element `null` stays apart from
- * them: the value over elements `W | null` or `W | null | undefined` is `W | null | undefined`, a `TsLean.Nilable`. */
+ * value (T-P6-138). An empty builder hands out `undefined`, the same value as an element `undefined`: over elements
+ * `W | undefined` the `Option` is joined ({@link flattenOption}), over elements that are only `undefined` the value is `()`.
+ * An element `null` is another value: over elements `W | null` or `W | null | undefined` the call's value is
+ * `W | null | undefined`, a `TsLean.Nilable`. */
 function joinTaken(taken: LeanDoc, builder: TsirType, types: TypeResolver): LeanDoc {
   const array = chainPayload(builder, types) ?? types.resolve(builder)
   const element = array.k === "array" ? types.resolve(array.elem) : undefined
