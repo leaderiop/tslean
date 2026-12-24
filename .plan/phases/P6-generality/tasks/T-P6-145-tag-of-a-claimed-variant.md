@@ -3,7 +3,7 @@ id: T-P6-145
 title: "The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf149-impl-T-P6-145
 claimed_at: 2026-12-24T22:06Z
 size: S
@@ -62,8 +62,8 @@ export function merged(s: S): string { return isMore(s) ? s._tag : "n" }
 - [x] `npx vitest run packages/translate/test/tag-of-a-claimed-variant.test.ts` → exit 0: Node-vs-Lean rows for a predicate that tells the truth, and a model failure or Node's tag for one that lies, for each of the five receivers
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An option of a union narrowed to one variant (T-P6-140).
@@ -130,3 +130,21 @@ export function merged(s: S): string { return isMore(s) ? s._tag : "n" }
 - Deviations: 1. Three unit rows pinned an `Option.map`, or a refusal, on a receiver that is no option: `va?._tag` and `t?.length` in `mutation-expr-s03.test.ts`, `x?.next` in `expr.test.ts` (touches amended on `main`); each now expects the plain read, and the option form keeps its row. 2. A data field of an intersection-narrowed value through `?.` (`isMore(s) ? s?.a : …`) stays refused, as T-P6-42 pins it.
 - Open: none new (T-P6-158, T-P6-161 filed).
 - Next: re-review of the `field` case and the new rows, then the pre-merge gate.
+
+### 2026-12-24T23:18Z · wf149-rev-T-P6-145 · review → done
+- Verdict: **approved**, merged under §9.2. F1 is fixed, its rows are there; F2 is T-P6-161, `critical-path`, and `T-P6-EXIT` waits on it.
+- Acceptance re-run:
+  - `npx vitest run` of `tag-of-a-claimed-variant`, `mutation-expr-s03`, `expr`, `predicate-intersection-narrowing`: exit 0, 73 tests
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` on the rebased tree: exit 0, 247 files, 3792 tests (record 3656e5cd8706edfa)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2), not run
+- Pre-merge gate, rebased tree: static steps 10 to 13, 60, 70, 82 to 85 pass (exit 3, the partial run's pass); steps 53, 74, 75, 77, 79, 88, 89 exit 0; the eight extra test files of the wave prompt exit 0, 312 tests; `gen-loop-examples.mjs --check` exit 0; `--touches-diff T-P6-145` exit 0; tracker diff empty
+- Tree: 14b89e48206bcad28e678c2e7f7f3254831d3883 (before this entry); base 84f76f178
+- Baseline-only: no full check (§9.2)
+- Probes: 17 hand-applied mutants of the new rule, 17 killed. 28 new probe functions (aliases of an option, both nils, a holder inside a union variant, closures, loops, a reassigned local, a record read, plain reads through `?.` on a present receiver): 26 give Node's value in Lean on all their rows, with a predicate that lies and one that tells the truth. One, `t?.[1].s` on an optional tuple, is refused (TSL-E500) by the index read, which this diff does not change. The last, a record read `r["k"]?.s._tag`, was read in the emitted text only.
+- `main` moved after the gate by T-P6-151 (`spec/`, `.plan/` documents only): rebased again; `check-plan`, `check-registries`, `check-links`, `check-ccr` and `git diff --check` re-run, exit 0; nothing of the packages changed, so the suite was not repeated
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Hub `packages/translate/src/expr.ts`: clean against the T-P6-133 branch
+- Deviations: all accepted. The three unit rows pinned Lean text that does not type-check, or a refusal, on a receiver that is present, and the option forms keep their rows; the data field of an intersection through `?.` is a refusal, not a wrong value.
+- Open: none new.
