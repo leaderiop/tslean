@@ -3,7 +3,7 @@ id: T-TRK-53
 title: "Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided"
 phase: TRK
 lane: translate
-status: in-progress
+status: review
 owner: wf145-impl-T-TRK-53
 claimed_at: 2026-12-24T17:50Z
 size: M
@@ -77,14 +77,14 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }
 - **Kept unchanged (regression guards):** `packages/translate/test/model-run.test.ts`, `mutation-model-run-*.test.ts`, `packages/smt/test/encode.test.ts`.
 
 ## Acceptance criteria
-- [ ] `rg -n 'no reference row' packages/translate/src/model-run.ts` → only inside `Undecidable` reason text, not in a `default:` branch; `rg -n 'switch \(form\)' packages/translate/src/model-run.ts` → no match
-- [ ] Deleting one `REFERENCE` entry fails `pnpm -r exec tsc --noEmit`; deleting one `ROUNDING` entry fails it too (shown once, handoff)
-- [ ] The number of `Undecidable` rows equals the number of forms that reached the `default` on `main` before the change (handoff), and `model-run-forms.test.ts` pins it
+- [x] `rg -n 'no reference row' packages/translate/src/model-run.ts` → only inside `Undecidable` reason text, not in a `default:` branch; `rg -n 'switch \(form\)' packages/translate/src/model-run.ts` → no match
+- [x] Deleting one `REFERENCE` entry fails `pnpm -r exec tsc --noEmit`; deleting one `ROUNDING` entry fails it too (shown once, handoff)
+- [x] The number of `Undecidable` rows equals the number of forms that reached the `default` on `main` before the change (handoff), and `model-run-forms.test.ts` pins it
 - [ ] `npx vitest run packages/translate/test/model-run-forms.test.ts packages/smt/test/encode-rounding.test.ts packages/translate packages/smt` → exit 0
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical); the digest's claims part is unchanged (PROTOCOL §8 R3 `jq` compare)
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical); the digest's claims part is unchanged (PROTOCOL §8 R3 `jq` compare)
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - The run's `form` is typed `string` today. Narrow it to `FormId` once, at the `libCall` boundary (`form === null` is not a call form), not by casts inside rows.
@@ -97,3 +97,34 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T17:57Z · wf145-impl-T-TRK-53 · in-progress → review
+- Did:
+  - `packages/translate/src/model-run.ts`: exported `REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }`, with `ReferenceCall` (the switch's helpers `list`, `callback`, `each`, `num1`, `nums`, bound per call). The `switch` and its `default` are gone. A `:idx` form and its plain form are two rows of one builder; no string test on the id is left. The `Date` comment now says every `Date` form is `Undecidable`.
+  - `packages/smt/src/encode.ts`: `ROUNDING: { readonly [F in FormId]: RoundKind | null }`.
+  - New tests: `packages/translate/test/model-run-forms.test.ts` (99), `packages/smt/test/encode-rounding.test.ts` (92).
+- Before (instruction 2): 89 `FORM_IDS`, 53 with a case, **36** reaching the `default`: `Array.includes:unknown`; `String.includes`, `trim`, `trimStart`, `trimEnd`, `replace:regexp`, `split:regexp`, `match:regexp`, `search:regexp`, `replaceAll:regexp`, `matchAll:regexp`, `replace:regexp:fn`, `replaceAll:regexp:fn`; `RegExp.literal`, `test`, `exec`; `JSON.parse`; `Object.hasOwn:unknown`, `keys:unknown`, `values:unknown`, `entries:record`, `fromEntries:record`; `Reflect.has:unknown`; `Error.new`; and the 12 `Date.*` forms. After: the same 36 are `Undecidable`, pinned by name, text and count.
+- Acceptance (rebased on `ca0c0a0ad`):
+  - `rg -n 'no reference row' packages/translate/src/model-run.ts` → one match, the reason text in `noReference`; `rg -n 'switch \(form\)' …` → exit 1, no match
+  - Deleting an entry: `pnpm typecheck:packages` exits 0 on the branch, and 1 without `"Math.sign"` (`model-run.ts(1594,14): error TS2741: Property '"Math.sign"' is missing`) and 1 without `"Math.floor"` (`encode.ts(167,7): error TS2741: Property '"Math.floor"' is missing`). `pnpm -r --no-bail exec tsc --noEmit` prints the same two errors, but see deviation 1. The same holds for the `"Date.now"` entry of each table.
+  - `pnpm typecheck:packages` → exit 0
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `jq '{verdict, steps, summary, register, theorems}'` of the committed digest, `main` against the branch → identical (the file is not in the diff)
+  - `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-TRK-53` → exit 0, 5 paths
+  - `npx vitest run` of the 2 new files, the 14 translate and 6 smt files that exercise the two tables, `tests/builtin-facts-guard` and `tests/vitest-projects` → exit 0, 24 files, 932 passed. The regression guards are unchanged.
+  - The whole `packages/translate` and `packages/smt` suites: not run here, the reviewer's pre-merge gate (§9.2); that box is unticked.
+  - `TSL_CHECK_PROFILE=ci pnpm check`: deferred to the sentinel (§9.2).
+- Tree: 79799ec5e655ec236a5e71d67a860808d361b0bd (commit 19e27a4b2, before this entry); base ca0c0a0ad
+- Baseline-only: no full check run (§9.2)
+- Probes:
+  - Differential run, `main`'s module against the branch's: every form and one unknown id, over 34 receivers and up to two arguments, 456 840 calls (46 729 complete, 15 154 fail, 394 489 undecided, 468 throw on ill-formed `Math.pow` calls in both): 0 differences in verdict, depth or value. Throwaway script, not committed.
+  - Mutations, 37 applied, 37 killed. By `tsc`: 4 deleted entries. By `model-run-forms.test.ts`: refusal of an `Undecidable` row → `undefined`; a reason naming another form; `JSON.parse` → a row answering `undefined`; `includes` ↔ `indexOf` equality (2); `max` → `min`; `sort`/`toSorted` names (2); a plain array form that passes the index (6, survivors of the first round, killed by the row added for them). By `mutation-model-run-library.test.ts` or `model-run.test.ts`: no `?? noReference`; `Array.isArray` answers; `concat` drops its receiver; `nest` notes nothing; guards of `list`, `callback`, `nums`, `num1`; a `:idx` form that loses its index (6). By `encode-rounding.test.ts`: `floor` → `ceil`; `round` → `null`; `abs` → `trunc`; no `?? null`; guard inverted.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations:
+  1. `pnpm -r exec tsc --noEmit` already exits 1 without any deletion (1664 errors in the packages' own configs, for example `node:fs` types in `packages/tsir/test`), so its exit code shows nothing. The evidence is the gate the repository uses, `pnpm typecheck:packages` (0 → 1), and the named error in both.
+  2. `REFERENCE[form] ?? noReference(form)` and `ROUNDING[form] ?? null` keep an answer for an id outside `FormId`. `tsc` proves the tables total, so they cannot hide a missing entry; the kept guards `mutation-model-run-library.test.ts` and `es-global-functions.test.ts` call such an id and expect the old message.
+  3. `Array.isArray` had its own case on `main` that stops the run with its own reason. It stays a row that throws, so that the 36 `Undecidable` rows are exactly the forms of the old `default` (acceptance 3).
+  4. The five groups of instruction 3 were moved in one commit; the byte-identity check and the differential run above cover the result.
+- Open: none
+- Next: T-P6-111 replaces a `noReference(…)` entry by its row and deletes the form from `UNDECIDABLE` (and lowers the count) in `model-run-forms.test.ts`.
