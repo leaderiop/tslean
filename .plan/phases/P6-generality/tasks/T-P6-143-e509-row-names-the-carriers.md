@@ -3,9 +3,9 @@ id: T-P6-143
 title: "The `TSL-E509` row of the diagnostics spec names the carriers with no codec (`unknown`, `RegExp`, `Date`, an Effect value)"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf146-impl-T-P6-143
+claimed_at: 2026-12-24T19:05Z
 size: S
 priority: normal
 depends_on: [T-TRK-55]
@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit (PROTOCOL §8)
+ccr: CCR-EL-377
 ---
 
 # T-P6-143 — the `TSL-E509` row and the carriers with no codec
