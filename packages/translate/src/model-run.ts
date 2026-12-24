@@ -5,7 +5,6 @@ import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, Tsi
 import type { ProgramIndex } from "./program.ts"
 import { declaredIndexKeepsOption } from "./convert.ts"
 import { isNilType, isOptionType, readsCarrierElement, tupleOfType } from "./types.ts"
-import { unionOf } from "./unions.ts"
 import { unknownExtractor } from "./unknown-match.ts"
 
 /** The reference run of a module constant (T-OUT-17, C10.14).
@@ -1130,11 +1129,8 @@ class Run {
           case "isArray": return isArr(v)
           // No value of this run is a `Date` (every `Date` form is `Undecidable`, so it stops the run).
           case "instanceof": return false
-          case "tagEq": {
-            const union = unionOf(this.types.resolve(e.arg.type), this.program.facts.types)
-            const tagField = union?.tagField ?? "_tag"
-            return isRec(v) && v.f.get(tagField) === e.value
-          }
+          // The test is `x._tag === "…"`, whatever field discriminates the union of `x` (T-P6-158).
+          case "tagEq": return isRec(v) && v.f.get("_tag") === e.value
           case "typeof": {
             const tag = v === undefined ? "undefined" : v === null ? "object" : typeof v === "string" ? "string" : typeof v === "boolean" ? "boolean" : isNum(v) ? "number" : v.k === "big" ? "bigint" : v.k === "fn" ? "function" : "object"
             // `typeof x` read as a value (no literal to compare it with) is the tag itself (T-P6-111).

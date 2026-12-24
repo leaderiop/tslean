@@ -1294,6 +1294,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (expr.op === "tagEq") {
         const wanted = String(expr.value ?? "")
         const literal = raw(jsStringTerm(wanted))
+        // `_tag` is a plain field of a union another field discriminates (`kind`): the field is read and compared (T-P6-158).
+        const compared = tagFieldComparison(expr, wanted, ctx)
+        if (compared !== undefined) return emitExpr(compared, ctx)
         const union = unionOf(expr.arg.type, declsOf(ctx))
         if (union !== undefined) {
           const subject = emitExpr(expr.arg, ctx)
@@ -3035,6 +3038,24 @@ function refuseDroppedLocalWrite(expr: TsirExpr, ctx: DeclarationScope): void {
 export function emitExprDo(expr: TsirExpr, ctx: DeclarationScope): string {
   const { bindings, doc } = emitExpr(expr, ctx)
   return [""].concat(bindings).concat([render(doc)]).join("\n").replace(/^\n/, "")
+}
+
+/** The test `x._tag === "<wanted>"` of a value of a union, or of a variant of one, that a field other than `_tag`
+ * discriminates (or of an option of either), as the comparison of the field read `x._tag` it is in the source (T-P6-158):
+ * the variant record holds `_tag`, and the read of a value that may be any variant is refused. The union's `tsTag`, or
+ * the variant's tag, is the discriminant and not `_tag`. `undefined` for any other value. */
+function tagFieldComparison(expr: Extract<TsirExpr, { readonly k: "typeTest" }>, wanted: string, ctx: DeclarationScope): TsirExpr | undefined {
+  const decls = declsOf(ctx)
+  const option = expr.arg.type.k === "option" ? expr.arg.type : undefined
+  const present = option?.some ?? expr.arg.type
+  const union = unionOf(present, decls) ?? variantOf(present, decls)?.union
+  if (union === undefined || union.tagField === "_tag") return undefined
+  const str: TsirType = { k: "str" }
+  const held = fieldTypeOf(present, "_tag", ctx) ?? str
+  // A `?.` read is absent as `undefined`; the field's own type already says so when it is optional.
+  const type: TsirType = option === undefined || held.k === "option" ? held : { k: "option", some: held, none: "undef" }
+  const read: TsirExpr = { k: "field", obj: expr.arg, name: "_tag", optionalChain: option !== undefined, type, span: expr.span }
+  return { k: "eq", strict: true, negate: false, l: read, r: { k: "lit", value: wanted, type: str, span: expr.span }, type: expr.type, span: expr.span }
 }
 
 /** How the tag `name` of the present value of `type`, an option of a tagged union (`u?._tag`, `s?.success` on
