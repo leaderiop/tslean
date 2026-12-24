@@ -3,7 +3,7 @@ id: T-P6-128
 title: "The tag of a union read through `?.` on `U | null | undefined` (`u?._tag`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf143-impl-T-P6-128
 claimed_at: 2026-12-24T17:51Z
 size: S
@@ -47,9 +47,9 @@ The `field` case maps `tsTag` over the receiver before the field walk that reads
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/nilable-chain-tag.test.ts` → exit 0: Node-vs-Lean rows with each nil and a present value
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/nilable-chain-tag.test.ts` → exit 0: Node-vs-Lean rows with each nil and a present value
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -58,3 +58,31 @@ The `field` case maps `tsTag` over the receiver before the field walk that reads
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T17:57Z · wf143-impl-T-P6-128 · in-progress → review
+- Did: `packages/translate/src/expr.ts`: new `emitOptionTag` reads the receiver through `chainOption`, so a `U | null | undefined` goes through `TsLean.Nilable.val?`. Its two callers are the `field` case (the tag as a value, `===` on a boolean tag, `switch`, `??`, truthiness) and the `typeTest tagEq` case (`u?._tag === "A"`), which had the same defect and is not named in the task. New test `nilable-chain-tag.test.ts` and fixture, a provenance row in `fixtures/README.md`, one `SPAWNING_TESTS` entry.
+- Red first: before the change the real compiler rejected every fixture function with a both-nils receiver ("`u` has type `Nilable Union_U` but is expected to have type `Option Union_U`"); with only the `field` case changed, five functions with a `tagEq` test were still rejected.
+- Acceptance:
+  - `npx vitest run packages/translate/test/nilable-chain-tag.test.ts` → exit 0, 3 passed (Node against Lean for each nil and a present value of each variant; re-run after the rebase together with `optional-chain-tag` and `tests/vitest-projects.test.ts`: exit 0, 13 passed)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: under Probes
+  - `npx vitest run packages/translate` → not run, the reviewer's (§9.2 rule 1)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-128` → exit 0; `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0; `npx vitest run` over `nilable-chain-tag`, `optional-chain-tag`, `nilable-chain-calls`, `optional-chain-calls`, `nilable-local-writes` and `tests/vitest-projects.test.ts` → exit 0, 34 passed. These ran before the rebase, which brought only plan files (`touches-diff` ran after it).
+- Hub `packages/translate/src/expr.ts`: clean (shared 2/2, `git merge-tree --write-tree` against `tsl/T-P6-108-unions-of-primitives-and-one-record`).
+- Baseline-only: no failing test in what was run.
+- Probes: 6 hand-applied mutants of `expr.ts`, all killed:
+  - `emitOptionTag` without `chainOption` → "every row agrees with Node", the control and the text test
+  - the `field` case on the old emission → the same three
+  - the `tagEq` case on the old emission → "every row agrees with Node" and the text test
+  - `emitOptionTag` drops the receiver's bindings → "every row agrees with Node" of both tag tests
+  - the `tagEq` case drops the bindings → survived at first; row `resultIsA` (`give(u)?._tag === "A"`) added, now killed by "every row agrees with Node"
+  - `val?` for every receiver → rows and text tests of both files
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations:
+  1. `fixtures/README.md` was added to `touches` on `main` (b20631e70) after the row was written on the branch, not before the edit as §6 step 3 asks. It is an append-only file (§8).
+- Open:
+  - T-P6-139 filed, `critical-path`: an alias of a tagged union with a nil (`type M = U | undefined`) loses the nil in the front end, and `m === undefined` is emitted as `false` with no refusal. It is on `main` without this change, so the fixture has no such alias.
+  - `us[0]?._tag` over `(U | null)[]` is refused (`TSL-E500`, the existing refusal of an index read over `T | null` elements), and a field `u?: U | null` is refused by the front end (`TSL-E123`): neither has a row.
+- Next: the reviewer runs the `packages/translate` suite.
