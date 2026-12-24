@@ -3,7 +3,8 @@ import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
-import { isNilType, isOptionType, readsCarrierElement } from "./types.ts"
+import { declaredIndexKeepsOption } from "./convert.ts"
+import { isNilType, isOptionType, readsCarrierElement, tupleOfType } from "./types.ts"
 import { unionOf } from "./unions.ts"
 import { unknownExtractor } from "./unknown-match.ts"
 
@@ -773,10 +774,10 @@ class Run {
     this.tick()
     switch (s.k) {
       case "let": {
-        // `const x = a[i]` keeps the option the read returns; the uses narrow it (`convert.ts#declaredIndexKeepsOption`).
-        // An element of `unknown` values is the carrier, which holds `undefined` itself: no option is kept (T-P6-100).
+        // `const x = a[i]` keeps the option the read returns; the uses narrow it. The rule is the emission's own
+        // (`declaredIndexKeepsOption`): an element of `unknown` values (T-P6-100) and a member of a tuple (T-P6-111) keep none.
         // Nor at a declared type that is itself an option: the present element converts to it (T-P6-129, `stmt.ts`).
-        const keeps = s.init !== null && s.init.k === "index" && !readsCarrierElement(s.init, this.program.facts.types) && !isOptionType(s.init.type) && !isNilType(s.init.type) && !isOptionType(s.type)
+        const keeps = s.init !== null && declaredIndexKeepsOption(s.init, this.program.facts.types) && !isOptionType(s.type)
         const v = s.init === null ? undefined : keeps ? this.indexRead(s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : this.ev(s.init, scope, fr)
         scope.cells.set(String(s.id), { v, t: keeps ? { k: "option", some: s.type, none: "undef" } : s.type })
         fr.depth += reference.letCost
@@ -1136,7 +1137,8 @@ class Run {
           }
           case "typeof": {
             const tag = v === undefined ? "undefined" : v === null ? "object" : typeof v === "string" ? "string" : typeof v === "boolean" ? "boolean" : isNum(v) ? "number" : v.k === "big" ? "bigint" : v.k === "fn" ? "function" : "object"
-            return tag === e.value
+            // `typeof x` read as a value (no literal to compare it with) is the tag itself (T-P6-111).
+            return e.value === null ? tag : tag === e.value
           }
         }
         return undefined
@@ -1157,7 +1159,8 @@ class Run {
 
   /** `a[i]` / `s[i]` (`expr.ts#emitIndex`): a property lookup, `undefined` out of range; read at a type without `undefined` it
    * is narrowed with `getDM` (`unwrap`), which fails on the absent value. A `const x = a[i]` keeps the option instead. An element
-   * of `unknown` values is the carrier, absent or not (T-P6-100). */
+   * of `unknown` values is the carrier, absent or not (T-P6-100). A member of a tuple always exists (`emitTupleRead`): it is read
+   * as a place declared at the member's type, so only a member that is an option, or `unknown`, is narrowed (T-P6-111). */
   indexRead(e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, unwrap: boolean): Value {
     const obj = this.ev(e.arr, scope, fr)
     if (isNil(obj) && this.types.resolve(e.arr.type).k === "option") return undefined
@@ -1176,6 +1179,11 @@ class Run {
       throw new Undecided("an index read of a value that is neither an array, a string nor a record")
     }
     if (readsCarrierElement(e, this.program.facts.types)) return this.extracted(v, e.type, what)
+    const tuple = tupleOfType(e.arr.type, this.program.facts.types)
+    if (tuple !== undefined && isNum(index) && index.k === "int") {
+      const member = tuple.elems[Number(index.v)]
+      if (member !== undefined) return this.narrowed(v, e.type, this.types.resolve(member), what)
+    }
     const resolved = this.types.resolve(e.type)
     if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
       this.bind(fr)

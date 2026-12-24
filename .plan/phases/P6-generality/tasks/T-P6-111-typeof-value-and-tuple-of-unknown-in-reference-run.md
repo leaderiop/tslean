@@ -3,7 +3,7 @@ id: T-P6-111
 title: "The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown`"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf146-impl-T-P6-111
 claimed_at: 2026-12-24T19:05Z
 size: S
