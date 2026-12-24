@@ -3,7 +3,7 @@ id: T-P6-116
 title: "A package suite that passed on a tree is not run again on the same tree"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf138-impl-T-P6-116
 claimed_at: 2026-12-24T02:09Z
 size: M
@@ -50,7 +50,7 @@ The 87 agents were 25 implementers, 36 reviewers, 13 fixers and 13 trains. Revie
 - [x] `npx vitest run tests/suite-record.test.ts` → exit 0: reuse on the same tree, a run on a changed source, fixture, lockfile or dirty worktree, no reuse of a red run
 - [x] `npx vitest run tests/check-plan.test.ts` → exit 0
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - A record typed by hand in a handoff is no evidence; only the script writes one.
@@ -134,3 +134,19 @@ The 87 agents were 25 implementers, 36 reviewers, 13 fixers and 13 trains. Revie
 - Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-lean-seam.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-116` 0; `npx vitest run` of suite-record, check-plan, test-tree-purity, heavy-queue, vitest-projects, pipe-12-lean-scripts and `packages/cli/test/lean-toolchain.test.ts` → exit 0, 438 passed. No package and no check-step input is touched, so no package suite and no step was run.
 - Deviations: the full check was not run in this round. §7 exception (a) was used once in the first round (exit 1: one unexpected failure, since fixed), so no full check has been green on this branch yet; the reviewer's solo run is the first on the final tree. baseline-only: not established.
 - Open: none. / Next: review, then the solo full check.
+
+### 2026-12-24T05:31Z · wf138-rev-T-P6-116 · review → done
+- Verdict: **approved** (`train: solo`, §7 exception (a): the diff touches `scripts/**`).
+- Findings of the last review: F1 to F4 closed; each of the four mutants (F3 as three, one per value) is now killed by the test the implementer names. The optional line is there and tested.
+- Acceptance, on head 9830edacb, base 3416710ca (`main` had not moved, nothing to rebase):
+  - `npx vitest run tests/suite-record.test.ts` → exit 0, 68 passed
+  - `npx vitest run tests/check-plan.test.ts` → exit 0, 235 passed
+  - `node scripts/check-plan.mjs` → exit 0, 821 tasks valid
+  - `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` → **exit 0**: 18397 tests, 0 unexpected failures, the 3 known ones; "run-check: all steps passed" (step 68 and the 7 test files of the profile are skipped)
+- Baseline-only: yes
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-lean-seam.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-116` 0; tracker diff empty; `npx vitest run` of test-tree-purity, heavy-queue, vitest-projects, pipe-12-lean-scripts, mutation-scope, t-p5-08-adapter-boundary and `packages/cli/test/lean-toolchain.test.ts` → exit 0, 144 passed
+- Mutations: 22 in a throwaway clone, each with the whole `tests/suite-record.test.ts`; 22 killed, 0 survived. F1, F2, F3 (3), F4; the new line (printed with `--fresh`, no null check, reason dropped, removed); a red run without a summary or not kept, change times, second key comparison, `.plan/` pattern widened, stopped suite, `--fresh` reusing, exit code of a record, absolute links, modules of a package, second look-up, `local` profile.
+- Real use: not repeated in this round. The `REUSED` run of the first review stands for the look-up, which did not change.
+- Regenerated artifacts: none. Flakes: none.
+- Deviations: full check left to this review: accepted, it is the run above.
+- Open: none
