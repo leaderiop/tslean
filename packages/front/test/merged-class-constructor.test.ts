@@ -50,6 +50,7 @@ describe("the constructor of a class merged with an interface (T-P6-120)", () =>
     ["a field that holds undefined is required", ["export interface C { readonly inner: number | undefined }", "export class C {}"], "2 inner"],
     ["a field the interface inherits", ["interface B { readonly inner: number }", "export interface C extends B {}", "export class C {}"], "3 inner"],
     ["after an optional field", ["export interface C { readonly o?: number; readonly inner: number }", "export class C {}"], "2 inner"],
+    ["the first of two", ["export interface C { readonly inner: number; readonly other: number }", "export class C {}"], "2 inner"],
     ["a method of the interface", ["export interface C { m(x: number): number }", "export class C {}"], "2 m"],
     ["a method of the class, which is not a field of the instance", ["export interface C {}", "export class C { m(x: number): number { return x } }"], "2 m"],
   ])("refused, naming the missing field: %s", async (_, lines, expected) => {
