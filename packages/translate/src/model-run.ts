@@ -917,7 +917,7 @@ class Run {
   /** The narrowing of a value read at a type without `undefined`: Lean unwraps the option with `getDM`, which fails on `none`. A
    * value declared `unknown` is extracted from its carrier instead. */
   narrowed(v: Value, at_: TsirType, declared: TsirType | undefined, what: string): Value {
-    if (declared !== undefined && isUnknownType(this.types.resolve(declared))) return this.extracted(v, at_, what)
+    if (declared !== undefined && isUnknownType(declared)) return this.extracted(v, at_, what)
     if (isNil(v) && declared !== undefined && this.types.resolve(declared).k === "option" && !isOptionType(this.types.resolve(at_)) && !isNilType(this.types.resolve(at_))) {
       return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
     }
@@ -927,7 +927,7 @@ class Run {
   /** A value of the `unknown` carrier read at the type `at_`: every value at the carrier itself, at a kind only a value the kind's
    * extractor answers. A type with no extractor has no emission (`TSL-E500`), so the read is not judged here. */
   extracted(v: Value, at_: TsirType, what: string): Value {
-    const extractor = unknownExtractor(this.types.resolve(at_))
+    const extractor = unknownExtractor(at_)
     if (extractor !== undefined && !EXTRACTS[extractor]!(v)) return fail("unsupported", `${what} (an \`unknown\` value narrowed to a kind it does not hold)`)
     return v
   }
@@ -1163,7 +1163,7 @@ class Run {
     const index = this.ev(e.index, scope, fr)
     const what = `the index read at ${at(e)}`
     // `v[k]` of an `unknown` value (`TsLean.Unknown.getProp`): no initialiser the translator emits builds a plain object as the carrier.
-    if (isUnknownType(this.types.resolve(e.arr.type))) throw new Undecided("a property read of an `unknown` value")
+    if (isUnknownType(e.arr.type)) throw new Undecided("a property read of an `unknown` value")
     let v: Value
     if (isArr(obj)) {
       v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.a.length) ? obj.a[Number(index.v)] : undefined

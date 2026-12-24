@@ -101,6 +101,14 @@ describe("a constant whose initialiser reads elements of `unknown[]` (T-P6-107)"
     }
   })
 
+  it("the run reads a plain object at a record type, though no conversion emits one as the carrier", async () => {
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === `${DIR}/objects.ts`) as TsirModule
+    const object = mod.constants.find(({ name }) => name === "OBJECT")!
+    expect(translate([mod]).declarations.get(object.id as string)).toMatchObject({ status: "refused", detail: expect.stringMatching(/has no conversion/) })
+    expect(runConstant(object, indexProgram([mod]))).toMatchObject({ verdict: { k: "completes" }, value: { k: "int", v: 3n } })
+  })
+
   it("every emitted constant holds Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
     const mod = await fixture()
     const exports = await nodeValues()
