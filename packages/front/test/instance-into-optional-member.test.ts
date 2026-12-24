@@ -71,6 +71,7 @@ export const spreadField = (b: Box): Box => ({ ...b, v: new Req() })
 export const element = (): readonly I[] => [new Req()]
 export const arrayValue = (): readonly I[] => { const cs = [new Req()]; return cs }
 export const option = (b: boolean): I | undefined => (b ? new Req() : undefined)
+export const optionCast = (b: boolean): I => (b ? new Req() : undefined) as I
 export const lambdaResult = (ns: readonly number[]): readonly I[] => ns.map((): I => new Req())
 export const callback = (ns: readonly number[]): readonly I[] => ns.map<I>(() => new Req())
 export const functionValue = (): (() => I) => { const f = (): Req => new Req(); return f }
@@ -134,6 +135,7 @@ const REFUSED: readonly (readonly [string, string])[] = [
   ["element", "[].inner"],
   ["arrayValue", "[].inner"],
   ["option", "inner"],
+  ["optionCast", "inner"],
   ["lambdaResult", "inner"],
   ["callback", "(result).inner"],
   ["functionValue", "(result).inner"],
