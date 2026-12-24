@@ -1,5 +1,5 @@
 // T-P6-111: a member of type `unknown` narrowed where it is read. The emission reads the carrier at the narrowed type, which Lean
-// rejects (T-P6-NNN), so the test runs the initialisers alone. The conditions of `lie` are replaced by `true`.
+// rejects (T-P6-147), so the test runs the initialisers alone. The conditions of `lie` are replaced by `true`.
 
 type Any = unknown
 function direct(t: [unknown, string]): number { return typeof t[0] === "string" ? t[0].length : -1 }

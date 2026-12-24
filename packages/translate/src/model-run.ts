@@ -1182,7 +1182,7 @@ class Run {
     const tuple = tupleOfType(e.arr.type, this.program.facts.types)
     if (tuple !== undefined && isNum(index) && index.k === "int") {
       const member = tuple.elems[Number(index.v)]
-      if (member !== undefined) return this.narrowed(v, e.type, this.types.resolve(member), what)
+      if (member !== undefined) return this.narrowed(v, e.type, member, what)
     }
     const resolved = this.types.resolve(e.type)
     if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
