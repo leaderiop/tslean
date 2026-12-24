@@ -3,16 +3,16 @@ id: T-P6-139
 title: "An alias of a tagged union with a nil (`type M = U | undefined`) loses the nil: `m === undefined` is emitted as `false`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-139
+claimed_at: 2026-12-24T19:34Z
 size: M
 priority: critical-path
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
-  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/naming.ts"
   - "packages/front/test/nilable-union-alias.test.ts"
   - "packages/front/test/fixtures/nilable-union-alias/**"
   - "packages/translate/test/nilable-union-alias.test.ts"

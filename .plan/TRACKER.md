@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 32 |
-| `claimed` | 13 |
+| `todo` | 31 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -612,7 +612,7 @@ Sizes: S = 236, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-136](phases/P6-generality/tasks/T-P6-136-queue-reads-the-idle-processor.md) | The heavy-run queue starts a run when the processor has room, instead of reading the load average | process | S | ★ | T-P6-115 |  | `done` | wf144-impl-T-P6-136 |
 | [T-P6-137](phases/P6-generality/tasks/T-P6-137-annotated-destructuring-declaration.md) | A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow | front | S | ★ | T-P6-108 |  | `claimed` | wf147-impl-T-P6-137 |
 | [T-P6-138](phases/P6-generality/tasks/T-P6-138-taken-elements-that-may-be-nil.md) | `const x = xs.pop()` (or `shift()`) on a local builder whose elements may be nil emits ill-typed Lean | translate | S |  | T-P6-127 |  | `todo` | — |
-| [T-P6-139](phases/P6-generality/tasks/T-P6-139-alias-of-a-tagged-union-with-a-nil.md) | An alias of a tagged union with a nil (`type M = U \| undefined`) loses the nil: `m === undefined` is emitted as `false` | front | M | ★ | — |  | `todo` | — |
+| [T-P6-139](phases/P6-generality/tasks/T-P6-139-alias-of-a-tagged-union-with-a-nil.md) | An alias of a tagged union with a nil (`type M = U \| undefined`) loses the nil: `m === undefined` is emitted as `false` | front | M | ★ | — |  | `claimed` | wf147-impl-T-P6-139 |
 | [T-P6-140](phases/P6-generality/tasks/T-P6-140-option-of-a-union-narrowed-to-one-variant.md) | An option of a tagged union narrowed to one variant (`if (u?._tag === "B") …; return u?._tag`) is read as that variant's record and emits ill-typed Lean | translate | S |  | T-P6-128 |  | `todo` | — |
 | [T-P6-141](phases/P6-generality/tasks/T-P6-141-instance-into-an-optional-member.md) | A new instance passed as an interface with an optional member loses the method or getter that supplies it | front | S | ★ | T-P6-120 |  | `claimed` | wf147-impl-T-P6-141 |
 | [T-P6-142](phases/P6-generality/tasks/T-P6-142-class-augmented-from-another-module.md) | A field that a module augmentation adds to a class is read or passed on without a refusal | front | S |  | T-P6-120 |  | `todo` | — |
