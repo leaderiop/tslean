@@ -30,6 +30,11 @@ describe("the translator's knowledge of a form is its FACADE row (T-TRK-54)", ()
     expect(files.flatMap((file) => hitsOf(file, readFileSync(join(SRC, file), "utf8")))).toEqual([])
   })
 
+  it("exempts those two files and no other", () => {
+    expect(files.filter((file) => hitsOf(file, 'if (form === "Map.new") {').length === 0)).toEqual([...EXEMPT].sort())
+    expect(EXEMPT.size).toBe(2)
+  })
+
   // Planted lines: the six this task removed, and the spellings next to them.
   it.each([
     'return pure(app(form === "Date.now" ? ident("a") : ident("b")))',
