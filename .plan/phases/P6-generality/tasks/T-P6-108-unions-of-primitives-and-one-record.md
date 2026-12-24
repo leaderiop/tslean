@@ -3,7 +3,7 @@ id: T-P6-108
 title: "A union of `string`, `number` or `Date` with one record (`DateInput | FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf142-impl-T-P6-108
 claimed_at: 2026-12-24T14:25Z
 size: M
@@ -85,7 +85,7 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front packages/tsir packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - A union with two or more object members and no tag; `Format` (T-P6-109).
@@ -174,3 +174,17 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
 - Deviations: the whole suites of `packages/tsir` and `packages/translate` were NOT run again after this rebase. This change touches only a front test and its fixture; their last green runs are in the entry of 15:57Z, and the rebase brought T-P6-106 (front `lower/module.ts`), T-P6-121 and T-TRK-56 below them. The pre-merge gate of the review covers them.
 - Open: as before (T-P6-134, T-P6-135).
 - Next: review, solo (`schema.ts`).
+
+### 2026-12-24T19:31Z · wf142-rev-T-P6-108 · review → done (approved, solo)
+- Verdict: approved. F1 to F6 are closed; no defect found. Solo: the diff touches `packages/tsir/src/schema.ts` (§7 exception (a)).
+- Step 1: the change since the last review is one test file, its fixture and the log; no source file. F6 checked against the reflog of `main`: a72d31e01 at 14:25:56Z, dbb27117f at 14:26:09Z, 13 seconds. How long the lock was held is not recorded in git, so "under one minute" stays the implementer's statement. Tracker diff empty; `--touches-diff T-P6-108` exit 0. The deviation (tsir and translate suites not repeated) is closed by the runs below.
+- Step 2, each → exit 0: the three `primitive-or-record-union` files (27 passed), `tsl-census.mjs --corpus generality --check`, `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`; the suites through `heavy.mjs`: `packages/front` 9834 passed, `packages/tsir` 2141, `packages/translate` 3528.
+- Step 3: 20 mutants of my own hand, 20 killed. F1, F2, F3, F4 (`true` and `some`), F5: killed by `textOrGiven`, `arrayBelow`, `castToTagged`, `bagSet` (both), `besideSymbol`; F2 also by `arrayBelowUnion` with the row `arrayBelow` taken out. 14 more (N1 to N14): the `Date` test and the own-record rule of `nonRecordPart`, the `Array.isArray` reliance, the array test of `recordBeside`, the assignability refusal, `holdsUnknown`, `primitiveDeclaration`, `widenDeclaration`, `sameRecord`, `unionIsArrayTerm`, `instanceofDateTerm`, `absent` of a union into a union, `typeofOfKind`, `declEdges`.
+- Probes: 17 throwaway functions, Node against the real Lean compiler (`switch (typeof x)`, loops with `continue` and `break`, `||`, spreads of the narrowed record, `map`, index reads, three kinds with a nested record). All agree with Node, except two shapes the translator refuses, loudly: the dead branch of a `const` narrowed by its assignment (`TSL-E512`, the same without a record), and `x?.text` on a union with both nils narrowed by `typeof`.
+- Step 4, each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `drt-mutation.mjs --check-fresh`, `check-registries`, `check-links`, `check-ccr`, and the train-bounce guards.
+- R4: goldens and corpus fresh; the digest generator ran (exit 0, verdict pass) and reproduced the committed digest. Its claims part equals `main`'s; only `report.sha256` differs (`tsir/0.18`). The tracked `.reports/tsl/verify/report.json` is no longer the report the digest names: no gate reads it, it is outside `touches`, and T-P6-57 left it the same way.
+- Full check, once, on dd6bf3290 (base 9539f4fe8): `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "all steps passed"; 3 failed | 18969 passed, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; no load flake. Baseline-only: yes.
+- `main` moved during and after that run: T-P6-120, T-P6-122 (`packages/front`), T-P6-113 (`packages/translate/src/expr.ts`), T-P6-123 (check-step 89), T-P6-143 (spec) and plan commits. **The full check was not repeated**, although two of them touch packages of this task: `main` moves faster than a full check gets its slot. Re-run instead on the rebased tree, each → exit 0: the whole suites `packages/front` (9850 passed) and `packages/translate` (3654 passed), check-step 89, `tests/step-record.test.ts`, `tests/generality-proofs-step.test.ts`, `tests/vitest-projects.test.ts`, `tests/check-plan.test.ts`, `packages/cli/test/verify.test.ts`, and every command of step 4 and R4 but the digest generator.
+- Rebase conflict with T-P6-143, append-only rows only: both entries kept, this task's renumbered to EL-00 revision 1.383 and EL-COMP-008 revision 1.109 (the entry of 15:57Z says 1.382 and 1.108).
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean; hub `packages/translate/src/expr.ts`: clean (T-P6-113 and T-P6-128 landed below it, rebased without a conflict).
+- Open: T-P6-134, T-P6-135, T-P6-137.
