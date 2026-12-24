@@ -3,9 +3,9 @@ id: T-P6-116
 title: "A package suite that passed on a tree is not run again on the same tree"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf138-impl-T-P6-116
+claimed_at: 2026-12-24T02:09Z
 size: M
 priority: critical-path
 depends_on: [T-P6-115]
