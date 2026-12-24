@@ -3,7 +3,7 @@ id: T-P6-125
 title: "A slow check-step's green result is reused in another worktree: the hash no longer holds the worktree's path"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf140-impl-T-P6-125
 claimed_at: 2026-12-24T10:36Z
 size: S
@@ -42,7 +42,7 @@ Steps 71-census-freshness, 80, 81, 88 and 90 are reused in a new worktree with t
 - [x] One real reuse across two worktrees is shown: record in the first, `REUSED` in the second
 - [x] Hand-applied mutants of the replacement, each killed
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5)
 
 ## Pitfalls
 - A hash that leaves out too much hides a failure. When in doubt, the step runs.
@@ -95,7 +95,7 @@ Steps 71-census-freshness, 80, 81, 88 and 90 are reused in a new worktree with t
 
 ### 2026-12-24T12:27Z · wf140-rev-T-P6-125 · review → in-progress (changes requested)
 - Verdict: the implementation is right in every probe. Its tests do not hold four parts of it: four mutants that give one hash to two different launchers survive, against the acceptance line "Hand-applied mutants of the replacement, each killed" and the pitfall "A hash that leaves out too much hides a failure".
-- [ ] Add rows to `OTHER_LAUNCHERS` in `tests/step-record.test.ts` that kill these mutants of `launcherContent` (each: `npx vitest run tests/step-record.test.ts` → 124 passed with the mutant applied):
+- [x] Add rows to `OTHER_LAUNCHERS` in `tests/step-record.test.ts` that kill these mutants of `launcherContent` (each: `npx vitest run tests/step-record.test.ts` → 124 passed with the mutant applied):
   - the end of a path is dropped: `entry.slice(own.length).split("/node_modules/")[0]`. The present row changes only `typescript@7`, so a change further on in the path is not tested.
   - the order of the paths is dropped: `.map(relocated).sort().join(":")`. Node takes the first match, so the order counts.
   - a repeated path is dropped: `[...new Set(entries.split(":").map(relocated))]`
@@ -140,3 +140,29 @@ Steps 71-census-freshness, 80, 81, 88 and 90 are reused in a new worktree with t
 - Deviations: no second full check: the change adds four rows to one test file, and the reviewer said that none is needed. The 19 mutants of the first entry were not run again: the code they change is the same, and no test was removed.
 - Open: none
 - Next: review; the full check is solo (the diff is in `scripts/**`).
+
+### 2026-12-24T13:44Z · wf140-rev-T-P6-125 · review → done (approved)
+- Verdict: approved. train: solo (§7 exception (a): the diff is in `scripts/**`). The finding of 12:27Z is closed.
+- Full check, once, on the final tree 4349f11d844160e704522210613e68cc8c7f5a86 (rebased onto `main` 5b2039585, which has not moved since): `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` → **exit 0**, "passed with load flakes"; vitest 18631 passed, 4 failed: the 3 known `evaluate-decision.differential` tests and one load flake. A first start on the older `main` f7d8b01fe was stopped by me in its first steps, because a train merged.
+  ```text
+  LOAD-FLAKES: 1 file(s) failed and were re-run alone, once; 1 load flake(s) (1-minute loads, guard 24)
+    packages/drt/test/tsrunner.test.ts: LOAD FLAKE
+      failed at load 38.8: packages/drt/test/tsrunner.test.ts > openTsRunner: a fault that belongs to no call (D-06 A1, C06.8) > [count, leaky, count, count] gives the real results in 200 of 200 runs (per-call), and one fault naming the rejection per run
+      alone at load 20.1: passed, 131 test(s)
+  ```
+- Baseline-only: yes, apart from that load flake
+- Acceptance:
+  - `npx vitest run tests/step-record.test.ts` → exit 0, 128 passed; with `tests/vitest-projects.test.ts` after a rebase → exit 0, 135 passed
+  - `stepHash` in this worktree and in a new one with its own `pnpm install` (its launchers differ, `cmp`), both at 25e2aa3f3, equal in both:
+    - 71-census-freshness `43256dce834436c7efd6dd35d9346bdf7a33aff89fded65779ff53fd564f9717`
+    - 80-drt-pr `dc6299c408492ca4439c8d4210dc674d992a7dae36b0fb44b2e0b852b616a18c`
+    - 81-lean-scenarios `ef5132c498f6b94468c355385d68fc14505161374ded13a250466f45134bd1cd`
+    - 88-census-generality-fresh `7737c4566e0c155c309f100dbfb005c5c8c97b7b35d9f0cfbcfb8a344250f223`
+    - 90-report-claims `366d6877ca11ae71c9217306a0b4feb2c8bf2acc414e4fe3efa5bd38d83e2b29`
+  - Reuse: `openRecord` in the second worktree finds the records of the first for all five. For 80, 81, 88 and 90 they are those of the full check. The record of 71 was gone, because I had interrupted a run of 71 in the second worktree, and a run that is not green drops the record (shown by repeating it); `--step 71-census-freshness` in the first → exit 0, and the second finds that record. A whole run of 71 in the second → exit 0 at the same hash. No second full check was started for the printed `REUSED` lines: `--step` always runs.
+  - With the first worktree's `packages/front/node_modules/.bin/tsc` copied into the second, the five hashes change and no record answers.
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-125` → exit 0 each; no tracker in the diff
+- Mutants of `launcherContent` and its call: 15 applied, 14 killed, among them the four survivors of 12:27Z and the cut to 40 characters, each by its new row. New ones: last path dropped, only the last name of a path kept, paths that lead elsewhere dropped, the whole entry replaced by the fixed text, every file treated as a launcher. Survivor: the path below the root in lower case. Accepted: it takes no part of the path away, and no edit of this code leads there by a slip.
+- Deviations of the implementer: both right (no second full check for four test rows; the first 19 mutants not repeated on unchanged code).
+- Regenerated artifacts: none listed, none changed
+- Open: none
