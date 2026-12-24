@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/external-reads.ts"
   - "packages/front/src/ownership/integrate.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/ownership/callers.ts"
   - "packages/front/test/supplied-function-hand-off.test.ts"
   - "packages/front/test/fixtures/supplied-function-hand-off/**"
   - "packages/front/test/external-and-callback-mutation.test.ts"
