@@ -81,3 +81,25 @@ export function has(x: string | null | undefined): boolean { return x?.includes(
   1. `fixtures/README.md` added to `touches` in the claim commit (append-only provenance row).
   2. *Out of scope* says a chain whose own value is `T | null | undefined` is refused since T-P6-56. That held for a field, not for a library call: `x?.reduce<number | null>(…)` was ill-typed, for a one-nil receiver too. The goal's "or is refused" covers it, so it is refused here.
 - Open, both loud (Lean rejects the module), found in probes and filed: T-P6-127, a mutating call through `?.` on a local that may be nil (`d?.setTime(4)`), one nil or both; T-P6-128, `u?._tag` on `U | null | undefined`.
+
+### 2026-12-24T12:38Z · wf141-rev-T-P6-105 · review: approved (train)
+- Did: PROTOCOL §9 steps 1 to 5 on the branch rebased onto `main` f7d8b01fe. No code change by the reviewer. The rebases brought only the plan commits of T-P6-130 and T-P6-131.
+- Scope: `git diff --name-only main...HEAD` of the two trackers is empty; `node scripts/check-plan.mjs --touches-diff T-P6-105` → exit 0, 8 paths (the `vitest.config.ts` hunk is one `SPAWNING_TESTS` row).
+- Acceptance, re-run:
+  - `npx vitest run packages/translate/test/nilable-chain-calls.test.ts` → exit 0, 5 passed; also with `TSL_LEAN_PROBE_CACHE=off` → exit 0, 5 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3507 passed, record a4fcf03e6ba4cdf2 (my run, on the rebased tree); after the last rebase the same command printed `REUSED`, exit 0
+  - `pnpm check` exits 0 → left to the merge train (§9.1), unticked
+- Gates, each → exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `--check` of `gen-loop-examples` and `gen-tsir-goldens`; `node scripts/drt-mutation.mjs --check-fresh`; steps 53, 71-census-freshness, 74, 75, 79, 84, 88; the 8 train-bounce guard files (312 passed); the whole `packages/tsir` suite (2134 passed, record 639ccd38ec153f60).
+- Tree: a158e186ae73cd4122c2bc2d72a8259b39b8950a (before this entry); base f7d8b01fe.
+- Baseline-only: not measured, no full check was run (train).
+- Reviewer mutants, 8 of 8 killed by `nilable-chain-calls.test.ts`: `chainOption` given the payload type at the library call, and at the external call; `val?` read as `notNull?`; its nil test inverted; the refusal keyed on `null`, on `undef`, and on the receiver's type; the arguments' bindings hoisted before the `match`.
+- Probes: 27 more functions through the real front end and Lean, on `main`'s `expr.ts` and on the branch's. A ternary receiver, a callback parameter, a call argument that is itself a chain, a second `?.`, `===` of two chains, `!` and `if` tests: rejected by Lean on `main`, accepted here, or accepted on both. The new refusal takes nothing that worked: what it refuses among the probes (`x?.at(0)` on `(number | null)[]`, `x?.get(k)` on `Map<string, number | null>`) was ill-typed on `main`.
+- Regenerated artifacts (R4): none listed; TSIR goldens and Lean corpus byte-identical.
+- Flakes: none.
+- hub packages/translate/src/expr.ts: clean (no co-holder on `main`).
+- Deviations: 1 accepted (append-only row). 2 accepted: `refused.ts` is ill-typed without the refusal, and the goal allows "or is refused".
+- Note, not blocking: the comment in the last test, "no front end records one today" (an external chain whose value holds both nils), is wrong: `x?.at(0)` on `(number | null)[]` is recorded as one, and is refused as intended. T-P6-131 covers these externals and can correct the comment.
+- Open: filed T-P6-131 (f7d8b01fe): `generalisedType` of `externals.ts` declares a `T | null | undefined` as `Option`, so a plain `xs.at(0)` or `m.get(k)` over nullable elements is ill-typed. It fails on `main` without a chain, loudly.
+
+train: ready
