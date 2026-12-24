@@ -3,35 +3,53 @@ id: T-P6-108
 title: "A union of `string`, `number` or `Date` with one record (`DateInput | FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf142-impl-T-P6-108
+claimed_at: 2026-12-24T14:25Z
 size: M
 priority: normal
 depends_on: [T-P6-57, T-P6-98]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/front/src/unknown-holders.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/realm.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/primitive-or-record-union.test.ts"
   - "packages/front/test/fixtures/primitive-or-record-union/**"
+  - "packages/front/test/string-or-date-union.test.ts"
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
   - "packages/tsir/src/value.ts"
+  - "packages/tsir/src/groups.ts"
   - "packages/tsir/test/primitive-or-record-union.test.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
   - "packages/translate/src/typeof-unions.ts"
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/type-decls.ts"
+  - "packages/translate/src/shapes.ts"
   - "packages/translate/test/primitive-or-record-union.test.ts"
   - "packages/translate/test/fixtures/primitive-or-record-union/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "fixtures/golden/tsir/**"
   - "spec/components/005-tsir-v0.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/009-drt-encoding.md"
+  - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-376
 ---
 
 # T-P6-108 — a union of primitives or a `Date` with one record
