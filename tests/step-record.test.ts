@@ -98,6 +98,10 @@ describe("a green result is reused while every input is the same", () => {
     "changed in a path below the root": (at) => launched(at, { edit: (text) => text.replace("typescript@7", "typescript@8") }),
     "that leads into another worktree": (at) => launched(at, { leads: `${root}/other` }),
     "with one of its paths in another worktree": (at) => launched(at, { edit: (text) => text.replace(`:${at}/`, `:${root}/other/`) }),
+    "changed at the end of a path": (at) => launched(at, { edit: (text) => text.replaceAll("typescript/node_modules:", "typescript/node_modules2:") }),
+    "with its paths in another order": (at) => launched(at, { edit: (text) => text.replaceAll(/NODE_PATH="([^:"]+):([^:"]+)/g, 'NODE_PATH="$2:$1') }),
+    "with a path twice": (at) => launched(at, { edit: (text) => text.replaceAll(/NODE_PATH="([^:"]+)/g, 'NODE_PATH="$1:$1') }),
+    "with its paths at the top of the file system": (at) => launched(at, { leads: "" }),
   }
   it.each(Object.keys(OTHER_LAUNCHERS))("but not to a launcher %s", (name) => {
     const at = `${root}/tslean`
