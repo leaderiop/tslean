@@ -9,16 +9,24 @@
 ```text
 .tasks/
 ├── README.md                this file: map, epics, and what differs from .plan/PROTOCOL.md
-├── FINDINGS.md              the finding register (T1–T2, B1–B4, C01.1 … C11.n); every finding is closed by ≥1 task
+├── FINDINGS.md              programme R1's finding register (T<n>, B<n>, C<cc>.<n>); every finding is closed by ≥1 task
+├── FINDINGS-R2.md           programme R2's finding register (R<cc>.<n>); absent while R2 has no epic directory
 ├── TRACKER.md               generated view: never edit by hand
 ├── decisions/D-NN-*.md      binding design records (D-01 … D-12)
 ├── epics/<EPIC>/README.md   the epic: goal, findings, decisions, task graph, exit gate
 ├── epics/<EPIC>/tasks/T-<EPIC>-NN-<slug>.md
-├── reports/                 <EPIC>-exit.md written by each T-<EPIC>-EXIT; FINAL.md by T-TRK-EXIT
+├── reports/                 <EPIC>-exit.md written by each T-<EPIC>-EXIT; FINAL.md by T-TRK-EXIT (programme R1)
 └── templates/               TASK.md, DECISION.md
 ```
 
 ## Epics
+
+The root holds **programmes** (PROTOCOL §15; the `PROGRAMMES` table of `scripts/check-plan.mjs`). Each has its own finding register, epics and exit, every epic belongs to exactly one, and a task's `findings` name ids of its epic's programme:
+
+| Programme | Register | Exit | Epics |
+|---|---|---|---|
+| R1 | `FINDINGS.md` | `T-TRK-EXIT` | the 13 epics of the table below |
+| R2 | `FINDINGS-R2.md` | `T-ARC-EXIT` | ARC, PAN, VERD, FORM, ORCL, CARR; dormant (no register, no exit) until the first of these epic directories is filed |
 
 | Epic | Goal | Findings | Decision |
 |---|---|---|---|
@@ -75,7 +83,7 @@ node scripts/check-plan.mjs --check-trackers
 rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
 ```
 
-Filing a gap you discovered (a plan commit on `main`, never on your task branch; PROTOCOL §6 step 5): create the task file from `templates/TASK.md` (next free number in its epic, `status: todo`), add the finding row to `FINDINGS.md`, list the task in `epics/<EPIC>/README.md`, add it to the `depends_on` of `T-<EPIC>-EXIT`, then, under the same lock:
+Filing a gap you discovered (a plan commit on `main`, never on your task branch; PROTOCOL §6 step 5): create the task file from `templates/TASK.md` (next free number in its epic, `status: todo`), add the finding row to the register of the epic's programme (`FINDINGS.md` for R1, as in the snippet; `FINDINGS-R2.md` for R2), list the task in `epics/<EPIC>/README.md`, add it to the `depends_on` of `T-<EPIC>-EXIT`, then, under the same lock:
 
 ```sh
 # regenerates both trackers
@@ -104,13 +112,13 @@ A stale-claim reclaim is the same shape (PROTOCOL §5): edit the task file (the 
 | `fulfils` | Paired claim and paired merge. The reviewer also re-runs the `.plan` task's acceptance commands. If a `.plan` agent claims the target first, a plan commit converts the edge to `depends_on`. |
 | Tests | Replace, don't layer. Each task lists new interface tests, deleted waste tests, and the regression guards that stay untouched. |
 | Epic exits | `T-<EPIC>-EXIT` measures the decision's Verification section, runs the deletion check (`rg`), verifies that tests were replaced, appends new domain terms to `.plan/GLOSSARY.md`, and writes `reports/<EPIC>-exit.md`. |
-| Programme exit | `T-TRK-EXIT` re-runs the architecture review over the touched areas, proves every finding is closed and every `fulfils` target is done, and writes `reports/FINAL.md`. |
+| Programme exit | Each programme's exit closes it: it depends on every task that closes a finding of the programme's register, and proves every one of them closed. `T-TRK-EXIT` (R1) re-runs the architecture review over the touched areas, proves every R1 finding is closed and every `fulfils` target is done, and writes `reports/FINAL.md`. `T-ARC-EXIT` closes R2. |
 
 ## Tracking
 
 `.tasks` is a federated root of the `.plan` check (PROTOCOL §15): one loader, one graph, one validator, two rendered trackers. `pnpm check` runs it (check-step 10).
 
-- `node scripts/check-plan.mjs` validates both roots: schema, ids, dependencies across the roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering (V8), active overlaps (V9), in-flight waits (V10), file-granular `touches` (V11), citations of the deleted tracker script (V12). It exits 1 on any error. A stale tracker (either file) is a warning, because a task branch flips its own status and PROTOCOL §5 forbids editing a tracker there. In `pnpm check`, check-step 10 uses the strict form only when the current branch is `main`, so a task branch is advisory; `TSL_CHECK_TRACKERS=1` forces the strict form (a detached worktree of `main`, such as a sentinel's, needs it) and `TSL_CHECK_TRACKERS=0` the advisory one.
+- `node scripts/check-plan.mjs` validates both roots: schema, ids, dependencies across the roots, cycles, decisions, finding coverage per programme (V5), `fulfils`, shared-file ordering (V8), active overlaps (V9), in-flight waits (V10), file-granular `touches` (V11), citations of the deleted tracker script (V12). It exits 1 on any error. A stale tracker (either file) is a warning, because a task branch flips its own status and PROTOCOL §5 forbids editing a tracker there. In `pnpm check`, check-step 10 uses the strict form only when the current branch is `main`, so a task branch is advisory; `TSL_CHECK_TRACKERS=1` forces the strict form (a detached worktree of `main`, such as a sentinel's, needs it) and `TSL_CHECK_TRACKERS=0` the advisory one.
 - `node scripts/check-plan.mjs --check-trackers` is the same check with a stale tracker as an error. Plan commits and reviewers run it on `main`, on the merge result after `--write` (a task branch's trackers are stale by design, so the strict form exits non-zero there until the merge).
-- `node scripts/check-plan.mjs --write` regenerates [`TRACKER.md`](TRACKER.md) (totals and % done per epic, **eligible now**, external waits on `.plan`, the fulfils ledger, findings coverage, waves, the critical path, per-epic tables, warnings, regenerated artifacts) and `.plan/TRACKER.md` (which gains an "Active in .tasks" section while a `.tasks` task is claimed, in progress or in review). Nothing is written while there are errors.
+- `node scripts/check-plan.mjs --write` regenerates [`TRACKER.md`](TRACKER.md) (totals and % done per epic with its programme, **eligible now**, external waits on `.plan`, the fulfils ledger, findings coverage grouped by programme, waves, the critical path, per-epic tables, warnings, regenerated artifacts) and `.plan/TRACKER.md` (which gains an "Active in .tasks" section while a `.tasks` task is claimed, in progress or in review). Nothing is written while there are errors.
 - The former stand-alone tracker script of this directory is deleted (T-TRK-10). V12 rejects a citation of it in live text; `SHIM_CITATION_EXEMPT` in `scripts/check-plan.mjs` lists the historical text that may keep one.

@@ -7,8 +7,28 @@ import { lintSnippets } from "./lib/plan-lint-snippets.mjs"
 
 export const PHASE_ORDER = ["M0", "P0", "P1", "P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8"]
 export const STATUS_ORDER = ["todo", "claimed", "in-progress", "blocked", "needs-human", "review", "done", "dropped"]
+/** The programmes of the `.tasks` root (PROTOCOL §15, T-P6-121): each has its own finding register, the grammar of its
+ * finding ids, its epics and the exit task that closes it. A programme none of whose epic directories exists is dormant:
+ * its register and exit are not required. */
+export const PROGRAMMES = [
+  {
+    id: "R1",
+    register: ".tasks/FINDINGS.md",
+    findingId: /^(?:B\d+|T\d+|C\d{2}\.\d+[a-z]?)$/,
+    exit: "T-TRK-EXIT",
+    epics: ["TRK", "BUG", "FLOW", "REF", "BLT", "VAL", "NAME", "RUN", "PIPE", "CLAIM", "CHK", "OUT", "SRC"],
+  },
+  {
+    id: "R2",
+    register: ".tasks/FINDINGS-R2.md",
+    findingId: /^R\d{2}\.\d+[a-z]?$/,
+    exit: "T-ARC-EXIT",
+    epics: ["ARC", "PAN", "VERD", "FORM", "ORCL", "CARR"],
+  },
+]
 /** The `.tasks` epics in display order (also the alternation of the `.tasks` task-id regex, D-01 V1). */
-export const EPIC_ORDER = ["TRK", "BUG", "FLOW", "REF", "BLT", "VAL", "NAME", "RUN", "PIPE", "CLAIM", "CHK", "OUT", "SRC"]
+export const EPIC_ORDER = PROGRAMMES.flatMap((programme) => programme.epics)
+const programmeOfEpic = (epic) => PROGRAMMES.find((programme) => programme.epics.includes(epic))
 
 /** PROTOCOL §8 append-only files (merged by rebasing, exempt from V8/V9/V10 and the eligibility overlap test).
  * `tests/check-plan.test.ts` asserts that PROTOCOL §8 names every entry; keep the two in sync. */
@@ -71,7 +91,6 @@ const GRANULAR_DIRS = [
 
 const TASKS_ID = new RegExp(`^T-(${EPIC_ORDER.join("|")})-(\\d{2}[a-z]?|EXIT)$`)
 const DECISION_ID = /^D-\d{2}$/
-const FINDING_ID = /^(?:B\d+|T\d+|C\d{2}\.\d+[a-z]?)$/
 const SIZE_WEIGHT = { S: 0.5, M: 1.5, L: 4 }
 /** Fields that exist only in `.tasks` tasks: required there (V1), forbidden in `.plan` tasks. */
 const TASKS_ONLY_FIELDS = ["decision", "findings", "fulfils", "relates"]
@@ -143,14 +162,17 @@ function rel(root, file) {
   return path.relative(root, file).split(path.sep).join("/")
 }
 
-/** Everything under `.tasks/`: epics (README h1), their tasks, decisions, the finding register and the resolved gates.
+/** Everything under `.tasks/`: epics (README h1), their tasks, decisions, the finding registers and the resolved gates.
  * Errors here belong to the `.tasks` root. Absent `.tasks/`: nothing is loaded and nothing is reported. */
 function loadTasksRoot(root) {
   const errors = []
   const epics = new Map()
   const tasks = []
   const decisions = new Map()
+  /** Finding id -> `{ summary, programme }` (the programme whose register lists it). */
   const findings = new Map()
+  /** Ids of the programmes with at least one epic directory. */
+  const activeProgrammes = new Set()
   const resolvedGates = new Set()
   const tasksDir = path.join(root, ".tasks")
   const present = existsSync(tasksDir)
@@ -162,13 +184,15 @@ function loadTasksRoot(root) {
       if (match !== null && /\*\*Resolved/.test(line)) resolvedGates.add(match[1])
     }
   }
-  if (!present) return { present, epics, tasks, decisions, findings, resolvedGates, errors }
+  if (!present) return { present, epics, tasks, decisions, findings, activeProgrammes, resolvedGates, errors }
 
   const epicsDir = path.join(tasksDir, "epics")
   const directories = existsSync(epicsDir)
     ? readdirSync(epicsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()
     : []
   for (const directory of directories) {
+    const programme = programmeOfEpic(directory)
+    if (programme !== undefined) activeProgrammes.add(programme.id)
     const epicRoot = path.join(epicsDir, directory)
     try {
       const readme = readFileSync(path.join(epicRoot, "README.md"), "utf8")
@@ -213,16 +237,32 @@ function loadTasksRoot(root) {
     }
   }
 
-  const findingsFile = path.join(tasksDir, "FINDINGS.md")
-  if (existsSync(findingsFile)) {
-    for (const line of readFileSync(findingsFile, "utf8").split("\n")) {
-      const match = /^\|\s*\*{0,2}([A-Z]\d+(?:\.\d+[a-z]?)?)\*{0,2}\s*\|\s*([^|]*)\|/.exec(line)
-      if (match === null || !FINDING_ID.test(match[1])) continue
-      if (findings.has(match[1])) errors.push(`.tasks/FINDINGS.md: duplicate finding ${match[1]}`)
-      findings.set(match[1], match[2].trim())
+  // A register that exists is read even when its programme is dormant, so its findings cannot go uncovered unseen.
+  const registerOf = new Map()
+  for (const programme of PROGRAMMES) {
+    const { register } = programme
+    const file = path.join(root, register)
+    if (!existsSync(file)) {
+      if (activeProgrammes.has(programme.id)) errors.push(`${register}: missing finding register`)
+      continue
     }
-  } else errors.push(".tasks/FINDINGS.md: missing finding register")
-  return { present, epics, tasks, decisions, findings, resolvedGates, errors }
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      const match = /^\|\s*\*{0,2}([A-Z]\d+(?:\.\d+[a-z]?)?)\*{0,2}\s*\|\s*([^|]*)\|/.exec(line)
+      if (match === null) continue
+      const [, id, summary] = match
+      if (!PROGRAMMES.some((candidate) => candidate.findingId.test(id))) {
+        if (id.startsWith("R")) errors.push(`${register}: malformed finding id ${id} (R<cc>.<n>, optional letter)`)
+        continue
+      }
+      const listedIn = registerOf.get(id)
+      if (listedIn === register) errors.push(`${register}: duplicate finding ${id}`)
+      else if (listedIn !== undefined) errors.push(`${register}: finding ${id} is already in ${listedIn}`)
+      else registerOf.set(id, register)
+      if (programme.findingId.test(id)) findings.set(id, { summary: summary.trim(), programme })
+      else errors.push(`${register}: finding ${id} is not a programme ${programme.id} id`)
+    }
+  }
+  return { present, epics, tasks, decisions, findings, activeProgrammes, resolvedGates, errors }
 }
 
 /** Loads both task roots into one plan: `.plan/phases/*` (`root: "plan"`) and `.tasks/epics/*` (`root: "tasks"`). */
@@ -287,6 +327,7 @@ export function loadPlan(root = process.cwd()) {
     tasks: [...planTasks, ...own.tasks],
     decisions: own.decisions,
     findings: own.findings,
+    activeProgrammes: own.activeProgrammes,
     resolvedGates: own.resolvedGates,
     hasTasksRoot: own.present,
     ccrHighWater,
@@ -418,6 +459,12 @@ function tasksKey(id) {
   return [epic, Number.parseInt(match[2], 10), match[2].replace(/^\d+/, "")]
 }
 
+/** The epic and programme of a `.tasks` task whose id is valid (V1). */
+function programmeOfTask(task) {
+  const epic = TASKS_ID.exec(task.id)[1]
+  return { epic, programme: programmeOfEpic(epic) }
+}
+
 /** Order of `.tasks` task ids: by epic (EPIC_ORDER), then number, then letter; the EXIT task last. */
 export function compareTaskIds(a, b) {
   const [ae, an, as] = tasksKey(a)
@@ -445,6 +492,7 @@ export function validatePlan(plan) {
   const ccrOwners = new Map()
   const decisions = plan.decisions ?? new Map()
   const findings = plan.findings ?? new Map()
+  const activeProgrammes = plan.activeProgrammes ?? new Set()
   const resolvedGates = plan.resolvedGates ?? new Set()
   const epics = plan.epics ?? new Map()
 
@@ -630,25 +678,34 @@ export function validatePlan(plan) {
     if (decision.status !== "decided" && decision.status !== "superseded") tasksErrors.push(`${decision.file}: status must be decided or superseded`)
   }
 
-  // ── V5 findings exist; every finding is covered; T-TRK-EXIT closes over every finding-closing task ──
+  // ── V5, per programme: a task closes findings of its own epic's programme; every finding is covered; the programme's
+  // exit closes over every task that closes one of its findings (and is asked nothing about another programme's) ──
   const closers = new Map([...findings.keys()].map((id) => [id, []]))
   for (const task of own.values()) {
+    const { epic, programme } = programmeOfTask(task)
     for (const finding of task.findings ?? []) {
-      if (!closers.has(finding)) tasksErrors.push(`${task.file}: unknown finding ${finding} (not in .tasks/FINDINGS.md)`)
+      const home = findings.get(finding)?.programme
+      if (home === undefined) tasksErrors.push(`${task.file}: unknown finding ${finding} (not in ${programme.register})`)
+      else if (home !== programme) tasksErrors.push(`${task.file}: finding ${finding} belongs to programme ${home.id} (${home.register}), but epic ${epic} is in programme ${programme.id}`)
       else if (task.status !== "dropped") closers.get(finding).push(task.id)
     }
   }
-  for (const [finding, closing] of closers) if (closing.length === 0) tasksErrors.push(`.tasks/FINDINGS.md: finding ${finding} is not closed by any task`)
-  const finalExit = own.get("T-TRK-EXIT")
-  if (own.size > 0 && finalExit === undefined) tasksErrors.push("T-TRK-EXIT is missing (it closes the programme)")
-  if (finalExit !== undefined) {
-    const reach = closure("T-TRK-EXIT")
-    const missing = [...new Set([...closers.values()].flat())].filter((id) => id !== "T-TRK-EXIT" && !reach.has(id)).sort(compareTaskIds)
-    if (missing.length > 0) tasksErrors.push(`${finalExit.file}: T-TRK-EXIT does not (transitively) depend on ${missing.join(", ")}`)
+  for (const [finding, closing] of closers) if (closing.length === 0) tasksErrors.push(`${findings.get(finding).programme.register}: finding ${finding} is not closed by any task`)
+  for (const programme of PROGRAMMES) {
+    const finalExit = own.get(programme.exit)
+    if (finalExit === undefined) {
+      if (activeProgrammes.has(programme.id)) tasksErrors.push(`${programme.exit} is missing (it closes the programme)`)
+      continue
+    }
+    const reach = closure(programme.exit)
+    const closing = [...closers].filter(([finding]) => findings.get(finding).programme === programme).flatMap(([, ids]) => ids)
+    const missing = [...new Set(closing)].filter((id) => id !== programme.exit && !reach.has(id)).sort(compareTaskIds)
+    if (missing.length > 0) tasksErrors.push(`${finalExit.file}: ${programme.exit} does not (transitively) depend on ${missing.join(", ")}`)
   }
   for (const epic of epics.keys()) {
     const exit = own.get(`T-${epic}-EXIT`)
-    if (epic === "TRK") continue
+    // a programme's exit is judged by V5 above
+    if (programmeOfEpic(epic).exit === `T-${epic}-EXIT`) continue
     if (exit === undefined) {
       if ([...own.values()].some((task) => task.phase === epic)) tasksErrors.push(`.tasks/epics/${epic}: missing T-${epic}-EXIT`)
       continue
@@ -872,19 +929,19 @@ export function renderTasksTracker(plan, result = validatePlan(plan)) {
     "",
     "## 1. Totals",
     "",
-    `| Epic | ${STATUS_ORDER.map((status) => `\`${status}\``).join(" | ")} | total | done (size-weighted) |`,
-    `|---|${STATUS_ORDER.map(() => "---").join("|")}|---|---|`,
+    `| Epic | Programme | ${STATUS_ORDER.map((status) => `\`${status}\``).join(" | ")} | total | done (size-weighted) |`,
+    `|---|---|${STATUS_ORDER.map(() => "---").join("|")}|---|---|`,
   ]
-  const row = (label, group) => {
+  const row = (label, programme, group) => {
     const counts = STATUS_ORDER.map((status) => group.filter((task) => task.status === status).length)
-    return `| ${label} | ${counts.join(" | ")} | ${group.length} | ${percentDone(group)} |`
+    return `| ${label} | ${programme} | ${counts.join(" | ")} | ${group.length} | ${percentDone(group)} |`
   }
   for (const epic of EPIC_ORDER) {
     const group = tasks.filter((task) => task.phase === epic)
     if (group.length === 0 && !plan.epics.has(epic)) continue
-    lines.push(row(`[${epic}](epics/${epic}/README.md)`, group))
+    lines.push(row(`[${epic}](epics/${epic}/README.md)`, programmeOfEpic(epic).id, group))
   }
-  lines.push(row("**all**", tasks))
+  lines.push(row("**all**", "—", tasks))
   const sizes = ["S", "M", "L"].map((size) => `${size} = ${tasks.filter((task) => task.size === size).length}`).join(", ")
   const remaining = tasks.filter((task) => !["done", "dropped"].includes(task.status)).reduce((sum, task) => sum + weight(task), 0)
   lines.push("", `Sizes: ${sizes} · remaining effort ≈ ${remaining} agent-days (S = ½, M = 1½, L = 4).`)
@@ -929,14 +986,18 @@ export function renderTasksTracker(plan, result = validatePlan(plan)) {
     for (const [target, task] of ledger.sort(([a], [b]) => a.localeCompare(b))) lines.push(`| ${target} | \`${planById.get(target)?.status ?? "missing"}\` | ${task.id} | \`${task.status}\` |`)
   }
 
-  lines.push("", "## 5. Findings coverage", "", "> A finding is closed when every task that closes it is done.", "", "| Finding | Summary | Closed by | State |", "|---|---|---|---|")
-  for (const [finding, summary] of [...plan.findings].sort(([a], [b]) => compareFindings(a, b))) {
-    const closing = tasks.filter((task) => (task.findings ?? []).includes(finding) && task.status !== "dropped")
-    const state = closing.length === 0 ? "**uncovered**" : closing.every((task) => task.status === "done") ? "closed" : "open"
-    const short = summary.length > 90 ? `${summary.slice(0, 89)}…` : summary
-    lines.push(`| ${finding} | ${cell(short)} | ${closing.map((task) => `${task.id} (\`${task.status}\`)`).join(", ") || "—"} | ${state} |`)
+  lines.push("", "## 5. Findings coverage", "", "> A finding is closed when every task that closes it is done. Each programme has its own register and exit (PROTOCOL §15).")
+  for (const programme of PROGRAMMES) {
+    const registered = [...plan.findings].filter(([, finding]) => finding.programme === programme).sort(([a], [b]) => compareFindings(a, b))
+    if (registered.length === 0) continue
+    lines.push("", `### Programme ${programme.id}: \`${programme.register}\`, closed by ${programme.exit}`, "", "| Finding | Summary | Closed by | State |", "|---|---|---|---|")
+    for (const [finding, { summary }] of registered) {
+      const closing = tasks.filter((task) => (task.findings ?? []).includes(finding) && task.status !== "dropped")
+      const state = closing.length === 0 ? "**uncovered**" : closing.every((task) => task.status === "done") ? "closed" : "open"
+      const short = summary.length > 90 ? `${summary.slice(0, 89)}…` : summary
+      lines.push(`| ${finding} | ${cell(short)} | ${closing.map((task) => `${task.id} (\`${task.status}\`)`).join(", ") || "—"} | ${state} |`)
+    }
   }
-
   lines.push("", "## 6. Waves", "", "> wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.", "")
   const maxWave = Math.max(0, ...waveOf.values())
   for (let wave = 0; wave <= maxWave; wave += 1) {

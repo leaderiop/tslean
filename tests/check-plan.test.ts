@@ -8,6 +8,7 @@ import {
   EPIC_ORDER,
   HUBS,
   HUB_CAP,
+  PROGRAMMES,
   REGENERATED,
   RETIRED_SHIM,
   SHIM_CITATION_EXEMPT,
@@ -47,6 +48,8 @@ interface OwnSpec {
   exit?: boolean | Record<string, unknown>
   decisions?: Array<{ id: string; status: string }>
   findings?: string[]
+  /** Ids of `.tasks/FINDINGS-R2.md`, programme R2's register (T-P6-121); absent: the file is not written. */
+  findingsR2?: string[]
   /** Rows of `.plan/DECISIONS-NEEDED.md`. */
   gates?: Array<{ id: string; resolved: boolean }>
 }
@@ -99,8 +102,9 @@ function writeOwnRoot(root: string, own: OwnSpec) {
   for (const decision of own.decisions ?? [{ id: "D-01", status: "decided" }]) {
     writeFileSync(path.join(tasksDir, "decisions", `${decision.id}-fixture.md`), `---\nid: ${decision.id}\ntitle: "Fixture decision"\nstatus: ${decision.status}\n---\n`)
   }
-  const rows = (own.findings ?? ["T1"]).map((id) => `| ${id} | Summary of ${id} |`)
-  writeFileSync(path.join(tasksDir, "FINDINGS.md"), `| Finding | Summary |\n|---|---|\n${rows.join("\n")}\n`)
+  const register = (ids: string[]) => `| Finding | Summary |\n|---|---|\n${ids.map((id) => `| ${id} | Summary of ${id} |`).join("\n")}\n`
+  writeFileSync(path.join(tasksDir, "FINDINGS.md"), register(own.findings ?? ["T1"]))
+  if (own.findingsR2 !== undefined) writeFileSync(path.join(tasksDir, "FINDINGS-R2.md"), register(own.findingsR2))
   if (own.gates !== undefined) {
     const gateRows = own.gates.map((gate) => `| **${gate.id}** | Question? | none | rec | ${gate.resolved ? "**Resolved** 2026-10-01: rejected" : "Open"} |`)
     writeFileSync(path.join(root, ".plan", "DECISIONS-NEEDED.md"), `| Gate | Question | Blocks | Recommendation | Status |\n|---|---|---|---|---|\n${gateRows.join("\n")}\n`)
@@ -292,7 +296,10 @@ describe("check-plan federation: V1 schema", () => {
   })
 
   it("orders epics by the id regex, which the loader exports", () => {
-    expect(EPIC_ORDER).toEqual(["TRK", "BUG", "FLOW", "REF", "BLT", "VAL", "NAME", "RUN", "PIPE", "CLAIM", "CHK", "OUT", "SRC"])
+    expect(EPIC_ORDER).toEqual([
+      "TRK", "BUG", "FLOW", "REF", "BLT", "VAL", "NAME", "RUN", "PIPE", "CLAIM", "CHK", "OUT", "SRC",
+      "ARC", "PAN", "VERD", "FORM", "ORCL", "CARR",
+    ])
   })
 
   it("behaves exactly as before when .tasks is absent", () => {
@@ -453,6 +460,168 @@ describe("check-plan federation: V5 findings coverage", () => {
     expect(errorsOf(noExit)).toContainEqual(expect.stringContaining(".tasks/epics/BUG: missing T-BUG-EXIT"))
     const shortExit = makePlan([], { tasks: [{ id: "T-BUG-01" }, { id: "T-BUG-02" }, { id: "T-BUG-EXIT", findings: [], depends_on: ["T-BUG-01"] }] })
     expect(errorsOf(shortExit)).toContainEqual(expect.stringContaining("epic exit does not depend on T-BUG-02"))
+  })
+})
+
+describe("T-P6-121: programmes of the .tasks root", () => {
+  /** R1: T-TRK-01 closes T1, T-TRK-EXIT waits for it. R2: T-PAN-01 closes R01.1, T-PAN-EXIT and T-ARC-EXIT wait for it. */
+  const twoProgrammes = (options: { task?: Record<string, unknown>; trkExit?: Record<string, unknown>; arcExit?: Record<string, unknown> | false; extra?: Array<Record<string, unknown>>; findings?: string[]; findingsR2?: string[] } = {}) =>
+    makePlan([], {
+      tasks: [
+        { id: "T-TRK-01" },
+        { id: "T-PAN-01", findings: ["R01.1"], ...options.task },
+        { id: "T-PAN-EXIT", findings: [], depends_on: ["T-PAN-01"] },
+        ...(options.arcExit === false ? [] : [{ id: "T-ARC-EXIT", findings: [], depends_on: ["T-PAN-EXIT"], ...options.arcExit }]),
+        ...(options.extra ?? []),
+      ],
+      exit: { depends_on: ["T-TRK-01"], ...options.trkExit },
+      findings: options.findings ?? ["T1"],
+      findingsR2: options.findingsR2 ?? ["R01.1"],
+    })
+  const registerPath = (root: string, name: string) => path.join(root, ".tasks", name)
+
+  it("declares the two programmes, and every epic belongs to exactly one", () => {
+    expect(PROGRAMMES.map(({ id, register, exit }) => [id, register, exit])).toEqual([
+      ["R1", ".tasks/FINDINGS.md", "T-TRK-EXIT"],
+      ["R2", ".tasks/FINDINGS-R2.md", "T-ARC-EXIT"],
+    ])
+    expect(EPIC_ORDER).toEqual(PROGRAMMES.flatMap(({ epics }) => epics))
+    expect(new Set(EPIC_ORDER).size).toBe(EPIC_ORDER.length)
+  })
+
+  it("accepts programme R2 beside R1, and an R id with a letter", () => {
+    expect(errorsOf(twoProgrammes())).toEqual([])
+    expect(errorsOf(twoProgrammes({ task: { findings: ["R01.1b"] }, findingsR2: ["R01.1b"] }))).toEqual([])
+  })
+
+  it("rejects an R finding that no task closes", () => {
+    expect(errorsOf(twoProgrammes({ findingsR2: ["R01.1", "R01.2"] }))).toEqual([".tasks/FINDINGS-R2.md: finding R01.2 is not closed by any task"])
+  })
+
+  it("requires T-ARC-EXIT to depend on every task that closes an R finding", () => {
+    const errors = errorsOf(twoProgrammes({ extra: [{ id: "T-ARC-01", findings: ["R01.1"] }] }))
+    expect(errors).toEqual([expect.stringMatching(/T-ARC-EXIT-fixture\.md: T-ARC-EXIT does not \(transitively\) depend on T-ARC-01$/)])
+  })
+
+  it("still requires T-TRK-EXIT to depend on every T, B and C closer, and on nothing of R2", () => {
+    const closers = [{ id: "T-TRK-02", findings: ["B1"] }, { id: "T-TRK-03", findings: ["C01.1"] }]
+    const all = ["T-TRK-01", "T-TRK-02", "T-TRK-03"]
+    const plan = (depends_on: string[]) => twoProgrammes({ extra: closers, findings: ["T1", "B1", "C01.1"], trkExit: { depends_on } })
+    expect(errorsOf(plan(all))).toEqual([])
+    for (const removed of all) {
+      expect(errorsOf(plan(all.filter((id) => id !== removed)))).toEqual([expect.stringMatching(new RegExp(`T-TRK-EXIT does not \\(transitively\\) depend on ${removed}$`))])
+    }
+  })
+
+  it("keeps a done T-TRK-EXIT valid beside open R2 closers", () => {
+    const root = makePlan([], {
+      tasks: [
+        { id: "T-TRK-01", status: "done" },
+        { id: "T-PAN-01", findings: ["R01.1"] },
+        { id: "T-PAN-EXIT", findings: [], depends_on: ["T-PAN-01"] },
+        { id: "T-ARC-EXIT", findings: [], depends_on: ["T-PAN-EXIT"] },
+      ],
+      exit: { status: "done", depends_on: ["T-TRK-01"] },
+      findingsR2: ["R01.1"],
+    })
+    expect(errorsOf(root)).toEqual([])
+  })
+
+  it("rejects a task that closes a finding of the other programme, in both directions, and does not count it as a closer", () => {
+    const r2InTrk = errorsOf(twoProgrammes({ extra: [{ id: "T-TRK-02", findings: ["T1", "R01.1"] }], trkExit: { depends_on: ["T-TRK-01", "T-TRK-02"] } }))
+    expect(r2InTrk).toEqual([expect.stringContaining("finding R01.1 belongs to programme R2 (.tasks/FINDINGS-R2.md), but epic TRK is in programme R1")])
+    const r1InPan = errorsOf(twoProgrammes({ findings: ["T1", "C01.1"], task: { findings: ["R01.1", "C01.1"] } }))
+    expect(r1InPan).toEqual([
+      expect.stringContaining("finding C01.1 belongs to programme R1 (.tasks/FINDINGS.md), but epic PAN is in programme R2"),
+      ".tasks/FINDINGS.md: finding C01.1 is not closed by any task",
+    ])
+  })
+
+  it("names the task's own register for an unknown finding", () => {
+    expect(errorsOf(twoProgrammes({ task: { findings: ["R01.1", "R09.9"] } }))).toEqual([expect.stringContaining("unknown finding R09.9 (not in .tasks/FINDINGS-R2.md)")])
+  })
+
+  it("rejects an epic that is in no programme beside an active R2", () => {
+    const root = twoProgrammes()
+    mkdirSync(path.join(root, ".tasks", "epics", "HOOK"), { recursive: true })
+    writeFileSync(path.join(root, ".tasks", "epics", "HOOK", "README.md"), "# HOOK — No programme\n")
+    expect(errorsOf(root)).toEqual([expect.stringContaining("unknown epic HOOK (known: TRK, ")])
+  })
+
+  it("rejects an id in the wrong register, one present in two registers, and one listed twice in a register", () => {
+    expect(errorsOf(twoProgrammes({ findings: ["T1", "R02.1"] }))).toEqual([".tasks/FINDINGS.md: finding R02.1 is not a programme R1 id"])
+    for (const id of ["C01.1", "B1", "T2"]) {
+      expect(errorsOf(twoProgrammes({ findingsR2: ["R01.1", id] }))).toEqual([`.tasks/FINDINGS-R2.md: finding ${id} is not a programme R2 id`])
+    }
+    expect(errorsOf(twoProgrammes({ findingsR2: ["R01.1", "T1"] }))).toContain(".tasks/FINDINGS-R2.md: finding T1 is already in .tasks/FINDINGS.md")
+    expect(errorsOf(twoProgrammes({ findings: ["T1", "R01.1"] }))).toContain(".tasks/FINDINGS-R2.md: finding R01.1 is already in .tasks/FINDINGS.md")
+    expect(errorsOf(twoProgrammes({ findingsR2: ["R01.1", "R01.1"] }))).toEqual([".tasks/FINDINGS-R2.md: duplicate finding R01.1"])
+  })
+
+  it("rejects a malformed R id instead of skipping its row", () => {
+    for (const id of ["R1.1", "R01", "R001.1"]) {
+      expect(errorsOf(twoProgrammes({ findingsR2: ["R01.1", id] }))).toEqual([`.tasks/FINDINGS-R2.md: malformed finding id ${id} (R<cc>.<n>, optional letter)`])
+    }
+    // a row of another shape is no finding, as before the programmes (only R ids are new)
+    expect(errorsOf(twoProgrammes({ findings: ["T1", "C1.1"] }))).toEqual([])
+  })
+
+  it("asks nothing of a dormant programme, and a register and an exit of an active one", () => {
+    const dormant = makePlan([], own({ id: "T-TRK-01" }))
+    expect(errorsOf(dormant)).toEqual([])
+    expect([...loadPlan(dormant).activeProgrammes]).toEqual(["R1"])
+
+    const noRegister = twoProgrammes()
+    rmSync(registerPath(noRegister, "FINDINGS-R2.md"))
+    expect(errorsOf(noRegister)).toContain(".tasks/FINDINGS-R2.md: missing finding register")
+    expect(errorsOf(twoProgrammes({ arcExit: false }))).toEqual(["T-ARC-EXIT is missing (it closes the programme)"])
+
+    // one epic directory without a task already makes the programme active
+    mkdirSync(path.join(dormant, ".tasks", "epics", "CARR"), { recursive: true })
+    writeFileSync(path.join(dormant, ".tasks", "epics", "CARR", "README.md"), "# CARR — Empty\n")
+    expect(errorsOf(dormant)).toEqual([".tasks/FINDINGS-R2.md: missing finding register", "T-ARC-EXIT is missing (it closes the programme)"])
+  })
+
+  it("treats R1 by the same rule: dormant without its epics, and its register required with them", () => {
+    const onlyR2 = makePlan([], {
+      tasks: [{ id: "T-ARC-01", findings: ["R00.1"] }, { id: "T-ARC-EXIT", findings: [], depends_on: ["T-ARC-01"] }],
+      exit: false,
+      findingsR2: ["R00.1"],
+    })
+    rmSync(registerPath(onlyR2, "FINDINGS.md"))
+    expect(errorsOf(onlyR2)).toEqual([])
+    const noRegister = twoProgrammes()
+    rmSync(registerPath(noRegister, "FINDINGS.md"))
+    expect(errorsOf(noRegister)).toContain(".tasks/FINDINGS.md: missing finding register")
+  })
+
+  it("does not hide the findings of a register whose epics are all gone", () => {
+    const root = makePlan([], { tasks: [{ id: "T-TRK-01" }], findingsR2: ["R01.1"] })
+    expect(errorsOf(root)).toEqual([".tasks/FINDINGS-R2.md: finding R01.1 is not closed by any task"])
+  })
+
+  it("requires the exit of an R2 epic to depend on every task of the epic", () => {
+    const errors = errorsOf(twoProgrammes({ extra: [{ id: "T-PAN-02", findings: ["R01.1"] }], arcExit: { depends_on: ["T-PAN-EXIT", "T-PAN-02"] } }))
+    expect(errors).toEqual([expect.stringContaining("epic exit does not depend on T-PAN-02")])
+  })
+
+  it("shows each epic's programme in the totals and groups the findings coverage by programme", () => {
+    const rendered = renderTasksTracker(loadPlan(twoProgrammes()))
+    const totals = tasksTrackerSection(rendered, "1. Totals")
+    expect(totals).toContain("| Epic | Programme | `todo` |")
+    expect(totals).toContain("| [TRK](epics/TRK/README.md) | R1 | 2 |")
+    expect(totals).toContain("| [PAN](epics/PAN/README.md) | R2 | 2 |")
+    expect(totals).toContain("| **all** | — | 5 |")
+    const widths = totals.split("\n").filter((line) => line.startsWith("|")).map((line) => line.split("|").length)
+    expect(new Set(widths).size).toBe(1)
+    const coverage = tasksTrackerSection(rendered, "5. Findings coverage")
+    const [r1, r2] = coverage.split("### Programme R2")
+    expect(r1).toContain("### Programme R1: `.tasks/FINDINGS.md`, closed by T-TRK-EXIT")
+    expect(r1).toContain("| T1 | Summary of T1 | T-TRK-01 (`todo`) | open |")
+    expect(r1).not.toContain("| R01.1 |")
+    expect(r2).toContain(": `.tasks/FINDINGS-R2.md`, closed by T-ARC-EXIT")
+    expect(r2).toContain("| R01.1 | Summary of R01.1 | T-PAN-01 (`todo`) | open |")
+    expect(renderTasksTracker(loadPlan(makePlan([], own({ id: "T-TRK-01" }))))).not.toContain("Programme R2")
   })
 })
 
@@ -836,7 +1005,9 @@ describe("the real repository", () => {
     expect(result.errors).toEqual([])
     const roots = new Set(result.tasks.map((task: { root: string }) => task.root))
     expect([...roots].sort()).toEqual(["plan", "tasks"])
-    expect(result.epics.size).toBe(EPIC_ORDER.length)
+    // an active programme has all of its epics; a dormant one has none (T-P6-121)
+    expect(result.activeProgrammes.has("R1")).toBe(true)
+    expect([...result.epics.keys()].sort()).toEqual(PROGRAMMES.filter(({ id }) => result.activeProgrammes.has(id)).flatMap(({ epics }) => epics).sort())
   })
 
   it("orders the .plan phase exits after the epics that restore their ADRs (D-01 §3)", () => {
