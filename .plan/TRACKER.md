@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 33 |
-| `claimed` | 9 |
+| `todo` | 32 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -615,7 +615,7 @@ Sizes: S = 242, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-139](phases/P6-generality/tasks/T-P6-139-alias-of-a-tagged-union-with-a-nil.md) | An alias of a tagged union with a nil (`type M = U \| undefined`) loses the nil: `m === undefined` is emitted as `false` | front | M | ★ | — |  | `claimed` | wf147-impl-T-P6-139 |
 | [T-P6-140](phases/P6-generality/tasks/T-P6-140-option-of-a-union-narrowed-to-one-variant.md) | An option of a tagged union narrowed to one variant (`if (u?._tag === "B") …; return u?._tag`) is read as that variant's record and emits ill-typed Lean | translate | S |  | T-P6-128 |  | `done` | wf146-impl-T-P6-140 |
 | [T-P6-141](phases/P6-generality/tasks/T-P6-141-instance-into-an-optional-member.md) | A new instance passed as an interface with an optional member loses the method or getter that supplies it | front | S | ★ | T-P6-120 |  | `done` | wf147-impl-T-P6-141 |
-| [T-P6-142](phases/P6-generality/tasks/T-P6-142-class-augmented-from-another-module.md) | A field that a module augmentation adds to a class is read or passed on without a refusal | front | S |  | T-P6-120 |  | `todo` | — |
+| [T-P6-142](phases/P6-generality/tasks/T-P6-142-class-augmented-from-another-module.md) | A field that a module augmentation adds to a class is read or passed on without a refusal | front | S |  | T-P6-120 |  | `claimed` | wf148-impl-T-P6-142 |
 | [T-P6-143](phases/P6-generality/tasks/T-P6-143-e509-row-names-the-carriers.md) | The `TSL-E509` row of the diagnostics spec names the carriers with no codec (`unknown`, `RegExp`, `Date`, an Effect value) | process | S |  | T-TRK-55 |  | `done` | wf146-impl-T-P6-143 |
 | [T-P6-144](phases/P6-generality/tasks/T-P6-144-optional-field-of-an-object-prototype-name.md) | An optional field named as an Object.prototype member is read as absent where the object inherits it | front | S | ★ | T-P6-120 |  | `done` | wf146-impl-T-P6-144 |
 | [T-P6-145](phases/P6-generality/tasks/T-P6-145-tag-of-a-claimed-variant.md) | The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value | translate | S | ★ | T-P6-140 |  | `todo` | — |
