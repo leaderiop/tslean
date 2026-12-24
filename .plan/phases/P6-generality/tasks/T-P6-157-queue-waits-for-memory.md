@@ -3,7 +3,7 @@ id: T-P6-157
 title: "The heavy-run queue starts a run only when the machine has memory for it"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf149-impl-T-P6-157
 claimed_at: 2026-12-24T22:08:15Z
 size: S
@@ -78,3 +78,17 @@ A queued suite or full check waits while the machine is short of memory, and sta
   - `TSL_HEAVY_MEMINFO` read for the shared queue → `the memory file cannot be changed for the shared queue`; the wait knob ignored → `starts after the longest wait …`
 - Limits: the bounds are fixed numbers, so memory that somebody outside the queue takes after the start is not foreseen. In the recording it fell to 4.4 GiB while the slots held 11.5 GiB. Copies of `heavy.mjs` in branches from before this merge do not have the condition.
 - Open: none. / Next: review.
+
+### 2026-12-24T23:00Z · wf149-rev-T-P6-157 · review → in-progress (changes requested)
+- [ ] **F1 (code, `acquireSlot` in `scripts/lib/check-slots.mjs`).** The 15 min do not count the time in which memory alone holds the run back. `shortSince` is set at the first such poll and never moves, so later time behind a busy processor, behind a train or with enough memory counts too. The run then starts with little memory after a memory wait of seconds, and its start line still says "after a wait of 15 min". This contradicts the Goal, §14 and the README ("a run that only memory holds back"), and the test title "only the time in which memory alone holds the run back counts for the longest wait", which covers only a processor that is busy first. It also voids the README's reason for 15 min: a train that passed may still hold its memory. Sentinel runs have waited up to 33 min in the queue, so this is an ordinary case.
+  - Reproduced with `memoryWaitMs: 2000`, 2 GiB free, 10 needed: (A) short for about 0.4 s, processor busy for 3 s, idle again → started after 34 ms; (B) the same with a train that held the queue for 3 s → 10 ms; (C) the same as A with 50 GiB free during the busy time → 22 ms. Expected: about 1.6 s more in each case.
+  - Suggested fix: add up only the time between consecutive polls that memory alone held back. Do not restart the sum when the processor gets busy: the idle share crosses the bound often, and the wait might never end. Add rows for A and B; each must fail on today's code.
+- [ ] **F2 (test row).** Surviving mutant: the pause after a start is ignored when memory can be read (`if (free === null && Math.abs(Date.now() - last) < settleMs)`). That is every real run. Add a row with enough memory and a live run that has just started.
+- Optional: the mutant that leaves `waitsFor` in the owner record at the admission also survives; nothing prints it for a slot.
+- Deviations: 1 (new claim), 2 (private queue in the tests) and 3 (`TSL_HEAVY_MAX_LOAD` replaces the whole guard; documented, private queue only) accepted. The owner record that goes away with the run is accepted: the sentinel's logs keep the start line.
+- Acceptance, re-run on d9bbae88d:
+  - `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts tests/check-plan.test.ts tests/suite-record.test.ts --maxWorkers=4` → exit 0, 397 passed
+  - `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-157`, `node scripts/check-front-hygiene.mjs`, `pnpm typecheck:packages` → exit 0 each; tracker diff empty
+- Probes: 10 independent mutants against `tests/heavy-queue.test.ts`: 8 killed, 2 survived (above). README checked against the suite records: 1 of 93 took longer than 15 min. The memory recording itself was not repeated.
+- Not run, because the task goes back: rebase, pre-merge gate.
+- Next: fix F1 and F2, then review of the new diff only.
