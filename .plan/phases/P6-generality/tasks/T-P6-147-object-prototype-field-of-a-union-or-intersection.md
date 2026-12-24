@@ -3,7 +3,7 @@ id: T-P6-147
 title: "A union or an intersection with an optional field of an Object.prototype name, mapped at its use, still reads it as absent"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf151-impl-T-P6-147
 claimed_at: 2026-12-24T23:30Z
 size: S
@@ -48,9 +48,9 @@ Measured on the branch of T-P6-144: `t:C` is refused `TSL-E310`, `w` and `m` are
 3. State the rule beside `TSL-E310` in EL-COMP-007 §10, which T-P6-108 also held: reserve the CCR and amend the touches.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, red before the fix: a function over an inline and a named union and intersection with such a field is refused; another name is extracted
-- [ ] Hand-applied mutants of each new call are killed
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
+- [x] `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, red before the fix: a function over an inline and a named union and intersection with such a field is refused; another name is extracted
+- [x] Hand-applied mutants of each new call are killed
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -59,3 +59,30 @@ Measured on the branch of T-P6-144: `t:C` is refused `TSL-E310`, `w` and `m` are
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T23:42Z · wf151-impl-T-P6-147 · in-progress → review
+- Did: `mapDiscriminatedUnion` asks `inheritedFieldRefusal` of the fields of each variant, through its transaction (so the pre-registered name is rolled back); `mapIntersection` asks it of the merged fields. EL-COMP-007 1.41 §10 states the rule of T-P6-144 and this task, with the counterexample (CCR-EL-383).
+- Acceptance:
+  - `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, 20 passed. On the `map-type.ts` of `main`, the first draft of the file: 6 failed; one of them ("a field one member of the intersection requires is read") failed for its own spelling, a call of a record field (`TSL-E214`), since corrected.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical.
+  - `npx vitest run packages/front` → not run by the implementer (§9.2), left unticked.
+  - `pnpm check` → deferred to the sentinel (§9.2).
+- Affected files: 31 test files (types, unions, intersections, record identity, `lower-panic*`, exactness, realm, three of `translate`) → exit 0, 1372 passed.
+- Cheap gates, each exit 0: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` and its `--touches-diff T-P6-147`, `check-registries`, `check-links`, `check-ccr`, `--check` of `gen-corpus-lean` and `gen-loop-examples`, check-steps 71-census-freshness, 71-tsir-determinism, 73-assumptions.
+- Tree: base `61e82e372`, code commit `48d0b36cc`.
+- Baseline-only: not measured (no full check).
+- Probes: 10 hand mutants, 10 killed by the test file.
+  - the call for a union removed; the failure of a member not returned → "a reader … union"
+  - only the first field of a variant asked → "the name of a refused recursive union"
+  - the refusal returned with no rollback → "a reader … union", "the name of a refused recursive union"
+  - the union not named in the message → "the alias of a union"
+  - the call for an intersection removed; only its first field asked → "a reader … intersection", "the caller of a reader"
+  - each member's own optionality asked instead of the merged one; the merged field optional as its last member is; as its first is → "a field one member of the intersection requires is read"
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations:
+  1. Instruction 2, second half: the collection pass is still reached for an interface, a class and the type literal of an alias, and its search for the union of a variant no longer is. T-P6-148 holds `collect.ts`, so the removal is filed as T-P6-162 (§6 step 3c). The dead part is harmless.
+  2. The touches gained the two spec files in the claim commit (instruction 3).
+- Open: T-P6-162. Seen, not of this task: a tagged union with a field `U | null` of itself is `TSL-E118`, with or without such a name.
+- Next: a refused alias of an intersection now carries one `TSL-E310`, at its statement, not two.
