@@ -577,7 +577,9 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
   const read = emitExprInner(expr, ctx)
   const emitted = override.held === true ? read : narrowedPayload(expr, read, ctx)
-  const site = siteOf(ctx.flows, expr)
+  // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
+  // builder, emitted from the call itself, is the builder's value and lands nowhere else.
+  const site = ctx.rebindings.has(expr) ? undefined : siteOf(ctx.flows, takenReadOf(expr)?.call ?? expr)
   if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return emitted
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
   // A library callee's argument is the exception ({@link emitArgs}).
@@ -1125,7 +1127,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const rebinding = ctx.rebindings.get(expr)
       if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
       const taken = takenReadOf(expr)
-      if (taken !== undefined) return emitTakenRead(expr, taken, ctx)
+      if (taken !== undefined) return emitTakenRead(expr, taken.rebinding, ctx)
       refuseDroppedLocalWrite(expr, ctx)
       // The receiver of a member call is the external's first argument and is
       // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
@@ -2921,7 +2923,8 @@ function emitNilableRebinding(local: string, bothNils: boolean, argumentBindings
 
 /** The element a taking call hands out (T-P0-79, `builders.ts#TAKEN_ELEMENTS`), read from the builder's current value:
  * `List.getLast? stack` for `stack.pop()`, `List.head? stack` for `stack.shift()`. A nil builder (`stack?.pop()`,
- * T-P6-127) hands out `undefined`. The rebinding that removes the element follows (`rebindStatements`). */
+ * T-P6-127) hands out `undefined`. An element that may be nil is joined with the absent one ({@link joinTaken}). The
+ * rebinding that removes the element follows (`rebindStatements`). */
 function emitTakenRead(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
   const fn = takenElementFn(rebinding.owner, rebinding.member)
   if (fn === undefined || expr.receiver === undefined || expr.args.length !== 0) return refuse("TSL-E500", `the element \`${rebinding.owner}#${rebinding.member}\` takes out of a local builder has no emission`)
@@ -2929,9 +2932,24 @@ function emitTakenRead(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebin
   const types = declResolver(declsOf(ctx))
   if (chainPayload(expr.receiver.type, types) !== undefined) {
     const option = chainOption(receiver, expr.receiver.type, types)
-    return { bindings: option.bindings, doc: raw(`(_root_.Option.bind ${arg(option.doc)} ${fn})`) }
+    return { bindings: option.bindings, doc: joinTaken(raw(`(_root_.Option.bind ${arg(option.doc)} ${fn})`), expr.receiver.type, types) }
   }
-  return { bindings: receiver.bindings, doc: raw(`(${fn} ${arg(receiver.doc)})`) }
+  return { bindings: receiver.bindings, doc: joinTaken(raw(`(${fn} ${arg(receiver.doc)})`), expr.receiver.type, types) }
+}
+
+/** `taken`, the `Option` of an element a taking call reads from a builder of type `builder`, in the carrier of the call's
+ * value (T-P6-138). No element is `undefined`, and so is an element `undefined`: elements `W | undefined` are the `Option`
+ * joined ({@link flattenOption}), elements that are only `undefined` the one value `()`. An element `null` stays apart from
+ * them: the value over elements `W | null` or `W | null | undefined` is `W | null | undefined`, a `TsLean.Nilable`. */
+function joinTaken(taken: LeanDoc, builder: TsirType, types: TypeResolver): LeanDoc {
+  const array = chainPayload(builder, types) ?? types.resolve(builder)
+  const element = array.k === "array" ? types.resolve(array.elem) : undefined
+  if (element === undefined) return refuse("TSL-E500", `an element taken out of a \`${array.k}\` has no emission`)
+  if (element.k === "undef") return raw("()")
+  if (element.k !== "option") return taken
+  if (element.none === "undef") return flattenOption(taken, element)
+  if (element.none === "both") return raw(`(_root_.Option.getD ${arg(taken)} TsLean.Nilable.undef)`)
+  return raw(`(_root_.Option.elim ${arg(taken)} TsLean.Nilable.undef TsLean.Nilable.ofNullOption)`)
 }
 
 /** A receiver-mutating call on a bare local that is not a rebinding has no emission (T-P2-31): emitted as a library

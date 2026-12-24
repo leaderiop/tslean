@@ -123,10 +123,17 @@ export function takenElementFn(owner: string, member: string): string | undefine
 
 /** The element reads {@link rebindStatements} put before a taking call's rebinding: a copy of the call node, keyed to the
  * rebinding it reads the builder of (`emitExpr` emits it as the {@link TAKEN_ELEMENTS} term of the builder's value). */
-const TAKEN_READS = new WeakMap<TsirExpr, Rebinding>()
+const TAKEN_READS = new WeakMap<TsirExpr, TakenRead>()
 
-/** The rebinding whose taken element `expr` reads, when `expr` is one of {@link TAKEN_READS}. */
-export function takenReadOf(expr: TsirExpr): Rebinding | undefined {
+/** The read of a taken element: the rebinding that removes it, and the call the read is a copy of. What the program
+ * records for the call by identity (the conversion of its value where it lands, T-P6-138) belongs to the read. */
+export interface TakenRead {
+  readonly rebinding: Rebinding
+  readonly call: TsirExpr
+}
+
+/** The taken element `expr` reads, when `expr` is one of {@link TAKEN_READS}. */
+export function takenReadOf(expr: TsirExpr): TakenRead | undefined {
   return TAKEN_READS.get(expr)
 }
 
@@ -277,7 +284,7 @@ export function rebindStatements(body: readonly TsirStmt[], rebindings: Readonly
         const rebinding = s.init === null ? undefined : rebindings.get(s.init)
         if (rebinding === undefined || s.init === null) return s
         const read = { ...s.init } as TsirExpr
-        TAKEN_READS.set(read, rebinding)
+        TAKEN_READS.set(read, { rebinding, call: s.init })
         return [{ ...s, init: read }, { k: "assign", target: { k: "local", local: rebinding.local }, value: s.init } as unknown as TsirStmt]
       }
       case "if":
