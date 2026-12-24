@@ -3,7 +3,7 @@ id: T-P6-105
 title: "A library call through an optional chain on `T | null | undefined` (`x?.getTime()`, `x?.includes(s)`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf141-impl-T-P6-105
 claimed_at: 2026-12-24T12:03Z
 size: S
@@ -51,7 +51,7 @@ export function has(x: string | null | undefined): boolean { return x?.includes(
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - A chain whose own value would be `T | null | undefined` (refused since T-P6-56).
@@ -103,3 +103,10 @@ export function has(x: string | null | undefined): boolean { return x?.includes(
 - Open: filed T-P6-131 (f7d8b01fe): `generalisedType` of `externals.ts` declares a `T | null | undefined` as `Option`, so a plain `xs.at(0)` or `m.get(k)` over nullable elements is ill-typed. It fails on `main` without a chain, loudly.
 
 train: ready
+
+### 2026-12-24T13:06Z · wf141-train-1 · review → done
+- Did: carried by the merge train (PROTOCOL §9.1), position 2 of 2 (T-P6-126, T-P6-105) on `main` f7d8b01fe. No conflict, no code change by the train.
+- full gate: train wf141-train-1, `node scripts/heavy.mjs --kind full --train -- env TSL_CHECK_PROFILE=ci pnpm check` → exit 0, `run-check: all steps passed`; vitest 18612 passed, 3 failed (18615), the 3 being KNOWN-FAILURE. Run once on the top of the stack (ce81f67e0), which ticks the `pnpm check` line.
+- Baseline-only: yes (the 3 known `evaluate-decision.differential` tests)
+- Regenerated artifacts (R4): none listed by a carried task, none changed.
+- Flakes: none (no `LOAD-FLAKES` block).
