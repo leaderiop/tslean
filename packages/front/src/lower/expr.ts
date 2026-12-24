@@ -4045,9 +4045,14 @@ function emptyFromEntriesTupleType(ctx: LowerContext, elements: readonly Node[],
  * (`convert.ts#plan`, at the declaration/return/argument/field flow site)
  * wraps it `some`, exactly as it wraps the checker-typed `[n]`. When the
  * stripped type is not a list, the literal gets no type (the caller keeps the
- * located TSL-E116 refusal): a constituent is never picked silently. A
- * non-optional context is returned unchanged. */
+ * located TSL-E116 refusal): a constituent is never picked silently. At an
+ * `unknown` context the literal is the list of `unknown` values it builds
+ * (T-P6-112: `[undefined, null]` and `[]` have no TSIR type of their own):
+ * each element converts at its own flow site, where `null` and `undefined` are
+ * still told apart, and the list at the literal's. Any other non-optional
+ * context is returned unchanged. */
 function literalListContext(contextual: TsirType | undefined): TsirType | undefined {
+  if (contextual !== undefined && isUnknownType(contextual)) return { k: "array", elem: contextual, readonly: false }
   if (contextual === undefined || contextual.k !== "option") return contextual
   let inner: TsirType = contextual
   while (inner.k === "option") inner = inner.some

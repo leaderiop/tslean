@@ -255,6 +255,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/unknown-element-names.test.ts",
   "packages/translate/test/unknown-elements-in-constants.test.ts",
   "packages/translate/test/typeof-value-in-constants.test.ts",
+  "packages/translate/test/array-of-nils-into-unknown.test.ts",
   "packages/translate/test/unknown-inspection.test.ts",
   "packages/translate/test/unknown-holder-loop.test.ts",
   "packages/translate/test/unknown-constructor-match.test.ts",
