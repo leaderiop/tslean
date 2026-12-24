@@ -1,4 +1,4 @@
-import { pushAll, unaliased } from "@ts-lean/tsir"
+import { pushAll } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
@@ -461,7 +461,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // `const x = a[i]` keeps the option `getIndex` / `get` returns; later uses narrow it.
       // At a declared type that is itself an option (`const y: string | undefined = a[i]`, the element present), the value
       // converts at its flow site like any other: the kept option would be an option of an option (T-P6-129).
-      const keepsOption = declaredIndexKeepsOption(stmt.init, declsOf(ctx)) && !isOptionType(unaliased(stmt.type, declsOf(ctx)))
+      const keepsOption = declaredIndexKeepsOption(stmt.init, declsOf(ctx)) && !isOptionType(stmt.type)
       const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(stmt.init, ctx)
       ctx.locals.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
       return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]
