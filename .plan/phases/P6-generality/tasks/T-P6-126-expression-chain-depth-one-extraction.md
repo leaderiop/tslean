@@ -68,3 +68,30 @@ No test of `packages/translate/test/expression-chain-depth.test.ts` comes near i
 - Deviations: none
 - Open: none
 - Next: a failure of the `beforeAll` now fails the whole file, also the tests that do not read the module.
+
+### 2026-12-24T12:23Z · wf141-rev-T-P6-126 · review → review
+- Did: reviewed the diff and rebased onto main without conflict. Verdict: **approved (train)**.
+- Acceptance (all on the rebased tree):
+  - `npx vitest run packages/translate/test/expression-chain-depth.test.ts --reporter=verbose` → exit 0, 20 passed (20), wall 15.4 s, slowest test 1.2 s, every test under the 30 s default at most 0.5 s. The file of `main` in the same worktree → exit 0, 20 passed (20), wall 90.3 s, each of the 11 extracting tests 7.3 to 9.3 s (load 22 for both). The 20 names are identical.
+  - hand-applied mutants → all killed, see Probes.
+  - `node scripts/check-plan.mjs` → exit 0, 826 tasks valid.
+  - `TSL_CHECK_PROFILE=ci pnpm check` → not run; the merge train's (§9.1).
+  - `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → exit 0. `node scripts/check-plan.mjs --touches-diff T-P6-126` → exit 0, 2 paths, all inside. Tracker diff empty.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, in this review's own run: `heavy: REUSED npx vitest run packages/translate → exit 0, 3502 passed (3502), files 227 passed (227); record e9e48af3634e3384`.
+  - the 8 train-bounce guard files in one `npx vitest run` → exit 0, 312 passed (312).
+- Tree: b8d3dc322225e72c2e84f0745dfb84b73dffe9e7 (before this entry); base 73a3b40f08ccce5779db7b16d45eb7a0e4f086be
+- Baseline-only: not judged, no full check run
+- Probes: 7 mutants run, 7 killed, 0 survivors.
+  - `FLAT_CHAIN_MIN` 8 → 7: 4 tests fail; `expr.ts` ignores `flatChains.enabled`: 2; a nullish chain emitted with `anyM`: 2; the ladder's test inverted: 4; a switch never flat: 5
+  - the `beforeAll` finds no module: the 11 tests that read it fail
+  - a nested field written inside "each row is emitted…": that test throws `TypeError`, the other 19 pass
+  - the module holds no `Map`, no `Set` and no unfrozen object, so the freeze is complete
+  - caches keyed by node identity (`TAKEN_READS` and others) do not leak between tests: for the four `flat`/`checked` modes, in three orders, the files and declaration outcomes of the shared module equal those of a fresh extraction
+- Regenerated artifacts: none listed (R4 does not apply)
+- Flakes: none
+- Evidence: the commands above
+- Deviations: none
+- Open: none
+- Next: the merge train.
+
+train: ready
