@@ -1661,12 +1661,34 @@ function heldType(expr: TsirExpr, ctx: DeclarationScope): TsirType {
  * narrowing a model failure, never a wrong value. Any other read is as emitted. */
 function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope): Emission {
   // No place is read: a node the translator synthesises, which carries no recorded type, included.
-  if (storedType(expr, ctx) === undefined) return read
+  const stored = storedType(expr, ctx)
+  if (stored === undefined) return read
   const to = declResolver(declsOf(ctx)).resolve(expr.type)
+  const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
+  if (to.k === "null" || to.k === "undef") return narrowedNil(expr, stored, read, to.k, base, ctx)
   if (to.k !== "option") return read
   const narrow = presentNarrowing({ ...expr, type: to.some }, "kind", ctx)
-  const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
   return narrow === undefined ? read : optionOfNarrowed(read, narrow, to.none === "both", base, ctx)
+}
+
+/** The VALUE of a read at a nil type (`if (y !== null) …; return y`, T-P6-133), `stored` the declared type of its place: the
+ * nil's own `()`. The place still holds the option it is declared at, or the read makes one (an array element, a field
+ * behind `?.`: absent is `undefined`), so a present value, or the other nil of a `T | null | undefined`, is a model
+ * failure, never a wrong value. A local or a constant is matched at its declared type: one only ever given a nil
+ * (`const z: number | null = y`) has no other text that names its payload. */
+function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilKind, base: string, ctx: DeclarationScope): Emission {
+  const at = declResolver(declsOf(ctx)).resolve(stored)
+  // The carrier's own nil is already extracted (`narrow`, `carrierAt`).
+  if (isUnknownType(at)) return read
+  // A place declared at the nil: also an element of an `undefined[]`, there or not.
+  if (isNilType(at)) return { bindings: read.bindings, doc: raw("()") }
+  const bound = bindMonadic(`${base}_nil`, "", ctx)
+  const subject = expr.k === "var" ? `(${render(read.doc)} : ${tyOf(at, ctx)})` : render(read.doc)
+  const pattern = at.k === "option" && at.none === "both" ? `TsLean.Nilable.${nil}` : "none"
+  return {
+    bindings: [...read.bindings, `${bound.binding}match ${subject} with`, `  | ${pattern} => pure ()`, `  | _ => ${NARROW_FAIL}`],
+    doc: ident(bound.name),
+  }
 }
 
 /** `read` (a value of a union of primitive members) taken through `member`, its function to the kinds the checker narrowed

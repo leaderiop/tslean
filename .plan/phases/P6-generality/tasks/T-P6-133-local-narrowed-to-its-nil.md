@@ -3,7 +3,7 @@ id: T-P6-133
 title: "A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-133
 claimed_at: 2026-12-24T22:14Z
 size: S
