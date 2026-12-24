@@ -641,6 +641,12 @@ describe("the memory guard (T-P6-157)", () => {
     return ticket === undefined ? "started" : String(JSON.parse(readFileSync(path.join(slots, ticket, "owner.json"), "utf8")).waitsFor)
   }
   const train = () => path.join(slots, "wait-train")
+  /** A live suite whose start was a moment ago. */
+  const justStarted = () => {
+    mkdirSync(path.join(slots, ".started"), { recursive: true })
+    writeFileSync(path.join(slots, ".started", "owner.json"), JSON.stringify({ token: "live", pid: process.pid, host: os.hostname(), admittedAt: Date.now() }))
+    renameSync(path.join(slots, ".started"), path.join(slots, "slot-suite-0"))
+  }
   it.each([
     ["the processor is busy", /below 25\.0 %/, (cpu: { share: number }) => (cpu.share = 0), (cpu: { share: number }) => (cpu.share = 1)],
     ["the processor is busy and the memory is there", /below 25\.0 %/, (cpu: { share: number }, memory: { free: number }) => ([cpu.share, memory.free] = [0, 50]), (cpu: { share: number }, memory: { free: number }) => ([cpu.share, memory.free] = [1, 2])],
@@ -654,17 +660,21 @@ describe("the memory guard (T-P6-157)", () => {
       },
       () => rmSync(train(), { recursive: true }),
     ],
-  ])("the longest wait stands still while %s", async (_, other, begin, end) => {
+    ["the previous run has just started", /started less than 40 s ago/, () => justStarted(), () => rmSync(path.join(slots, "slot-suite-0"), { recursive: true })],
+    ["the load average is above its limit", /above 24/, (cpu: { load: number }) => (cpu.load = 100), (cpu: { load: number }) => (cpu.load = 1)],
+  ])("the longest wait stands still while %s", async (name, other, begin, end) => {
     const cpu = processor(1)
+    const state = Object.assign(cpu.state, { load: 1 })
+    const readCpu = name.startsWith("the load average") ? () => null : cpu.read
     const memory = { free: 2 }
     const queued = Date.now()
-    const waiting = guarded(1, memory, { readCpu: cpu.read, memoryWaitMs: 1500 })
+    const waiting = guarded(1, memory, { readCpu, readLoad: () => state.load, settleMs: undefined, memoryWaitMs: 1500 })
     await until(() => expect(reason()).toMatch(/of memory available/))
-    begin(cpu.state, memory)
+    begin(state, memory)
     await until(() => expect(reason()).toMatch(other))
     const before = Date.now() - queued // memory alone held the run back for less than this
     await pause(2000)
-    end(cpu.state, memory)
+    end(state, memory)
     const again = Date.now()
     const slot = await waiting
     expect(before + Date.now() - again).toBeGreaterThanOrEqual(1490)
@@ -685,6 +695,11 @@ describe("the memory guard (T-P6-157)", () => {
     expect(slot.measure).toMatch(/after a wait of 0\.01 min$/)
     slot.release()
   }, 30_000)
+  it("a wait for memory that is used up does not lift the other conditions", async () => {
+    await expect(guarded(0.1, { free: 2 }, { memoryWaitMs: 0, timeoutMs: 500 })).rejects.toThrow(/below 25\.0 %/)
+    justStarted()
+    await expect(guarded(0.9, { free: 2 }, { memoryWaitMs: 0, settleMs: undefined, timeoutMs: 500 })).rejects.toThrow(/started less than 40 s ago/)
+  })
   it("reads MemAvailable in GiB; anything else is unreadable", () => {
     const file = path.join(dir, "meminfo")
     const read = (text: string) => {
