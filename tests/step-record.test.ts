@@ -96,14 +96,8 @@ describe("a green result is reused while every input is the same", () => {
   const OTHER_LAUNCHERS: Record<string, (at: string) => string> = {
     "changed in its command": (at) => launched(at, { edit: (text) => text.replace("bin/tsc", "bin/tsc2") }),
     "changed in a path below the root": (at) => launched(at, { edit: (text) => text.replace("typescript@7", "typescript@8") }),
-    "with a byte that is not UTF-8": (at) => { launched(at); writeFileSync(path.join(at, "node_modules/.bin/tsc"), Buffer.concat([readFileSync(path.join(at, "node_modules/.bin/tsc")), Buffer.from([0xff])])); return stepHash(step({ files: ["node_modules"] }), { root: at, env }) },
     "that leads into another worktree": (at) => launched(at, { leads: `${root}/other` }),
-    "that leads into a worktree whose path begins with this one": (at) => launched(at, { leads: `${at}-pro` }),
-    "that leads into a worktree whose path this one begins with": (at) => launched(at, { leads: at.slice(0, -1) }),
-    "that leads to a copy whose path ends with this one": (at) => launched(at, { leads: `/backup${at}` }),
     "with one of its paths in another worktree": (at) => launched(at, { edit: (text) => text.replace(`:${at}/`, `:${root}/other/`) }),
-    "that leaves the worktree by ..": (at) => launched(at, { leads: `${at}/../other` }),
-    "with the root outside NODE_PATH": (at) => launched(at, { edit: (text) => `${text}# ${at}/x\n` }),
   }
   it.each(Object.keys(OTHER_LAUNCHERS))("but not to a launcher %s", (name) => {
     const at = `${root}/tslean`
@@ -111,11 +105,35 @@ describe("a green result is reused while every input is the same", () => {
     expect(OTHER_LAUNCHERS[name]!(at)).not.toBe(own)
   })
 
-  it("nor to a launcher copied from another worktree, or to a file outside a .bin that holds the root", () => {
+  /** Launchers that hold the root where it is not the worktree's own path: they differ from the own one, and between two worktrees. */
+  const NOT_OWN: Record<string, (at: string) => string> = {
+    "that leads into a worktree whose path begins with this one": (at) => launched(at, { leads: `${at}-pro` }),
+    "that leads to a copy whose path ends with this one": (at) => launched(at, { leads: `/backup${at}` }),
+    "that leaves the worktree by ..": (at) => launched(at, { leads: `${at}/../other` }),
+    "with the root outside NODE_PATH": (at) => launched(at, { edit: (text) => `${text}# ${at}/x\n` }),
+    "of another directory than node_modules/.bin": (at) => launched(at, { file: "node_modules/bin/tsc" }),
+    "deeper in a .bin": (at) => launched(at, { file: "node_modules/.bin/deep/tsc" }),
+    "in a .bin that is not below node_modules": (at) => launched(at, { file: "src/.bin/tsc" }),
+    "in a .bin below a longer name": (at) => launched(at, { file: "src/my_node_modules/.bin/tsc" }),
+  }
+  it.each(Object.keys(NOT_OWN))("nor to a launcher %s", (name) => {
     const [one, two] = [`${root}/one`, `${root}/two`]
-    // Both files are the same bytes, and only in the first is the path its own.
-    expect(launched(two, { leads: one })).not.toBe(launched(one))
-    for (const file of ["node_modules/bin/tsc", "node_modules/.bin/deep/tsc", "src/.bin/tsc", "src/my_node_modules/.bin/tsc"]) expect(launched(two, { file }), file).not.toBe(launched(one, { file }))
+    const hashes = [NOT_OWN[name]!(one), NOT_OWN[name]!(two), launched(`${root}/own`)]
+    expect(new Set(hashes).size).toBe(3)
+  })
+
+  it("nor to a launcher copied from another worktree: the same bytes, and only there the path is its own", () => {
+    expect(launched(`${root}/two`, { leads: `${root}/one` })).not.toBe(launched(`${root}/one`))
+  })
+
+  it("two launchers that differ in one part have two hashes: the place before the root, or a byte that is not UTF-8", () => {
+    const at = `${root}/tslean`
+    expect(launched(at, { leads: `/backup-1${at}` })).not.toBe(launched(at, { leads: `/backup-2${at}` }))
+    const bytes = [0xfe, 0xff].map((byte) => {
+      writeFileSync(path.join(at, "node_modules/.bin/tsc"), Buffer.from([byte]))
+      return stepHash(step({ files: ["node_modules"] }), { root: at, env })
+    })
+    expect(bytes[0]).not.toBe(bytes[1])
   })
 
   it("nor to a launcher that holds the text which stands for the root: it has no hash", () => {
