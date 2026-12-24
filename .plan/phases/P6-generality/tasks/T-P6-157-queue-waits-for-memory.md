@@ -3,9 +3,9 @@ id: T-P6-157
 title: "The heavy-run queue starts a run only when the machine has memory for it"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf149-impl-T-P6-157
+claimed_at: 2026-12-24T22:08:15Z
 size: S
 priority: critical-path
 depends_on: [T-P6-136]
