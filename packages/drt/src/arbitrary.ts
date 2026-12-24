@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, minOf, typeofTagOfMember } from "@ts-lean/tsir"
+import { TslValueError, memberKindOf, minOf, typeofOfKind } from "@ts-lean/tsir"
 import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -205,8 +205,9 @@ function declGraph(
         visit(decl.target)
         return
       case "typeofUnion": {
-        // The members are primitives, enums and an array of strings (`tsir/0.16`, T-P6-22): the form refuses the union
-        // when one has no encoding (`bigint`). An enum member (or element) is a declaration its generator ranks and builds.
+        // The members are primitives, enums, an array of strings (`tsir/0.16`, T-P6-22) and a record (`tsir/0.18`,
+        // T-P6-135): the form refuses the union when one has no encoding (`bigint`, `Date`). An enum member (or element)
+        // and the record are declarations the generator ranks and builds.
         const form = codec.form({ k: "ref", decl: decl.id })
         if ("refused" in form) throw new TslValueError(form.refused, "$")
         decl.members.forEach(visit)
@@ -247,7 +248,8 @@ function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<Type
       case "enum":
         return decl.members.length > 0 ? 1 : undefined
       case "typeofUnion":
-        // At least two members, each a primitive, an enum with a member, or an array of strings (the empty one is a value).
+        // At least two members, at most one a record (T-P6-135): the lowest is a primitive, an enum with a member, or an
+        // array of strings (the empty one is a value), so a record that holds the union always has a smallest value.
         return 1
       case "alias": {
         const target = typeRank(decl.target, at)
@@ -344,6 +346,9 @@ function composite(pool: readonly string[] | undefined, compared: readonly strin
 }
 
 const finite = (ty: TsirType, b: Builder): boolean => typeRank(ty, b.ranks) !== undefined
+
+/** Whether `member` is the record member of a `typeofUnion` (`tsir/0.18`). */
+const isRecordMember = (member: TsirType, b: Builder): boolean => member.k === "ref" && b.decls.get(member.decl)?.k === "record"
 
 /** The refusal for a type with no finite value (never an ill-typed sample). */
 function noFiniteValue(ty: TsirType, decls: ReadonlyMap<TypeId, TsirTypeDecl>): Error {
@@ -453,7 +458,8 @@ function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
       arb = fc.constantFrom(...decl.members)
       break
     case "typeofUnion":
-      arb = fc.oneof(...decl.members.map((member) => smallestType(member, b)))
+      // Never the record member (T-P6-135): another member is smaller, and the record may hold the union.
+      arb = fc.oneof(...decl.members.filter((member) => !isRecordMember(member, b)).map((member) => smallestType(member, b)))
       break
     case "alias":
       arb = smallestType(decl.target, b)
@@ -535,8 +541,9 @@ function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrar
     case "enum":
       return fc.constantFrom(...decl.members)
     case "typeofUnion":
-      // One member drawn per sample, each a leaf (a primitive, a literal, an enum) or an array of strings (T-P6-22).
-      return fc.oneof(...decl.members.map((member) => buildTypeAt(member, level, b)))
+      // One member drawn per sample: a leaf (a primitive, a literal, an enum), an array of strings (T-P6-22) or the record
+      // (T-P6-135), which is never drawn when it has no finite value.
+      return fc.oneof(...decl.members.filter((member) => finite(member, b)).map((member) => buildTypeAt(member, level, b)))
     case "union":
       return buildUnionAt(decl, level, b)
     case "record":
@@ -743,8 +750,12 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
         }
         if (decl.k === "typeofUnion") {
           // The position holds the member its value's `typeof` names: it is a position of that member's type (an array is
-          // the `object` member, `tsir/0.16`; no member value is `null`, the other `object`).
-          const member = decl.members.find((m) => typeofTagOfMember(m, (id) => types.decl(id)?.k === "enum") === typeof x)
+          // the `object` member, `tsir/0.16`, any other object the record member, `tsir/0.18`, never both in one union; no
+          // member value is `null`).
+          const member = decl.members.find((m) => {
+            const kind = memberKindOf(m, (id) => types.decl(id)?.k)
+            return kind !== undefined && typeofOfKind(kind) === typeof x
+          })
           if (member !== undefined) visit(x, member, get, set, depth + 1, field)
           return
         }

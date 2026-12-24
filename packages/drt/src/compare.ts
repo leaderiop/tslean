@@ -1,4 +1,4 @@
-import { fromJson, resolveShared, variantName } from "@ts-lean/tsir"
+import { fromJson, memberKindOf, resolveShared, variantName } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS, isErrorValueType } from "@ts-lean/tsir/builtins"
 
@@ -227,6 +227,15 @@ function resolveGuide(ty: TsirType | null, g: Guide): { readonly ty: TsirType | 
   return { ty, decl: undefined }
 }
 
+/** The record a record value at `decl` is read at: `decl` itself, or the record member of a union (`string | Options`,
+ * `tsir/0.18`, T-P6-135). */
+function recordDeclOf(decl: TsirTypeDecl | undefined, types: TypeTable): Extract<TsirTypeDecl, { k: "record" }> | undefined {
+  if (decl?.k === "record") return decl
+  const member = decl?.k === "typeofUnion" ? decl.members.find((m) => memberKindOf(m, (id) => types.decl(id)?.k) === "record") : undefined
+  const record = member?.k === "ref" ? types.decl(member.decl) : undefined
+  return record?.k === "record" ? record : undefined
+}
+
 /** A type the comparator cannot use for guidance compares structurally. */
 const structural = (ty: TsirType | null): boolean =>
   ty === null || ty.k === "lib" || ty.k === "opaque" || ty.k === "fn"
@@ -322,12 +331,13 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
       const b = recordFields(other.fields)
       if (typeof a === "string") return `${path}: duplicate field ${JSON.stringify(a)} on the Node side`
       if (typeof b === "string") return `${path}: duplicate field ${JSON.stringify(b)} on the Lean side`
-      if (decl?.k === "record") {
-        const declared = new Map(decl.fields.map((f) => [f.name, f] as const))
+      const record = recordDeclOf(decl, g.types)
+      if (record !== undefined) {
+        const declared = new Map(record.fields.map((f) => [f.name, f] as const))
         for (const name of [...a.keys(), ...b.keys()]) {
-          if (!declared.has(name)) return `${path}.${name}: field not declared by ${decl.name} (${a.has(name) ? "Node" : "Lean"} side)`
+          if (!declared.has(name)) return `${path}.${name}: field not declared by ${record.name} (${a.has(name) ? "Node" : "Lean"} side)`
         }
-        for (const field of decl.fields) {
+        for (const field of record.fields) {
           const nv = a.get(field.name)
           const lv = b.get(field.name)
           const at = `${path}.${field.name}`
@@ -595,7 +605,8 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
       return
     }
     let part: RecordPart | undefined
-    if (decl?.k === "record") part = { at, value: o, record: decl, allowed: new Set(decl.fields.map((f) => f.name)) }
+    const held = recordDeclOf(decl, types)
+    if (held !== undefined) part = { at, value: o, record: held, allowed: new Set(held.fields.map((f) => f.name)) }
     else if (decl?.k === "union") {
       const tag = o[decl.tagField]
       const variant = typeof tag === "string" || typeof tag === "boolean" ? decl.variants.find((c) => c.tag === tag) : undefined

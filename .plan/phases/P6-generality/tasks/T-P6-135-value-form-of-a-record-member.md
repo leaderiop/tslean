@@ -3,7 +3,7 @@ id: T-P6-135
 title: "A union of primitives and one record (`string | Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one"
 phase: P6
 lane: drt
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-135
 claimed_at: 2026-12-24T19:34Z
 size: M

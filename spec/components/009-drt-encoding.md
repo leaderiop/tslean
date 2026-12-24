@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.32 |
+> | Revision | 1.33 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.33 (2026-12-24): CCR-EL-380 — T-P6-135 (§7.3, §8.2, §8.7): a union of primitive members with a record member (`string \| Options`, `tsir/0.18`) has a `tsl-value/0` form, so the DRT runs the functions that take, hold or return one. Its value has no wire form of its own (§1 is unchanged): it is its member's own encoding, a record the record's `{rec}`, the member chosen by the value's kind. The record may hold the union. A union with a `bigint` or a `Date` member keeps its refusal, and a refusal of the record refuses the union. This replaces the refusal of revision 1.32 |
 > | Change History | 1.32 (2026-12-24): CCR-EL-376 — T-P6-108 (EL-COMP-005 revision 1.40, `tsir/0.18`): a union of primitive members with a record member (`string \| Options`) has no `tsl-value/0` form, so the DRT runs no function that takes or returns one. No encoding changes |
 > | Change History | 1.31 (2026-12-23): CCR-EL-371 — T-P6-91 (EL-COMP-013 revision 1.25 §3): §8.6 names one more blind spot of a report, a given function or a port operation that answers two equal calls differently: no case holds one. No encoding, bucket or report key changes. |
 > | Change History | 1.30 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*): §8.1 adds the `outside` reason `clock-read`: a case whose run in Node reads the host clock is excluded, for a declaration whose translation reads it, and §8.6 states the report's PROVEN-only warning. No encoding and no report key changes. |
@@ -268,8 +269,8 @@ products, `Option`, `JsMap` and `JsSet`; string-literal unions and literal
 types accept only their members; a record decodes from `{rec}` with declared
 fields only, each at most once and every required field present; a
 discriminated union decodes from `{variant}` by tag; a union of primitive members (`typeofUnion`, EL-COMP-005 §3)
-decodes by the encoding's kind (a string, a number encoding, a boolean, a list `{arr}` for its array member, `tsir/0.16`)
-to the constructor of the member of that `typeof` kind, at that member's own codec (an enum member accepts its members only, a literal member its value), and encodes as the
+decodes by the encoding's kind (a string, a number encoding, a boolean, a list `{arr}` for its array member, `tsir/0.16`, a `{rec}` for its record member, `tsir/0.18`)
+to the constructor of the member of that kind, at that member's own codec (an enum member accepts its members only, a literal member its value, a record member its declared fields), and encodes as the
 member it holds, with no wrapper; a `lib`/`opaque` value
 passes through as `TslValue`. Encoding is the exact inverse and emits a record
 in the declaration's field order (§4). The Lean primitives (`encNum`/`decNum`
@@ -301,7 +302,7 @@ entry with the form's refusal text, like any other parameter (below). The Node
 side encodes `argsAfter[i]` (the structured clone of the argument after the
 call, on the return and on the throw path alike) at the same type.
 
-A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint`, a `Date` or a record member,
+A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint` or a `Date` member,
 function values, an option whose `none` is `null` (an option whose `none` is `both` has the form `nilable`), an alias-only cycle, a
 refused declaration) has no oracle: its entry answers `{"error": "no oracle
 for <id>: <reason>"}`, and the generated dispatch table reports the reason.
@@ -654,7 +655,8 @@ forms of one string are equal; a lone surrogate equals nothing else); map
 entries and set members are compared in insertion order; record fields are
 compared by name (both encoders emit declaration order, §4), an undeclared,
 duplicated or one-sided field is a mismatch, and without a declared record
-an absent field never equals `{"undef": true}`; a `{shared}` envelope is
+an absent field never equals `{"undef": true}`; a record value at a union
+with a record member (`string | Options`) is compared at that record; a `{shared}` envelope is
 compared by its resolved root and an unresolved `{ref}` never agrees.
 
 **Post-state.** For a declaration whose effect summary declares the parameters
@@ -698,7 +700,8 @@ keys: a key there was written by the call, and no post-state holds it. The one e
 end admitted as a record (CCR-EL-320): where the declared type, walked along
 the value with the runner's own path spelling (`$`, `.<field>`, `[i]`,
 `<key #i>`, `<value #i>`, `{#i}`, through options, arrays, tuples, maps, sets,
-record fields and the variant a union's tag names), reads a record whose name
+record fields, the variant a union's tag names and the record member of a
+`string | Options`), reads a record whose name
 is the instance's constructor name, the instance is the model's record, and
 it is compared by its own enumerable data properties (what the structured
 clone keeps; a getter or a method lives on the prototype, which the record
@@ -985,6 +988,10 @@ failure, §8.1):
   punctuation literal of the module, e.g. `"a.b.*"` for `split(".")` and
   `=== "*"`) and the random draw. An optional value is present in two
   samples out of three.
+- **A union with a record member** (`string | Options`). Each member is drawn
+  equally often; at the depth bound, only a member other than the record, so a
+  record that holds the union has a smallest value. A record member with no
+  finite value is never drawn.
 - **Correlated values (ties).** In 75 % of the cases, one to four ties are
   applied to a copy of the drawn arguments: a tie picks a group of
   positions of one type across all parameters, fields and elements (numbers

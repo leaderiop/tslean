@@ -1,7 +1,7 @@
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable } from "./decls.ts"
-import type { TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
-import { isDateMember, memberKindOf, typeofTagOfMember, variantName } from "./schema.ts"
+import type { MemberKind, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
+import { isDateMember, memberKindOf, typeofOfKind, variantName } from "./schema.ts"
 
 /** The format identifier committed in golden files (EL-COMP-009, tsl-value/0). */
 export const TSL_VALUE_FORMAT = "tsl-value/0"
@@ -361,9 +361,10 @@ export type ValueForm =
   | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm } | { readonly k: "set"; readonly key: KeyForm }
   | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
   /** A `typeofUnion` declaration (`tsir/0.7`): the value is its member's own encoding, the member chosen by the value's
-   * kind (a string, a number, a boolean, an array: `tsir/0.16`); `members` are the member forms in declaration order,
-   * with their tags. */
-  | { readonly k: "typeofUnion"; readonly decl: TypeId; readonly members: readonly { readonly tag: TypeofTag; readonly form: ValueForm }[] }
+   * kind (a string, a number, a boolean, an array: `tsir/0.16`, a record: `tsir/0.18`); `members` are the member forms in
+   * declaration order, with their kinds. The record member is a `record` form, by id, so a record that holds the union
+   * keeps the form finite. */
+  | { readonly k: "typeofUnion"; readonly decl: TypeId; readonly members: readonly { readonly kind: MemberKind; readonly form: ValueForm }[] }
   | { readonly k: "raw" } // lib / opaque
 
 export type FormOutcome = { readonly form: ValueForm } | { readonly refused: string }
@@ -401,7 +402,6 @@ export const FORM_REFUSALS = {
   null: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)",
   bigint: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)",
   date: "a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)",
-  recordMember: "a union with a record member has no tsl-value/0 form (EL-COMP-009 §1)",
   fn: "a function value cannot cross the oracle boundary",
   option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
@@ -502,21 +502,24 @@ export function valueCodec(types: TypeTable): ValueCodec {
   const unionMemo = new Map<string, ReturnType<ValueCodec["unionForm"]>>()
   const keyMemo = new WeakMap<object, KeyForm>()
 
-  /** The `typeof` tag of a member of a well-formed `typeofUnion` (the decoders checked it). */
-  const memberTag = (member: TsirType): TypeofTag => {
-    const tag = typeofTagOfMember(member, (id) => types.decl(id)?.k === "enum")
-    if (tag === undefined) throw new Error(`ts-lean/tsir: a typeofUnion member without a typeof tag: ${JSON.stringify(member)}`)
-    return tag
+  /** The kind of a member of a well-formed `typeofUnion` (the decoders checked it). */
+  const kindOfMember = (member: TsirType): MemberKind => {
+    const kind = memberKindOf(member, (id) => types.decl(id)?.k)
+    if (kind === undefined) throw new Error(`ts-lean/tsir: a typeofUnion member without a typeof tag: ${JSON.stringify(member)}`)
+    return kind
   }
-  /** The tag a JS value's `typeof` gives, among the ones a member can have: an array is the array member's `object`
-   * (`tsir/0.16`, T-P6-22; the only object a member can be, so another object, and `null`, is none). */
-  const jsTag = (x: unknown): TypeofTag | undefined =>
-    typeof x === "string" ? "string" : typeof x === "number" ? "number" : typeof x === "boolean" ? "boolean" : typeof x === "bigint" ? "bigint" : Array.isArray(x) ? "object" : undefined
-  /** The tag a tsl-value's kind gives (`bigint` has no encoding; a list `{arr}` is the array member's `object`). */
-  const valueTag = (v: TslValue): TypeofTag | undefined => (v.k === "str" ? "string" : v.k === "bool" ? "boolean" : isNumberValue(v) ? "number" : v.k === "arr" ? "object" : undefined)
-  /** The member of `decl` whose tag is `tag`. */
-  const memberOf = (decl: Extract<TsirTypeDecl, { k: "typeofUnion" }>, tag: TypeofTag | undefined): TsirType | undefined =>
-    tag === undefined ? undefined : decl.members.find((m) => memberTag(m) === tag)
+  const memberTag = (member: TsirType): TypeofTag => typeofOfKind(kindOfMember(member))
+  /** The kind of member a JS value is: an array is the array member (`object`, `tsir/0.16`, T-P6-22), any other object but
+   * `null` the record member (`tsir/0.18`, T-P6-135; no union that has a form holds another object). */
+  const jsKind = (x: unknown): MemberKind | undefined =>
+    typeof x === "string" ? "string" : typeof x === "number" ? "number" : typeof x === "boolean" ? "boolean" : typeof x === "bigint" ? "bigint" : Array.isArray(x) ? "object" : typeof x === "object" && x !== null ? "record" : undefined
+  /** The kind of member a tsl-value encodes (`bigint` has no encoding; a list `{arr}` is the array member, a `{rec}` the
+   * record member). */
+  const valueKind = (v: TslValue): MemberKind | undefined =>
+    v.k === "str" ? "string" : v.k === "bool" ? "boolean" : isNumberValue(v) ? "number" : v.k === "arr" ? "object" : v.k === "rec" ? "record" : undefined
+  /** The member of `decl` of kind `kind`. */
+  const memberOf = (decl: Extract<TsirTypeDecl, { k: "typeofUnion" }>, kind: MemberKind | undefined): TsirType | undefined =>
+    kind === undefined ? undefined : decl.members.find((m) => kindOfMember(m) === kind)
 
   /* ---------------- form ---------------- */
 
@@ -527,8 +530,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
   }
 
   /** `deps` non-null = scanning a declaration group: an unsettled record/union is assumed
-   * well-formed and recorded as a dependency (`settle` closes refusals over them). */
-  const build = (ty: TsirType, aliases: ReadonlySet<string>, deps: string[] | null): FormOutcome => {
+   * well-formed and recorded as a dependency (`settle` closes refusals over them), with the text its refusal takes at
+   * `ty`: the same text as when it was settled before. */
+  const build = (ty: TsirType, aliases: ReadonlySet<string>, deps: DeclDep[] | null): FormOutcome => {
     switch (ty.k) {
       case "num": return { form: { k: "num" } }
       case "str": return { form: { k: "str" } }
@@ -570,25 +574,26 @@ export function valueCodec(types: TypeTable): ValueCodec {
     }
   }
 
-  const buildRef = (ty: Extract<TsirType, { k: "ref" }>, aliases: ReadonlySet<string>, deps: string[] | null): FormOutcome => {
+  const buildRef = (ty: Extract<TsirType, { k: "ref" }>, aliases: ReadonlySet<string>, deps: DeclDep[] | null): FormOutcome => {
     const r = types.resolve(ty)
     if (r.k === "unresolved") return { refused: unresolvedText(r) }
     if (r.k === "decl") {
       const decl = r.decl
       if (decl.k === "enum") return { form: { k: "strIn", members: decl.members } }
       if (decl.k === "typeofUnion") {
-        // The members are primitives, enums, an array of strings and a `Date`; a union with a record member has no form
-        // (`tsir/0.18`, T-P6-108: its generator, codec and comparison would have to pick the member by more than the value's
-        // kind), so no declaration group is entered.
-        const record = decl.members.find((m) => memberKindOf(m, (id) => types.decl(id)?.k) === "record")
-        if (record !== undefined) return { refused: FORM_REFUSALS.noCodec(decl.name, FORM_REFUSALS.recordMember) }
-        const members: { tag: TypeofTag; form: ValueForm }[] = []
+        // The members are primitives, enums, an array of strings, a `Date` and a record (`tsir/0.18`, T-P6-135). The record
+        // is settled with the declaration group that mentions the union, which may be its own (`interface Tree { left:
+        // string | Tree }`): the union is no node of the group, only a step in the text of a refusal.
+        const members: { kind: MemberKind; form: ValueForm }[] = []
         for (const member of decl.members) {
-          const tag = memberTag(member)
+          const kind = kindOfMember(member)
+          const at = (why: string): string => FORM_REFUSALS.noCodec(decl.name, `member ${kind}: ${why}`)
+          const local: DeclDep[] | null = deps === null ? null : []
           // A `Date` member (`tsir/0.17`, T-P6-57) refuses the union, as a `bigint` member does: no wire value is a `Date`.
-          const inner = isDateMember(member) ? { refused: FORM_REFUSALS.date } : build(member, aliases, deps)
-          if ("refused" in inner) return { refused: FORM_REFUSALS.noCodec(decl.name, `member ${tag}: ${inner.refused}`) }
-          members.push({ tag, form: inner.form })
+          const inner = isDateMember(member) ? { refused: FORM_REFUSALS.date } : build(member, aliases, local)
+          if ("refused" in inner) return { refused: at(inner.refused) }
+          for (const dep of local ?? []) deps!.push({ id: dep.id, wrap: (why) => at(dep.wrap(why)) })
+          members.push({ kind, form: inner.form })
         }
         return { form: { k: "typeofUnion", decl: decl.id, members } }
       }
@@ -606,10 +611,10 @@ export function valueCodec(types: TypeTable): ValueCodec {
     return build(r.ty, new Set([...aliases, ...chain]), deps)
   }
 
-  const declRef = (decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, deps: string[] | null): FormOutcome => {
+  const declRef = (decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, deps: DeclDep[] | null): FormOutcome => {
     if (!declMemo.has(decl.id)) {
       if (deps !== null) {
-        deps.push(decl.id)
+        deps.push({ id: decl.id, wrap: (why) => FORM_REFUSALS.noCodec(decl.name, why) })
         return { form: { k: decl.k, decl: decl.id } }
       }
       settle(decl.id)
@@ -628,13 +633,10 @@ export function valueCodec(types: TypeTable): ValueCodec {
           if (f.type.none !== "undef") return { intrinsic: `field ${f.name} is an option whose none is ${f.type.none}`, deps }
           carried = f.type.some
         }
-        const local: string[] = []
+        const local: DeclDep[] = []
         const out = build(carried, EMPTY_ALIASES, local)
         if ("refused" in out) return { intrinsic: `field ${f.name}: ${out.refused}`, deps }
-        for (const id of local) {
-          const name = types.decl(id)?.name ?? id
-          deps.push({ id, wrap: (why) => `field ${f.name}: ${FORM_REFUSALS.noCodec(name, why)}` })
-        }
+        for (const dep of local) deps.push({ id: dep.id, wrap: (why) => `field ${f.name}: ${dep.wrap(why)}` })
       }
       return { intrinsic: null, deps }
     }
@@ -891,7 +893,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
           case "typeofUnion": {
             const formed = form(ty)
             if ("refused" in formed) return fail(formed.refused, path)
-            const member = memberOf(decl, jsTag(x))
+            const member = memberOf(decl, jsKind(x))
             if (member === undefined) return fail(`expected a ${decl.members.map(memberTag).join(" or ")} (${decl.name}), got ${describeJs(x)}`, path)
             return encodeAtPath(x, member, path, EMPTY_TYPES)
           }
@@ -1029,7 +1031,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
           case "typeofUnion": {
             const formed = form(ty)
             if ("refused" in formed) return mm(path, formed.refused)
-            const member = memberOf(decl, valueTag(v))
+            const member = memberOf(decl, valueKind(v))
             return member === undefined ? mm(path, `expected a ${decl.members.map(memberTag).join(" or ")} (${decl.name}), got ${show(v)}`) : check(v, member, path, EMPTY_TYPES)
           }
           case "union": {
@@ -1117,7 +1119,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         switch (decl.k) {
           case "enum": return (v as { value: unknown }).value
           case "record": return decodeRecord(v, decl)
-          case "typeofUnion": return decodeChecked(v, memberOf(decl, valueTag(v))!)
+          case "typeofUnion": return decodeChecked(v, memberOf(decl, valueKind(v))!)
           case "union": {
             const variant = v as Extract<TslValue, { k: "variant" }>
             const own = decl.variants.find((c) => variantName(c.tag) === variant.tag)!

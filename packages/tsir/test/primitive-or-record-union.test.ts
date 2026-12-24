@@ -2,15 +2,13 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { DATE_VALUE_TYPE } from "../src/builtins/index.ts"
-import { typeTable } from "../src/decls.ts"
 import { declarationGroups, isRecursive } from "../src/groups.ts"
 import { MEMBER_KINDS, TYPEOF_TAGS, decodeTsirModule, decodeTsirProgram, memberKindOf, typeofOfKind } from "../src/schema.ts"
 import type { TsirType, TsirTypeDecl, TypeId } from "../src/schema.ts"
 import { SCHEMA_VERSION, TSIR_0_17, TSIR_0_18, versionAtLeast } from "../src/version.ts"
-import { FORM_REFUSALS, valueCodec } from "../src/value.ts"
 
 /** T-P6-108 (`tsir/0.18`, CCR-EL-376): one member of a `typeofUnion` may be a record (`string | Options`, `string | Date |
- * Options`, `Date | Options`), last and never beside an array. Such a union has no tsl-value/0 form. */
+ * Options`, `Date | Options`), last and never beside an array. Its tsl-value/0 form: `record-member-form.test.ts`. */
 
 const sampleDoc = () => JSON.parse(readFileSync(join(import.meta.dirname, "sample.tsir.json"), "utf8")) as Record<string, unknown> & { modules: Record<string, unknown>[] }
 const PATH = String(sampleDoc().modules[0]!["path"])
@@ -77,15 +75,5 @@ describe("what the union is made of (T-P6-108)", () => {
     expect(groups.get(id("U"))).toEqual([id("Tree"), id("U")])
     expect(isRecursive(decls, groups, id("U"))).toBe(true)
     expect(isRecursive(decls, groups, id("Options"))).toBe(false)
-  })
-
-  it("has no tsl-value/0 form, alone, in a record that holds it, and in its own family", () => {
-    const codec = valueCodec(typeTable([...DECLS, union([str, ref("Options")]), record("Holder", ref("U")), record("Tree", ref("V")), union([num, ref("Tree")], "V")]))
-    const refused = { refused: FORM_REFUSALS.noCodec("U", FORM_REFUSALS.recordMember) }
-    expect(codec.form(ref("U"))).toEqual(refused)
-    expect(codec.form({ k: "array", elem: ref("U"), readonly: true })).toEqual(refused)
-    expect(codec.form(ref("Holder"))).toEqual({ refused: FORM_REFUSALS.noCodec("Holder", `field f: ${refused.refused}`) })
-    expect(codec.form(ref("Tree"))).toMatchObject({ refused: expect.stringContaining(FORM_REFUSALS.recordMember) })
-    expect(codec.form(ref("Options"))).toMatchObject({ form: { k: "record" } })
   })
 })

@@ -1,8 +1,8 @@
 import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
 import { mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
-import type { KeyForm, TsirModule, TsirType, TsirTypeDecl, TypeofTag, ValueCodec, ValueForm } from "@ts-lean/tsir"
-import { FORM_REFUSALS, variantName } from "@ts-lean/tsir"
+import type { KeyForm, MemberKind, TsirModule, TsirType, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
+import { FORM_REFUSALS, typeofOfKind, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
 import { mangleIdent } from "./names.ts"
@@ -121,6 +121,7 @@ function formDecls(form: ValueForm): readonly string[] {
     case "list": return formDecls(form.elem)
     case "option": case "nilable": return formDecls(form.some)
     case "tuple": return form.elems.flatMap(formDecls)
+    case "typeofUnion": return form.members.flatMap((m) => formDecls(m.form))
     case "map": return formDecls(form.value)
     default: return []
   }
@@ -171,9 +172,9 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
       return codecName(form.decl, form.k, mode === "structural" && view.structural.has(form.decl) ? "encS" : "enc", view.names)
     }
     case "typeofUnion": {
-      // The member's own encoding (an unguided capture of the primitive gives the same value, so both modes agree).
+      // The member's own encoding: of a primitive the same in both modes, of the record member (T-P6-135) the record's.
       const union = typeofUnionDecl(form.decl, view)
-      const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.tag)} v => ${leanEncoder(m.form, view, mode)} v`)
+      const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.kind)} v => ${leanEncoder(m.form, view, mode)} v`)
       return `(fun (u : ${view.names.ref(union.id, "typeofUnion")}) => match u with ${arms.join(" ")})`
     }
     case "raw": return `${O}.encRaw`
@@ -187,8 +188,8 @@ function typeofUnionDecl(id: string, view: CodecView): Extract<TsirTypeDecl, { k
   return decl
 }
 
-/** The `TslValue` constructor patterns of the values a member of `tag` decodes from (one alternative group). */
-const VALUE_PATTERNS: Readonly<Record<TypeofTag, string>> = {
+/** The `TslValue` constructor patterns of the values a member of a kind decodes from (one alternative group). */
+const VALUE_PATTERNS: Readonly<Record<MemberKind, string>> = {
   string: "TsLean.TslValue.str _",
   number: "TsLean.TslValue.int _ | TsLean.TslValue.negZero | TsLean.TslValue.frac | TsLean.TslValue.nan | TsLean.TslValue.posInf | TsLean.TslValue.negInf",
   // `bigint` has no tsl-value/0 encoding: the form refuses a union with a bigint member before a decoder is rendered.
@@ -196,6 +197,8 @@ const VALUE_PATTERNS: Readonly<Record<TypeofTag, string>> = {
   boolean: "TsLean.TslValue.bool _",
   // The array member (`tsir/0.16`, T-P6-22): a list `{arr}`, the member's own `decList` reading the items.
   object: "TsLean.TslValue.arr _",
+  // The record member (`tsir/0.18`, T-P6-135): a `{rec}`, read by the record's own decoder.
+  record: "TsLean.TslValue.recV _",
 }
 
 /** The decoder term of a form. */
@@ -219,11 +222,11 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
       refuseIfNoCodec(form.decl, view)
       return codecName(form.decl, form.k, "dec", view.names)
     case "typeofUnion": {
-      // Dispatch on the value's kind (a string, a number, a boolean, a list), then the member's own decoder: exactly
+      // Dispatch on the value's kind (a string, a number, a boolean, a list, a record), then the member's own decoder: exactly
       // `ValueCodec.inhabits`, which checks the value at the member its kind names.
       const union = typeofUnionDecl(form.decl, view)
-      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${leanDecoder(m.form, view)} v`)
-      return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => m.tag).join(" or ")} (${union.name})`)} v)`
+      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.kind]} => ${typeofCtorName(view.names, union, m.kind)} <$> ${leanDecoder(m.form, view)} v`)
+      return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => typeofOfKind(m.kind)).join(" or ")} (${union.name})`)} v)`
     }
     case "raw": return `${O}.decRaw`
   }

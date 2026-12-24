@@ -183,7 +183,8 @@ describe("a union of primitive members and one record agrees with Node in the re
     expect(emitted).toMatch(/def isList [^\n]*\n {2}do\n {4}return false\n/)
     expect(emitted).toMatch(/mutual\n(?: {2}[^\n]*\n)*? {2}structure Record_Tree where\n(?: {2}[^\n]*\n)*end\n/)
     expect(emitted).toMatch(/mutual\n(?: {2}[^\n]*\n)*? {2}inductive Sum_StringOrTree where\n {4}\| string \(v : TsLean\.JsString\)\n {4}\| record \(v : [^\n]*Record_Tree\)\n(?! {4}deriving)/)
-    expect(emitted).toContain("no codec for Holder: field of: type StringOrOptions has no codec: a union with a record member has no tsl-value/0 form")
+    // Its value has a form (T-P6-135) unless a member is, or holds, a `Date`.
+    expect(emitted).toMatch(/def enc_Record_Holder /)
   })
 })
 
