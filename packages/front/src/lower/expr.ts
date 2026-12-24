@@ -3355,8 +3355,9 @@ function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: C
 function parametersTarget(ctx: LowerContext, scratch: DetachedMapper, target: CheckerType, node: Node): TsirType | undefined {
   const signature = certain(() => ctx.adapter.callSignatures(target))[0]
   if (signature === undefined) return undefined
-  const { parameters, rest } = certain(() => ctx.adapter.signatureShape(signature))
-  const params = certain(() => parameters).map((parameter) => {
+  const parameters = certain(() => ctx.adapter.signatureShape(signature).parameters)
+  const rest = certain(() => ctx.adapter.signatureShape(signature).rest)
+  const params = parameters.map((parameter) => {
     const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
     return (type === undefined ? undefined : scratch.map(type, node)) ?? UNKNOWN_TYPE
   })
