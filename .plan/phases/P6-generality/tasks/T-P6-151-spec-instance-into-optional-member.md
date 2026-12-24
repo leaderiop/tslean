@@ -3,9 +3,9 @@ id: T-P6-151
 title: "EL-COMP-007 §6 states that exactness does not excuse a member an instance finds on its prototype"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf151-impl-T-P6-151
+claimed_at: 2026-12-24T23:09Z
 size: S
 priority: normal
 depends_on: [T-P6-110, T-P6-141]
@@ -16,7 +16,7 @@ touches:
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-382
 ---
 
 # T-P6-151 — the widening rule of the spec and a class's prototype
