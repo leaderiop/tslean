@@ -3,7 +3,7 @@ id: T-TRK-52
 title: "The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them"
 phase: TRK
 lane: front
-status: review
+status: done
 owner: wf147-impl-T-TRK-52
 claimed_at: 2026-12-24T21:06Z
 size: M
@@ -87,10 +87,10 @@ No wrong output is known.
 ## Acceptance criteria
 - [x] `rg -n 'form (===|!==) "' packages/front/src` → only `adapters/effect.ts:637` and `adapters/effect.ts:953` (the named exemptions) and the sites the handoff names as exemptions, each listed in the guard with its reason
 - [x] `rg -n 'INSPECTING_FORMS|PASSTHROUGH_FORMS|LOCAL_TIME_FORMS' packages/*/src` → no match
-- [ ] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir packages/front` → exit 0; each new guard pattern shown red on a planted line (handoff)
+- [x] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir packages/front` → exit 0; each new guard pattern shown red on a planted line (handoff)
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): deferred to the sentinel (§9.2)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -138,3 +138,26 @@ No wrong output is known.
 - Deviations: (1) `touches` amended on `main` before the first edit (eee675868): `translate/src/program.ts`, because the second acceptance line covers every package, and `tsir/src/clock.ts`, which the key-list check catches. Estimate miss: a second package (translate). (2) The claim was made while 1.5 % of the processor was idle: the script printed the figure and did not wait for the 25 % of §14. (3) §7 exception (c) with §9.2 rule 1 would ask the implementer for whole suites for a removed table; the wave's prompt says the reviewer runs them, and this entry follows the prompt.
 - Open: comments in `packages/front/test/unknown-record-entries.test.ts:8` and `unknown-holder-records.test.ts:111` still name `PASSTHROUGH_FORMS`; the task keeps those files unchanged.
 - Next: the reviewer runs the tsir, front and translate suites once.
+
+### 2026-12-24T22:21Z · wf147-rev-T-TRK-52 · review → done
+- Verdict: approved, merged under §9.2.
+- Did: read the diff against the deliverables, out of scope and pitfalls; it holds. Tracker diff empty; `--touches-diff T-TRK-52` → exit 0. Added by the reviewer to `tests/builtin-facts-guard.test.ts`: the key-list scan missed a `Map` whose type arguments hold a function type (`new Map<FormId, () => void>([["Date.now", f]])`, the likely shape of a per-form table); its pattern now reads them. New rows: two such `Map` lines, an empty set before a key list, and a mixed list that is left alone. No source line is newly flagged.
+- Acceptance:
+  - first `rg` → 4 lines, the four exemptions of the guard; second `rg` → exit 1, no match
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/tsir packages/front packages/translate` → exit 0, 502 files, 15854 passed (record be80490c8388c869, base c53b4c135)
+  - `npx vitest run` on the guard and the 8 extra files of the wave prompt → exit 0, 340 passed
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0; `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → exit 0; `check-plan` → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness 71-tsir-determinism 72-tsir-goldens 73-assumptions 74-corpus-lean 83-builtin-ids 85-extract-callers` → exit 0
+  - `pnpm check` → deferred to the sentinel (§9.2)
+  - `main` moved during the suite (T-P6-150, T-P6-138, T-P6-132: front and translate, no file of this task). Rebased onto debfb216b and re-ran the three generators, typecheck, hygiene, and 70 test files (those the new commits changed, and this task's) → exit 0, 3095 passed
+- Tree: 3f24045a11b97e672ed1254afd68d27d7a7493c8; code commit de341de39, base debfb216b
+- Baseline-only: no full check run (§9.2); no failure in the gate
+- Probes: 24 own mutants. 22 killed at first: guard 6 (function type arguments, parentheses without an arrow, type arguments dropped, `Map` pair depth, end of list, exemption's file), `formOfValue` 2, rows 2, `unknown-uses` 4, `exact` 1, `realm` 3, translate 3, `clock` 1. Survivors:
+  - guard `every` → `some`: now killed by the mixed-list row
+  - `exact.ts` `reflectsCarrierKeys === true` → `true` (every library form skips the reflective read): equivalent on reachable input, and the replaced line had the same survivor. The other forms whose row reflects either take an `unknown` operand only (`accepts` refuses a record; checked) or are `JSON.stringify`, which admits a record only as an object literal (`jsonStringifyShape`). `forms-site-facts` pins the fact to one form.
+  - Load order: `clock.ts` reads the catalogue when it loads; importing the package from each of 5 entry modules gives the same two forms, and the catalogue does not import `clock.ts` back.
+- Regenerated artifacts: unchanged
+- hub packages/tsir/src/builtins/forms.ts: held exclusively
+- Flakes: none in the gate. One reviewer probe selected 371 test files by mistake and ran outside the heavy-run queue for about 20 minutes before it was stopped; it ran on a mutated tree and is not evidence.
+- Deviations: (1) `touches` amendment: accepted, the acceptance `rg` and the new check need both files. (2) Claim at 1.5 % idle: a breach of §14, no effect on the result; recorded. (3) Suites left to the reviewer: accepted, they ran here; the prompt and §9.2 rule 1 with §7 (c) disagree, for the orchestrator to settle.
+- Open: comments in `packages/front/test/unknown-record-entries.test.ts` and `unknown-holder-records.test.ts` still name `PASSTHROUGH_FORMS`; those files are outside `touches` and kept unchanged by the task. The guard is a text scan: `e["form"] === "…"`, a comparison split over two lines and a `case "<form id>"` are not seen; none exists in front today.
