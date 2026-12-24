@@ -3,7 +3,7 @@ id: T-P6-110
 title: "A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-110
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -131,3 +131,27 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
 - Probes: 17 hand-applied mutants of `external.ts`, `callers.ts` and `external-reads.ts`, 17 killed by `supplied-function-hand-off.test.ts`. About 95 throwaway declarations (aliasing through the result, writes after the hand-off, shadowing, reassignment, generics, overloads, exports by list, each built-in with a callback): no other wrong admission, and no internal error.
 - Flakes: none
 - Open: none. / Next: after F1 and F2, the review repeats for the new diff, then rebases and runs the pre-merge gate (`main` has moved: T-P6-111).
+
+### 2026-12-24T21:08Z · wf147-impl-T-P6-110 · in-progress → review
+- Did: both findings, commit f8585556b.
+  - F1: `Scope` in `packages/front/src/ownership/external.ts` carries the id of its declaration, function or constant, and `searchName` keys a local by it. The reviewer's shape is now refused: the private function `TSL-E309`, the second constant `TSL-E217`.
+  - F2: that shape is in `fixtures/supplied-function-hand-off/input.ts` (`refusedByConstants`, called by `handsRead` and then `handsAnswer`), with a row in `supplied-function-hand-off.test.ts`.
+- Acceptance:
+  - `npx vitest run packages/front/test/supplied-function-hand-off.test.ts` → exit 0, 55 passed
+  - the task test and 14 other affected files (front 10 with the task test, translate 3, `tests/` 2) → 582 passed, 0 failed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, census unchanged
+  - `npx vitest run packages/front` → not run, the reviewer's (§9.2 rule 3)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-110`, the `--check` of `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples`, check-steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions` → exit 0. No file under `spec/` changed since the review.
+- Tree: 391029157ae1 (before this entry); base c58e08d8c, not rebased. `git merge-tree --write-tree main HEAD` reports no conflict.
+- Baseline-only: not run (no full check)
+- Probes: 4 hand-applied mutants of the new key, 3 killed, 1 equivalent.
+  - the shared key put back for constants (`scope.fn?.id ?? ""`) → killed by `refusedByConstants is refused TSL-E309`, and by that row alone
+  - no declaration in the key → killed by the same row and 4 others
+  - `scopeOf("", constant.value)` where a constant's calls are entered → killed by `refusedByConstants is refused TSL-E309`
+  - `scopeOf("", constant)` where a constant is followed by name → survives, equivalent: a constant's value holds a local only inside a lambda, and the search stops at a lambda, so no local is looked up in that scope
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open: none
+- Next: review the diff of f8585556b, then rebase and run the pre-merge gate.
