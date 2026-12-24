@@ -292,8 +292,8 @@ A **shared hub** is a source file that many independent features extend. The lis
      If the `--ff-only` merge fails, `main` moving after the full run is the usual cause; the guard releases the lock this agent created before `--write` can regenerate trackers for an unchanged `main`, and the reviewer follows the "If `main` moved" rule above.
 
    - **Changes requested:** set `status: in-progress`, list the findings as a checklist in the handoff log.
-4. `main` must stay green. If a merge breaks `pnpm check`, the merger reverts immediately and reopens the task.
-5. **Interim rule (until a sentinel exists):** one session runs a full check on `main` HEAD after every third merge, by hand, and reports or reverts a culprit per step 4. This is the guard for a defect that needs two merges to show. If the session checks `main` HEAD from a **detached** worktree (for example `../tsl-sentinel`, where `git rev-parse --abbrev-ref HEAD` prints `HEAD`), check-step 10 runs the advisory form, so a stale tracker would pass: export `TSL_CHECK_TRACKERS=1` (`TSL_CHECK_TRACKERS=1 pnpm check`; `=1` forces the strict form, `=0` the advisory one, §2). The strict form belongs on the merge result, after `--write`, not on a task branch before it: trackers are stale on a branch by design (§5), so a reviewer's `TSL_CHECK_TRACKERS=1` run on the rebased branch fails until the merge commit exists.
+4. `main` must stay green. If a merge breaks `pnpm check`, the merger reverts immediately and reopens the task. Under §9.2 the sentinel finds the break and rule 5 there applies.
+5. **Interim rule (where no §9.2 sentinel runs):** one session runs a full check on `main` HEAD after every third merge, by hand, and reports or reverts a culprit per step 4. This is the guard for a defect that needs two merges to show. If the session checks `main` HEAD from a **detached** worktree (for example `../tsl-sentinel`, where `git rev-parse --abbrev-ref HEAD` prints `HEAD`), check-step 10 runs the advisory form, so a stale tracker would pass: export `TSL_CHECK_TRACKERS=1` (`TSL_CHECK_TRACKERS=1 pnpm check`; `=1` forces the strict form, `=0` the advisory one, §2). The strict form belongs on the merge result, after `--write`, not on a task branch before it: trackers are stale on a branch by design (§5), so a reviewer's `TSL_CHECK_TRACKERS=1` run on the rebased branch fails until the merge commit exists.
 
 ### 9.1 The merge train (owner decision, 2026-12-01)
 
@@ -309,6 +309,17 @@ The orchestrator runs at most one **train agent** at a time; it counts against t
 If more than 1 train in 5 goes red, the cap drops to 2 and the owner revisits this rule.
 
 **Transition.** The train applies only to reviews whose orchestration prompt names the merge train (§9.1). A reviewer whose prompt does not, i.e. in a wave started before this rule, runs step 5 **solo** (full gate once, tick, merge), as before.
+
+### 9.2 Merge first, check after (owner instruction, 2026-12-24, [D-29](../.tasks/decisions/D-29-merge-first-check-after.md))
+
+This section applies to every wave whose prompt names it, and it then replaces the full check before the merge (§9 step 2.5, the solo exceptions) and the merge train (§9.1). A wave started before it keeps the rules of its own prompt.
+
+1. **Implementer.** Runs the tests of the task, the test files the diff directly affects, the cheap gates and the implementer mutations of §7. No whole package suite and no full check; exception (c) of §7 still asks for the suites, not for the full check.
+2. **Reviewer.** Does §9 steps 1 to 4. When the only findings are missing test rows or wrong comments, the reviewer adds them itself, shows that each new row kills its mutant, and lists them in the handoff, instead of sending the task back. A defect in the code still goes back.
+3. **Pre-merge gate, once.** On the tree rebased onto `main`: the whole vitest suite of every package the diff touches, the check-steps whose input it changes, and the cheap gates. Green: the reviewer ticks the task's "`pnpm check` exits 0" line as `deferred to the sentinel (§9.2)`, sets `status: done` and merges at once with the §9 snippet. If `main` moved in the meantime, only the vitest files and generators the new commits can affect are run again.
+4. **Sentinel.** The orchestrator keeps one background process that runs `TSL_CHECK_TRACKERS=1 TSL_CHECK_PROFILE=ci pnpm check` through the heavy-run queue, in its own detached worktree, on the newest `main` whenever `main` has moved. No task waits for it. A green commit is pushed to `origin/main`; nothing else is.
+5. **Red sentinel.** The orchestrator finds the culprit among the merges since the last green commit by running the failing file or step alone, and starts a fix at once. If there is no fix within an hour, the merge is reverted by a new commit and the task reopened. Other tasks keep merging on their own gate. A failure a reviewer sees in the pre-merge gate and that also fails on `main` alone is the sentinel's, not the task's.
+6. **Exits.** Every phase or epic exit task still runs the full check on the final tree before its merge.
 
 ## 10. Blocked, human gates, and escalation
 
