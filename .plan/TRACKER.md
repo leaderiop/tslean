@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 33 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 477 |
+| `done` | 478 |
 | `dropped` | 18 |
 | **total** | **546** |
 
@@ -588,7 +588,7 @@ Sizes: S = 212, M = 251, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-112](phases/P6-generality/tasks/T-P6-112-array-of-nils-into-unknown.md) | An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build | translate | S |  | T-P6-107 |  | `todo` | — |
 | [T-P6-113](phases/P6-generality/tasks/T-P6-113-index-reads-narrowed-to-a-variant.md) | An array element or tuple member narrowed to a variant of a tagged union: `t[1]._tag === "A" ? t[1].a : …` emits ill-typed Lean | translate | S |  | T-P6-104 |  | `todo` | — |
 | [T-P6-114](phases/P6-generality/tasks/T-P6-114-lean-probe-result-cache.md) | A Lean probe of a test whose inputs did not change reuses its recorded result | process | M | ★ | — |  | `claimed` | wf138-impl-T-P6-114 |
-| [T-P6-115](phases/P6-generality/tasks/T-P6-115-heavy-run-queue.md) | Heavy commands of all agents go through one machine-wide queue, and the merge train goes first | process | M | ★ | — |  | `claimed` | wf138-impl-T-P6-115 |
+| [T-P6-115](phases/P6-generality/tasks/T-P6-115-heavy-run-queue.md) | Heavy commands of all agents go through one machine-wide queue, and the merge train goes first | process | M | ★ | — |  | `done` | wf138-impl-T-P6-115 |
 | [T-P6-116](phases/P6-generality/tasks/T-P6-116-reuse-green-suite-results.md) | A package suite that passed on a tree is not run again on the same tree | process | M | ★ | T-P6-115 |  | `todo` | — |
 | [T-P6-117](phases/P6-generality/tasks/T-P6-117-skip-paused-mutation-gate-tests.md) | While mutation runs are paused, the ci profile also skips the tests of the mutation gate | process | S |  | — |  | `done` | wf138-impl-T-P6-117 |
 | [T-P6-118](phases/P6-generality/tasks/T-P6-118-check-step-input-hash.md) | A slow check-step whose inputs did not change since a green run is not repeated | process | M | ★ | T-P6-115 |  | `todo` | — |
