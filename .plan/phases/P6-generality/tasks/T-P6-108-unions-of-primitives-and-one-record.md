@@ -47,6 +47,11 @@ touches:
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
   - "packages/tsir/test/typeof-union.test.ts"
+  - "packages/front/test/alias-chains.test.ts"
+  - "packages/front/test/panic-survivors.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/union-capability/schema.ts"
+  - "packages/front/test/fixtures/types/input.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
