@@ -3,7 +3,7 @@ id: T-TRK-54
 title: "The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so"
 phase: TRK
 lane: translate
-status: in-progress
+status: review
 owner: wf146-impl-T-TRK-54
 claimed_at: 2026-12-24T19:05Z
 size: M
@@ -94,12 +94,12 @@ export interface FacadeRow {
 - **Kept unchanged (regression guards):** the tuple, `Map.new`, `Date` builder and clock suites of `packages/translate/test`, `packages/translate/test/facade.test.ts`'s existing cases (every `TsLean` name exists in real Lean).
 
 ## Acceptance criteria
-- [ ] `rg -n 'form (===|!==) "' packages/translate/src -g '!facade.ts' -g '!model-run.ts'` → no match
+- [x] `rg -n 'form (===|!==) "' packages/translate/src -g '!facade.ts' -g '!model-run.ts'` → no match
 - [ ] `npx vitest run tests/translate-form-guard.test.ts packages/translate` → exit 0; the guard shown red on a planted line (handoff)
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 (byte-identical); the digest's claims part is unchanged (PROTOCOL §8 R3 `jq` compare)
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 (byte-identical); the digest's claims part is unchanged (PROTOCOL §8 R3 `jq` compare)
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - `translate/src/expr.ts` is also held by T-P6-104 (claimed) and listed by T-P6-105, T-P6-108 and T-P6-113. At most two shared holders at once (§8.1 rule 1), and never two in one train (rule 5).
@@ -112,3 +112,31 @@ export interface FacadeRow {
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T19:21Z · wf146-impl-T-TRK-54 · in-progress → review
+- Did: `FacadeRow` has six new optional properties: `tupleElements` (`Array.flat`), `tupleArgument` (`Array.concat`), `annotateResult` (`Map.new`), `predicateNarrows` (the two `Array.filter` forms), `dateSetter` (`Date.setUTC`, `Date.setLocal`) and `clockRead`, the Lean function of a clock read (`Date.now`, `Date.new:now`). `expr.ts` and `builders.ts` read them; no form id is tested there. The refusal texts are unchanged. New: `tests/translate-form-guard.test.ts` (a text scan, both operand orders, any quote), one row test per property in `facade.test.ts`, and one test that a tuple argument of `JSON.stringify` is emitted.
+- Acceptance (on the tree rebased onto `main` 1d3b25713):
+  - `rg -n 'form (===|!==) "' packages/translate/src -g '!facade.ts' -g '!model-run.ts'` → exit 1, no match
+  - `npx vitest run tests/translate-form-guard.test.ts <11 translate files: facade, tuples, collection-constructors-annotated, date-objects, date-setters-local, clock-reads, local-builder-rebinding, nested-option, mutation-expr-s04, mutation-expr-s06, model-run-forms> tests/vitest-projects.test.ts tests/builtin-facts-guard.test.ts` → exit 0, 14 files, 314 passed. The whole `packages/translate` suite is the reviewer's (§9.2 rule 3), so that box is unticked.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (158 files byte-identical); `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0
+  - digest: `jq '{verdict, steps, summary, register, theorems}'` of `main` against the branch → no difference; before the rebase `npx vitest run packages/cli/test/verify.test.ts` → exit 0, 22 passed
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-TRK-54` → exit 0 (6 paths); `node scripts/check-front-hygiene.mjs` → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0; the same with `--step 75-lake-corpus` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → deferred to the sentinel (§9.2)
+- Hub packages/translate/src/expr.ts: clean (`git merge-tree --write-tree` against T-P6-108's branch, exit 0; T-P6-104 is no longer active). `facade.ts` held exclusively, no co-holder.
+- Baseline-only: no failure seen.
+- Probes (implementer mutations, 25, all killed; one survived its first run and got a test):
+  - each property removed from its row (`Array.flat`, `Array.concat`, `Map.new`, `Array.filter`, `Array.filter:idx`, `Date.setUTC`, `Date.setLocal`), `clockRead` dropped from the helper, the two clock functions swapped → the row test of that property in `facade.test.ts` (9 mutants)
+  - `expr.ts` tuple-element refusal never → `facade.test.ts` "flat over tuple elements has no emission"; always → `tuples.test.ts` "every modelled position is extracted and emitted"
+  - `expr.ts` tuple-argument refusal never → `facade.test.ts` "concat with a tuple argument has no emission"; always → SURVIVED first, now `facade.test.ts` "a tuple argument of any other row is emitted"
+  - annotation never → `collection-constructors-annotated.test.ts` "the empty Map carries the Lean type"; always → `clock-reads.test.ts` "every row agrees with Node" and 31 more
+  - `predicatePayload` never → `nested-option.test.ts` "every row agrees with Node"; for every form → `mutation-expr-s06.test.ts` "only a filter is unwrapped"
+  - clock branch off → `clock-reads.test.ts` "a function that reads the clock takes it first"; the row's function ignored → `clock-reads.test.ts` "every row agrees with Node"
+  - `builders.ts` no setter → `date-setters-local.test.ts` "every fixture function extracts"; every `Date` member a setter → `local-builder-rebinding.test.ts` "the front end's rebindable members are exactly the translator's rebinding rows"
+  - the guard, shown red on a line planted in the real `expr.ts` (`form === "Map.new"`) and in the real `stmt.ts` (`form !== "Set.new"`) → "no source outside the row table and the reference run tests a form id"; `expr.ts` added to the exempt files, and the literal-first half of the pattern dropped → the planted-line tests
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations: 1. `emitExprInner` asks the row (`clockRead`), not tsir's `clockFormOf`, whether a call reads the clock; the row test pins the rows that have it to `CLOCK_FORMS`. 2. The implementer ran no whole package suite (§9.2 rule 1).
+- Open: `packages/translate/src/program.ts` keeps `LOCAL_TIME_FORMS`, a set of four form ids. It is no `form === "…"` test and is outside this task's `touches`, so neither the acceptance pattern nor the guard covers it.
+- Next: a form that needs one of these facts sets the property on its row and extends that property's row test.
