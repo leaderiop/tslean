@@ -47,3 +47,10 @@ export const enumOrOpen = (x: Shade | (string & {})): string => x
 export const templateOrOpen = (x: `a${string}` | (string & {})): string => x
 export const numberAndEmpty = (x: number & {}): number => x
 export const literalTest = (x: Format): boolean => x === "full"
+interface Nothing {}
+interface Nil {}
+export const emptyRecords = (x: "full" | (Nothing & Nil)): boolean => typeof x === "string"
+declare const brand: unique symbol
+export const besideBrand = (x: "full" | (string & { readonly [brand]: "Id" })): string => x
+export const genericMember = <T>(x: string & T): string => x
+export const callsGeneric = (s: string): string => genericMember<unknown>(s)

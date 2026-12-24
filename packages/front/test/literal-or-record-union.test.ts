@@ -94,6 +94,13 @@ describe("what stays refused (T-P6-109)", () => {
     expect(messages(e, "noRecord")).toContain("non-string literal union has no enum form in v0")
   })
 
+  it("only `string & {}` is any string: an intersection of empty records, a brand and a type parameter are not", async () => {
+    const e = await extracted()
+    for (const name of ["emptyRecords", "besideBrand"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
+    // `string & T` at an unbound `T`, whose property table is empty too.
+    expect(outcome(e, "callsGeneric")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+  })
+
   it("`number & {}` keeps TSL-E108, and `===` of the sum TSL-E303", async () => {
     const e = await extracted()
     expect(outcome(e, "numberAndEmpty")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
