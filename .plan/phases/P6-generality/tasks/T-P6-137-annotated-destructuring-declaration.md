@@ -3,7 +3,7 @@ id: T-P6-137
 title: "A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf147-impl-T-P6-137
 claimed_at: 2026-12-24T19:33:20Z
 size: S
@@ -53,8 +53,8 @@ The undestructured `const o: { a: R } = { a: xs }` is `TSL-E305`. The same hole 
 - [x] `npx vitest run packages/front/test/annotated-pattern.test.ts packages/translate/test/annotated-pattern.test.ts` → exit 0: `b4` and `b6` are `TSL-E305`, and Node-vs-Lean rows for the admitted cases of instruction 1
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/front packages/translate` → exit 0 (one load-timing failure in front, passed alone: reviewer handoff, Flakes)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A destructuring assignment (`TSL-E215`) and destructuring parameters (T-P6-45), unless the measurement shows the same defect.
@@ -80,3 +80,22 @@ The undestructured `const o: { a: R } = { a: xs }` is `TSL-E305`. The same hole 
 - Deviations: 1. A flow the translator has no conversion for is now `TSL-E512`, loud, where the pattern used to skip the flow. Measured: a tuple whose members change type (`[string | number] = [s]`; the undestructured form is E512 too), a tagged union into a plain record (`{ t }: { t: string } = u`), and `{ k }: { k: "a" | "b" } = b ? { k: "a" } : { k: "b" }`. 2. `const { n: k }: U = { t: "a", n }` with `U` a tagged union is now `TSL-E500` (the field is read on the un-narrowed union), where it used to be emitted. The last two of 1 and 2 were emitted before this change; instruction 2 asks for the declared type, and no wrong value results.
 - Open: none filed. A destructuring parameter with an annotation and a default (`({ a }: { a: R } = { a: ["x"] })`) was already `TSL-E305`: not the same defect.
 - Next: the reviewer runs the front and translate suites.
+
+### 2026-12-24T20:55Z · wf147-rev-T-P6-137 · review → done
+- Did: review per §9 steps 1 to 4, one test row added, pre-merge gate (§9.2). Verdict: approved, merged at once. Nothing found in the code.
+- Acceptance (reviewer's own runs):
+  - `npx vitest run packages/front/test/annotated-pattern.test.ts packages/translate/test/annotated-pattern.test.ts` → exit 0, 22 tests, 23 with the added row
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0, before and after the last rebase
+  - on base 7b5948103, through `scripts/heavy.mjs --kind suite`: `npx vitest run packages/translate` → exit 0, 3667 passed; `npx vitest run packages/front` → exit 1, 9866 passed, 1 failed (Flakes)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Gates on base 7b5948103: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-137` → exit 0; check-steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh` → exit 0; the 8 files the wave names → exit 0, 312 tests
+- Main moved to c58e08d8c (T-P6-130, T-P6-144, T-P6-146) during the suites. Run again on that base, all exit 0: the cheap gates, the three generators, steps `71-census-freshness` and `88-census-generality-fresh`, and the test files of those three tasks with every `exact*` and `destructuring*` file, this task's two and `tests/vitest-projects.test.ts` (254 tests). The whole suites were not run again.
+- Tree: a97d578cd20f988004f436a2a5d89e572fd06bec before this entry; base c58e08d8c
+- Baseline-only: n/a (no full check, §9.2)
+- Probes: 11 mutations of `lowerPatternDeclaration` and `destructure`, 10 killed by the tests as handed off. The survivor (no annotation → the checker's type at the pattern) refuses `const { v = 5 } = {}`, which is extracted; the row "without an annotation the temp has the type of the lowered value" was added and kills it. About 75 declarations, annotated and not, extracted and translated on `main` and on the branch: 21 without an annotation have byte-identical bodies with the flag on and off; the annotated ones get the outcome of the undestructured form wherever both were written, except deviation 2 below. 34 Node-vs-Lean guards over 20 other annotated forms agree, flag on and off.
+- Regenerated artifacts: unchanged
+- Flakes: `scale-sweep.test.ts` "20000 functions, each calling the previous one" took 156 s against its 150 s budget in the front suite (1-minute load 52 to 80 during the suite); alone it passed in 44 s, load 53 before and 44 after
+- Evidence: the two test files
+- Deviations: 1 accepted (`TSL-E512`): the undestructured forms are refused the same way. 2 accepted (`const { n: k }: U = { t: "a", n }` is `TSL-E500`): the undestructured `const u: U = { t: "a", n }; u.n` IS emitted, because the checker narrows `u`; a pattern temp has no narrowing. The refusal is loud and instruction 2 asks for the declared type. Not logged by the implementer: `{ m = 3 }: { m?: number | null | undefined }` is now `TSL-E123` and `{ m = 3 }: { m?: unknown }` `TSL-E230`, where the annotation used to be ignored; undestructured, both annotations are refused too. The claim commit without trackers (971e69fee) was repaired by 028ca95aa.
+- Open: none
+- Next: nothing
