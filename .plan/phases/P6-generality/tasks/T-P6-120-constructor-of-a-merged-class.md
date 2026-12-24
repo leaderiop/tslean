@@ -3,7 +3,7 @@ id: T-P6-120
 title: "The constructor of a class merged with an interface builds a record without the interface's fields"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf145-impl-T-P6-120
 claimed_at: 2026-12-24T17:50Z
 size: S
@@ -48,9 +48,9 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
 3. Update the `Merged` rows of the T-P6-102 test in `lower-panic.test.ts`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/merged-class-constructor.test.ts` → exit 0, red before the fix
-- [ ] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/merged-class-constructor.test.ts` → exit 0, red before the fix
+- [x] `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -59,3 +59,33 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T18:12Z · wf145-impl-T-P6-120 · in-progress → review
+- Did: `packages/front/src/lower/module.ts`: `lowerClassConstructor` compares the fields it built with the declared record of the class and refuses the constructor `TSL-E121`, located at it (at the class when it has none), naming the first required field it does not build. A caller is refused `TSL-E217` by the existing closure. New test `packages/front/test/merged-class-constructor.test.ts` (13).
+- Decided: an **optional** field of the interface is absent from the record, as from the instance, so the constructor stays `extracted` (Instructions 2). A required field that may hold `undefined` is required, and refused.
+- **A method counts as a missing field, so a merged class with an instance method has no extracted constructor.** The declared record of a merged class is the whole instance type: a method of the class body is a required function field there, and `new` does not build it (it is on the prototype). Leaving it out would keep an `extracted` function that builds a record without a required field, which the Goal forbids.
+- Measured on `main` (the Why had not): the translator accepts the old TSIR and prints `return ({ } : Record_C)` for a structure whose field `inner` (or `m`) has no default. The Lean was not compiled.
+- Acceptance:
+  - `npx vitest run packages/front/test/merged-class-constructor.test.ts` → exit 0, 13 passed. Red without the rule: 7 of the first 12 rows failed (mutant 1 below, which is `main`'s behaviour).
+  - `npx vitest run packages/front/test/lower-panic.test.ts` → exit 0, in one run of 13 files, 415 passed: also `lower-panic-classes`, `merged-class-*`, `merged-declaration-outcome`, `class-*`, `imported-class-types`, `record-class-*`
+  - mutants: below
+  - `npx vitest run packages/front`: not run, left unticked for the reviewer (§9.2 step 3)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-120` (5 paths inside); `gen-tsir-goldens.mjs --check` (53 byte-identical); `gen-corpus-lean.mjs --check` (158 byte-identical); `gen-loop-examples.mjs --check`; `npx vitest run tests/vitest-projects.test.ts`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for each of 71-census-freshness, 71-tsir-determinism, 73-assumptions, 88-census-generality-fresh
+- Tree: 5c174295d2023102712d4f9be9168ebe9a8b5db0 (commit 4da612252, before this entry); base ca0c0a0ad
+- Baseline-only: no full check run
+- Probes: 8 hand-applied mutants, 8 killed, run on `merged-class-constructor.test.ts` and `merged-class-records.test.ts`:
+  - no refusal → 7 "refused, naming the missing field" rows, "merged with an interface that maps"
+  - an optional field required too → "after an optional field", both "an optional field" rows
+  - `values.has` inverted → 11 rows
+  - the last missing field named → "the first of two" (survived first; the row was added for it)
+  - located at the class → "a field and a constructor, located at the constructor"
+  - function fields exempt → both method rows, "merged with an interface that maps"
+  - option-typed fields exempt → "a field that holds undefined is required"
+  - only when no field is built → "a field and a constructor", "merged with an interface that maps"
+  - Not mutated: `record?.k === "record"` only narrows the type; a merged class whose record is not declared is refused before the constructor is lowered (T-P6-106).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: (1) T-P6-119 moved the `Merged` rows of Instructions 3 to `lower-panic-classes.test.ts`; it was added to `touches` in the claim commit, and `lower-panic.test.ts` needed no change. In it, `Merged.constructor` is now refused in the unfaulted run, so it left the rows a panic changes. (2) `merged-class-records.test.ts` (T-P6-106) added by `plan(amend)` ca0c0a0ad: its row "merged with an interface that maps" expected the constructor of a class with the method `get` to be `extracted`; it now expects `TSL-E121`.
+- Open: an interface merged through `declare module "./a"` does not reach this rule: the declared record there is the class's own, and a read of the interface's field was refused `TSL-E214` in a probe.
+- Next: reviewer: the method decision above is the one to judge.
