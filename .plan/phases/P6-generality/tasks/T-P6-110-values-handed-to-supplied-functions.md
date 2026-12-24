@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/external-reads.ts"
   - "packages/front/src/ownership/integrate.ts"
   - "packages/front/src/extract.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
   - "packages/front/test/effect-row-handoff.test.ts"
   - "packages/front/test/fixtures/effect-row-handoff/input.ts"
   - "packages/front/test/fixtures/externals-from-lowered-calls/input.ts"
