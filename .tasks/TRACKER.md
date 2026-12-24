@@ -36,8 +36,8 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 9.5 agent-days (S = ½, M
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 0/2
-- `packages/translate/src/expr.ts`: 0/2
+- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-108)
+- `packages/translate/src/expr.ts`: 1/2 (T-P6-108)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
 
@@ -48,6 +48,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P6-107 | `claimed` | wf137-impl-T-P6-107 | T-TRK-53 |
+| T-P6-108 | `claimed` | wf142-impl-T-P6-108 | T-TRK-52 |
 
 ## 4. Fulfils ledger
 
@@ -468,7 +469,7 @@ T-TRK-51 → T-TRK-52 → T-TRK-EXIT
 | [T-TRK-49](epics/TRK/tasks/T-TRK-49-one-owner-alias-site.md) | No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one | `done` | wf131-impl-T-TRK-49 | S |  | W0 | — | D-03 | C03.3 | — |
 | [T-TRK-50](epics/TRK/tasks/T-TRK-50-census-readonly-private-tmp.md) | `tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root | `done` | wf133-impl-T-TRK-50 | S |  | W0 | — | D-01 | T47 | — |
 | [T-TRK-51](epics/TRK/tasks/T-TRK-51-form-id-sets-in-front-lowering-again.md) ★ | The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so | `todo` | — | M |  | W0 | — | D-03 | C03.1 | — |
-| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `todo` | — | M |  | W1 | T-TRK-51 | D-03 | C03.1 | — |
+| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `todo` | — | M |  | W1 | T-TRK-51, T-P6-108 | D-03 | C03.1 | — |
 | [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided | `todo` | — | M |  | W0 | T-P6-107 | D-03 | C03.1 | — |
 | [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so | `todo` | — | M |  | W0 | — | D-03 | C03.1, C03.6 | — |
 | [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `todo` | — | M | soundness | W0 | — | D-04 | C04.2 | — |
