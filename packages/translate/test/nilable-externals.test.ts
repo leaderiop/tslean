@@ -35,6 +35,11 @@ const ROWS: readonly Row[] = [
   ...over(["reversed", "each"], [[], LIST, [undefined, 4]]),
   ...[null, undefined, 4, 5].flatMap((y) => over(["includes"], [[], [null], [undefined], LIST], y)),
   ...[undefined, 4].flatMap((y) => over(["includesOptional"], [[null], LIST], y)),
+  ...[null, 4].flatMap((y) => over(["includesNullable"], [[null], [undefined], LIST], y)),
+  ...over(["includesNull", "includesUndefined"], [[], [null], [undefined], [4], LIST]),
+  ...over(["undefinedToNull", "nullToUndefined"], [[], LIST]),
+  ...over(["sortedNulls"], [[], [null, "z", "a"]]),
+  ...over(["sortedUndefineds"], [[], [undefined, "z", "a"]]),
   ...over(["includesNumber"], [[null, undefined], LIST], 4),
   // `with(0, v)` on the empty array is a RangeError.
   ...[null, undefined, 5].flatMap((v) => over(["replaced"], [[], LIST], v)),
@@ -87,21 +92,34 @@ async function fixture(): Promise<Emitted> {
   return { mod, text: moduleText(mod).join("\n") }
 }
 
+/** The text an element is sorted by (ECMA-262 §23.1.3.30.2: `undefined` is last and has none). */
+const sortText = (x: string): string => `(${x}.getD (TsLean.JsString.ofUtf16 "null"))`
+
 /** The external on the library's own functions, at the type it is declared with: an element read that is absent is
  * `undefined`, one that is there keeps its own nil. */
 function standIn(sig: ExternalSignature): string {
   const member = sig.id.split("#prototype.")[1]!
   const both = /\(p0 : \(\S+ \(TsLean\.Nilable /.test(sig.decl)
-  const oneNil = /\(p0 : \(\S+ \(Option /.test(sig.decl)
-  const read = both ? "r.getD .undef" : oneNil ? "match r with | none => .undef | some v => TsLean.Nilable.ofNullOption v" : "r"
-  /** The searched value at the element's type: a plain one is present, a `T | undefined` one is that or `undefined`. */
-  const sought = !both || /\(p1 : \(TsLean\.Nilable /.test(sig.decl) ? "p1" : /\(p1 : \(Option /.test(sig.decl) ? "(TsLean.Nilable.ofUndefOption p1)" : "(TsLean.Nilable.val p1)"
+  const holdsNull = /\(p0 : \(\S+ \(Option \/- null -\/ /.test(sig.decl)
+  const read = both ? "r.getD .undef" : holdsNull ? "match r with | none => .undef | some v => TsLean.Nilable.ofNullOption v" : "r"
+  /** The searched value at the element's type: the nil of a `Unit` or an `Option` is the one the declaration says. */
+  const soughtAt: readonly (readonly [RegExp, string])[] = [
+    [/\(p1 : \(TsLean\.Nilable /, "p1"],
+    [/\(p1 : \(Option \/- null -\/ /, "(TsLean.Nilable.ofNullOption p1)"],
+    [/\(p1 : \(Option /, "(TsLean.Nilable.ofUndefOption p1)"],
+    [/\(p1 : Unit \/- null -\/\)/, "TsLean.Nilable.null"],
+    [/\(p1 : Unit\)/, "TsLean.Nilable.undef"],
+    [/\(p1 : /, "(TsLean.Nilable.val p1)"],
+  ]
+  const sought = both ? soughtAt.find(([type]) => type.test(sig.decl))?.[1] : "p1"
   const bodies: Record<string, string> = {
     at: `do let r ← TsLean.Array.atIndex p0 p1; pure (${read})`,
     get: `do let r ← pure (TsLean.JsMap.get p0 (TsLean.JsKey.str p1)); pure (${read})`,
     toReversed: "pure p0.reverse",
     includes: `pure (p0.any (fun x => decide (x = ${sought})))`,
     with: "match p0 with | _ :: rest => pure (p2 :: rest) | [] => TsLean.failModel .unsupported",
+    flatMap: "do let r ← TsLean.Array.mapM p1 p0; pure r.flatten",
+    toSorted: `pure (p0.mergeSort (fun a b => ${holdsNull ? `TsLean.JsString.le ${sortText("a")} ${sortText("b")}` : `b.isNone || (a.isSome && TsLean.JsString.le ${sortText("a")} ${sortText("b")})`}))`,
     // The fixture calls it only with -1: a RangeError.
     repeat: "TsLean.failModel .unsupported",
     forEach: "do let _ ← TsLean.Array.mapM p1 p0; pure ()",
@@ -158,7 +176,23 @@ describe("an external whose signature holds `T | null | undefined` (T-P6-131)", 
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 
-  it("each option is spelled by its own nil: `Nilable` for both, `Option` for one, at every place of the signature", () => {
+  it("two calls that differ only in the nil they pass, return or hold call two externals", async () => {
+    const { text } = await fixture()
+    const called = (fn: string): string => new RegExp(`def ${fn} [^]*?(ext_\\w+)`).exec(text)![1]!
+    const pairs = [["includesNull", "includesUndefined"], ["includesNullable", "includesOptional"], ["undefinedToNull", "nullToUndefined"], ["sortedNulls", "sortedUndefineds"]] as const
+    for (const [a, b] of pairs) {
+      expect(called(a).replace(/_[0-9a-f]{8}$/, ""), a).toBe(called(b).replace(/_[0-9a-f]{8}$/, ""))
+      expect(called(a), a).not.toBe(called(b))
+    }
+  })
+
+  it("a payload is numbered with the rest of the signature: two record types are two variables", () => {
+    const ref = (name: string): TsirType => ({ k: "ref", decl: `t:a.ts#${name}` })
+    const sig = externalSignature("x:t/f", [{ k: "option", some: ref("A"), none: "both" }, ref("A")], ref("B"), { k: "array", elem: ref("B"), readonly: false })
+    expect(sig.decl.replace(sig.name, "f")).toBe("opaque f {ε : Type} {α0 α1 : Type} (p0 : (List α0)) (p1 : (TsLean.Nilable α1)) (p2 : α1) : TsLean.JsResult ε α0")
+  })
+
+  it("each option is spelled by its own nil: `Nilable` for both, `Option` for one, a `null` marked, at every place of the signature", () => {
     const num: TsirType = { k: "num" }
     const opt = (none: "undef" | "null" | "both"): TsirType => ({ k: "option", some: num, none })
     const list = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false })
@@ -168,7 +202,9 @@ describe("an external whose signature holds `T | null | undefined` (T-P6-131)", 
       return sig.decl.replace(sig.name, "f")
     }
     const expected = (c: string): string => `opaque f {ε : Type} (p0 : (List (${c} TsLean.JsNum))) (p1 : (${c} TsLean.JsNum)) (p2 : ((${c} TsLean.JsNum) → TsLean.JsResult ε (${c} TsLean.JsNum))) : TsLean.JsResult ε (${c} TsLean.JsNum)`
-    expect([signature("undef"), signature("null"), signature("both")]).toEqual([expected("Option"), expected("Option"), expected("TsLean.Nilable")])
+    expect([signature("undef"), signature("null"), signature("both")]).toEqual([expected("Option"), expected("Option /- null -/"), expected("TsLean.Nilable")])
+    const unit = (k: "undef" | "null" | "void"): string => externalSignature("x:t/f", [{ k }], num).decl.replace(/^.*?\(p0/, "(p0")
+    expect([unit("undef"), unit("void"), unit("null")]).toEqual(["Unit", "Unit", "Unit /- null -/"].map((t) => `(p0 : ${t}) : TsLean.JsResult ε TsLean.JsNum`))
     // The receiver of a chain is still its payload, whichever nils it may hold.
     const chained = (none: "undef" | "both"): string => externalSignature("x:t/f", [], opt("undef"), { k: "option", some: list(num), none }).decl
     expect(chained("both")).toBe(chained("undef"))

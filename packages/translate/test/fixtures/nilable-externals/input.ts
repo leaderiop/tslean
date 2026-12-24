@@ -17,10 +17,17 @@ export function reversed(x: N[]): N[] { return x.toReversed() }
 export function includes(x: N[], y: N): boolean { return x.includes(y) }
 export function includesOptional(x: N[], y?: number): boolean { return x.includes(y) }
 export function includesNumber(x: N[], y: number): boolean { return x.includes(y) }
+export function includesNullable(x: N[], y: number | null): boolean { return x.includes(y) }
+export function includesNull(x: N[]): boolean { return x.includes(null) }
+export function includesUndefined(x: N[]): boolean { return x.includes(undefined) }
 export function replaced(x: N[], v: N): N[] { return x.with(0, v) }
 
 // A callback whose parameter holds both: a RangeError when an element is `null`.
 export function each(x: N[]): void { x.forEach((v) => { if (v === null) "a".repeat(-1) }) }
+
+// A callback whose result holds one nil: the two calls differ in that nil alone.
+export function undefinedToNull(x: N[]): (number | null)[] { return x.flatMap((v) => v === undefined ? [null] : [v]) }
+export function nullToUndefined(x: N[]): (number | undefined)[] { return x.flatMap((v) => v === null ? [undefined] : [v]) }
 
 // What is done with the result.
 export function isUndefined(x: (number | null)[]): boolean { return x.at(0) === undefined }
@@ -36,3 +43,7 @@ export function narrowed(m: Map<string, number | null>, k: string): number {
 // Controls: one nil only, so the external stays on `Option`.
 export function onlyUndefined(x: Map<string, number>, k: string): number | undefined { return x.get(k) }
 export function onlyNull(x: (number | null)[], y: number | null): boolean { return x.includes(y) }
+
+// One nil only, and still not one external: `undefined` sorts last, `null` sorts as the text "null".
+export function sortedNulls(x: (string | null)[]): (string | null)[] { return x.toSorted() }
+export function sortedUndefineds(x: (string | undefined)[]): (string | undefined)[] { return x.toSorted() }

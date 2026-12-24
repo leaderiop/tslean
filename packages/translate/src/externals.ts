@@ -17,6 +17,14 @@ import { indexProgram } from "./program.ts"
  * so the name a module calls is by construction the name `External.lean`
  * declares.
  *
+ * `null` and `undefined` are one Lean value at `Unit` (`()`) and at `Option`
+ * (`none`), but a library function tells them apart (`xs.includes(null)`,
+ * `xs.toSorted()` over `(string | null)[]`). Two calls that differ only in
+ * the nil must not share a declaration, or Lean proves their results equal:
+ * a `null` carries the comment `NULL_MARK` in the signature text, so it is
+ * part of the hash (T-P6-131). `undefined` is unmarked, and so is
+ * `TsLean.Nilable`, whose values keep the two nils apart.
+ *
  * External.lean is imported by every corpus module, so it cannot mention
  * module-local record types: every `ref`/`opaque`/`lib` type in a signature
  * is generalised to a universe-`Type` variable (`α0`, `α1`, … by first
@@ -40,9 +48,12 @@ export interface ExternalSignature {
   readonly id: string
 }
 
+/** Marks the `Unit` or the `Option` whose nil is `null` in a signature's text: a Lean comment, so the type is unchanged. */
+const NULL_MARK = "/- null -/"
+
 function generalisedType(type: TsirType, vars: Map<string, string>): string {
   const scalar: Record<string, string> = {
-    num: "TsLean.JsNum", bigint: "Int", str: "TsLean.JsString", bool: "Bool", undef: "Unit", null: "Unit", void: "Unit",
+    num: "TsLean.JsNum", bigint: "Int", str: "TsLean.JsString", bool: "Bool", undef: "Unit", null: `Unit ${NULL_MARK}`, void: "Unit",
   }
   const known = scalar[type.k]
   if (known !== undefined) return known
@@ -54,7 +65,7 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
     case "tuple":
       return type.elems.length === 0 ? "Unit" : `(${type.elems.map((e) => generalisedType(e, vars)).join(" × ")})`
     case "option":
-      return `(${type.none === "both" ? "TsLean.Nilable" : "Option"} ${generalisedType(type.some, vars)})`
+      return `(${type.none === "both" ? "TsLean.Nilable" : type.none === "null" ? `Option ${NULL_MARK}` : "Option"} ${generalisedType(type.some, vars)})`
     case "map":
       return `(TsLean.JsMap ${generalisedType(type.value, vars)})`
     case "set":

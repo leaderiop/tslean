@@ -241,7 +241,7 @@ describe("externalSignature", () => {
   const ID = "x:es/ReadonlyArray#prototype.find"
   it("spells the signature with primitives and containers concrete", () => {
     const sig = externalSignature("x:pkg/m#f", [NUM, { k: "bigint" } as TsirType, STR, BOOL, { k: "undef" } as TsirType, { k: "null" } as TsirType, { k: "void" } as TsirType], NUM)
-    const text = "(p0 : TsLean.JsNum) (p1 : Int) (p2 : TsLean.JsString) (p3 : Bool) (p4 : Unit) (p5 : Unit) (p6 : Unit) : TsLean.JsResult ε TsLean.JsNum"
+    const text = "(p0 : TsLean.JsNum) (p1 : Int) (p2 : TsLean.JsString) (p3 : Bool) (p4 : Unit) (p5 : Unit /- null -/) (p6 : Unit) : TsLean.JsResult ε TsLean.JsNum"
     expect(sig).toEqual({ id: "x:pkg/m#f", name: `ext_pkg_m_f_${hash8(text)}`, decl: `opaque ext_pkg_m_f_${hash8(text)} {ε : Type} ${text}` })
   })
   it("spells literals by their carrier, and every container", () => {
