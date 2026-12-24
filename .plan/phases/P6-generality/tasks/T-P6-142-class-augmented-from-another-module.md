@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/types/classes.ts"
   - "packages/front/test/fixtures/panic-classes/augmented.ts"
+  - "packages/front/test/fixtures/panic-classes/tsconfig.json"
   - "packages/front/test/augmented-class.test.ts"
 kpis: [TSL-C1]
 adrs: []
