@@ -3,9 +3,9 @@ id: T-TRK-56
 title: "DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check"
 phase: TRK
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf143-impl-T-TRK-56
+claimed_at: 2026-12-24T15:58Z
 size: S
 priority: critical-path
 depends_on: []
