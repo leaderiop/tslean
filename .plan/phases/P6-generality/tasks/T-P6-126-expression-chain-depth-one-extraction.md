@@ -3,7 +3,7 @@ id: T-P6-126
 title: "expression-chain-depth extracts its fixture once, not in every test, so its tests stop running into the 30 s timeout"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf141-impl-T-P6-126
 claimed_at: 2026-12-24T12:03Z
 size: S
@@ -38,7 +38,7 @@ No test of `packages/translate/test/expression-chain-depth.test.ts` comes near i
 - [x] `npx vitest run packages/translate/test/expression-chain-depth.test.ts` → exit 0, the same 20 tests, with the wall time before and after
 - [x] Hand-applied mutants: for two of the tests that read the extraction, the behaviour each guards is broken and the test fails
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Other slow test files; the timeouts of `vitest.config.ts`.
@@ -114,3 +114,10 @@ train: ready
 - Next: the merge train.
 
 train: ready
+
+### 2026-12-24T13:06Z · wf141-train-1 · review → done
+- Did: carried by the merge train (PROTOCOL §9.1), position 1 of 2 (T-P6-126, T-P6-105) on `main` f7d8b01fe. No conflict, no code change by the train.
+- full gate: train wf141-train-1, `node scripts/heavy.mjs --kind full --train -- env TSL_CHECK_PROFILE=ci pnpm check` → exit 0, `run-check: all steps passed`; vitest 18612 passed, 3 failed (18615), the 3 being KNOWN-FAILURE. Run once on the top of the stack (ce81f67e0), which ticks the `pnpm check` line.
+- Baseline-only: yes (the 3 known `evaluate-decision.differential` tests)
+- Regenerated artifacts (R4): none listed by a carried task, none changed.
+- Flakes: none (no `LOAD-FLAKES` block).
