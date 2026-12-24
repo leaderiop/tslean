@@ -129,7 +129,7 @@ export function besideCallable(x: string | Callable): boolean {
   return typeof x === "string"
 }
 export function besideLiteral(x: "auto" | Opts): boolean {
-  return x === "auto"
+  return typeof x === "string"
 }
 export function besideNumberLiteral(x: string | 1 | 2 | Opts): boolean {
   return typeof x === "string"

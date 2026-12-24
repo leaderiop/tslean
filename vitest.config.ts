@@ -208,6 +208,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/oracle-native.test.ts",
   "packages/translate/test/permission-provenance.test.ts",
   "packages/translate/test/primitive-or-record-union.test.ts",
+  "packages/translate/test/literal-or-record-union.test.ts",
   "packages/translate/test/primitive-unions.test.ts",
   "packages/translate/test/program.test.ts",
   "packages/translate/test/record-fn-field-error-type.test.ts",

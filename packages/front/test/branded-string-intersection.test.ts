@@ -7,9 +7,9 @@ import { memoInTests } from "./support/extract-cache.ts"
  * `string & { readonly [brand]: "Tag" }` keyed by a `unique symbol`) maps to its base `str` at every position, instead of
  * TSL-E108. A brand is TypeScript-only nominal typing: no object member of the intersection exists at run time, so every
  * value is the string itself; equality and string operations stay those of `JsString`. Every other intersection with a
- * non-object member (a string-keyed, computed-string-keyed, mapped or extra property, no property at all, a call, construct
+ * non-object member (a string-keyed, computed-string-keyed, mapped or extra property, a call, construct
  * or index signature, a number base, an interface named and spelled like Effect's `Brand` but not declared by it, another
- * declaration of Effect's Brand module) stays TSL-E108. */
+ * declaration of Effect's Brand module) stays TSL-E108; `string & {}` is `str` (T-P6-109, `literal-or-record-union.test.ts`). */
 
 const DIR = "packages/front/test/fixtures/branded-string-intersection"
 const INPUT = `${DIR}/input.ts`
@@ -80,7 +80,7 @@ describe("a nominal brand on a string maps to its base `str` (T-P6-71)", () => {
     const { codes, messages } = await extracted()
     const names = [
       "withField", "withStringKey", "withComputedStringKey", "numberBrand", "mixedMembers", "symbolAndField", "callableBrand",
-      "constructibleBrand", "indexedBrand", "localBrand", "emptyObject", "mappedField", "brandConstructor",
+      "constructibleBrand", "indexedBrand", "localBrand", "mappedField", "brandConstructor",
     ]
     for (const name of names) expect(codes.get(`v:${name}`), name).toEqual(["TSL-E108"])
     expect(messages("TSL-E108").length).toBe(names.length)

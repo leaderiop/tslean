@@ -3,7 +3,7 @@ id: T-P6-109
 title: "A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-109
 claimed_at: 2026-12-24T22:48Z
 size: S

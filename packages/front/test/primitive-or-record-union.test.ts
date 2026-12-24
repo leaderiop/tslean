@@ -95,9 +95,9 @@ describe("the static type decides the run-time test, or the union is refused (T-
     expect(moduleOf(e).types.filter((t) => t.k === "record" && t.fields.some((f) => f.name === "undone"))).toEqual([])
   })
 
-  it("a literal beside the record keeps TSL-E117 (T-P6-109), and a refused record its own code", async () => {
+  it("a refused record keeps its own code; a literal beside the record is a member (T-P6-109)", async () => {
     const e = await extracted()
-    for (const name of ["besideLiteral", "besideNumberLiteral"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E117"] })
+    for (const name of ["besideLiteral", "besideNumberLiteral"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
     expect(outcome(e, "besideBroken")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
     expect(outcome(e, "besideCallable")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
     // A record refused once it is declared takes the union, and the alias of it, with it.

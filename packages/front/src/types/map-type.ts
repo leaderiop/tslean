@@ -12,7 +12,7 @@ import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declId
 import { callableObjectRefusal, callableShape, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
 import { schemaMemberShape } from "./schema.ts"
-import { brandedStringBase } from "./brand.ts"
+import { brandedStringBase, isOpenString } from "./brand.ts"
 import { flatMembers } from "./substitution.ts"
 
 /** mapType: checker type → TsirType, or a registered E1xx refusal. */
@@ -398,6 +398,9 @@ export function mapUnion(
   const typeofUnion = mapTypeofUnion(ctx, rest, at, depth)
   if (typeofUnion !== undefined) return typeofUnion
 
+  // T-P6-109: string literals beside `string & {}` hold any string, so the union is the string model, as `string` is.
+  if (rest.some((p) => isOpenString(ctx, p)) && rest.every((p) => isOpenString(ctx, p) || (primitiveKind(ctx, p) === "string" && literalValue(ctx, p) !== undefined))) return { k: "str" }
+
   // T-P6-21: a union of number literal types (`1 | -1 | 0`, the inferred result of a comparator; with `number` among
   // them the checker has already reduced it to `number`) is the number model: every member is a `JsNum` value
   // (ADR-EL-008), and the refinement dropped is what a proof re-derives from the body. Not an enum, so arithmetic on it
@@ -467,7 +470,7 @@ function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | unde
   if (facts.has("numberLike")) return "number"
   if (facts.has("bigintLike")) return "bigint"
   if (facts.has("booleanLike")) return "boolean"
-  return undefined
+  return isOpenString(ctx, part) ? "string" : undefined
 }
 
 /** A union (no `null`/`undefined` left in it) whose members are all primitives or literals of them, of at least two
@@ -508,8 +511,9 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
       continue
     }
     // T-P6-21 maps a union of number literals alone to `number`; as the number member of a union of primitive kinds
-    // (`"a" | 1 | 2`, `true | 1 | 2`) it keeps its refusal: that union's number member is `number` or one literal.
-    if (tag === "number" && group.length > 1) return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
+    // (`"a" | 1 | 2`, `true | 1 | 2`) it keeps its refusal: that union's number member is `number` or one literal. Beside a
+    // record (`1 | 2 | Options`, T-P6-109) they are the number model, as alone.
+    if (tag === "number" && group.length > 1 && !groups.has("record")) return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
     const member = group.length === 1 ? mapType(ctx, group[0]!, at, depth + 1) : mapUnion(ctx, group, at, depth + 1)
     if (isDiagnostic(member)) return member
     const isEnum = (id: TypeId): boolean => caches(ctx).decls.get(id)?.k === "enum"
@@ -538,12 +542,12 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
 
 /** Whether the parts beside the one record candidate leave the union to {@link mapTypeofUnion} (T-P6-108): exactly one object
  * part that is neither an array nor a `Date`; no array beside it (its `typeof` is the record's, and a record typed with an
- * array's own members holds one); a `Date` alone in its group; and no string, number or bigint literal, whose union with a
- * record keeps its own refusal (`TSL-E117`, T-P6-109). */
+ * array's own members holds one); a `Date` alone in its group; and no bigint literal, which has no form alone either. String
+ * and number literals map as a union of them alone does (T-P6-109), so what a `typeof` test leaves has the member's type. */
 function recordBeside(ctx: TypeMapContext, groups: ReadonlyMap<MemberKind, readonly CheckerType[]>): boolean {
   const objects = groups.get("object") ?? []
   if (groups.get("record")!.length !== 1 || !objects.every((part) => dateCandidate(ctx, part))) return false
-  return !(["string", "number", "bigint"] as const).some((tag) => groups.get(tag)?.some((part) => ctx.adapter.typeFacts(part).has("literal")))
+  return !groups.get("bigint")?.some((part) => ctx.adapter.typeFacts(part).has("literal"))
 }
 
 /** The record member of a union of primitive members (`string | Options`, `string | Date | Options`, `Date | Options`;

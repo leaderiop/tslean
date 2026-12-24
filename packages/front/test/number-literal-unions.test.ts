@@ -119,11 +119,10 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
     expect(e103(ENUMS)).toEqual([NO_ENUM_FORM, NO_ENUM_FORM])
   })
 
-  it("number literals mixed with an object member stay TSL-E117, and with a unique symbol TSL-E103 (every member, not some)", async () => {
+  it("number literals beside a record are a member of a sum (T-P6-109), and with a unique symbol TSL-E103 (every member, not some)", async () => {
     const { codes, e103 } = await extracted()
     // Were these the number model, `typeof x === "number" ? x : x.a` would translate to `if true then x else x.a`.
-    expect(codes.get("mixObj")).toEqual(["TSL-E117"])
-    expect(codes.get("mixOneObj")).toEqual(["TSL-E117"])
+    for (const name of ["mixObj", "mixOneObj"]) expect(codes.get(name), name).toEqual([])
     expect(codes.get("mixSym")).toEqual(["TSL-E103"])
     expect(e103(MIXED).length).toBe(1)
   })

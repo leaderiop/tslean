@@ -1,4 +1,4 @@
-// T-P6-71: an intersection of a string with anything but a brand keeps TSL-E108.
+// T-P6-71: an intersection of a string with anything but a brand or `{}` keeps TSL-E108.
 import * as Effect from "effect/Brand"
 
 declare const tag: unique symbol
@@ -18,6 +18,5 @@ export const callableBrand = (s: string & { (): void; readonly [tag]: "Id" }): s
 export const constructibleBrand = (s: string & { new (): object; readonly [tag]: "Id" }): string => s
 export const indexedBrand = (s: string & { readonly [tag]: "Id"; readonly [key: number]: string }): string => s
 export const localBrand = (s: string & Brand<"Id">): string => s
-export const emptyObject = (s: string & {}): string => s
 export const mappedField = (s: string & { [K in "x"]: number }): string => s
 export const brandConstructor = (s: string & Effect.Constructor<string & Effect.Brand<"X">>): string => s

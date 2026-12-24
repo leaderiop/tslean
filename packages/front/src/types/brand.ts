@@ -4,7 +4,8 @@
 // (a string primitive carries no own property), so every value the program can hold is the string itself. The
 // intersection maps to its base `str`: equality and every string operation stay those of `JsString`, and no distinct Lean
 // type is made. A refinement's runtime check (`Schema.isPattern`) is a decode-boundary constraint, never a fact about the
-// value (T-P5-07 owns schema domains). Any other intersection with a non-object member keeps TSL-E108.
+// value (T-P5-07 owns schema domains). `string & {}` (T-P6-109), the idiom that keeps the literals of `"a" | (string & {})`
+// apart from `string`, constrains nothing: it is `str` too. Any other intersection with a non-object member keeps TSL-E108.
 import type { TsirType } from "@ts-lean/tsir"
 import type { Node, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
@@ -39,19 +40,30 @@ function isUniqueSymbolKeyed(ctx: TypeMapContext, prop: SymbolRef): boolean {
   })
 }
 
-/** An object member that only brands: Effect's `Brand`, or a plain object type with at least one property, every one keyed
- * by a unique symbol, and no call, construct or index signature. */
-function isBrandMember(ctx: TypeMapContext, member: CheckerType): boolean {
-  if (!ctx.adapter.typeFacts(member).has("object")) return false
-  if (isEffectBrand(ctx, member)) return true
-  if (certain(() => ctx.adapter.callSignatures(member)).length > 0) return false
-  if (certain(() => ctx.adapter.constructSignatures(member)).length > 0) return false
-  if (certain(() => ctx.adapter.indexInfos(member)).length > 0) return false
-  const properties = certain(() => ctx.adapter.properties(member))
-  return properties.length > 0 && properties.every((prop) => isUniqueSymbolKeyed(ctx, prop))
+/** The properties of a plain object type, one with no call, construct or index signature; `undefined` of any other type. */
+function plainProperties(ctx: TypeMapContext, member: CheckerType): readonly SymbolRef[] | undefined {
+  if (!ctx.adapter.typeFacts(member).has("object")) return undefined
+  if (certain(() => ctx.adapter.callSignatures(member)).length > 0) return undefined
+  if (certain(() => ctx.adapter.constructSignatures(member)).length > 0) return undefined
+  if (certain(() => ctx.adapter.indexInfos(member)).length > 0) return undefined
+  return certain(() => ctx.adapter.properties(member))
 }
 
-/** `{k:"str"}` when the intersection is exactly one primitive `string` member and one or more brand members; `undefined`
+/** An object member that says nothing of a string's value: Effect's `Brand`, or a plain object type whose every property is
+ * keyed by a unique symbol (a brand), or that has none (`{}`). */
+function isBrandMember(ctx: TypeMapContext, member: CheckerType): boolean {
+  if (isEffectBrand(ctx, member)) return true
+  return plainProperties(ctx, member)?.every((prop) => isUniqueSymbolKeyed(ctx, prop)) ?? false
+}
+
+/** `string & {}`: any string, spelled so that the checker keeps the literals beside it in a union (T-P6-109). */
+export function isOpenString(ctx: TypeMapContext, type: CheckerType): boolean {
+  if (!ctx.adapter.typeFacts(type).has("intersection")) return false
+  const members = certain(() => ctx.adapter.intersectionParts(type))
+  return brandedStringBase(ctx, members) !== undefined && members.every((m) => ctx.adapter.typeFacts(m).has("string") || plainProperties(ctx, m)?.length === 0)
+}
+
+/** `{k:"str"}` when the intersection is exactly one primitive `string` member and one or more brand (or `{}`) members; `undefined`
  * otherwise (the caller keeps its own refusal). A string literal, a template literal or a number member is no base here. */
 export function brandedStringBase(ctx: TypeMapContext, members: readonly CheckerType[]): TsirType | undefined {
   const strings = members.filter((m) => ctx.adapter.typeFacts(m).has("string"))
