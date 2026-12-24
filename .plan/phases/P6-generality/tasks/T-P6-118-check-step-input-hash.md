@@ -3,7 +3,7 @@ id: T-P6-118
 title: "A slow check-step whose inputs did not change since a green run is not repeated"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf138-impl-T-P6-118
 claimed_at: 2026-12-24T02:09Z
 size: M
@@ -58,7 +58,7 @@ The check-steps before vitest of wf136-train-4 took 1,383 s, on a loaded machine
 - [x] For each opted-in step, one hand-made fault in an input is still found by the step after a green record; the list is in the handoff
 - [x] Wall time of the steps before and after, with the loads, in the handoff
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - An input left out hides a failure: derive the list from what the step really opens, for example with `strace -f -e trace=openat`.
@@ -127,10 +127,10 @@ The check-steps before vitest of wf136-train-4 took 1,383 s, on a loaded machine
 ### 2026-12-24T05:05Z · wf138-rev-T-P6-118 · review → in-progress (changes requested)
 - Did: §9 steps 1 to 4. No rebase needed (`main` is 3416710ca, the base). Full check not run: §9 step 5 is for an approval. When approved, this task merges solo (§7 exception (a), `scripts/**`).
 - **Findings** (1 to 3 block):
-  - [ ] **1. A green record of step 71 hides a red run: `EL_PARSER` is read and not hashed.** `scripts/tsl-census.mjs` imports `src/extract.ts`, and `src/parseTree.ts:211` reads `process.env.EL_PARSER`; neither `ENVIRONMENT` nor the step's `values` has it. Reproduced: after a green record, `openRecord` gives the same hash and `reused` with `EL_PARSER` unset and `=go`; `EL_PARSER=go TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 1 ("qadi.json is stale", legacy comparison). The red run also dropped the good record, as both have one hash. Under `=go` the step runs `tools/tsgoparse/tsgoparse` too, which is not declared: the simplest fix is that `inputs` of 71 throws when `EL_PARSER` is set (it runs, nothing is recorded). Add a test for it, and one that finds the next case: every `process.env.X` read in the declared code of a step is matched by `ENVIRONMENT` or is on a short list with a reason (`HOME` and `PATH` are answered by the tool, …).
-  - [ ] **2. An input can be deleted from a step's declaration and no test fails.** The import test sees code only. Survivors, each a one-line deletion: 71 `archive`, `installed`, qadi's `effect`, `COMMITTED`; 80 the pin, `lean/TsLeanCorpus`, `tools: ["lean"]`; 88 `fixtures/generality`; 90 `proof/TsLeanProofs`; `lean/TsLean` in `TSLEAN_FILES` (51). This is the pitfall of the task ("an input left out hides a failure"), and the handoff's "no survivor left" does not name it. Add one table: per step, the data paths, tools and values it must cover, checked against its `inputs`.
-  - [ ] **3. Two behaviours of the library and runner have no test.** (a) `run-check.mjs`: `if (status === 0) record.settle(…)` survives, so nothing shows that a red `--step` or `TSL_CHECK_FRESH=1` run drops the earlier green record (README: "A red run drops the record of the same inputs"); only the unit test of `settle(false)` exists. (b) `step-record.mjs`: hashing an existing `optional` path as `present`, without its content, survives; the test covers only its appearance.
-  - [ ] 4. Small, same edit: the `REUSED` lines in the `STEP-SUMMARY` can be removed unseen (the regex also matches the line printed at the step); `TSL_LAKE` can be added to `SCHEDULING` unseen (add it to the variable rows).
+  - [x] **1. A green record of step 71 hides a red run: `EL_PARSER` is read and not hashed.** `scripts/tsl-census.mjs` imports `src/extract.ts`, and `src/parseTree.ts:211` reads `process.env.EL_PARSER`; neither `ENVIRONMENT` nor the step's `values` has it. Reproduced: after a green record, `openRecord` gives the same hash and `reused` with `EL_PARSER` unset and `=go`; `EL_PARSER=go TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 1 ("qadi.json is stale", legacy comparison). The red run also dropped the good record, as both have one hash. Under `=go` the step runs `tools/tsgoparse/tsgoparse` too, which is not declared: the simplest fix is that `inputs` of 71 throws when `EL_PARSER` is set (it runs, nothing is recorded). Add a test for it, and one that finds the next case: every `process.env.X` read in the declared code of a step is matched by `ENVIRONMENT` or is on a short list with a reason (`HOME` and `PATH` are answered by the tool, …).
+  - [x] **2. An input can be deleted from a step's declaration and no test fails.** The import test sees code only. Survivors, each a one-line deletion: 71 `archive`, `installed`, qadi's `effect`, `COMMITTED`; 80 the pin, `lean/TsLeanCorpus`, `tools: ["lean"]`; 88 `fixtures/generality`; 90 `proof/TsLeanProofs`; `lean/TsLean` in `TSLEAN_FILES` (51). This is the pitfall of the task ("an input left out hides a failure"), and the handoff's "no survivor left" does not name it. Add one table: per step, the data paths, tools and values it must cover, checked against its `inputs`.
+  - [x] **3. Two behaviours of the library and runner have no test.** (a) `run-check.mjs`: `if (status === 0) record.settle(…)` survives, so nothing shows that a red `--step` or `TSL_CHECK_FRESH=1` run drops the earlier green record (README: "A red run drops the record of the same inputs"); only the unit test of `settle(false)` exists. (b) `step-record.mjs`: hashing an existing `optional` path as `present`, without its content, survives; the test covers only its appearance.
+  - [x] 4. Small, same edit: the `REUSED` lines in the `STEP-SUMMARY` can be removed unseen (the regex also matches the line printed at the step); `TSL_LAKE` can be added to `SCHEDULING` unseen (add it to the variable rows).
 - Acceptance:
   - `npx vitest run tests/step-record.test.ts` → exit 0, 87 passed
   - Faults: one appended line in an input of 51, 80 (three inputs), 81, 88 and 90 (two inputs), each: reused → not reused → restored → reused. Checked on the lookup only, the steps were not rerun on the faults. 71: see finding 1.
@@ -174,3 +174,28 @@ The check-steps before vitest of wf136-train-4 took 1,383 s, on a loaded machine
 - Open:
   - The variable test reads the code of this repository only. Installed packages and the native TypeScript compiler are covered by `ENVIRONMENT` as far as its prefixes go.
 - Next: review. `step-record.mjs` changed, so the earlier records are void: the next full check runs the steps, except 71, which is recorded for this tree.
+
+### 2026-12-24T09:02Z · wf138-rev-T-P6-118 · review → done (approved, `train: solo`)
+- Did: §9 steps 1 to 5 on the new diff. The four findings of the first review are closed. Rebased onto `main` c83906287 (T-P6-116 had merged; no conflict). Merged solo: §7 exception (a), `scripts/**`.
+- Acceptance:
+  - `npx vitest run tests/step-record.test.ts tests/vitest-projects.test.ts tests/run-check.test.ts tests/run-check-known-failures.test.ts` → exit 0, 173 passed
+  - Faults, this time with the real steps run on them. For each step: record reused → fault → not reused, and `--step` exits 1 → restored → reused:
+    - 80: `"Neq"` → `"Nex"` in `lean/TsLeanCorpus/Apps/PredicateTree.lean`
+    - 81: another `"exit"` in `broken-proof.scenario.json`
+    - 90: a false `example` in `proof/TsLeanProofs/DecisionFold.lean`
+    - 88: an `eval` in `std-semver` `less_than.ts`
+    - 71: `"TSL-E121"` → `"TSL-E122"` in `packages/front/src/types/classes.ts`
+    - 51: a false `example` in `lean/TsLean/Tests/Array.lean`
+    - A first fault for 71, the same edit in `lower/module.ts`, was not reused either, but the step exits 0 on it: qadi does not reach that code.
+  - Finding 1 on the real step 71: reused with `EL_PARSER` unset; `reused: null`, "EL_PARSER is set" with `go` and with the empty string
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-118` → exit 0; tracker diff empty
+  - `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` on the rebased tree 8c33db7d0 → exit 1 in vitest only: 18,505 tests, the 3 known `evaluate-decision.differential` failures and 5 load flakes (below). Every other step ok: 51, 80, 81, 88 and 90 ran (138 s, 28 s, 96 s, 161 s, 74 s); 71 was reused from the implementer's record, so I ran it myself: `--step 71-census-freshness` → exit 0, 180 s. The acceptance line is ticked on the §7 meaning of green.
+- Cheap gates on the rebased tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-lean-seam` → exit 0
+- Baseline-only: yes, with the 5 load flakes recorded here
+- Probes: 39 hand-applied, 39 killed: the survivors of the first review again (findings 1 to 4), and new ones in the `EL_PARSER` refusal, the qadi values, the declarations of all six steps, `settle`, the summary, and the list `ANSWERED` of the test. In the first run the mutant "88 without `fixtures/generality`" was reported by an unrelated test at load 67; alone again, the table test kills it.
+- Regenerated artifacts: none listed, unchanged. No §8.1 hub held.
+- Flakes, in the full check (1-minute load 23.6 at its start, 30 to 38 when sampled during vitest); each file alone → exit 0 (load 26 to 34). None imports a file of this diff:
+  - 30 s timeouts: `tests/stryker-coverage-copy.test.ts` "the parent receives the coverage …"; `packages/front/test/instance-id-schema.test.ts` "the extracted program decodes …"; `packages/front/test/origin.test.ts` "discovers and combines second area modules …"; `packages/front/test/overload-implementations.test.ts` "the advice for an inferred result holds …"
+  - `packages/drt/test/tsrunner.test.ts` "a worker killed from outside while a call runs …": 5 s call timeout first
+  - Outside the full check, one run of `tests/step-record.test.ts` at a load near 139 had timeouts too (each test there hashes the whole Node binary). In the full check the file passed, 108 tests in 91 s.
+- Deviation (no full check on the implementer's last tree) accepted: §7 allows two, and this review ran the gate.
