@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/merged-class-constructor.test.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/lower-panic-classes.test.ts"
+  - "packages/front/test/merged-class-records.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
