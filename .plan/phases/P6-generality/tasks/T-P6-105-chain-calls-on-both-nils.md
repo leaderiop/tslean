@@ -3,9 +3,9 @@ id: T-P6-105
 title: "A library call through an optional chain on `T | null | undefined` (`x?.getTime()`, `x?.includes(s)`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf141-impl-T-P6-105
+claimed_at: 2026-12-24T12:03Z
 size: S
 priority: normal
 depends_on: [T-P6-97]
@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/nilable-chain-calls.test.ts"
   - "packages/translate/test/fixtures/nilable-chain-calls/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
