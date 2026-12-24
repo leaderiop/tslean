@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/external-reads.ts"
   - "packages/front/src/ownership/integrate.ts"
   - "packages/front/src/extract.ts"
+  - ".reports/tsl/census/qadi.json"
   - "fixtures/README.md"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
