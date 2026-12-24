@@ -3,7 +3,7 @@ id: T-P6-145
 title: "The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf149-impl-T-P6-145
 claimed_at: 2026-12-24T22:06Z
 size: S
@@ -89,3 +89,24 @@ export function merged(s: S): string { return isMore(s) ? s._tag : "n" }
 - Deviations: 1. `mutation-expr-s03.test.ts` pinned the text Lean rejects for `u?._tag` on a union; the row now expects the tag (touches amended on `main`). 2. `predicate-intersection-narrowing.test.ts` pinned the literal; same. 3. A tag read of a member shared by two unions with different discriminants, whose variant records are different Lean types, is now refused (TSL-E500) as every other field read of it is (T-P6-41); the literal was emitted before.
 - Open: 1. T-P6-158 filed: `k._tag === "q"` on a union discriminated by `kind` compares `kind`, also on `main`. 2. **`main` is red without this task**: `packages/translate/test/number-predicates-interpreted.test.ts` fails to load (`TypeError … reading 'Date.timeValue'`, `builders.ts:52`, an import cycle through `program.ts:5`), also with `main`'s `expr.ts`; it passed on the base of the claim. In a shared worker it made 7 `mutation-expr-*` files fail to load too, which pass without it. T-TRK-52 changed the imports of `program.ts` in between; that it is the cause is likely, not proven.
 - Next: the reviewer's suite of `packages/translate` will show item 2 until `main` is fixed.
+
+### 2026-12-24T22:50Z · wf149-rev-T-P6-145 · review → in-progress
+- Verdict: **changes requested**. The rule for the five receivers is right; one regression against `main`.
+- Findings:
+  - [ ] **F1 (defect, regression).** A tag read or tag test whose receiver is a field read through a `?.` on a holder the checker narrowed to present is now Lean that does not type-check; `main` emits it and it is Node's tag. With `interface Holder { s: S }`: `function f(h: Holder | undefined) { return h?.s._tag === "A" ? h?.s._tag : "n" }`. The same for `d.oh?.s._tag`, `d.hs[0]?.s._tag`, a `switch (d.oh?.s._tag)` whose arms read it, `d.oh?.s._tag === "A" && d.oh?.s._tag === "A"`, and the same reads under a predicate that tells the truth. Lean: `Application type mismatch: Option.map (fun o => …) … has type Option … but is expected to have type Union_S in the application Union_S.tsTag`. Cause: `storedUnionTag` now emits the receiver `h?.s`, and the `field` case walks a `?.` with `Option.map` / `Option.bind` also when the receiver's type is no option (`if (expr.optionalChain || expr.obj.type.k === "option")`, line 919), where the literal had hidden it.
+    Tried by the reviewer, not committed: with the test `expr.obj.type.k === "option"` alone on that line, all these reads give Node's value, true and lying predicate, and so do `h?.s.a` and `h?.o?._tag`, which `main` rejects in Lean too; the corpus stays byte-identical (158 files). Of 298 tests in `mutation-expr-s0*`, `tag-of*`, `nilable-chain*`, `optional*` one fails: the `va?._tag` line of `mutation-expr-s03.test.ts`, which pins such an `Option.map` on a value that is no option. Look at the `length` branch above it (line 909) for the same condition.
+  - [ ] Rows for F1 in `tag-of-a-claimed-variant.test.ts`: `?.` on a parameter, a field and an element holder, read and tested, checked narrowing and lying predicate; each kills the mutant that restores the old condition.
+  - [ ] **F2 (wrong value, also on `main`; fix here or file it, `T-P6-EXIT` waiting on it).** `const f = xs.find(claims); return f === undefined ? "none" : f._tag` gives `"A"` for `[B, A]`, Node gives `"B"`. The result of `find` with a predicate is typed at the variant, but the Lean value is still the union: `f.a` and `xs.filter(claims).map((x) => x._tag)` are rejected by Lean, also with a predicate that tells the truth, and only the tag read, a literal that ignores its receiver, passes. The place is the call's result, another cause than F1.
+- Acceptance re-run:
+  - `npx vitest run` of `tag-of-a-claimed-variant`, `mutation-expr-s03`, `predicate-intersection-narrowing`: exit 0, 46 tests
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`: 158 files byte-identical
+  - `npx vitest run packages/translate`: not run, it belongs to the pre-merge gate of an approval (§9.2)
+- Cheap gates: `pnpm typecheck:packages` exit 0; front hygiene ok; `gen-loop-examples.mjs --check` no stale file reported; `check-plan.mjs` 856 tasks valid; `--touches-diff T-P6-145` exit 0; tracker diff empty
+- Tree: 587c8006f2d82801653d2036f97cf567da92099b; base bd2c6d424
+- Baseline-only: no full check (§9.2)
+- Probes: 12 hand-applied mutants of the new rule, 12 killed. About 55 probe functions run in Node and in Lean, on the branch and with `main`'s `expr.ts`: the lying predicate is right on the branch for locals, reassigned locals, closures, module constants, nested records, loops, `map` callbacks, `==`, `switch`, templates and boolean tags, where `main` was wrong; F1 and F2 are the exceptions.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1 and 2 accepted (both rows pinned a wrong or ill-typed text). 3 accepted as reported (a refusal, not a wrong value); a member shared by two unions with one Lean type was probed and is right. The destructured read and the cast: accepted, the goal allows a model failure.
+- Open: the load failure of `number-predicates-interpreted.test.ts` on `main` is T-P6-159, not this task's.
+- Next: F1, its rows, F2; the next review repeats §9 steps 1 to 4 on the new diff, then the pre-merge gate.
