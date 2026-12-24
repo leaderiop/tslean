@@ -4,22 +4,22 @@
 
 ## 1. Totals
 
-| Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 5 | 1 | 0 | 1 | 0 | 0 | 50 | 0 | 57 | 78 % |
-| [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
-| [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
-| [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
-| [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 15 | 100 % |
-| [PIPE](epics/PIPE/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 13 | 100 % |
-| [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
-| [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
-| [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
-| [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 5 | 1 | 0 | 1 | 0 | 0 | 267 | 0 | 274 | 97 % |
+| Epic | Programme | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| [TRK](epics/TRK/README.md) | R1 | 5 | 1 | 0 | 1 | 0 | 0 | 50 | 0 | 57 | 78 % |
+| [BUG](epics/BUG/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
+| [FLOW](epics/FLOW/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
+| [REF](epics/REF/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
+| [BLT](epics/BLT/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
+| [VAL](epics/VAL/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
+| [NAME](epics/NAME/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
+| [RUN](epics/RUN/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 15 | 100 % |
+| [PIPE](epics/PIPE/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 13 | 100 % |
+| [CLAIM](epics/CLAIM/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
+| [CHK](epics/CHK/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
+| [OUT](epics/OUT/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
+| [SRC](epics/SRC/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
+| **all** | — | 5 | 1 | 0 | 1 | 0 | 0 | 267 | 0 | 274 | 97 % |
 
 Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 9.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -66,7 +66,9 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 ## 5. Findings coverage
 
-> A finding is closed when every task that closes it is done.
+> A finding is closed when every task that closes it is done. Each programme has its own register and exit (PROTOCOL §15).
+
+### Programme R1: `.tasks/FINDINGS.md`, closed by T-TRK-EXIT
 
 | Finding | Summary | Closed by | State |
 |---|---|---|---|
