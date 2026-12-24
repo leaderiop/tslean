@@ -3,7 +3,7 @@ id: T-P6-123
 title: "Check-step 89 declares its inputs, so a green result is reused"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf142-impl-T-P6-123
 claimed_at: 2026-12-24T14:13Z
 size: S
