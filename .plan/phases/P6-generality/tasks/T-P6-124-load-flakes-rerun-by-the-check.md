@@ -3,7 +3,7 @@ id: T-P6-124
 title: "A full check re-runs alone, by itself, the test files that failed only because the machine was overloaded"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf139-impl-T-P6-124
 claimed_at: 2026-12-24T09:46Z
 size: M
