@@ -3,7 +3,7 @@ id: T-P6-133
 title: "A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf147-impl-T-P6-133
 claimed_at: 2026-12-24T22:14Z
 size: S
@@ -147,3 +147,23 @@ Verified:
 - Deviations: none new.
 - Open: refused before and after, with a diagnostic: `y || d` at an option result, `y && y`, `y && d` and `y ?? y ?? z` with a number `z`, `y` narrowed to its nil. The `filter` note of the first handoff (T-P6-134) stands.
 - Next: run the `packages/translate` suite once, then merge (§9.2).
+
+### 2026-12-24T23:02Z · wf147-rev-T-P6-133 · review → in-progress (changes requested)
+Reviewed `e394dfadd` against base `c0db45a0c`, not rebased. F1, F2 and F3 of the last round are fixed. One code defect is left, so it goes back (§9.2 rule 2); the `packages/translate` suite and the pre-merge gate were not run.
+
+Findings:
+- [ ] **F4 (code, blocking): `a ?? b` with `a` read at its nil and a result `T | null | undefined` emits Lean that Lean rejects, and compiled with Node's value on the base.** The new condition (`isNilType(expr.l.type)`) sends it to `optionNullish`, which matches `some` / `none`, but at that result the operand is a `TsLean.Nilable`: `match y with | some present => some present | none => z`. Loud, never a wrong value.
+  - 14 probe functions accepted with `c0db45a0c`'s `expr.ts` and rejected with the branch's (`N` = `number | null | undefined`):
+    - `if (y !== undefined) return 1; return y ?? z` at `N`, `z: N`, for `y: N` and `y: number | undefined`; the same after `y !== null` for `y: N`, `y: number | null` and `y: string | null`;
+    - with no narrowing at all: `(y: null, z: N): N => y ?? z`;
+    - `y ?? y ?? z`, `y ?? z ?? 9` (at `number`), `h.v ?? h.w`, `xs[0] ?? z`, `const q = y ?? z`, an array item `[y ?? z]`, `r = y; r = r ?? z`.
+  - Rejected before and after: the same with a fallible or conditional `b` (`y ?? (a > 0 ? positive(a) : null)` at `N`).
+  - A fix that works (tried, removed): `nullishOf` gets a `both` flag, passed by `optionNullish` as `bothOption(expr.type, ctx) !== undefined`, and matches `TsLean.Nilable.val p => TsLean.Nilable.val p | _ => b` then, in both of its forms (with and without bindings of `b`). `narrowed-to-nil.test.ts` with 12 of these functions added as rows over every nil → exit 0; without the fix → exit 1. It also repairs the defect behind it, which is on `main` with no narrowed nil: `(y: number | null, z: N): N => y ?? z`, `xs[0] ?? z`, and `z ?? y ?? z`. Add the forms as rows, with a mutant of each of the two forms.
+- [ ] **F5 (missing row): a false predicate on a string unit.** The mutant that gives `storedType` the read's own type for a string (`array.k === "str" ? expr.type`) drops the check of `s[0]` and survives the tests. The row `lieUnit(s: string): undefined { if (!claimsUnit(s[0])) throw …; return s[0] }` (`"ab"` a model failure, `""` Node's value) kills it (tried).
+
+Verified:
+- `npx vitest run` of `narrowed-to-nil`, `conversion-point-guard`, `tests/vitest-projects` → exit 0, 18 passed. `pnpm typecheck:packages` → exit 0; `gen-corpus-lean.mjs --check` (158 files byte-identical), `check-front-hygiene.mjs` and `check-plan.mjs --touches-diff T-P6-133` (7 paths) → each reports ok. Tracker diff empty.
+- Mutants, 4 of my own: the operands' `heldNilLands` test inverted, the carrier branch off → killed; the unit's stored type → survived (F5); the two-nil branch returning `a`'s term → survived, equivalent (both terms are `()`).
+- Probes: about 100 throwaway functions with rows over every nil, on the base's code and on the branch's. No wrong value for a true narrowing. Of the rejections the branch adds, all are F4.
+- Baseline-only: no full check ran (§9.2)
+- Next: fix F4 with rows, add F5's row, back to review.
