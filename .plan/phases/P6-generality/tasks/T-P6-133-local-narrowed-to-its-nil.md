@@ -3,7 +3,7 @@ id: T-P6-133
 title: "A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-133
 claimed_at: 2026-12-24T22:14Z
 size: S
@@ -121,3 +121,29 @@ Verified:
 - Deviations: 1 (claim below the load guard) is a process breach with no effect on the result, recorded; 2 and 3 accepted.
 - Baseline-only: no full check ran (§9.2).
 - Next: fix F1 with rows, cover or file F2, back to review.
+
+### 2026-12-24T22:56Z · wf147-impl-T-P6-133 · in-progress → review
+- Did (all in `packages/translate/src/expr.ts`, rows in `narrowed-to-nil`):
+  - [x] **F1**: an `a ?? b` whose own type is a nil is `b`: the bindings of `a` (its check, its effects), then those of `b`, then `b`'s term. Every form of the finding is a fixture function: 15 with Node-vs-Lean rows, and `lieCoalesced`, `lieThenThrow` (a false predicate on `a` is a model failure, before `b` runs) and `lieLeft` (at an option result a present `a` is Node's value).
+  - [x] **F2**: covered. `storedType` gives a string receiver its unit's type, so `s[0]` and `h.s?.[0]` narrowed to `undefined` are read as the array element is: `unit`, `unitOption`, `unitChained`.
+  - **F3 (found here, not in the review): `conversion-point-guard.test.ts` was red since `ea05920b1`** (2 tests: `heldNilLands` made a second `conversion(` call, which rule R2 of that guard allows only in `emitExpr`). The affected-test selection of the first handoff did not contain that file. `heldNilLands` now compares the Lean type the place holds with the one the read lands at (`tyOf`), a type query that converts nothing; the guard is unchanged and green.
+- Acceptance:
+  - `npx vitest run packages/translate/test/narrowed-to-nil.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 corpus files byte-identical
+  - `npx vitest run packages/translate` → not run: the reviewer's pre-merge gate (§9.2)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-133` (7 paths), `gen-loop-examples.mjs --check`, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for `74-corpus-lean`, `53-loop-examples`, `84-translate-imports` → each exit 0.
+- Affected tests: 97 files (`packages/translate/test` files whose name holds nil, null, undef, narrow, option, convert, conversion, lower, emit, union, typeof, model-run, constant, cast, unknown, logic, tuple, string, index, chain, guard, truth or element, and `tests/vitest-projects.test.ts`) → exit 0, 1821 passed. 16 more files that read sources from disk (249 passed (249)) → exit 0.
+- Mutants on the final code: 12, all killed by `narrowed-to-nil.test.ts` (R the rows test, C the control, T the text test):
+  - the two-nil branch off → R; taken for a nil left at any result → R (`lieLeft`); `a`'s bindings dropped → R; `b`'s bindings dropped → R; `b`'s bindings first → R (`lieThenThrow`)
+  - no string unit in `storedType` → R
+  - `heldNilLands`: any target → R C T; its option test off → R; never → R T; `null` only → T; `undefined` only → R T; any read type → T
+  - Two parts no input could tell apart were removed: a test of `a`'s type beside the result's, and an override that kept `a` at its own type.
+- Probes: a throwaway module (removed) of 20-odd functions, 138 rows over nils, numbers, strings and `undefined`: `||` of two nils, a call on either side, a field, an element and a unit on both sides, chains of 18 operands, a lambda, a `try`, a condition, a type alias of `string`. Every row equals Node. With `expr.ts` of the base, 9 of them are rejected by Lean; none is accepted there and rejected here.
+- Code commits: `3cbe745c6`, `08aafa858`; not rebased. `git merge-tree` against `main` and against `tsl/T-P6-145-tag-of-a-claimed-variant` (hub `packages/translate/src/expr.ts`): clean.
+- Baseline-only: no full check ran (§9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none new.
+- Open: refused before and after, with a diagnostic: `y || d` at an option result, `y && y`, `y && d` and `y ?? y ?? z` with a number `z`, `y` narrowed to its nil. The `filter` note of the first handoff (T-P6-134) stands.
+- Next: run the `packages/translate` suite once, then merge (§9.2).
