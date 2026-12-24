@@ -3,9 +3,9 @@ id: T-P6-145
 title: "The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf149-impl-T-P6-145
+claimed_at: 2026-12-24T22:06Z
 size: S
 priority: critical-path
 depends_on: [T-P6-140]
@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/tag-of-a-claimed-variant.test.ts"
   - "packages/translate/test/fixtures/tag-of-a-claimed-variant/**"
   - "lean/TsLeanCorpus/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
