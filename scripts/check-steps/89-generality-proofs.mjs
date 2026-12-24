@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "generality proof libraries: verify --project --proofs passes for each D-13 library with a proof library, every theorem PROVEN (T-P6-51)"
 
@@ -27,6 +28,20 @@ export const LIBRARIES = Object.freeze({
   A: Object.freeze({ lib: "SemverProofs", tsconfig: "fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json" }),
   B: Object.freeze({ lib: "TempoProofs", tsconfig: "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json" }),
 })
+
+/** What the result depends on (scripts/lib/step-record.mjs). `lean` and `proof` are the source directories of
+ * `lakefile.toml`: a proof may import any module below them, and the audit looks for each module in both and in the root. */
+export const inputs = {
+  files: [...TS_LEAN_FILES, ...TSLEAN_FILES, "lean", "proof", "fixtures/generality"],
+  optional: [
+    ...TS_LEAN_OPTIONAL,
+    ...TSLEAN_OPTIONAL,
+    ...Object.values(LIBRARIES).flatMap(({ lib }) => [lib, `${lib}.lean`]),
+    // Lake reads it when it configures the workspace.
+    ".lake/package-overrides.json",
+  ],
+  tools: ["lean"],
+}
 
 /** The work root of a run: one subdirectory per library, removed before its verify. */
 export const WORK_DIR = ".tmp/check-89-generality-proofs"

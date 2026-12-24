@@ -494,7 +494,7 @@ export function run() {
 })
 
 describe("the steps that declare their inputs", () => {
-  const DECLARING = ["51-lake-tslean-tests", "71-census-freshness", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "90-report-claims"]
+  const DECLARING = ["51-lake-tslean-tests", "71-census-freshness", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "89-generality-proofs", "90-report-claims"]
   const load = async (name: string) => {
     const file = path.join(ROOT, "scripts/check-steps", `${name}.mjs`)
     return { file: `${name}.mjs`, path: file, inputs: ((await import(file)) as { inputs?: unknown }).inputs }
@@ -556,6 +556,11 @@ describe("the steps that declare their inputs", () => {
     "88-census-generality-fresh": {
       files: [...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot"].map((name) => `scripts/${name}.mjs`)],
       optional: LOOKUPS, tools: ["lean"],
+    },
+    "89-generality-proofs": {
+      files: [...TS_LEAN, ...TSLEAN, "lean", "proof", "fixtures/generality"],
+      optional: [...LOOKUPS, "SemverProofs", "SemverProofs.lean", "TempoProofs", "TempoProofs.lean", ".lake/package-overrides.json"],
+      tools: ["lean"],
     },
     "90-report-claims": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "proof/TsLeanProofs.lean", "proof/TsLeanProofs", "fixtures", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], optional: LOOKUPS, tools: ["lean"] },
   }
