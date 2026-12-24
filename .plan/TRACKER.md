@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 30 |
-| `claimed` | 11 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 514 |
+| `done` | 515 |
 | `dropped` | 18 |
 | **total** | **581** |
 
@@ -608,7 +608,7 @@ Sizes: S = 243, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-132](phases/P6-generality/tasks/T-P6-132-non-null-assertion-on-both-nils.md) | A non-null assertion on a `T \| null \| undefined` (`x!`, `m.get(k)!`, `x as T`) emits ill-typed Lean | translate | S |  | T-P6-131 |  | `done` | wf147-impl-T-P6-132 |
 | [T-P6-133](phases/P6-generality/tasks/T-P6-133-local-narrowed-to-its-nil.md) | A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean | translate | S |  | T-P6-132 |  | `claimed` | wf147-impl-T-P6-133 |
 | [T-P6-134](phases/P6-generality/tasks/T-P6-134-filter-that-narrows-a-union.md) | `xs.filter` with a callback that narrows a union (`filter((u) => typeof u === "string")`) emits ill-typed Lean | translate | M |  | T-P6-108 |  | `todo` | — |
-| [T-P6-135](phases/P6-generality/tasks/T-P6-135-value-form-of-a-record-member.md) | A union of primitives and one record (`string \| Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one | drt | M |  | T-P6-108 |  | `claimed` | wf147-impl-T-P6-135 |
+| [T-P6-135](phases/P6-generality/tasks/T-P6-135-value-form-of-a-record-member.md) | A union of primitives and one record (`string \| Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one | drt | M |  | T-P6-108 |  | `done` | wf147-impl-T-P6-135 |
 | [T-P6-136](phases/P6-generality/tasks/T-P6-136-queue-reads-the-idle-processor.md) | The heavy-run queue starts a run when the processor has room, instead of reading the load average | process | S | ★ | T-P6-115 |  | `done` | wf144-impl-T-P6-136 |
 | [T-P6-137](phases/P6-generality/tasks/T-P6-137-annotated-destructuring-declaration.md) | A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow | front | S | ★ | T-P6-108 |  | `done` | wf147-impl-T-P6-137 |
 | [T-P6-138](phases/P6-generality/tasks/T-P6-138-taken-elements-that-may-be-nil.md) | `const x = xs.pop()` (or `shift()`) on a local builder whose elements may be nil emits ill-typed Lean | translate | S |  | T-P6-127 |  | `done` | wf146-impl-T-P6-138 |
