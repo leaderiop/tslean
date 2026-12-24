@@ -3,7 +3,7 @@ id: T-P6-124
 title: "A full check re-runs alone, by itself, the test files that failed only because the machine was overloaded"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf139-impl-T-P6-124
 claimed_at: 2026-12-24T09:46Z
 size: M
@@ -52,7 +52,7 @@ Six of the seven full checks reported between 2026-12-24 01:43 and 10:30 by wave
 - [x] Hand-applied mutants: each rule of instruction 3 removed, each killed
 - [x] `npx vitest run tests/check-plan.test.ts` → exit 0 before and after the PROTOCOL edit
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5)
 
 ## Pitfalls
 - A real, rare bug can look like a flake. Keep a list of flakes per file across runs in the state directory, so a file that flakes often gets a task of its own.
@@ -92,3 +92,19 @@ Six of the seven full checks reported between 2026-12-24 01:43 and 10:30 by wave
   4. `TSL_LOAD_FOR_TESTS` pretends a load for the tests. It is read only in the partial `--vitest-only` mode with a private `TSL_SLOT_DIR`, never in a full check.
 - Open: (a) a real failure that needs another file beside it (`isolate: false`) and happens above load 24 passes as a load flake, as it did under the rule for re-runs by hand; only the history shows it. (b) Failures at a load of 24 or less can no longer be passed as flakes, as was done before: T-P6-122 (scale-sweep) and T-P6-126 can turn the next full checks red until they land.
 - Next: the reviewer's full check may meet T-P6-126 again; that is the rule at work, not a defect of this diff.
+
+### 2026-12-24T12:21Z · wf139-rev-T-P6-124 · review → done (approved, solo: §7 exception (a), the diff touches `scripts/**`)
+- Diff: 7 paths, all inside the touches on `main` (`--touches-diff T-P6-124` → exit 0); no tracker edit; instructions 1 to 6 and the three pitfalls covered; `scale-sweep` untouched.
+- Acceptance, re-run:
+  - `npx vitest run tests/load-flakes.test.ts tests/check-plan.test.ts` → exit 0, 273 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check`, once, on commit 5d179b256 (tree a7b325ba8, base 8a7bfc3f6) → **exit 0**, "run-check: all steps passed"; 18610 tests, 0 unexpected, the 3 known failures. Nothing was re-run, so it has no LOAD-FLAKES block. `editedSince` over its vitest phase → null.
+- Other gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `--step 10-plan-lint` → exit 0; run-check, run-check-known-failures, step-record, heavy-queue, check-slots, vitest-projects, check-dod-table, test-tree-purity, load-flakes → exit 0, 307 passed.
+- Probes: 35 own hand-applied mutants (load-flakes.mjs 22, run-check.mjs 12, one inverted test assertion), 33 killed. Survivors:
+  - `highest.every` → `some` in `loadOfTest`: equivalent for the verdict (a window without a sample gives -Infinity, which is not above the guard).
+  - the `--vitest-only` condition of `TSL_LOAD_FOR_TESTS` removed: **not equivalent and without a test**; only a full check could show it. Verified by reading: `pnpm check` has no such argument, so the real load is used. It also needs `TSL_SLOT_DIR`, which §14 forbids for a real run. The implementer's handoff does not name this survivor. Accepted.
+  - Public interface, a test that times out on its first run only: at the real load 13.4 → exit 1, "STAYS RED: the load was not above 24", though it passed alone; at a pretended load of 55 → LOAD FLAKE, exit 3 (partial run), its own last line.
+- Deviations 1 to 4: accepted. 1 to 3 only make the verdict stricter; 4 as above.
+- After the full check `main` gained plan commits only (T-P6-105, 106, 122, 126 claimed; T-P6-127, 128 filed): rebased, `node scripts/check-plan.mjs` and `npx vitest run tests/check-plan.test.ts tests/load-flakes.test.ts` → exit 0.
+- Regenerated artifacts: none. Baseline-only: yes. Flakes: none.
+- Open: the two points of the implementer's entry stand (a real failure that needs a file beside it can pass above load 24; failures at 24 or less stay red until T-P6-122 and T-P6-126 land).
