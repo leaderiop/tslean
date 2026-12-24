@@ -3,7 +3,7 @@ id: T-P6-107
 title: "A constant whose initialiser binds an element of `unknown[]` that is `null` or absent is refused TSL-E502, though Lean completes it"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf137-impl-T-P6-107
 claimed_at: 2026-12-23T17:27Z
 size: S
@@ -46,10 +46,10 @@ Both constants are refused TSL-E502 ("an absent value narrowed to its value type
 2. A read at a kind the element does not hold stays a failure of the run.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/unknown-elements-in-constants.test.ts` → exit 0: constants over a string, `null`, `undefined` and an out-of-range element, Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
+- [x] `npx vitest run packages/translate/test/unknown-elements-in-constants.test.ts` → exit 0: constants over a string, `null`, `undefined` and an out-of-range element, Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -57,3 +57,24 @@ Both constants are refused TSL-E502 ("an absent value narrowed to its value type
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T14:28Z · wf142-impl-T-P6-107 · in-progress → review
+Continues the paused work of wf137-impl-T-P6-107 (same claim, branch and worktree; the `owner` field is unchanged). Rebased onto `main`.
+- Did: in the reference run (`model-run.ts`), the `let` and the index read of an element of `unknown[]` use `readsCarrierElement`: `null`, `undefined` and an absent element are values of the carrier. A value declared `unknown`, or such an element, read at a kind is checked against that kind's extractor (`unknownExtractor`, table `EXTRACTS`); a kind it does not hold is a failure of the run. A property read of an `unknown` value is undecided (refused), because the run cannot build the carrier's object.
+- Did in this session: the run judges the carrier by the types the emission reads (`isUnknownType(declared)`, no alias resolution: mutants of the extra resolution survived, and the emission has none); new fixture `objects.ts` and its test kill the `asObj` survivor.
+- Red first: with `main`'s `model-run.ts`, 3 of the tests of the file fail; NUL, UND, MISS, NEGATIVE, FRACTION, EMPTY, LET_NUL, LET_MISS, PATTERN, ALIASED, DIRECT_MISS, ARGUMENT_MISS and DIRECT_STRING_MISS are refused TSL-E502.
+- Acceptance:
+  - `npx vitest run packages/translate/test/unknown-elements-in-constants.test.ts` → exit 0, 5 passed (Node against the real Lean compiler, and Lean rejects the unchecked emission of exactly the refused constants)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 corpus files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3512 passed, 229 files; record 829c6ae304e0f722
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception applies: `vitest.config.ts` changes only `SPAWNING_TESTS`)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `gen-loop-examples.mjs --check` → exit 0; `npx vitest run tests/vitest-projects.test.ts` → exit 0; check-steps `74-corpus-lean` and `75-lake-corpus` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-107` → exit 0.
+- Mutations: 23 of 23 killed, by the task's test file. "refused only" = `is refused only where the value does not hold the kind it is read at`:
+  - `let` keeps the option of a carrier element → refused only
+  - `narrowed`: carrier rule removed; option arm inverted → refused only
+  - `extracted`: never fails; always fails at a kind → refused only
+  - `indexRead`: carrier rule removed; element not extracted; property of an `unknown` judged; absent element of another type not refused → refused only
+  - `EXTRACTS`, each of the 7 rows accepts everything, and each accepts nothing → refused only, except `asObj` accepts nothing → `the run reads a plain object at a record type, …`
+- Hubs: none held. baseline-only: not applicable (no full check run).
+- Deviations: `pnpm check` not run (above). No change to `touches`.
+- Open: none. / Next: T-P6-111, T-P6-112 and T-TRK-53 wait on this task.
