@@ -46,6 +46,7 @@ touches:
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+  - "packages/tsir/test/typeof-union.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
