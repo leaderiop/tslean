@@ -3,7 +3,7 @@ id: T-P6-146
 title: "`mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate`"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf147-impl-T-P6-146
 claimed_at: 2026-12-24T19:33Z
 size: S
@@ -46,8 +46,8 @@ The emitted text is well typed (a set is the untyped `TsLean.JsSet`), so nothing
 - [x] `npx vitest run packages/translate/test/no-codec-agreement.test.ts` → exit 0, with a set and a map key for each carrier; each new case removed is killed
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A set of records or of other objects.
@@ -84,3 +84,14 @@ The emitted text is well typed (a set is the untyped `TsLean.JsSet`), so nothing
 - Deviations: 1. the claim commit 371731b21 left `check-plan --check-trackers` at exit 1 and the trackers unwritten: `main` already had the V10 error of T-P6-141's claim (T-TRK-52), and the claim script did not stop on it. 028ca95aa (wf147-impl-T-P6-141) fixed the edge and both trackers seconds later. 2. the `throws` operand goes beyond the set and the map key; instruction 2 asked for the comparison.
 - Open: none
 - Next: the reviewer runs `npx vitest run packages/translate`. Other tasks of the wave also bump the revisions of `spec/README.md` and spec 008, so renumber on rebase.
+
+### 2026-12-24T20:14Z · wf147-rev-T-P6-146 · review → done
+- Verdict: approved, merged under §9.2 (D-29). No finding, no change by the reviewer.
+- Diff: 5 paths, all inside `touches` on `main`; no tracker edit. `mentionsEffect` now reads the positions of `mentionsDate`, `mentionsRegExp` and `mentionsUnknown`.
+- Deviations: 1 (claim commit beside a V10 error of another task) accepted, `check-plan` exits 0. 2 (the `throws` operand) accepted: instruction 2 asks for the comparison, and the form refuses every function type anyway.
+- Acceptance, re-run: `npx vitest run packages/translate/test/no-codec-agreement.test.ts` → exit 0, 75 passed; `gen-corpus-lean.mjs --check` → exit 0; `check-registries`, `check-links`, `check-ccr` → exit 0 each; `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 237 files, 3714 passed (record 02b893d2b139b9df).
+- Mutations: 14 in `mentionsEffect`, 14 killed by `no-codec-agreement.test.ts`: `set` case removed; `set` always true; map key dropped; map value dropped; key `&&` value; `throws` dropped; its null guard dropped; its guard inverted; `fn` parameters dropped; `fn` result dropped; library arguments dropped; tuple false; tuple `every`; option false.
+- Probe (throwaway TypeScript project, removed), on the branch and with `main`'s `types.ts`: `throw x` with `x: readonly Box[]`, `Box { readonly s: ReadonlySet<Option.Option<number>> }`, was emitted through `enc_Record_Box` and is now `TSL-E509`; a function that only reads `x.length` stays emitted and loses its oracle; a record with `ReadonlySet<number>` and `ReadonlyMap<string, number>` keeps its codec; a direct set parameter is `TSL-E304` and a map key `TSL-E113` on both sides.
+- Pre-merge gate: the suite above ran on the tree rebased onto 8d81c7006. `main` then moved (T-TRK-54, T-P6-130), so after the second rebase, onto a312a5915: the 8 files the wave prompt names, the two changed test files (`facade`, `translate-form-guard`) and the `effect*`, `oracle*`, `throw-values` and `no-codec-agreement` files → exit 0, 21 files, 512 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, the three spec checks → exit 0 each. Check-steps 53, 71-census-freshness, 74 and `drt-mutation.mjs --check-fresh` → exit 0 (first rebase).
+- R4: no regenerated artifact is listed, and none changed.
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not judged. Flakes: none.
