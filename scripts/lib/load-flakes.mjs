@@ -198,17 +198,17 @@ export async function rerunLoadFlakes({ first, samples, runAlone, edited, github
     const startedAt = Date.now()
     const again = await runAlone(file)
     const load = Math.max(...loadsDuring(samples, [startedAt, Date.now()]))
-    results.push({ file, failures, load: Number.isFinite(load) ? load : null, tests: again.report?.numTotalTests ?? 0, problem: judgeFile(file, failures, first, again) })
+    results.push({ file, failures, load: Number.isFinite(load) ? load : null, passed: !crashed(again) && again.verdict.ok, tests: again.report?.numTotalTests ?? 0, problem: judgeFile(file, failures, first, again) })
   }
   const edit = edited()
   if (edit !== null) for (const result of results) result.problem ??= `${edit} changed during the check, so the re-run may have judged other code`
   const flakes = results.filter(({ problem }) => problem === null)
   const often = flakes.length > 0 ? record(flakes) : new Map()
   log(`\nLOAD-FLAKES: ${results.length} file(s) failed and were re-run alone, once; ${flakes.length} load flake(s) (1-minute loads, guard ${MAX_START_LOAD})`)
-  for (const { file, failures, load, tests, problem } of results) {
+  for (const { file, failures, load, passed, tests, problem } of results) {
     log(`  ${file}: ${problem === null ? "LOAD FLAKE" : `STAYS RED: ${problem}`}`)
     for (const failure of failures) log(`    failed at load ${show(failure.load)}: ${failure.what}`)
-    log(`    alone at load ${show(load)}: ${problem === null ? "passed" : "see above"}, ${tests} test(s)`)
+    log(`    alone at load ${show(load)}: ${passed ? "passed" : "failed"}, ${tests} test(s)`)
     const times = often.get(file) ?? 0
     if (times >= OFTEN) log(`    flaked ${times} times in 14 days on this machine: file a task for it`)
   }

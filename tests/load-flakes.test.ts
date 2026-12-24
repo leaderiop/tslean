@@ -130,6 +130,12 @@ describe("the check stays red", () => {
     await red(failed, passes, "the load was not above", { samples: loads([0, HIGH], [90, 5], [250, HIGH]) }) // high before and after, not during
   })
 
+  it("the block gives the result of the re-run apart from the verdict", async () => {
+    expect((await judge(failed, { [A]: passes }, { samples: loads([0, 3]) })).out).toMatch(/failed at load 3\.0: .*\n {4}alone at load unknown: passed, 2 test\(s\)/)
+    expect((await judge(failed, { [A]: failed })).out).toMatch(/alone at load unknown: failed, 2 test\(s\)/)
+    expect((await judge(failed, { [A]: crash })).out).toMatch(/alone at load unknown: failed, 0 test\(s\)/)
+  })
+
   it("one failure at a low load beside one at a high load", async () => {
     const id = (name: string) => `${A} > suite > ${name}`
     const first = runOf({ [A]: { one: "failed", two: "failed" } }, { times: { files: {}, tests: { [id("one")]: [[100, 200]], [id("two")]: [[400, 500]] } } })
