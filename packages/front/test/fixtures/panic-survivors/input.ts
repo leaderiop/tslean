@@ -131,3 +131,8 @@ export class HiddenJson {
   }
 }
 export const hiddenJson = (): string => JSON.stringify(new HiddenJson())
+// T-P6-103: an async literal whose parameter drops a key of its argument, refused: a lost read of its signature never admits it.
+export class Kept {
+  readonly n: number = 0
+}
+export const asyncWider: (wide: { readonly n: number; readonly extra: number }) => Promise<Kept> = async (kept: Kept) => kept

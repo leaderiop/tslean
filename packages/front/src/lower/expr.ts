@@ -3349,8 +3349,8 @@ function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: C
   return mapped === undefined ? undefined : { k: "array", elem: mapped, readonly: true }
 }
 
-/** T-P6-103: a function type the mapper has no TSIR type for as a whole, read as its parameters and the awaited type of a
- * promise it returns, so a part the value narrows is still judged: the callback of `Array#flatMap` answers a
+/** T-P6-103: a function type the mapper has no TSIR type for as a whole, read as its parameters and its result (the
+ * awaited type of a promise), so a part the value narrows is still judged: the callback of `Array#flatMap` answers a
  * `U | readonly U[]`, a union that is not discriminated, and an async function a `Promise`, which only `await` reads. A
  * part that does not map is an `unknown`, to which nothing is related. */
 function signatureParts(ctx: LowerContext, scratch: DetachedMapper, type: CheckerType, node: Node): TsirType | undefined {
@@ -3360,10 +3360,10 @@ function signatureParts(ctx: LowerContext, scratch: DetachedMapper, type: Checke
   const rest = certain(() => ctx.adapter.signatureShape(signature).rest)
   const returned = certain(() => ctx.adapter.signatureShape(signature).returnType)
   const promise = returned !== undefined && certain(() => ctx.adapter.referenceName(returned)) === "Promise"
-  const awaited = promise ? certain(() => ctx.adapter.typeArguments(returned))?.[0] : undefined
+  const result = promise ? certain(() => ctx.adapter.typeArguments(returned))?.[0] : returned
   const mapped = (part: CheckerType | undefined): TsirType => (part === undefined ? undefined : scratch.map(part, node)) ?? UNKNOWN_TYPE
   const params = parameters.map((parameter) => mapped(certain(() => ctx.adapter.typeOfSymbol(parameter))))
-  return { k: "fn", params, result: mapped(awaited), throws: null, ...(rest ? { rest: true } : {}) }
+  return { k: "fn", params, result: mapped(result), throws: null, ...(rest ? { rest: true } : {}) }
 }
 
 /** The first key the conversion of a value of type `from` to `to` would drop at a record class (T-P6-67), or `undefined`.

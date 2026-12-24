@@ -18,7 +18,7 @@ export class TB { readonly k: "b" = "b"; readonly y: number = 0 }
 const FILES: Readonly<Record<string, string>> = {
   "classes.ts": CLASSES,
   "literals.ts": `import { Effect } from "effect"
-import { eachAny, eachRest } from "callbacks"
+import { eachAny, eachList, eachRest } from "callbacks"
 export class Pt { readonly x: number = 0; readonly y: number = 0 }
 export interface W { readonly x: number; readonly y: number; readonly z: number }
 export interface Same { readonly x: number; readonly y: number }
@@ -67,6 +67,7 @@ export interface HoldW { readonly p: W; readonly u: unknown }
 export interface HoldPt { readonly p: Pt; readonly u: unknown }
 export function holdsUnknown(h: HoldW): HoldPt { return h }
 export function anyBeside(): number { return eachAny((p: Pt) => p.x) }
+export function resultBeside(xs: readonly W[]): number { return eachList<Pt>((n: number): readonly W[] => xs) }
 export function restOfTarget(): number { return eachRest((n: number, a: Pt, b: Pt) => 1) }
 export function restOfBoth(): number { return eachRest((n: number, ...ps: readonly Pt[]) => 1) }
 export function restSecond(): number { return eachRest((n: number, a: Same, b: Pt) => 1) }
@@ -113,6 +114,7 @@ export function reads(o: { readonly h: XY }): { readonly h: Reads | TB } { retur
 /** A package whose callbacks have no whole TSIR type (an \`any\`). */
 const CALLBACKS = `export interface W { readonly x: number; readonly y: number; readonly z: number }
 export declare function eachAny(f: (w: W, extra: any) => any): number
+export declare function eachList<T>(f: (n: number, extra: any) => readonly T[]): number
 export declare function eachRest(f: (n: number, ...ws: readonly W[]) => any): number
 `
 
@@ -209,6 +211,7 @@ describe("a type the mapper has no whole TSIR type for, or that holds an `unknow
     ["filterNamed", "(param 1)", "Pt"],
     ["holdsUnknown", ".p", "Pt"],
     ["anyBeside", "(param 1)", "Pt"],
+    ["resultBeside", "()[]", "Pt"],
     ["restOfTarget", "(param 2)", "Pt"],
     ["restOfBoth", "(param 2)", "Pt"],
     ["restSecond", "(param 3)", "Pt"],
