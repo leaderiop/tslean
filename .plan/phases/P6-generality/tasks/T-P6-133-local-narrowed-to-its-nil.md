@@ -3,7 +3,7 @@ id: T-P6-133
 title: "A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf147-impl-T-P6-133
 claimed_at: 2026-12-24T22:14Z
 size: S
@@ -100,3 +100,24 @@ The TSIR reads the variable with `type: null` (or `undef`), and the emitter writ
   - Refused before and after: `y ?? 5` and `y || d` with `y` narrowed to its nil, and a narrowed `o["a"]` of a plain object.
   - The reference run of module constants (`model-run.ts`) does not model the new failure; there a false narrowing still fails loudly in Lean's `rfl`.
 - Next: run the `packages/translate` suite once, then merge (§9.2).
+
+### 2026-12-24T22:44Z · wf147-rev-T-P6-133 · review → in-progress (changes requested)
+Reviewed `12935a593` against base `c0db45a0c`, not rebased. A code defect goes back (§9.2 rule 2), so the `packages/translate` suite and the pre-merge gate were not run.
+
+Findings:
+- [ ] **F1 (code, blocking): an `a ?? b` whose own type is a nil emits Lean that Lean rejects, and nine probe functions that compiled on `main` no longer do.** With `a` narrowed to its nil and `b` also a nil, `a` is now the `Unit` of `narrowedNil`, but `emitExprInner`'s `logic` case still consumes it as an `Option`: `match y_nil_1 with | some present => …` when `b` has bindings, `TsLean.Logic.nullish y_nil_1 (fun () => ())` when it has none. Lean: "`some present_5` has type `Option ?m.40` but is expected to have type `Unit`", and a missing instance. It is loud, never a wrong value.
+  - Regressions (accepted by Lean with Node's value on `main`'s `expr.ts`, rejected on the branch):
+    - `y: number | null` after `if (y !== null) return 0`: `return y ?? y`, `return y ?? y ?? null`, `return y ?? y ?? d`, `return y ?? y ?? (a > 0 ? a : null)` and the same with a fallible call in the arm, `return d ?? (y ?? y)`, each at `number | null`;
+    - two locals `y` and `z` narrowed to their nils: `return y ?? z ?? d` and `return y ?? z` at `number | null`;
+    - `y: N` after `if (y !== undefined) return 1`: `return y ?? y` at `N`.
+  - Rejected before and after, and inside the Goal (a narrowed read that must compile or be refused): `return y ?? null` at `null`, `return y ?? undefined` at `undefined`, `return y ?? y` at `null` and at `undefined`, `return y ?? z` at `null`.
+  - A fix that works: in the `nullish` branch, when `expr.l.type` and `expr.type` are both nils, the value is `b`: the bindings of `a` (its check stays), then those of `b`, then `b`'s term. Tried as a throwaway edit and removed: 13 functions of the forms above compile and agree with Node on every row. Add these forms as rows, with a mutant of the new branch.
+- [ ] **F2 (gap, not blocking): a string unit narrowed to `undefined`** (`if (s[0] !== undefined) throw …; return s[0]`, `s: string`) is still rejected by Lean ("`s.get (JsNum.int 0)` has type `Option JsString`"), before and after: `storedType` knows no element type for a string. The array element is covered, so cover this one too, or file it (§6 step 5) and name it under *Open*.
+
+Verified:
+- Diff: 7 paths, inside `touches`; tracker diff empty. `npx vitest run packages/translate/test/narrowed-to-nil.test.ts` → exit 0, 3 passed. `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical. `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-133` → each exit 0.
+- Mutants: 6 of my own choice, 6 killed by `narrowed-to-nil.test.ts` (`heldNilLands` never taken; the failure arm returning `()`; the `null` constructor for both nils; any conversion accepted as identity; the carrier branch off; the `??` condition without the nil left).
+- Probes: about 90 throwaway functions, run in Node and guarded in Lean: loops, closures, `switch`, `while`, `for…of`, destructuring, default and optional parameters, records, tuples, `Map#get`, `find`, `?.` over one and both nils, false predicates on a field, a tuple member and a call argument. No wrong value; the only rejections are F1 and F2. False predicates gave a model failure.
+- Deviations: 1 (claim below the load guard) is a process breach with no effect on the result, recorded; 2 and 3 accepted.
+- Baseline-only: no full check ran (§9.2).
+- Next: fix F1 with rows, cover or file F2, back to review.
