@@ -114,10 +114,10 @@ export function idleMeter(windowMs, read = readCpuTimes, now = () => performance
 }
 
 /**
- * GiB of memory a run needs to start (T-P6-157): the measured peak of a run of its kind and room for what is live to grow.
+ * GiB of memory a run needs to start (T-P6-157): the peak of a run of its kind and room for the run beside it to grow.
  * Measurements: scripts/check-steps/README.md.
  */
-export const START_MEMORY = { full: 24, suite: 10 }
+export const START_MEMORY = { full: 24, suite: 16 }
 /** A run that only memory holds back starts without it after this long: the memory may belong to somebody outside the queue. */
 export const MEMORY_WAIT_MS = 15 * 60_000
 

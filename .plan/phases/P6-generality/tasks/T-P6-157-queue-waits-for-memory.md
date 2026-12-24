@@ -3,7 +3,7 @@ id: T-P6-157
 title: "The heavy-run queue starts a run only when the machine has memory for it"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf149-impl-T-P6-157
 claimed_at: 2026-12-24T22:08:15Z
 size: S
@@ -44,10 +44,10 @@ A queued suite or full check waits while the machine is short of memory, and sta
 5. Update PROTOCOL §14 (the heavy-run queue only) and the README.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` → exit 0, with rows for: an idle processor and little memory (waits), enough of both (starts), unreadable memory files (starts on the processor alone)
-- [ ] Hand-applied mutants of the new condition, each killed
-- [ ] The measured peaks and the chosen bound are in the README
-- [ ] `node scripts/check-plan.mjs` and `npx vitest run tests/check-plan.test.ts` → exit 0
+- [x] `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` → exit 0, with rows for: an idle processor and little memory (waits), enough of both (starts), unreadable memory files (starts on the processor alone)
+- [x] Hand-applied mutants of the new condition, each killed
+- [x] The measured peaks and the chosen bound are in the README
+- [x] `node scripts/check-plan.mjs` and `npx vitest run tests/check-plan.test.ts` → exit 0
 - [ ] `pnpm check` exits 0: the sentinel's (PROTOCOL §9.2)
 
 ## Out of scope
@@ -56,3 +56,25 @@ A queued suite or full check waits while the machine is short of memory, and sta
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T22:47Z · wf149-impl-T-P6-157 · in-progress → review
+- Did: a queued run also waits until 24 GiB (full check) or 16 GiB (suite) were available over the last 20 s: the lowest `MemAvailable` of the window (`START_MEMORY`, `readAvailableMemory`, `memoryMeter` in `scripts/lib/check-slots.mjs`). Unreadable memory blocks nothing. A run that only memory holds back starts after 15 min (`MEMORY_WAIT_MS`), and its start line says so. Limits, order, pause and `--train` are unchanged.
+- `--status` prints the memory reading and both bounds beside the processor reading, and why the head of the queue waits: no place, or the reason the waiting run wrote into its own ticket. The owner record of a slot keeps both readings (`measure`). The slot directory goes away with the run, so what remains for a red run is the start line in its log, which has the same readings.
+- Bounds: measured read-only on live runs (40 min, 445 readings; none started for it). `packages/front` 4.2 GiB, `packages/translate` 4.2 GiB, the sentinel's green full check of 7fb75be36 15.4 GiB; T-P6-115 had 20.2 GiB for the full check. Reasons in the README, also why memory pressure is no condition.
+- Acceptance:
+  - `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts tests/check-plan.test.ts tests/suite-record.test.ts --maxWorkers=4` → exit 0, 397 passed
+  - `node scripts/check-plan.mjs` → exit 0 · `pnpm typecheck:packages` → exit 0 · `node scripts/check-front-hygiene.mjs` → exit 0 · `node scripts/check-plan.mjs --touches-diff T-P6-157` → exit 0
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Generators and check-steps: none reads a changed file. No §8.1 hub.
+- Mutations (hand-applied, all 23 killed; every test is in `tests/heavy-queue.test.ts`):
+  - unreadable memory blocks → `beside a live full check one suite runs …`; an unreadable file reads as 0 → `memory that cannot be read: the processor alone decides`
+  - the condition removed; readings never forgotten → `an idle processor and little memory …`
+  - the bound exclusive; no `measure` in the owner record → `enough of both …`
+  - memory read only when next; highest reading instead of lowest → `a run reads the memory while others are ahead of it …`
+  - no end of the wait; the clock restarts at every poll; the clock also runs while the processor holds the run back; the lifted wait not in the readings → `memory that never comes back …`
+  - the window edge; a failed reading keeps the old ones → `the meter gives the lowest reading …`
+  - a stale reason stays; no reason in the ticket; a full check gets the bound of a suite; no memory bound from `heavy.mjs`; `--status` without memory → `each kind waits for its own memory …`
+  - no reason for a full queue; every waiter gets the reason of the head → `beside a live full check one suite runs …`
+  - `TSL_HEAVY_MEMINFO` read for the shared queue → `the memory file cannot be changed for the shared queue`; the wait knob ignored → `starts after the longest wait …`
+- Limits: the bounds are fixed numbers, so memory that somebody outside the queue takes after the start is not foreseen. In the recording it fell to 4.4 GiB while the slots held 11.5 GiB. Copies of `heavy.mjs` in branches from before this merge do not have the condition.
+- Open: none. / Next: review.

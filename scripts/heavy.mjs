@@ -10,7 +10,8 @@
  * live full check, `--train` first. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY); a run waits
- * 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as TSL_VITEST_WORKERS.
+ * 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
+ * TSL_VITEST_WORKERS.
  *
  * A green `npx vitest run packages/<pkg>` leaves a record (T-P6-116, scripts/lib/suite-record.mjs). The same command on the
  * same code, tools and environment then prints `REUSED` with that record and exits 0 without a slot; `--fresh` runs it
