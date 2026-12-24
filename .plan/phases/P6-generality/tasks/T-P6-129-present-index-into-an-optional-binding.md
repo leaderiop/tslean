@@ -3,9 +3,9 @@ id: T-P6-129
 title: "A present index read bound to a wider optional type emits well-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf143-impl-T-P6-129
+claimed_at: 2026-12-24T16:14Z
 size: S
 priority: normal
 depends_on: [T-P6-104]
