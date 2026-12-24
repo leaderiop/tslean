@@ -3,7 +3,7 @@ id: T-TRK-51
 title: "The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: review
+status: done
 owner: wf143-impl-T-TRK-51
 claimed_at: 2026-12-24T16:18Z
 size: M
@@ -93,10 +93,10 @@ export interface CallForm {
 ## Acceptance criteria
 - [x] `rg -n 'REGEXP_ARGUMENT_FORMS|RECORD_OBJECT_FORMS|UNKNOWN_OBJECT_FORMS|DATE_HOST_STATICS' packages/*/src` → no match
 - [x] `rg -n 'form\.id (===|!==)' packages/*/src -g '!packages/tsir/src/builtins/**'` → no match
-- [ ] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir/test/forms-site-facts.test.ts packages/tsir packages/front` → exit 0; the guard is shown red on each planted pattern (handoff)
+- [x] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir/test/forms-site-facts.test.ts packages/tsir packages/front` → exit 0; the guard is shown red on each planted pattern (handoff) — reviewer: exit 1 on one timing test of `packages/front` that fails on `main` too (§9.2 rule 5, handoff), all else green
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0: deferred to the sentinel (§9.2)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -134,4 +134,22 @@ export interface CallForm {
 - Flakes: none
 - Deviations: (1) the `Date` fact is on the forms `Date.now` / `Date.parse`, which exist, not on the member rows, so `es/date-regexp.ts` is unchanged. (2) It is named `neverExternal`, not `hostState`: `Date.parse` is refused for its argument's `ToString`, and other forms that read host state (`Date.getLocal`, `Date.new:now`) do not carry it.
 - Open: the guard does not see a set typed `ReadonlySet<string>` (`LOCAL_TIME_FORMS`, `ownership/realm.ts`), as the task states: T-TRK-52. `String.matchAll:regexp` and the two `:regexp:fn` forms had no protocol site before and have none now.
+- Next: T-TRK-52 deletes the two `PENDING` rows of the guard.
+
+### 2026-12-24T17:26Z · wf143-rev-T-TRK-51 · review → done
+- Verdict: approved, merged under §9.2. No code or test change by the reviewer.
+- Diff: matches the Deliverables; no tracker edit; `--touches-diff` → exit 0. Deviations accepted: both `Date` statics have a form, so the fact on `CallForm` is one of the two places the task offers; `neverExternal` says what the consumer does, `hostState` would be false of `Date.parse`.
+- Acceptance, re-run (rebased onto 72b9fb6df; `main` then moved to d89663ce6: plan files and the heavy-run queue scripts of T-P6-136, nothing these suites read; after that rebase the guard test, `forms-site-facts`, typecheck and `check-plan` ran again → exit 0):
+  - both `rg` lines → exit 1, no match; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → exit 0, byte-identical; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0
+  - the guard test, `forms-site-facts`, `check-builtin-ids` and the wave's 8 extra files → exit 0, 375 passed
+  - `heavy.mjs --kind suite -- npx vitest run packages/tsir` → exit 0, 2149 passed, record bf901ac899d06028
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1: 9821 passed, 1 failed (next line)
+  - check-steps 71 (both), 72, 73, 74, 83, 85 → exit 0
+- Failure not of this task (§9.2 rule 5): `scale-sweep.test.ts` "20,000 interfaces in one module are extracted within 20 s", a timing quotient (host 4.19, bound 4). Its input holds interfaces only, no call, so `lowerCall` never runs. Whole file alone: branch 1 of 1 failed (load 29 to 35); clean `main` 1a6d4e1d9 2 of 3 failed (load 72: host 4.66; load 50: growth 5.13, bound 5). The case alone, alternating: `main` 4 of 4 passed, branch 3 of 4 passed (the failure at load 36 rising to 69). For the sentinel: the quotient is unstable at these loads.
+- Baseline-only: no full check run (§9.2); the front suite's only failure is the one above, which `main` has too.
+- Mutations: 11 applied, 10 killed, 1 equivalent.
+  - killed: `typeTest` dropped from `Array.isArray`; `site` dropped from `String.replaceAll:regexp`; every site read as the call; only `regexp-protocol` honoured; `unknown-own-keys` ignored; `record-object` ignored; `neverExternal` inverted; `neverExternal` dropped from `Date.now`; guard scan not recursive; a `Set<FormId>` planted in `packages/translate/src/facade.ts`
+  - equivalent: `regexp-protocol` ignored in `lowerCall` → 8803 front tests pass, and a throwaway fixture that reaches all five forms gives the same outcomes, diagnostics and TSIR. The call relation accepts these operands today. The set on `main` was as redundant; the task moves it as it is.
+- Regenerated artifacts (R4): none listed, none changed.
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree` with tsl/T-P6-108, exit 0)
 - Next: T-TRK-52 deletes the two `PENDING` rows of the guard.
