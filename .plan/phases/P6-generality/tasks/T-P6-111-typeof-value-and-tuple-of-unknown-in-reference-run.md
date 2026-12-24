@@ -3,7 +3,7 @@ id: T-P6-111
 title: "The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown`"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf146-impl-T-P6-111
 claimed_at: 2026-12-24T19:05Z
 size: S
@@ -88,7 +88,7 @@ All are loud, never a wrong value.
 ### 2026-12-24T19:51Z · wf146-rev-T-P6-111 · review → in-progress (changes requested)
 - Verdict: changes requested, one finding. Semantics, tests and mutants are sound; the branch is rebased onto dcec8f8eb.
 - Findings:
-  - [ ] **F1.** `packages/translate/src/model-run.ts:6` imports `declaredIndexKeepsOption` from `convert.ts`. `packages/translate/test/conversion-point-guard.test.ts` (T-FLOW-07, D-02 Decision 8c, import closure) refuses it: "model-run.ts may not import `declaredIndexKeepsOption` from convert.ts". It fails in the suite and alone, so it is no load flake; `main` has no such import. Either fix was tried here and passes the guard and the three neighbouring test files (21 tests); neither is committed:
+  - [x] **F1.** `packages/translate/src/model-run.ts:6` imports `declaredIndexKeepsOption` from `convert.ts`. `packages/translate/test/conversion-point-guard.test.ts` (T-FLOW-07, D-02 Decision 8c, import closure) refuses it: "model-run.ts may not import `declaredIndexKeepsOption` from convert.ts". It fails in the suite and alone, so it is no load flake; `main` has no such import. Either fix was tried here and passes the guard and the three neighbouring test files (21 tests); neither is committed:
     - (A, recommended: one rule, one home) add `"model-run.ts": ["declaredIndexKeepsOption"]` to `CONVERT_IMPORTS` with a comment that it is a type query and not the conversion API (precedent: `effect.ts` / `leanKey`, T-P5-03b). The guard file is outside `touches`: amend them on `main` first (§6.3); no active task lists it at this time.
     - (B, inside `touches`) drop the import and write the rule in place, with `tupleOfType(s.init.arr.type, …) === undefined` added to the former condition; correct the comment above it.
 - Added by the reviewer: fixture row `LIE_SECOND` (and its `REFUSED` entry). It kills the mutant "the member's declared type is always `elems[0]`", which survived before.
@@ -102,3 +102,21 @@ All are loud, never a wrong value.
 - Deviations: both accepted; the two runs started by mistake are no evidence. The rules' place outside `REFERENCE` is right (neither construct is a library form).
 - baseline-only: no (F1)
 - Next: fix F1, run the guard file with the task's test; the re-review repeats the translate suite and merges (§9.2).
+
+### 2026-12-24T19:53Z · wf146-impl-T-P6-111 · in-progress → review
+- Did: F1 fixed by option (A). `touches` amended on `main` first (`plan(amend)` 0de036683, §6.3; no active task lists the file); then one row `"model-run.ts": ["declaredIndexKeepsOption"]` in `CONVERT_IMPORTS` of `packages/translate/test/conversion-point-guard.test.ts`, with its reason: a type query on the initialiser, not the conversion API. No source file changed. Branch rebased onto `main` 0de036683, no conflict.
+- Acceptance:
+  - `npx vitest run packages/translate/test/conversion-point-guard.test.ts` → before the fix, on the rebased branch: 1 failed, 7 passed (F1's message)
+  - `npx vitest run` of that file, `typeof-value-in-constants`, `unknown-elements-in-constants` and `present-index-optional-binding` → exit 0, 4 files, 21 passed
+  - `npx vitest run` of `tests/vitest-projects.test.ts`, `constant-initialiser-16`, `constant-initialiser-17` and `constant-calls-function` → exit 0, 4 files, 108 passed
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-translate-imports.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-111`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0 each
+  - `npx vitest run packages/translate` → not run (§9.2 item 1: the reviewer's pre-merge gate)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Tree: 5acc04ae0ef0ec7792636981e3d77379c198257e (before this entry); base 0de036683ec14fee3fe98cadb7e462ed6d807c17
+- Baseline-only: no full run made
+- Probes: the row removed → the import-closure test fails; `model-run.ts` also importing `conversion` → the same test fails, so the row admits the one name only.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open: T-P6-149, as before.
+- Next: the reviewer runs the translate suite and merges (§9.2).
