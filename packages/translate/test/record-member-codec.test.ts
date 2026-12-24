@@ -93,6 +93,13 @@ describe("the Lean codec of a union with a record member (T-P6-135)", () => {
     expect(wrong.output).toContain("did not evaluate to `true`")
   })
 
+  it("a value of no member is refused with the `typeof` names the TypeScript codec uses, not the kind `record`", async () => {
+    const { view, codec, param, formOf } = await fixture()
+    const type = param("textOf")
+    const expected = /expected (a string or object \(\w+\))/.exec(codec.inhabits(int(1), type)!)![1]!
+    expect(leanDecoder(formOf(type), view)).toContain(`malformed "${expected}" v`)
+  })
+
   it("a record that holds such a union has a codec, one `mutual` block for a family; a record above a union has a structural encoder", async () => {
     const { mod } = await fixture()
     const emitted = moduleText(mod).join("\n")
