@@ -95,3 +95,22 @@ No test of `packages/translate/test/expression-chain-depth.test.ts` comes near i
 - Next: the merge train.
 
 train: ready
+
+### 2026-12-24T12:27Z · wf141-rev-T-P6-126 · review → review
+- Did: `main` moved during the review (T-P6-124 merged: `scripts/**`, `tests/load-flakes.test.ts`, `vitest.config.ts`); rebased again without conflict and repeated the pre-merge gate. Verdict unchanged: **approved (train)**.
+- Acceptance (at base 988b68cb7):
+  - `npx vitest run packages/translate/test/expression-chain-depth.test.ts` → exit 0, 20 passed (20), 9.8 s
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, run in full: 3502 passed (3502), 227 files; record 37e3ea3e9354c062
+  - the 8 train-bounce guard files → exit 0, 312 passed (312)
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-126` → exit 0 each
+- Tree: d097ae393a7522e47f42ec66c3538c9a6321c666 (before this entry); base d7a050432a04b3b7990082cc049e314fc2856f09, which adds only plan files (T-P6-130 filed) to the base tested
+- Baseline-only: not judged, no full check run
+- Probes: those of the entry above; no hunk of this task changed in the rebase
+- Regenerated artifacts: none listed
+- Flakes: none
+- Evidence: the commands above
+- Deviations: none
+- Open: none
+- Next: the merge train.
+
+train: ready
