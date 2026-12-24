@@ -3,15 +3,15 @@ id: T-P6-133
 title: "A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-133
+claimed_at: 2026-12-24T22:14Z
 size: S
 priority: normal
 depends_on: [T-P6-132]
 human_gate: null
 touches:
-  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/translate/test/narrowed-to-nil.test.ts"
   - "packages/translate/test/fixtures/narrowed-to-nil/**"
   - "fixtures/README.md"
