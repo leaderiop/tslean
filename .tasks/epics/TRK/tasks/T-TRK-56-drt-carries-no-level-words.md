@@ -3,7 +3,7 @@ id: T-TRK-56
 title: "DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check"
 phase: TRK
 lane: drt
-status: in-progress
+status: review
 owner: wf143-impl-T-TRK-56
 claimed_at: 2026-12-24T15:58Z
 size: S
@@ -83,13 +83,13 @@ export function dischargeInputDomain(decl: string, domain: SchemaParam, argument
 - **Kept unchanged (regression guards):** `packages/cli/test/claims.test.ts`, `packages/cli/test/verify.test.ts`, the DRT schema-domain cases of `packages/drt/test`.
 
 ## Acceptance criteria
-- [ ] `grep -rnE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → no match (D-08:388)
-- [ ] `rg -n 'describeDischarge|InputDomainDischarge\b' packages/drt/src` → no match
-- [ ] `npx vitest run tests/claim-level-words-guard.test.ts packages/drt/test/schema.test.ts packages/cli/test/claims.test.ts` → exit 0; the guard shown red on a planted line (handoff)
-- [ ] The digest's claims part is byte-identical (PROTOCOL §8 R3 `jq '{verdict, steps, summary, register, theorems}'` on `main` and the branch); the whole digest is byte-identical, or each non-claims change is justified in the handoff
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `grep -rnE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → no match (D-08:388)
+- [x] `rg -n 'describeDischarge|InputDomainDischarge\b' packages/drt/src` → no match
+- [x] `npx vitest run tests/claim-level-words-guard.test.ts packages/drt/test/schema.test.ts packages/cli/test/claims.test.ts` → exit 0; the guard shown red on a planted line (handoff)
+- [x] The digest's claims part is byte-identical (PROTOCOL §8 R3 `jq '{verdict, steps, summary, register, theorems}'` on `main` and the branch); the whole digest is byte-identical, or each non-claims change is justified in the handoff
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - `verify.ts`'s `InputDomainDischargeRecord` (`packages/cli/src/commands/verify.ts:231-237`) also spells `"ASSUMED"`. It is in `packages/cli`, the report's own record of `claims.ts`'s judgement, and outside D-08:388's scope: leave it.
@@ -101,3 +101,32 @@ export function dischargeInputDomain(decl: string, domain: SchemaParam, argument
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T16:06Z · wf143-impl-T-TRK-56 · in-progress → review
+- Did: `packages/drt/src/schema.ts`: `InputDomainDischarge` is now `InputDomainCount` (`schemaReachable`, `cases`, `outside`; no `before`, `after` or `reason`), `dischargeInputDomain` returns it, `describeDischarge` is deleted; `run.ts` is unchanged. `packages/drt/test/schema.test.ts`: the same cases assert the counts; the unreachable-schema case also feeds two arguments. New `tests/claim-level-words-guard.test.ts` (9 tests; it spawns nothing, so it is in the unit project).
+- Red on main: D-08:388's grep printed `packages/drt/src/schema.ts:140, 143, 154, 155, 158, 159`; the guard fails with main's `schema.ts` put back (1 failed, 8 passed).
+- Acceptance:
+  - `grep -rnE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → exit 1, no match
+  - `rg -n 'describeDischarge|InputDomainDischarge\b' packages/drt/src` → exit 1, no match
+  - `npx vitest run tests/claim-level-words-guard.test.ts tests/vitest-projects.test.ts packages/drt/test/schema.test.ts packages/cli/test/claims.test.ts` → 4 files, 208 passed
+  - Digest: `cmp` of main's and the branch's file → exit 0, whole and for the R3 `jq` claims part; `npx vitest run packages/cli/test/verify.test.ts -t "whose digest is the golden"` → 1 passed (the digest re-made on the branch is the golden)
+  - `pnpm typecheck:packages` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → deferred to the sentinel (§9.2)
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-TRK-56` → exit 0, 4 paths inside
+- Cheap gates: `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/drt-mutation.mjs --check-fresh` → fresh; no generator of the §7 map reads `packages/drt/src/schema.ts`.
+- Check-steps: 80 by its own argv with `--out .tmp/drt` (`drt --profile pr --pin .reports/tsl/drt/pr.json`) → exit 0, PASS, 27604 cases, 0 rises, and the new `pr.json` is byte-identical to the committed one; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 90-report-claims` → ok (409 declarations).
+- Tree: d76029be36c1fb595da430acd82bfe571548470c (code commit 41520197b; base f3aa4498a)
+- Baseline-only: no full run (§9.2); no failure in the runs above
+- Probes (mutation → killing test; 0 survivors):
+  - `schemaReachable: false` → `true`, and unreachable `cases: 0` → the argument count → "a schema that is not exported is not reachable"
+  - `schemaReachable: true` → `false` → 5 tests of `schema.test.ts`
+  - `!inSchemaDomain` inverted → 3 tests, among them "a single argument outside the schema is counted"
+  - `args[param]` → `args[0]` → "a domain at parameter 1 is checked at parameter 1"
+  - `// "PROVEN"` planted in `packages/smt/src/index.ts` → the guard's producer scan; `// status: "UNPROVEN"` planted in `packages/cli/src/commands/verify.ts` → the guard's CLI scan
+  - guard: owner exemption dropped → the CLI scan and the owner test; owner matched by file name only → the owner test; non-recursive scan → "the scan reads the producers and the CLI"
+- Regenerated artifacts: unchanged; claims-part diff empty
+- Flakes: none
+- Evidence: commit 41520197b
+- Deviations: none
+- Open: none
+- Next: the reviewer runs the package suite `packages/drt` (§9.2 step 3).
