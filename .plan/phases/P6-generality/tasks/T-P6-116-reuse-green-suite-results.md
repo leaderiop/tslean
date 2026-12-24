@@ -109,6 +109,6 @@ The 87 agents were 25 implementers, 36 reviewers, 13 fixers and 13 trains. Revie
   - Instruction 4: the import closure of the 13 scripts that package tests load or start, and of `vitest.config.ts`, names `.plan/` and `.tasks/` only in comments. This supports leaving out their `.md` and `.json` files for all six packages.
 - Regenerated artifacts: none
 - Flakes: none
-- Deviations: 1. full check not repeated after the rename: accepted (the tripwire test is green here; the solo run is the reviewer's). 2. an earlier full check stopped: accepted. 3. access times for `packages/cli` only: accepted on the closure above. 4. load read before and after the run, not at the failure: accepted, the three files pass alone. 5. `SPAWNING_TESTS` entry: accepted (§8). 6. no reuse with another environment: accepted.
+- Deviations: 1. full check not repeated after the rename: accepted (the tripwire test is green here; the solo run is the reviewer's). 2. an earlier full check stopped: accepted. 3. access times for `packages/cli` only: accepted on the closure above. 4. load read before and after the run, not at the failure: accepted; of the three files I re-ran only `lean-toolchain.test.ts` (green), the solo run covers `analyze.test.ts` and `drt-gate.test.ts`. 5. `SPAWNING_TESTS` entry: accepted (§8). 6. no reuse with another environment: accepted.
 - Open: none
 - Next: implementer closes F1 to F4 with `mutation → killing test` lines. The next review re-runs those four mutants, then the solo full check and the merge.
