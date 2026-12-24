@@ -44,11 +44,11 @@ export const made = (): I => new C()
 The record of `C` is the class's own, `{ n }`, so `C.constructor` is `extracted` and rightly builds it. The other three are `extracted` too. Measured on the branch of T-P6-120 (base `ca0c0a0ad`):
 
 - `c["inner"]`, also with a `const` key, becomes an array index read of a record; the Lean does not compile (type mismatch). Without the augmentation such a key is refused `TSL-E214`.
-- `C` into a record that requires `inner` (a returned or passed value, an array of `C`, `Pick<C, "inner">`): `extracted`; the Lean of a call with `new C()` does not compile.
+- `C` into a record that requires `inner` (a returned or passed value, an array of `C`, `Pick<C, "inner">`): `extracted`; the translator refuses each (`TSL-E512`, no conversion).
 - `new C()` into a record where `inner` is optional or may be `undefined`: Lean holds `none`, which is what the instance holds.
 - Refused already: `c.inner`, `c?.inner`, `this.inner`, a destructuring, `"inner" in c`, a spread, `Object.keys(c)`, and a parameter `c: C` into a record where `inner` is optional.
 
-No silent wrong result was found; the failure is loud but late, and the report counts the declarations as extracted.
+No silent wrong result was found: the translator or the Lean compiler stops each case, after the front end counted it as extracted.
 
 ## Read first
 - `refusedMergedRecord` and `lowerClassConstructor` in `packages/front/src/lower/module.ts`; `recordElementKey` in `packages/front/src/lower/expr.ts`; T-P6-96 (the same for functions), T-P6-120

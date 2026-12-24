@@ -41,7 +41,7 @@ Every declaration is `extracted`. The record of `C` holds `n` only, and the tran
 - The same with a required method `inner(): number` in the class: Lean compiled, `true`; Node `false`.
 - With `get inner(): number` and `readonly inner?: number` in `I`, the Lean text has the same `inner := none` (the evaluation was not run); Node gives `false`.
 - With a parameter `c: C` in place of `new C()`, the caller is refused `TSL-E305`: only a value taken as exact passes.
-- With a required member in `I`, the Lean does not compile (loud).
+- With a required member in `I`, the translator refuses `p` (`TSL-E512`, no conversion).
 
 Measured on the branch of T-P6-120 (base `ca0c0a0ad`), which changes the constructor of merged classes only.
 
