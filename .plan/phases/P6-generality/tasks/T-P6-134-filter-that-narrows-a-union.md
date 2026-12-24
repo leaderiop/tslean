@@ -3,17 +3,19 @@ id: T-P6-134
 title: "`xs.filter` with a callback that narrows a union (`filter((u) => typeof u === \"string\")`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf148-impl-T-P6-134
+claimed_at: 2026-12-24T23:47Z
 size: M
 priority: normal
 depends_on: [T-P6-108]
 human_gate: null
 touches:
   - "packages/translate/src/facade.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/translate/test/narrowing-filters.test.ts"
   - "packages/translate/test/fixtures/narrowing-filters/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
