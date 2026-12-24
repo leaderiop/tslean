@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 31 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 481 |
+| `done` | 482 |
 | `dropped` | 18 |
 | **total** | **547** |
 
@@ -592,7 +592,7 @@ Sizes: S = 213, M = 251, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-116](phases/P6-generality/tasks/T-P6-116-reuse-green-suite-results.md) | A package suite that passed on a tree is not run again on the same tree | process | M | ★ | T-P6-115 |  | `done` | wf138-impl-T-P6-116 |
 | [T-P6-117](phases/P6-generality/tasks/T-P6-117-skip-paused-mutation-gate-tests.md) | While mutation runs are paused, the ci profile also skips the tests of the mutation gate | process | S |  | — |  | `done` | wf138-impl-T-P6-117 |
 | [T-P6-118](phases/P6-generality/tasks/T-P6-118-check-step-input-hash.md) | A slow check-step whose inputs did not change since a green run is not repeated | process | M | ★ | T-P6-115 |  | `done` | wf138-impl-T-P6-118 |
-| [T-P6-119](phases/P6-generality/tasks/T-P6-119-split-the-slowest-test-files.md) | The longest test files no longer decide how long a full check takes | process | M | ★ | T-P6-114, T-P6-115 |  | `claimed` | wf138-impl-T-P6-119 |
+| [T-P6-119](phases/P6-generality/tasks/T-P6-119-split-the-slowest-test-files.md) | The longest test files no longer decide how long a full check takes | process | M | ★ | T-P6-114, T-P6-115 |  | `done` | wf138-impl-T-P6-119 |
 | [T-P6-120](phases/P6-generality/tasks/T-P6-120-constructor-of-a-merged-class.md) | The constructor of a class merged with an interface builds a record without the interface's fields | front | S |  | T-P6-102, T-P6-106 |  | `todo` | — |
 | [T-P6-121](phases/P6-generality/tasks/T-P6-121-check-plan-programmes.md) | check-plan holds more than one programme in the .tasks root: each programme has its own finding register, epics and exit | process | M | ★ | T-P6-115, T-P6-116 |  | `todo` | — |
 | [T-P6-122](phases/P6-generality/tasks/T-P6-122-scale-sweep-bounds-under-load.md) | scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear | process | M | ★ | — |  | `todo` | — |
