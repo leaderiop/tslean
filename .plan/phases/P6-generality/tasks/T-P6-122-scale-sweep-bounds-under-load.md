@@ -3,7 +3,7 @@ id: T-P6-122
 title: "scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf141-impl-T-P6-122
 claimed_at: 2026-12-24T12:03Z
 size: M
@@ -55,7 +55,7 @@ One such failure turns a full check red and costs its task another one.
 ## Acceptance criteria
 - [x] The file alone: 50 runs, 0 failures, with the loads recorded
 - [x] `packages/front` through the heavy-run queue, or as PROTOCOL §7 says at that time → exit 0
-- [ ] Hand-applied mutants: a checkpoint that copies the mapper's tables, a walk of every declaration per literal, and a constant-factor slowdown, each killed
+- [x] Hand-applied mutants: a checkpoint that copies the mapper's tables, a walk of every declaration per literal, and a constant-factor slowdown, each killed
 - [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -133,3 +133,39 @@ One such failure turns a full check red and costs its task another one.
 - Flakes: none
 - Deviations: the implementer's new claim instead of a change request: accepted, the task was `todo`. Local Node is v26.13.0; the pinned 22.22.0 is not installed here, so it was not run on it.
 - Next: fix F1 and F2. The next review repeats 24 runs of `walk`.
+
+### 2026-12-24T17:16Z · wf141-impl-T-P6-122 · in-progress → review (F1 and F2 fixed)
+- Did (`packages/front/test/scale-sweep.test.ts` only):
+  - **F1.** The literals case runs at n = 20,000 instead of 10,000, because the share of a quadratic walk grows with n. Its title now begins "20,000 interfaces, each with an object literal" (no entry in `scripts/test-time-budgets.json` names it), so `-t "10,000 interfaces"` no longer selects anything. Its timeout is 2 x `BUDGET_MS`: with the walk, two measurements took up to about 230 s, and the failure should name the quotients. Bounds: literals growth 7, cpu 15 (were 6.5 and 12 at the old n); interfaces cpu 7.5 (was 8.5).
+  - **F2.** The table above `SCALE_BOUNDS` holds the new ranges, with run counts and loads. It replaces the values of the first handoff entry, and Open 5 there is void.
+- `walk` is the reviewer's mutant (`recordsShaped(fieldSignature(fields))` → `decls.values()`). Ranges are over single measurements, first and repeated:
+
+  | | runs | loads | growth | cpu | killed |
+  |---|---|---|---|---|---|
+  | literals, unchanged | 50 | 20.0 to 57.1 | 3.96 to 6.17 | 7.56 to 11.86 | none failed |
+  | literals, `walk` | 24 | 13.4 to 32.5 | 7.81 to 29.19 | 18.89 to 59.83 | 24 of 24 |
+  | interfaces, unchanged | 50 | 20.0 to 57.1 | 4.13 to 5.65 | 4.22 to 6.10 | none failed |
+  | interfaces, `ct0.01` | 21 | 11.8 to 33.2 | 3.85 to 6.20 | 7.98 to 13.53 | 21 of 21 |
+  | literals, `ct0.01` | 21 | 13.7 to 38.3 | 3.70 to 5.30 | 14.34 to 38.47 | 21 of 21 at cpu 13; 20 of 21 at 15 |
+
+  For `walk`, all 48 measurements are over both final bounds, so growth alone and cpu alone each kill it.
+- The bounds moved while measuring. The mutant runs used literals 8 / 13 and interfaces cpu 7.75. The 50 file runs used literals 6.75 / 12 and interfaces 7.75. Those 50 runs reached cpu 11.86, too near 12, hence 15. Every unchanged measurement above is under the final bounds, and every `walk` one over them. The final bounds were then run themselves: `walk` 6 of 6 killed (growth 10.68, cpu 20.89 at the least), `ct0.01` 6 of 6 in both cases.
+- Acceptance:
+  - [x] the file alone: `seq 1 50 | xargs -P5 … npx vitest run packages/front/test/scale-sweep.test.ts` → 50/50 exit 0, no measurement repeated (bounds as said above). The file was not run 50 times again with the final bounds: the literals bounds are looser, and the interfaces cpu bound of 7.5 is above the 6.71 of all 200 runs recorded in this log.
+  - [x] `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front`, final bounds → exit 0, 212 files, 9804 passed, load 23.9 at the start, `RECORDED` record 2b7a1d78db59827d.
+  - [x] mutants, `-t interfaces`, 3 runs each, 3 of 3 killed: `copy` (both cases, growth 15.00 at the least), `cp0.3` (both, cpu 11.95 and 22.32), `nr0.9` (literals, cpu 19.84), `twice` (both, round trips 5.43 and 7.07). `walk` and `ct0.01`: the table.
+  - [x] `node scripts/check-plan.mjs` → exit 0.
+  - [ ] `TSL_CHECK_PROFILE=ci pnpm check`: deferred to §9 step 5 / the train.
+- The path under Stryker (growth only), `instrumented` forced to true: unchanged 6 of 6 pass (growth 3.88 to 5.90, loads 64 to 77), `walk` 6 of 6 fail (8.04 to 12.34). No Stryker run was made, so real instrumentation at n = 20,000 is unmeasured.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-122` → 0; `npx vitest run tests/vitest-projects.test.ts` → 0.
+- Tree: 33ad86f3a (before this entry), base 5b2039585, not rebased
+- Baseline-only: not run (full check deferred)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open:
+  1. The literals case costs more: about 22 to 39 s for its n run (wall, loads 23 to 53), against about 8 to 9 s at n = 10,000 and a load near 20.
+  2. `ct0.01` can pass the literals case (1 of 21 runs at bound 15); the interfaces case is what kills it. Its least single measurement there is 7.98 against 7.5, and the lower of two measurements decides.
+  3. The CPU quotients are not independent of the load: the literals' cpu was at most 9.2 at loads of 19 to 23 and up to 11.86 above 40.
+  4. Opens 1 to 4 of the first entry still hold.
+- Next: the reviewer repeats `walk` with `-t "20,000 interfaces, each"` (2 to 4 minutes per run).
