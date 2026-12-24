@@ -3218,8 +3218,9 @@ function literalPropertyNamed(ctx: LowerContext, node: Node, key: string): Node 
  * (`lowerObjectLiteral`), so T-P6-62's located refusal of a member key stays first. A binary expression is not either:
  * TypeScript gives its operands (`a ?? b`, `a || b`, `p = o`, `(f(), o)`) the contextual type, so each is judged. Nor
  * `new`: a `new C(…)` at a record class type is the class itself or a subclass, whose construction is refused TSL-E205.
- * A function literal is judged too, after its body (`lowerLambda`, `lowerFunctionLike` of a constant, T-P6-103): what it returns is judged at the returned
- * expression, but its parameters' annotations, and a result annotation, are types of its own. */
+ * A function literal is judged too, after its body (`lowerLambda`, `lowerFunctionLike` of a constant, T-P6-103): what it
+ * returns is judged at the returned expression, but its parameters' annotations, and a result annotation, are types of its
+ * own. */
 const WIDER_VALUE_KINDS: ReadonlySet<number> = new Set<number>([
   SyntaxKind.Identifier,
   SyntaxKind.PropertyAccessExpression,

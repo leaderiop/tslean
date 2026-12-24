@@ -58,6 +58,9 @@ export const asyncParam: (w: W) => Promise<Pt> = async (p: Pt) => p
 export const asyncResult: (w: W) => Promise<Pt> = async (w: W): Promise<W> => w
 export const asyncReturned: (w: W) => Promise<Pt> = async (w: W) => w
 export const safeAsync: (w: Same) => Promise<Pt> = async (p: Pt) => p
+export const listFirst: (ws: readonly W[], n: number) => Promise<number> = async (ps: readonly Pt[]) => ps.length
+export const toVoid: (w: W) => void = async (p: Pt) => { return }
+export const toUnknown: (w: W) => unknown = async (p: Pt) => p
 export function flat(ws: readonly W[]): readonly Pt[] { return ws.flatMap((p: Pt) => [p]) }
 export function filterThrows(ws: readonly W[]): readonly W[] { return ws.filter((p: Pt) => { if (p.x > 1) throw p; return true }) }
 function throwing(p: Pt): boolean { if (p.x > 1) throw p; return true }
@@ -71,6 +74,14 @@ export function resultBeside(xs: readonly W[]): number { return eachList<Pt>((n:
 export function restOfTarget(): number { return eachRest((n: number, a: Pt, b: Pt) => 1) }
 export function restOfBoth(): number { return eachRest((n: number, ...ps: readonly Pt[]) => 1) }
 export function restSecond(): number { return eachRest((n: number, a: Same, b: Pt) => 1) }
+`,
+  "service.ts": `import { Context, Effect } from "effect"
+import type { Pt, Same, W } from "./literals.ts"
+export interface StoreShape { readonly put: (p: Pt) => Effect.Effect<number> }
+export class Store extends Context.Service<Store, StoreShape>()("Store") {
+  static readonly put: (w: W) => Effect.Effect<number, never, Store> = (p: Pt) => Store.use((s) => s.put(p))
+  static readonly safe: (w: Same) => Effect.Effect<number, never, Store> = (p: Pt) => Store.use((s) => s.put(p))
+}
 `,
   "unions.ts": `${CLASSES}export interface WTA { readonly k: "a"; readonly x: number; readonly z: number }
 export interface WTB { readonly k: "b"; readonly y: number; readonly z: number }
@@ -204,6 +215,14 @@ it("the instance of a generic constant is judged as the constant is", T, async (
   expect(outcomes.filter((o) => o.decl.startsWith("v:literals.ts#constGeneric"))).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E214"] })])
 })
 
+it("the accessor of a service is judged as a constant is", T, async () => {
+  const { program, outcomes } = await extraction()
+  const of = (name: string): unknown => outcomes.find((o) => o.decl === `v:service.ts#Store.${name}`)
+  expect(of("put")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+  expect(of("safe")).toMatchObject({ status: "extracted" })
+  expect(program.diagnostics.filter((d) => d.span?.file === "service.ts").map((d) => d.message)).toEqual([expect.stringContaining("(at `(param 1)` of the value) flows to the class type Pt:")])
+})
+
 describe("a type the mapper has no whole TSIR type for, or that holds an `unknown`, is related in its other parts", () => {
   it.each([
     ["flat", "(param 1)", "Pt"],
@@ -218,6 +237,11 @@ describe("a type the mapper has no whole TSIR type for, or that holds an `unknow
     ["asyncParam", "(param 1)", "Pt", "async (p: Pt) => p"],
     ["asyncResult", "()", "Pt"],
     ["asyncReturned", "", "Pt", "w"],
+    // A last array parameter is no rest parameter.
+    ["listFirst", "(param 1)[]", "Pt"],
+    // The position maps as a whole, the literal does not.
+    ["toVoid", "(param 1)", "Pt"],
+    ["toUnknown", "(param 1)", "Pt"],
   ])("%s is refused at %s", T, refusedIn("literals.ts"))
 
   it.each(["safeFlat", "safeAsync"])("%s, which drops nothing at a class, is extracted", T, extractedIn("literals.ts"))
