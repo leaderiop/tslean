@@ -57,6 +57,7 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
   it("keeps the option in a field: of a record declared earlier, and of the union itself", async () => {
     const { fields } = await fixture()
     expect(fields("RecordOOwnPlace")).toEqual({ o: "Opt<U, undef>", own: "Opt<Own, null>", place: "Opt<U, undef>" })
+    expect(fields("RecordNullTwiceOwnUndefTwice")).toEqual({ own: "Opt<Own, null>", undefTwice: "Opt<U, both>", nullTwice: "Opt<U, both>" })
     expect(fields("OwnY")).toEqual({ next: "Opt<Own, null>" })
   })
 
@@ -65,6 +66,12 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
     const unions = module.types.filter((t) => t.k === "union").map((t) => t.name.replace(/-[0-9a-f]{12}$/, ""))
     expect(unions.filter((name) => ["Opt", "Paren", "Again", "Early", "place", "UnionAB"].includes(name))).toEqual([])
     expect(unions).toEqual(expect.arrayContaining(["U", "Own", "More", "Flag"]))
+  })
+
+  it("keeps two instances of one generic alias apart", async () => {
+    const { parameter, fields } = await fixture()
+    expect([parameter("numRes"), parameter("strRes")]).toEqual(["Opt<NumRes, undef>", "Opt<StrRes, null>"])
+    expect([fields("NumResOk"), fields("StrResOk")]).toEqual([{ v: "num" }, { v: "str" }])
   })
 
   it("a namespace's alias of the same name is not the module's", async () => {

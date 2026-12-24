@@ -11,6 +11,12 @@ export type Own = { readonly k: "x"; readonly n: number } | { readonly k: "y"; r
 export type OwnAlias = Own
 export type More = Own | { readonly k: "z" } | undefined
 export type Many = readonly Own[]
+/** Declared after the aliases it names; the nils repeat. */
+export type Later = { readonly own: Own; readonly undefTwice: (U | undefined) | null | undefined; readonly nullTwice: (U | null) | undefined | null }
+/** Two instances of one generic alias are two unions, each under the alias that adds the nil. */
+export type Res<T> = { readonly r: "ok"; readonly v: T } | { readonly r: "no" }
+export type NumRes = Res<number> | undefined
+export type StrRes = Res<string> | null
 export type Flag = { readonly ok: true; readonly v: number } | { readonly ok: false } | undefined
 
 /** An alias of a namespace is not the module's of the same name. */
@@ -36,6 +42,9 @@ export const ownAlias = (v: OwnAlias): boolean => v === null
 export const more = (v: More): boolean => v === undefined
 export const many = (v: Many): number => v.length
 export const flag = (v: Flag): boolean => v === undefined
+export const later = (v: Later): boolean => v.own === null
+export const numRes = (v: NumRes): boolean => v === undefined
+export const strRes = (v: StrRes): boolean => v === null
 export const inner = (v: Inner.Opt): boolean => v === undefined
 export const ofInner = (v: OfInner): boolean => v === undefined
 export const optFails = (v: OptFails): boolean => v === undefined
