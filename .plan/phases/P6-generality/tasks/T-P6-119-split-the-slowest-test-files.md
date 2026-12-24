@@ -3,7 +3,7 @@ id: T-P6-119
 title: "The longest test files no longer decide how long a full check takes"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf138-impl-T-P6-119
 claimed_at: 2026-12-24T03:09:47+01:00
 size: M
@@ -65,7 +65,7 @@ Added 2026-12-23 by the orchestrator: `packages/front/test/lower-panic.test.ts` 
 - [x] The full names of the tests before and after are listed and equal, or each change is explained
 - [x] `npx vitest run` of each changed file → exit 0; wall times before and after, with the loads, in the handoff
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - Tests that share one `.lake` must not build at the same time.
@@ -128,3 +128,37 @@ Added 2026-12-23 by the orchestrator: `packages/front/test/lower-panic.test.ts` 
 - Deviations: 1. Touches amended twice on `main` (the split files and supports; then `tests/longest-first-order.test.ts`, whose uncommitted first draft was written minutes before that amendment landed: its script had failed on a quoting error and committed nothing). 2. Under the full check's load a `lower-panic` shard still takes up to a quarter of the vitest phase; alone they take 55 to 99 s.
 - Open: `scripts/check-steps/README.md` still says `lower-panic.test.ts` takes about 800 s (T-P6-118 holds that file). `scale-sweep`, `panic-survivors`, `analyze-lean-replay`, `internal-error-sweep` and `expression-chain-depth` are now among the longest files; not in this task's scope.
 - Next: reviewer: the diff matches §7 exception (b), so §9 step 5 is solo. A new panic fixture and its `SWEEP` row now go into `support/lower-panic-sweep.ts`: T-P6-120, which lists `lower-panic.test.ts`, needs that path in its touches.
+
+### 2026-12-24T09:33Z · wf138-rev-T-P6-119 · review → done (approved, `train: solo`)
+- Did: §9 steps 1 to 5. Merged solo: §7 exception (b), `vitest.config.ts`. Rebased onto `main` c83906287 (T-P6-116), then onto 178396bcc (T-P6-118); no conflict.
+- Diff: comparing the old files with the split ones line by line leaves only moves, exports, hooks each file registers itself, and the described changes. Tracker diff empty.
+- Acceptance:
+  - Names, from my own JSON reports of the old and the new files (`-t __none__`): 531 before, 533 after; the 531 are identical, the two new ones are the T-P6-119 tests of `lower-panic.test.ts`
+  - `npx vitest run packages/front/test/lower-panic --maxWorkers=1` (four files, one worker, so shared module state is exercised) → exit 0, 399 passed; `lower-panic` 75 s, `-queries` 88 s, `-classes` 85 s, `-fixtures` 87 s, load 25 to 31
+  - `npx vitest run <the other 8 changed files> --maxWorkers=4` → exit 0, 134 passed; `verify` 80 s, `verify-project` 177 s, `verify-interrupt` 49 s, `report` 42 s, `report-wide` 94 s, `oracle` 31 s, `oracle-native` 76 s, `name-capture` 98 s, load 29 to 35 (they ran beside each other)
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-119` → exit 0, 20 paths
+  - `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` on tree e8e215dee (commit 441bad8b1) → exit 1 in vitest only: 18,402 tests, the 3 known `evaluate-decision.differential` failures and 3 load flakes (below). The line is ticked on the §7 meaning of green.
+- Old sweep against new sweep on a broken front end (`PANIC_STATIC=0`):
+  - the panic check of `certain` removed from `tsapi.ts`: 70 failing tests in the old file, 70 in the four new ones, same names and same messages (keys and positions included)
+  - 9 `certain` wraps removed in `map-type.ts` and `expr.ts`: the same single failure, same message
+- Probes (mutation → killing test), 14, 12 killed:
+  - cache key without line numbers; cache key of the 5 innermost frames → "a read's key is the one its own stack gives"
+  - `shardOf` with the budgeted test inverted; `pairsOf` without one target → "every file of the sweep declares its shard, …"
+  - materialized projects not forgotten after a file → 23 failures of `-classes` and `-fixtures` in one worker
+  - rank ignores the list's order; rank compares the full path; a listed file that does not exist → `tests/longest-first-order.test.ts`; unlisted files dropped → vitest finds no test file, exit 1
+  - closure of the module alone; a base translated from another module text → "over every TSIR golden of the corpus, …"
+  - `eachReportTest` not called in `report-wide` → 10 failures
+  - survivors: a closure that is not transitive (the emission equals the whole corpus's for every module today, and the test asserts that equality, so a wrong closure cannot pass unseen); `panic-survivors` moved to the other shard (each pair is still swept once)
+- Cheap gates, on the final rebased tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-lean-seam`, `check-extract-callers`, `check-translate-imports`, the five generators with `--check` → exit 0 each
+- Main moved during the full check (T-P6-118: `scripts/**`, one `SPAWNING_TESTS` line, no package). Re-run on the final tree: `npx vitest run` of `step-record`, `suite-record`, `longest-first-order`, `vitest-projects`, `stryker-lean-skip`, `run-check`, `check-extract-callers`, `mutation-scope`, `t-p5-08-adapter-boundary` → exit 0, 248 passed
+- Baseline-only: no (3 load flakes besides the 3 known failures)
+- Flakes, 1-minute load 28 to 84 in the last 22 minutes of the vitest phase, not sampled at each failure; both files re-run alone, all 183 tests passed, load 24.4 at the start and 28.8 at the end:
+  - `packages/cli/test/analyze.test.ts` "analyzes a project and writes a schema-valid report" and "respects the depth flag": 30 s test timeout
+  - `packages/drt/test/tsrunner.test.ts` "a nested timer (20 ms then 20 ms) that exits is the same: returned, one fault": a wall-clock window
+- Time in the full check (vitest phase 1719 s): the longest files were `verify-project` 444 s, `lower-panic-queries` 426 s, `lower-panic-fixtures` 417 s, `analyze-lean-replay` 415 s, `axiom-audit` 397 s. No file stands out as the bound any more, but under this load the longest is still 26 % of the phase, and the phase itself was not shown to be faster.
+- Regenerated artifacts: none in the diff
+- Deviations: 1. Two full checks were started. The first stopped at step 81, before vitest: two `lean` processes exited 137, and the kernel log shows the out-of-memory killer killed two at 07:16 and 07:18 (another user's jobs, load up to 283). In the second run step 81 passed. 2. The implementer's two touches amendments are on `main`, so they are in order.
+- Open, none blocks:
+  - The comment of `LONGEST_FIRST` says it lists the files of about a minute or more, longest first. It does not: `verify`, `report-wide` and `verify-interrupt` are missing, and `lower-panic-fixtures` comes before two longer files. The order works; the comment or the list should follow the other.
+  - `scripts/check-steps/README.md` still says `lower-panic.test.ts` takes about 800 s; T-P6-118 no longer holds that file.
+  - T-P6-120 needs `packages/front/test/support/lower-panic-sweep.ts` in its touches.
