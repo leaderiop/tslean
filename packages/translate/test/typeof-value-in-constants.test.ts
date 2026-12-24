@@ -26,6 +26,7 @@ const REFUSED: Readonly<Record<string, RegExp>> = {
   LIE_UND: ABSENT,
   LIE_NUL: ABSENT,
   LIE_LET: ABSENT,
+  LIE_SECOND: ABSENT,
 }
 
 const always = (test: TsirExpr): TsirExpr => ({ k: "lit", value: true, type: test.type, span: test.span })

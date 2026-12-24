@@ -97,3 +97,6 @@ function lieNull(t: [string | null, string]): number { return t[0] !== null ? t[
 export const LIE_NUL = lieNull(nullOr(null))
 function lieLet(t: [string | undefined, string]): number { if (t[0] !== undefined) { const x = t[0]; return x.length } return -1 }
 export const LIE_LET = lieLet(undefinedOr(undefined))
+function orUndefined(x: string | undefined): [string, string | undefined] { return ["a", x] }
+function lieSecond(t: [string, string | undefined]): number { return t[1] !== undefined ? t[1].length : -1 }
+export const LIE_SECOND = lieSecond(orUndefined(undefined))
