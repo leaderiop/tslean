@@ -42,6 +42,20 @@ interface Run {
   readonly typeErrors: readonly string[]
   readonly flows: "ok" | string
   readonly ms: number
+  /** The same run on {@link threadCpu}'s clock, in ms. */
+  readonly cpu: number
+}
+
+/** The CPU time of the calling thread in ms (`process.threadCpuUsage`: Node 23.9 and 22.19).
+ * Unlike the wall clock it counts neither the time the thread waits for a core nor the time it waits for the checker
+ * process, so other processes change it little; unlike `process.cpuUsage` it does not count the other test files vitest
+ * runs in sibling threads of this process. An older runtime that `engines` still admits has only the wall clock. */
+const threadCpuUsage = (process as unknown as { readonly threadCpuUsage?: () => { readonly user: number; readonly system: number } }).threadCpuUsage
+const HAS_THREAD_CPU = typeof threadCpuUsage === "function"
+const threadCpu = (): number => {
+  if (!HAS_THREAD_CPU) return performance.now()
+  const { user, system } = threadCpuUsage!.call(process)
+  return (user + system) / 1000
 }
 
 async function run(source: string): Promise<Run> {
@@ -51,6 +65,7 @@ async function run(source: string): Promise<Run> {
   writeFileSync(join(dir, "index.ts"), source)
   const typeErrors: string[] = []
   const started = Date.now()
+  const startedCpu = threadCpu()
   const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), {
     repoRoot: dir,
     onLoaded: (project) => {
@@ -70,7 +85,7 @@ async function run(source: string): Promise<Run> {
     statuses.set(o.decl.split("#")[1] ?? o.decl, key)
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
-  return { dir, program, statuses, counts, typeErrors, flows, ms: Date.now() - started }
+  return { dir, program, statuses, counts, typeErrors, flows, ms: Date.now() - started, cpu: threadCpu() - startedCpu }
 }
 
 /** The loader's refusal of a whole project (`TSL-E005`, `TSL-E006`): no modules, one located diagnostic. */
@@ -82,42 +97,80 @@ function loaderRefusal(r: Run): { readonly code: string; readonly span: SourceSp
 /** A budget for one case: generous (the full gate runs under load), but a hang or a cubic blow-up still fails. */
 const BUDGET_MS = 150_000
 
-/** The most the extraction time of the 10,000-literal case may grow from n/4 to n declarations. Measured by T-P2-137
- * (its handoff has the table): linear 3.5 to 4.5 uninstrumented and 3.1 to 4.4 in front's Stryker sandbox; with
- * `namedRecordOf` back to a walk of every declaration per literal 5.6 to 6.8 and 11.1; with a checkpoint that copies
- * the mapper's tables 9.7 to 10.0 and 8.5. */
-const LINEAR_GROWTH_BOUND = 5
+/** The most the thread CPU time of an extraction may grow from n/4 to n declarations (T-P2-137, on the CPU clock since
+ * T-P6-122). Measured by T-P6-122 (its handoff has the table): linear 3.9 to 5.0, garbage collection being the part
+ * above 4; `namedRecordOf` back to a walk of every declaration per literal 7.7 to 8.0; a checkpoint that copies the
+ * mapper's tables 11.2 to 16.4. */
+const LINEAR_GROWTH_BOUND = 6
 
-/** T-P4-23: the most an extraction may cost, as a multiple of {@link checkerPass} over the same project, measured in the
- * same process right after it. This replaced an absolute 20 s bound, which the GitHub runner (4 vCPUs) failed in all
- * 16 runs for 10,000 literals and in 8 for 20,000 interfaces: the runner took 2.5 to 3.5 times as long as the development
- * machine (21 to 31 s for 10,000 literals, against 7 to 9 s), so one wall-clock bound could not hold on the slower host
- * without being too loose to catch anything on the faster one.
+/** The most an extraction may cost as a multiple of {@link checkerPass} over the same project, measured in the same
+ * thread right after it (T-P4-23: no absolute bound holds on both the GitHub runner and the development machine):
+ *  - `cpu`: the thread CPU time of the extraction against that of the pass;
+ *  - `roundTrips`: the requests the extraction sends to the checker process against those of the pass.
  *
  * What the calibration reads: the TypeScript 7 checker itself (another process, answering over its synchronous API),
  * through the raw `typescript/unstable/sync` objects and never through front's code. It opens its own API session on
  * the project, collects the same diagnostics `withProject` collects, and asks the native checker
  * (`getTypeAtLocation`, `typeToString`, `getPropertiesOfType`, `getTypeOfSymbol`) about every declared name. So it pays
- * the host's cost of the checker process, its round trips and the decoding of its answers, and none of front's: not the
- * checker adapter (`CheckerAdapter`, `contain`, `wrapType` in `src/tsapi.ts`), not the loader's own passes, not the
- * lowering. The quotient is therefore the cost of everything front does on top of the checker (adapter and lowering
- * alike), per unit of this host's checker speed. A constant-factor slowdown anywhere in front raises it; a slower host
- * slows both sides. (Until review F1 the pass read the checker through the adapter, so a slowdown in the adapter slowed
- * both sides and was not caught: a 0.1 ms busy-wait in `contain` made the extraction 10 times slower and passed.)
+ * for the requests and the decoding of their answers, and for none of front's code: not the checker adapter
+ * (`CheckerAdapter`, `contain`, `wrapType` in `src/tsapi.ts`), not the loader's own passes, not the lowering. A
+ * constant-factor slowdown anywhere in front raises the quotient; a slower host slows both sides. (Until review F1 of
+ * T-P4-23 the pass read the checker through the adapter, and a slowdown there was not caught.)
  *
- * Measured (T-P4-23 handoff) on the development machine under load and pinned to 2 cores beside 4 busy loops (about
- * 2.4 times slower in wall-clock time, the runner's slowdown, where the old bound failed); each multiple sits between
- * that range's top and the quotient of an extraction made about twice as slow on the same host (by a busy-wait in the
- * lowering or in `contain`). The quotient is judged only uninstrumented: Stryker instruments front (the lowering and
- * the adapter), not the checker, so instrumentation would raise it without a regression. */
-const CHECKER_MULTIPLE = { literals: 6, interfaces: 4 } as const
+ * T-P6-122: the two sides were wall-clock times, and other processes moved the quotient over its bound (7.86 against 6)
+ * on unchanged code. The CPU clock leaves out the waits, for a core and for the checker process, so it moves little with
+ * the load, and a slowdown of front stands out more: an extraction made twice as slow has about 2.5 times the quotient.
+ * It hides the checker's side of the cost, which the round trips cover: they are a count, the same in every run, so
+ * their bound can be close. What neither sees is a question that costs the checker more at the same number of questions.
+ * Measured (T-P6-122 handoff): CPU 4.3 to 5.4 for the interfaces and 7.0 to 8.6 for the literals, against 11.3 and 14.8
+ * at the least under the planted slowdowns; round trips 2.72 and 3.57 in every run. The bounds hold for uninstrumented
+ * code only: Stryker instruments front, not the checker pass. A change of front that asks the checker more on purpose
+ * raises `roundTrips` here, with its reason. */
+interface CheckerMultiple {
+  readonly cpu: number
+  readonly roundTrips: number
+}
+const CHECKER_MULTIPLE = { literals: { cpu: 12, roundTrips: 4 }, interfaces: { cpu: 8, roundTrips: 3 } } as const satisfies Record<string, CheckerMultiple>
 
-/** The calibration of {@link CHECKER_MULTIPLE}: the wall-clock ms of opening the project at `dir` in a fresh native API
+/** The requests `work` sends to the checker processes it opens. They are counted where every request of an API session
+ * passes, the channel under `API.client`, which the package does not declare: a version of TypeScript that moves it makes
+ * the count 0, and {@link extractScales} fails on that instead of judging nothing. */
+async function countRoundTrips<A>(work: () => A | Promise<A>): Promise<{ readonly value: A; readonly roundTrips: number }> {
+  type Send = (this: unknown, ...args: unknown[]) => unknown
+  interface Session {
+    readonly client?: { readonly channel?: { requestBytesSync?: Send } }
+  }
+  const prototype = API.prototype as unknown as { updateSnapshot: Send }
+  const updateSnapshot = prototype.updateSnapshot
+  const counted = new Set<unknown>()
+  let roundTrips = 0
+  // Opening a project is the first thing a session does, so its channel is counted from there.
+  prototype.updateSnapshot = function (...args) {
+    const channel = (this as Session).client?.channel
+    const send = channel?.requestBytesSync
+    if (channel !== undefined && send !== undefined && !counted.has(channel)) {
+      counted.add(channel)
+      channel.requestBytesSync = function (...request) {
+        roundTrips++
+        return send.apply(this, request)
+      }
+    }
+    return updateSnapshot.apply(this, args)
+  }
+  try {
+    const value = await work()
+    return { value, roundTrips }
+  } finally {
+    prototype.updateSnapshot = updateSnapshot
+  }
+}
+
+/** The calibration of {@link CHECKER_MULTIPLE}: the thread CPU ms of opening the project at `dir` in a fresh native API
  * session, collecting its diagnostics, and asking the native checker, for every name a top-level statement of
  * `index.ts` declares, its type and that type's text, and the type and text of each of its properties. It calls the
  * `typescript/unstable/sync` objects directly: no front module (adapter, loader, lowering) runs inside it. */
 function checkerPass(dir: string): number {
-  const started = Date.now()
+  const started = threadCpu()
   const tsconfig = join(dir, "tsconfig.json")
   let answers = 0
   const api = new API({ cwd: dir })
@@ -151,7 +204,7 @@ function checkerPass(dir: string): number {
   }
   // A pass that asked nothing measures nothing: the quotient would compare the lowering with a project load alone.
   expect(answers).toBeGreaterThan(0)
-  return Date.now() - started
+  return threadCpu() - started
 }
 
 const SCALE_LOG = process.env.TSL_SCALE_LOG
@@ -165,38 +218,46 @@ const loadAverage = (): string => {
   }
 }
 
-/** Extract `source(n)` and judge its cost twice, against two references measured in this process (T-P2-137, T-P4-23):
- *  - growth: the extraction of n declarations against n/4, under {@link LINEAR_GROWTH_BOUND}, which fails a lowering that is
+/** Extract `source(n)` and judge its cost by quotients of measures taken in this thread (T-P2-137, T-P4-23, T-P6-122):
+ *  - growth: the CPU time of n declarations against n/4, under {@link LINEAR_GROWTH_BOUND}, which fails a lowering that is
  *    not linear (a walk of every declaration per declaration, a checkpoint that copies the mapper's tables);
- *  - host: the extraction of n against a {@link checkerPass} (the native checker alone) over the same project, under
- *    `multiple`, which fails front (its checker adapter or its lowering) becoming a constant factor slower on the same
- *    host; uninstrumented only (Stryker slows the lowering and
- *    the adapter but not the checker, `globalThis.__stryker__` is defined by its vitest setup).
+ *  - host: the CPU time of n against a {@link checkerPass} over the same project, under `multiple.cpu`, which fails front
+ *    (its checker adapter or its lowering) becoming a constant factor slower;
+ *  - round trips: the checker requests of n against those of that pass, under `multiple.roundTrips`, which fails front
+ *    asking the checker more.
+ * The last two are judged on uninstrumented code only (`globalThis.__stryker__` is defined by Stryker's vitest setup),
+ * and host only where the runtime has the CPU clock (its bound is no bound of wall-clock times).
  * n is large enough that each run takes seconds (a ratio of short timings is noise), and a warm-up run at n/16 keeps the
- * JIT's and the checker's start-up cost out of the n/4 run. A load spike can only inflate one run: when the first
- * measurement is over a bound, a second one is taken and the fastest run of each kind decides (a lowering that is not
- * linear, or slower, is over the bound in every measurement). `check` judges the first n run's result. */
-async function extractScales(name: string, source: (size: number) => string, n: number, multiple: number, check: (r: Run) => void): Promise<void> {
+ * JIT's start-up cost out of the n/4 run. When a time quotient is over its bound the measurement is repeated once and the
+ * lower quotient decides (a collection of the heap this thread shares with other test files can land on one run; a
+ * lowering that is not linear, or slower, is over the bound in both). `check` judges the first n run's result. */
+async function extractScales(name: string, source: (size: number) => string, n: number, multiple: CheckerMultiple, check: (r: Run) => void): Promise<void> {
   const instrumented = "__stryker__" in globalThis
-  await run(source(n / 16))
-  const quarters = [(await run(source(n / 4))).ms]
-  const r = await run(source(n))
-  check(r)
-  const fulls = [r.ms]
-  const passes = instrumented ? [] : [checkerPass(r.dir)]
-  const growth = (): number => Math.min(...fulls) / Math.min(...quarters)
-  const host = (): number => (instrumented ? 0 : Math.min(...fulls) / Math.min(...passes))
-  if (growth() >= LINEAR_GROWTH_BOUND || host() >= multiple) {
-    quarters.push((await run(source(n / 4))).ms)
-    const again = await run(source(n))
-    fulls.push(again.ms)
-    if (!instrumented) passes.push(checkerPass(again.dir))
+  const measure = async () => {
+    const quarter = await run(source(n / 4))
+    const { value: full, roundTrips } = await countRoundTrips(() => run(source(n)))
+    const growth = full.cpu / quarter.cpu
+    const times = `n/4: ${quarter.cpu.toFixed(0)}, n: ${full.cpu.toFixed(0)} (wall ${full.ms}), growth ${growth.toFixed(2)}`
+    if (instrumented) return { full, growth, host: 0, asked: undefined, text: `${times}, checker pass not judged (instrumented)` }
+    const pass = await countRoundTrips(() => checkerPass(full.dir))
+    const host = full.cpu / pass.value
+    const asked = { extraction: roundTrips, pass: pass.roundTrips }
+    return { full, growth, host: HAS_THREAD_CPU ? host : 0, asked, text: `${times}, checker pass: ${pass.value.toFixed(0)}, host ${host.toFixed(2)}, round trips ${roundTrips} / ${pass.roundTrips}` }
   }
-  const measured = `n/4: ${quarters.join(", ")} ms; n: ${fulls.join(", ")} ms; checker pass: ${instrumented ? "not judged (instrumented)" : `${passes.join(", ")} ms`}; growth ${growth().toFixed(2)}, host ${instrumented ? "n/a" : host().toFixed(2)}`
+  await run(source(n / 16))
+  const first = await measure()
+  check(first.full)
+  const second = first.growth >= LINEAR_GROWTH_BOUND || first.host >= multiple.cpu ? await measure() : undefined
+  const measured = `${HAS_THREAD_CPU ? "thread CPU" : "wall"} ms, ${first.text}${second === undefined ? "" : `; repeated: ${second.text}`}`
   // TSL_SCALE_LOG=<file> appends one line per case, so the quotients of passing runs (a loop, a loaded gate) can be read.
   if (SCALE_LOG !== undefined) appendFileSync(SCALE_LOG, `${name} ${n} load ${loadAverage()}: ${measured}\n`)
-  expect(growth(), measured).toBeLessThan(LINEAR_GROWTH_BOUND)
-  if (!instrumented) expect(host(), measured).toBeLessThan(multiple)
+  expect(Math.min(first.growth, second?.growth ?? Infinity), `growth: ${measured}`).toBeLessThan(LINEAR_GROWTH_BOUND)
+  expect(Math.min(first.host, second?.host ?? Infinity), `host: ${measured}`).toBeLessThan(multiple.cpu)
+  if (first.asked !== undefined) {
+    expect(first.asked.pass, `the requests of the checker pass are counted: ${measured}`).toBeGreaterThan(0)
+    expect(first.asked.extraction, `the requests of the extraction are counted: ${measured}`).toBeGreaterThan(0)
+    expect(first.asked.extraction / first.asked.pass, `round trips: ${measured}`).toBeLessThan(multiple.roundTrips)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -236,8 +297,8 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
   // (20,000 interfaces took about 50 s).
   //
   // T-P4-23: the bound was an absolute 20 s, which the GitHub runner failed in half its runs and which caught the copy only
-  // because the copy is slow in absolute terms. It is now the two quotients of `extractScales`: the growth from n/4 to n
-  // fails the copying checkpoint on any host, and the multiple of a checker pass fails a constant-factor slowdown. The
+  // because the copy is slow in absolute terms. It is now the quotients of `extractScales`: the growth from n/4 to n
+  // fails the copying checkpoint on any host, and the multiples of a checker pass fail a constant-factor slowdown. The
   // title keeps "within 20 s": it is the id of this test's budget in check-step 68 (`scripts/test-time-budgets.json`).
   it("20,000 interfaces in one module are extracted within 20 s (a checkpoint is a journal position, not a copy)", async () => {
     const n = 20_000
