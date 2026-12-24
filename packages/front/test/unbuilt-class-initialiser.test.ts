@@ -37,6 +37,7 @@ const STATIC = "  static s(x: number): number { return x }"
 /** A member that is extracted although the module-state scan counts its push (the array is bound to a `let`). */
 const LOCAL_PUSH = "  static p(x: number): number { let a: number[] = []; a.push(x); return a.length }"
 const BASE = "export class B { readonly v!: number }"
+const BASE_PUT = "export class B { readonly v!: number; static put(a: number[]): number { return a.push(1) } }"
 const KR = ["K refused TSL-E244", "r refused TSL-E217"]
 
 describe("module state that a field initialiser of a class without a constructor function can write is refused (T-P6-150)", () => {
@@ -45,6 +46,7 @@ describe("module state that a field initialiser of a class without a constructor
     ["a derived class", [K, BASE, "export class C extends B { readonly n: number = K.push(1) }", R], KR],
     ["a field without a value; the static method stands", [K, "export class C { readonly v!: number; readonly n: number = K.push(1)", STATIC, "}", R], KR],
     ["a derived class; the static method stands", [K, BASE, "export class C extends B { readonly n: number = K.push(1)", STATIC, "}", R], KR],
+    ["a static method whose name ends in constructor is no constructor function", [K, "export class C { readonly v!: number; readonly n: number = K.push(1)", "  static xconstructor(x: number): number { return x }", "}", R], KR],
     ["a class whose record is refused; the static method stands", [K, "export class C { readonly v!: unknown; readonly n: number = K.push(1)", STATIC, "}", R], ["C refused TSL-E101", ...KR]],
     ["not exported", [K, "class C { readonly v!: number; readonly n: number = K.push(1) }", R, "export const c = (x: C): number => x.n"], KR],
     ["state that only an extracted member names, and that no write reaches, stands", [K, K2, "export class C { readonly v!: number; readonly a: number = 2; readonly n: number = K.push(this.a)", "  static s(): number { return K2.length }", "}", R, R2], KR],
@@ -67,6 +69,13 @@ describe("a construction that writes reaches what the instance gives it (T-P6-15
     ["a method", [K, "export class C { readonly v!: number; readonly n: number = this.shared().push(1)", "  shared(): number[] { return K }", "}", R], KR],
     ["a method, and a field after it", [K, "export class C { readonly v!: number; readonly a: number = 2; readonly n: number = this.shared().push(this.a)", "  shared(): number[] { return K }", "}", R], KR],
     ["a static method", [K, "export class C { readonly v!: number; readonly n: number = C.shared().push(1)", "  static shared(): number[] { return K }", "}", R], KR],
+    ["a static method the class inherits, which writes its argument", [K, BASE_PUT, "export class C extends B { readonly n: number = C.put(K) }", R], KR],
+    ["a static method of the base of the base, which writes its argument", [K, BASE_PUT, "export class M extends B {}", "export class C extends M { readonly n: number = C.put(K) }", R], KR],
+    ["an inherited static method; the base has a constructor function", [K, BASE_PUT.replace("readonly v!: number", "readonly v: number = 1"), "export class C extends B { readonly n: number = C.put(K) }", R], KR],
+    ["an inherited static method, called by a function the class is handed to", [K, BASE_PUT, "const w = (c: { put(a: number[]): number }): number => c.put(K)", "export class C extends B { readonly n: number = w(C) }", R], KR],
+    ["an inherited static method, called by a callback the class is handed to", [K, BASE_PUT, "export class C extends B { readonly n: readonly number[] = [C].map((c) => c.put(K)) }", R], KR],
+    ["a method, called by a function the instance is handed to", [K, "function w(b: { shared(): number[] }): number { return b.shared().push(1) }", "export class C { readonly v!: number; readonly n: number = w(this)", "  shared(): number[] { return K }", "}", R], KR],
+    ["a method, called through an element access", [K, "export class C { readonly v!: number; readonly n: number = this[\"shared\"]().push(1)", "  shared(): number[] { return K }", "}", R], KR],
     ["a field of the base", [K, "export class B { readonly v!: number; readonly ks: number[] = K }", "export class C extends B { readonly n: number = this.ks.push(1) }", R], KR],
     ["a field of the base of the base", [K, "export class A { readonly v!: number; readonly ks: number[] = K }", "export class B extends A {}", "export class C extends B { readonly n: number = this.ks.push(1) }", R], KR],
     ["a method the constructor of the base calls and the class overrides", [K, "export class B { readonly n: number", "  constructor() { this.n = this.shared().push(1) }", "  shared(): number[] { return [] }", "}", "export class C extends B {", "  shared(): number[] { return K }", "}", R], KR],
@@ -84,6 +93,7 @@ describe("a class whose initialisers write nothing keeps its outcomes (T-P6-150)
     ["it reads the state", [K, "export class C { readonly v!: number; readonly n: number = K.length", LOCAL_PUSH, "}", R], []],
     ["a derived class that reads a field of its base", [K, "export class B { readonly v!: number; readonly b: number = 1", LOCAL_PUSH, "}", "export class C extends B { readonly n: number = this.b + K.length", LOCAL_PUSH, "}", R], []],
     ["it calls a method of its own", [K, "export class C { readonly v!: number; readonly n: number = this.m() + K.length", "  m(): number { return 1 }", LOCAL_PUSH, "}", R], []],
+    ["it calls a static method it inherits", [K, "export class B { readonly v!: number", STATIC, "}", "export class C extends B { readonly n: number = C.s(K.length)", LOCAL_PUSH, "}", R], []],
     ["it writes an array of its own", [K, "export class C { readonly v!: number; readonly n: number = [K.length].push(1) }", R], []],
     ["only its base writes: the state the class reads stands", [K, K2, "export class B { readonly v!: number; readonly n: number = K.push(1) }", "export class C extends B { readonly m: number = K2.length }", R, R2], KR],
     ["it reads state that other code writes: its static method, which does not, stands", [K, "K.push(1)", "export class C { readonly v!: number; readonly n: number = K.length", STATIC, "}", R], [...KR, "top-level@2 refused TSL-E242"]],

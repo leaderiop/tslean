@@ -1129,9 +1129,11 @@ class ModuleInitAnalysis {
     return { units, escapes, writes, universal }
   }
 
-  /** What the construction of a class without `Class.constructor` reaches (T-P6-150). Every member of the class is
-   * extracted, so none of them writes; but one can hand module state to the code that does (`this.shared().push(1)`): a
-   * construction that writes and uses a member reaches what the whole class names. */
+  /** What the construction of a class without `Class.constructor` reaches (T-P6-150). Every member the
+   * class declares is extracted, so none of them writes; but one can hand module state to the code that does
+   * (`this.shared().push(1)`): a construction that writes and uses a member reaches what the whole class names. A static
+   * method the class inherits has no row in this class and may write (`C.put(K)`): a construction that names its own class
+   * reaches the base class. */
   private constructionReach(unit: Unit): ReturnType<ModuleInitAnalysis["reach"]> {
     let members = false
     const code = this.summarise(unit, `${unit.key} construction`, (out) => {
@@ -1147,7 +1149,10 @@ class ModuleInitAnalysis {
         // `super.m(K)`: the base's own member, which this class may override.
         if (constructionCode(declaration).some(usesSuper)) for (const clause of heritageOf(declaration)) this.scan(clause, out, false)
       }
-      if (out.refs.has(unit.key)) members = true
+      if (out.refs.has(unit.key)) {
+        members = true
+        for (const clause of heritageOf(unit.node)) this.scan(clause, out, false)
+      }
     })
     const reach = this.reach(unit, code)
     return members && reach.writes ? this.reach(unit) : reach
