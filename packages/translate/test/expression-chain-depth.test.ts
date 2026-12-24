@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt } from "@ts-lean/tsir"
 import { ProjectErrors, extractTypeValid } from "../../front/src/extract.ts"
 import { FLAT_CHAIN_MIN, flatChains, writesLocal } from "../src/expr.ts"
@@ -244,9 +244,20 @@ export function loaderFixtureSource(): string {
  * Translation, Node and Lean
  * ------------------------------------------------------------------ */
 
-async function extracted(): Promise<TsirModule> {
+/** The fixture's module, extracted once for the file (T-P6-126: the extraction takes seconds, and in every test it ran
+ * them into their timeout under load). It is frozen, so a test that changed it would throw rather than reach the next. */
+let mod: TsirModule
+
+beforeAll(async () => {
   const { program } = await extractTypeValid(`${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
-  return program.modules.find((m) => m.path === `${FIXTURE}/input.ts`) as TsirModule
+  mod = deepFreeze(program.modules.find((m) => m.path === `${FIXTURE}/input.ts`) as TsirModule)
+}, 180_000)
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value
+  Object.freeze(value)
+  for (const child of Object.values(value)) deepFreeze(child)
+  return value
 }
 
 /** The module's translation: `flat` the emission of this task (off: the nested one before it), `checked` T-OUT-21's
@@ -352,8 +363,7 @@ describe("the flat form: which chains, and what is emitted", () => {
     expect(flatChains).toEqual({ enabled: true })
   })
 
-  it("each row is emitted flat, nested or refused as the row says", async () => {
-    const mod = await extracted()
+  it("each row is emitted flat, nested or refused as the row says", () => {
     const checked = translated([mod], true, true)
     for (const row of ROWS) {
       const outcome = outcomeOf(checked, mod, row.name)
@@ -368,8 +378,7 @@ describe("the flat form: which chains, and what is emitted", () => {
     }
   })
 
-  it("a ladder is the tests as thunks run by `List.findSomeM?`, then one `match` on the index", async () => {
-    const mod = await extracted()
+  it("a ladder is the tests as thunks run by `List.findSomeM?`, then one `match` on the index", () => {
     const text = defText(mod, translated([mod], true, true), "ladder8")
     const lines = text.split("\n")
     const head = lines.findIndex((l) => /^ {4}let sel_\d+ ← _root_\.List\.findSomeM\? \(fun x => x \(\)\) \[$/.test(l))
@@ -382,8 +391,7 @@ describe("the flat form: which chains, and what is emitted", () => {
     expect(text).not.toMatch(/^\s+else$/m)
   })
 
-  it("a ladder's tests and blocks are emitted in the nested emission's order (test 0, block 0, test 1, …)", async () => {
-    const mod = await extracted()
+  it("a ladder's tests and blocks are emitted in the nested emission's order (test 0, block 0, test 1, …)", () => {
     const text = defText(mod, translated([mod], true, true), "forLadder30")
     // the tests bind `eq_N` in the thunks, the blocks `s = s + k` bind `add_N` in the arms: by number, they alternate
     const tests = [...text.matchAll(/let eq_(\d+) ←/g)].map((m) => Number(m[1]))
@@ -396,8 +404,7 @@ describe("the flat form: which chains, and what is emitted", () => {
     }
   })
 
-  it("a fallible chain is one binding over thunks (`anyM` / `allM` / `findSomeM?`); a pure one is a term over a list", async () => {
-    const mod = await extracted()
+  it("a fallible chain is one binding over thunks (`anyM` / `allM` / `findSomeM?`); a pure one is a term over a list", () => {
     const checked = translated([mod], true, true)
     expect(defText(mod, checked, "or8")).toMatch(/^ {4}let or_\d+ ← _root_\.List\.anyM \(fun x => x \(\)\) \[$/m)
     expect(defText(mod, checked, "hitAnd120")).toMatch(/^ {4}let and_\d+ ← _root_\.List\.allM \(fun x => x \(\)\) \[$/m)
@@ -410,8 +417,7 @@ describe("the flat form: which chains, and what is emitted", () => {
     expect(defText(mod, checked, "nullish250")).toMatch(/\(_root_\.List\.findSome\? \(fun o => o\) \[u, /)
   })
 
-  it("under the bound, and with the flat form off, the emission is the nested one", async () => {
-    const mod = await extracted()
+  it("under the bound, and with the flat form off, the emission is the nested one", () => {
     const on = translated([mod], true, false)
     const off = translated([mod], false, false)
     // the same text up to the fresh names' numbers (the flat rows before them use other names)
@@ -426,8 +432,7 @@ describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)
   const renumbered = (text: string): string => text.replaceAll(/(?<=_)\d+/g, "N")
   const thunkTests = (text: string): string[] => [...text.matchAll(/^ {10}pure \(if (.*) then some (\d+) else none\)[,\]]$/gm)].map((m) => `${m[2]}: ${m[1]}`)
 
-  it("a switch of fewer than 8 cases is the nested chain, byte for byte as before (up to the fresh names' numbers)", async () => {
-    const mod = await extracted()
+  it("a switch of fewer than 8 cases is the nested chain, byte for byte as before (up to the fresh names' numbers)", () => {
     const cases = range(7).flatMap((k) => [`    ${k === 0 ? "if" : "else if"} (x == (TsLean.JsNum.int ${k})) then`, `      return (TsLean.JsNum.int ${k})`])
     const expected = [
       "def switch7 {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
@@ -441,8 +446,7 @@ describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)
     expect(renumbered(defText(mod, translated([mod], true, true), "switch7"))).toBe(expected.join("\n"))
   })
 
-  it("the cases are the rungs, in order (test k selects k), and the default is the last arm", async () => {
-    const mod = await extracted()
+  it("the cases are the rungs, in order (test k selects k), and the default is the last arm", () => {
     const checked = translated([mod], true, true)
     const text = defText(mod, checked, "switch8")
     expect(text).toMatch(/^ {4}let sel_\d+ ← _root_\.List\.findSomeM\? \(fun x => x \(\)\) \[$/m)
@@ -460,8 +464,7 @@ describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)
     expect(defText(mod, checked, "noDefaultSwitch8")).toMatch(/\n {4}\| _ =>\n {8}pure \(\)\n {4}return r$/)
   })
 
-  it("the scrutinee is evaluated once, before the tests, which read its value", async () => {
-    const mod = await extracted()
+  it("the scrutinee is evaluated once, before the tests, which read its value", () => {
     const text = defText(mod, translated([mod], true, true), "exprSwitch10")
     expect(text.match(/TsLean\.JsNum\.mul /g)).toHaveLength(1)
     expect(text.match(/TsLean\.JsNum\.add /g)).toHaveLength(1)
@@ -470,8 +473,7 @@ describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)
     expect(thunkTests(text)).toEqual(range(10).map((k) => `${k}: (${value} == (TsLean.JsNum.int ${k}))`))
   })
 
-  it("a test that binds (an optional number) is bound in its own thunk, so it runs only when every earlier case was false", async () => {
-    const mod = await extracted()
+  it("a test that binds (an optional number) is bound in its own thunk, so it runs only when every earlier case was false", () => {
     const lines = defText(mod, translated([mod], true, true), "optSwitch10").split("\n")
     const binds = lines.flatMap((l, i) => (/^ {10}let eq_\d+ ← match u, \(some \(TsLean\.JsNum\.int \d+\)\) with$/.test(l) ? [i] : []))
     expect(binds).toHaveLength(10)
@@ -554,7 +556,6 @@ describe("the depth estimate reads a list literal's items side by side", () => {
 
 describe("long ladders and chains elaborate in Lean with Node's values; what is still too deep is refused located", () => {
   it("the checked module elaborates whole and agrees with Node on every branch; the nested control fails on depth", { timeout: 1800000 }, async () => {
-    const mod = await extracted()
     const checked = translated([mod], true, true)
     const node = (await import(pathToFileURL(join(REPO, FIXTURE, "input.ts")).href)) as Record<string, (x: number) => number | boolean>
 
@@ -580,7 +581,6 @@ describe("long ladders and chains elaborate in Lean with Node's values; what is 
   })
 
   it("a chain whose operands are too deep is refused TSL-E500 at its function, and Lean rejects its unchecked emission", { timeout: 1800000 }, async () => {
-    const mod = await extracted()
     const checked = translated([mod], true, true)
     const outcome = outcomeOf(checked, mod, "deepOperands")
     expect(outcome.status).toBe("refused")
