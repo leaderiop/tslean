@@ -3,7 +3,7 @@ id: T-P6-129
 title: "A present index read bound to a wider optional type emits well-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf143-impl-T-P6-129
 claimed_at: 2026-12-24T16:14Z
 size: S
@@ -38,9 +38,9 @@ ccr: null
 2. Check the neighbours: a binding without an annotation, one annotated with `null` as well, a tuple member, an element of a union, and a later narrowing of `y`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/present-index-optional-binding.test.ts` → exit 0; every row runs in Node and as a `#guard` through the real Lean compiler
-- [ ] Hand-applied mutants of the change, each killed
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `npx vitest run packages/translate/test/present-index-optional-binding.test.ts` → exit 0; every row runs in Node and as a `#guard` through the real Lean compiler
+- [x] Hand-applied mutants of the change, each killed
+- [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -48,3 +48,26 @@ ccr: null
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T16:19Z · wf143-impl-T-P6-129 · in-progress → review
+- Did: the cause is the `let` in `packages/translate/src/stmt.ts`, not `expr.ts`. A `let` initialised from an index read keeps the read's option, and it did so also when the declared type is itself an option: the local became an option of an option. Now such a `let` converts the present element at its flow site like any other value (`T | undefined`, `T | null`, both). `model-run.ts` (the reference run of a constant) mirrors the rule: before, it would have judged that a constant completes whose Lean run fails. New test, fixture, provenance row, `SPAWNING_TESTS` entry.
+- Reproduced first, without the fix: `Application type mismatch: The argument y_some_5 has type Option JsString but is expected to have type JsString`, over `readonly string[]`.
+- Neighbours, each with rows against Node and Lean: no annotation and an annotation without a nil (already right, unchanged), `null` alone and with `undefined`, tuple member (already right), string unit, own property of a plain object, optional element, optional chain, record element, element of a union (whole, narrowed to a kind, bound to a wider union), a later write and a later narrowing of `y`, a read that may still be absent, a predicate that lies about an absent element (model failure, never a value).
+- Acceptance:
+  - `npx vitest run packages/translate/test/present-index-optional-binding.test.ts` → exit 0, 3 passed (again after the rebase)
+  - hand-applied mutants: 4 of 4 killed (Probes)
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-129` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → not run, deferred to the sentinel (§9.2)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-extract-callers.mjs` → exit 0
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0
+  - 24 affected files of `packages/translate/test` (index reads, conversions, model run, constants, let emission) and `tests/vitest-projects.test.ts` → exit 0, 433 passed (before the rebase, which brought no change to `packages/translate`); `tests/check-fixture-types.test.ts` → exit 0. The whole package suite is the reviewer's (§9.2).
+- Tree: b7f55022fc81545999278c8df4eeb9c45fe000b3 before this entry; base 936ec4283
+- Baseline-only: yes (no failure seen)
+- Probes: `stmt.ts` guard removed → "every row agrees with Node"; inverted → the same test; `model-run.ts` guard removed → "the reference run of a constant fails where the binding fails in Lean"; inverted → the same test. No survivor.
+- Hub: `packages/translate/src/expr.ts`: clean (`git merge-tree` with T-P6-108; this task does not change the file)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this branch
+- Deviations: (1) `touches` amended on main before the edit: +`stmt.ts`, +`model-run.ts` (1f5bdc275). That commit left `check-plan` red on main (V10) for about 6 minutes at most, until 859c9617a made T-TRK-53 and T-TRK-55 depend on this task: my script did not stop on the error. (2) A declared type that is a TSIR alias of an option is not followed: the front end writes the alias's target, and the other readers of a local (`narrow`, the `let` without an initialiser) do not follow it either.
+- Open: none
+- Next: the reviewer's pre-merge gate is the `packages/translate` suite and step 74.
