@@ -61,13 +61,13 @@ ccr: null
   - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-extract-callers.mjs` → exit 0
   - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0
   - 24 affected files of `packages/translate/test` (index reads, conversions, model run, constants, let emission) and `tests/vitest-projects.test.ts` → exit 0, 433 passed (before the rebase, which brought no change to `packages/translate`); `tests/check-fixture-types.test.ts` → exit 0. The whole package suite is the reviewer's (§9.2).
-- Tree: b7f55022fc81545999278c8df4eeb9c45fe000b3 before this entry; base 936ec4283
+- Tree: b7f55022fc81545999278c8df4eeb9c45fe000b3 before this entry; rebased onto 5039a00c1 (plan files only)
 - Baseline-only: yes (no failure seen)
 - Probes: `stmt.ts` guard removed → "every row agrees with Node"; inverted → the same test; `model-run.ts` guard removed → "the reference run of a constant fails where the binding fails in Lean"; inverted → the same test. No survivor.
-- Hub: `packages/translate/src/expr.ts`: clean (`git merge-tree` with T-P6-108; this task does not change the file)
+- Hub: none held; `packages/translate/src/expr.ts` is not changed, and its slot was released on main
 - Regenerated artifacts: unchanged
 - Flakes: none
 - Evidence: this branch
-- Deviations: (1) `touches` amended on main before the edit: +`stmt.ts`, +`model-run.ts` (1f5bdc275). That commit left `check-plan` red on main (V10) for about 6 minutes at most, until 859c9617a made T-TRK-53 and T-TRK-55 depend on this task: my script did not stop on the error. (2) A declared type that is a TSIR alias of an option is not followed: the front end writes the alias's target, and the other readers of a local (`narrow`, the `let` without an initialiser) do not follow it either.
+- Deviations: (1) `touches` amended on main before the edit: +`stmt.ts`, +`model-run.ts` (1f5bdc275); after it +`fixtures/README.md` (the provenance row, append-only) and -`expr.ts`. Commit 1f5bdc275 left `check-plan` red on main (V10) for 22 seconds, until 859c9617a made T-TRK-53 and T-TRK-55 depend on this task: my script did not stop on the error. (2) A declared type that is a TSIR alias of an option is not followed: the front end writes the alias's target, and the other readers of a local (`narrow`, the `let` without an initialiser) do not follow it either.
 - Open: none
 - Next: the reviewer's pre-merge gate is the `packages/translate` suite and step 74.
