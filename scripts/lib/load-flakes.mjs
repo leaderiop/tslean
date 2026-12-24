@@ -160,7 +160,7 @@ function judgeFile(file, failures, first, again) {
     const now = after.get(id)
     if (now === undefined || now.collected < collected || now.ran < ran) return `the re-run ran fewer tests: ${id}`
   }
-  const calm = failures.find(({ load }) => load === null || !(load > MAX_START_LOAD))
+  const calm = failures.find(({ load }) => !(load > MAX_START_LOAD)) // null, an unknown load, is not above it
   if (calm !== undefined) return `the load was not above ${MAX_START_LOAD} when it failed (${show(calm.load)}): this is a finding, not a load flake`
   return null
 }

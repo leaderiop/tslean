@@ -105,7 +105,16 @@ describe("a load flake", () => {
     const high = await judge(first, alone)
     expect(high.flakes).toBe(1)
     expect(high.out).toContain(`failed at load ${HIGH}.0: hook or module error in ${A} > suite`)
+    expect(high.out.match(/failed at load/g)).toHaveLength(1)
     expect((await judge(first, alone, { samples: loads([0, HIGH], [250, 3]) })).flakes).toBe(0)
+  })
+
+  it("a file that vitest calls failed without a failed test or hook is judged like a failed hook", async () => {
+    const report = { ...passes.report, testResults: passes.report.testResults.map((result) => ({ ...result, status: "failed" })) }
+    const first = { ...passes, status: 1, report, verdict: evaluateRatchet(report, [], ROOT, []) }
+    const { flakes, out } = await judge(first, { [A]: passes })
+    expect(flakes).toBe(1)
+    expect(out).toContain(`failed at load ${HIGH}.0: file-level failure of ${A}`)
   })
 })
 
@@ -169,6 +178,7 @@ describe("the check stays red", () => {
 
   it("a file of the worktree that changed meanwhile", async () => {
     await red(failed, passes, "src/x.ts changed during the check", { edited: () => "src/x.ts" })
+    await red(failed, failed, "it fails alone too", { edited: () => "src/x.ts" })
   })
 })
 
@@ -295,14 +305,14 @@ describe("the real entry: run-check.mjs --vitest-only on scratch files", () => {
     it("flaky", () => { const before = existsSync(${marker(dir)}); writeFileSync(${marker(dir)}, ""); expect(before).toBe(true) })`
   const healthy = `import { it } from "vitest"\nit("healthy", () => {})`
 
-  function check(source: (dir: string) => string, env: Record<string, string> = {}) {
+  function check(source: (dir: string) => string, env: Record<string, string> = {}, { other = healthy, known = (_dir: string): Entry[] => [], filters = [] as string[] } = {}) {
     const dir = mkdtempSync(path.join(ROOT, ".reports", "tmp", "load-flakes-"))
     try {
       const slots = path.join(dir, "slots")
       writeFileSync(path.join(dir, "probe.test.ts"), source(dir))
-      writeFileSync(path.join(dir, "other.test.ts"), healthy)
-      writeFileSync(path.join(dir, "known.json"), "[]")
-      const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", `--root=${dir}`], {
+      writeFileSync(path.join(dir, "other.test.ts"), other)
+      writeFileSync(path.join(dir, "known.json"), JSON.stringify(known(dir)))
+      const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", `--root=${dir}`, ...filters], {
         cwd: ROOT,
         encoding: "utf8",
         timeout: 100_000,
@@ -328,6 +338,36 @@ describe("the real entry: run-check.mjs --vitest-only on scratch files", () => {
     expect(out).not.toContain("all steps passed")
     expect(status).toBe(0)
     expect(JSON.parse(history)).toMatchObject({ failures: [{ load: HIGH }], aloneAtLoad: HIGH })
+  }, 120_000)
+
+  it("a run without failures re-runs nothing and keeps the plain last line", () => {
+    const { status, out } = check(() => healthy, { TSL_PARTIAL_OK: "1" })
+    expect(status).toBe(0)
+    expect(out).toContain("run-check: all steps passed")
+    expect(out).not.toContain("LOAD-FLAKES")
+  }, 120_000)
+
+  it("the re-run takes the file alone: without the filters of the first run, and without the known failures of other files", () => {
+    const { status, out } = check(flaky, { TSL_PARTIAL_OK: "1" }, {
+      filters: ["other", "probe"],
+      other: `import { expect, it } from "vitest"\nit("old", () => { expect(1).toBe(2) })`,
+      known: (dir) => [{ id: `${path.relative(ROOT, dir)}/other.test.ts > old`, reason: "r", owner: "o", retiredBy: "t" }],
+    })
+    expect(out).toContain("KNOWN-FAILURE")
+    expect(out).toContain("probe.test.ts: LOAD FLAKE")
+    expect(status).toBe(0)
+  }, 120_000)
+
+  it("a vitest killed in the re-run leaves the check red", () => {
+    const { status, out } = check((dir) => `${flaky(dir).replace("expect(before)", 'if (before) process.kill(process.pid, "SIGKILL"); expect(before)')}`)
+    expect(out).toContain("STAYS RED: vitest itself failed in the re-run")
+    expect(status).toBe(1)
+  }, 120_000)
+
+  it("a worktree that git cannot compare leaves the check red", () => {
+    const { status, out } = check(flaky, { GIT_DIR: path.join(scratch, "no-repository") })
+    expect(out).toContain("STAYS RED: a file git cannot name changed during the check")
+    expect(status).toBe(1)
   }, 120_000)
 
   it("a partial run with a load flake still exits 3", () => {
