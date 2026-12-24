@@ -44,12 +44,19 @@ export function slot(y: number | null): { readonly a: number | null } { if (y !=
 export function item(y: number | null): null[] { if (y !== null) return []; return [y] }
 export function cast(y: number | null): null { if (y !== null) throw new Error("x"); return y as null }
 
+export function chained(y: number | null, z: number): number { return y ?? y ?? z }
+export function coalesced(y: number | null, d: number | null): number | null { if (y !== null) return 0; return y ?? d }
+export function coalescedFallible(y: number | null, a: number): number | null { if (y !== null) return 0; return y ?? (a > 0 ? a * 2 : null) }
 // The nil lands where an option is expected, and is read where the option itself is tested.
 export function optionOne(y: number | null): number | null { if (y !== null) return 1; return y }
 export function optionBoth(y: N): number | undefined { if (y !== undefined) return 1; return y }
 export function tested(y: N): boolean { if (y !== null) return false; if (y) return false; return y === null && !y && typeof y === "object" }
 
-// Controls: nothing was narrowed away.
+export function optionUndef(y: number | undefined): number | undefined { if (y !== undefined) return 1; return y }
+export function widened(y: number | null): N { if (y !== null) return 1; return y }
+
+// Controls: nothing was narrowed away, or the present value was kept.
+export function present(y: number | null): number | null { if (y === null) return 0; return y }
 export function plainNull(y: null): null { return y }
 export function plainField(h: { readonly u: undefined }): undefined { return h.u }
 export function plainElement(xs: readonly undefined[]): undefined { return xs[0] }
@@ -63,3 +70,4 @@ export function lieOne(y: number | null): null { if (!claimsNull(y)) throw new E
 export function lieNull(y: N): null { if (!claimsNull(y)) throw new Error("x"); return y }
 export function lieUndef(y: N): undefined { if (!claimsUndef(y)) throw new Error("x"); return y }
 export function lieOption(y: number | null): number | null { if (!claimsNull(y)) return 1; return y }
+export function lieOther(y: N): number | undefined { if (!claimsUndef(y)) return 1; return y }

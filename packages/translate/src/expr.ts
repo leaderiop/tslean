@@ -595,7 +595,9 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
   // A library callee's argument is the exception ({@link emitArgs}).
   const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
-  const converted = conversion(expr.type, override.to ?? site.to, at, ctx)
+  const to = override.to ?? site.to
+  if (heldNilLands(expr, to, at, ctx)) return read
+  const converted = conversion(expr.type, to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
   return applyConversion(emitted, converted, ctx)
 }
@@ -796,7 +798,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
         // `a ?? b` with an option right operand and an option result: `a` when present, else `b`, ONE option level
         // (`Logic.nullish` returns the payload, so it has no instance for an option `b`). `b` runs only in the `none` arm.
-        if (optionRight && expr.l.type.k === "option" && expr.type.k === "option") return optionNullish(expr, ctx)
+        // An `a` narrowed to its nil lands as the option that holds it (`heldNilLands`), so it takes the same form (T-P6-133).
+        if (optionRight && (expr.l.type.k === "option" || isNilType(expr.l.type)) && expr.type.k === "option") return optionNullish(expr, ctx)
       }
       // `a ?? b` and `a || b` over an optional `a` unwrap it themselves: `a` lands at the `Option` of the result.
       const consumesOption = (expr.op === "nullish" || expr.op === "or") && expr.l.type.k === "option" && expr.type.k !== "option"
@@ -1675,7 +1678,7 @@ function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope):
  * nil's own `()`. The place still holds the option it is declared at, or the read makes one (an array element, a field
  * behind `?.`: absent is `undefined`), so a present value, or the other nil of a `T | null | undefined`, is a model
  * failure, never a wrong value. A local or a constant is matched at its declared type: one only ever given a nil
- * (`const z: number | null = y`) has no other text that names its payload. */
+ * (`let y: number | null = null`) has no other text that names its payload. */
 function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilKind, base: string, ctx: DeclarationScope): Emission {
   const at = declResolver(declsOf(ctx)).resolve(stored)
   // The carrier's own nil is already extracted (`narrow`, `carrierAt`).
@@ -1689,6 +1692,17 @@ function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilK
     bindings: [...read.bindings, `${bound.binding}match ${subject} with`, `  | ${pattern} => pure ()`, `  | _ => ${NARROW_FAIL}`],
     doc: ident(bound.name),
   }
+}
+
+/** Does a read narrowed to a nil land at the very option its place holds (`return y` at `number | null`, an operand of
+ * `y ?? y ?? 0`)? The value held is then the value that lands: it is passed as it is, with nothing to check (T-P6-133). */
+function heldNilLands(expr: TsirExpr, to: TsirType, at: ConversionSite, ctx: DeclarationScope): boolean {
+  const types = declResolver(declsOf(ctx))
+  const read = types.resolve(expr.type)
+  const stored = read.k === "null" || read.k === "undef" ? storedType(expr, ctx) : undefined
+  if (stored === undefined || types.resolve(stored).k !== "option") return false
+  const lands = conversion(stored, to, at, ctx)
+  return !(lands instanceof TranslatorRefusal) && lands.k === "identity"
 }
 
 /** `read` (a value of a union of primitive members) taken through `member`, its function to the kinds the checker narrowed
