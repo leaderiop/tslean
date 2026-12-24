@@ -18,7 +18,15 @@ export type Pong = { readonly k: "x"; readonly n?: Ping } | { readonly k: "z" } 
 export type Deep = { readonly k: "x"; readonly h: { readonly deep?: Deep } } | { readonly k: "y" } | undefined
 /** An optional field at an alias of `undefined` and a type that is no reference has its absence on the flag alone. */
 export type MaybeNum = number | undefined
-export interface Flat { readonly num?: MaybeNum; readonly u?: Opt }
+export interface Flat { readonly num?: MaybeNum; readonly u?: Opt; readonly must: MaybeNum }
+/** An optional field at an alias of `undefined` and a type with a name of its own is at that name. */
+export type Maybe<T> = T | undefined
+export type Self = { readonly k: "x"; readonly n?: Maybe<Self> } | { readonly k: "y" }
+export type Whole = { readonly k: "x"; readonly n?: MaybeWhole } | { readonly k: "y" }
+export type MaybeWhole = Maybe<Whole>
+export enum Color { Red = "red", Blue = "blue" }
+export type MaybeColor = Color | undefined
+export interface Painted { readonly c?: MaybeColor; readonly u?: Maybe<U> }
 export type More = Own | { readonly k: "z" } | undefined
 export type Many = readonly Own[]
 /** Declared after the aliases it names; the nils repeat. */
@@ -42,6 +50,8 @@ export type OfInner = Inner.U | undefined
 /** Refused with the union they add a nil to, or for their own member. */
 export type Fails = { readonly k: "x"; readonly f: symbol } | { readonly k: "y" }
 export type OptFails = Fails | undefined
+/** An optional field with no alias is stripped, and nothing is left of this one. */
+export interface Void { readonly nothing?: undefined }
 /** An optional field of the alias in flight that also admits `null`: a missing key and `null` have one flag. */
 export type SkipNull = { readonly k: "x"; readonly n?: SkipNull } | { readonly k: "y" } | null
 export type SkipBoth = { readonly k: "x"; readonly n?: SkipBoth } | { readonly k: "y" } | null | undefined
@@ -59,6 +69,9 @@ export const skip = (v: Skip): boolean => v === undefined
 export const ping = (v: Ping, w: Pong): boolean => v === undefined && w === undefined
 export const deep = (v: Deep): boolean => v === undefined
 export const flat = (v: Flat): boolean => v.num === undefined
+export const self = (v: Self): string => (v.k === "y" ? "y" : v.n === undefined ? "end" : v.n.k)
+export const whole = (v: Whole): string => (v.k === "y" ? "y" : v.n === undefined ? "end" : v.n.k)
+export const painted = (v: Painted): boolean => v.c === undefined
 /** A read of the field, narrowed, is the alias's union again. */
 export const skipNext = (v: Skip): string => (v === undefined || v.k === "y" ? "y" : v.n === undefined ? "end" : v.n.k)
 export const more = (v: More): boolean => v === undefined

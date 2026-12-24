@@ -21,6 +21,11 @@ export type OwnBoth = Own | null
 export type Tree = { readonly t: "leaf"; readonly v: number } | { readonly t: "node"; readonly l: Tree; readonly r: Tree } | null
 /** Recursive through an optional field of the alias itself: the key may be missing, or present with the alias's `undefined`. */
 export type Link = { readonly k: "x"; readonly n?: Link } | { readonly k: "y" } | undefined
+/** Recursive through an optional field at a generic alias that adds `undefined`: in place, and through an alias of it. */
+export type Maybe<T> = T | undefined
+export type Self = { readonly k: "x"; readonly n?: Maybe<Self> } | { readonly k: "y" }
+export type Whole = { readonly k: "x"; readonly n?: MaybeWhole } | { readonly k: "y" }
+export type MaybeWhole = Maybe<Whole>
 export type OptList = List | undefined
 export type List = { readonly c: "last"; readonly v: number } | { readonly c: "cons"; readonly v: number; readonly rest: OptList }
 
@@ -80,6 +85,25 @@ export function linkBuilt(n: number): string {
   const present: Link = { k: "x", n: { k: "y" } }
   const undef: Link = { k: "x", n: undefined }
   return linkNext(n > 0 ? missing : n === 0 ? present : undef)
+}
+export const selfNext = (x: Self): string => (x.k === "y" ? "y" : x.n === undefined ? "end" : x.n.k)
+export function selfLength(x: Self): number {
+  if (x.k === "y") return 1
+  return x.n === undefined ? 1 : 1 + selfLength(x.n)
+}
+/** Built around a value of the union, and without the key. */
+export function selfBuilt(x: Self): string {
+  const missing: Self = { k: "x" }
+  const present: Self = { k: "x", n: x }
+  return selfNext(missing) + selfNext(present)
+}
+/** The narrowed field is a `Whole`, which a function of `Whole` takes. */
+export const wholeTag = (x: Whole): string => x.k
+export const wholeNext = (x: Whole): string => (x.k === "y" ? "y" : x.n === undefined ? "end" : wholeTag(x.n))
+export function wholeBuilt(x: Whole): string {
+  const missing: Whole = { k: "x" }
+  const present: Whole = { k: "x", n: x }
+  return wholeNext(missing) + wholeNext(present)
 }
 export function total(l: OptList): number {
   if (l === undefined) return 0

@@ -277,11 +277,14 @@ export function mapPropertyField(
   if (optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))) {
     return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
   }
-  // An alias that itself admits `undefined` (`x?: M` with `type M = … | undefined`) is mapped as it stands (T-P6-139): stripped,
-  // it is its bare members, which find no declaration by name while the union of the alias is in flight (TSL-E118). The type of
-  // an optional field carries an alias only then: `x?: U` has the type `U | undefined`, which is no alias.
-  const keepsAlias = optional && certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined
-  const declared = optional && !keepsAlias ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
+  // An optional field is mapped without its `undefined`. The one exception is an alias that spells its members beside it (`x?: M`
+  // with `type M = A | B | undefined`, T-P6-139): stripped, it is bare members with no name, which find no declaration while the
+  // union of `M` is in flight (TSL-E118), so `M` is mapped as it stands. When the stripped type has a name of its own (the alias
+  // `U` in `Maybe<U>`, or an enum, whose union carries the enum's symbol as its alias), that name is the declaration, and `M`
+  // would be a second one. A required field is not stripped, so it never keeps the alias here.
+  const stripped = optional ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
+  const keepsAlias = certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined && certain(() => ctx.adapter.aliasSymbol(stripped)) === undefined
+  const declared = keepsAlias ? propType : stripped
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
   // A field that holds an `unknown` value further down (a list of it, a record holding it) is a passthrough too (T-P0-46);

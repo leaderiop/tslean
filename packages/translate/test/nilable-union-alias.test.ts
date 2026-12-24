@@ -21,6 +21,8 @@ interface Row {
 
 const US = [{ _tag: "A", a: 5 }, { _tag: "B", b: "bee" }]
 const OWNS = [{ k: "x", n: 4 }, { k: "y", s: "why" }]
+/** Without the key, with it `undefined`, and with a value. */
+const CHAINS = [{ k: "y" }, { k: "x" }, { k: "x", n: undefined }, { k: "x", n: { k: "y" } }, { k: "x", n: { k: "x" } }]
 const leaf = (v: number) => ({ t: "leaf", v })
 const over = (fns: readonly string[], values: readonly unknown[]): Row[] => fns.flatMap((fn) => values.map((v) => ({ fn, args: [v] })))
 
@@ -36,6 +38,7 @@ const ROWS: readonly Row[] = [
   ...over(["sum"], [null, leaf(3), { t: "node", l: leaf(3), r: null }, { t: "node", l: null, r: { t: "node", l: leaf(4), r: leaf(5) } }]),
   ...over(["linkUndef", "linkNext", "linkLength"], [undefined, { k: "y" }, { k: "x" }, { k: "x", n: undefined }, { k: "x", n: { k: "y" } }, { k: "x", n: { k: "x" } }]),
   ...over(["linkBuilt"], [1, 0, -1]),
+  ...over(["selfNext", "selfLength", "selfBuilt", "wholeNext", "wholeTag", "wholeBuilt"], CHAINS),
   ...over(["total"], [undefined, { c: "last", v: 7 }, { c: "cons", v: 1, rest: undefined }, { c: "cons", v: 1, rest: { c: "last", v: 2 } }]),
 ]
 

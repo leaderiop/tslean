@@ -69,9 +69,26 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
     const self = { k: "option", some: { k: "ref", decl: `t:${INPUT}#Skip` }, none: "undef" }
     expect(record.fields).toEqual(["n", "m", "u"].map((name) => ({ name, type: self, optional: true })))
     expect([fields("PingX"), fields("PongX"), fields("RecordDeep")]).toEqual([{ n: "Opt<Pong, undef>" }, { n: "Opt<Ping, undef>" }, { deep: "Opt<Deep, undef>" }])
-    expect(fields("Flat")).toEqual({ num: "num", u: "Opt<U, undef>" })
+    expect(fields("Flat")).toEqual({ num: "num", u: "Opt<U, undef>", must: "Opt<num, undef>" })
     expect(parameter("skipNext")).toBe("Opt<Skip, undef>")
     for (const id of ["t:SkipNull", "v:skipNull", "t:SkipBoth", "v:skipBoth"]) expect([id, codes(id)]).toEqual([id, ["TSL-E123"]])
+  })
+
+  it("maps an optional field at an alias of `undefined` and a named type to that name", async () => {
+    const { parameter, codes, fields } = await fixture()
+    for (const id of ["t:Self", "v:self", "t:Whole", "v:whole"]) expect([id, codes(id)]).toEqual([id, []])
+    expect([parameter("self"), parameter("whole")]).toEqual(["Self", "Whole"])
+    expect([fields("SelfX"), fields("WholeX")]).toEqual([{ n: "Opt<Self, undef>" }, { n: "Opt<Whole, undef>" }])
+  })
+
+  it("maps an optional field at an alias of `undefined` and an enum, or a union mapped before, to its declaration", async () => {
+    const { fields } = await fixture()
+    expect(fields("Painted")).toEqual({ c: "Opt<Color, undef>", u: "Opt<U, undef>" })
+  })
+
+  it("refuses an optional field that holds nothing but `undefined`: without an alias it is stripped", async () => {
+    const { codes } = await fixture()
+    expect(codes("t:Void")).toEqual(["TSL-E116"])
   })
 
   it("declares no second union for an alias that only adds a nil", async () => {
