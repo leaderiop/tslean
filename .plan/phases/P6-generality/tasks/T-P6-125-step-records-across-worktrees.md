@@ -3,7 +3,7 @@ id: T-P6-125
 title: "A slow check-step's green result is reused in another worktree: the hash no longer holds the worktree's path"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf140-impl-T-P6-125
 claimed_at: 2026-12-24T10:36Z
 size: S
@@ -92,3 +92,27 @@ Steps 71-census-freshness, 80, 81, 88 and 90 are reused in a new worktree with t
 - Deviations: 1. The assignment left the one full check to the reviewer, while §7 exception (a) gives the implementer one for a diff in `scripts/**`. The protocol wins, so it was run.
 - Open: none
 - Next: the change of `step-record.mjs` changes every hash, so the first full check after the merge runs all six steps once.
+
+### 2026-12-24T12:27Z · wf140-rev-T-P6-125 · review → in-progress (changes requested)
+- Verdict: the implementation is right in every probe. Its tests do not hold four parts of it: four mutants that give one hash to two different launchers survive, against the acceptance line "Hand-applied mutants of the replacement, each killed" and the pitfall "A hash that leaves out too much hides a failure".
+- [ ] Add rows to `OTHER_LAUNCHERS` in `tests/step-record.test.ts` that kill these mutants of `launcherContent` (each: `npx vitest run tests/step-record.test.ts` → 124 passed with the mutant applied):
+  - the end of a path is dropped: `entry.slice(own.length).split("/node_modules/")[0]`. The present row changes only `typescript@7`, so a change further on in the path is not tested.
+  - the order of the paths is dropped: `.map(relocated).sort().join(":")`. Node takes the first match, so the order counts.
+  - a repeated path is dropped: `[...new Set(entries.split(":").map(relocated))]`
+  - the fixed text is empty: `` `/${entry.slice(own.length)}` ``. A launcher into `/node_modules/…` then gets the hash of the own one.
+  - These rows kill all four (tried in a scratch worktree: 128 passed without a mutant, 1 failed with each):
+    ```ts
+    "changed at the end of a path": (at) => launched(at, { edit: (text) => text.replaceAll("typescript/node_modules:", "typescript/node_modules2:") }),
+    "with its paths in another order": (at) => launched(at, { edit: (text) => text.replaceAll(/NODE_PATH="([^:"]+):([^:"]+)/g, 'NODE_PATH="$2:$1') }),
+    "with a path twice": (at) => launched(at, { edit: (text) => text.replaceAll(/NODE_PATH="([^:"]+)/g, 'NODE_PATH="$1:$1') }),
+    "with its paths at the top of the file system": (at) => launched(at, { leads: "" }),
+    ```
+- Checked, at bfc176321:
+  - `npx vitest run tests/step-record.test.ts` → exit 0, 124 passed
+  - `stepHash` of the five steps and of 51, in this worktree and in a new one with its own `pnpm install`: equal, with the values of the entry above, and each finds its record from the second. With the launcher of the first copied into the second, the five hashes change and no record answers.
+  - ten changed forms of the real `packages/front/node_modules/.bin/tsc` (order, end of a path, path twice, path dropped, top of the file system, relative, no `$NODE_PATH`, other quote, other variable, comment): none has the hash of the own one
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-125` → exit 0; no tracker in the diff; `git merge-tree` with `main` 8a7bfc3f6 → clean
+- Mutants: 21 applied, 8 killed; 4 survivors above. The other 9 need no test: paths reversed, the text before or after the paths dropped, and a no-op edit of the pattern lose nothing between launchers of pnpm's form; the root not resolved is the same for the absolute roots the callers pass; a wrong root for an `optional` file, the two line anchors and a looser `.bin` pattern were not shown to give two launchers one hash.
+- Deviation 1 (the implementer's full check): right, §7 exception (a).
+- Not run: the full check (§9 step 5, solo: the diff is in `scripts/**`), because the outcome is not an approval. The branch is not rebased.
+- Next: the change is in one test file, so no second full check by the implementer is needed (§7: a second one only confirms the fix of a failure).
