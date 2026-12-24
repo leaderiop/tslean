@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { BIND_COST, REFERENCE } from "../src/model-run.ts"
-import { arrayOf, fails, libCall, lit, num, outcome } from "./fixtures/mutation-model-run/harness.ts"
+import { arrayOf, fails, lambda, libCall, lit, local, num, outcome, typeTest } from "./fixtures/mutation-model-run/harness.ts"
 
 /** T-TRK-53 (C03.1, D-03): the reference run decides every call form in one total table. `tsc` rejects a missing entry;
  * this file pins which forms are decided as `Undecidable`, and what a constant that calls one reports. */
@@ -89,5 +89,21 @@ describe("the reference table", () => {
     expect(outcome(libCall("Array.toSorted:default", two))).toBe(fails(`\`toSorted()\` at 3:7 ${merge}`, "unsupported", false))
     expect(outcome(libCall("Array.sort:cmp", two))).toBe(fails(`\`sort(compare)\` of 2 elements at 3:7 ${merge}`, "unsupported", false))
     expect(outcome(libCall("Array.toSorted:cmp", two))).toBe(fails(`\`toSorted(compare)\` of 2 elements at 3:7 ${merge}`, "unsupported", false))
+  })
+
+  it.each([
+    ["map", "[true, true]", "[false, false]"],
+    ["filter", "[7, 8]", "[]"],
+    ["find", "7", "undefined"],
+    ["some", "true", "false"],
+    ["every", "true", "false"],
+    ["reduce", "true", "false"],
+  ] as const)("Array.%s passes no index to its callback, its :idx form does", (name, plain, indexed) => {
+    const params = name === "reduce" ? ["a", "x", "i"] : ["x", "i"]
+    const absent = lambda(params, typeTest("isUndef", local("i")), { k: "bool" })
+    const rest = name === "reduce" ? [lit(0)] : []
+    const xs = arrayOf(lit(7), lit(8))
+    expect(outcome(libCall(`Array.${name}`, xs, absent, ...rest)).replace(/^\d+ /, "")).toBe(plain)
+    expect(outcome(libCall(`Array.${name}:idx`, xs, absent, ...rest)).replace(/^\d+ /, "")).toBe(indexed)
   })
 })
