@@ -1,0 +1,58 @@
+---
+id: T-P6-157
+title: "The heavy-run queue starts a run only when the machine has memory for it"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: [T-P6-136]
+human_gate: null
+touches:
+  - "scripts/heavy.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/heavy-queue.test.ts"
+  - "tests/check-slots.test.ts"
+  - ".plan/PROTOCOL.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-157 — The heavy-run queue starts a run only when the machine has memory for it
+
+> **Filed 2026-12-24 by the orchestrator** after the first red run of the sentinel (PROTOCOL §9.2).
+
+## Goal
+A queued suite or full check waits while the machine is short of memory, and starts as soon as the memory is there.
+
+## Why
+- The guard of T-P6-136 reads the idle processor time only. A machine that swaps can look idle.
+- The sentinel run of c58e08d8c on 2026-12-24 (red at 23:01) had 9 failing files outside the baseline, nearly all test timeouts. The same 9 files passed on the same commit at 23:04: 1,227 tests, exit 0, 6 vitest workers, load 25 to 38. Its vitest step took 2,555 s, against 1,086 s in the timed check of 5b7aa6c3c the same day.
+- During that run the load average reached at least 76. Just after it, 35 GB of the 56 GB of swap were in use. Between 22:19 and 22:55 the kernel killed ten type-checker processes of another user of the machine, each at the 8 GB limit of its own memory cgroup. The machine has 62 GB.
+- That memory was the cause is likely, not proven: the red run recorded no memory readings.
+
+## Instructions
+1. Add a memory condition beside the processor condition. Candidates: `MemAvailable` of `/proc/meminfo` against what a run of that kind needs, and `/proc/pressure/memory` (`some avg10`, `avg60`). Swap in use is no measure by itself: pages swapped out hours ago stay there. Measure the peak memory of one full check and of the `packages/front` and `packages/translate` suites first, and choose the bound from that.
+2. A condition that cannot be read does not block a start.
+3. Keep the slot limits, the pause after a start, the order and `--train`. A run must not wait for ever because of memory that never comes back: say in the README what happens then.
+4. `--status` prints the memory reading beside the processor reading, and the reason why the head of the queue waits. The slot record of a full check keeps both readings at its start, so a red run can be judged later.
+5. Update PROTOCOL §14 (the heavy-run queue only) and the README.
+
+## Acceptance criteria
+- [ ] `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` → exit 0, with rows for: an idle processor and little memory (waits), enough of both (starts), unreadable memory files (starts on the processor alone)
+- [ ] Hand-applied mutants of the new condition, each killed
+- [ ] The measured peaks and the chosen bound are in the README
+- [ ] `node scripts/check-plan.mjs` and `npx vitest run tests/check-plan.test.ts` → exit 0
+- [ ] `pnpm check` exits 0: the sentinel's (PROTOCOL §9.2)
+
+## Out of scope
+- The rules of `scripts/lib/load-flakes.mjs`, its limit of 6 files included.
+- Processes of other users.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
