@@ -3,7 +3,7 @@ id: T-P6-136
 title: "The heavy-run queue starts a run when the processor has room, instead of reading the load average"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf144-impl-T-P6-136
 claimed_at: 2026-12-24T16:42Z
 size: S

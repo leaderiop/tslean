@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, nextInQueue, ownerProvablyDead, processStart, SlotTimeoutError, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, idleMeter, idleShare, nextInQueue, ownerProvablyDead, processStart, readCpuTimes, SlotTimeoutError, testWorkers } from "../scripts/lib/check-slots.mjs"
 
 /** The heavy-run queue (T-P6-115): `scripts/heavy.mjs` over scripts/lib/check-slots.mjs, with real processes and a private slot directory. */
 
@@ -425,7 +425,7 @@ describe("the load guard", () => {
   })
   it("the guard cannot be changed for the shared queue", async () => {
     // XDG_STATE_HOME moves the default directory; "x" would be a usage error (exit 2) if it were read.
-    const shared = { TSL_SLOT_DIR: "", XDG_STATE_HOME: dir, TSL_HEAVY_MAX_LOAD: "x" }
+    const shared = { TSL_SLOT_DIR: "", XDG_STATE_HOME: dir, TSL_HEAVY_MAX_LOAD: "x", TSL_HEAVY_MIN_IDLE: "x", TSL_HEAVY_IDLE_WINDOW_MS: "x" }
     expect(heavy(["--kind", "suite", "--", "true"], { TSL_HEAVY_MAX_LOAD: "x" }).status).toBe(2)
     slots = path.join(dir, "tsl-check-slots")
     const child = start(["--kind", "suite", "--", ...step("shared")], shared)
@@ -434,6 +434,110 @@ describe("the load guard", () => {
     await exited(child)
     expect(child.exitCode).not.toBe(2)
   })
+})
+
+describe("the idle guard (T-P6-136)", () => {
+  /** A processor of 32 cores at 100 ticks per second and core, whose idle share can change while a run waits. */
+  const processor = (share: number) => {
+    const state = { share, idle: 0, total: 0, at: performance.now() }
+    const read = () => {
+      const now = performance.now()
+      state.total += (now - state.at) * 3.2
+      state.idle += (now - state.at) * 3.2 * state.share
+      state.at = now
+      return { idle: state.idle, total: state.total }
+    }
+    return { state, read }
+  }
+  const guarded = (readCpu: () => { idle: number; total: number } | null, load: number, extra = {}) =>
+    acquireSlot({ dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 200, pollMs: 20, readCpu, readLoad: () => load, ...extra })
+
+  it("a high load average with an idle processor: the run starts, after one window", async () => {
+    const queued = Date.now()
+    const slot = await guarded(processor(0.4).read, 60, { maxLoad: 24 })
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(190)
+    expect(slot.measure).toMatch(/^40\.0 % of the processor was idle over the last 0 s$/)
+    slot.release()
+  })
+  it("a busy processor with a low load average: the run waits, and starts when the window has room", async () => {
+    const cpu = processor(0.2)
+    await expect(guarded(cpu.read, 1, { maxLoad: 24, timeoutMs: 500 })).rejects.toThrow(/20\.0 % of the processor was idle over the last \d s, below 25\.0 %/)
+    const waiting = guarded(cpu.read, 1, { maxLoad: 24 })
+    setTimeout(() => (cpu.state.share = 0.5), 300)
+    const slot = await waiting
+    expect(Number.parseFloat(slot.measure!)).toBeGreaterThanOrEqual(25)
+    slot.release()
+  })
+  it("a run starts at the bound", async () => {
+    let ticks = 0
+    const slot = await guarded(() => ({ idle: ++ticks, total: ticks * 4 }), 60)
+    slot.release()
+  })
+  it("processor times that cannot be read: the load average decides, with its own pause", async () => {
+    const unreadable = () => readCpuTimes(path.join(dir, "no-such-file"))
+    await expect(guarded(unreadable, 24.1, { timeoutMs: 100 })).rejects.toThrow(/the 1-minute load is 24\.1, above 24/)
+    await expect(guarded(unreadable, 10.1, { maxLoad: 10, timeoutMs: 100 })).rejects.toThrow(/above 10/)
+    const slot = await guarded(unreadable, 24)
+    expect(slot.measure).toBe("the 1-minute load is 24.0")
+    await expect(guarded(unreadable, 1, { timeoutMs: 100 })).rejects.toThrow(/started less than 60 s ago/)
+    await expect(guarded(processor(1).read, 1, { timeoutMs: 500 })).rejects.toThrow(/started less than 40 s ago/)
+    slot.release()
+  })
+  it("a run measures while others are ahead of it", async () => {
+    const first = await acquireSlot({ dir: slots, kind: "full" })
+    let readings = 0
+    const cpu = processor(1)
+    const waiting = acquireSlot({ dir: slots, kind: "full", minIdle: 0.25, idleWindowMs: 200, settleMs: 0, pollMs: 20, readCpu: () => (readings++, cpu.read()) })
+    await until(() => expect(readings).toBeGreaterThan(20))
+    first.release()
+    const released = readings
+    const second = await waiting
+    expect(readings - released, "the window was full when the turn came").toBeLessThanOrEqual(3)
+    second.release()
+  })
+  it("reads the first line of /proc/stat; anything else is unreadable", () => {
+    const file = path.join(dir, "stat")
+    const read = (text: string) => {
+      writeFileSync(file, text)
+      return readCpuTimes(file)
+    }
+    expect(read("cpu  1 2 4 8 16 32 64 128 256 512\ncpu0 9 9 9 9 9 9 9 9 9 9\n"), "iowait is idle, guest time is not counted twice").toEqual({ idle: 24, total: 255 })
+    for (const text of ["", "intr 1 2 3 4 5 6 7 8\n", "cpu  1 2 3 4\n", "cpu  1 2 3 x 5 6 7 8\n"]) expect(read(text), text).toBe(null)
+    expect(idleShare({ idle: 1, total: 4 }, { idle: 2, total: 8 })).toBe(0.25)
+    expect(idleShare({ idle: 1, total: 4 }, { idle: 1, total: 4 })).toBe(null)
+  })
+  it("the meter forgets what is older than the window, and starts again after a failed reading", () => {
+    let at = 0
+    let cpu: { idle: number; total: number } | null = { idle: 0, total: 0 }
+    const meter = idleMeter(20, () => cpu, () => at)
+    const after = (ms: number, idle: number, busy: number) => {
+      at += ms
+      cpu = { idle: (cpu?.idle ?? 0) + idle, total: (cpu?.total ?? 0) + idle + busy }
+      return meter()
+    }
+    expect(meter()).toEqual({ share: null, ms: 0 })
+    expect(after(19, 100, 0)).toEqual({ share: null, ms: 19 })
+    expect(after(1, 0, 100)).toEqual({ share: 0.5, ms: 20 })
+    expect(after(19, 0, 100)).toEqual({ share: 0, ms: 20 })
+    expect(after(20, 30, 10)).toEqual({ share: 0.75, ms: 20 })
+    cpu = null
+    expect(meter()).toBe(null)
+    expect(after(5, 1, 0)).toEqual({ share: null, ms: 0 })
+  })
+  it("heavy.mjs uses it unless TSL_HEAVY_MAX_LOAD is set, and prints what it read", async () => {
+    const idle = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_IDLE_WINDOW_MS: "100" }
+    const started = heavy(["--kind", "suite", "--", "true"], { ...idle, TSL_HEAVY_MIN_IDLE: "0" })
+    expect([started.status, started.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle over the last \d+ s\), load /)])
+    expect(heavy(["--kind", "suite", "--", "true"]).stderr).toMatch(/after \d+ s \(the 1-minute load is [\d.]+\)/)
+    expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "" }).stdout).toMatch(/, [\d.]+ % of the processor idle over the last 2 s \(a run starts at 25 % or more over 20 s\), 1-minute load [\d.]+\n/)
+    expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "7" }).stdout).toMatch(/, 1-minute load [\d.]+ \(a run starts at 7 or less\)\n/)
+    const child = start(["--kind", "suite", "--", ...step("held")], { ...idle, TSL_HEAVY_MIN_IDLE: "1.01" })
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    await settle()
+    expect(log()).toEqual([])
+    child.kill("SIGTERM")
+    await exited(child)
+  }, 60_000)
 })
 
 describe("one queue for the machine", () => {

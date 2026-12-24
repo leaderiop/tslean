@@ -62,10 +62,58 @@ export function defaultSlotDir(env = process.env) {
 export const RUN_KINDS = ["full", "suite"]
 /** Live runs of each kind at one time; `suiteBesideFull` is the suite limit while a full check is live. */
 export const RUN_LIMITS = { full: 1, suite: 3, suiteBesideFull: 1 }
-/** PROTOCOL §14 load guard: no heavy run starts while the 1-minute load average is above this. */
+/**
+ * PROTOCOL §14, the guard of the heavy-run queue (T-P6-136): a run starts when at least this share of the processor was
+ * idle over the last IDLE_WINDOW_MS. The load average is no measure of that: many short threads hold it far above the
+ * cores in use. Measurements: scripts/check-steps/README.md.
+ */
+export const MIN_START_IDLE = 0.25
+export const IDLE_WINDOW_MS = 20_000
+/** The next start waits this long after the previous one: the new run comes up to speed, then fills a whole window. */
+export const IDLE_SETTLE_MS = 40_000
+/** The load guard of PROTOCOL §14, and the guard of the queue where the processor times cannot be read. */
 export const MAX_START_LOAD = 24
-/** The 1-minute load shows a new run late: the next guarded start waits this long after the previous one. */
+/** The pause between two starts under the load guard: the 1-minute load shows a new run late. */
 export const START_SETTLE_MS = 60_000
+
+/** Processor time since boot, in ticks over all cores: `{ idle, total }`, or null where `file` cannot be read. */
+export function readCpuTimes(file = "/proc/stat") {
+  let text
+  try {
+    text = readFileSync(file, "utf8")
+  } catch {
+    return null
+  }
+  // user nice system idle iowait irq softirq steal; the guest times after them are already part of user and nice.
+  const ticks = (/^cpu +(.*)$/m.exec(text)?.[1] ?? "").trim().split(/\s+/).slice(0, 8).map(Number)
+  if (ticks.length < 8 || !ticks.every(Number.isFinite)) return null
+  return { idle: ticks[3] + ticks[4], total: ticks.reduce((sum, value) => sum + value, 0) }
+}
+
+/** The idle share of the processor between two readings, or null when no time passed between them. */
+export const idleShare = (from, to) => (to.total > from.total ? (to.idle - from.idle) / (to.total - from.total) : null)
+
+/**
+ * A function that takes a reading and returns `{ share, ms }`, the idle share over at least the last `windowMs`; `share`
+ * is null until the readings cover the window. Returns null when the processor times cannot be read.
+ */
+export function idleMeter(windowMs, read = readCpuTimes, now = () => performance.now()) {
+  let readings = []
+  return () => {
+    const cpu = read()
+    if (cpu === null) {
+      readings = []
+      return null
+    }
+    const last = { at: now(), cpu }
+    readings.push(last)
+    while (readings.length > 2 && last.at - readings[1].at >= windowMs) readings.shift()
+    const ms = last.at - readings[0].at
+    return { share: ms >= windowMs ? idleShare(readings[0].cpu, cpu) : null, ms }
+  }
+}
+
+const percent = (share) => `${(share * 100).toFixed(1)} %`
 
 const FULL_WORKERS = 8
 const SUITE_WORKERS = 4
@@ -288,8 +336,10 @@ export class SlotTimeoutError extends Error {}
  * and only ever removes the directory that carries this call's own token. The slot is also
  * released on process exit, SIGINT and SIGTERM (`signals: false` leaves the two signals to the caller).
  *
- * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head, and with
- * `maxLoad` the run also waits until the 1-minute load is at most that and `settleMs` have passed since the last start.
+ * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head. A guard is
+ * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
+ * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
+ * `maxLoad`. Both also wait until `settleMs` have passed since the last start. `slot.measure` is what the guard read.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command).
  */
 export async function acquireSlot(opts = {}) {
@@ -354,16 +404,28 @@ export async function acquireSlot(opts = {}) {
     }
     return null
   }
+  const meter = opts.minIdle === undefined ? null : idleMeter(opts.idleWindowMs ?? IDLE_WINDOW_MS, opts.readCpu)
+  let measure = null
   /** Why this queued run may not start now, or null when it is next and the guard allows it. */
   const heldBack = () => {
+    const cpu = meter === null ? null : meter() // also while others are ahead: the window is full when the turn comes
     const live = liveRuns(dir)
     const waiting = queue(dir)
     if (nextInQueue(live.map((run) => run.kind), waiting)?.token !== token) return `place ${waiting.findIndex((run) => run.token === token) + 1} of ${waiting.length} in the queue`
-    if (opts.maxLoad === undefined) return null
-    const load = (opts.readLoad ?? (() => os.loadavg()[0]))()
-    if (!(load <= opts.maxLoad)) return `next in the queue; the 1-minute load is ${load.toFixed(1)}, above ${opts.maxLoad}`
+    if (meter === null && opts.maxLoad === undefined) return null
+    if (cpu === null) {
+      const load = (opts.readLoad ?? (() => os.loadavg()[0]))()
+      const maxLoad = opts.maxLoad ?? MAX_START_LOAD
+      measure = `the 1-minute load is ${load.toFixed(1)}`
+      if (!(load <= maxLoad)) return `next in the queue; ${measure}, above ${maxLoad}`
+    } else {
+      if (cpu.share === null) return "next in the queue; measuring how much of the processor is idle"
+      measure = `${percent(cpu.share)} of the processor was idle over the last ${Math.round(cpu.ms / 1000)} s`
+      if (cpu.share < opts.minIdle) return `next in the queue; ${measure}, below ${percent(opts.minIdle)}`
+    }
+    const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
     const last = Math.max(0, ...live.map((run) => run.owner?.admittedAt ?? 0))
-    return Math.abs(Date.now() - last) < (opts.settleMs ?? 0) ? `next in the queue; the previous run started less than ${opts.settleMs / 1000} s ago` : null
+    return Math.abs(Date.now() - last) < settleMs ? `next in the queue; the previous run started less than ${settleMs / 1000} s ago` : null
   }
   /** One admission attempt: `{ slot }` or `{ reason }`. The gate is only taken when this run looks admissible. */
   const admit = async () => {
@@ -375,7 +437,7 @@ export async function acquireSlot(opts = {}) {
       if (reason !== null) return { reason }
       writeOwner(mine, { admittedAt: Date.now() })
       const slot = take(`slot-${kind}-`, slots)
-      return slot === null ? { reason: "its slot names are taken" } : { slot }
+      return slot === null ? { reason: "its slot names are taken" } : { slot: { ...slot, measure } }
     } finally {
       gate.release()
     }

@@ -7,8 +7,9 @@
  *
  * `full` is a full check (`TSL_CHECK_PROFILE=ci pnpm check`), `suite` a whole package suite. All worktrees share one
  * queue, the slot directory of scripts/lib/check-slots.mjs: one full check at a time, three suites, one suite beside a
- * live full check, `--train` first. Nothing starts while the 1-minute load is above 24, nor in the minute after another
- * start. There is no time limit on the wait. The command gets its share of the cores as TSL_VITEST_WORKERS.
+ * live full check, `--train` first. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
+ * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
+ * a pause of 60 s. There is no time limit on the wait. The command gets its share of the cores as TSL_VITEST_WORKERS.
  *
  * A green `npx vitest run packages/<pkg>` leaves a record (T-P6-116, scripts/lib/suite-record.mjs). The same command on the
  * same code, tools and environment then prints `REUSED` with that record and exits 0 without a slot; `--fresh` runs it
@@ -22,7 +23,7 @@ import { spawn } from "node:child_process"
 import { once } from "node:events"
 import os from "node:os"
 import { setTimeout } from "node:timers/promises"
-import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, MAX_START_LOAD, processStart, reapStaleSlots, RUN_KINDS, START_SETTLE_MS } from "./lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MIN_START_IDLE, processStart, readCpuTimes, reapStaleSlots, RUN_KINDS } from "./lib/check-slots.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 
 const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--fresh] -- <command> [args...]\n       node scripts/heavy.mjs --status"
@@ -79,11 +80,32 @@ function watchdog(group) {
   return () => child.kill("SIGKILL")
 }
 
+/** The guard of this queue. A load limit that somebody sets replaces the idle guard. */
+function startGuard() {
+  const maxLoad = knob("TSL_HEAVY_MAX_LOAD", undefined)
+  if (maxLoad !== undefined) return { maxLoad }
+  return { minIdle: knob("TSL_HEAVY_MIN_IDLE", MIN_START_IDLE), idleWindowMs: knob("TSL_HEAVY_IDLE_WINDOW_MS", IDLE_WINDOW_MS), maxLoad: MAX_START_LOAD }
+}
+
+const STATUS_WINDOW_S = 2
+
+/** What the guard reads now, and its bound. The idle share is taken over a shorter time than the guard's. */
+async function describeGuard({ minIdle, idleWindowMs, maxLoad }) {
+  const load = `1-minute load ${os.loadavg()[0].toFixed(1)}`
+  const from = minIdle === undefined ? null : readCpuTimes()
+  if (from !== null) await setTimeout(STATUS_WINDOW_S * 1000)
+  const to = from === null ? null : readCpuTimes()
+  const share = to === null ? null : idleShare(from, to)
+  if (share === null) return `${load} (a run starts at ${maxLoad} or less)`
+  return `${(share * 100).toFixed(1)} % of the processor idle over the last ${STATUS_WINDOW_S} s (a run starts at ${minIdle * 100} % or more over ${idleWindowMs / 1000} s), ${load}`
+}
+
 const argv = process.argv.slice(2)
 const dir = defaultSlotDir()
 if (argv.length === 1 && argv[0] === "--status") {
+  const guard = await describeGuard(startGuard())
   reapStaleSlots(dir)
-  console.log([`queue ${dir}, 1-minute load ${os.loadavg()[0].toFixed(1)}`, ...describeQueue(dir)].join("\n"))
+  console.log([`queue ${dir}, ${guard}`, ...describeQueue(dir)].join("\n"))
   process.exit(0)
 }
 
@@ -149,8 +171,8 @@ const slot = await acquireSlot({
   kind,
   train,
   signals: false,
-  maxLoad: knob("TSL_HEAVY_MAX_LOAD", MAX_START_LOAD),
-  settleMs: knob("TSL_HEAVY_SETTLE_MS", START_SETTLE_MS),
+  ...startGuard(),
+  settleMs: knob("TSL_HEAVY_SETTLE_MS", undefined),
   pollMs: knob("TSL_HEAVY_POLL_MS", 2000),
   owner: { label: `${command.join(" ")} in ${process.cwd()}` },
   log: (message) => console.error(`heavy: ${message}`),
@@ -160,7 +182,7 @@ const startedAt = Date.now()
 const suite = lookUp()
 const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token }
 const workers = capTestWorkers(env, kind)
-console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s, load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
+console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s (${slot.measure}), load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)
 
 const running = spawn(command[0], command.slice(1), { stdio: ["inherit", suite === null ? "inherit" : "pipe", "inherit"], env, detached: true })
 let output = ""
