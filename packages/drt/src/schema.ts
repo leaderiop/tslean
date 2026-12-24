@@ -131,37 +131,26 @@ export function schemaArgumentsArbitrary(
   return each.reduce<fc.Arbitrary<unknown[]>>((tuple, arb) => fc.tuple(tuple, arb).map(([xs, x]) => xs.concat([x])), fc.constant([]))
 }
 
-/** The input-domain assumption of one parameter, before and after the run. */
-export interface InputDomainDischarge {
+/** What a DRT run measured of one parameter's input domain. It carries no claim level: `judgeInputDomain`
+ * (`packages/cli/src/claims.ts`) alone decides what the counts are worth (D-08). */
+export interface InputDomainCount {
   /** The function's TSIR id. */
   readonly decl: string
   readonly param: number
   readonly schemaId: string
-  readonly before: "ASSUMED"
-  /** `validated`: every case's argument was drawn from the schema and passed its validator. `ASSUMED`: it was not
-   * (no reachable schema, no case, or a value outside the domain), and `reason` says why. */
-  readonly after: "validated" | "ASSUMED"
-  /** The cases whose argument at `param` was checked. */
+  /** The schema is exported, so DRT could draw from it. */
+  readonly schemaReachable: boolean
+  /** The cases whose argument at `param` was checked: 0 when the schema is not reachable. */
   readonly cases: number
   /** The cases whose argument failed the schema's validator. */
   readonly outside: number
-  readonly reason: string | null
 }
 
-/** The discharge of one parameter's input domain from the arguments a DRT run fed it: validated only when the schema
- * is reachable, there is at least one case, and every argument at `param` is in the schema's domain. */
-export function dischargeInputDomain(decl: string, domain: SchemaParam, argumentTuples: readonly (readonly unknown[])[]): InputDomainDischarge {
-  const base = { decl, param: domain.param, schemaId: domain.schemaId, before: "ASSUMED" as const }
-  if (domain.schema === undefined) return { ...base, after: "ASSUMED", cases: 0, outside: 0, reason: `the schema ${domain.schemaId} is not exported: DRT cannot draw from it` }
-  const schema = domain.schema
-  const outside = argumentTuples.filter((args) => !inSchemaDomain(schema, args[domain.param])).length
-  if (argumentTuples.length === 0) return { ...base, after: "ASSUMED", cases: 0, outside: 0, reason: "no case was run" }
-  if (outside > 0) return { ...base, after: "ASSUMED", cases: argumentTuples.length, outside, reason: `${outside} of ${argumentTuples.length} arguments are outside the schema's domain` }
-  return { ...base, after: "validated", cases: argumentTuples.length, outside: 0, reason: null }
-}
-
-/** The report line of a discharge: `<decl> #<param>: ASSUMED → validated (…)`, or `ASSUMED → ASSUMED (<reason>)`. */
-export function describeDischarge(d: InputDomainDischarge): string {
-  const detail = d.after === "validated" ? `${d.cases} cases drawn from ${d.schemaId}, every one accepted by Schema.is` : d.reason ?? ""
-  return `${d.decl} #${d.param}: ${d.before} → ${d.after} (${detail})`
+/** The counts of one parameter's input domain over the arguments a DRT run fed it: every argument at `param` is checked
+ * against the schema's validator, when DRT can reach the schema. */
+export function dischargeInputDomain(decl: string, domain: SchemaParam, argumentTuples: readonly (readonly unknown[])[]): InputDomainCount {
+  const { param, schemaId, schema } = domain
+  if (schema === undefined) return { decl, param, schemaId, schemaReachable: false, cases: 0, outside: 0 }
+  const outside = argumentTuples.filter((args) => !inSchemaDomain(schema, args[param])).length
+  return { decl, param, schemaId, schemaReachable: true, cases: argumentTuples.length, outside }
 }

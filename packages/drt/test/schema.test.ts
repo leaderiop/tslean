@@ -12,7 +12,6 @@ import {
   MAX_SCHEMA_SEED,
   PINNED_EFFECT_VERSION,
   SchemaSampleError,
-  describeDischarge,
   dischargeInputDomain,
   inSchemaDomain,
   loadSchema,
@@ -26,7 +25,8 @@ import { schemaInputDomains, type SchemaInputDomain } from "../../front/src/adap
 
 /** T-P5-07 — Effect Schema as input domains: the front end finds the parameters declared with a schema's decoded type,
  * DRT draws them from the schema (Effect's own Arbitrary behind a fast-check adapter), and the input-domain assumption
- * is recorded ASSUMED → validated when every drawn argument passes the schema's validator. */
+ * is counted: how many arguments were checked, and how many fail the schema's validator. The level those counts are worth
+ * is `judgeInputDomain`'s (packages/cli/test/claims.test.ts), not DRT's (D-08, T-TRK-56). */
 
 // Recorded per PROTOCOL §11.5: every property run uses this fixed seed.
 const SEED = 20261130
@@ -194,16 +194,15 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
       return e.ok && codec.inhabits(e.value, t) === null
     })
 
-  it("the type-derived generator leaves the domain ASSUMED: it draws strings RoleName rejects", async () => {
+  it("the type-derived generator leaves the domain: it draws strings RoleName rejects, and they are counted outside", async () => {
     const p = await paramOf(role())
     const typed = fc.sample(arbitraryFor(STR, codec), { seed: SEED, numRuns: RUNS }).map((v) => [v, "alice"])
     const d = dischargeInputDomain(decl, p, typed)
-    expect(d.after).toBe("ASSUMED")
+    expect(d).toMatchObject({ schemaReachable: true, cases: RUNS })
     expect(d.outside).toBeGreaterThan(0)
-    expect(describeDischarge(d)).toMatch(/: ASSUMED → ASSUMED \(\d+ of 200 arguments are outside the schema's domain\)$/)
   })
 
-  it("DRT draws `role` from the RoleName schema, every case encodes at its TSIR type and runs, and the assumption is ASSUMED → validated", async () => {
+  it("DRT draws `role` from the RoleName schema, every case encodes at its TSIR type and runs, and no case is outside the domain", async () => {
     const p = await paramOf(role())
     expect(p.schema).toBeDefined()
     const tuples = fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns: RUNS })
@@ -213,27 +212,25 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     const mod = (await import(fn.modulePath)) as { describeRole: (role: string, subject: string) => string }
     for (const [r, s] of tuples) expect(mod.describeRole(r as string, s as string)).toBe(`${String(s)} has role ${String(r)}`)
     const d = dischargeInputDomain(decl, p, tuples)
-    expect(d).toEqual({ decl, param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName", before: "ASSUMED", after: "validated", cases: RUNS, outside: 0, reason: null })
-    expect(describeDischarge(d)).toBe(`${decl} #0: ASSUMED → validated (${RUNS} cases drawn from apps/schema-alias-widening.ts#RoleName, every one accepted by Schema.is)`)
+    expect(d).toEqual({ decl, param: 0, schemaId: "apps/schema-alias-widening.ts#RoleName", schemaReachable: true, cases: RUNS, outside: 0 })
   })
 
-  it("a schema that is not exported stays ASSUMED: the harness cannot reach it", async () => {
+  it("a schema that is not exported is not reachable: no argument is checked, whatever the run fed it", async () => {
     const sig = domains().find((d) => d.decl === "v:apps/schema-struct-widening.ts#describeSignature")!
     const p = await paramOf(sig)
     expect(p.schema).toBeUndefined()
-    const d = dischargeInputDomain(sig.decl, p, [])
-    expect(d.after).toBe("ASSUMED")
-    expect(describeDischarge(d)).toContain("ASSUMED → ASSUMED (the schema apps/schema-struct-widening.ts#Signature is not exported")
+    const count = { decl: sig.decl, param: p.param, schemaId: "apps/schema-struct-widening.ts#Signature", schemaReachable: false, cases: 0, outside: 0 }
+    expect(dischargeInputDomain(sig.decl, p, [])).toEqual(count)
+    expect(dischargeInputDomain(sig.decl, p, [["x"], ["y"]])).toEqual(count)
   })
 
-  it("a single argument outside the schema keeps the domain ASSUMED", async () => {
+  it("a single argument outside the schema is counted", async () => {
     const p = await paramOf(role())
     const drawn = fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns: RUNS - 1 })
     const tuples = drawn.slice(0, 100).concat([["ABC", "alice"]], drawn.slice(100))
     expect(tuples).toHaveLength(RUNS)
     const d = dischargeInputDomain(decl, p, tuples)
-    expect(d).toMatchObject({ after: "ASSUMED", cases: RUNS, outside: 1 })
-    expect(describeDischarge(d)).toBe(`${decl} #0: ASSUMED → ASSUMED (1 of ${RUNS} arguments are outside the schema's domain)`)
+    expect(d).toMatchObject({ schemaReachable: true, cases: RUNS, outside: 1 })
   })
 
   it("a domain at parameter 1 is checked at parameter 1, not at parameter 0", async () => {
@@ -243,18 +240,17 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     const roles = fc.sample(schemaArbitrary(p.schema!) as fc.Arbitrary<unknown>, { seed: SEED, numRuns: RUNS })
     // position 0 in RoleName, position 1 outside it on every case: every argument at the domain's parameter is outside
     const wrong = dischargeInputDomain(decl, p, roles.map((r) => [r, "ABC"]))
-    expect(wrong).toMatchObject({ param: 1, after: "ASSUMED", cases: RUNS, outside: RUNS })
-    expect(describeDischarge(wrong)).toBe(`${decl} #1: ASSUMED → ASSUMED (${RUNS} of ${RUNS} arguments are outside the schema's domain)`)
+    expect(wrong).toMatchObject({ param: 1, schemaReachable: true, cases: RUNS, outside: RUNS })
     // a partial count: the first 50 cases outside at position 1, the rest inside
     const mixed = dischargeInputDomain(decl, p, roles.map((r, i) => (i < 50 ? [r, "ABC"] : ["ABC", r])))
-    expect(mixed).toMatchObject({ param: 1, after: "ASSUMED", cases: RUNS, outside: 50 })
-    // only position 1 in the domain (position 0 outside it on every case): validated
+    expect(mixed).toMatchObject({ param: 1, schemaReachable: true, cases: RUNS, outside: 50 })
+    // only position 1 in the domain (position 0 outside it on every case): none outside
     const right = dischargeInputDomain(decl, p, roles.map((r) => ["ABC", r]))
-    expect(right).toEqual({ decl, param: 1, schemaId: "apps/schema-alias-widening.ts#RoleName", before: "ASSUMED", after: "validated", cases: RUNS, outside: 0, reason: null })
+    expect(right).toEqual({ decl, param: 1, schemaId: "apps/schema-alias-widening.ts#RoleName", schemaReachable: true, cases: RUNS, outside: 0 })
   })
 
-  it("no case is no evidence", async () => {
+  it("no case is counted as no case, with the schema reachable", async () => {
     const d = dischargeInputDomain(decl, await paramOf(role()), [])
-    expect(d).toMatchObject({ after: "ASSUMED", reason: "no case was run" })
+    expect(d).toMatchObject({ schemaReachable: true, cases: 0, outside: 0 })
   })
 })
