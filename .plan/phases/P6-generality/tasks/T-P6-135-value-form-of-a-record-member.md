@@ -3,9 +3,9 @@ id: T-P6-135
 title: "A union of primitives and one record (`string | Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-135
+claimed_at: 2026-12-24T19:34Z
 size: M
 priority: normal
 depends_on: [T-P6-108]
@@ -13,17 +13,20 @@ human_gate: null
 touches:
   - "packages/tsir/src/value.ts"
   - "packages/tsir/test/record-member-form.test.ts"
+  - "packages/tsir/test/primitive-or-record-union.test.ts"
   - "packages/translate/src/codec.ts"
   - "packages/translate/test/record-member-codec.test.ts"
+  - "packages/translate/test/primitive-or-record-union.test.ts"
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/compare.ts"
   - "packages/drt/test/record-member-union.test.ts"
+  - "packages/drt/test/fixtures/record-member-union/**"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
 kpis: [TSL-S3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-380
 ---
 
 # T-P6-135 — the value form of a record member
