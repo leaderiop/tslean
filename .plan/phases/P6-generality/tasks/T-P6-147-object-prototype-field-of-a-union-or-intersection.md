@@ -100,3 +100,7 @@ Measured on the branch of T-P6-144: `t:C` is refused `TSL-E310`, `w` and `m` are
 - Deviations: both accepted. T-P6-162 is filed, and T-P6-EXIT depends on it; `mapSchemaUnionMembers`, the one other path that builds variants, writes only required fields whose types cannot admit `undefined` (read in `schema.ts`).
 - R4: the goldens, the Lean corpus and the loop examples are unchanged; no digest run is needed.
 - Baseline-only: not measured (no full check). Flakes: none.
+
+### 2026-12-24T23:59Z · wf151-rev-T-P6-147 · done (correction of the entry above)
+- Mutations: on the file as handed over 10 of the 16 were killed and 6 survived, not 11 and 5: the last field only counts twice, for the union and for the intersection. With the added row 16 of 16 are killed.
+- Probes: 22 of the 23 shapes gave an outcome; one was ill-typed (`TSL-E001`) and judged nothing.
