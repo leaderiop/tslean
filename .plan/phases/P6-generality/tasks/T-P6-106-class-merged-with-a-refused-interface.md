@@ -3,7 +3,7 @@ id: T-P6-106
 title: "A class merged with an interface the type mapper refuses throws the whole extraction"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf141-impl-T-P6-106
 claimed_at: 2026-12-24T12:04Z
 size: S
@@ -55,7 +55,7 @@ T-P6-102 is the same symptom with another cause (a checker panic while the class
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0: deferred to the sentinel (PROTOCOL §9.2)
 
 ## Out of scope
 - Lowering a class merged with an interface.
@@ -135,3 +135,9 @@ T-P6-102 is the same symptom with another cause (a checker panic while the class
 - Open: none new (T-P6-130 is filed)
 
 train: ready
+
+### 2026-12-24T16:13Z · orchestrator · review → done
+- Did: merged on the pre-merge gate of PROTOCOL §9.2 (D-29) instead of the train wf141 it waited for since 13:06Z. The review of wf141-rev-T-P6-106 stands (10 mutants, 10 killed); the rebase had no conflict and changed no code of the task.
+- Pre-merge gate on the rebased tree 54bde520b, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs` and `--touches-diff T-P6-106`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `merged-class-records.test.ts` with `tests/vitest-projects.test.ts`; the `packages/front` suite through the heavy-run queue; check-steps 71-census-freshness and 88-census-generality-fresh.
+- Main moved afterwards by T-P6-121 (`scripts/check-plan.mjs` and its test) and plan commits only: `check-plan.mjs` run again.
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not measured.
