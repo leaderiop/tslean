@@ -133,7 +133,7 @@ describe("long chains are flat (T-OUT-23)", () => {
     const rest = many("o", 9, OPT_NUM).slice(2)
     expect(term(chain("nullish", [logic("nullish", v("n", NUM), v("o1", OPT_NUM), OPT_NUM), ...rest], OPT_NUM))).toBe("(_root_.List.findSome? (fun o => o) [(some n), o2, o3, o4, o5, o6, o7, o8])")
     expect(term(chain("nullish", [logic("nullish", v("u", { k: "undef" }), v("o1", OPT_NUM), OPT_NUM), ...rest], OPT_NUM))).toBe(
-      "(_root_.List.findSome? (fun o => o) [(TsLean.Logic.nullish none (fun () => o1)), o2, o3, o4, o5, o6, o7, o8])",
+      "(_root_.List.findSome? (fun o => o) [(match none with | some present_1 => some present_1 | none => o1), o2, o3, o4, o5, o6, o7, o8])",
     )
   })
 

@@ -154,8 +154,8 @@ describe("a ?? b", () => {
     expect(body(logic("nullish", v("o", opt(NUM)), undef(), ref("ON")))).toBe("return (TsLean.Logic.nullish (_root_.Option.map (fun x => (some x)) o) (fun () => none))")
   })
 
-  it("over a left operand that is not an option is Logic.nullish, even at an option result", () => {
-    expect(body(logic("nullish", undef(), v("p", opt(NUM)), opt(NUM)))).toBe("return (TsLean.Logic.nullish none (fun () => p))")
+  it("over a left operand that is the absent value itself is the option match, at an option result (T-P6-133)", () => {
+    expect(body(logic("nullish", undef(), v("p", opt(NUM)), opt(NUM)))).toBe("return (match none with | some present_1 => some present_1 | none => p)")
   })
 
   it("keeps the conversion refusal of an operand with no conversion to the result", () => {
@@ -345,13 +345,13 @@ describe("o.f on a value", () => {
     expect(body(field(v("r", ref("R")), "sn", ref("SN")))).toBe("return r.sn")
   })
 
-  it("unwraps an optional field read at its value type, and leaves it an option at an option or nil type", () => {
+  it("unwraps an optional field read at its value type, leaves it an option at an option type, and matches the nil at a nil type (T-P6-133)", () => {
     expect(body(field(v("r", ref("R")), "o", NUM))).toBe(`let o_some_1 ← r.o.getDM ${FAIL}\nreturn o_some_1`)
     expect(body(field(v("r", ref("R")), "p", NUM))).toBe(`let p_some_1 ← r.p.getDM ${FAIL}\nreturn p_some_1`)
     expect(body(field(v("r", ref("R")), "r", ref("R2")))).toBe(`let r_some_1 ← r.r.getDM ${FAIL}\nreturn r_some_1`)
     expect(body(field(v("r", ref("R")), "o", opt(NUM)))).toBe("return r.o")
-    expect(body(field(v("r", ref("R")), "o", UNDEF))).toBe("return r.o")
-    expect(body(field(v("r", ref("R")), "osn", UNDEF))).toBe("return r.osn")
+    expect(body(field(v("r", ref("R")), "o", UNDEF))).toBe(`let o_nil_1 ← match r.o with\n  | none => pure ()\n  | _ => TsLean.failModel TsLean.ModelError.unsupported\nreturn o_nil_1`)
+    expect(body(field(v("r", ref("R")), "osn", UNDEF))).toBe(`let osn_nil_1 ← match r.osn with\n  | none => pure ()\n  | _ => TsLean.failModel TsLean.ModelError.unsupported\nreturn osn_nil_1`)
     // The payload of the option is narrowed where the checker narrowed the union inside it (T-P6-97).
     expect(body(field(v("r", ref("R")), "osn", opt(STR)))).toBe(
       `let osn_kind_1 ← match r.osn with\n  | some present_2 => do\n    let kind_3 ← (TsLeanCorpus.Input.Sum_SN.tsAs_string present_2).getDM ${FAIL}\n    pure (some kind_3)\n  | none => pure none\nreturn osn_kind_1`,
