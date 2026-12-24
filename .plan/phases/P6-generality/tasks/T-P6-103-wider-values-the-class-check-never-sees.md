@@ -3,7 +3,7 @@ id: T-P6-103
 title: "A wider record value narrowed to a record class by a function literal's own parameter type, or by a union of classes below the value, is judged"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf137-impl-T-P6-103
 claimed_at: 2026-12-23T17:27Z
 size: S
@@ -66,7 +66,7 @@ Measured on T-P6-95's branch and on `main` `1271a55a7` with a scratch project. E
 - [x] `npx vitest run packages/front/test/wider-record-literals.test.ts` → exit 0: both misses refused `TSL-E214`, the same flows that drop nothing extracted
 - [x] Hand-applied mutants of each new branch, each killed
 - [x] The goldens and corpus `--check` commands and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
-- [ ] `npx vitest run packages/front` → exit 0
+- [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -110,3 +110,20 @@ Measured on T-P6-95's branch and on `main` `1271a55a7` with a scratch project. E
 - Deviations: (1) the front suite acceptance box is unticked, for the flake; the suite was not run a second time (one whole suite per handoff). (2) `touches` amended on `main` four times: `lower/module.ts`; `panic-classes/input.ts`, replaced by `panic-survivors/input.ts`; `support/lower-panic-sweep.ts`. (3) In the sweep's list `class-heritage: typeText` is gone: `panic-survivors` now reaches that line first, and it is swept there. (4) `test/fixtures/wider-record-literals/**` is not used, the source is in the test. (5) When two unions share one declaration, the message can name the class of the other one (`CA` for `TA`); the refusal and its place are right.
 - Open: none.
 - Next: the review repeats §9 steps 1 to 4, then the train.
+
+### 2026-12-24T10:27Z · wf139-rev-T-P6-103 · review → in-progress (changes requested)
+- Verdict: **changes requested**, for two missing tests. No wrong behaviour was found in the code: both misses of the task are refused and nothing that drops no class key is refused.
+- Findings:
+  - [ ] **F1 (test gap, soundness guard): the rest flag of `signatureParts` (`lower/expr.ts`) set for every function survives.** Only its loss was mutated. Mutation: `...(rest ? { rest: true } : {})` → `rest: true` → 95 passed over the three wider-record files. It is not equivalent: `export const listFirst: (ws: readonly W[], n: number) => Promise<number> = async (ps: readonly Pt[]) => ps.length` is refused `TSL-E214` on the branch and **extracted** under the mutant (a last array parameter is taken for a rest one). Add this row to `wider-record-literals.test.ts`.
+  - [ ] **F2 (test gap, soundness guard): `signatureParts` for the value when the target maps as a whole survives its removal.** Mutation: `scratch.map(part, node) ?? signatureParts(ctx, scratch, part, node)` → the second operand only when `scratch.map(target, node)` is `undefined` → 95 passed. It is not equivalent: `export const toVoid: (w: W) => void = async (p: Pt) => { return }` and `export const toUnknown: (w: W) => unknown = async (p: Pt) => p` are refused on the branch and **extracted** under the mutant. Add a row for one of them.
+  - Not blocking: the comment line added above `WIDER_VALUE_KINDS` is about twice as long as its neighbours; wrap it. No test has a literal at a service accessor, which the entry above says is covered: it shares the path of a constant.
+- Step 1: diff inside `touches` on `main` (`--touches-diff` → exit 0, 8 paths), no tracker edit, out of scope respected, hub edits local. Deviations 1 to 6 accepted; for (3), the sweep's own test passes and fails when the new fixture declaration is removed.
+- Step 2, my own runs at dd16cd18a:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 212 files, 9800 passed, record 078cc8a44531499d. The box is ticked from this run; `scale-sweep.test.ts` passed in it.
+  - `npx vitest run packages/front/test/wider-record-literals.test.ts` → exit 0, 55 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`, `tsl-census.mjs --corpus generality --check`, `drt-mutation.mjs --check-fresh` → exit 0 each
+- Step 3, probes: about 70 scratch functions, extracted with `packages/front/src` of the branch, and of `main` for comparison. Every narrowing at a class is refused, except a union inside a value flowing to a union of classes (`{ h: WTA | WTB }` to `{ h: TA | TB }`, and in an array, a parameter, a result): extracted, then refused by the translator with `TSL-E512` "has no conversion", so nothing is dropped silently. `async (w: W): Promise<W> => w` at `(w: W) => PromiseLike<Pt>` or `=> Pt | Promise<Pt>` is extracted with the result `W`, `z` kept; its callers are refused.
+- Step 3, mutations: 21 of my own, 17 killed, 4 survivors: F1, F2, and two judged equivalent (a function with `hooks` not judged: only constructors have them; `signatureParts` tried before `elementwiseTarget`: differs only for a type both callable and number-indexed).
+- Step 4: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0; check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 85-extract-callers, 88-census-generality-fresh → exit 0 each; the 8 train-bounce files → exit 0, 312 passed.
+- Full check: not run (no approval). Baseline-only: not measured.
+- Next: add the two rows, show each mutant killed, then back to review. A test-only diff needs the new file's run, the two mutants and the pre-merge gate.
