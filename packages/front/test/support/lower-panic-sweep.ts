@@ -204,7 +204,7 @@ const FRAME = /^\s*at (?:(.*?) \()?(.*?):(\d+):\d+\)?$/
 
 /** V8's stack formatting hook, which the test runner sets to map a stack to source positions (undeclared without Node's types). */
 type StackFormatter = (error: Error, frames: readonly unknown[]) => unknown
-const stackFormat = Error as unknown as { prepareStackTrace: StackFormatter | undefined }
+export const stackFormat = Error as unknown as { prepareStackTrace: StackFormatter | undefined }
 
 /** The key of each distinct stack a read was made from, by its text before the runner maps it to source positions. */
 const keyByRawStack = new Map<string, string>()
@@ -646,32 +646,37 @@ async function sweep(k: number, queries: (query: string) => boolean): Promise<st
   return failures
 }
 
-/** Declares the sweep tests of `shard`: call it inside a `describe`. T-P2-121: one test per (target, adapter query), from the committed
- * SWEEP list: the picks are known only once the target is traced, which happens inside a test. */
+/** The (target, adapter query) pairs `shard` sweeps in this run, from the committed SWEEP list; `query` `undefined` is the sweep of a
+ * widened run over the queries the list does not have. */
+export function pairsOf(shard: Shard): { readonly k: number; readonly query: string | undefined }[] {
+  return TARGETS.flatMap((target, k) => {
+    const listed = (SWEEP[nameOf(target)] ?? []).filter((query) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query))
+    return [...listed, ...(WIDENED ? [undefined] : [])].filter((query) => shardOf(target, query) === shard).map((query) => ({ k, query }))
+  })
+}
+
+/** Declares the sweep tests of `shard`: call it inside a `describe`. T-P2-121: one test per (target, adapter query): the picks are known
+ * only once the target is traced, which happens inside a test. */
 export function sweepShard(shard: Shard): void {
-  let declared = 0
-  for (const [k, target] of TARGETS.entries()) {
-    const listed = SWEEP[nameOf(target)] ?? []
-    for (const query of listed) {
-      if (shardOf(target, query) !== shard || (ONLY_QUERIES !== undefined && !ONLY_QUERIES.includes(query))) continue
-      declared++
-      it(
-        `${nameOf(target)}: ${query}`,
-        async () => {
-          // Never a vacuous pass: the listed query has panic positions in this target (unless `PANIC_SITE` narrows the sweep).
-          if (!NARROWED) expect([...(await pickedRuns[k]!()).byQuery.keys()], `${nameOf(target)} reaches no ${query} read: update SWEEP`).toContain(query)
-          expect(await sweep(k, (picked) => picked === query)).toEqual([])
-        },
-        600_000,
-      )
+  const pairs = pairsOf(shard)
+  for (const { k, query } of pairs) {
+    const name = nameOf(TARGETS[k]!)
+    if (query === undefined) {
+      it(`${name}: queries outside the list`, async () => expect(await sweep(k, (picked) => !(SWEEP[name] ?? []).includes(picked))).toEqual([]), 3_600_000)
+      continue
     }
-    if (WIDENED && shardOf(target, undefined) === shard) {
-      declared++
-      it(`${nameOf(target)}: queries outside the list`, async () => expect(await sweep(k, (picked) => !listed.includes(picked))).toEqual([]), 3_600_000)
-    }
+    it(
+      `${name}: ${query}`,
+      async () => {
+        // Never a vacuous pass: the listed query has panic positions in this target (unless `PANIC_SITE` narrows the sweep).
+        if (!NARROWED) expect([...(await pickedRuns[k]!()).byQuery.keys()], `${name} reaches no ${query} read: update SWEEP`).toContain(query)
+        expect(await sweep(k, (picked) => picked === query)).toEqual([])
+      },
+      600_000,
+    )
   }
   // `PANIC_FIXTURES` or `PANIC_QUERIES` can leave a shard nothing to sweep, and vitest fails a suite without a test.
-  if (declared === 0) it.skip("no (target, query) pair of this run is in this file", () => undefined)
+  if (pairs.length === 0 && (ONLY_FIXTURES !== undefined || ONLY_QUERIES !== undefined)) it.skip("no (target, query) pair of this run is in this file", () => undefined)
 }
 
 /** Removes the materialized projects when the calling file ends. Each test file calls it: a worker evaluates this module once for all

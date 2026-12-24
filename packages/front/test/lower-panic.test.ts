@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { BARE, FIXTURES, NARROWED, ONLY_FIXTURES, ONLY_QUERIES, PANIC_TRACED, SHARDS, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, bareRead, consumerOf, entryFailures, nameOf, normalizedId, pickedRuns, root, removeMaterializedProjects, run, shardOf, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
+import { BARE, FIXTURES, NARROWED, ONLY_FIXTURES, ONLY_QUERIES, PANIC_TRACED, SHARDS, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, bareRead, consumerOf, entryFailures, nameOf, normalizedId, pairsOf, pickedRuns, root, removeMaterializedProjects, run, shardOf, sites, stackFormat, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
 import type { Run } from "./support/lower-panic-sweep.ts"
 
 /** The contained-panic sweep (`support/lower-panic-sweep.ts` states the property, the guards and the environment of a deep run): its
@@ -49,17 +49,30 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
   })
 
   it("a read's key is the one its own stack gives, though each distinct stack is mapped once (T-P6-119)", async () => {
+    // Without the runner's hook the positions are not mapped; the reads and their queries are the same (V8 alone omits a getter's
+    // `[as name]`). First, while this fixture's stacks are not in the cache.
+    const hook = stackFormat.prepareStackTrace
+    stackFormat.prepareStackTrace = undefined
+    const unmapped = await run({ fixture: "panic-packages" }, undefined, true).finally(() => (stackFormat.prepareStackTrace = hook))
     const uncached = await run({ fixture: "panic-packages" }, undefined, "uncached")
     const traced = await run({ fixture: "panic-packages" }, undefined, true)
     expect(traced.keys.length).toBeGreaterThan(500)
     expect(new Set(traced.keys).size).toBeGreaterThan(50)
     expect(traced.keys).toEqual(uncached.keys)
+    const queryOf = (key: string): string => key.split(" @ ")[0]!.replace(/ \[as \w+\]$/, "")
+    expect(unmapped.keys.map(queryOf)).toEqual(traced.keys.map(queryOf))
   })
 
-  it("every file of the sweep declares its shard (T-P6-119)", () => {
+  it("every file of the sweep declares its shard, and the shards hold each listed pair once (T-P6-119)", () => {
     for (const shard of SHARDS) expect(readFileSync(new URL(`./${shard}.test.ts`, import.meta.url), "utf8"), shard).toContain(`\n  sweepShard("${shard}")\n`)
-    const used = new Set(TARGETS.flatMap((target) => (SWEEP[nameOf(target)] ?? []).map((query) => shardOf(target, query))))
-    if (ONLY_FIXTURES === undefined) expect([...used].sort()).toEqual([...SHARDS].sort())
+    const listed = TARGETS.flatMap((target, k) => (SWEEP[nameOf(target)] ?? []).filter((query) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)).map((query) => `${k}: ${query}`))
+    const swept = SHARDS.flatMap((shard) => pairsOf(shard)).filter(({ query }) => query !== undefined)
+    expect(swept.map(({ k, query }) => `${k}: ${query}`).sort()).toEqual(listed.sort())
+    // The time budgets name tests by file: their tests stay in this one.
+    const budgets = JSON.parse(readFileSync(`${root}/scripts/test-time-budgets.json`, "utf8")) as { readonly tests: readonly { readonly id: string }[] }
+    const budgeted = budgets.tests.flatMap(({ id }) => /^packages\/front\/test\/lower-panic\.test\.ts > .* > panic: (.*)$/.exec(id)?.[1] ?? [])
+    expect(budgeted.length).toBeGreaterThan(0)
+    for (const query of budgeted) expect(shardOf({ fixture: "panic" }, query), query).toBe("lower-panic")
   })
 
   it("an extraction that throws is a failed sweep entry, not an accepted outcome (T-CHK-13)", () => {
