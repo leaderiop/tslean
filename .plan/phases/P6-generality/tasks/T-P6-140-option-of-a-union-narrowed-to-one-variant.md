@@ -96,6 +96,7 @@ The checker types the second read `A | undefined`, so the receiver is an option 
   - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` of 12-fixture-types, 53-loop-examples, 74-corpus-lean, 75-lake-corpus → exit 0 each
   - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-140`, `gen-loop-examples.mjs --check` → exit 0 each
   - after `main` moved (T-P6-137: `packages/front/src/lower/stmt.ts`, its tests, `vitest.config.ts`): this task's test, both `annotated-pattern.test.ts` files and `tests/vitest-projects.test.ts` → exit 0, 36 tests; `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, typecheck, hygiene, touches-diff → exit 0 each. The whole translate suite was not run again.
+  - after `main` moved again (T-P6-111: `packages/translate/src/model-run.ts` and tests): the 18 translate test files that name the reference run, this task's test included, and `tests/vitest-projects.test.ts` → exit 0, 783 tests; `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, typecheck, hygiene, touches-diff → exit 0 each.
 - Tree: 851bf138d3e50d399c29c980ee25bdffc526ce83 (before this entry); base 03592c747
 - Baseline-only: no failure in what was run; no full check was run (§9.2)
 - Probes:
