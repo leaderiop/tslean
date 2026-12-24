@@ -605,6 +605,28 @@ describe("T-P6-121: programmes of the .tasks root", () => {
     expect(errors).toEqual([expect.stringContaining("epic exit does not depend on T-PAN-02")])
   })
 
+  it("names every closer missing from a programme's exit, and accepts an exit that closes a finding itself", () => {
+    const extra = [{ id: "T-ARC-01", findings: ["R01.1"] }, { id: "T-ARC-02", findings: ["R01.1"] }]
+    expect(errorsOf(twoProgrammes({ extra }))).toEqual([expect.stringMatching(/T-ARC-EXIT does not \(transitively\) depend on T-ARC-01, T-ARC-02$/)])
+    expect(errorsOf(twoProgrammes({ findingsR2: ["R01.1", "R00.1"], arcExit: { findings: ["R00.1"] } }))).toEqual([])
+  })
+
+  it("counts an epic directory without a README as an epic directory", () => {
+    const root = makePlan([], own({ id: "T-TRK-01" }))
+    mkdirSync(path.join(root, ".tasks", "epics", "PAN"), { recursive: true })
+    expect(errorsOf(root)).toContain(".tasks/FINDINGS-R2.md: missing finding register")
+  })
+
+  it("accepts a C id with a letter in R1's register", () => {
+    expect(errorsOf(twoProgrammes({ findings: ["T1", "C01.1a"], extra: [{ id: "T-TRK-02", findings: ["C01.1a"] }], trkExit: { depends_on: ["T-TRK-01", "T-TRK-02"] } }))).toEqual([])
+  })
+
+  it("sorts the findings of a programme by id, not by register order", () => {
+    const ids = ["R02.1", "R01.10", "R01.2"]
+    const coverage = tasksTrackerSection(renderTasksTracker(loadPlan(twoProgrammes({ findingsR2: ids, task: { findings: ids } }))), "5. Findings coverage")
+    expect([...coverage.matchAll(/^\| (R[\d.]+) \|/gm)].map((match) => match[1])).toEqual(["R01.2", "R01.10", "R02.1"])
+  })
+
   it("shows each epic's programme in the totals and groups the findings coverage by programme", () => {
     const rendered = renderTasksTracker(loadPlan(twoProgrammes()))
     const totals = tasksTrackerSection(rendered, "1. Totals")
