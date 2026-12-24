@@ -254,6 +254,9 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // T-P5-03b: the Effect adapter asks whether two channels are one Lean type (a type-identity query, not the conversion
   // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).
   "effect.ts": ["leanKey"],
+  // T-P6-111: the reference run asks whether the emitted `let` keeps the option of an index read (a type query on the
+  // initialiser, not the conversion API: the run converts nothing), so that the rule has one home.
+  "model-run.ts": ["declaredIndexKeepsOption"],
 }
 
 /** Violations of the import closure in one translator source file. */
