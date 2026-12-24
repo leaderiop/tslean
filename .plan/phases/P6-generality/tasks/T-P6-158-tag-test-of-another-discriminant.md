@@ -3,15 +3,16 @@ id: T-P6-158
 title: "`k._tag === \"q\"` on a union discriminated by another field (`kind`) compares the `kind`, a wrong value"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf152-impl-T-P6-158
+claimed_at: 2026-12-24T23:45Z
 size: S
 priority: critical-path
 depends_on: [T-P6-145]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/model-run.ts"
   - "packages/translate/test/tag-test-of-another-discriminant.test.ts"
   - "packages/translate/test/fixtures/tag-test-of-another-discriminant/**"
   - "fixtures/README.md"
