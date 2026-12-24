@@ -134,8 +134,8 @@ interface ScaleBounds {
   readonly roundTrips: number
 }
 const SCALE_BOUNDS = {
-  interfaces: { growth: 8, cpu: 8.5, roundTrips: 3 },
-  literals: { growth: 6.5, cpu: 12, roundTrips: 4 },
+  interfaces: { growth: 8, cpu: 7.75, roundTrips: 3 },
+  literals: { growth: 8, cpu: 13, roundTrips: 4 },
 } as const satisfies Record<string, ScaleBounds>
 
 /** The requests `work` sends to the checker processes it opens. They are counted where every request of an API session
@@ -321,12 +321,15 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
   //
   // T-P2-137: the growth from n/4 to n is the bound that fails those walks. A wall-clock bound alone failed in front's
   // instrumented mutation dry run (21.6 s against about 7 s uninstrumented), and it caught the regressions it guards only
-  // on a loaded machine. Instrumentation slows both runs alike, so the ratio holds there too. n is 10,000 (seconds per run).
+  // on a loaded machine. Instrumentation slows both runs alike, so the ratio holds there too. n was 10,000.
+  // T-P6-122: n is 20,000. The share of a quadratic walk grows with n, and at 10,000 the quotients of a walk overlapped
+  // those of a linear lowering (1 of 24 runs of the walk passed). With the walk one measurement takes one to two
+  // minutes, so the timeout leaves room for the repeat: the failure then names the quotients.
   // T-P4-23: the absolute 20 s bound T-P2-137 kept for the uninstrumented run failed on the GitHub runner in every run
   // (21 to 31 s for a linear lowering); it is now a multiple of a checker pass over the same project (`SCALE_BOUNDS`),
   // which fails the same constant-factor slowdown on both hosts.
-  it("10,000 interfaces, each with an object literal of its record, are extracted in time linear in n (and within a multiple of a checker pass)", async () => {
-    const n = 10_000
+  it("20,000 interfaces, each with an object literal of its record, are extracted in time linear in n (and within a multiple of a checker pass)", async () => {
+    const n = 20_000
     const source = (size: number): string =>
       range(size)
         .map((i) => `export interface I${i} { readonly a${i}: number; readonly b: string }\nexport const v${i}: I${i} = { a${i}: ${i}, b: "s" }`)
@@ -336,7 +339,7 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
       expect([...r.counts]).toEqual([["typeOnly", n], ["extracted", n]])
       expect(r.flows).toBe("ok")
     })
-  }, BUDGET_MS)
+  }, 2 * BUDGET_MS)
 
   it("a union of 5,000 members is extracted", async () => {
     const r = await run(`export type U = ${range(5_000).map((i) => `"m${i}"`).join(" | ")}\nexport const f = (u: U): number => (u === "m1" ? 1 : 2)`)
