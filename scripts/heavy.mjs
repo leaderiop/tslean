@@ -96,14 +96,13 @@ if (outer !== null || (Number.isInteger(checkPid) && checkPid >= 1 && alive(chec
 
 const records = kind === "suite" && isPackageSuite(command) ? recordDirectory() : null
 
-/** The key of this suite now. Ends this process when a green record answers for it. */
-function lookUp(release = () => {}) {
+/** The key of this suite now. Ends this process, which frees its slot, when a green record answers for it. */
+function lookUp() {
   if (records === null) return null
   const suite = suiteKey(command)
   const record = fresh || suite.key === undefined ? null : readRecord(records, suite.key)
   if (record === null) return suite
   console.log(`heavy: REUSED ${describeRecord(record)}. Nothing was run; --fresh runs it.`)
-  release()
   process.exit(0)
 }
 
@@ -153,7 +152,7 @@ const slot = await acquireSlot({
 })
 // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
 const startedAt = Date.now()
-const suite = lookUp(slot.release)
+const suite = lookUp()
 const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token }
 const workers = capTestWorkers(env, kind)
 console.error(`heavy: ${slot.name} after ${Math.round((Date.now() - queued) / 1000)} s, load ${os.loadavg()[0].toFixed(1)}, ${workers} vitest workers: ${command.join(" ")}`)

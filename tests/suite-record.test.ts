@@ -12,6 +12,7 @@ import { greenCounts, isPackageSuite, MAX_AGE_MS, readRecord, recordDirectory, s
 
 const HEAVY = path.resolve("scripts/heavy.mjs")
 const SUITE = ["npx", "vitest", "run", "packages/demo"]
+const LAKE = "lake"
 const SUMMARY = " Test Files  2 passed (2)\n      Tests  7 passed | 1 skipped (8)\n   Start at  03:10:16\n"
 
 let dir: string
@@ -34,6 +35,8 @@ const commit = () => {
 }
 const inRoot = (file: string) => path.join(root, file)
 const tool = (name: string, says: string) => put(path.join(bin, name), `#!/bin/sh\necho '${says}'\n`, 0o755)
+/** Lean says its version through `lake env lean --version`. */
+const compiler = (says: string) => tool(LAKE, says)
 
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-suite-record-")))
@@ -53,7 +56,7 @@ beforeEach(() => {
   git("init", "-q")
   commit()
   tool("node", '{"node":"26"}')
-  tool("lean", "Lean (version 4.34.0)")
+  compiler("Lean (version 4.34.0)")
   tool("z3", "Z3 version 4.16.0")
   put(path.join(bin, "npx"), `#!/bin/sh
 echo "$*" >> "${dir}/runs"
@@ -123,7 +126,7 @@ describe("heavy.mjs --kind suite: reuse", () => {
   it("a commit of .plan/ and .tasks/ alone, or an edit there, does not make it run again", () => {
     suite()
     appendFileSync(inRoot(".plan/TRACKER.md"), "more\n")
-    put(inRoot(".tasks/new.md"), "new\n")
+    put(inRoot(".tasks/new/new.md"), "new\n")
     expect(suite().stdout).toContain("REUSED")
     commit()
     expect(suite().stdout).toContain("REUSED")
@@ -226,7 +229,9 @@ describe("heavy.mjs --kind suite: what is not recorded", () => {
   it("other commands and the full check always run; --fresh is for suites only", () => {
     for (let index = 0; index < 2; index++) {
       expect(heavy(["--kind", "full", "--", ...SUITE]).stdout).toBe(SUMMARY)
-      expect(heavy(["--kind", "suite", "--", ...SUITE, "-t", "x"]).stdout).toBe(SUMMARY)
+      const selected = heavy(["--kind", "suite", "--", ...SUITE, "-t", "x"])
+      expect(selected.stdout).toBe(SUMMARY)
+      expect(selected.stderr).not.toContain("record")
     }
     expect(runs()).toBe(4)
     expect(existsSync(records())).toBe(false)
@@ -253,9 +258,10 @@ describe("the key", () => {
     ["an installed start script", () => appendFileSync(inRoot("node_modules/.bin/vitest"), "exit 0\n")],
     ["an installed link", () => (rmSync(inRoot("node_modules/dep")), symlinkSync(".pnpm/dep@2", inRoot("node_modules/dep")))],
     ["the installed lockfile", () => put(inRoot("node_modules/.pnpm/lock.yaml"), "lock 2\n")],
+    ["a program in .plan/", () => (put(inRoot(".plan/tool.mjs"), ""), commit())],
     ["the mode of a file", () => (chmodSync(inRoot("packages/demo/src/a.ts"), 0o755), commit())],
     ["the version of node", () => tool("node", '{"node":"27"}')],
-    ["the version of lean", () => tool("lean", "Lean (version 4.35.0)")],
+    ["the version of lean", () => compiler("Lean (version 4.35.0)")],
     ["the version of z3", () => tool("z3", "Z3 version 5")],
   ])("changes with %s", (_, change) => {
     const before = key().key
@@ -307,7 +313,10 @@ describe("the key", () => {
     ["no installed packages", () => rmSync(inRoot("node_modules"), { recursive: true }), /^no packages are installed$/],
     ["a package linked from elsewhere", () => symlinkSync("../../elsewhere", inRoot("node_modules/linked")), /^node_modules\/linked links out of the worktree$/],
     ["a package linked by an absolute path", () => symlinkSync(root, inRoot("node_modules/linked")), /^node_modules\/linked links out of the worktree$/],
-    ["a tool that fails", () => put(path.join(bin, "lean"), "#!/bin/sh\nexit 1\n", 0o755), /^lean does not report a version$/],
+    ["a tool that fails", () => put(path.join(bin, "z3"), "#!/bin/sh\nexit 1\n", 0o755), /^z3 does not report a version$/],
+    ["a compiler that fails", () => put(path.join(bin, LAKE), "#!/bin/sh\nexit 1\n", 0o755), /^lake env lean --version exited 1/],
+    ["a program in .plan/ that is not committed", () => put(inRoot(".plan/new/tool.mjs"), ""), /not clean: \.plan\/new\/tool\.mjs$/],
+    ["an index that git cannot read", () => writeFileSync(inRoot(".git/index"), "x"), /^git status failed$/],
     ["no repository", () => rmSync(inRoot(".git"), { recursive: true }), /^git rev-parse failed$|not started at the root/],
   ])("there is none with %s", (_, change, reason) => {
     change()
@@ -353,6 +362,8 @@ describe("the key", () => {
     // git has to be found through the PATH of this process, the tools through the one given.
     expect(key({ PATH: bin })).toMatchObject({ tools: { z3: "absent" } })
     expect(key({ PATH: bin }).key).not.toBe(before)
+    rmSync(path.join(bin, LAKE))
+    expect(key({ PATH: bin })).toMatchObject({ tools: { lean: "absent" } })
   })
 })
 

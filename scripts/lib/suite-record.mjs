@@ -10,7 +10,7 @@
  * - a worktree with a modified, untracked or unusual ignored file;
  * - `TSL_LAKE` (a compiler of unknown content), GitHub Actions, `TSL_CHECK_PROFILE=local`.
  *
- * `.plan/` and `.tasks/` are left out: no package suite reads them (tests/suite-record.test.ts checks the sources). The
+ * The `.md` and `.json` files of `.plan/` and `.tasks/` are left out: no package suite reads them (tests/suite-record.test.ts checks the sources). The
  * suites under `tests/` do read them, which is one reason why only package suites have a record. Not in the key, because
  * the suites bring it up to date themselves: `.lake/build`, which Lake rebuilds from the committed sources.
  *
@@ -23,6 +23,7 @@ import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { LeanToolchainMissing, processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 
 export const MAX_AGE_MS = 3 * 24 * 3_600_000
 
@@ -52,7 +53,8 @@ function git(root, args) {
   return result.stdout
 }
 
-const NOT_AN_INPUT = /^\.(?:plan|tasks)\//
+/** The documents of the plan. A program there would count: the seam gate, a test of packages/cli, scans every one of the repository. */
+const NOT_AN_INPUT = /^\.(?:plan|tasks)\/.*\.(?:md|json)$/
 /** Ignored files that are installed packages (hashed apart), build products or scratch. */
 const KNOWN_IGNORED = /^(?:(?:packages\/[^/]+\/)?node_modules|\.lake\/build|\.tmp|\.reports\/(?:bdd\/out|bdd\/gen|tmp|tsl\/mutation))\/$/
 
@@ -61,7 +63,7 @@ const KNOWN_IGNORED = /^(?:(?:packages\/[^/]+\/)?node_modules|\.lake\/build|\.tm
  * `git status` trusts sizes and times, and an index can be told to hide an edit.
  */
 function committedTree(root) {
-  const status = git(root, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal", "--ignored=matching"])
+  const status = git(root, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignored=matching"])
   for (const entry of status.split("\0")) {
     const file = entry.slice(3)
     if (entry === "" || NOT_AN_INPUT.test(file) || (entry.startsWith("!! ") && KNOWN_IGNORED.test(file))) continue
@@ -117,15 +119,21 @@ function installedPackages(root) {
 
 /** What the tools the suites start say they are. A missing tool is a known state too: its tests fail or skip. */
 function toolVersions(root, env) {
-  // packages/cli/src/lean/discovery.ts looks in the elan installation before PATH.
-  const elan = path.join(env.ELAN_HOME || path.join(env.HOME ?? "", ".elan"), "bin")
   const ask = (command, args) => {
-    const result = spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...env, PATH: `${elan}:${env.PATH ?? ""}` } })
+    const result = spawnSync(command, args, { cwd: root, encoding: "utf8", env })
     if (result.error?.code === "ENOENT") return "absent"
     if (result.error !== undefined || result.status !== 0) throw new Unknown(`${command} does not report a version`)
     return result.stdout.trim()
   }
-  return { node: ask("node", ["-p", "JSON.stringify(process.versions)"]), lean: ask("lean", ["--version"]), z3: ask("z3", ["--version"]) }
+  const compiler = () => {
+    try {
+      return processToolchain(resolveLake(env)).version(root)
+    } catch (error) {
+      if (error instanceof LeanToolchainMissing) return "absent"
+      throw error
+    }
+  }
+  return { node: ask("node", ["-p", "JSON.stringify(process.versions)"]), lean: compiler(), z3: ask("z3", ["--version"]) }
 }
 
 /** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
