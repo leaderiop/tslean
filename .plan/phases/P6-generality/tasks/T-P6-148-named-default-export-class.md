@@ -3,9 +3,9 @@ id: T-P6-148
 title: "The record of `export default class C` has the id `#default`, and its members look for `#C`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf149-impl-T-P6-148
+claimed_at: 2026-12-24T23:19Z
 size: S
 priority: normal
 depends_on: [T-P6-130]
