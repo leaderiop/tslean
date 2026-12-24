@@ -3,7 +3,7 @@ id: T-P6-110
 title: "A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-110
 claimed_at: 2026-12-24T19:34Z
 size: M
