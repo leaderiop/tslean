@@ -3,9 +3,9 @@ id: T-P6-130
 title: "The row of a class stays `extracted` when the type mapper refused its record"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf145-impl-T-P6-130
+claimed_at: 2026-12-24T18:56Z
 size: S
 priority: normal
 depends_on: [T-P6-106]
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/refused-class-record-row.test.ts"
+  - "packages/front/test/merged-class-records.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
