@@ -373,6 +373,13 @@ describe("a form the lists-only rows cannot take is refused before emission (T-C
     expect(out.declarationText).toContain("with a tuple argument has no emission")
   })
 
+  it("a tuple argument of any other row is emitted: JSON.stringify encodes the product (T-TRK-54)", () => {
+    const expr = { k: "libCall", model: "lib:es/JSON#stringify", form: "JSON.stringify", receiver: null, args: [v("t", TUPLE)], type: STR, span: SPAN } as unknown as TsirExpr
+    const out = translateOne({ expr }, { params: { t: TUPLE } })
+    expect(out.outcome.status).toBe("emitted")
+    expect(out.declarationText).toContain("TsLean.Json.stringify")
+  })
+
   it("flat over tuple elements has no emission (the row takes a list of lists)", () => {
     const xs = arrayOf(TUPLE)
     const out = translateOne({ expr: libCall("lib:es/Array#prototype.flat", "Array.flat", v("xs", xs), [], arrayOf(NUM)) }, { params: { xs } })
