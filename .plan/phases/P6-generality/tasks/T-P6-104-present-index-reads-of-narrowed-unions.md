@@ -87,3 +87,15 @@ export function truthy(t: readonly [number, string | number]): number { if (type
   2. M7, M8 and M13 were rerun: two mutant runs had overlapped. The results above are from the clean run.
 - Open: T-P6-113 filed (T-P6-EXIT waits on it): an element or tuple member narrowed to a variant of a TAGGED union (`t[1]._tag === "A" ? t[1].a : …`) is ill-typed Lean too, loud, outside this Goal.
 - Next: without `noUncheckedIndexedAccess` the front refuses these reads (TSL-E246), so there is no row for that setting.
+
+### 2026-12-24T09:51Z · wf139-impl-T-P6-104 · in-progress → review (resumed after the pause of wave wf137)
+- Did: rebased onto main 931b4da4d, no conflict; `git range-diff` shows the three commits unchanged. No code change since the entry above, whose mutants (13 of 13 killed) stand and were not repeated. The `owner` value stays, as the resume instruction says; no second claim.
+- Acceptance, on the rebased tree 00846af36:
+  - `npx vitest run packages/translate/test/present-index-narrowing.test.ts packages/translate/test/value-of-narrowed-unions.test.ts` → exit 0, 6 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 227 files, 3502 passed; record b6ef10a9522f9173, tree 40e65380548cdeaa. Three "context canceled" lines were printed during the run; no test failed and I did not trace their source
+  - `pnpm check` exits 0 → deferred to §9 step 5 (`TSL_CHECK_PROFILE=ci pnpm check`)
+- Gates, each → exit 0: `npx vitest run tests/vitest-projects.test.ts` (7 passed), `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-104`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh.
+- Baseline-only: not measured, no full check was run. Flakes: none.
+- hub packages/translate/src/expr.ts: clean; no other active task on main lists it. `git merge-tree` with the branches of T-P6-103 and T-P6-107 reports no conflict.
+- Deviations: none new. Open: T-P6-113, as above.
