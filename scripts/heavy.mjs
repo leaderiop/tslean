@@ -127,9 +127,11 @@ function keep(suite, startedAt, exitCode, output) {
 lookUp()
 
 let child
+let interrupted = false
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
     if (child === undefined) process.exit(128 + os.constants.signals[signal]) // still waiting: the exit handler removes the ticket
+    interrupted = true
     try {
       process.kill(-child.pid, signal)
     } catch {
@@ -176,7 +178,7 @@ if (running.pid !== undefined) {
     if (suite !== null) {
       // What the suite left running may hold the pipe open: its last lines are already on the way.
       if (!running.stdout.readableEnded) await Promise.race([once(running.stdout, "end"), setTimeout(2000)])
-      if (signal === null) keep(suite, startedAt, status, output)
+      if (signal === null && !interrupted) keep(suite, startedAt, status, output)
     }
     slot.release()
     if (signal === null) process.exit(status)

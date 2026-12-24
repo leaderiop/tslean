@@ -226,6 +226,15 @@ describe("heavy.mjs --kind suite: what is not recorded", () => {
     suite({ DURING: "kill -KILL $$" })
     expect([runs(), existsSync(records())]).toEqual([1, false])
   })
+  it("a suite that was told to stop, even when it then ends green", async () => {
+    const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", ...SUITE], { cwd: root, env: environment({ DURING: "trap 'go=1' TERM; echo > ../up; while [ -z \"$go\" ]; do sleep 0.02; done" }) as NodeJS.ProcessEnv, stdio: "ignore" })
+    children.push(child)
+    await vi.waitFor(() => expect(existsSync(path.join(dir, "up"))).toBe(true), { timeout: 20_000 })
+    const end = new Promise((resolve) => child.on("exit", resolve))
+    child.kill("SIGTERM")
+    expect(await end).toBe(0)
+    expect(existsSync(records())).toBe(false)
+  })
   it("other commands and the full check always run; --fresh is for suites only", () => {
     for (let index = 0; index < 2; index++) {
       expect(heavy(["--kind", "full", "--", ...SUITE]).stdout).toBe(SUMMARY)
