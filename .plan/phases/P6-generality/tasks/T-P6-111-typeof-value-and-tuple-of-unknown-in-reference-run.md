@@ -3,7 +3,7 @@ id: T-P6-111
 title: "The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown`"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf146-impl-T-P6-111
 claimed_at: 2026-12-24T19:05Z
 size: S
@@ -84,3 +84,21 @@ All are loud, never a wrong value.
 - Deviations: (1) two of my commands started more than intended, and I stopped both by pid, my own processes only: a vitest option swallowed the file argument, so the whole repository suite ran for about 7 minutes outside the heavy queue and without the ci profile (it may have started `CI_EXCLUDED_TESTS` files; no such process was left); and `scripts/run-check.mjs --help`, which has no help, ran the check for up to 7 minutes. Neither is used as evidence. (2) The tuple acceptance constants are named `TUPLE_NUL` / `DIRECT_UND` in the fixture.
 - Open: T-P6-149 filed: `typeof t[0] === "string" ? t[0].length : 0` over `[unknown, string]` emits ill-typed Lean (`expr.ts`, on main before this task). Its run side is covered here by `narrowed.ts`, without Lean.
 - Next: reviewer runs the translate suite and merges (§9.2).
+
+### 2026-12-24T19:51Z · wf146-rev-T-P6-111 · review → in-progress (changes requested)
+- Verdict: changes requested, one finding. Semantics, tests and mutants are sound; the branch is rebased onto dcec8f8eb.
+- Findings:
+  - [ ] **F1.** `packages/translate/src/model-run.ts:6` imports `declaredIndexKeepsOption` from `convert.ts`. `packages/translate/test/conversion-point-guard.test.ts` (T-FLOW-07, D-02 Decision 8c, import closure) refuses it: "model-run.ts may not import `declaredIndexKeepsOption` from convert.ts". It fails in the suite and alone, so it is no load flake; `main` has no such import. Either fix was tried here and passes the guard and the three neighbouring test files (21 tests); neither is committed:
+    - (A, recommended: one rule, one home) add `"model-run.ts": ["declaredIndexKeepsOption"]` to `CONVERT_IMPORTS` with a comment that it is a type query and not the conversion API (precedent: `effect.ts` / `leanKey`, T-P5-03b). The guard file is outside `touches`: amend them on `main` first (§6.3); no active task lists it at this time.
+    - (B, inside `touches`) drop the import and write the rule in place, with `tupleOfType(s.init.arr.type, …) === undefined` added to the former condition; correct the comment above it.
+- Added by the reviewer: fixture row `LIE_SECOND` (and its `REFUSED` entry). It kills the mutant "the member's declared type is always `elems[0]`", which survived before.
+- Commands on the rebased tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 1, 1 failed (F1), 3658 passed
+  - `npx vitest run packages/translate/test/typeof-value-in-constants.test.ts` → exit 0
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`, `… gen-loop-examples.mjs --check`, `run-check.mjs --step 74-corpus-lean`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-translate-imports`, `check-plan --touches-diff T-P6-111`, the eight wave test files (vitest-projects, spread-calls, mutation-scope, t-p5-08-adapter-boundary, version, form-migration, sourcemap, adapter-effect) → exit 0 each
+  - `node scripts/check-plan.mjs` → exit 1, not the task's: T-TRK-52 lacked T-P6-141 in `depends_on` on the base; fixed on `main` by 028ca95aa
+- Mutations: 10 applied (wrong member index; always the first member; declared type := read type; member read without narrowing; value form negated; tag of `null`; `let` never keeps; `let` ignores a declared option; `let` keeps for every index; test: `lie…` not rewritten) → all killed, one only by `LIE_SECOND`.
+- Probes (throwaway): 31 constants (nilable members, a member read through a record field, nested tuples, optional and out-of-range array reads, function tags, unions with a record after T-P6-108): every completed run gives Node's value, and Lean accepts every one that has an emission.
+- Deviations: both accepted; the two runs started by mistake are no evidence. The rules' place outside `REFERENCE` is right (neither construct is a library form).
+- baseline-only: no (F1)
+- Next: fix F1, run the guard file with the task's test; the re-review repeats the translate suite and merges (§9.2).
