@@ -2,6 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process"
 import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { greenCounts, isPackageSuite, MAX_AGE_MS, readRecord, recordDirectory, suiteKey, writeRecord } from "../scripts/lib/suite-record.mjs"
 
@@ -132,6 +133,15 @@ describe("heavy.mjs --kind suite: reuse", () => {
     expect(suite().stdout).toContain("REUSED")
     expect(runs()).toBe(1)
   })
+  it("says why nothing was reused, before it waits", () => {
+    const first = suite().stderr
+    expect(first).toMatch(/^heavy: nothing to reuse: no green record for key [0-9a-f]{16} \(command, code, packages, tools, machine and environment\)\n/)
+    expect(first.match(/nothing to reuse/g)).toHaveLength(1)
+    expect(suite({ TERM: "other" }).stderr).toContain("nothing to reuse: no green record for key ")
+    expect(suite({}, "--fresh").stderr).not.toContain("nothing to reuse")
+    put(inRoot("packages/demo/src/new.ts"), "export {}\n")
+    expect(suite().stderr).toMatch(/^heavy: nothing to reuse: the worktree is not clean: packages\/demo\/src\/new\.ts\n/)
+  })
   it("--fresh runs it anyway", () => {
     suite()
     const fresh = suite({}, "--fresh")
@@ -201,6 +211,17 @@ describe("heavy.mjs --kind suite: what is not recorded", () => {
     expect(suite(flaky, "--fresh").status).toBe(3)
     expect(suite().stdout).toBe(SUMMARY)
     expect(suite().stdout).toContain("REUSED")
+  })
+  it("a red run takes the green record away also when the worktree changed during it and was then restored", () => {
+    suite()
+    const npx = readFileSync(path.join(bin, "npx"), "utf8")
+    put(path.join(bin, "npx"), `${npx.replace("cat ", "echo '// x' >> packages/demo/src/a.ts; exit 3; cat ")}`, 0o755)
+    expect(suite({}, "--fresh").status).toBe(3)
+    expect(key()).toEqual({ unknown: "the worktree is not clean: packages/demo/src/a.ts" })
+    git("checkout", "-q", "--", ".")
+    put(path.join(bin, "npx"), npx, 0o755)
+    expect(suite().stdout).toBe(SUMMARY)
+    expect(runs()).toBe(3)
   })
   it("exit 0 without the summary of a green run", () => {
     for (const text of ["no tests\n", " Test Files  no tests\n      Tests  no tests\n", " Test Files  1 passed (1)\n"]) {
@@ -284,10 +305,40 @@ describe("the key", () => {
     ["a variable nobody listed", { SOME_KNOB: "1" }],
     ["NODE_OPTIONS", { NODE_OPTIONS: "--no-warnings" }],
     ["a temporary directory outside the worktree", { TMPDIR: "/tmp" }],
-    ["the order of PATH", { PATH: `/opt/x:${process.env.PATH}` }],
+    ["a new directory in PATH", { PATH: `/opt/x:${process.env.PATH}` }],
   ])("changes with %s", (_, extra) => {
     expect(key(extra).key).toMatch(/^[0-9a-f]{64}$/)
     expect(key(extra).key).not.toBe(key().key)
+  })
+  it("changes with the order of PATH", () => {
+    const [first, second] = [`${bin}:/usr/bin:/bin`, `${bin}:/bin:/usr/bin`].map((PATH) => key({ PATH }).key)
+    expect(first).toMatch(/^[0-9a-f]{64}$/)
+    expect(second).toMatch(/^[0-9a-f]{64}$/)
+    expect(first).not.toBe(second)
+  })
+  it.each(["hostname", "release", "arch"] as const)("changes with os.%s()", (name) => {
+    const before = key().key
+    const spy = vi.spyOn(os, name).mockReturnValue("elsewhere" as never)
+    const elsewhere = key().key
+    spy.mockRestore()
+    expect(elsewhere).toMatch(/^[0-9a-f]{64}$/)
+    expect(elsewhere).not.toBe(before)
+  })
+  it("changes with the script that computes it: another checkout's copy may be called", async () => {
+    const lib = path.resolve("scripts/lib/suite-record.mjs")
+    const source = readFileSync(lib, "utf8").replace("../../packages/", `${path.resolve("packages")}/`)
+    const keyOf = async (name: string, text: string) => {
+      const copy = path.join(dir, name)
+      put(copy, text)
+      const module = (await import(/* @vite-ignore */ pathToFileURL(copy).href)) as { suiteKey: typeof suiteKey }
+      return module.suiteKey(SUITE, root, environment()).key
+    }
+    const one = await keyOf("one.mjs", source)
+    expect(one).toMatch(/^[0-9a-f]{64}$/)
+    expect(await keyOf("same.mjs", source)).toBe(one)
+    const edited = await keyOf("edited.mjs", `${source}// edited\n`)
+    expect(edited).toMatch(/^[0-9a-f]{64}$/)
+    expect(edited).not.toBe(one)
   })
   it("changes with the command", () => {
     expect(suiteKey([...SUITE, "packages/other"], root, environment()).key).not.toBe(key().key)

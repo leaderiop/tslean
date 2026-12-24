@@ -124,7 +124,10 @@ function keep(suite, startedAt, exitCode, output) {
   }
 }
 
-lookUp()
+const before = lookUp()
+if (before !== null && !fresh) {
+  console.error(`heavy: nothing to reuse: ${before.unknown ?? `no green record for key ${before.key.slice(0, 16)} (command, code, packages, tools, machine and environment)`}`)
+}
 
 let child
 let interrupted = false
