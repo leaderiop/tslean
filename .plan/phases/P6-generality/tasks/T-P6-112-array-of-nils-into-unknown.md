@@ -3,9 +3,9 @@ id: T-P6-112
 title: "An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-112
+claimed_at: 2026-12-24T19:33Z
 size: S
 priority: normal
 depends_on: [T-P6-107]
