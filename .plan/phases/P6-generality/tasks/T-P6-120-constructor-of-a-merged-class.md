@@ -3,9 +3,9 @@ id: T-P6-120
 title: "The constructor of a class merged with an interface builds a record without the interface's fields"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf145-impl-T-P6-120
+claimed_at: 2026-12-24T17:50Z
 size: S
 priority: normal
 depends_on: [T-P6-102, T-P6-106]
@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/merged-class-constructor.test.ts"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/lower-panic-classes.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
