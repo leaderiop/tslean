@@ -101,6 +101,13 @@ describe("a class to whose type another declaration adds a member is refused, TS
       ["a.ts#C refused TSL-E121", "a.ts#D refused TSL-E121", "b.ts#element refused TSL-E107"],
       ["src/a.ts:1 C the member inner", "src/a.ts:3 C the member inner"],
     ],
+    ["the merged base of a base", { "a.ts": [...CLASS, "export interface C { readonly inner?: number }", "class D extends C {}", "export class E extends D {}"], "b.ts": [OK] }, ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "a.ts#D refused TSL-E121", "a.ts#E refused TSL-E121", "b.ts#ok extracted"], ["src/a.ts:4 D the member inner", "src/a.ts:5 D the member inner"]],
+    [
+      "a derived class merged in its own file: its record holds the member, that of a class extending it does not",
+      { "a.ts": [...CLASS, "export interface D { readonly inner?: number }", "export class D extends C {}", "export class E extends D {}"], "b.ts": [OK] },
+      ["a.ts#C extracted", "a.ts#C.constructor extracted", "a.ts#C.get extracted", "a.ts#D extracted", "a.ts#D.get extracted", "a.ts#E refused TSL-E121", "b.ts#ok extracted"],
+      ["src/a.ts:5 E the member inner"],
+    ],
     [
       "a class whose base an interface of its own file merges with: the derived record is not the interface's",
       { "a.ts": [...CLASS, "export interface C { readonly inner: number }", "export class D extends C {}"], "b.ts": ["import { D } from \"./a.ts\"", ELEMENT.replace(": C", ": D")] },
@@ -121,6 +128,7 @@ describe("a class to which no other declaration adds a member is lowered as befo
     ["its own field again, and an overload of its method", { "a.ts": CLASS, "b.ts": [IMPORT, "declare module \"./a.ts\" { interface C { readonly n: number; get(): number } }", "export const read = (c: C): number => c.n"] }, [...LOWERED, "b.ts#read extracted"]],
     ["an interface of another name", { "a.ts": CLASS, "b.ts": [IMPORT, "declare module \"./a.ts\" { interface E { readonly inner: number } }", "export const read = (c: C): number => c.n"] }, [...LOWERED, "b.ts#read extracted"]],
     ["a derived class: its own members and its base's", { "a.ts": [...CLASS, "export class D extends C { twice(): number { return this.n + this.n } }"], "b.ts": ["import { D } from \"./a.ts\"", "export const read = (d: D): number => d.n"] }, [...LOWERED, "a.ts#D extracted", "a.ts#D.get extracted", "a.ts#D.twice extracted", "b.ts#read extracted"]],
+    ["a derived class whose base merges with an interface that adds nothing", { "a.ts": [...CLASS, "export interface C { readonly n: number }", "export class D extends C {}"], "b.ts": ["import { D } from \"./a.ts\"", "export const read = (d: D): number => d.n"] }, ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "a.ts#D extracted", "a.ts#D.get extracted", "b.ts#read extracted"]],
     ["merged with an interface of its own file too: its record is that of the whole type", { "a.ts": [...CLASS, "export interface C { readonly z?: number }"], "b.ts": [IMPORT, INNER, ELEMENT] }, ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "b.ts#element refused TSL-E107"]],
   ])("%s", async (_, files, expected) => {
     const e = await project(files)

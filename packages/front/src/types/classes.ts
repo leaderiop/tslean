@@ -46,7 +46,8 @@ export interface RecordClassField {
  * override); its `static` methods are module functions `Class.key` without `self` (own only: an inherited static is the
  * base's declaration, which the checker resolves a call to); `ctor` is its own constructor's implementation (the function
  * `Class.constructor` returning the record), `undefined` when the class declares none; `derived` says it extends a program
- * class, whose construction (`super(...)`) is not modelled. */
+ * class, whose construction (`super(...)`) is not modelled; `merged` says an interface of its own file merges with it or with a
+ * class it extends, so the type of an instance may have members that no class body declares (T-P6-142). */
 export interface RecordClassShape {
   readonly fields: readonly RecordClassField[]
   readonly methods: readonly RecordClassMethod[]
@@ -54,6 +55,7 @@ export interface RecordClassShape {
   readonly statics: readonly RecordClassMethod[]
   readonly ctor: Node | undefined
   readonly derived: boolean
+  readonly merged: boolean
 }
 
 /** T-P6-06: a class whose heritage reaches the built-in `Error` or a NativeError (`class E extends Error {}`, through any
@@ -168,37 +170,43 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
       return { code: "TSL-E121", node: fn.node, detail: `has a static method ${fn.key} whose function \`${(statement as unknown as { readonly name?: { readonly text?: string } }).name?.text ?? "<anonymous>"}.${fn.key}\` would share its name with ${fn.key === "constructor" ? "the constructor's" : "an instance member's"}` }
     }
   }
-  const added = addedMember(sf, statement, env.adapter, base !== undefined)
+  const ownMerged = mergesWithOwnFile(sf, statement)
+  const added = ownMerged ? undefined : addedMember(statement, env.adapter, base?.merged === true)
   if (added !== undefined) {
     return { code: "TSL-E121", node: statement, detail: `has ${added} that its class body does not define: an interface of its name adds it (a module augmentation, another file, or one merged with a base), and the record of an instance does not hold it` }
   }
-  if (base === undefined) return { fields, methods, getters, statics, ctor, derived: false }
+  if (base === undefined) return { fields, methods, getters, statics, ctor, derived: false, merged: ownMerged }
   const own = new Set([...methods, ...getters].map((method) => method.key))
   const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
   const inheritedGetters = base.getters.filter((getter) => !own.has(getter.key)).map((getter) => ({ ...getter, inherited: true }))
-  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true }
+  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true, merged: ownMerged || base.merged }
+}
+
+/** Whether an interface of the class's name is declared at the top level of its file, and so merges with it. Its record is then
+ * that of the whole instance type (T-P6-106, T-P6-120), with the members any other declaration adds. */
+function mergesWithOwnFile(sf: SourceFile, statement: Node): boolean {
+  const nameOf = (node: Node): string | undefined => (node as unknown as { readonly name?: { readonly text?: string } }).name?.text
+  const name = nameOf(statement)
+  return name !== undefined && (sf.statements ?? []).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && nameOf(other) === name)
 }
 
 /** T-P6-142: what the type of an instance has beyond the members that the class body, or that of a class it extends, declares:
  * an index signature, a call signature or a property, named for the refusal. An interface of the class's name adds it, from
- * `declare module`, `declare global` or another script file, or merged with a base. TypeScript then types a read, a call or
- * a widening of an instance by a member that no code gives it. A member the interface only declares again (an overload of a
- * method, a field with its type) adds nothing. `undefined` without one, and for a class merged with an interface of its own
- * file: its record is that of the whole instance type (T-P6-106, T-P6-120). */
-function addedMember(sf: SourceFile, statement: Node, adapter: CheckerAdapter, derived: boolean): string | undefined {
+ * `declare module`, `declare global` or another script file, or merged with a base (`mergedBase`). TypeScript then types a
+ * read, a call or a widening of an instance by a member that no code gives it. A member the interface only declares again (an
+ * overload of a method, a field with its type) adds nothing. The checker is asked only when there is such a declaration. */
+function addedMember(statement: Node, adapter: CheckerAdapter, mergedBase: boolean): string | undefined {
   // A class without a name has no record, and nothing can name it to add a member.
   const name = (statement as unknown as { readonly name?: Node }).name
   const symbol = name === undefined ? undefined : certain(() => adapter.symbolAt(name))
   if (name === undefined || symbol === undefined) return undefined
-  // Declared once, and extending nothing: the class body is the whole type, so the checker is not asked for its members.
-  if (!derived && adapter.declarationPaths(symbol).length === 1) return undefined
-  const ownFile = new Set<Node>(sf.statements ?? [])
-  if (certain(() => adapter.declarationsOf(symbol)).some((d) => d.kind === SyntaxKind.InterfaceDeclaration && ownFile.has(d))) return undefined
+  if (!mergedBase && adapter.declarationPaths(symbol).length === 1) return undefined
   const type = certain(() => adapter.typeAt(name))
   if (type === undefined) return undefined
   if (certain(() => adapter.indexInfos(type)).length > 0) return "an index signature"
   if (certain(() => adapter.callSignatures(type)).length > 0) return "a call signature"
-  const property = certain(() => adapter.properties(type)).find((p) => !certain(() => adapter.declarationsOf(p)).some((d) => certain(() => adapter.parentOf(d))?.kind === SyntaxKind.ClassDeclaration))
+  const inClass = (member: Node): boolean => certain(() => adapter.parentOf(member))?.kind === SyntaxKind.ClassDeclaration
+  const property = certain(() => adapter.properties(type)).find((p) => !certain(() => adapter.declarationsOf(p)).some(inClass))
   return property === undefined ? undefined : `the member ${adapter.symbolName(property)}`
 }
 
