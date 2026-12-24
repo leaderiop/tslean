@@ -3,7 +3,7 @@ id: T-P6-128
 title: "The tag of a union read through `?.` on `U | null | undefined` (`u?._tag`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf143-impl-T-P6-128
 claimed_at: 2026-12-24T17:51Z
 size: S
@@ -50,8 +50,8 @@ The `field` case maps `tsTag` over the receiver before the field walk that reads
 - [x] `npx vitest run packages/translate/test/nilable-chain-tag.test.ts` → exit 0: Node-vs-Lean rows with each nil and a present value
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A field of a variant read through `?.` (refused until the value is narrowed).
@@ -86,3 +86,21 @@ The `field` case maps `tsTag` over the receiver before the field walk that reads
   - T-P6-139 filed, `critical-path`: an alias of a tagged union with a nil (`type M = U | undefined`) loses the nil in the front end, and `m === undefined` is emitted as `false` with no refusal. It is on `main` without this change, so the fixture has no such alias.
   - `us[0]?._tag` over `(U | null)[]` is refused (`TSL-E500`, the existing refusal of an index read over `T | null` elements), and a field `u?: U | null` is refused by the front end (`TSL-E123`): neither has a row.
 - Next: the reviewer runs the `packages/translate` suite.
+
+### 2026-12-24T18:22Z · wf143-rev-T-P6-128 · review → done
+- Verdict: approved, merged under §9.2 (merge first, check after).
+- Diff: inside `touches` (`--touches-diff T-P6-128` → exit 0; the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry, §8); no tracker edit.
+- Acceptance, re-run:
+  - `npx vitest run packages/translate/test/nilable-chain-tag.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3528 passed, record 9be4aca85ca06ec1 (on base 1bc741c7c)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Main moved after the suite (T-TRK-53: `model-run.ts`, `packages/smt/src/encode.ts`; the rest is plan). Re-run on the rebased tree: the `model-run*` tests, `encode-rounding`, `nilable-chain-tag`, `optional-chain-tag`, `nilable-chain-calls`, `tests/vitest-projects.test.ts` → exit 0, 237 passed; typecheck, hygiene and both generators below → exit 0. The whole suite was not repeated: the two changes share no file.
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `gen-loop-examples.mjs --check`, `--step 74-corpus-lean` → exit 0. The eight extra files the wave names → exit 0, 312 passed.
+- Mutations of `expr.ts`, 6 of 6 killed: `emitOptionTag` without `chainOption`; its bindings dropped; the `tagEq` bindings dropped (row `resultIsA`); the `tagEq` comparison inverted; the `field` branch and the `tagEq` branch each skipped for both nils. Test mutation: `null` removed from `US` → killed by the headline assertion.
+- Probes: 40 more Node-against-Lean rows agree (a narrowed `u` passed to a function at the variant and at the union, two both-nils tags compared, `&&`/`||`, the tag bound to a local, `== null`, a `switch` that reads the variant). `d?.h?.u?._tag` with a nil field in the middle is refused (`TSL-E500`, T-P6-56).
+- Found: `if (u?._tag === "B") return "b"; return u?._tag` emits ill-typed Lean. It is loud and not this task's: `U | undefined`, whose emission the task does not change, fails the same way. Filed as T-P6-140.
+- Deviation accepted: `fixtures/README.md` was amended into `touches` after the edit. The file is append-only (§8) and the list on `main` is right now.
+- Hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with `tsl/T-P6-108-unions-of-primitives-and-one-record`).
+- R4: no regenerated artifact listed or changed.
+- Baseline-only: no failing test in what was run. Flakes: none.
