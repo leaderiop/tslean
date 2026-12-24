@@ -3,7 +3,7 @@ id: T-P6-119
 title: "The longest test files no longer decide how long a full check takes"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf138-impl-T-P6-119
 claimed_at: 2026-12-24T03:09:47+01:00
 size: M
