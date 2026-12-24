@@ -27,12 +27,14 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 4.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them |  | M | front | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-108)
-- `packages/translate/src/expr.ts`: 2/2 (T-P6-108, T-TRK-54)
+- `packages/front/src/lower/expr.ts`: 0/2
+- `packages/translate/src/expr.ts`: 1/2 (T-TRK-54)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: exclusive (T-TRK-54)
 
@@ -40,9 +42,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > `.plan` tasks that `.tasks` work depends on and that are not done.
 
-| .plan task | Status | Owner | Waiting |
-|---|---|---|---|
-| T-P6-108 | `claimed` | wf142-impl-T-P6-108 | T-TRK-52 |
+_None._
 
 ## 4. Fulfils ledger
 
@@ -751,7 +751,7 @@ T-TRK-52 → T-TRK-EXIT
 
 ## 9. Warnings
 
-- active overlap: T-TRK-54 and T-P6-108: packages/translate/src/expr.ts
+_None._
 
 ## 10. Regenerated artifacts
 
