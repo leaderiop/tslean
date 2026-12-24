@@ -8,6 +8,7 @@
     "packages/front/src/lower/receiver-mutation.ts",
     "packages/front/src/lower/unknown-uses.ts",
     "packages/front/src/lower/visited-set.ts",
+    "packages/front/src/ownership/callers.ts",
     "packages/front/src/ownership/captures.ts",
     "packages/front/src/ownership/exact.ts",
     "packages/front/src/ownership/external.ts",

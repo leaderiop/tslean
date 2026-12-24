@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.38 |
+> | Revision | 1.39 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.39 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; TSL-C3; EL-COMP-008 revision 1.111, EL-COMP-013 revision 1.27) states in §9, *A supplied function*, what admits a value handed to a function parameter. Of a function its module does not export, and whose every call the program holds, the bodies those calls hand it decide, with no assumption. Of an exported one, the function comes from code outside the program: the call is admitted under a located reliance, that the function writes nothing it is handed and keeps none of it, stated in the entry `a:function-input.<name>.<n>` of the call. Every other function value of unknown body stays `TSL-E309`. Before, both were refused. |
 > | Change History | 1.38 (2026-12-24): CCR-EL-376 — T-P6-108 (TSL-C3; EL-COMP-005 revision 1.40 §3 and §6) adds §6 *The record member of a union*: what `typeof`, `instanceof Date` and `Array.isArray` rely on when a member of the union is a record (`string \| Options`, `DateInput \| FormatOptions`). Each such test carries a located `a:realm.6.<name>.<n>`; a flow into the record member of a value that is no object record is `TSL-E305`, as into the record itself. §10 names the tests among the sixth assumption's reliances. The statement of realm.6 is unchanged |
 > | Change History | 1.37 (2026-12-23): CCR-EL-362 — T-P6-81 states what the code does since T-P6-57 (CCR-EL-360; EL-COMP-005 §6; realm.7). §10 *Located reliances*: each test `x instanceof Date` relies on the seventh assumption, next to the member calls and numbered with them in source order, and the two are its whole trusted surface; *No other value becomes one*: a cast into a union with a `Date` member (`string \| Date`) of a value that is neither a primitive nor typed with that `Date` is refused `TSL-E305`, as a cast into `Date`; *Excluded inputs* states the answer of the test on each. §13 names the tests among the per-declaration reliances. The statement of realm.7, the rules and the code are unchanged. |
 > | Change History | 1.36 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18 option (a), D-17; EL-COMP-006 §4, EL-COMP-008, EL-COMP-009 §8.1). §10 adds *Clock reads*: `new Date()` and `Date.now()` are inputs of the run, not an assumption about it, so the assumptions stay eight. A function that reads the clock takes the reads of its run as a `TsLean.JsDate.Clock`, one value per position, each a time value and otherwise unconstrained; a read with no position of its own (in a loop, a function value, an Effect computation or a module constant) stays refused `TSL-E214`. The seventh's *Writes* no longer lists `new Date()` and `new Date(s)` among the refused calls. |
@@ -841,12 +842,12 @@ judged by this rule in three shapes:
 1. an `extCall`/`libCall` the ES built-in catalogue does not cover (a package export, a host
    global outside ECMA-262): the catalogue's `writes` fact is exact for the ES built-ins (§4a,
    `TSL-E313`), and no other callee has one;
-2. a call of a **function value whose body is not in the program**: a parameter, a lambda
-   parameter, a mutable or twice-bound local, a local read out of a collection, a field or a
+2. a call of a **function value whose body is not in the program**: a parameter (but see
+   *A supplied function* below), a lambda parameter, a mutable or twice-bound local, a local read out of a collection, a field or a
    call result, a module constant not bound to a known value, or a program function with a
    non-empty `mutatesParams` reached through a value. A lambda literal, a program function
-   with an empty `mutatesParams`, and a module constant or immutable local bound to one of
-   these are **known**: the other rules judge their bodies, and a direct call of a program
+   with an empty `mutatesParams`, a module constant or immutable local bound to one of
+   these, and a choice between them (`c ? f : g`, `f ?? g`) are **known**: the other rules judge their bodies, and a direct call of a program
    function stays R-UniqueParam's (§4);
 3. a built-in that **calls** such a function value (`xs.map(f)`, `xs.forEach(f)`,
    `m.forEach(f)`, `xs.reduce(f, acc)`, `Array.from(xs, f)`) with what its catalogue row says
@@ -878,6 +879,39 @@ would treat the place like a backward callee's written parameter (§13: the call
 post-state and the caller writes it back), but an external is an opaque Lean constant with no body
 that could return a post-state, so the translator has nothing to settle; a written operand no other
 name reaches needs no write-back and is accepted. A place in both lists is judged as `modifies`.
+
+*A supplied function (T-P6-110, CCR-EL-379, [D-30](../../.tasks/decisions/D-30-supplied-function-hand-off.md)).* A function
+parameter is judged by who can call the function that declares it
+(`packages/front/src/ownership/callers.ts`):
+
+- **The program shows every function that can reach it.** The declaring function is not exported, its
+  file is a module, and every mention of its name in the file is the callee of a call the program holds.
+  The parameter is then known, supplied (next case) or of unknown body as the arguments of those calls
+  are, a default value included; an omitted argument adds nothing. No assumption is made. When a mention
+  is anything else (the function used as a value, a call in a refused declaration), the program does not
+  show every function, and the parameter stays a function value of unknown body. So a function that
+  writes what it is handed, or keeps it to be written later, leaves the refusal in place: its body is
+  refused (`TSL-E230`, `TSL-E313`), and the declaration that hands it on with it. An instance of a
+  generic and a class member are not judged by their calls.
+- **It comes from the caller of an exported function.** A parameter of an exported function, or a
+  function-typed field of such a parameter (nothing assigns the parameter), is **supplied**: code
+  outside the program chooses it, as a Layer chooses a port's handler. A shape-2 or shape-3 hand-off to
+  it is admitted under a **located reliance**: the function writes nothing it is handed there, during
+  the call or later, and keeps none of it. The entry `a:function-input.<name>.<n>` of the call
+  (EL-COMP-013 §3) states it, so every theorem over the declaration or a caller of it lists it. A call
+  of the program that hands over a program function with a non-empty `mutatesParams` refuses all the same.
+
+Every other function value of unknown body (an element, a lambda parameter, the result of a call, a
+rebound local, a port operation read as a value) stays refused `TSL-E309`.
+
+> Example (the bodies decide, a reliance, a refusal).
+>
+> ```ts
+> function gap(a: Date, b: Date, unit: (x: Date, y: Date) => number) { return unit(a, b) }
+> export const days = (a: Date, b: Date) => gap(a, b, (x, y) => x.getTime() - y.getTime())   // accepted, no assumption
+> export const pick = (ps: Part[], f?: (p: Part) => boolean) => ps.filter(f ?? (() => true)) // accepted, `f` relied on
+> export const first = (b: Box, fs: ((b: Box) => void)[]) => fs.map((f) => f(b))             // refused TSL-E309
+> ```
 
 *The Effect rows (T-P5-13, CCR-EL-327).* Every `pkg:effect/Effect#…` row the Effect adapter lowers to a
 `libCall` (EL-COMP-011 §4, `EFFECT_ROWS` of `packages/front/src/registry/effect.ts`, and `Effect.gen`)
@@ -915,7 +949,8 @@ no part of the contract (§2).
 > ```ts
 > const count = (q: Query) => Effect.gen(function* () { const s = yield* Store; return yield* s.lookup(q) })
 > // accepted, under the recorded assumption: the handler a Layer binds to `Store.lookup` neither writes nor keeps `q`
-> const apply = (q: Query, f: (q: Query) => number) => f(q)   // refused TSL-E309: `f` is no port operation call
+> const apply = (q: Query, pick: () => (q: Query) => number) => { const f = pick(); return f(q) }
+> // refused TSL-E309: `f` is no port operation call, and no caller supplies it
 > ```
 
 > Example (the capture is modelled; a later write is refused by the write rules).
@@ -924,7 +959,7 @@ no part of the contract (§2).
 > const failWith = (e: AppError) => Effect.fail(e)            // accepted: the Effect value holds `e`, in JS and in Lean
 > const late = () => { const e = { _tag: "Invalid", code: 1 }; const eff = Effect.fail(e); e.code = 2; return eff }
 > // refused TSL-E314: running `eff` fails with code 2 in JavaScript, with the value from before the write in the model
-> const leak = (e: AppError, run: (x: Effect.Effect<number, AppError>) => number) => run(Effect.fail(e))
+> const leak = (e: AppError, mk: () => (x: Effect.Effect<number, AppError>) => number) => { const run = mk(); return run(Effect.fail(e)) }
 > // refused TSL-E309: `run` may run the effect and write the failure it receives
 > ```
 
@@ -1195,7 +1230,7 @@ assumed by Tier-1 consumers.
 | R-UniqueParam, R-ThrowPath | `packages/front/src/ownership/params.ts` | `TSL-E301`, `TSL-E307` | yes |
 | R-Identity (collections) | `packages/front/src/ownership/integrate.ts` | `TSL-E304` | yes |
 | R-Exact | `packages/front/src/ownership/exact.ts` | `TSL-E305` | yes (T-P3-11); a first-position spread admitted under realm assumption 6 is a reliance, not a finding (§6) |
-| R-External | `packages/front/src/ownership/external.ts` | `TSL-E309` | yes (T-P3-10); a contracted external judged place by place (T-P3-17, §9) |
+| R-External | `packages/front/src/ownership/external.ts` | `TSL-E309` | yes (T-P3-10); a contracted external judged place by place (T-P3-17, §9); a hand-off to a function the caller of an export supplies is a reliance, not a finding (T-P6-110, §9) |
 | R-Identity (`===`), R-Capture | the lowering (T-P0-30, T-P0-34) | `TSL-E303`, `TSL-E302` | yes (not repeated) |
 | R-Identity, the visited set of a walk (§5a) | the lowering, `packages/front/src/lower/visited-set.ts` (T-P0-75) | none: the set is dropped | yes (the shape is recognized exactly; anything else reaches `TSL-E304`) |
 

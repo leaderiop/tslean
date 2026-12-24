@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.26 |
+> | Revision | 1.27 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.27 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; EL-COMP-007 revision 1.39 §9): §3 *A supplied function writes nothing it is handed*: the entry `a:function-input.<name>.<n>` of a call that hands such a function a value it could write also states that it neither writes nor keeps it. No key, kind or id of the report changes, and no entry of the corpus report. |
 > | Change History | 1.26 (2026-12-23): CCR-EL-373 — T-P6-101 (soundness; EL-COMP-011 revision 1.16): §4 states whose an assumption is when declarations share a span: a cast or a non-null assertion is of the declaration whose TSIR holds its node, and an assumption no node names is of every declaration of the smallest span around it. Before, it was the first of them: the second instance of a generic and the second name of a `const` statement lost theirs, and so did the theorems about them. No key of the report changes, and no entry of the corpus report. |
 > | Change History | 1.25 (2026-12-23): CCR-EL-371 — T-P6-91 (soundness; EL-COMP-009 revision 1.31): §3 *A function input answers equal calls equally*: each call of a function a declaration is given (a parameter, a field, an element, a port operation, an Effect value it runs) is a located `external` assumption `a:function-input.<name>.<n>` (§4), so a theorem about `f() - f()` lists it. Before, only §3's prose said so. §4: an entry whose id names its declaration is that declaration's, not that of the first declaration at its span: the second instance of a generic lost its `a:effect.sequential.<name>` and `a:realm.4.<name>`. No key of the report and no kind changes. |
 > | Change History | 1.24 (2026-12-23): CCR-EL-367 — T-P6-89 (soundness; EL-COMP-008 revision 1.102): §3 states what an opaque external is, one function of its operands, and that the front end refuses a call that is not one (`TSL-E214`): a library member whose result varies (`Math.random()`), a host global and a package function. Before, `Math.random() - Math.random()` and `performance.now() - performance.now()` had PROVEN theorems saying that any value they return is 0 or NaN, and no assumption of the register covered it. No key of the report changes, and no corpus declaration. |
@@ -397,6 +398,15 @@ A caller that passes its own parameter on (`g => viaFn(g)`) calls nothing itself
 a theorem about it lists the entries of `viaFn`, which it reaches (`deps`,
 below). A reliance does not say the theorem is about a varying function: it says
 the theorem is not. Differential testing cannot test it (EL-COMP-009 §8.6).
+
+**A supplied function writes nothing it is handed (T-P6-110, D-30).** Where a
+call hands the function a value it could write (a record, an array, a `Date`),
+the model also holds only if the function does not write it, during the call or
+later. EL-COMP-007 §9 admits such a call only for a function the caller of an
+exported function supplies, and the entry of that call then ends "it is also
+assumed to write nothing it is handed here and to keep none of it". There is one
+entry for the call, not two. An admitted call that no entry would state is an
+internal error of the front end.
 
 **Rests on.** A theorem's `assumptions` are the union, over the declarations
 it is about and every corpus declaration they reach (`deps`), of those
