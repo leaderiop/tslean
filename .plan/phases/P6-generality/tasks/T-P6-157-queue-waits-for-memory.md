@@ -3,7 +3,7 @@ id: T-P6-157
 title: "The heavy-run queue starts a run only when the machine has memory for it"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf149-impl-T-P6-157
 claimed_at: 2026-12-24T22:08:15Z
 size: S
@@ -92,3 +92,24 @@ A queued suite or full check waits while the machine is short of memory, and sta
 - Probes: 10 independent mutants against `tests/heavy-queue.test.ts`: 8 killed, 2 survived (above). README checked against the suite records: 1 of 93 took longer than 15 min. The memory recording itself was not repeated.
 - Not run, because the task goes back: rebase, pre-merge gate.
 - Next: fix F1 and F2, then review of the new diff only.
+
+### 2026-12-24T23:22Z · wf149-impl-T-P6-157 · in-progress → review
+- Did (94c36737b):
+  - F1: `acquireSlot` adds up the time between two consecutive polls that memory alone held back (`shortMs`, `shortAt`). Time behind a train, behind a busy processor, in the pause after a start or with enough memory does not count and does not reset the sum. README, PROTOCOL §14 and the comments say so.
+  - F1 rows: "the longest wait stands still while …" for A (busy processor), C (the same with 50 GiB free) and B (a train ahead); each failed on the code of d9bbae88d (298 to 470 ms instead of at least 1490). One more row: the wait adds up over interruptions and ends.
+  - F2 row: "enough of both does not end the pause after the previous start". The optional point too: "enough of both: …" now checks that `waitsFor` is gone from the slot record.
+- Acceptance:
+  - `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts tests/check-plan.test.ts tests/suite-record.test.ts --maxWorkers=4` → exit 0, 402 passed
+  - the five new rows alone (`-t "the longest wait|does not end the pause"`), 16 runs, 8 at a time, load 32 → 16 times exit 0
+  - `node scripts/check-plan.mjs` → exit 0 · `node scripts/check-plan.mjs --touches-diff T-P6-157` → exit 0 · `node scripts/check-front-hygiene.mjs` → exit 0 · `pnpm typecheck:packages` → exit 0
+  - the ten static steps of §9.2 → exit 3 (their pass)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Mutations (hand-applied, against the memory-guard tests; 9 of 9 killed):
+  - the pause ignored when memory can be read (F2) → `enough of both does not end the pause …`
+  - `shortAt` never cleared → the three `the longest wait stands still …` rows; cleared only when next in the queue → the train row
+  - the sum restarts after an interruption → `the longest wait adds up …`
+  - the sum never grows; only the last interval counts; the null guard removed; the null guard inverted → `memory that never comes back …` and others
+  - `waitsFor` left in the slot record → `enough of both: …`
+- Generators and check-steps: no generator reads a changed file. No §8.1 hub.
+- Deviations: none. Not rebased onto `main` (the reviewer's step).
+- Open: none. / Next: review of the diff since 751533989.
