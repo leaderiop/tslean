@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/nilable-chain-tag.test.ts"
   - "packages/translate/test/fixtures/nilable-chain-tag/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
