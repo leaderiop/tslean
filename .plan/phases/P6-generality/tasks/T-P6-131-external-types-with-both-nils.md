@@ -3,7 +3,7 @@ id: T-P6-131
 title: "An external call whose type holds `T | null | undefined` (`m.get(k)` on a `Map<string, number | null>`, `xs.at(0)` on a `(number | null)[]`) is declared with `Option` and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf142-impl-T-P6-131
 claimed_at: 2026-12-24T14:13Z
 size: S
@@ -54,7 +54,7 @@ export function mget(m: Map<string, Date | null | undefined>, k: string): number
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - A facade row for `at` or `get` over `T | null` elements: they stay externals.
@@ -142,3 +142,9 @@ export function mget(m: Map<string, Date | null | undefined>, k: string): number
 - R4: no regenerated artifact listed or changed. hub: none held. Flakes: none. Baseline-only: not measured, no full check was run (train).
 
 train: ready
+
+### 2026-12-24T15:24Z · wf142-train-1 · review → done (merge train)
+- full gate: train wf142-train-1, `TSL_CHECK_PROFILE=ci pnpm check` (through `heavy.mjs --kind full --train`) → exit 0, "run-check: all steps passed"; vitest 676 of 677 files, 18643 passed, 3 failed: the 3 known `evaluate-decision.differential` tests (KNOWN-FAILURE; baseline-only: yes). No load flake. It skips check-step 68 and 7 test files (§14, D-21).
+- Stack: T-P6-107, T-P6-131; the gated top was 64dbb4371 on main e174f98bc. The branch was cherry-picked onto T-P6-107 without a conflict.
+- R4: no carried task lists a regenerated artifact; nothing regenerated.
+- main moved during the gate: dacccd2db (plan files only: T-P6-134 and T-P6-135 filed). Rebased onto it; the rebased tree differs from the gated one only under `.plan/`. Re-run on the rebased top before the merge, each → exit 0: `node scripts/check-plan.mjs`, `npx vitest run tests/check-plan.test.ts`, `pnpm typecheck:packages`, `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`.
