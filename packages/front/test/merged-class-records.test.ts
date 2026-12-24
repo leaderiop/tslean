@@ -37,7 +37,7 @@ const OK = "export function ok(x: number): number { return x }"
 const FIELD = ["export class C { readonly n: number", "  constructor(n: number) { this.n = n } }"]
 const REFUSED_INTERFACE = "export interface C { readonly z: symbol }"
 
-describe("a class whose record was refused is refused with its members (T-P6-106)", () => {
+describe("a merged class whose record was refused is refused with its members (T-P6-106)", () => {
   it.each<readonly [string, readonly string[], string, readonly string[], readonly string[]]>([
     ["a field and a constructor", [...FIELD, REFUSED_INTERFACE], "TSL-E102", ["C.constructor"], ["src/a.ts:2 C.constructor"]],
     ["the interface first", [REFUSED_INTERFACE, ...FIELD], "TSL-E102", ["C.constructor"], ["src/a.ts:3 C.constructor"]],
@@ -104,11 +104,16 @@ describe("a class whose record was refused is refused with its members (T-P6-106
   })
 })
 
-describe("a class whose record is declared, or that has none, is lowered as before (T-P6-106)", () => {
+describe("a class that is not merged, or whose merged record maps, is lowered as before (T-P6-106)", () => {
   it("merged with an interface that maps", async () => {
     const e = await project({ "a.ts": ["export class C { readonly n: number", "  constructor(n: number) { this.n = n }", "  get(): number { return this.n }", "  static s(x: number): number { return x } }", "export interface C { readonly n: number }", OK] })
     expect(rows(e)).toEqual(["a.ts#C extracted", "a.ts#C.constructor extracted", "a.ts#C.get extracted", "a.ts#C.s extracted", "a.ts#ok extracted"])
     expect(functionsOf(e)).toEqual(["C.constructor", "C.get", "C.s", "ok"])
+  })
+
+  it("not merged, its record refused for a field's type: each member keeps its own cause", async () => {
+    const e = await project({ "a.ts": ["export class C { readonly v: unknown", "  constructor(v: unknown) { this.v = v }", "  static s(x: number): number { return x } }", "export interface D { readonly n: number }", OK] })
+    expect(rows(e).filter((row) => !row.startsWith("a.ts#C "))).toEqual(["a.ts#C.constructor refused TSL-E101", "a.ts#C.s extracted", "a.ts#D typeOnly", "a.ts#ok extracted"])
   })
 
   it("a class without a name", async () => {

@@ -1906,7 +1906,7 @@ function lowerClass(
   // a member is refused with it (`closeOverRefusedDependencies`, TSL-E217).
   const at = span(ctx, statement)
   if (declarationDiagnostics(ctx.types).some((d) => d.code === "TSL-E241" && sameSpan(d.span, at))) return [{ decl: typeId, status: "refused", codes: ["TSL-E241"] }]
-  const lost = refusedClassRecord(ctx, statement, typeId)
+  const lost = refusedMergedRecord(ctx, statement)
   if (lost !== undefined) return refuseClassWithItsRecord(ctx, statement, shape, name, typeId, rel, lost)
   const classExported = isExported(statement)
   // Each member is its own declaration `Class.member` with its own outcome (T-P0-70, like the generic instances and the
@@ -1966,17 +1966,19 @@ function lowerClass(
   return [{ decl: typeId, status: "extracted", codes: [] }, ...memberOutcomes]
 }
 
-/** The refusal of the record `typeId` of an admitted class, when the type mapper refused it (T-P6-106): the record of a
- * class merged with an interface of its name is the interface's, which has members the class's own shape does not show.
- * `undefined` when the record is declared, and for a class without a name, which has none. */
-function refusedClassRecord(ctx: LowerContext, statement: Node, typeId: `t:${string}#${string}`): Diagnostic | undefined {
+/** The refusal of the record of a class merged with an interface of its name (declared beside it: declaration merging joins
+ * one module scope), when the type mapper refused it (T-P6-106): that record is the interface's, which has members the
+ * class's own shape does not show. `undefined` when it maps, and for a class that is not merged: its record is its own
+ * fields', and what refuses them refuses the members that use them, each with its own cause. */
+function refusedMergedRecord(ctx: LowerContext, statement: Node): Diagnostic | undefined {
   const nameNode = (statement as unknown as { readonly name?: Node }).name
-  if (nameNode === undefined || declarations(ctx.types).has(typeId)) return undefined
+  const merged = nameNode !== undefined && topLevelStatements(ctx.sf).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && declarationName(other) === declarationName(statement))
+  if (!merged) return undefined
   const record = typeAt(ctx, nameNode)
   return "code" in record ? record : undefined
 }
 
-/** A class whose record was refused, with each of its members (T-P6-106): no body is lowered over a type that has no
+/** A merged class whose record was refused, with each of its members (T-P6-106): no body is lowered over a type that has no
  * declaration. The class carries the record's code; each member (a static one too: the class it belongs to is not in the
  * program) is refused TSL-E217 at its declaration, and a caller of one is refused with it (`closeOverRefusedDependencies`). */
 function refuseClassWithItsRecord(
