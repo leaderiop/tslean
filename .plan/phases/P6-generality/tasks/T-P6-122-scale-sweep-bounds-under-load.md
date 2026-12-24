@@ -3,7 +3,7 @@ id: T-P6-122
 title: "scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf141-impl-T-P6-122
 claimed_at: 2026-12-24T12:03Z
 size: M
@@ -53,10 +53,10 @@ One such failure turns a full check red and costs its task another one.
 2. Do not only raise the bounds: show first that the regressions of T-CHK-45, T-P2-137 and T-P4-23 still fail.
 
 ## Acceptance criteria
-- [ ] The file alone: 50 runs, 0 failures, with the loads recorded
-- [ ] `packages/front` through the heavy-run queue, or as PROTOCOL §7 says at that time → exit 0
-- [ ] Hand-applied mutants: a checkpoint that copies the mapper's tables, a walk of every declaration per literal, and a constant-factor slowdown, each killed
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The file alone: 50 runs, 0 failures, with the loads recorded
+- [x] `packages/front` through the heavy-run queue, or as PROTOCOL §7 says at that time → exit 0
+- [x] Hand-applied mutants: a checkpoint that copies the mapper's tables, a walk of every declaration per literal, and a constant-factor slowdown, each killed
+- [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -67,3 +67,50 @@ One such failure turns a full check red and costs its task another one.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T13:44Z · wf141-impl-T-P6-122 · claimed → in-progress → review
+- Did (`packages/front/test/scale-sweep.test.ts` only): `extractScales` no longer judges wall-clock time. It judges three quotients:
+  1. growth: thread CPU time of n against n/4;
+  2. host: thread CPU time of n against `checkerPass` over the same project;
+  3. round trips: the requests sent to the checker process, extraction against `checkerPass` (new, `countRoundTrips`). A count, the same in every run.
+  The bounds are per case (`SCALE_BOUNDS`, replacing `LINEAR_GROWTH_BOUND` 5 and `CHECKER_MULTIPLE` 6 / 4): interfaces growth 8, cpu 8.5, round trips 3; literals 6.5, 12, 4. They are bounds of other quantities than the old ones, so the numbers do not compare. A time quotient over its bound is measured once more and the lower one decides, as before, but each quotient now comes from one measurement (the old code divided minima of different ones). Titles unchanged.
+- Why: CPU time leaves out the waits for a core and for the checker process. A first probe: `cpu` of the literals 7.6 to 8.2 solo and in the suite, wall 15.8 s against 10 s. CPU time alone lost a regression the old wall quotient saw (mutant `twice` below passed at 7.32 and 11.52), hence the round trips.
+- Measured, 100 runs of the whole file (50 before and 50 after the bounds were set per case), start and end loads 11.3 to 38.0:
+
+  | case | growth | cpu | round trips |
+  |---|---|---|---|
+  | interfaces | 3.55 to 6.09 (bound 8) | 3.38 to 6.71 (8.5) | 380198 / 140009 = 2.72 always (3) |
+  | literals | 3.13 to 5.77 (6.5) | 6.81 to 9.56 (12) | 500198 / 140009 = 3.57 always (4) |
+
+- Acceptance:
+  - [x] the file alone, 50 runs: `seq 1 50 | xargs -P5 … npx vitest run packages/front/test/scale-sweep.test.ts` → 50/50 exit 0, loads 13.4 to 38.0, no measurement repeated. The first set, under a common growth bound of 6: 50/50 exit 0, loads 11.3 to 37.8, one repeat (interfaces, growth 6.09), which is why the bounds became per case. After the second set only a comment changed, and the branch was rebased.
+  - [x] `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` on the rebased tree → exit 0, 212 files, 9804 passed, load 17.0 at the start, `RECORDED` record 108a5b44f91ffa1d.
+  - [x] mutants: below, 6 of 6 killed.
+  - [x] `node scripts/check-plan.mjs` → exit 0.
+  - [ ] `TSL_CHECK_PROFILE=ci pnpm check`: deferred to §9 step 5 / the train (no §7 exception: a test file only).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-122` → 0; `npx vitest run tests/vitest-projects.test.ts` → 7 passed. No generator or check-step input changes, except the durations check-step 68 reads, which D-21 excludes.
+- Probes. Planted in `packages/front/src`, each reverted, `npx vitest run … -t interfaces`; I = interfaces, L = literals; two numbers = first and repeated measurement:
+  - `copy` (`checkpoint()` copies `decls`, `ids`, `aliases`; T-CHK-45) → I FAIL (growth 15.51, 13.79; cpu 60), L FAIL (11.81, 11.23; cpu 51)
+  - `walk` (`namedRecordOf` walks every declaration; T-P2-137) → L FAIL (growth 6.86, 7.74; cpu 16.18, 16.28). An earlier run gave cpu 15.79, 14.76. I does not reach it.
+  - `cp0.3` (0.3 ms busy-wait per checkpoint; T-P4-23 R4) → I FAIL (cpu 12.80, 12.44), L FAIL (23.44, 19.30)
+  - `nr0.9` (0.9 ms per `namedRecordOf`; T-P4-23 R3) → L FAIL (cpu 20.78, 17.49)
+  - `ct0.01` (0.01 ms per `contain`; T-P4-23 F2) → I FAIL (cpu 11.56, 10.21), L FAIL (19.98, 24.48)
+  - `twice` (`contain` asks every question twice) → I FAIL (round trips 5.43), L FAIL (7.07); cpu alone passes both
+- Mutations of the test's own code:
+  - host assertion removed, with `cp0.3` planted → passes, so that assertion is what kills it
+  - growth assertion removed, with `copy` planted, instrumented path (`globalThis.__stryker__`) → passes; with the assertion → FAIL (16.12, 10.95)
+  - the counted channel method renamed (what a TypeScript update could do) → FAIL "the requests of the checker pass are counted", never a silent pass
+  - instrumented path, unchanged front → passes. `process.threadCpuUsage` removed → passes (wall growth and round trips judged, cpu not)
+  - the repeat has no killing mutation, by design (T-P2-137): it only lets the lower of two measurements decide
+- Tree: 509089156e2a at ac3784fb3, base 5b2039585 (before this entry)
+- Baseline-only: not run (full check deferred)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open:
+  1. Not seen by any of the three quotients: a question that costs the checker more CPU at the same number of questions. The old wall quotient saw part of it. Only the test's 150 s timeout is left for it.
+  2. `countRoundTrips` reads `API.client.channel.requestBytesSync`, which TypeScript does not declare; a move of it fails the test with the message above.
+  3. A front change that asks the checker over about 10 % more on purpose must raise `roundTrips`, with its reason.
+  4. Not run on the GitHub runner. The pinned Node 22.22.0 has `process.threadCpuUsage` (documented from 22.19.0).
+  5. With `walk` the growth quotient alone is close to its bound (6.86 against 6.5); the cpu quotient kills it clearly. Under Stryker only growth is judged, and `walk` was not measured there on the CPU clock (T-P2-137 measured 11.07 on the wall clock).
+- Next: the reviewer samples 50 runs; `TSL_SCALE_LOG=<file>` logs the quotients of every run.
