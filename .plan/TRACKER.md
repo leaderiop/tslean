@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 33 |
-| `claimed` | 8 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 488 |
+| `done` | 489 |
 | `dropped` | 18 |
 | **total** | **555** |
 
@@ -598,7 +598,7 @@ Sizes: S = 220, M = 252, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-122](phases/P6-generality/tasks/T-P6-122-scale-sweep-bounds-under-load.md) | scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear | process | M | ★ | — |  | `claimed` | wf141-impl-T-P6-122 |
 | [T-P6-123](phases/P6-generality/tasks/T-P6-123-reuse-generality-proofs-step.md) | Check-step 89 declares its inputs, so a green result is reused | process | S |  | T-P6-118, T-P6-03b |  | `todo` | — |
 | [T-P6-124](phases/P6-generality/tasks/T-P6-124-load-flakes-rerun-by-the-check.md) | A full check re-runs alone, by itself, the test files that failed only because the machine was overloaded | process | M | ★ | T-P6-118, T-P6-119 |  | `done` | wf139-impl-T-P6-124 |
-| [T-P6-125](phases/P6-generality/tasks/T-P6-125-step-records-across-worktrees.md) | A slow check-step's green result is reused in another worktree: the hash no longer holds the worktree's path | process | S | ★ | T-P6-118 |  | `claimed` | wf140-impl-T-P6-125 |
+| [T-P6-125](phases/P6-generality/tasks/T-P6-125-step-records-across-worktrees.md) | A slow check-step's green result is reused in another worktree: the hash no longer holds the worktree's path | process | S | ★ | T-P6-118 |  | `done` | wf140-impl-T-P6-125 |
 | [T-P6-126](phases/P6-generality/tasks/T-P6-126-expression-chain-depth-one-extraction.md) | expression-chain-depth extracts its fixture once, not in every test, so its tests stop running into the 30 s timeout | process | S |  | — |  | `done` | wf141-impl-T-P6-126 |
 | [T-P6-127](phases/P6-generality/tasks/T-P6-127-writes-through-a-chain-on-a-nilable-local.md) | A mutating call through `?.` on a local that may be nil (`d?.setTime(4)`, `xs?.push(3)`, `s?.add(k)`) emits ill-typed Lean | translate | S |  | T-P6-105 |  | `todo` | — |
 | [T-P6-128](phases/P6-generality/tasks/T-P6-128-union-tag-through-a-chain-on-both-nils.md) | The tag of a union read through `?.` on `U \| null \| undefined` (`u?._tag`) emits ill-typed Lean | translate | S |  | T-P6-105 |  | `todo` | — |
