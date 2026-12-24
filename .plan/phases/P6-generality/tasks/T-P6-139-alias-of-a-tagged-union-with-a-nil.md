@@ -3,7 +3,7 @@ id: T-P6-139
 title: "An alias of a tagged union with a nil (`type M = U | undefined`) loses the nil: `m === undefined` is emitted as `false`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-139
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -94,11 +94,11 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
 
 ### 2026-12-24T20:17Z · wf147-rev-T-P6-139 · review → in-progress (changes requested)
 - Findings:
-  - [ ] **F1 (code, in scope: Instruction 2, "keep the option … for a self-recursive alias").** An OPTIONAL field of a self-recursive alias that spells its members beside `undefined` is refused `TSL-E118`, and with it the alias and every function that names it:
+  - [x] **F1 (code, in scope: Instruction 2, "keep the option … for a self-recursive alias").** An OPTIONAL field of a self-recursive alias that spells its members beside `undefined` is refused `TSL-E118`, and with it the alias and every function that names it:
     `export type R2 = { readonly k: "x"; readonly n?: R2 } | { readonly k: "y" } | undefined`, `export const r2 = (x: R2): boolean => x === undefined`.
     `main` extracted it (with the lost nil), so the refusal is new, and the handoff does not list it. The shape can be mapped: the required field `n: R2` is. Cause: `!isNilableUnion(ctx, propType)` in `mapDiscriminatedUnion` (`map-type.ts`) sends the field to `mapPropertyField`, whose `nonNullable(propType)` drops the alias, so the bare members re-enter the union in flight. The comment there ("`mapType` maps it") holds for a required field only.
     A fix I tried and reverted: inside the `typeText(propType) === nameHint` branch, read `none` with `splitNils`, and push `none === undefined ? ref : { k: "option", some: ref, none }` with the field's `optional` flag, except for an optional field whose `none` is `null` or `both`, which goes on to `mapPropertyField` for its `TSL-E123`. With it `r2` is `Opt<R2, undef>`, `R2X.n` is `Opt<R2, undef>`, `n?: R7` of an alias with `null` keeps `TSL-E123`, Lean accepts the module, and both test files of the task pass.
-  - [ ] **F2 (tests).** Rows for F1: the TSIR type in the front test (field and parameter), the `TSL-E123` of the `| null` form, and Node-vs-Lean rows for the absent key, a present value and the alias's own `undefined`. The mutants "optional field sent to `mapPropertyField`" and "optional `null` accepted" must be killed.
+  - [x] **F2 (tests).** Rows for F1: the TSIR type in the front test (field and parameter), the `TSL-E123` of the `| null` form, and Node-vs-Lean rows for the absent key, a present value and the alias's own `undefined`. The mutants "optional field sent to `mapPropertyField`" and "optional `null` accepted" must be killed.
 - Accepted, no change needed: the three deviations (`naming.ts` for `collect.ts`, the `SPAWNING_TESTS` entry, a new claim). Tracker diff empty. T-P6-152 is filed and loud.
 - Acceptance and cheap gates re-run on this tree (not rebased):
   - both test files → exit 0, 10 passed; `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
@@ -108,3 +108,21 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
 - Mutants, mine, against the front test: 11 run, 7 killed (constant nil in `mapNamedUnion`, registered declaration ignored, `ids` only, `isNilableUnion` false, name hint dropped, second alias not followed, members not flattened). 4 survive, judged equivalent by reading the code, not proven: `namedAliases` only (a non-generic union alias is always in it), `unionAliasOf` also without a nil (it gives the name back), and `isNilableUnion` always true for a union or without its `union` test (`mapType` returns the same `ref`). After F1, re-check the last two: that function loses a caller.
 - Not a finding: a union reached through a generic `Maybe<U>` or `NonNullable<OptU>` is a second declaration, and Lean rejects passing it as `U`. The same on `main`, and loud.
 - Baseline-only: not applicable (no full check, §9.2). Flakes: none.
+
+### 2026-12-24T20:42Z · wf147-impl-T-P6-139 · in-progress → review
+- Did (F1): `mapPropertyField` (`packages/front/src/types/naming.ts`) no longer strips `undefined` from an optional field whose type carries an alias (`n?: R2`, `type R2 = … | undefined`): the alias is mapped as it stands, so the declaration in flight is found by its name. A field whose type is no reference (`num?: MaybeNum`) keeps its absence on the flag alone, as before.
+- The reviewer's fix was in the self-name branch of `mapDiscriminatedUnion`. I tried it first: it maps `r2`, but still refuses `TSL-E118` two aliases that are each an optional field of the other, an alias in flight through an object type (`h: { r?: R5 }`), and the read `x.n === undefined ? "end" : x.n.k` (all three refused on `main` too). The cause is the same strip, so the fix is there and `map-type.ts` is unchanged in this round; its comment ("`mapType` maps it") now holds for an optional field too. On a probe of 30 aliases, the declarations mapped before are unchanged and only refusals were lifted.
+- Did (F2): front rows: field and parameter types of `Skip` (bare, through a second alias, with `| undefined` written out), `Ping`/`Pong`, `Deep`, `Flat`, the narrowed read, and `TSL-E123` for `| null` and `| null | undefined`. Node-vs-Lean rows: `linkUndef`, `linkNext`, `linkLength` on the alias's `undefined`, a missing key, a key present with `undefined`, and a present value; `linkBuilt` builds the three objects.
+- Acceptance:
+  - `npx vitest run packages/front/test/nilable-union-alias.test.ts packages/translate/test/nilable-union-alias.test.ts` → exit 0, 11 tests
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical; `gen-loop-examples.mjs --check` → exit 0
+  - `npx vitest run packages/front packages/translate` → not run: the reviewer's (§9.2 rule 3)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Mutants (front test, `-t` not used): 7 run, 5 killed, all by "keeps the option in an optional field of the alias itself, and refuses one that also admits `null`": the alias stripped (= optional field to the stripping mapper), optional `null` accepted, the option kept on a non-reference, the option dropped on a reference, the bare `ref` for a field of the alias in flight (also "keeps the option in a field"). 2 survive, the pair the reviewer asked to re-check: `isNilableUnion` without its `union` test, and always true. Judged equivalent by reading, not proven: its callers then go through `mapType`, which finds the same declaration by name and returns the same `ref`.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-139` → exit 0; check-steps 70-front-hygiene, 71-census-freshness, 71-tsir-determinism, 73-assumptions → ok
+- Check-step 88-census-generality-fresh: **failed once**, then passed alone (exit 0, census unchanged). The failing run said `luxon@4262a38: extract exited 2: project refused: 1 error diagnostic(s)`; the diagnostic itself was not printed, so the cause is not known. 1-minute load about 72 at the failure, 51 rising to 77 during the passing run: the load is a likely cause, not a shown one. The reviewer's own run of step 88 decides.
+- Directly affected tests: 131 front and translate files by name (types, unions, aliases, options, nils, records, fields, classes, tags, names) and `tests/vitest-projects.test.ts` → exit 0, 132 files, 1812 passed
+- Tree: 9c1dba520bef348e2c820ac57434f273367ef00e before this entry; not rebased (`main` has moved, `packages/front/src` included)
+- Baseline-only: not applicable (no full check, §9.2). Regenerated artifacts: unchanged.
+- Deviations: F1 fixed in another function than the one proposed, as above; no new path in `touches`.
+- Open: a self-recursive alias with `| null | undefined` and an optional field of itself is now `TSL-E123`; `main` extracted it with the nils lost. That is the existing rule for an optional field that admits `null`, and loud.
