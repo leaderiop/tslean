@@ -131,6 +131,8 @@ const typeOf = (expr: TsirExpr): TsirType | undefined => (expr as { readonly typ
 
 /** One declaration's view of its names. */
 interface Scope {
+  /** The declaration, a function or a module constant: the id of a local or a parameter is unique only inside one. */
+  readonly decl: string
   /** The declaration's own function; absent for a module constant, which has no parameter. */
   readonly fn?: TsirFunction
   /** Each `let`: its value when bound once, immutably; `null` when bound more than once or without an initialiser. */
@@ -139,7 +141,7 @@ interface Scope {
   readonly assigned: ReadonlyMap<string, readonly TsirExpr[]>
 }
 
-function scopeOf(root: readonly TsirStmt[] | TsirExpr, fn?: TsirFunction): Scope {
+function scopeOf(decl: string, root: readonly TsirStmt[] | TsirExpr, fn?: TsirFunction): Scope {
   const locals = new Map<string, TsirExpr | null>()
   const assigned = new Map<string, TsirExpr[]>()
   const stmt = (s: TsirStmt): void => {
@@ -155,7 +157,7 @@ function scopeOf(root: readonly TsirStmt[] | TsirExpr, fn?: TsirFunction): Scope
   }
   if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt })
   else walkExpr(root as TsirExpr, { stmt })
-  return { ...(fn === undefined ? {} : { fn }), locals, assigned }
+  return { decl, ...(fn === undefined ? {} : { fn }), locals, assigned }
 }
 
 type CallExpr = Extract<TsirExpr, { readonly k: "call" }>
@@ -247,13 +249,13 @@ function searchValue(expr: TsirExpr, scope: Scope, search: Search): void {
 function searchName(ref: string, scope: Scope, search: Search): void {
   const { view, seen, writersOnly } = search
   // Two declarations may call a local by one id, and a name followed for writers only is not followed for the rest.
-  const key = `${writersOnly} ${ref.startsWith("v:") ? "" : (scope.fn?.id ?? "")} ${ref}`
+  const key = `${writersOnly} ${ref.startsWith("v:") ? "" : scope.decl} ${ref}`
   if (seen.has(key)) return
   seen.add(key)
   const fn = view.functions.get(ref)
   if (fn !== undefined) return find(search, fn.effects.mutatesParams.length > 0 ? "writer" : "body")
   const constant = view.constants.get(ref)
-  if (constant !== undefined) return searchValue(constant, scopeOf(constant), search)
+  if (constant !== undefined) return searchValue(constant, scopeOf(ref, constant), search)
   const index = scope.fn?.params.findIndex((p) => String(p.id) === ref) ?? -1
   if (scope.fn !== undefined && index >= 0) {
     for (const value of scope.assigned.get(ref) ?? []) searchValue(value, scope, search)
@@ -372,8 +374,8 @@ export function externalHandOffs(program: TsirProgram, callers: CallersOf = CALL
     })
   }
   for (const module of program.modules) {
-    for (const fn of module.functions) enter(fn.id, scopeOf(fn.body, fn), (visitor) => walkStmts(fn.body, visitor))
-    for (const constant of module.constants) enter(constant.id, scopeOf(constant.value), (visitor) => walkExpr(constant.value, visitor))
+    for (const fn of module.functions) enter(fn.id, scopeOf(fn.id, fn.body, fn), (visitor) => walkStmts(fn.body, visitor))
+    for (const constant of module.constants) enter(constant.id, scopeOf(constant.id, constant.value), (visitor) => walkExpr(constant.value, visitor))
   }
   const view: ProgramView = { types: typeTable(decls), functions, callsOf, callers, constants, externals, contracts, portContracts }
   const out: ExternalHandOffViolation[] = []

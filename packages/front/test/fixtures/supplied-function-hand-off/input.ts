@@ -127,6 +127,20 @@ function refusedPrivateField(b: Box, o: { readonly f: (b: Box) => number }): num
 export function callsPrivateField(b: Box): number {
   return refusedPrivateField(b, { f: read })
 }
+// Called in two constants whose locals share a name: the second `g` is not the first, and is the result of a call.
+const choose = (n: number): ((b: Box) => number) => (n > 0 ? read : (b) => b.v + 1)
+const handsRead = [1, 2].map((n) => {
+  const g = read
+  return refusedByConstants({ v: n }, g)
+})
+const handsAnswer = [1, 2].map((n) => {
+  const g = choose(n)
+  return refusedByConstants({ v: n }, g)
+})
+export const readsConstants = (): number => handsRead.length + handsAnswer.length
+function refusedByConstants(b: Box, f: (b: Box) => number): number {
+  return f(b) + b.v
+}
 // Never called: no function reaches it, and the program shows none.
 function refusedNeverCalled(b: Box, f: (b: Box) => number): number {
   return f(b)

@@ -49,6 +49,8 @@ describe("a private function whose every call the program holds: the bodies deci
     refusedElementInner: ["handsElement", "TSL-E217"],
     refusedDefault: ["callsRefusedDefault", "TSL-E217"],
     refusedPrivateField: ["callsPrivateField", "TSL-E217"],
+    // Two constants hand it their own local `g`: the first is `read`, the second the result of a call.
+    refusedByConstants: ["handsAnswer", "TSL-E217"],
     refusedNeverCalled: null,
     // A script: another script can call it.
     refusedScript: ["scriptValue", "TSL-E217"],
