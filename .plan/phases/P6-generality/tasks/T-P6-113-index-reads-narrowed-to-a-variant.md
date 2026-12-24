@@ -3,9 +3,9 @@ id: T-P6-113
 title: "An array element or tuple member narrowed to a variant of a tagged union: `t[1]._tag === \"A\" ? t[1].a : …` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf143-impl-T-P6-113
+claimed_at: 2026-12-24T18:32Z
 size: S
 priority: normal
 depends_on: [T-P6-104]
