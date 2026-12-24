@@ -3,7 +3,7 @@ id: T-P6-150
 title: "A field initialiser of a class without a constructor function is carried by no row, and the state it writes stands"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf148-impl-T-P6-150
 claimed_at: 2026-12-24T19:53Z
 size: S
@@ -126,3 +126,30 @@ With a constructor function the same initialiser is judged: `C.constructor` is r
 - Probes: 39 projects, extracted with the branch and with the `module-init.ts` of `main`. F1 is the only miss found. Two of them (cyclic `extends`, which TypeScript rejects) overflow the stack in `extractProgram` with either file, before this pass: not this task's.
 - Mutants on the task test: killed: constructor dropped from `constructionCode`; field of an initialiser kept in the member reading; the class itself in the reach. Survived: `declared.length > 0` (F2); `every` → `some`, `access.kind` not asked, the heritage of the class instead of the base's for `super` in a base (no input found that tells them apart); `endsWith(".constructor")` → `endsWith("constructor")` (a static method named `xconstructor` tells them apart; a row is welcome, not required).
 - Not run, because the outcome is not an approval: rebase, the `packages/front` suite, the pre-merge gate.
+
+### 2026-12-24T20:38Z · wf148-impl-T-P6-150 · in-progress → review
+- Did:
+  - F1, `packages/front/src/lower/module-init.ts`, `constructionReach`: a construction that names its own class now also reads the `extends` clause of that class, so it reaches the base and the static methods the class inherits. The comment now says that only the members the class declares are extracted.
+  - F1 rows: `C.put(K)` with the static in the base; in the base of the base; with a base that has a constructor function; the class handed to a function; the class handed to a callback. One row the other way: an inherited static that writes nothing leaves every outcome as it was.
+  - F2 rows: `w(this)` and `this["shared"]().push(1)`.
+  - The optional row: a static method named `xconstructor`.
+- Acceptance:
+  - `npx vitest run packages/front/test/unbuilt-class-initialiser.test.ts` → exit 0, 35 passed (26 before)
+  - `npx vitest run packages/front`: not run, unticked, for the reviewer (§9.2 step 3)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Affected tests: one `npx vitest run` of 25 files (the `packages/front` files that name `TSL-E244`, `module-init`, `class C` or are `class-*`; those of `packages/translate` that name `TSL-E244` or `module-init`; `tests/vitest-projects.test.ts`) → exit 0, 535 passed.
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-150`; `gen-tsir-goldens.mjs --check`; `gen-corpus-lean.mjs --check`; `gen-loop-examples.mjs --check`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh.
+- Tree: 03a08ea04f834a8118225f7ef1fad5a8662856a2 (commit 70db188ad, before this entry); base 1b6d00133, not rebased
+- Baseline-only: no full check run
+- Probes: 5 hand-applied mutants on the task test, 5 killed:
+  - `extends` clause not read (the code before this fix) → the five inherited-static rows
+  - own name no longer sets `members` → "a static method"
+  - `extends` clause always read → "a derived class; the static method stands", "a derived class that reads a field of its base", "only its base writes …"
+  - `declared.length > 0` removed → the two F2 rows
+  - `endsWith(".constructor")` → `endsWith("constructor")` → the `xconstructor` row
+  - 12 throwaway projects near F1 (the class reached through a function, an alias, a member that returns it or its base, an element access, the base naming the derived class, an inherited static that returns `K`, `this` in a base static): `K` is `TSL-E244` and `r` `TSL-E217` in all 12.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none new
+- Open: none
+- Next: reviewer: rebase, `packages/front` suite.
