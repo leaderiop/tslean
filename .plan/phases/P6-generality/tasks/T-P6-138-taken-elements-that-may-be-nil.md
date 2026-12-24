@@ -3,7 +3,7 @@ id: T-P6-138
 title: "`const x = xs.pop()` (or `shift()`) on a local builder whose elements may be nil emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf146-impl-T-P6-138
 claimed_at: 2026-12-24T21:01Z
 size: S
@@ -48,9 +48,9 @@ export function chainPop(ys: (number | undefined)[]): number | undefined { const
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/taken-nilable-elements.test.ts` → exit 0: Node-vs-Lean rows with an empty array, a nil element and a present one
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/taken-nilable-elements.test.ts` → exit 0: Node-vs-Lean rows with an empty array, a nil element and a present one
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or deferred to the sentinel, §9.2)
 
@@ -59,3 +59,25 @@ export function chainPop(ys: (number | undefined)[]): number | undefined { const
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T21:13Z · wf146-impl-T-P6-138 · in-progress → review
+- Did: `packages/translate/src/expr.ts`: `emitTakenRead` puts the element in the carrier of the call's value (new `joinTaken`): elements `T | undefined` by `_root_.Option.join`, `T | null | undefined` by `Option.getD … Nilable.undef`, `T | null` by `Option.elim … Nilable.undef Nilable.ofNullOption`, elements that are only `undefined` as `()`; a tuple receiver is refused (`TSL-E500`). `emitExpr` applies the conversion recorded for a taking call to the element read, not to the builder's update. `packages/translate/src/builders.ts`: `takenReadOf` also gives the call the read is a copy of.
+- Second defect, found while recording the failures: `const x: number | null | undefined = xs.pop()` emitted `xs := (Nilable.ofUndefOption (List.dropLast xs))`, ill-typed in Lean, also over elements that are never nil. The conversion is keyed to the call node by identity, and the read is a copy of it. Fixed here (rows `widened`, `widenedPlain`).
+- Red first: with `expr.ts` and `builders.ts` of `main`, the new test exits 1 with Lean type mismatches in the fixture functions, for elements of all three nil forms and for the widened declarations.
+- Acceptance:
+  - `npx vitest run packages/translate/test/taken-nilable-elements.test.ts` → exit 0, 4 passed (re-run after the rebase, with `unknown-holder-loop.test.ts`)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 corpus files byte-identical
+  - `npx vitest run packages/translate` → not run by the implementer (§9.2 rule 1), the reviewer's
+  - `pnpm check` exits 0 → deferred to the sentinel (§9.2)
+- Affected tests: `npx vitest run packages/translate/test/{unknown-holder-loop,local-builder-rebinding,nilable-local-writes,nested-option,lambda-builders,flow-conversions,kept-index-conversion}*.test.ts` → exit 0, 6 files, 68 passed; `…/{call-callee-guard,expression-chain-depth,wellformed}.test.ts` → exit 0, 52 passed.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-138` → exit 0; `gen-loop-examples.mjs --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` for `74-corpus-lean`, `84-translate-imports`, `88-census-generality-fresh` → exit 0 each. Steps 71 to 73 were not run: no front, TSIR or fixture-corpus input changes. After those runs, only a comment of `expr.ts` was reworded and the branch rebased.
+- Tree: branch head before this entry 4f175c9ef, tree 829ee51b2; base eee675868
+- Baseline-only: not applicable (no full check by the implementer)
+- Probes (mutation → killing test; 11 of 11 killed): `T | undefined` not joined, `T | null | undefined` not joined, `T | null` read as `T | undefined`, an empty array handing out `null` (over `T | null`, over both nils), only-`undefined` elements left as an `Option`, the chain not looked through, the chain read not joined → the Node-vs-Lean rows; the update converted again, the read not converted → the rows and the `widenedPlain` text test; the tuple refusal removed → the tuple test. The only-`undefined` mutant survived first (its row tested a constant comparison); the row now returns the element.
+- Regenerated artifacts: unchanged
+- hub packages/translate/src/expr.ts: clean (no co-holder at the claim, shared 1/2)
+- Flakes: none (1-minute load 59.30 at this entry)
+- Evidence: the test file and its fixture
+- Deviations: 1. touches amended on `main` with `packages/translate/src/builders.ts` for the conversion fix. 2. `node scripts/check-lean-axioms.mjs TsLeanCorpus` was tried and exited 1 in this worktree, not investigated; the diff holds no Lean file and the corpus is byte-identical.
+- Open: `typeof x` on an element of `(string | number | null)[]` is still refused, located (`TSL-E500`, a type test on an option of both nils): not a taking-call defect.
+- Next: the reviewer's pre-merge gate (§9.2 rule 3)
