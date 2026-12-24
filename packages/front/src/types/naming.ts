@@ -11,7 +11,7 @@ import { isEsDeclaration, isEsLibraryPath } from "../origin.ts"
 import { caches, declarations, noteDeclSite } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { mapIntersection, mapType, mapUnion } from "./map-type.ts"
+import { isNilableUnion, mapIntersection, mapNamedUnion, mapType, mapUnion, unionAliasBesideNils } from "./map-type.ts"
 import { isOwnTopLevel } from "./classes.ts"
 import { mapSchemaTypeText, mapSchemaUnionMembers, qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
 
@@ -670,6 +670,10 @@ export function mapAliasTargetNode(
     const unionNode = targetNode as UnionTypeNode
     const members = typeArgumentsOfNodes(ctx, (targetNode as UnionTypeNode | IntersectionTypeNode).types)
     if (members === undefined) return undefined
+    // `U | undefined` is an option of `U`, as the same type written in place is, not of a second union under this alias's
+    // name (T-P6-139): narrowed, a value of it is a `U`.
+    const aliased = targetNode.kind === SyntaxKind.UnionType ? unionAliasBesideNils(ctx, targetNode) : undefined
+    if (aliased !== undefined) return mapNamedUnion(ctx, members.flatMap((member) => certain(() => ctx.adapter.unionParts(member))), at, depth, aliased)
     if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => ctx.adapter.typeFacts(member).has("union"))) {
       // A member naming another union alias (`QadiError = EvaluationError |
       // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member
@@ -765,6 +769,9 @@ export function mapAliasTargetNode(
     // The name keys declared types only: an enum member (`Kind.Point`) shares its name with no declaration (T-P6-05).
     // Only a top-level declaration of the module is keyed by its name (T-P6-66): `NS.Point` is not the module's `Point`.
     if (refName !== undefined && caches(ctx).ids.has(refName) && !ctx.adapter.symbolFacts(refSymbol!).has("enumMember") && isOwnTopLevel(ctx, refSymbol!)) {
+      // The declaration of a union alias with a nil holds the members only: such an alias is an option of it (T-P6-139).
+      const named = certain(() => ctx.adapter.typeAt(targetNode))
+      if (named !== undefined && isNilableUnion(ctx, named)) return mapType(ctx, named, at, depth)
       return { k: "ref", decl: caches(ctx).ids.get(refName)! }
     }
     if (

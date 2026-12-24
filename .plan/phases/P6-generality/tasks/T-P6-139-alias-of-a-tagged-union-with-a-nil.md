@@ -3,7 +3,7 @@ id: T-P6-139
 title: "An alias of a tagged union with a nil (`type M = U | undefined`) loses the nil: `m === undefined` is emitted as `false`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-139
 claimed_at: 2026-12-24T19:34Z
 size: M

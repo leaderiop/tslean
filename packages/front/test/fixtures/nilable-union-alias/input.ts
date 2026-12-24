@@ -1,0 +1,42 @@
+// T-P6-139: the type of an alias whose target is a tagged union and a nil, wherever the alias is met.
+
+/** Each of these names an alias declared after it. */
+export type Early = { readonly o: Opt; readonly own: Own; readonly place: U | undefined }
+export type Again = Paren | undefined
+export type Paren = (U) | (Nil | null)
+export type Nil = undefined
+export type Opt = U | Nil
+export type U = { readonly kind: "a"; readonly n: number } | { readonly kind: "b"; readonly s: string }
+export type Own = { readonly k: "x"; readonly n: number } | { readonly k: "y"; readonly next: Own } | null
+export type OwnAlias = Own
+export type More = Own | { readonly k: "z" } | undefined
+export type Many = readonly Own[]
+export type Flag = { readonly ok: true; readonly v: number } | { readonly ok: false } | undefined
+
+/** An alias of a namespace is not the module's of the same name. */
+export namespace Inner {
+  export type U = { readonly kind: "z"; readonly q: number } | { readonly kind: "w" }
+  export type Opt = U | undefined
+}
+export type OfInner = Inner.U | undefined
+
+/** Refused with the union they add a nil to, or for their own member. */
+export type Fails = { readonly k: "x"; readonly f: symbol } | { readonly k: "y" }
+export type OptFails = Fails | undefined
+export type Bad = { readonly k: "x"; readonly g: symbol } | { readonly k: "y" } | undefined
+
+export const early = (v: Early): boolean => v.o === undefined
+export const again = (v: Again): boolean => v === undefined
+export const paren = (v: Paren): boolean => v === null
+export const opt = (v: Opt): boolean => v === undefined
+export const place = (v: U | undefined): boolean => v === undefined
+export const plain = (v: U): boolean => v.kind === "a"
+export const own = (v: Own): boolean => v === null
+export const ownAlias = (v: OwnAlias): boolean => v === null
+export const more = (v: More): boolean => v === undefined
+export const many = (v: Many): number => v.length
+export const flag = (v: Flag): boolean => v === undefined
+export const inner = (v: Inner.Opt): boolean => v === undefined
+export const ofInner = (v: OfInner): boolean => v === undefined
+export const optFails = (v: OptFails): boolean => v === undefined
+export const bad = (v: Bad): boolean => v === undefined

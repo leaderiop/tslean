@@ -117,6 +117,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/omitted-optional-argument.test.ts",
   "packages/translate/test/default-parameter-values.test.ts",
   "packages/translate/test/null-and-undefined-option.test.ts",
+  "packages/translate/test/nilable-union-alias.test.ts",
   "packages/translate/test/cast-option-unwrap.test.ts",
   "packages/translate/test/checker-string-fidelity.test.ts",
   "packages/translate/test/class-heritage.test.ts",

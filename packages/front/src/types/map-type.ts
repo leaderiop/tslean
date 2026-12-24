@@ -2,7 +2,7 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { Node, SymbolRef } from "../tsapi.ts"
+import type { Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { dataClassOfType, mapEffectType } from "../adapters/effect.ts"
 import { caches, checkpointTypeMap, declareType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
@@ -169,11 +169,9 @@ export function mapType(
     const aliasName = aliasSymbol === undefined ? undefined : adapter.symbolName(aliasSymbol)
     // Only the module's top-level alias is keyed by its name: an alias of a namespace that shares it is another union (T-P6-66).
     if (aliasName !== undefined && ownsNameKey(ctx, aliasName, aliasSymbol!)) {
-      const declaredId = caches(ctx).ids.get(aliasName)
-      if (declaredId !== undefined) return { k: "ref", decl: declaredId }
-      if (caches(ctx).namedAliases.has(aliasName) === true) {
-        return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, aliasName)
-      }
+      const parts = certain(() => adapter.unionParts(type))
+      const union = splitNils(ctx, parts).none === undefined ? aliasName : unionAliasOf(ctx, aliasName, aliasSymbol!)
+      if (caches(ctx).ids.has(union) || caches(ctx).namedAliases.has(union)) return mapNamedUnion(ctx, parts, at, depth, union)
     }
     return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, nameHint)
   }
@@ -269,6 +267,62 @@ function checkTypeText(ctx: TypeMapContext, type: CheckerType, at: Node): string
   return check === undefined ? "(unreadable)" : `\`${certain(() => ctx.adapter.typeText(check, at))}\``
 }
 
+/** The members of a union that are no nil, and which nils it has: `undefined`, `null` or both. */
+function splitNils(ctx: TypeMapContext, given: readonly CheckerType[]): { readonly rest: readonly CheckerType[]; readonly none: "undef" | "null" | "both" | undefined } {
+  const rest: CheckerType[] = []
+  let none: "undef" | "null" | "both" | undefined
+  for (const part of flatMembers(ctx.adapter, given)) {
+    const facts = ctx.adapter.typeFacts(part)
+    if (facts.has("undefined")) none = none === "null" || none === "both" ? "both" : "undef"
+    else if (facts.has("null")) none = none === "undef" || none === "both" ? "both" : "null"
+    else rest.push(part)
+  }
+  return { rest, none }
+}
+
+/** Whether a type admits a nil beside another member (T-P6-139): a union alias of it names a declaration that holds the
+ * members only, so a reference to the alias is an option of that declaration, never the declaration itself. */
+export function isNilableUnion(ctx: TypeMapContext, type: CheckerType): boolean {
+  if (!ctx.adapter.typeFacts(type).has("union")) return false
+  return splitNils(ctx, certain(() => ctx.adapter.unionParts(type))).none !== undefined
+}
+
+/** The union alias a union type node adds nils to (T-P6-139): `U` for `U | undefined`, and for `M | null` with `type M = U |
+ * undefined`. `undefined` when the node adds no nil, or spells members beside the nils: its union is then its own. */
+export function unionAliasBesideNils(ctx: TypeMapContext, target: Node): string | undefined {
+  const leaves = (node: Node): readonly Node[] =>
+    node.kind === SyntaxKind.UnionType ? (node as UnionTypeNode).types.flatMap(leaves)
+    : node.kind === SyntaxKind.ParenthesizedType ? leaves((node as unknown as { readonly type: Node }).type)
+    : [node]
+  const members = leaves(target).map((node) => certain(() => ctx.adapter.typeAt(node)))
+  const rest = members.filter((member) => member === undefined || splitNils(ctx, certain(() => ctx.adapter.unionParts(member))).rest.length > 0)
+  const only = rest[0]
+  if (rest.length !== 1 || rest.length === members.length || only === undefined || !ctx.adapter.typeFacts(only).has("union")) return undefined
+  const alias = certain(() => ctx.adapter.aliasSymbol(only))
+  const name = alias === undefined ? undefined : ctx.adapter.symbolName(alias)
+  // Only the module's own top-level alias has a declaration under its name (T-P6-66).
+  if (name === undefined || !caches(ctx).namedAliases.has(name) || !isOwnTopLevel(ctx, alias!)) return undefined
+  return unionAliasOf(ctx, name, alias!)
+}
+
+/** The alias whose declaration holds the members of the union that `alias` names: `alias` itself, unless its target only adds
+ * nils to another alias. Read from the declarations, so the answer is the same whichever alias is mapped first, and while one
+ * of them is in flight. */
+function unionAliasOf(ctx: TypeMapContext, name: string, alias: SymbolRef): string {
+  const declaration = certain(() => ctx.adapter.declarationsOf(alias)).find((node) => node.kind === SyntaxKind.TypeAliasDeclaration)
+  return (declaration === undefined ? undefined : unionAliasBesideNils(ctx, (declaration as TypeAliasDeclaration).type)) ?? name
+}
+
+/** A union, given by its members, whose members without the nils are those of the alias `union`: the declaration of that alias
+ * (registered, or mapped here under its name), in an option of the nils when it has any (T-P6-139). */
+export function mapNamedUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number, union: string): TsirType | Diagnostic {
+  const declared = caches(ctx).ids.get(union)
+  if (declared === undefined) return mapUnion(ctx, parts, at, depth, union)
+  const { none } = splitNils(ctx, parts)
+  const ref: TsirType = { k: "ref", decl: declared }
+  return none === undefined ? ref : { k: "option", some: ref, none }
+}
+
 export function mapUnion(
   ctx: TypeMapContext,
   given: readonly CheckerType[],
@@ -282,14 +336,7 @@ export function mapUnion(
   const parts = flatMembers(ctx.adapter, given)
   // The nodes are read by position: a member that became several has none.
   const memberNodes = parts.length === given.length ? givenNodes : undefined
-  const rest: CheckerType[] = []
-  let none: "undef" | "null" | "both" | undefined
-  for (const part of parts) {
-    const partFacts = ctx.adapter.typeFacts(part)
-    if (partFacts.has("undefined")) none = none === "null" ? "both" : "undef"
-    else if (partFacts.has("null")) none = none === "undef" ? "both" : "null"
-    else rest.push(part)
-  }
+  const { rest, none } = splitNils(ctx, parts)
   if (rest.length === 0) {
     return none === "undef"
       ? { k: "undef" }
@@ -768,7 +815,8 @@ function mapDiscriminatedUnion(
             usable = false
             break
           }
-          if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint) {
+          // A field of an alias with a nil (`type T = … | undefined`) is an option of the union: `mapType` maps it (T-P6-139).
+          if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint && !isNilableUnion(ctx, propType)) {
             fields.push({ name: fieldName, type: { k: "ref", decl: namedId }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
             continue
           }
