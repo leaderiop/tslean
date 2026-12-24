@@ -1,13 +1,12 @@
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
-import { EFFECT_MODEL, EFFECT_NO_CODEC, isNeverType, mentionsEffect } from "./types.ts"
-import { codecView, CodecRefused, DATE_NO_CODEC, leanCodec, mentionsDate } from "./codec.ts"
-import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
+import { EFFECT_MODEL, isNeverType, mentionsEffect } from "./types.ts"
+import { codecView, CodecRefused, leanCodec, noCodecReason } from "./codec.ts"
 import type { CodecView } from "./codec.ts"
 import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
 import { indexProgram, programReadsLocalTime, referencedTypes, ZONE_VARIABLE } from "./program.ts"
 import type { Linked, ProgramIndex } from "./program.ts"
-import { exportNameOf, idModule, mentionsUnknown, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
+import { exportNameOf, idModule, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, leanStringLiteral } from "./print.ts"
@@ -160,17 +159,12 @@ const O = "TsLean.Oracle"
  * `TsLean.Lib.Effect` (INV-EL-021). A module oracle with an Effect entry imports it. */
 const EO = "TsLean.Lib.EffectOracle"
 
-/** The oracle refusal of a position typed `unknown` (T-P0-45). */
-export const UNKNOWN_NO_CODEC = "a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+export { UNKNOWN_NO_CODEC } from "./codec.ts"
 
-/** `{ enc, dec }` Lean terms for a TSIR type, from its value form (`ValueCodec.form` decides; `leanCodec` renders). */
+/** `{ enc, dec }` Lean terms for a TSIR type, from its value form (`noCodecReason`, then `ValueCodec.form`, decide; `leanCodec` renders). */
 function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readonly dec: string } {
-  // `TsLean.Unknown` (T-P0-45) is no `TslValue`: the wire format has no `null` and no `other` value, so a position typed
-  // `unknown` has no codec. Its inspections are checked against Node directly (`packages/drt/test/unknown-carrier.test.ts`).
-  if (mentionsUnknown(type)) throw new Refused(UNKNOWN_NO_CODEC)
-  if (mentionsRegExp(type)) throw new Refused(REGEXP_NO_CODEC)
-  if (mentionsDate(type)) throw new Refused(DATE_NO_CODEC)
-  if (mentionsEffect(type)) throw new Refused(EFFECT_NO_CODEC)
+  const why = noCodecReason(type)
+  if (why !== undefined) throw new Refused(why)
   const outcome = ctx.view.codec.form(type)
   if ("refused" in outcome) throw new Refused(outcome.refused)
   try {

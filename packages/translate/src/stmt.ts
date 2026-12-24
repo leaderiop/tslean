@@ -5,8 +5,7 @@ import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
-import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
+import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
 import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
@@ -640,16 +639,18 @@ function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declare
  *    JS one: `throw 7` is
  *    `throwJs (TsLean.Oracle.encNum (JsNum.int 7))`, i.e. `.int 7`, and a
  *    thrown record, union or tuple is encoded by its declaring module's
- *    `<Module>.Codec.enc_<decl>`. A value already of the carrier (a rethrown
- *    catch binding, an opaque library value: the `raw` form) is thrown as it
- *    is. A type with no form (`null`, a `bigint`, a function, an option of
+ *    `<Module>.Codec.enc_<decl>`. A value already of the carrier (an opaque
+ *    library value: the `raw` form) is thrown as it is. A type that holds an
+ *    `unknown`, a `RegExp`, a `Date` or an Effect value (`noCodecReason`, the
+ *    oracle's own check), and a type with no form (`null`, a `bigint`, a function, an option of
  *    `null`, an alias-only cycle, a refused declaration) is `TSL-E509` with
  *    the form's own reason, never an ill-typed `throwJs`.
  *  - Under a declared record or union: the value coerced to it (a variant
  *    record thrown where the union is declared takes its constructor). */
 function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emission {
   if (thrownErrName(ctx) === "TsLean.TslValue") {
-    if (mentionsRegExp(type)) return refuse("TSL-E509", REGEXP_NO_CODEC)
+    const why = noCodecReason(type)
+    if (why !== undefined) return refuse("TSL-E509", why)
     const outcome = ctx.program.facts.codec.form(type)
     if ("refused" in outcome) return refuse("TSL-E509", outcome.refused)
     if (outcome.form.k === "raw") return e

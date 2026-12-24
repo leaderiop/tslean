@@ -1,5 +1,5 @@
 import { mentionsUnknown, pushAll } from "@ts-lean/tsir"
-import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
+import { mentionsEffect } from "./types.ts"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { KeyForm, TsirModule, TsirType, TsirTypeDecl, TypeofTag, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS, variantName } from "@ts-lean/tsir"
@@ -10,7 +10,7 @@ import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, l
 import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
 import { typeofCtorName } from "./typeof-unions.ts"
-import { REGEXP_NO_CODEC, mentionsRegExp } from "./regex-term.ts"
+import { mentionsRegExp } from "./regex-term.ts"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { ctorIdent } from "./unions.ts"
 
@@ -27,8 +27,12 @@ import { ctorIdent } from "./unions.ts"
  * (`stmt.ts`) use the same terms, so the value a thrown record is encoded to
  * is the value the oracle decodes and observes.
  *
- * The one refusal this module adds to the form's own: a Lean `String` cannot
- * hold a lone surrogate, so a record field name, a union tag or a literal /
+ * This module adds two refusals to the form's own. A type that holds an
+ * `unknown`, a `RegExp`, a `Date` or an Effect value has a form (`raw`) but a
+ * Lean carrier that is no `TslValue`: `noCodecReason` decides that, for the
+ * record codecs here, the oracle and a thrown value alike, and each asks it
+ * before `ValueCodec.form` (T-TRK-55). And a Lean `String` cannot hold a lone
+ * surrogate, so a record field name, a union tag or a literal /
  * enum member holding one has no Lean codec term (`lone surrogate`). It is
  * closed over references exactly like the form's refusals.
  * ------------------------------------------------------------------ */
@@ -258,16 +262,14 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
   const dec = `dec_${names.site(decl.id, decl.k)}`
   const encS = `encS_${names.site(decl.id, decl.k)}`
   if (decl.k === "record") {
-    // A holder record's `unknown` field (T-P0-79) is `TsLean.Unknown`, which has no tsl-value/0 codec (the wire has no
-    // `null` and no `other` value; T-P0-45): the record has none either, nor has any declaration that holds it.
-    const carrier = decl.fields.find((f) => mentionsUnknown(f.type))
-    if (carrier !== undefined) throw new CodecRefused(`the field \`${carrier.name}\` holds a value typed \`unknown\`, which has no tsl-value/0 codec (T-P0-45)`)
-    const regex = decl.fields.find((f) => mentionsRegExp(f.type))
-    if (regex !== undefined) throw new CodecRefused(`the field \`${regex.name}\` holds ${REGEXP_NO_CODEC}`)
-    const effect = decl.fields.find((f) => mentionsEffect(f.type))
-    if (effect !== undefined) throw new CodecRefused(`the field \`${effect.name}\` holds ${EFFECT_NO_CODEC}`)
-    const date = decl.fields.find((f) => mentionsDate(f.type))
-    if (date !== undefined) throw new CodecRefused(`the field \`${date.name}\` holds ${DATE_NO_CODEC}`)
+    // A field that holds a carrier with no codec (T-P0-79, T-P6-07, T-P6-52, T-P5-03b) refuses the record, and so every
+    // declaration that holds it. The record is asked about as the tuple of its fields, so that it reports the reason a
+    // value holding the same carriers does, at the first field with that reason.
+    const why = noCodecReason({ k: "tuple", elems: decl.fields.map((f) => f.type), readonly: true })
+    if (why !== undefined) {
+      const field = decl.fields.find((f) => noCodecReason(f.type) === why)!
+      throw new CodecRefused(`the field \`${field.name}\` holds ${why === UNKNOWN_NO_CODEC ? UNKNOWN_FIELD : why}`)
+    }
     const shape = codec.recordForm(decl.id)
     if (shape.fields === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
     const fields = shape.fields.map((f, i) => {
@@ -437,9 +439,35 @@ export function codecClashProblems(program: ProgramIndex, view: CodecView, skip:
   return problems
 }
 
+/** Why a value typed `unknown` has no codec (T-P0-45): `TsLean.Unknown` is no `TslValue`. Its inspections are checked
+ * against Node directly (`packages/drt/test/unknown-carrier.test.ts`). */
+export const UNKNOWN_NO_CODEC = "a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+
+/** `UNKNOWN_NO_CODEC` in the words a record field reports it with (the emitted corpus carries them, T-P0-79). */
+const UNKNOWN_FIELD = "a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+
+/** Why a regular expression has no codec (T-P6-07): `TsLean.RegExp` is no `TslValue`, the wire format has no regular
+ * expression, and Node's capture would not rebuild one. */
+export const REGEXP_NO_CODEC = "a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)"
+
+/** Why an Effect adapter value has no codec (T-P5-03b). */
+export const EFFECT_NO_CODEC = "an Effect value (`Effect`, `Result`, `Option` of the Effect adapter, or `never`) has no tsl-value/0 codec: it is modelled as `TsLean.Lib.Effect.EffM`, not as a value (EL-COMP-011 §2, T-P5-03b)"
+
 /** Why a `Date` has no codec (T-P6-52): the tsl-value/0 wire format has no `Date` value, and realm.7 is no DRT premise (a
  * generator only produces real Dates, so the assumption cannot be falsified by one; spec 007 §10). */
 export const DATE_NO_CODEC = "a `Date` (`TsLean.JsDate.Cell`) has no tsl-value/0 codec (the wire format has no `Date` value; T-P6-52)"
+
+/** Why a TSIR type has no tsl-value/0 codec because it holds a carrier the wire cannot encode; `undefined` otherwise
+ * (`ValueCodec.form` then decides). The oracle, the thrown-value encoder and the record codecs ask it before
+ * `codec.form`, which knows no Lean carrier and calls all four `raw`. The order is fixed: a type that holds two of them
+ * reports the first. References are not followed (a declaration's codec is refused on its own field). */
+export function noCodecReason(type: TsirType): string | undefined {
+  if (mentionsUnknown(type)) return UNKNOWN_NO_CODEC
+  if (mentionsRegExp(type)) return REGEXP_NO_CODEC
+  if (mentionsDate(type)) return DATE_NO_CODEC
+  if (mentionsEffect(type)) return EFFECT_NO_CODEC
+  return undefined
+}
 
 /** Does `type` mention the `Date` value anywhere inside it (an element, a component, a parameter or the result of a
  * function type, a library type argument)? References are not followed: a declaration's codec is refused on its own

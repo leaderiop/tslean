@@ -57,10 +57,7 @@ export function compileLiteral(pattern: string, flags: string): CompiledRegex | 
   return isRegexRefusal(re) ? `${re.refused} at offset ${re.offset}` : re
 }
 
-/** The codec refusal of a position that holds the regex value: `TsLean.RegExp` is no `TslValue` (the wire format has no
- * regular expression, and Node's capture would not rebuild one), so a record field, an oracle parameter or result, and
- * a thrown value of that type have no tsl-value/0 codec. */
-export const REGEXP_NO_CODEC = "a regular expression (`TsLean.RegExp`) has no tsl-value/0 codec (the wire format has no regular-expression value; T-P6-07)"
+export { REGEXP_NO_CODEC } from "./codec.ts"
 
 /** Does `type` mention the regex value anywhere inside it (an element, a field of a structural type, a parameter or the
  * result of a function type, a library type argument)? References are not followed (a declaration's codec is refused
