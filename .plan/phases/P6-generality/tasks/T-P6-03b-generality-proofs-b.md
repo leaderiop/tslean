@@ -3,7 +3,7 @@ id: T-P6-03b
 title: "Demo properties on generality library B"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf137-impl-T-P6-03b
 claimed_at: 2026-12-23T17:27Z
 size: L
@@ -54,7 +54,7 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 
 ## Acceptance criteria
 
-- [ ] ≥ 3 PROVEN properties for this library in `report.json`
+- [x] ≥ 3 PROVEN properties for this library in `report.json`
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -99,3 +99,23 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 
 ### 2026-12-23 · wf132-impl-T-P6-86 · todo → todo (plan amendment, PROTOCOL §6 step 5: `depends_on` += T-P6-90)
 - With T-P6-86, `fromISO` (on the path of `date()`) is refused `TSL-E246` at the names it binds to index reads without a default (`Y`, `M`, `tz`, `sign`, `oh`, `om`); T-P6-88 covers uses of a read, not names bound to one. Filed as T-P6-90.
+
+### 2026-12-24T10:40Z · wf139-impl-T-P6-03b (resuming wf137-impl-T-P6-03b, owner value kept) · in-progress → review
+- Did: `proof/TsLeanProofs/Generality/B/TempoProofs.lean` and `TempoProofs/Calendar.lean` (the four D-13 §6 properties, for every lawful `Zone` and every `Clock`); row `B` in check-step 89 and its test; the report `.plan/reports/P6-generality-b.md`. This session wrote no proof: it rebased wave wf137's two commits onto `main` 931b4da4d without a conflict, re-ran every measurement below (nothing is taken from wf137's runs; its cut-off full check counts for nothing), and corrected the report (Node comparison re-measured with a new program; one unclear sentence on February's premises).
+- Extraction first (Instruction 4): `date`, `monthDays`, `monthEnd`, `yearDays`, `sameDay`, `addDay`, `diffDays`, `diffRound`, `dayOfYear` are all extracted, translated and built; the table is in the report.
+- Acceptance:
+  - ≥ 3 PROVEN: `pnpm -s ts-lean verify --project fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json --proofs TempoProofs --proof-dir proof/TsLeanProofs/Generality/B --report .tmp/tempo/report1.json --gate` → exit 0, verdict pass; build pass; audit pass (axioms clean); 82 theorems, 82 PROVEN, kernel replay of 1011 declarations ok. The properties: `monthDays_february`, `monthDays_eq`, `yearDays_eq`, `yearDays_leap_iff`, `sameDay_refl`, `sameDay_addDay`, `diffDays_addDay`. Run twice: the two reports are byte-identical (`cmp` exit 0).
+  - `pnpm check` exits 0: deferred to §9 step 5 (unticked). The implementer's run under §7 exception (a) (the diff touches `scripts/`): `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` on 6dff94e91 → **exit 1**, 18506 passed, 4 failed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests and one load flake (below). All check-steps passed; step 89: `B (TempoProofs, …): pass, 82 theorems PROVEN`.
+- Flakes: `packages/translate/test/lean-probe-cache.test.ts` > a recorded probe > "a file the probe cannot import changes nothing" (expected 1 elaboration, got 2). Failed in the full check (1-minute load 31.5 and 43.9 at two readings around it); alone → exit 0 at load 42.6, and the whole file → 94 passed at 40.5. The diff changes nothing that test reads. The cause of the second elaboration was not found.
+- Baseline-only: yes, but for that flake.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (stale-tracker warning only, by design on a branch); `node scripts/check-plan.mjs --touches-diff T-P6-03b` → 0, 6 paths, all inside; grep for sorry/admit/axiom/native_decide in the two proof files → none; `npx vitest run tests/generality-proofs-step.test.ts` → 22 passed. No `packages/*` file in the diff (no package suite), no generator input, no §8.1 hub, no `spec/` change.
+- Mutations (scratch copies of the fixture and the proofs, the acceptance command on each; an unmutated control → exit 0). All 19 killed:
+  - source → theorem that fails: S1 `monthEnd` `setDate(1)`→`(2)`, S2 `getMonth() + 1`→`+ 2`, S3 `setDate(0)`→`(1)` → `monthDays_run`; S4 `yearDays` `getFullYear() + 1`→`+ 2`, S5 second `Date.UTC` day `0`→`1` → `yearDays_run`; S6 `sameDay` without the month, S7 first `&&`→`||` → `sameDay_run` (S7 also `sameDay_invalid`); S8 `addDay` `+`→`-` → `addDay_run`; S9 `diffDays` without the offset, S10 offset sign inverted → `diffDays_addDay_outcome`; S11 `diffRound` `r == 0 ? 0`→`1` → `diffRound_int`.
+  - statement → theorem that fails: T1 `monthDays_february` always 28; T2 `monthDays_eq` without `next` (also `monthDays_february`); T3 `yearDays_eq` with year 0 admitted; T4 `sameDay_refl` without `valid`; T5 `sameDay_addDay` without `n ≠ 0`; T6 `diffDays_addDay` without `minutes`; T7 `diffDays_addDay` with result `n + 1`: each fails at the changed theorem. (T2, T4, T5 and T6 show that this proof uses the premise, not that the statement is false without it. The report gives a counterexample or a theorem for the gap, validity and year premises.)
+  - step 89: row `B` removed → "maps library A to SemverProofs … and B to TempoProofs …" fails.
+- Counterexamples re-evaluated on the compiled emitted code: Pacific/Apia, 29 December 2011 12:00 → `diffDays(addDay(d, 1), d)` = 2 (Node gives 2 too); offsets +23 h, -22 h for a day, 0 → a February of 31 days with only 1 March in the gap, a March of 28 with only the first of the month in it.
+- Evidence: Node comparison (seeded, 9 zones, 108,000 cases) → 98,044 agree, 9,956 model stops (all explained in the report), 0 differ. `ts-lean analyze --project` → 57 functions, 57 unknown, 0 BOUNDED, 0 REFUTED. No claim is TESTED or BOUNDED: `ts-lean drt` has no `--project`.
+- Regenerated artifacts: none listed, none changed.
+- Deviations: (1) property 1 needs three wall-clock premises where D-17 item 7 names one; D-17 is not edited here, the report gives the counterexamples. (2) Property 2 excludes five local years, where `yearDays_defects` proves the wrong or NaN answer. (3) Property 4 excludes offsets with seconds, where the model stops (`diffDays_addDay_outcome`).
+- Open: none filed. T-P6-123 (step 89 declares its inputs) waits on this task. `main` has moved since by plan commits only.
+- Next: the diff matches §7 exception (a), so the reviewer runs the full check solo (§9 step 5).
