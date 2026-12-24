@@ -775,7 +775,8 @@ class Run {
       case "let": {
         // `const x = a[i]` keeps the option the read returns; the uses narrow it (`convert.ts#declaredIndexKeepsOption`).
         // An element of `unknown` values is the carrier, which holds `undefined` itself: no option is kept (T-P6-100).
-        const keeps = s.init !== null && s.init.k === "index" && !readsCarrierElement(s.init, this.program.facts.types) && !isOptionType(s.init.type) && !isNilType(s.init.type)
+        // Nor at a declared type that is itself an option: the present element converts to it (T-P6-129, `stmt.ts`).
+        const keeps = s.init !== null && s.init.k === "index" && !readsCarrierElement(s.init, this.program.facts.types) && !isOptionType(s.init.type) && !isNilType(s.init.type) && !isOptionType(this.types.resolve(s.type))
         const v = s.init === null ? undefined : keeps ? this.indexRead(s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : this.ev(s.init, scope, fr)
         scope.cells.set(String(s.id), { v, t: keeps ? { k: "option", some: s.type, none: "undef" } : s.type })
         fr.depth += reference.letCost

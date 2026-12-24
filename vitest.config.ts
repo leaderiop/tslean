@@ -243,6 +243,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/truthiness-of-narrowed-unions.test.ts",
   "packages/translate/test/value-of-narrowed-unions.test.ts",
   "packages/translate/test/present-index-narrowing.test.ts",
+  "packages/translate/test/present-index-optional-binding.test.ts",
   "packages/translate/test/void-discards-option-void.test.ts",
   "packages/translate/test/zero-arg-call.test.ts",
   "packages/translate/test/unknown-element-names.test.ts",
