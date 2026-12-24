@@ -3,7 +3,7 @@ id: T-P6-142
 title: "A field that a module augmentation adds to a class is read or passed on without a refusal"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf148-impl-T-P6-142
 claimed_at: 2026-12-24T22:04Z
 size: S
@@ -97,3 +97,16 @@ No silent wrong result was found: the translator or the Lean compiler stops each
 - Not run: `npx vitest run packages/front` and the check-steps (the pre-merge gate comes after a green review).
 - Deviations judged: the `touches` amendments are on `main` and the diff is inside them; `lower-panic-sweep.ts` is unchanged on the branch; the exhaustive panic run is not needed for `panic-classes`.
 - Checked, no change asked: a namespace, a construct signature, a compatible overload called on an instance, and an augmented error class are refused at their uses as before.
+
+### 2026-12-24T23:16Z · wf148-impl-T-P6-142 · in-progress → review
+- Did:
+  - [x] **F1.** `RecordClassShape` holds `chain`: the declaration of the class and those of the classes it extends. `addedMember` accepts a property only when one of its declarations is in a body of `chain`. No names are compared, so a key the checker spells another way is no case of its own; a row with the keys `__n` and U+FEFF `k` under an empty augmentation pins that.
+  - [x] **F2.** Four refusal rows, one per program of F1, and the two rows that stay extracted; also a third that stays extracted (`interface D extends X {}` where `X` declares only a field of `D`'s base).
+  - [x] **F3.** The message reads ``the member keyed by the symbol `iterator` `` (`symbolKeyOf`, the wording of `symbolKeyRefusal`); a row pins it. Same defect found and fixed for a private name of a class the added interface extends (the checker's `__#<symbol id>@#inner`): the message reads `the member #inner`, with a row. A row pins that a computed key is named by its value.
+- Rebased onto `main` db14dcb31. `main` has since moved (T-P6-159 merged, files of `packages/translate` only, and plan commits); not rebased again.
+- Acceptance: `npx vitest run packages/front/test/augmented-class.test.ts` → exit 0, 31 passed. `npx vitest run packages/front` → not run: the reviewer's (§9.2). `pnpm check` → deferred to the sentinel (§9.2).
+- Mutants of the new code, 7 applied, 7 killed by `augmented-class.test.ts`: "declared in any class" put back → the four F1 rows and the private-name row; `chain` without the bases → "the merged base of a base", "an interface that extends the base of the class"; `chain` without the class → "a field"; `inChain` inverted → "a field"; symbol key ignored → "a member keyed by a symbol"; symbol key always → "a field"; private-name text kept as the checker's → "a private name of a class the added interface extends".
+- Gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-142`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh.
+- Tests of the affected files: the class and merge files of front, two class files of translate and two of `tests/` → exit 0, 591 passed; `lower-panic*.test.ts` and `internal-error-sweep.test.ts` → exit 0, 539 passed. After the second run one redundant lookahead was removed from the regular expression of the private-name text; the first run, the mutants and the gates are on the final code, the panic sweep was not repeated (the checker reads are the same).
+- A first version read the member's declaration to name it and failed two tests of `lower-panic.test.ts` (an uncovered and an unwrapped read); the name now comes from the checker's name alone.
+- Deviations: none. `touches` unchanged. Hubs: none held. Open: none.
