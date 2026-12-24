@@ -114,3 +114,24 @@ T-P6-102 is the same symptom with another cause (a checker panic while the class
 - Deviations: none new
 - Open: none new
 - Next: reviewer: F1 and F2 are the only findings to re-check.
+
+### 2026-12-24T13:06Z · wf141-rev-T-P6-106 · review → review (approved, waits for the train)
+- Verdict: **approved (train)**. F1 and F2 are closed; the comment note is handled.
+  - [x] F1: `isExported(other) &&` → 1 failed ("a static method, neither declaration exported"), 17 passed
+  - [x] F2: `other.pos > statement.pos &&` → 1 failed ("a static method, the interface first"), 17 passed
+- Step 1: the change since the last review is two test rows and a comment. No tracker edit; `node scripts/check-plan.mjs --touches-diff T-P6-106` → exit 0, 3 paths inside.
+- Acceptance, on the branch rebased onto `main` f7d8b01fe (no conflict):
+  - `npx vitest run packages/front/test/merged-class-records.test.ts` → exit 0 (18 passed before the rebase)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 9822 passed, 213 files, run by the reviewer, record d6931348da1aa68d
+  - `pnpm check` exits 0: the train's (§9.1 step 4), not run here
+- Pre-merge gate, same tree, exit 0 each: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/tsir` (2134 passed, record ae3fc351d2cea90a); `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `gen-corpus-lean.mjs --check` (158 byte-identical); `gen-loop-examples.mjs --check`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh; the train-bounce guards (8 files, 312 passed).
+- Tree: a4bf89079f5a8edfb437e191ce94237487212982 (before this entry); base f7d8b01fe
+- Baseline-only: not measured, no full check run
+- Probes: 10 mutants, before the rebase, 10 killed: F1, F2, an earlier interface only, an exported class only, the first statement only, no refusal, statics dropped, the class's file for an inherited member, no dedupe of an overload, a constructor row always. No survivor.
+- Regenerated artifacts: none listed; R4 has nothing to regenerate
+- Flakes: none
+- Deviations: (2) of the first handoff is now reproduced and accepted: for `class C { static s(): number { return 1e999 } }` with the refused interface, `main` reports `TSL-E218` and `TSL-E102` and gives no member rows; the branch reports `TSL-E102` with `C.s` and `C.constructor` `TSL-E217`. The program is refused on both; `TSL-E218` shows once the interface is fixed.
+- Open: none new (T-P6-130 is filed)
+
+train: ready
