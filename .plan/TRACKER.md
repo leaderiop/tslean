@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 30 |
+| `todo` | 31 |
 | `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 486 |
 | `dropped` | 18 |
-| **total** | **552** |
+| **total** | **553** |
 
-Sizes: S = 217, M = 252, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 218, M = 252, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -602,7 +602,8 @@ Sizes: S = 217, M = 252, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-126](phases/P6-generality/tasks/T-P6-126-expression-chain-depth-one-extraction.md) | expression-chain-depth extracts its fixture once, not in every test, so its tests stop running into the 30 s timeout | process | S |  | — |  | `claimed` | wf141-impl-T-P6-126 |
 | [T-P6-127](phases/P6-generality/tasks/T-P6-127-writes-through-a-chain-on-a-nilable-local.md) | A mutating call through `?.` on a local that may be nil (`d?.setTime(4)`, `xs?.push(3)`, `s?.add(k)`) emits ill-typed Lean | translate | S |  | T-P6-105 |  | `todo` | — |
 | [T-P6-128](phases/P6-generality/tasks/T-P6-128-union-tag-through-a-chain-on-both-nils.md) | The tag of a union read through `?.` on `U \| null \| undefined` (`u?._tag`) emits ill-typed Lean | translate | S |  | T-P6-105 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90, T-P6-91, T-P6-92, T-P6-93, T-P6-94, T-P6-95, T-P6-96, T-P6-97, T-P6-98, T-P6-99, T-P6-100, T-P6-101, T-P6-102, T-P6-103, T-P6-104, T-P6-105, T-P6-127, T-P6-128, T-P6-106, T-P6-107, T-P6-108, T-P6-109, T-P6-110, T-P6-111, T-P6-112, T-P6-113, T-P6-114, T-P6-115, T-P6-116, T-P6-117, T-P6-118, T-P6-119, T-P6-120, T-P6-121, T-P6-122, T-P6-123, T-P6-124, T-P6-125, T-P6-126 |  | `todo` | — |
+| [T-P6-129](phases/P6-generality/tasks/T-P6-129-present-index-into-an-optional-binding.md) | A present index read bound to a wider optional type emits well-typed Lean | translate | S |  | T-P6-104 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90, T-P6-91, T-P6-92, T-P6-93, T-P6-94, T-P6-95, T-P6-96, T-P6-97, T-P6-98, T-P6-99, T-P6-100, T-P6-101, T-P6-102, T-P6-103, T-P6-104, T-P6-105, T-P6-127, T-P6-128, T-P6-106, T-P6-107, T-P6-108, T-P6-109, T-P6-110, T-P6-111, T-P6-112, T-P6-113, T-P6-114, T-P6-115, T-P6-116, T-P6-117, T-P6-118, T-P6-119, T-P6-120, T-P6-121, T-P6-122, T-P6-123, T-P6-124, T-P6-125, T-P6-126, T-P6-129 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 
