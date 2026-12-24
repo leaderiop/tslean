@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 31 |
-| `claimed` | 8 |
+| `todo` | 30 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -595,7 +595,7 @@ Sizes: S = 215, M = 252, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-119](phases/P6-generality/tasks/T-P6-119-split-the-slowest-test-files.md) | The longest test files no longer decide how long a full check takes | process | M | ★ | T-P6-114, T-P6-115 |  | `done` | wf138-impl-T-P6-119 |
 | [T-P6-120](phases/P6-generality/tasks/T-P6-120-constructor-of-a-merged-class.md) | The constructor of a class merged with an interface builds a record without the interface's fields | front | S |  | T-P6-102, T-P6-106 |  | `todo` | — |
 | [T-P6-121](phases/P6-generality/tasks/T-P6-121-check-plan-programmes.md) | check-plan holds more than one programme in the .tasks root: each programme has its own finding register, epics and exit | process | M | ★ | T-P6-115, T-P6-116 |  | `todo` | — |
-| [T-P6-122](phases/P6-generality/tasks/T-P6-122-scale-sweep-bounds-under-load.md) | scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear | process | M | ★ | — |  | `todo` | — |
+| [T-P6-122](phases/P6-generality/tasks/T-P6-122-scale-sweep-bounds-under-load.md) | scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear | process | M | ★ | — |  | `claimed` | wf141-impl-T-P6-122 |
 | [T-P6-123](phases/P6-generality/tasks/T-P6-123-reuse-generality-proofs-step.md) | Check-step 89 declares its inputs, so a green result is reused | process | S |  | T-P6-118, T-P6-03b |  | `todo` | — |
 | [T-P6-124](phases/P6-generality/tasks/T-P6-124-load-flakes-rerun-by-the-check.md) | A full check re-runs alone, by itself, the test files that failed only because the machine was overloaded | process | M | ★ | T-P6-118, T-P6-119 |  | `claimed` | wf139-impl-T-P6-124 |
 | [T-P6-125](phases/P6-generality/tasks/T-P6-125-step-records-across-worktrees.md) | A slow check-step's green result is reused in another worktree: the hash no longer holds the worktree's path | process | S | ★ | T-P6-118 |  | `claimed` | wf140-impl-T-P6-125 |
