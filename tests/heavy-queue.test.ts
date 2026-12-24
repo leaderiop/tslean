@@ -382,7 +382,7 @@ describe("the load guard", () => {
   it("the next run waits until the previous start shows in the load", async () => {
     const first = await guarded(() => 0, { settleMs: 1000 })
     const at = Date.now()
-    await expect(guarded(() => 0, { settleMs: 1000, timeoutMs: 100 })).rejects.toThrow(/started less than 1 s ago/)
+    await expect(guarded(() => 0, { settleMs: 60_000, timeoutMs: 100 })).rejects.toThrow(/started less than 60 s ago/)
     const second = await guarded(() => 0, { settleMs: 1000 })
     expect(Date.now() - at).toBeGreaterThanOrEqual(900)
     first.release()
@@ -456,7 +456,7 @@ describe("the idle guard (T-P6-136)", () => {
     const queued = Date.now()
     const slot = await guarded(processor(0.4).read, 60, { maxLoad: 24 })
     expect(Date.now() - queued).toBeGreaterThanOrEqual(190)
-    expect(slot.measure).toMatch(/^40\.0 % of the processor was idle over the last 0 s$/)
+    expect(slot.measure).toMatch(/^40\.0 % of the processor was idle over the last \d+ s$/)
     slot.release()
   })
   it("a busy processor with a low load average: the run waits, and starts when the window has room", async () => {
@@ -525,6 +525,19 @@ describe("the idle guard (T-P6-136)", () => {
     expect(meter()).toBe(null)
     expect(after(5, 1, 0)).toEqual({ share: null, ms: 0 })
   })
+  it("heavy.mjs leaves the pause of its guard: 45 s after a start, the idle guard lets a run start and the load guard does not", async () => {
+    mkdirSync(path.join(slots, "slot-suite-0"), { recursive: true })
+    writeFileSync(path.join(slots, "slot-suite-0", "owner.json"), JSON.stringify({ token: "live", pid: process.pid, host: os.hostname(), admittedAt: Date.now() - 45_000 }))
+    const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", "true"], { env: environment({ TSL_HEAVY_SETTLE_MS: "" }), stdio: ["ignore", "ignore", "pipe"] })
+    children.push(child)
+    let stderr = ""
+    child.stderr.on("data", (chunk) => (stderr += chunk))
+    await until(() => expect(stderr).toMatch(/the previous run started less than 60 s ago/))
+    child.kill("SIGTERM")
+    await exited(child)
+    const idle = heavy(["--kind", "suite", "--", "true"], { TSL_HEAVY_SETTLE_MS: "", TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "100" })
+    expect([idle.status, idle.stderr]).toEqual([0, expect.stringMatching(/slot-suite-1 after [0-5] s/)])
+  }, 60_000)
   it("heavy.mjs uses it unless TSL_HEAVY_MAX_LOAD is set, and prints what it read", async () => {
     const idle = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_IDLE_WINDOW_MS: "100" }
     const started = heavy(["--kind", "suite", "--", "true"], { ...idle, TSL_HEAVY_MIN_IDLE: "0" })
@@ -534,6 +547,7 @@ describe("the idle guard (T-P6-136)", () => {
     const knobs = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0.5", TSL_HEAVY_IDLE_WINDOW_MS: "5000" }
     expect(heavy(["--status"], knobs).stdout).toContain("(a run starts at 50 % or more over 5 s)")
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "7" }).stdout).toMatch(/, 1-minute load [\d.]+ \(a run starts at 7 or less\)\n/)
+    expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "0" }).stdout, "a limit of 0 is a limit").toContain("(a run starts at 0 or less)")
     const child = start(["--kind", "suite", "--", ...step("held")], { ...idle, TSL_HEAVY_MIN_IDLE: "1.01" })
     await until(() => expect(names("wait-")).toHaveLength(1))
     await settle()
