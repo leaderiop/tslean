@@ -3,7 +3,7 @@ id: T-P6-03b
 title: "Demo properties on generality library B"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf137-impl-T-P6-03b
 claimed_at: 2026-12-23T17:27Z
 size: L
@@ -55,7 +55,7 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 ## Acceptance criteria
 
 - [x] ≥ 3 PROVEN properties for this library in `report.json`
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -119,3 +119,16 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - Deviations: (1) property 1 needs three wall-clock premises where D-17 item 7 names one; D-17 is not edited here, the report gives the counterexamples. (2) Property 2 excludes five local years, where `yearDays_defects` proves the wrong or NaN answer. (3) Property 4 excludes offsets with seconds, where the model stops (`diffDays_addDay_outcome`).
 - Open: none filed. T-P6-123 (step 89 declares its inputs) waits on this task. `main` has moved since by plan commits only.
 - Next: the diff matches §7 exception (a), so the reviewer runs the full check solo (§9 step 5).
+
+### 2026-12-24T11:50Z · wf139-rev-T-P6-03b (reviewer) · review → done: **approved** (`train: solo`, §7 exception (a): the diff touches `scripts/`)
+- Diff: 6 paths, all inside `touches` on `main`; no tracker edit. Every theorem quantifies over every lawful `Zone` and every `Clock`; the premises are about the dates of the call, none restricts the zone.
+- Acceptance, re-run: the `verify --project … --proofs TempoProofs … --gate` command → exit 0, twice; 82 theorems, 82 PROVEN; axioms clean; the two reports are byte-identical. The located realm.7/realm.8 entries I read in `report.json` match the report's table.
+- Premises not vacuous (scratch copy, 85 of 85 PROVEN): in a zone with a DST change on 10 March 2024, `diffDays(addDay(d, 1), d) = 1` across the change follows from `diffDays_addDay` (its `DaysLater` premise proven), and February 2024 has 29 days from `monthDays_february` (its three `WallClock` premises proven).
+- Node, my own program on the fixture's sources, 60,000 dates in each of the nine D-17 zones: no counterexample to the four properties under their premises. The years -1, 0, 99 and the two ends of the range give the answers of `yearDays_defects`; Apia, 29 December 2011 12:00 gives 2.
+- Mutations (own list; unmutated control → exit 0). Killed 13: `sameDay` without the year; `diffDays` operands swapped, divisor 86,400,001, factor 60,001; `yearDays` month 1; `monthEnd` without `setDate(1)`; `diffRound` negated; `Leap` without the century rule; year 99 admitted; April with 31 days; `diffDays_addDay` without `gap`; `sameDay_addDay` answering true; a `sorry` (stopped by the audit). Step 89, row `B` pointed at std-semver: the step and "maps library A …" both fail. Survivors 2, neither a gap in a registered property: `diffRound`'s default `"floor"` (equal to `"trunc"` on the whole numbers the theorems cover) and `addDay`'s default `count = 2` (every theorem passes `count`, as D-13 §6 does).
+- Deviations accepted: (1) three wall-clock premises for property 1, all about dates, with counterexamples in the report; (2) five local years, where the library's answer is proven wrong or NaN; (3) offsets with seconds, where the model stops; (4) no TESTED or BOUNDED evidence, because `ts-lean drt` has no `--project` (the Goal says "where applicable").
+- Full check, once, on 641850681 (rebased on 55937fde0): `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` → exit 0; 18507 passed, 3 failed, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; step 89 `B … pass, 82 theorems PROVEN`. The implementer's `lean-probe-cache` failure did not recur. Baseline-only: yes.
+- `main` moved during that run (T-P6-104 and T-P6-103: `packages/front`, `packages/translate`). Rebased onto 60e4d9eb8 without a conflict and re-ran what they can affect, each → exit 0: `pnpm typecheck:packages`; the five generators' `--check`; step 89 (27 and 82 PROVEN); `tests/generality-proofs-step.test.ts` and `tests/vitest-projects.test.ts`; the suites `packages/front` (9804 passed) and `packages/translate` (3502 passed). The full check was not repeated.
+- Cheap gates → 0: `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-03b`.
+- R4: no regenerated artifact listed; none changed.
+- Notes, not blocking: the report's "Not covered" does not name `addDay`'s default `count`; `WallClock` also excludes a month whose first or last day is outside the range of `Date` (April of -271821, September of 275760), which the report describes only as "not in a gap".
