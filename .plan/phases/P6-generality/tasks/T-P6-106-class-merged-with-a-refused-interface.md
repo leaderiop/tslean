@@ -3,7 +3,7 @@ id: T-P6-106
 title: "A class merged with an interface the type mapper refuses throws the whole extraction"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf141-impl-T-P6-106
 claimed_at: 2026-12-24T12:04Z
 size: S
