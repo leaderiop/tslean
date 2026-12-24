@@ -3,7 +3,7 @@ id: T-P6-115
 title: "Heavy commands of all agents go through one machine-wide queue, and the merge train goes first"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf138-impl-T-P6-115
 claimed_at: 2026-12-23T18:36Z
 size: M
@@ -178,3 +178,30 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
 - Flakes: the two timeouts of G1
 - Deviations: 1 and 2 of the implementer accepted. 3: accepted. The four leftover `heavy.mjs` processes and their test shells still ran at 22:42 CET on 2026-12-23 and were gone at the end of this review; I did not stop them, so nothing is left to clean.
 - Next: G2 and G3, then one full check by the reviewer and a solo merge (§7 (a) and (b)).
+
+### 2026-12-24T00:21Z · wf138-impl-T-P6-115 · in-progress → review
+- Did: G2 and G3 of the review of 2026-12-24T00:20Z. Only `tests/heavy-queue.test.ts` changed; the code is as reviewed.
+  - **G1:** nothing to change here, as the review says; T-P6-122 holds `scale-sweep`. The full check is still red as far as this branch knows.
+  - **G2:** new test "a command group whose leader has ended keeps the slot until its last member is gone". The group is `sh -c "sleep 600 & read _"` instead of the proposed `sleep 60 & sleep 1`: the test ends the leader itself, so its start time is always read before its end.
+  - **G3:** "the command group of a killed run keeps the slot too" now holds the full slot for 1.5 s after the run is in the queue, and checks that `groupStart` differs from `procStart`.
+  - The third survivor of the review (optional there): new test "an owner whose start time cannot be read counts as alive", with a stand-in `ps` that fails.
+- Acceptance:
+  - `npx vitest run` of heavy-queue, check-slots, check-plan, vitest-projects, run-check, run-check-known-failures, pipe-12-lean-scripts → exit 0, 361 passed (359 before, 2 new)
+  - `TZ=America/New_York npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` → exit 0, 52 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → deferred to §9 step 5; not run on this tree (Deviations 1)
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-115` 0. No package is touched.
+- Tree: 9ea5760d0edf848b9d3bab8874f15018f3c444f2 (before this entry); base 31f049b9a
+- Baseline-only: not judged (no full run on this tree)
+- Probes: 4 mutants by hand against heavy-queue and check-slots, 4 killed. Mutation → killing test:
+  - `groupAlive`: `return current !== null && current === start` → "a command group whose leader has ended …"
+  - `groupAlive`: `return current !== null` → the same test, and "a slot whose owner is dead but whose command group still runs …"
+  - `heavy.mjs`: `groupStart: processStart(process.pid)` → "the command group of a killed run keeps the slot too"
+  - `processProvablyDead`: `current !== null &&` removed → "an owner whose start time cannot be read counts as alive"
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry
+- Deviations:
+  1. No full check: §7 allows the implementer a second one only to confirm the fix of a failure, and G1 has no fix in this task. Since the reviewer's full check only this test file and plan files changed.
+- Open: G1, that is, whether this task waits for T-P6-122 if `scale-sweep` is again the only unexpected failure (reviewer or orchestrator).
+- Next: §7 (a) and (b) still apply: one full check by the reviewer, then a solo merge.
