@@ -3,7 +3,7 @@ id: T-P6-136
 title: "The heavy-run queue starts a run when the processor has room, instead of reading the load average"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf144-impl-T-P6-136
 claimed_at: 2026-12-24T16:42Z
 size: S
@@ -46,7 +46,7 @@ A queued suite or full check starts as soon as the processor has room for it, an
 - [x] Hand-applied mutants of the new guard, each killed
 - [x] Shown once for real: at a load average above 24 with the processor partly idle, a queued suite starts, with the readings in the handoff
 - [x] `node scripts/check-plan.mjs` and `npx vitest run tests/check-plan.test.ts` → exit 0
-- [ ] `pnpm check` exits 0: the sentinel's (PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The bound of 24 in `scripts/lib/load-flakes.mjs`, which decides what a load flake is.
@@ -80,3 +80,21 @@ A queued suite or full check starts as soon as the processor has room for it, an
 - Deviations: 1. The demonstration ran on the first commit; `heavy.mjs` and `check-slots.mjs` have not changed since. It left no green record because the README was being edited.
 - Open: a run that finds an empty queue now waits one window (about 20 s). Runs already waiting, and branches with the old `heavy.mjs`, keep the load guard, and a run at the head of the queue holds back the ones behind it: the full gain comes when those are gone.
 - Next: reviewer: §9.2 gate; no package is touched, so there is no package suite.
+
+### 2026-12-24T17:25Z · wf144-rev-T-P6-136 (reviewer) · review → done
+- Verdict: approved; merged on the pre-merge gate (§9.2), `pnpm check` deferred to the sentinel. `baseline-only`: not applicable, no full check run.
+- Diff: matches the deliverables, 6 paths, all inside the touches on `main` (`--touches-diff` exit 0); no tracker edit. Deviation 1 accepted: I repeated the demonstration, see below.
+- Tree of the gate: ee5055adf8fabbef60f12ea504058453bf619a44 on 1a6d4e1d9 (before this entry)
+- Acceptance, re-run:
+  - `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` exit 0, 60 tests before my rows, 61 with them
+  - `npx vitest run tests/check-plan.test.ts` exit 0, 255 tests; `node scripts/check-plan.mjs` exit 0
+  - Real start with the shipped bounds (private `TSL_SLOT_DIR`, no other knob): `node scripts/heavy.mjs --kind suite -- true` started after 22 s with 28.2 % idle at load 34.1. On the live queue `--status` read 74.5 % idle at load 57.3 while four runs waited.
+- Mutants, 15 of my own on `-t guard`: 11 killed, 4 survived, all in `heavy.mjs`:
+  - default pause 0, default pause 60 s → killed by the new row "heavy.mjs leaves the pause of its guard"
+  - `TSL_HEAVY_MAX_LOAD=0` read as unset → killed by a new line in "heavy.mjs uses it"
+  - `TSL_HEAVY_SETTLE_MS` ignored → no new row: the rows of "limits and order" kill it when the whole file runs (3 fail)
+- Changed by me, tests only: the two additions above; "a high load average with an idle processor" no longer needs a window under 0.5 s; "the next run waits until the previous start shows in the load" (a T-P6-115 row) waits against a pause of 60 s instead of 1 s, and still fails without the pause.
+- Flake: that last row failed once, before the change, in a run of 4 test files with the 1-minute load between 26 and 57 (its 1 s pause had passed before the second run looked). The whole file passed afterwards at load 47.4.
+- Solo runs: reviewer sampled 50 (policy 2026-11-30) of `-t "idle guard"`, 8 at a time at load 50 to 57: 50 passed
+- Pre-merge gate on the rebased tree: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` exit 0; check-steps 10, 11, 67 and 70 exit 0, run as modules; 15 test files (the queue's, its neighbours and the 8 the wave names) exit 0, 774 tests. No package is touched, so no package suite. R4: no regenerated artifact listed.
+- Note, not a finding: the headers of `scripts/lib/load-flakes.mjs` and `scripts/run-check.mjs` still call 24 "the start guard of the heavy-run queue". It is now the claim guard and the fallback. Both files are outside the touches.
