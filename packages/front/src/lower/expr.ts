@@ -1,5 +1,5 @@
 import { builtinConstants, builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, declResolver, formById, globalOriginName, memberResultOf, selectForm, ERROR_VALUE_TYPE, GLOBAL_OWNER, NATIVE_ERROR_CONSTRUCTORS, isDateValueType, isErrorValueType } from "@ts-lean/tsir/builtins"
-import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
+import type { BuiltinRef, BuiltinRow, CallForm, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import { compileRegex, isRegexRefusal, isRegExpValueType, REGEX_ARGUMENT_FORM_IDS, REGEX_RECEIVER_FORM_IDS, REGEXP_LITERAL_MODEL, REGEXP_MATCH_LIST_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
@@ -1767,12 +1767,6 @@ function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: Ts
   return { receiver: receiver === null ? null : receiver.type, args: argTypes, result: type, argExprs: args }
 }
 
-/** The string members that take a regular expression (T-P6-07; `match`, `search`, `replaceAll` T-P6-44): the checker
- * resolves their parameter to the lib's `{ [Symbol.replace](…) }` / `{ [Symbol.split](…) }` / `{ [Symbol.match](…) }` /
- * `{ [Symbol.search](…) }` protocol type, which the modelled value (opaque to TSIR) cannot be
- * related to; nothing else they take is a reference. */
-const REGEXP_ARGUMENT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["String.replace:regexp", "String.split:regexp", "String.match:regexp", "String.search:regexp", "String.replaceAll:regexp"])
-
 /** `s.matchAll(re)` where its iterator is consumed at once (T-P6-73): the list of its match arrays
  * (`REGEXP_MATCH_LIST_TYPE`), which `String.matchAll:regexp` accepts. TSIR has no iterator value, and an iterator is
  * spent by its one pass (a second `for…of` over the same iterator sees nothing), so the list stands for it only where
@@ -1792,11 +1786,15 @@ function matchAllCallType(node: Node, ref: BuiltinRef): TypeAt | undefined {
   return consumed ? { type: REGEXP_MATCH_LIST_TYPE } : undefined
 }
 
-/** The forms over a string-keyed plain object (T-P6-46): `Object.entries` of one and `Object.fromEntries` into one. */
-const RECORD_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.entries:record", "Object.fromEntries:record"])
-
-/** The own-key reads of an `unknown` value narrowed to an object (T-P0-45). */
-const UNKNOWN_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.hasOwn:unknown", "Object.keys:unknown", "Object.values:unknown"])
+/** The flow site of an opaque call whose operand lands at no declared record, by the form's `site` fact (the catalogue
+ * row, `CallForm.site`): the non-record relation has nothing to relate there (spec 007 §6). */
+const FORM_SITES: Readonly<Record<NonNullable<CallForm["site"]>, (callee: string) => string>> = {
+  "unknown-own-keys": (callee) => `${callee} of an \`unknown\` value (an own-key read: nothing lands at a record)`,
+  "record-object": (callee) =>
+    `${callee} of a string-keyed plain object or its \`[string, V]\` pairs (T-P6-46: the operand lands at the lib's \`{ [s: string]: T }\` or \`Iterable<readonly [PropertyKey, T]>\` with \`T\` the object's own value type, no declared record)`,
+  "regexp-protocol": (callee) =>
+    `${callee} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\`/\`Symbol.match\`/\`Symbol.search\` protocol type, no declared record; the other operands are primitives)`,
+}
 
 /** `Object.values(v)` of an `unknown` value `v` (T-P0-45): a list of `unknown` values. The checker types it `any[]` (the
  * `values(o: {})` overload), which the mapper refuses (`any`, ADR-EL-006 clause (d)); the values of an object of unknown
@@ -1873,11 +1871,6 @@ function unknownCallbackParam(ctx: LowerContext, lambda: Node, parameter: { read
   if (!view.arguments.includes(lambda) || view.expression.kind !== SyntaxKind.PropertyAccessExpression) return undefined
   return yieldsUnknownElements(ctx, (view.expression as unknown as { expression: Node }).expression) ? UNKNOWN_TYPE : undefined
 }
-
-/** The `Date` statics a call of which no form accepts is refused, never an opaque external (T-P6-32): an external is one
- * fixed function of its arguments, which neither the host clock (`Date.now`, ECMA-262 §21.4.3.1; the form `Date.now` since
- * T-P6-60) nor the conversion of an argument that is no string (`Date.parse`, T-P6-55) is. `Date.UTC` reads no host state. */
-const DATE_HOST_STATICS: ReadonlySet<string> = new Set(["now", "parse"])
 
 /** The `Date` instance members that read the host time zone (LocalTime, ECMA-262 §21.4.1.25) and have no form: Annex B's
  * two-digit-year pair (§B.2.3.1-2). The other local-time members are the forms `Date.getLocal` / `Date.setLocal` over the
@@ -2118,8 +2111,8 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           ? ({ k: "unmodelled", reason: "no facade row models this call" } as const)
           : selectForm(row, formCallOf(ctx, node, ref, receiver, args, type), typeResolverOf(ctx), callShapeFacts(ctx, node, row))
       if (selected.k === "form") {
-        if (selected.form.id === "Array.isArray") {
-          return { k: "typeTest", op: "isArray", arg: args[0]!, value: null, type: type!, span: ctxSpan(ctx, node) }
+        if (selected.form.typeTest !== undefined) {
+          return { k: "typeTest", op: selected.form.typeTest, arg: args[0]!, value: null, type: type!, span: ctxSpan(ctx, node) }
         }
         if (ref.placement === "constructor") {
           if (ref.owner === "Map" || ref.owner === "Set") {
@@ -2135,21 +2128,14 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           }
           return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: no lowering for the ${selected.form.id} form`)
         }
-        // An own-key read of an `unknown` value (T-P0-45) reads its operand and lands nothing at a parameter: its `object`
-        // parameter is no declared record, so the non-record relation has nothing to relate (spec 007 §6).
-        const site = UNKNOWN_OBJECT_FORMS.has(selected.form.id)
-          ? { synthesized: `${calleeName} of an \`unknown\` value (an own-key read: nothing lands at a record)` }
-          : RECORD_OBJECT_FORMS.has(selected.form.id)
-          ? { synthesized: `${calleeName} of a string-keyed plain object or its \`[string, V]\` pairs (T-P6-46: the operand lands at the lib's \`{ [s: string]: T }\` or \`Iterable<readonly [PropertyKey, T]>\` with \`T\` the object's own value type, no declared record)` }
-          : REGEXP_ARGUMENT_FORMS.has(selected.form.id)
-          ? { synthesized: `${calleeName} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\`/\`Symbol.match\`/\`Symbol.search\` protocol type, no declared record; the other operands are primitives)` }
-          : { call: node }
+        const site = selected.form.site === undefined ? { call: node } : { synthesized: FORM_SITES[selected.form.site](calleeName) }
         return lowerOpaqueCall(ctx, site, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
       }
       // A `Date` no form models (T-P6-52) is refused, located, by what it reads (`TSL-E214`): never an opaque external,
       // which would be one fixed function of its arguments.
-      // `Date.parse` of an argument that is not a string (T-P6-55) is refused too: its `ToString` runs a conversion.
-      if (ref.owner === "Date" && (ref.placement === "instance" || (ref.placement === "constructor" && isNew) || (ref.placement === "static" && DATE_HOST_STATICS.has(ref.member)))) {
+      // The statics are those of a `neverExternal` form: `Date.now` and `Date.parse` (T-P6-55: the `ToString` of an argument
+      // that is not a string runs a conversion). `Date.UTC` reads no host state and keeps its external.
+      if (ref.owner === "Date" && (ref.placement === "instance" || (ref.placement === "constructor" && isNew) || (ref.placement === "static" && row.forms.some((form) => formById(form.id as FormId).neverExternal === true)))) {
         return refuseExpr(ctx, "TSL-E214", node, dateRefusal(ref, view.arguments.length, args, selected.reason))
       }
       // `JSON.stringify` of a value it may answer `undefined` for (T-P6-94) is refused: never an external typed `string`.

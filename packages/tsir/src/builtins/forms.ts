@@ -166,6 +166,17 @@ export interface CallForm {
   readonly callback?: { readonly arg: number; readonly params: number; readonly indexAt?: number; readonly predicate?: boolean }
   readonly accepts: (call: FormCall, types: TypeResolver) => string | undefined
   readonly throws?: BuiltinError
+  /** Where the operand of an opaque call of the form lands when its parameter is no declared record (T-TRK-51; the front
+   * end's flow site, spec 007 §6). `unknown-own-keys`: an own-key read of an `unknown` value lands nothing;
+   * `record-object`: the lib's index-signature or pair-list type; `regexp-protocol`: the lib's `Symbol.*` protocol type.
+   * Absent: the call itself is the site. */
+  readonly site?: "unknown-own-keys" | "record-object" | "regexp-protocol"
+  /** The form is a TSIR type test of its one argument, not a `libCall` (T-TRK-51). Absent: a `libCall`. */
+  readonly typeTest?: "isArray"
+  /** A static call of the form's member that no form accepts is refused, never an opaque external (T-P6-32): an external
+   * is one fixed function of its arguments, which neither the host clock (`Date.now`, ECMA-262 §21.4.3.1; T-P6-60) nor the
+   * conversion of an argument that is no string (`Date.parse`, T-P6-55) is. Absent: the external stands for the call. */
+  readonly neverExternal?: true
 }
 export interface FormCall {
   readonly receiver: TsirType | null
@@ -211,6 +222,7 @@ function unknownObjectForm(id: FormId, args: number, name: string): CallForm {
   return {
     id,
     args: { min: args, max: args },
+    site: "unknown-own-keys",
     accepts: (call) => {
       if (call.receiver !== null) return `\`Object.${name}\` is a static call`
       if (call.args[0] === undefined || !isUnknownType(call.args[0])) return `an \`Object.${name}\` operand that is not an \`unknown\` value`
@@ -247,6 +259,7 @@ function pairListOf(type: TsirType | undefined, types: TypeResolver): readonly [
 const OBJECT_ENTRIES_RECORD: CallForm = {
   id: "Object.entries:record",
   args: { min: 1, max: 1 },
+  site: "record-object",
   accepts: (call, types) => {
     if (call.receiver !== null) return "`Object.entries` is a static call"
     const source = plainObjectOf(call.args[0], types)
@@ -266,6 +279,7 @@ const OBJECT_ENTRIES_RECORD: CallForm = {
 const OBJECT_FROM_ENTRIES_RECORD: CallForm = {
   id: "Object.fromEntries:record",
   args: { min: 1, max: 1 },
+  site: "record-object",
   accepts: (call, types) => {
     if (call.receiver !== null) return "`Object.fromEntries` is a static call"
     const result = plainObjectOf(call.result, types)
@@ -930,7 +944,7 @@ const FORMS: Record<FormId, CallForm> = {
   // `undefined` where `sort` skips it: vacuous over the element types admitted here, none of which may be `undefined`.
   "Array.toSorted:default": sortDefaultForm("Array.toSorted:default", "toSorted"),
   "Array.toSorted:cmp": sortComparatorForm("Array.toSorted:cmp", "toSorted"),
-  "Array.isArray": { id: "Array.isArray", args: { min: 1, max: 1 }, accepts: () => undefined },
+  "Array.isArray": { id: "Array.isArray", args: { min: 1, max: 1 }, typeTest: "isArray", accepts: () => undefined },
   // `Object.hasOwn(o, k)` / `Object.keys(o)` / `Object.values(o)` of an `unknown` value narrowed to an object (T-P0-45,
   // ECMA-262 §20.1.2.13, §20.1.2.18, §20.1.2.23): the carrier's `obj` payload, its own keys in [[OwnPropertyKeys]] order.
   // A value of another kind is a model failure (the checker's narrowing proved it an object).
@@ -970,6 +984,7 @@ const FORMS: Record<FormId, CallForm> = {
   "String.split:regexp": {
     id: "String.split:regexp",
     args: { min: 0, max: 2 },
+    site: "regexp-protocol",
     accepts: (call) => {
       if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
       if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a separator that is not a regular expression"
@@ -986,6 +1001,7 @@ const FORMS: Record<FormId, CallForm> = {
   "String.replace:regexp": {
     id: "String.replace:regexp",
     args: { min: 2, max: 2 },
+    site: "regexp-protocol",
     accepts: (call) => {
       if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
       if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a pattern that is not a regular expression"
@@ -1035,6 +1051,7 @@ const FORMS: Record<FormId, CallForm> = {
   "String.match:regexp": {
     id: "String.match:regexp",
     args: { min: 1, max: 1 },
+    site: "regexp-protocol",
     accepts: (call, types) => {
       if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
       if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a `match` argument that is not a regular expression (a string is compiled by `new RegExp`)"
@@ -1047,6 +1064,7 @@ const FORMS: Record<FormId, CallForm> = {
   "String.search:regexp": {
     id: "String.search:regexp",
     args: { min: 1, max: 1 },
+    site: "regexp-protocol",
     accepts: (call) => {
       if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
       return call.args[0] !== undefined && isRegExpValueType(call.args[0]) ? undefined : "a `search` argument that is not a regular expression (a string is compiled by `new RegExp`)"
@@ -1060,6 +1078,7 @@ const FORMS: Record<FormId, CallForm> = {
   "String.replaceAll:regexp": {
     id: "String.replaceAll:regexp",
     args: { min: 2, max: 2 },
+    site: "regexp-protocol",
     accepts: (call) => {
       if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
       if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a pattern that is not a regular expression"
@@ -1277,6 +1296,7 @@ const FORMS: Record<FormId, CallForm> = {
   "Date.parse": {
     id: "Date.parse",
     args: { min: 1, max: 1 },
+    neverExternal: true,
     accepts: (call, types) => {
       if (call.receiver !== null) return "`Date.parse` is a static of `Date`, not called on a receiver"
       return call.args[0] !== undefined && isStrType(types.resolve(call.args[0])) ? undefined : "a `Date.parse` argument that is not a string (`ToString` of another value runs its own conversion)"
@@ -1289,6 +1309,7 @@ const FORMS: Record<FormId, CallForm> = {
   "Date.now": {
     id: "Date.now",
     args: { min: 0, max: 0 },
+    neverExternal: true,
     accepts: (call) => (call.receiver === null ? undefined : "`Date.now` is a static of `Date`, not called on a receiver"),
   },
   "Date.new:now": {
