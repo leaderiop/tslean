@@ -3,7 +3,7 @@ id: T-P6-103
 title: "A wider record value narrowed to a record class by a function literal's own parameter type, or by a union of classes below the value, is judged"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf137-impl-T-P6-103
 claimed_at: 2026-12-23T17:27Z
 size: S
@@ -67,7 +67,7 @@ Measured on T-P6-95's branch and on `main` `1271a55a7` with a scratch project. E
 - [x] Hand-applied mutants of each new branch, each killed
 - [x] The goldens and corpus `--check` commands and `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, or each changed row is explained
 - [x] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - `packages/front/src/lower/expr.ts` is a §8.1 hub: local edits only.
@@ -174,3 +174,10 @@ Measured on T-P6-95's branch and on `main` `1271a55a7` with a scratch project. E
 - Deviations: none new. Open: none.
 
 train: ready
+
+### 2026-12-24T11:29Z · wf139-train-1 · review → done
+- full gate: train wf139-train-1, `TSL_CHECK_PROFILE=ci pnpm check` (heavy-run queue, `--train`) on the stack top 35f62b412 (main 55937fde0 + T-P6-104 + T-P6-103) → exit 1; the vitest step is the only one not green: 671/673 files, 18568/18572 tests. 3 failures are the baseline KNOWN-FAILURE evaluate-decision.differential tests; 1 is the load flake below. Every other check-step ok. Baseline-only: no (baseline plus one flake). It counts as green under §7 and §11 rule 10, which is what ticks the "`pnpm check` exits 0" line.
+- Load flake: `packages/front/test/scale-sweep.test.ts` > "20,000 interfaces in one module are extracted within 20 s", its host quotient 4.13 against a bound of 4. 1-minute load 10.73 sampled during the vitest step (not at the test itself). Rerun alone, the whole file: exit 0, 32 passed, load 2.64 before and 3.56 after.
+  - Because T-P6-103 changes `types/context.ts` and `types/map-type.ts`, the case was also measured 5 times each, alternating, at load 13 to 17 (`TSL_SCALE_LOG`): host quotient 1.70 to 3.50 with the stack's front sources, 3.32 to 3.68 with main's; all 10 runs exit 0. No slowdown from this train.
+- Main moved during the gate by 86995756e only (a plan commit, no code): rebased onto it without a conflict; the tree outside `.plan/` is the gated one; `check-plan.mjs` and `tests/check-plan.test.ts` rerun on the final stack.
+- R4: no carried task lists a regenerated artifact; check-steps 72, 74 and 88 are ok in the gate. Nothing regenerated.
