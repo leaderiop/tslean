@@ -614,13 +614,12 @@ its class has a method or a get accessor `inner`, which JavaScript finds: with
 `class C { readonly n: number = 1; inner(): number { return 1 } }` and
 `interface I { readonly n: number; readonly inner?: () => number }`, `const i: I = new C()` reads the
 method. A widening whose missing optional field is a method or a get accessor of the value's class,
-or of a base of it, is therefore refused with `TSL-E305` whether or not the value is exact: a new
-instance and a parameter declared `//@ exact` are refused as any other. The rule holds at every flow
-site and at every depth *Widening* reaches (a field, an element, an option, a union's variant, a
-function's parameter or result). An optional field that no such member supplies, a static member of
-the name included, keeps the rule above, so an exact instance is admitted there. A spread of the
-instance (`{ ...new C() }`) copies its own keys only: the result has no such member, and the rule
-above decides it.
+or of a base of it, is therefore refused with `TSL-E305` whether or not the value is exact, a new
+instance as any other. The rule holds at every flow site and at every depth *Widening* reaches (a
+field, an element, an option, a union's variant, a function's parameter or result). An optional
+field that no such member supplies, a static member of the name included, keeps the rule above, so
+an exact instance is admitted there. A spread of the instance (`{ ...new C() }`) copies its own keys
+only: the result has no such member, and the rule above decides it.
 
 *Non-record values (T-P3-15).* Structural typing lets a value whose runtime kind is not an
 object record — an array or tuple, a string, a number, a boolean, a bigint, an enum member, a

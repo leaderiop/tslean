@@ -3,7 +3,7 @@ id: T-P6-151
 title: "EL-COMP-007 §6 states that exactness does not excuse a member an instance finds on its prototype"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf151-impl-T-P6-151
 claimed_at: 2026-12-24T23:09Z
 size: S
@@ -36,7 +36,7 @@ The paragraph refuses a widening "unless the value is exact". Since T-P6-141 a c
 1. State the rule in §6 beside the exactness condition, with a CCR-EL row in the change history.
 
 ## Acceptance criteria
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -44,3 +44,20 @@ The paragraph refuses a widening "unless the value is exact". Since T-P6-141 a c
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T23:10Z · wf151-impl-T-P6-151 · in-progress → review
+- Did: `spec/components/007-ownership-tier1.md` §6 (revision 1.40): a new paragraph *A member on the prototype*, after *Widening*, states the rule of `inheritedOnWidening`; `spec/README.md`: the CCR-EL-382 row. Text only.
+- Acceptance:
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` → exit 0 each (final text).
+  - `npx vitest run` of `instance-into-optional-member`, `ownership-realm`, `ownership-corpus` (`packages/front/test`; the last two name EL-COMP-007) → 183 passed (final text).
+  - `pnpm check`: deferred to the sentinel (§9.2), unticked.
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-151` → exit 0 each; the ten static check-steps of §9.2 rule 3 (`TSL_PARTIAL_OK=1`) → exit 0. These ran on 6b0501b7b, before one sentence of the paragraph was shortened.
+- Tree: base 84f76f178 (the claim commit).
+- Baseline-only: not measured (no full check).
+- Probes: no guard or branch changed, so no mutants. A throwaway extraction confirms the paragraph: `new C()` into the record with `inner?` refused `TSL-E305`; into one with an optional field the class lacks, extracted; `{ ...new C() }` extracted. It also showed that `//@ exact <param>` excuses no widening at all (it admits reflective reads only, as §6 says), so the paragraph does not mention it.
+- Regenerated artifacts: unchanged; no generator reads `spec/`, so none was run.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: the worktree has no `.lake` copy: nothing here runs Lean.
+- Open: none.
+- Next: `spec/README.md` is shared with T-P6-109 (CCR-EL-381) through the append-only Change History cell: the second to merge keeps both rows and re-bumps the revision.
