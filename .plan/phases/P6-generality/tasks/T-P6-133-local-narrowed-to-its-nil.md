@@ -139,7 +139,7 @@ Verified:
   - no string unit in `storedType` → R
   - `heldNilLands`: any target → R C T; its option test off → R; never → R T; `null` only → T; `undefined` only → R T; any read type → T
   - Two parts no input could tell apart were removed: a test of `a`'s type beside the result's, and an override that kept `a` at its own type.
-- Probes: a throwaway module (removed) of 20-odd functions, 138 rows over nils, numbers, strings and `undefined`: `||` of two nils, a call on either side, a field, an element and a unit on both sides, chains of 18 operands, a lambda, a `try`, a condition, a type alias of `string`. Every row equals Node. With `expr.ts` of the base, 9 of them are rejected by Lean; none is accepted there and rejected here.
+- Probes: a throwaway module (removed) of 25 functions, 180 rows, on the final code: `||` of two nils, a call on either side, a field, an element and a unit on both sides, chains of 18 operands, a lambda, a `try`, a condition, a type alias of `string`. Every row equals Node. With `expr.ts` of the base, 9 of them are rejected by Lean; none is accepted there and rejected here.
 - Code commits: `3cbe745c6`, `08aafa858`; not rebased. `git merge-tree` against `main` and against `tsl/T-P6-145-tag-of-a-claimed-variant` (hub `packages/translate/src/expr.ts`): clean.
 - Baseline-only: no full check ran (§9.2)
 - Regenerated artifacts: unchanged
