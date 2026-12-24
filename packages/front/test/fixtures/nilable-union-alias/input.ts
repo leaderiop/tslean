@@ -17,6 +17,9 @@ export type Later = { readonly own: Own; readonly undefTwice: (U | undefined) | 
 export type Res<T> = { readonly r: "ok"; readonly v: T } | { readonly r: "no" }
 export type NumRes = Res<number> | undefined
 export type StrRes = Res<string> | null
+/** The target of `Fn` is one node whose type carries the alias `Fn` itself. */
+export type Fn = (n: number) => number
+export type OptFn = Fn | undefined
 export type Flag = { readonly ok: true; readonly v: number } | { readonly ok: false } | undefined
 
 /** An alias of a namespace is not the module's of the same name. */
@@ -45,6 +48,7 @@ export const flag = (v: Flag): boolean => v === undefined
 export const later = (v: Later): boolean => v.own === null
 export const numRes = (v: NumRes): boolean => v === undefined
 export const strRes = (v: StrRes): boolean => v === null
+export const optFn = (v: OptFn): boolean => v === undefined
 export const inner = (v: Inner.Opt): boolean => v === undefined
 export const ofInner = (v: OfInner): boolean => v === undefined
 export const optFails = (v: OptFails): boolean => v === undefined

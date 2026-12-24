@@ -74,6 +74,11 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
     expect([fields("NumResOk"), fields("StrResOk")]).toEqual([{ v: "num" }, { v: "str" }])
   })
 
+  it("an alias of a function type with a nil is an option of the function", async () => {
+    const { parameter } = await fixture()
+    expect(parameter("optFn")).toBe("Opt<fn, undef>")
+  })
+
   it("a namespace's alias of the same name is not the module's", async () => {
     const { parameter } = await fixture()
     expect(parameter("inner")).toMatch(/^Opt<(?!U,).*, undef>$/)

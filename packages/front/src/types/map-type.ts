@@ -288,7 +288,7 @@ export function isNilableUnion(ctx: TypeMapContext, type: CheckerType): boolean 
 }
 
 /** The union alias a union type node adds nils to (T-P6-139): `U` for `U | undefined`, and for `M | null` with `type M = U |
- * undefined`. `undefined` when the node spells members beside the nils: its union is then its own. */
+ * undefined`. `undefined` when the node adds no nil, or spells members beside the nils: its union is then its own. */
 export function unionAliasBesideNils(ctx: TypeMapContext, target: Node): string | undefined {
   const leaves = (node: Node): readonly Node[] =>
     node.kind === SyntaxKind.UnionType ? (node as UnionTypeNode).types.flatMap(leaves)
@@ -297,7 +297,9 @@ export function unionAliasBesideNils(ctx: TypeMapContext, target: Node): string 
   const members = leaves(target).map((node) => certain(() => ctx.adapter.typeAt(node)))
   const rest = members.filter((member) => member === undefined || splitNils(ctx, certain(() => ctx.adapter.unionParts(member))).rest.length > 0)
   const only = rest[0]
-  if (rest.length !== 1 || only === undefined) return undefined
+  // A target that adds no nil is no union beside nils. The type of its one node may carry the alias itself (a function type), so
+  // following it would not end.
+  if (rest.length !== 1 || rest.length === members.length || only === undefined) return undefined
   const alias = certain(() => ctx.adapter.aliasSymbol(only))
   const name = alias === undefined ? undefined : ctx.adapter.symbolName(alias)
   // Only the module's own top-level alias has a declaration under its name (T-P6-66), and a generic one has none (T-P6-13).
