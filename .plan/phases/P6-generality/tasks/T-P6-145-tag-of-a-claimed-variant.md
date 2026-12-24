@@ -3,7 +3,7 @@ id: T-P6-145
 title: "The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf149-impl-T-P6-145
 claimed_at: 2026-12-24T22:06Z
 size: S
@@ -59,9 +59,9 @@ export function merged(s: S): string { return isMore(s) ? s._tag : "n" }
 4. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/tag-of-a-claimed-variant.test.ts` → exit 0: Node-vs-Lean rows for a predicate that tells the truth, and a model failure or Node's tag for one that lies, for each of the five receivers
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/tag-of-a-claimed-variant.test.ts` → exit 0: Node-vs-Lean rows for a predicate that tells the truth, and a model failure or Node's tag for one that lies, for each of the five receivers
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or deferred to the sentinel, §9.2)
 
@@ -70,3 +70,22 @@ export function merged(s: S): string { return isMore(s) ? s._tag : "n" }
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T22:41Z · wf149-impl-T-P6-145 · in-progress → review
+- Did: `expr.ts`: new `storedUnionTag`: a tag read of a value narrowed from a place stored at the union (local, field, tuple member, element, each nil form) is `Union_X.tsTag` of the stored value, so it is Node's tag. It serves the `field` case of `emitExpr`, the intersection narrowing (the literal of `memberFieldReceiver` is gone) and `s._tag === "A"` (`typeTest tagEq`), which was folded to `true` from the claimed type: the same wrong value, not named in the task. Where no union is stored (a cast, a call, a value declared at the variant) the literal stays, after the receiver's bindings: `(s as A)._tag` and `variantOf(s)._tag` had dropped the failing cast and the throwing call. `claims(s) ? s?._tag : …`, which Lean rejected, is emitted too.
+- Red first: with `main`'s `expr.ts` the probe reported 23 rows that did not evaluate to `true`, among them all five receivers of the task.
+- Acceptance:
+  - `npx vitest run packages/translate/test/tag-of-a-claimed-variant.test.ts` exit 0, 2 tests
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate`: not run, the reviewer's (§9.2). Run instead: 49 translate test files on unions, narrowing, tags, options and `mutation-expr*`, plus `tests/vitest-projects.test.ts`: exit 0, 50 files, 453 tests, on the rebased tree
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `gen-loop-examples.mjs --check` exit 0; `node scripts/check-plan.mjs` and `--touches-diff T-P6-145` exit 0
+- Tree: 99bb82e73357428ead3ae974dee1d84d8c0c2246 (before this entry); base bd2c6d424
+- Baseline-only: no full check (§9.2)
+- Probes: 11 hand-applied mutants, 11 killed: the stored tag not read (field) → task test; not compared (test) → task test; receiver dropped before the literal, field and test → task test; the option guard removed → narrowed-nilable-variant, nilable-chain-tag; a `?.` guard put back → task test; the name guard removed → task test and others; the receiver read at its narrowed type → task test; the nils of the place kept → task test; the bindings dropped, field and test → task test. The nine that do not concern the `?.` guard ran before that guard was removed.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Hub `packages/translate/src/expr.ts`: clean against the T-P6-133 branch (`git merge-tree`)
+- Deviations: 1. `mutation-expr-s03.test.ts` pinned the text Lean rejects for `u?._tag` on a union; the row now expects the tag (touches amended on `main`). 2. `predicate-intersection-narrowing.test.ts` pinned the literal; same. 3. A tag read of a member shared by two unions with different discriminants, whose variant records are different Lean types, is now refused (TSL-E500) as every other field read of it is (T-P6-41); the literal was emitted before.
+- Open: 1. T-P6-158 filed: `k._tag === "q"` on a union discriminated by `kind` compares `kind`, also on `main`. 2. **`main` is red without this task**: `packages/translate/test/number-predicates-interpreted.test.ts` fails to load (`TypeError … reading 'Date.timeValue'`, `builders.ts:52`, an import cycle through `program.ts:5`), also with `main`'s `expr.ts`; it passed on the base of the claim. In a shared worker it made 7 `mutation-expr-*` files fail to load too, which pass without it. T-TRK-52 changed the imports of `program.ts` in between; that it is the cause is likely, not proven.
+- Next: the reviewer's suite of `packages/translate` will show item 2 until `main` is fixed.
