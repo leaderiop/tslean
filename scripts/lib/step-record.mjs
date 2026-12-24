@@ -16,8 +16,8 @@
  *
  * Always part of the hash, declared or not: the step's module, this file, the Node binary, the time zone, and every
  * environment variable that ENVIRONMENT matches. When anything cannot be read, resolved or named there is no hash: the
- * step runs and nothing is recorded. The hash is of content, never of a time or of the worktree's path, so a result
- * recorded in one worktree answers in another.
+ * step runs and nothing is recorded. The hash is of content, never of a time or of the worktree's path (which pnpm writes
+ * into its launchers: see launcherContent), so a result recorded in one worktree answers in another.
  *
  * An input left out hides a failure. The lists of the present steps come from a system-call trace of each step (the
  * handoff of T-P6-118); tests/step-record.test.ts holds a table of what each must cover, and checks that the imports of what
@@ -77,19 +77,39 @@ const TOOLS = {
   git: (root, env) => reported("git", ["--version"], root, env),
 }
 
+/** Stands for the worktree's root in the hash of a launcher. */
+const OWN_ROOT = "<the root of the worktree>"
+
+/**
+ * The content of a launcher in a `node_modules/.bin`, where pnpm writes the absolute path of the worktree: `root` is
+ * replaced by OWN_ROOT, and everything else stays. Only a whole entry of an `export NODE_PATH="…:…"` line that lies below
+ * `root` counts; one that leads elsewhere (another worktree, a longer name, a way out through `..`) stays as it is.
+ */
+function launcherContent(data, root) {
+  // Latin-1 keeps every byte.
+  const text = data.toString("latin1")
+  if (text.includes(OWN_ROOT)) throw new Error("a launcher holds the text that stands for the root")
+  const own = `${Buffer.from(root).toString("latin1")}/`
+  const relocated = (entry) => (entry.startsWith(own) && path.posix.normalize(entry) === entry ? `${OWN_ROOT}/${entry.slice(own.length)}` : entry)
+  return text.replace(/^( *export NODE_PATH=")([^"\n]*)("$)/gm, (_, before, entries, after) => `${before}${entries.split(":").map(relocated).join(":")}${after}`)
+}
+
 /** The content of `file`, a directory with everything below it: one row per name, in name order, pushed to `rows`. */
-function describe(file, label, rows) {
+function describe(file, label, rows, root) {
   const stat = lstatSync(file)
   if (stat.isDirectory()) {
     rows.push([label, "directory"])
-    for (const name of readdirSync(file).sort()) describe(path.join(file, name), `${label}/${name}`, rows)
+    for (const name of readdirSync(file).sort()) describe(path.join(file, name), `${label}/${name}`, rows, root)
   } else if (stat.isSymbolicLink()) {
     const target = statSync(file, { throwIfNoEntry: false })
     // A link to a directory is one place more to declare. pnpm's are known: the packages they lead to are declared.
     if (target?.isDirectory() && !label.split("/").includes("node_modules")) throw new Error(`${label} is a link to a directory`)
     rows.push([label, "link", readlinkSync(file), target?.isFile() ? sha256(readFileSync(file)) : null])
-  } else if (stat.isFile()) rows.push([label, "file", (stat.mode & 0o111) !== 0, sha256(readFileSync(file))])
-  else throw new Error(`${label} is not a file, a directory or a link`)
+  } else if (stat.isFile()) {
+    const data = readFileSync(file)
+    const content = /(?:^|\/)node_modules\/\.bin\/[^/]+$/.test(label) ? launcherContent(data, root) : data
+    rows.push([label, "file", (stat.mode & 0o111) !== 0, sha256(content)])
+  } else throw new Error(`${label} is not a file, a directory or a link`)
 }
 
 /** The declared `inputs` of a step, evaluated. */
@@ -108,11 +128,11 @@ export function stepHash(step, { root, env = process.env }) {
   for (const pattern of [...files].sort()) {
     const matches = globSync(pattern, { cwd: root }).sort()
     if (matches.length === 0) throw new Error(`${pattern} does not exist`)
-    for (const match of matches) describe(path.resolve(root, match), match.split(path.sep).join("/"), rows)
+    for (const match of matches) describe(path.resolve(root, match), match.split(path.sep).join("/"), rows, path.resolve(root))
   }
   for (const file of [...optional].sort()) {
     if (lstatSync(path.resolve(root, file), { throwIfNoEntry: false }) === undefined) rows.push([file, "absent"])
-    else describe(path.resolve(root, file), file, rows)
+    else describe(path.resolve(root, file), file, rows, path.resolve(root))
   }
   return sha256(JSON.stringify({
     step: step.file,

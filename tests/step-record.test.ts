@@ -76,6 +76,52 @@ describe("a green result is reused while every input is the same", () => {
     expect(moved.reused).not.toBeNull()
   })
 
+  /** A worktree at `at` with one launcher, as pnpm writes it for the worktree `leads`, changed by `edit`; its hash. */
+  const launched = (at: string, { leads = at, edit = (text: string) => text, file = "node_modules/.bin/tsc" } = {}): string => {
+    const below = (dir: string) => `${leads}/node_modules/.pnpm/typescript@7${dir}`
+    const paths = `${below("/node_modules/typescript/node_modules")}:${below("/node_modules")}`
+    const text = `#!/bin/sh\nif [ -z "$NODE_PATH" ]; then\n  export NODE_PATH="${paths}"\nelse\n  export NODE_PATH="${paths}:$NODE_PATH"\nfi\nexec node "$basedir/../typescript/bin/tsc" "$@"\n`
+    chmodSync(put(file, edit(text), at), 0o755)
+    // The whole directory is declared, as packages/*/node_modules is, and the file by its name, as node_modules/.bin/tsc is.
+    return stepHash(step({ files: [file.split("/")[0], file] }), { root: at, env })
+  }
+
+  it("answers in another worktree, whose path pnpm wrote into its launchers", () => {
+    const one = launched(`${root}/tslean`)
+    // The second root begins with the first, and the last is not ASCII.
+    for (const other of ["tslean-pro", "elsewhere/x", "t\u00e9l\u00e9"]) expect(launched(`${root}/${other}`), other).toBe(one)
+    expect(launched(`${root}/a`, { file: "front/node_modules/.bin/tsc" })).toBe(launched(`${root}/b`, { file: "front/node_modules/.bin/tsc" }))
+  })
+
+  const OTHER_LAUNCHERS: Record<string, (at: string) => string> = {
+    "changed in its command": (at) => launched(at, { edit: (text) => text.replace("bin/tsc", "bin/tsc2") }),
+    "changed in a path below the root": (at) => launched(at, { edit: (text) => text.replace("typescript@7", "typescript@8") }),
+    "with a byte that is not UTF-8": (at) => { launched(at); writeFileSync(path.join(at, "node_modules/.bin/tsc"), Buffer.concat([readFileSync(path.join(at, "node_modules/.bin/tsc")), Buffer.from([0xff])])); return stepHash(step({ files: ["node_modules"] }), { root: at, env }) },
+    "that leads into another worktree": (at) => launched(at, { leads: `${root}/other` }),
+    "that leads into a worktree whose path begins with this one": (at) => launched(at, { leads: `${at}-pro` }),
+    "that leads into a worktree whose path this one begins with": (at) => launched(at, { leads: at.slice(0, -1) }),
+    "that leads to a copy whose path ends with this one": (at) => launched(at, { leads: `/backup${at}` }),
+    "with one of its paths in another worktree": (at) => launched(at, { edit: (text) => text.replace(`:${at}/`, `:${root}/other/`) }),
+    "that leaves the worktree by ..": (at) => launched(at, { leads: `${at}/../other` }),
+    "with the root outside NODE_PATH": (at) => launched(at, { edit: (text) => `${text}# ${at}/x\n` }),
+  }
+  it.each(Object.keys(OTHER_LAUNCHERS))("but not to a launcher %s", (name) => {
+    const at = `${root}/tslean`
+    const own = launched(at)
+    expect(OTHER_LAUNCHERS[name]!(at)).not.toBe(own)
+  })
+
+  it("nor to a launcher copied from another worktree, or to a file outside a .bin that holds the root", () => {
+    const [one, two] = [`${root}/one`, `${root}/two`]
+    // Both files are the same bytes, and only in the first is the path its own.
+    expect(launched(two, { leads: one })).not.toBe(launched(one))
+    for (const file of ["node_modules/bin/tsc", "node_modules/.bin/deep/tsc", "src/.bin/tsc", "src/my_node_modules/.bin/tsc"]) expect(launched(two, { file }), file).not.toBe(launched(one, { file }))
+  })
+
+  it("nor to a launcher that holds the text which stands for the root: it has no hash", () => {
+    expect(() => launched(`${root}/one`, { leads: "<the root of the worktree>" })).toThrow(/stands for the root/)
+  })
+
   it("does not depend on the time of a file, or on how the check is scheduled", () => {
     green()
     utimesSync(path.join(root, "src/a.ts"), new Date(0), new Date(0))
