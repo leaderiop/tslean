@@ -43,7 +43,7 @@ import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./
  *            a kind the checker narrowed it to (T-P6-100). A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
  *            A read (a local, a constant, a field, an index) of an option of a union the checker narrowed binds its payload's
  *            narrowing too (`narrowedPayload`, T-P6-97), decided from the declared type of the place, not here; so does a
- *            present tuple member of such a union (`presentKind`, T-P6-104).
+ *            present tuple member of such a union, or of a tagged union read at a variant (`presentNarrowed`, T-P6-104, T-P6-113).
  *   rel      pure on two strings (`JsString.lt`), monadic otherwise (`JsStrNum.lt`, ToNumeric), or through its operands
  *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
  *            object, spreadUpdate, spreadMerge, array, typeTest, assumeCast, lambda
@@ -460,8 +460,8 @@ function refuseMemberWhole(m: MemberNarrowing): never {
   return refuse("TSL-E500", `a value of ${memberNarrowed(m)} has no emission as a value: only the \`${String(m.narrowing.tag)}\` member's own fields are read from it`)
 }
 
-/** The receiver of the field read `expr` when it is a {@link MemberNarrowing}: a local declared at the union, or a field
- * stored at the union (`h.inner`), typed at the merged record (a field receiver is no flow site: it is read where it
+/** The receiver of the field read `expr` when it is a {@link MemberNarrowing}: a local declared at the union, a field
+ * stored at the union (`h.inner`), or an array element or tuple member of it (`t[1]`, T-P6-113), typed at the merged record (a field receiver is no flow site: it is read where it
  * is, so emitting it here skips no conversion of `emitExpr`'s). The tag read is the
  * member's literal (`tag`); a read of a field the member holds (same optionality, same Lean type) is emitted on the
  * union's own variant (`receiver`, its bindings first); any other field is refused. `undefined` when the receiver is no
@@ -469,7 +469,7 @@ function refuseMemberWhole(m: MemberNarrowing): never {
 function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): { readonly tag: Emission } | { readonly receiver: Emission } | undefined {
   const obj = expr.obj
   if (expr.optionalChain) return undefined
-  const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(obj.obj.type, obj.name, ctx) : undefined
+  const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(obj.obj.type, obj.name, ctx) : obj.k === "index" ? presentStored(obj, ctx) : undefined
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
   if (m === undefined) return undefined
@@ -480,7 +480,9 @@ function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, c
     return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and the member holds no field \`${expr.name}\` of the narrowed record's optionality and type`)
   }
   if (obj.k === "var") return { receiver: narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx) }
-  // A field path (`declared` is defined only for a local or a field receiver).
+  // The element, or the member, read at the union's own variant.
+  if (obj.k === "index") return { receiver: emitIndex({ ...obj, type: { k: "ref", decl: m.variantRecord.id } }, ctx, true) }
+  // A field path (`declared` is defined only for a local, an index or a field receiver).
   if (obj.k !== "field") return undefined
   const holder = emitExpr(obj.obj, ctx)
   return { receiver: narrowedVariant(obj.name, arg(proj(holder.doc, obj.name)), m.narrowing, holder.bindings, ctx) }
@@ -1640,45 +1642,67 @@ function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope):
   const to = types.resolve(expr.type) as typeof held
   const member = typeofNarrowing(held.some, to.some, declsOf(ctx), ctx.lean)
   const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
-  return member === undefined ? read : optionOfKind(read, member, held.none === "both", base, ctx)
+  return member === undefined ? read : optionOfNarrowed(read, (present) => narrowedKind(member, present, "kind", ctx), held.none === "both", base, ctx)
 }
 
-/** An option of a union (a `TsLean.Nilable` of one when `both`) with its payload taken through `member`: an absent value
- * stays absent, each nil its own, and a present one of another kind is a model failure. */
-function optionOfKind(read: Emission, member: string, both: boolean, base: string, ctx: DeclarationScope): Emission {
+/** `read` (a value of a union of primitive members) taken through `member`, its function to the kinds the checker narrowed
+ * it to (`typeofNarrowing`): a wrong narrowing is a model failure. */
+function narrowedKind(member: string, read: string, base: string, ctx: DeclarationScope): Emission {
+  const bound = bindMonadic(base, `(${member} ${read}).getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [bound.binding], doc: ident(bound.name) }
+}
+
+/** An option of a union (a `TsLean.Nilable` of one when `both`) with its payload taken through `narrow`: an absent value
+ * stays absent, each nil its own, and a present one the narrowing does not hold is a model failure. */
+function optionOfNarrowed(read: Emission, narrow: (present: string) => Emission, both: boolean, base: string, ctx: DeclarationScope): Emission {
   const bound = bindMonadic(`${base}_kind`, "", ctx)
   const present = ctx.names.fresh("present")
-  const kind = bindMonadic("kind", `(${member} ${present}).getDM (${NARROW_FAIL})`, ctx)
+  const narrowed = narrow(present)
   const [some, nils] = both ? ["TsLean.Nilable.val", ["TsLean.Nilable.undef", "TsLean.Nilable.null"]] : ["some", ["none"]]
   return {
     bindings: [
       ...read.bindings,
       `${bound.binding}match ${render(read.doc)} with`,
       `  | ${some} ${present} => do`,
-      ...indentBlock([kind.binding, `pure (${some} ${kind.name})`], 4),
+      ...indentBlock([...narrowed.bindings, `pure (${some} ${arg(narrowed.doc)})`], 4),
       ...nils.map((nil) => `  | ${nil} => pure ${nil}`),
     ],
     doc: ident(bound.name),
   }
 }
 
-/** The function that takes the present value of the index read `expr` from the union its element or tuple member is
- * declared at to the kinds the checker narrowed the read to (`typeofNarrowing`, T-P6-104); `undefined` when the read is not
- * narrowed, or may still be absent ({@link narrowedPayload}). */
-function indexNarrowing(expr: TsirExpr, ctx: DeclarationScope): string | undefined {
+/** The declared type of the present value of the index read `expr`: the type of its element or tuple member, without its
+ * nils; `undefined` when no element type is declared for it ({@link storedType}). */
+function presentStored(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
   const stored = storedType(expr, ctx)
   if (stored === undefined) return undefined
   const at = declResolver(declsOf(ctx)).resolve(stored)
-  return typeofNarrowing(at.k === "option" ? at.some : at, expr.type, declsOf(ctx), ctx.lean)
+  return at.k === "option" ? at.some : at
 }
 
-/** The present value `read` of the index read `expr`, at the kinds the checker narrowed it to ({@link indexNarrowing}): as
- * for a local (`narrow`) or a field, a wrong narrowing a model failure, never a wrong value. */
-function presentKind(expr: TsirExpr, read: Emission, ctx: DeclarationScope): Emission {
-  const member = indexNarrowing(expr, ctx)
-  if (member === undefined) return read
-  const bound = bindMonadic("elem_kind", `(${member} ${arg(read.doc)}).getDM (${NARROW_FAIL})`, ctx)
-  return { bindings: [...read.bindings, bound.binding], doc: ident(bound.name) }
+/** How the present value of the index read `expr` is taken from the union its element or tuple member is declared at to
+ * what the checker narrowed the read to: the kinds of a union of primitive members (`typeofNarrowing`, T-P6-104), or the
+ * variant of a tagged union (`variantNarrowing`, T-P6-113). As for a local (`narrow`) or a field, a wrong narrowing is a
+ * model failure, never a wrong value, and a value narrowed by a type predicate to an intersection is refused whole
+ * (T-P6-42; a field read of it is {@link memberFieldReceiver}'s). `undefined` when the read is not narrowed, or may still
+ * be absent ({@link narrowedPayload}). `base` names the binding of a kind. */
+function presentNarrowing(expr: TsirExpr, base: string, ctx: DeclarationScope): ((present: string) => Emission) | undefined {
+  const stored = presentStored(expr, ctx)
+  if (stored === undefined) return undefined
+  const member = typeofNarrowing(stored, expr.type, declsOf(ctx), ctx.lean)
+  if (member !== undefined) return (present) => narrowedKind(member, present, base, ctx)
+  const union = unionOf(stored, declsOf(ctx))
+  if (union === undefined) return undefined
+  const variant = variantNarrowing(union, expr.type, ctx)
+  if (variant !== undefined) return (present) => narrowedVariant("elem", present, variant, [], ctx)
+  const intersection = memberNarrowing(union, expr.type, ctx)
+  return intersection === undefined ? undefined : refuseMemberWhole(intersection)
+}
+
+/** The present value `read` of the index read `expr`, as the checker narrowed it ({@link presentNarrowing}). */
+function presentNarrowed(expr: TsirExpr, read: Emission, ctx: DeclarationScope): Emission {
+  const narrowed = presentNarrowing(expr, "elem_kind", ctx)?.(arg(read.doc))
+  return narrowed === undefined ? read : { bindings: [...read.bindings, ...narrowed.bindings], doc: narrowed.doc }
 }
 
 /** The declared type of the place `expr` reads: a local or a module constant, a record field (through an optional chain
@@ -2103,12 +2127,12 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   if (readsCarrierElement(expr, declsOf(ctx))) return carrierAt({ bindings, doc: raw(`(${arg(read)}.getD TsLean.Unknown.undef)`) }, expr.type, ctx)
   if (isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
   if (!unwrap) {
-    // The kept option holds the kinds the checker narrowed the element to (T-P6-104).
-    const member = indexNarrowing(expr, ctx)
-    return member === undefined ? { bindings, doc: read } : optionOfKind({ bindings, doc: read }, member, false, "elem", ctx)
+    // The kept option holds the kinds, or the variant, the checker narrowed the element to (T-P6-104, T-P6-113).
+    const narrow = presentNarrowing(expr, "kind", ctx)
+    return narrow === undefined ? { bindings, doc: read } : optionOfNarrowed({ bindings, doc: read }, narrow, false, "elem", ctx)
   }
   const some = bindMonadic("idx_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
-  return presentKind(expr, { bindings: [...bindings, some.binding], doc: ident(some.name) }, ctx)
+  return presentNarrowed(expr, { bindings: [...bindings, some.binding], doc: ident(some.name) }, ctx)
 }
 
 /** An element or property that is the `unknown` carrier, at the type it is read: the carrier itself, or the kind the
@@ -2261,7 +2285,7 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
   const arr = emitExpr(expr.arr, ctx)
   const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
-  if (!tupleReadNarrows(expr, declsOf(ctx))) return presentKind(expr, { bindings: arr.bindings, doc: read }, ctx)
+  if (!tupleReadNarrows(expr, declsOf(ctx))) return presentNarrowed(expr, { bindings: arr.bindings, doc: read }, ctx)
   // A `T | null | undefined` member (`TsLean.Nilable`, T-P6-56, review F1) read where the checker narrowed away one nil:
   // the option of the other, as for a local (`narrow`) or a record field.
   const both = bothOption(tuple.elems[Object.is(k, -0) ? 0 : k]!, ctx) !== undefined
@@ -2274,7 +2298,7 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   // An optional member read at its value type: the checker narrowed it; unwrap like a narrowed local (a wrong
   // narrowing is a model failure, never a wrong value). A `T | null | undefined` member's payload is its `val?`.
   const some = bindMonadic("tup_some", `${both ? `(TsLean.Nilable.val? ${arg(read)})` : arg(read)}.getDM (${NARROW_FAIL})`, ctx)
-  return presentKind(expr, { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }, ctx)
+  return presentNarrowed(expr, { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }, ctx)
 }
 
 /** A tuple literal `[a, b]` whose contextual type is a tuple: the product `(a, b)` (a one-member tuple is the member).
