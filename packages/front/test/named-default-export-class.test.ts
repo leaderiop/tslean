@@ -90,9 +90,9 @@ describe("a named class that is the default export (T-P6-148)", () => {
     expect(JSON.stringify(e.program)).not.toContain("#default")
   })
 
-  const USES = ["export const f = (x: D): number => 1", "export type A = D", "export interface Held { readonly d: D }"]
+  const uses = (type: string): readonly string[] => [`export const f = (x: ${type}): number => 1`, `export type A = ${type}`, `export interface Held { readonly d: ${type} }`]
   // The codes are those of the uses of `D`: each refused declaration is refused at every reference to it, by its symbol.
-  it.each<readonly [string, readonly string[], string]>([
+  it.each<readonly [string, readonly string[], string, string?]>([
     ["a class admitted", ["class D { readonly v: number = 1 }"], "extracted"],
     ["a class with a base", ["class D extends P { readonly v: number = 1 }", 'import { P } from "./p.ts"'], "extracted"],
     ["a class outside the record shape", ["class D { n: number = 1 }"], "refused TSL-E107"],
@@ -104,14 +104,20 @@ describe("a named class that is the default export (T-P6-148)", () => {
     ["an interface with a call signature", ["interface D { (x: number): number; readonly v: number }"], "refused TSL-E230"],
     ["an interface with an index signature", ["interface D { readonly [k: number]: number }"], "refused TSL-E104"],
     ["an interface whose field does not map", ["interface D { readonly s: symbol }"], "refused TSL-E102"],
-  ])("%s: the module extracts as it does without `default`", async (_, [declaration, ...rest], use) => {
+    ["an interface that spells an infinite literal", ["interface D { readonly v: 1e999 }"], "refused TSL-E218"],
+    ["a generic interface", ["interface D<T> { readonly v: T }"], "extracted", "D<number>"],
+    ["a recursive generic interface", ["interface D<T> { readonly v: T; readonly next: D<T> | null }"], "extracted", "D<number>"],
+    ["a generic interface whose instantiations never close", ["interface D<T> { readonly v: T; readonly next: D<D<T>> | null }"], "refused TSL-E118", "D<number>"],
+  ])("%s: the module extracts as it does without `default`", async (_, [declaration, ...rest], use, type = "D") => {
     const at = async (keywords: string, clause: string): Promise<Extraction> =>
-      project({ "a.ts": [`${keywords} ${declaration!}`, ...rest, ...USES], "p.ts": ["export class P { readonly p: number = 1 }"], "b.ts": [`import type ${clause} from "./a.ts"`, "export const g = (x: D): number => 1"] })
+      project({ "a.ts": [`${keywords} ${declaration!}`, ...rest, ...uses(type)], "p.ts": ["export class P { readonly p: number = 1 }"], "b.ts": [`import type ${clause} from "./a.ts"`, `export const g = (x: ${type}): number => 1`] })
     const [asDefault, asNamed] = [await at("export default", "D"), await at("export", "{ D }")]
     expect(rows(asDefault)).toContain(`v:a.ts#f ${use}`)
     expect(rows(asDefault)).toEqual(rows(asNamed))
     expect(typesOf(asDefault)).toEqual(typesOf(asNamed))
     expect(diagnosticsOf(asDefault)).toEqual(diagnosticsOf(asNamed))
+    // Both could name the declaration `default` alike: no id and no message does.
+    expect(JSON.stringify(asDefault.program)).not.toMatch(/#default|`default`|\bgeneric default\b/)
   })
 
   it("two default exports are one symbol: a class merged with an interface of another name is refused as a merged class", async () => {
@@ -121,6 +127,28 @@ describe("a named class that is the default export (T-P6-148)", () => {
     expect(rows(e)).toEqual(["t:a.ts#C refused TSL-E107", "t:a.ts#J typeOnly", "v:a.ts#C.constructor refused TSL-E217", "v:a.ts#f extracted", "v:a.ts#n refused TSL-E205"])
     expect(diagnosticsOf(e)).toContainEqual(expect.stringContaining("class C (an ambient or merged class is outside v0 records)"))
     expect(recordsOf(e)).toEqual(["t:a.ts#J"])
+  })
+
+  it("an instantiation of a generic default export is named by the generic's identifier, in the program and in a refusal", async () => {
+    const e = await project({
+      "a.ts": ["export default interface D<T> { readonly v: T }", "export const f = (x: D<number>): number => x.v"],
+      "r.ts": ["export default interface R<T> { readonly v: T; readonly next: R<T> | null }"],
+      "b.ts": ['import type R from "./r.ts"', "export const g = (x: R<number>): number => x.v"],
+    })
+    expect(recordsOf(e)).toEqual(["t:a.ts#D__num"])
+    expect(rows(e)).toEqual(expect.arrayContaining(["v:a.ts#f extracted", "v:b.ts#g refused TSL-E118"]))
+    expect(diagnosticsOf(e)).toContainEqual(expect.stringContaining("recursive instantiation of the generic R of another module (src/r.ts)"))
+  })
+
+  it("a refusal that depends on a default export names it by its identifier, and by `default` when it has none", async () => {
+    const e = await project({
+      "a.ts": ["export default interface I { readonly v: 1e999 }", "export interface Held { readonly i: I }"],
+      "v.ts": ["export default 1e999"],
+      "b.ts": ['import v from "./v.ts"', "export const w = v"],
+    })
+    const messages = diagnosticsOf(e).filter((d) => d.includes("it depends on"))
+    expect(messages).toContainEqual(expect.stringMatching(/^src\/a\.ts:2 TSL-E218 .*Held: it depends on `I`, which spells `1e999`.* in `I`$/))
+    expect(messages).toContainEqual(expect.stringMatching(/^src\/b\.ts:2 TSL-E218 .*w: it depends on `default`, which spells `1e999`/))
   })
 
   it("a default export whose collection a checker panic interrupts is refused at every reference", async () => {

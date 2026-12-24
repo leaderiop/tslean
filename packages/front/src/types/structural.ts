@@ -13,7 +13,7 @@ import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { absentKinds, canonicalJson, declIdOrRefusal, declaredTypeNames, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
+import { DEFAULT_EXPORT, absentKinds, canonicalJson, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
 import { mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -557,13 +557,11 @@ function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string |
   const symbol = certain(() => ctx.adapter.typeSymbol(type))
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
   const name = ctx.adapter.symbolName(symbol)
-  if (name !== "default") return name
-  // `export default interface I`: the symbol is named `default`, the refusal names the declaration (T-P6-148).
-  const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol)) as unknown as { readonly name?: { readonly text?: string } } | undefined
-  return declaration?.name?.text ?? name
+  // The declaration is read for a default export only: any other symbol has its name (T-P6-148).
+  return name === DEFAULT_EXPORT ? declaredName(name, certain(() => ctx.adapter.primaryDeclaration(symbol))) : name
 }
 
-/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and name, and its type arguments in the
+/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and declared name (`declaredName`), and its type arguments in the
  * checker's order (those of enclosing declarations first, then its own). */
 export interface GenericInstance {
   readonly symbolId: number
@@ -604,7 +602,7 @@ function genericInterfaceInstance(ctx: TypeMapContext, type: CheckerType): Gener
   const args = typeArgumentsOf(ctx, type)
   if (args === undefined) return undefined
   const home = certain(() => ctx.adapter.sourceFileOf(declaration))
-  return { symbolId: ctx.adapter.symbolId(symbol), name: ctx.adapter.symbolName(symbol), args, home }
+  return { symbolId: ctx.adapter.symbolId(symbol), name: declaredName(ctx.adapter.symbolName(symbol), declaration), args, home }
 }
 
 /** The declaration id of a recursive instantiation (T-P0-31): `<generic>__<key>` in the module being mapped, the key the

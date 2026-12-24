@@ -13,7 +13,7 @@ import { caches, checkpointTypeMap, declarationSpan, declareType, noteDeclSite, 
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
-import { declIdOrRefusal, declRefs, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyNameOf, propertyShape, typeRefs } from "./naming.ts"
+import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyNameOf, propertyShape, typeRefs } from "./naming.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
@@ -71,27 +71,14 @@ interface CollectProgress {
   current: { readonly statement: Node; readonly file: SourceFile } | undefined
 }
 
-/** The name of a default export's symbol, whatever its declaration is called (ECMA-262 §16.2.3). A reserved word, so no
- * declaration has it as its identifier. */
-const DEFAULT_EXPORT = "default"
-
-/** The names the name caches hold a declaration under (T-P6-148): its identifier, which its id, its outcome row and a source
- * reference spell, and for `export default class C` (or `interface I`) also `default`, the name of the symbol its type has. */
-function cacheNames(statement: Node): readonly string[] {
-  const view = statement as unknown as { readonly name?: { readonly text?: unknown }; readonly modifiers?: readonly Node[] }
-  const name = view.name?.text
-  if (typeof name !== "string") return []
-  return (view.modifiers ?? []).some((modifier) => modifier.kind === SyntaxKind.DefaultKeyword) ? [name, DEFAULT_EXPORT] : [name]
-}
-
 /** Cache the refusal of a declaration under each of its names, so every reference to it re-refuses. */
 function cacheRefusal(ctx: TypeMapContext, statement: Node, refusal: Diagnostic): void {
-  for (const name of cacheNames(statement)) caches(ctx).aliases.set(name, refusal)
+  for (const name of declarationNames(statement)) caches(ctx).aliases.set(name, refusal)
 }
 
 /** Cache the id of a declaration under each of its names. */
 function cacheId(ctx: TypeMapContext, statement: Node, id: TypeId): void {
-  for (const name of cacheNames(statement)) caches(ctx).ids.set(name, id)
+  for (const name of declarationNames(statement)) caches(ctx).ids.set(name, id)
 }
 
 const declarationKey = (statement: Node, file: SourceFile): string => `${file.fileName}:${statement.getStart(file)}:${statement.getEnd()}`
@@ -177,8 +164,7 @@ function collectTypeDeclsOnce(
       const nameSymbol = certain(() => ctx.adapter.symbolAt(nameNode))
       if (nameSymbol === undefined) continue
       // The identifier, as the lowering names the declaration: the symbol of a default export is named `default` (T-P6-148).
-      const symbolName = ctx.adapter.symbolName(nameSymbol)
-      const name = symbolName === DEFAULT_EXPORT ? cacheNames(statement)[0]! : symbolName
+      const name = declaredName(ctx.adapter.symbolName(nameSymbol), statement)
       const type = certain(() => ctx.adapter.typeAt(nameNode))
       if (type === undefined) continue
       // A declaration of a file outside the repository root has no id (an id's
@@ -309,7 +295,7 @@ function collectTypeDeclsOnce(
   const classRefusals = new Map<Diagnostic, { readonly id: TypeId; readonly name: string }>()
   // Declaration merging joins the declarations of one symbol in one module scope: an interface of the class's name in its
   // file, or two default exports, whatever each is called (`export default class A` and `export default interface B`).
-  const mergeKeys = (file: SourceFile, statement: Node): readonly string[] => cacheNames(statement).map((name) => `${file.fileName}#${name}`)
+  const mergeKeys = (file: SourceFile, statement: Node): readonly string[] => declarationNames(statement).map((name) => `${file.fileName}#${name}`)
   const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).flatMap((entry) => mergeKeys(entry.file, entry.declaration)))
   // An interface a contained panic set aside is not gathered, and still merges with its class (T-P6-102).
   const asideInterfaces = new Set((files ?? [ctx.sourceFile]).flatMap((file) => file.statements

@@ -140,6 +140,8 @@ export const callLiteralOf = (): string => s.literalOf()
 // T-CHK-47: callable object types (types.ts `callableShape` and `declaredInterfaceName`): an interface of another module with one call
 // signature, and a call signature beside an index signature; each is refused TSL-E230.
 export const applyNumFn = (f: s.NumFn): number => f(1)
+// T-P6-148: a callable interface that is the package's default export (refused TSL-E230 too, by its identifier).
+export const applyDefaultFn = (f: s.default): number => f(1)
 export type CallIdx = { (n: number): number; readonly [k: string]: number }
 export const applyCallIdx = (f: CallIdx): number => f(1)
 // T-CHK-47: the ES `Map` constructed under a local alias named `Set`, and under another name.

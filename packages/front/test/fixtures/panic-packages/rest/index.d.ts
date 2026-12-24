@@ -68,3 +68,7 @@ export declare function literalOf(): "a"
 export interface NumFn {
   (n: number): number
 }
+// T-P6-148: the same as the default export, whose symbol is named `default`: its refusal reads the declaration for the name.
+export default interface DefaultFn {
+  (n: number): number
+}

@@ -52,6 +52,31 @@ export function relativeDeclFile(ctx: TypeMapContext, sourceFile: SourceFile): s
   return sourceFile.fileName.startsWith(root) ? sourceFile.fileName.slice(root.length) : undefined
 }
 
+/** The name of a default export's symbol, whatever its declaration is called (ECMA-262 §16.2.3). A reserved word, so no
+ * declaration has it as its identifier. */
+export const DEFAULT_EXPORT = "default"
+
+const identifierOf = (declaration: Node | undefined): string | undefined => {
+  const text = (declaration as unknown as { readonly name?: { readonly text?: unknown } } | undefined)?.name?.text
+  return typeof text === "string" ? text : undefined
+}
+
+/** The names a top-level declaration goes by in its module (T-P6-148): its identifier, which its id, its outcome row and a
+ * source reference spell, and for `export default class C` (or `interface I`) also `default`, the name of its symbol. Two
+ * declarations of one file merge when they share one: two default exports are one symbol, whatever each is called. */
+export function declarationNames(statement: Node): readonly string[] {
+  const name = identifierOf(statement)
+  if (name === undefined) return []
+  const modifiers = (statement as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []
+  return modifiers.some((modifier) => modifier.kind === SyntaxKind.DefaultKeyword) ? [name, DEFAULT_EXPORT] : [name]
+}
+
+/** The name the program and a refusal give `declaration`, whose symbol is named `symbolName` (T-P6-148): its identifier for a
+ * default export (`default` when it has none: `export default 1`), else the symbol's name. */
+export function declaredName(symbolName: string, declaration: Node | undefined): string {
+  return symbolName === DEFAULT_EXPORT ? (identifierOf(declaration) ?? symbolName) : symbolName
+}
+
 /** The id of the declaration `name` of `sourceFile`: a file outside the repository
  * root is refused with a located TSL-E116 at `at`, never given an absolute-path id
  * (the one id constructor: there is no throwing variant). */

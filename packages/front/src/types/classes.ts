@@ -9,7 +9,7 @@ import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import { caches, createTypeMapContext } from "./context.ts"
 import type { CheckerType, RecordClassMembers, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { declIdOrRefusal, symbolKeyOf } from "./naming.ts"
+import { declIdOrRefusal, declarationNames, symbolKeyOf } from "./naming.ts"
 import { callableShape } from "./structural.ts"
 import { collectTypeDecls } from "./collect.ts"
 
@@ -185,12 +185,12 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true, merged: ownMerged, chain }
 }
 
-/** Whether an interface of the class's name is declared at the top level of its file, and so merges with it. Its record is then
+/** Whether an interface at the top level of the class's file merges with it: one of its name, or the default export beside a
+ * class that is the default export too, whatever each is called (`declarationNames`, T-P6-148). Its record is then
  * that of the whole instance type (T-P6-106, T-P6-120), with the members any other declaration adds. */
 function mergesWithOwnFile(sf: SourceFile, statement: Node): boolean {
-  const nameOf = (node: Node): string | undefined => (node as unknown as { readonly name?: { readonly text?: string } }).name?.text
-  const name = nameOf(statement)
-  return name !== undefined && (sf.statements ?? []).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && nameOf(other) === name)
+  const names = declarationNames(statement)
+  return (sf.statements ?? []).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && declarationNames(other).some((name) => names.includes(name)))
 }
 
 /** T-P6-142: what the type of an instance has beyond the members that the class body, or that of a class it extends, declares:
