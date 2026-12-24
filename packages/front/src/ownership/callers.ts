@@ -49,8 +49,8 @@ function mentionsOf(file: SourceFile, repoRoot: string): ReadonlyMap<string, Men
 function isModule(file: SourceFile): boolean {
   let found = false
   file.forEachChild((statement) => {
-    const { kind } = statement
-    if (kind === SyntaxKind.ImportDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ExportAssignment || /^export\b/.test(statement.getText(file))) found = true
+    // Every form of export starts with the word.
+    if (statement.kind === SyntaxKind.ImportDeclaration || /^export\b/.test(statement.getText(file))) found = true
   })
   return found
 }
