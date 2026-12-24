@@ -3,7 +3,7 @@ id: T-P6-127
 title: "A mutating call through `?.` on a local that may be nil (`d?.setTime(4)`, `xs?.push(3)`, `s?.add(k)`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf143-impl-T-P6-127
 claimed_at: 2026-12-24T16:55Z
 size: S

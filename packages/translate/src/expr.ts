@@ -2669,11 +2669,16 @@ function chainPayload(type: TsirType, types: TypeResolver): TsirType | undefined
   return resolved.k === "option" ? types.resolve(resolved.some) : undefined
 }
 
+/** Whether `type` is `T | null | undefined`, aliases followed: its carrier is `TsLean.Nilable`, not an `Option` (T-P6-56). */
+function isBothNils(type: TsirType, types: TypeResolver): boolean {
+  const resolved = types.resolve(type)
+  return resolved.k === "option" && resolved.none === "both"
+}
+
 /** The value of an optional-chain receiver as the `Option` the call is placed in: a `T | null | undefined` (the carrier
  * `TsLean.Nilable`, T-P6-105) through `val?`, since either nil skips the call; any other receiver is that option already. */
 function chainOption(receiver: Emission, type: TsirType, types: TypeResolver): Emission {
-  const resolved = types.resolve(type)
-  if (resolved.k !== "option" || resolved.none !== "both") return receiver
+  if (!isBothNils(type, types)) return receiver
   return { bindings: receiver.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(receiver.doc)})`) }
 }
 
@@ -2834,28 +2839,72 @@ function emitArgs(
 /** A local builder's update (T-P2-31, `builders.ts`): the local's updated value, which the rebinding statement
  * (`rebindStatements`) assigns to it. The receiver is the local's current value; the arguments are evaluated first, in
  * order, each converted at its flow site (an element, a key, a value of the receiver's type: the catalogue's value
- * flows); a fallible update (a numeric key) is bound with `←`. */
+ * flows); a fallible update (a numeric key) is bound with `←`. A local that may be nil (`xs?.push(x)`) is updated
+ * through its payload ({@link emitNilableRebinding}). The value is assigned to the local, so its carrier is the one of the
+ * local's DECLARED type: a receiver the checker narrowed (`const d: Date | null | undefined = new Date(t); d?.setTime(4)`)
+ * is recorded at less than that. */
 function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
   const row = rebindingRow(rebinding.owner, rebinding.member)
   if (row === undefined || expr.receiver === undefined || expr.receiver === null) return refuse("TSL-E500", `the update \`${rebinding.owner}#${rebinding.member}\` of a local builder has no emission`)
-  const receiver = emitExpr(expr.receiver, ctx)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
-  const type = declResolver(declsOf(ctx)).resolve(expr.receiver.type)
-  const emitted = row({ receiver: arg(receiver.doc), args: argDocs.map(arg), bareArgs: argDocs.map((d) => render(d)), type, leanType: tyOf(type, ctx) })
+  const types = declResolver(declsOf(ctx))
+  const bothNils = isBothNils(localType(rebinding.local, ctx) ?? expr.receiver.type, types)
+  const payload = chainPayload(expr.receiver.type, types)
+  const type = payload ?? types.resolve(expr.receiver.type)
+  const update = (value: string): FacadeEmission => row({ receiver: value, args: argDocs.map(arg), bareArgs: argDocs.map((d) => render(d)), type, leanType: tyOf(type, ctx) })
+  if (payload !== undefined) return emitNilableRebinding(ctx.lean.ref(rebinding.local), bothNils, bindings, update, ctx)
+  const receiver = emitExpr(expr.receiver, ctx)
+  const emitted = update(arg(receiver.doc))
   const applied = emitted.args.length === 0 ? emitted.fn : `(${[emitted.fn, ...emitted.args].join(" ")})`
   const all = [...receiver.bindings, ...bindings]
-  if (!emitted.monadic) return { bindings: all, doc: raw(applied) }
+  // Lean coerces a value into an `Option` local by itself, not into a `Nilable` one.
+  const stored = (value: LeanDoc): LeanDoc => (bothNils ? raw(`(TsLean.Nilable.val ${arg(value)})`) : value)
+  if (!emitted.monadic) return { bindings: all, doc: stored(raw(applied)) }
   const bound = bindMonadic(emitted.fn.split(".").pop() ?? "update", applied.slice(1, -1), ctx)
-  return { bindings: [...all, bound.binding], doc: ident(bound.name) }
+  return { bindings: [...all, bound.binding], doc: stored(ident(bound.name)) }
+}
+
+/** The update of a local whose type holds a nil, written through `?.` (`d?.setTime(4)`, T-P6-127, ECMA-262 §13.3.9): a
+ * present value is updated in its carrier (`Option`, or `TsLean.Nilable` for `T | null | undefined`), and a nil stays the
+ * nil it is, the arguments not evaluated. A pure update with pure arguments is the carrier's `map`; anything else runs in
+ * the present branch. `local` is the Lean name of the local, read as declared. */
+function emitNilableRebinding(local: string, bothNils: boolean, argumentBindings: readonly string[], update: (value: string) => FacadeEmission, ctx: DeclarationScope): Emission {
+  const name = ctx.names.fresh("v")
+  const { fn, monadic, args } = update(name)
+  // `clear()` does not read the value it empties.
+  const payload = args.includes(name) ? name : "_"
+  const applied = [fn, ...args].join(" ")
+  const term = args.length === 0 ? fn : `(${applied})`
+  if (!monadic && argumentBindings.length === 0) {
+    return { bindings: [], doc: raw(`(${bothNils ? "TsLean.Nilable.map" : "_root_.Option.map"} (fun ${payload} => ${term}) ${local})`) }
+  }
+  const present = bothNils ? "TsLean.Nilable.val" : "some"
+  const bound = bindMonadic("update", "", ctx)
+  const value = ctx.names.fresh("res")
+  const nil = ctx.names.fresh("nil")
+  return {
+    bindings: [
+      `${bound.binding}match ${local} with`,
+      `  | ${present} ${payload} => do`,
+      ...indentBlock([...argumentBindings, ...(monadic ? [`let ${value} ← ${applied}`] : []), `pure (${present} ${monadic ? value : term})`], 4),
+      `  | ${nil} => pure ${nil}`,
+    ],
+    doc: ident(bound.name),
+  }
 }
 
 /** The element a taking call hands out (T-P0-79, `builders.ts#TAKEN_ELEMENTS`), read from the builder's current value:
- * `List.getLast? stack` for `stack.pop()`, `List.head? stack` for `stack.shift()`. The rebinding that removes it follows
- * (`rebindStatements`). */
+ * `List.getLast? stack` for `stack.pop()`, `List.head? stack` for `stack.shift()`. A nil builder (`stack?.pop()`,
+ * T-P6-127) hands out `undefined`. The rebinding that removes the element follows (`rebindStatements`). */
 function emitTakenRead(expr: Extract<TsirExpr, { readonly k: "extCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
   const fn = takenElementFn(rebinding.owner, rebinding.member)
   if (fn === undefined || expr.receiver === undefined || expr.args.length !== 0) return refuse("TSL-E500", `the element \`${rebinding.owner}#${rebinding.member}\` takes out of a local builder has no emission`)
   const receiver = emitExpr(expr.receiver, ctx)
+  const types = declResolver(declsOf(ctx))
+  if (chainPayload(expr.receiver.type, types) !== undefined) {
+    const option = chainOption(receiver, expr.receiver.type, types)
+    return { bindings: option.bindings, doc: raw(`(_root_.Option.bind ${arg(option.doc)} ${fn})`) }
+  }
   return { bindings: receiver.bindings, doc: raw(`(${fn} ${arg(receiver.doc)})`) }
 }
 
