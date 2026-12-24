@@ -3,7 +3,7 @@ id: T-P6-109
 title: "A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-109
 claimed_at: 2026-12-24T22:48Z
 size: S
@@ -56,9 +56,9 @@ ccr: CCR-EL-381
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/literal-or-record-union.test.ts` → exit 0: literals of one kind, of two kinds, with and without `string & {}`, and a union that stays refused
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/literal-or-record-union.test.ts` → exit 0: literals of one kind, of two kinds, with and without `string & {}`, and a union that stays refused
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -67,3 +67,38 @@ ccr: CCR-EL-381
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T23:11Z · wf147-impl-T-P6-109 · in-progress → review
+- Did:
+  - `packages/front/src/types/map-type.ts`: string and number literals beside exactly one record, with or without a `Date`, reach T-P6-108's `mapRecordMember` (`recordBeside` turns away a bigint literal only). The member of a kind is what a union of its literals alone maps to: an enum, `num`, or the one literal. String literals beside `string & {}` are `str`.
+  - `packages/front/src/types/brand.ts`: `string & {}` is `str` (`isOpenString`); a member with no property, signature or index says nothing of a string.
+  - Tests: `literal-or-record-union.test.ts` in front (the TSIR of each shape, the refusals) and in translate (each fixture function in Node against the real Lean compiler, with a control). Rows of three older tests moved: the literal beside a record (T-P6-108, T-P6-21) and `string & {}` (T-P6-71) are no longer refused. `lower-panic-sweep.ts` lists the new checker query.
+  - Spec: EL-COMP-018 rev 1.8, EL-COMP-008 rev 1.112, EL-COMP-016 rev 1.28, README rev 1.387 (CCR-EL-381). No format change.
+- **The goal is met for one record, not for tempo's `Format`** (instruction 2). `FormatStyleObj` is three records with no tag and blocks it. Measured on a copy of tempo with `FormatStyleObj` written as one interface: `Format`, `FormatStyleObj`, `ParseOptions` and `FormatOptions` map; `getOffsetFormat` and `styleParts` move to `TSL-E201`, `format`, `formatStr` and `parse` to `TSL-E215`, `parts` to `TSL-E205`. Filed as **T-P6-160**.
+- Acceptance:
+  - `npx vitest run packages/front/test/literal-or-record-union.test.ts` → exit 0 (inside the run of 16 files below).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0. The regenerated census is byte-identical: no corpus declaration moves (tempo's is blocked as above, zod's `StringValidation` is three untagged records too).
+  - Mutants: below.
+  - `npx vitest run packages/front` → NOT run: the reviewer's (§9.2 rule 1). Unticked.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2). Unticked.
+- Affected tests: 16 files, `npx vitest run` → exit 0, 692 passed: front `literal-or-record-union`, `primitive-or-record-union`, `number-literal-unions`, `branded-string-intersection`, `types`, `alias-chains`, `lower-panic`, `panic-survivors`, `internal-error-sweep`; translate `literal-or-record-union`, `primitive-or-record-union`, `primitive-unions`, `number-literal-unions`, `elaboration-depth-spec`; `tests/vitest-projects`, `tests/check-plan`.
+- Cheap gates and check-steps, each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-109`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `check-registries`, `check-links`, `check-ccr`; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`.
+- Tree: 921ed2d7bb8749719ae66f9ecb104f4d1142b4de (base 9d7284e0d); since then only this entry.
+- Baseline-only: n/a (no full check, §9.2).
+- Probes: 19 hand-applied mutants against the four front files `literal-or-record-union`, `primitive-or-record-union`, `number-literal-unions`, `branded-string-intersection`; 18 killed. B4, B8 and B9 survived first and got the rows `callsGeneric`, `emptyRecords`, `besideBrand`.
+  - `brand.ts`: B1, B2, B3 the call, construct and index signature guards dropped → `branded-string-intersection`; B4 the `object` guard dropped → `callsGeneric`; B5 `{}` refused again, B6 `?? true` → killed; B8 the "one `string` member" test dropped → `emptyRecords`; B9 the "only `{}` beside it" test dropped → `besideBrand`.
+  - `map-type.ts`: M1 to M5 the `string & {}` rule removed, its `some`, kind, literal and `every` tests loosened; M6 `primitiveKind` without `string & {}`; M7, M8 the number gate removed and inverted; M9, M10 the bigint gate removed and widened → killed. B5, B6 and M1 to M10 were run against the four files together; the killing row was not recorded for each.
+  - Survivor B7, the `intersection` test of `isOpenString` dropped: equivalent. The adapter answers `[type]` for a type that is no intersection, and `brandedStringBase` needs two members. Kept because it saves a checker call per union member.
+  - 32 throwaway functions (narrowing by a literal and then by `typeof`, `switch` on the sum, arrays, defaults, conversions between two such unions): refused, or elaborated by Lean but for one external not linked in the probe; the emitted code of nine was read.
+- Regenerated artifacts: unchanged.
+- Hubs: none.
+- Flakes: none.
+- Evidence: this branch.
+- Deviations:
+  1. The assignment named reviewer findings and an existing worktree; the task was `todo` with neither, so it was a new claim (43959c9a2).
+  2. Instruction 1 says to read the literals at the model of their primitive. String literals without `string & {}` are their enum, as in `"a" | "b" | number` (T-P6-08): the checker types what `typeof` leaves as the literal union, which is that enum, and a `switch` over it stays exhaustive.
+  3. `string & {}` is `str` alone too, which reverses the refused row `emptyObject` of T-P6-71: narrowing the literals away leaves that type.
+  4. `"a" | 1 | 2` with no record keeps `TSL-E103`, and `===` between the sum and a literal keeps `TSL-E303`, as for T-P6-08 and T-P6-108.
+  5. Touches: narrowed at the claim to 19 paths, then one amendment (`lower-panic-sweep.ts`, 0c2eb9c1c).
+- Open: T-P6-160.
+- Next: review under §9.2: the whole suites of `packages/front` and `packages/translate`.
