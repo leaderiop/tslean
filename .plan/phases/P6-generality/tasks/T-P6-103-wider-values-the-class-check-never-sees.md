@@ -12,6 +12,7 @@ depends_on: [T-P6-95]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/module.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/context.ts"
   - "packages/front/test/wider-record-literals.test.ts"
