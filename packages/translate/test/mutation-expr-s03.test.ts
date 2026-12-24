@@ -262,8 +262,8 @@ describe("o.f on a union", () => {
     expect(body(field(v("ou", opt(ref("U"))), "x", opt(NUM), true))).toBe(refusal)
   })
 
-  it("does not take a ?. read of a plain union's tag for a tag read", () => {
-    expect(body(field(v("u", ref("U")), "_tag", STR, true))).toBe("return (_root_.Option.map (fun o => o._tag) u)")
+  it("reads a plain union's tag through a ?. link too, and not a variant's (T-P6-145)", () => {
+    expect(body(field(v("u", ref("U")), "_tag", STR, true))).toBe("return (TsLeanCorpus.Input.Union_U.tsTag u)")
     expect(body(field(v("va", ref("A")), "_tag", STR, true))).toBe("return (_root_.Option.map (fun o => o._tag) va)")
   })
 })
