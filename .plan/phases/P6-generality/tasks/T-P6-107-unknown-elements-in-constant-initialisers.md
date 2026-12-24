@@ -78,3 +78,21 @@ Continues the paused work of wf137-impl-T-P6-107 (same claim, branch and worktre
 - Hubs: none held. baseline-only: not applicable (no full check run).
 - Deviations: `pnpm check` not run (above). No change to `touches`.
 - Open: none. / Next: T-P6-111, T-P6-112 and T-TRK-53 wait on this task.
+
+### 2026-12-24T14:53Z · wf142-rev-T-P6-107 · review → review (approved (train))
+- Did: PROTOCOL §9 steps 1 to 4 and the pre-merge gate of step 5. Rebased onto `main` e174f98bc: no conflict, the four new commits are plan-only (T-P6-108, T-P6-131, T-P6-133). Code tree unchanged from the one the gate ran on.
+- Diff: the deliverable only; `node scripts/check-plan.mjs --touches-diff T-P6-107` → exit 0; no tracker edit; `vitest.config.ts` adds one `SPAWNING_TESTS` row (inside, §8), so no §7 exception applies.
+- Acceptance, re-run:
+  - `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/unknown-elements-in-constants.test.ts` → exit 0, 5 passed, with Lean really run
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, `REUSED` in this run, 3512 passed, 229 files, record 829c6ae304e0f722
+  - `pnpm check` exits 0: left to the merge train (§9.1), unticked
+- Gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `gen-loop-examples.mjs --check`, `run-check.mjs --step 74-corpus-lean` and `--step 75-lake-corpus` → each exit 0; the 8 train-bounce guard files → exit 0, 312 passed; `heavy.mjs --kind suite -- npx vitest run packages/tsir` → exit 0, 2134 passed, record 530bf853c2d153b1.
+- Baseline-only: not applicable (no full check run by this review).
+- Probes: 26 hand-applied mutants (23 of `model-run.ts`, 3 of the test), 23 killed. Survivors: the two bounds of the array index (`<=` for `<`, no `>= 0`) are lines of `main` and equivalent, a JavaScript array read out of range is `undefined`; `extracted` answering `undecided` for `fails` gives the same refusal TSL-E502 with another lead-in, not a defect. Throwaway fixture against Node and real Lean, also on `main`'s `model-run.ts`: rows of `unknown[][]`, a `readonly unknown[]`, a record field of `unknown[]` and a reassigned `let` are refused on `main` and now hold Node's value; no constant `main` emits is refused.
+- Regenerated artifacts (R4): none listed; corpus unchanged.
+- Flakes: none.
+- Deviations: `pnpm check` not run by the implementer: accepted (§7, §9.1).
+- Open: a property read of an `unknown` value that is an array, reached by a predicate that admits arrays (`typeof v === "object" && v !== null`, then `v["0"]`), is refused TSL-E502 where Lean completes with Node's value. `main` refuses it too; the refusal is loud and outside this task (another row of the run). Not filed; reported to the orchestrator.
+
+train: ready
