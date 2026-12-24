@@ -177,3 +177,87 @@ export function switched(t: readonly [number, Three]): string {
       return t[1].kind
   }
 }
+// The receiver is a field read through a `?.` on a holder the checker narrowed to present: a parameter, a field, an
+// element. The predicate may lie.
+export interface Deep {
+  readonly oh?: Holder
+  readonly hs: readonly Holder[]
+}
+export function chainParam(h: Holder | undefined): string {
+  return claims(h?.s) ? h?.s._tag : "n"
+}
+export function chainField(d: Deep): string {
+  return claims(d.oh?.s) ? d.oh?.s._tag : "n"
+}
+export function chainElem(d: Deep): string {
+  return claims(d.hs[0]?.s) ? d.hs[0]?.s._tag : "n"
+}
+export function chainParamTested(h: Holder | undefined): boolean {
+  return claims(h?.s) && h?.s._tag === "A"
+}
+export function chainFieldTested(d: Deep): boolean {
+  return claims(d.oh?.s) && d.oh?.s._tag === "A"
+}
+export function chainElemTested(d: Deep): boolean {
+  return claims(d.hs[0]?.s) && d.hs[0]?.s._tag === "A"
+}
+// The same reads, the narrowing checked.
+export function checkedParam(h: Holder | undefined): string {
+  return h?.s._tag === "A" ? h?.s._tag : "n"
+}
+export function checkedField(d: Deep): string {
+  return d.oh?.s._tag === "A" ? d.oh?.s._tag : "n"
+}
+export function checkedElem(d: Deep): string {
+  return d.hs[0]?.s._tag === "A" ? d.hs[0]?.s._tag : "n"
+}
+export function checkedParamTested(h: Holder | undefined): boolean {
+  return h?.s._tag === "A" && h?.s._tag === "A"
+}
+export function checkedFieldTested(d: Deep): boolean {
+  return d.oh?.s._tag === "A" && d.oh?.s._tag === "A"
+}
+export function checkedElemTested(d: Deep): boolean {
+  return d.hs[0]?.s._tag === "A" && d.hs[0]?.s._tag === "A"
+}
+export function checkedSwitch(d: Deep): string {
+  switch (d.oh?.s._tag) {
+    case "A":
+      return d.oh?.s._tag
+    case "B":
+      return "is " + d.oh?.s._tag
+    default:
+      return "none"
+  }
+}
+export function chainTwice(h: Holder | undefined): string {
+  return h?.o?._tag === "A" ? h?.o?._tag : "n"
+}
+// Other reads through a `?.` on a present receiver.
+export function chainData(h: Holder | undefined): string {
+  return h?.s._tag === "A" ? h?.s.a : "n"
+}
+export function chainMergedData(s: S): string {
+  return isMore(s) ? s?.a : "n"
+}
+export function chainOption(h: Holder): boolean {
+  return h?.o === undefined
+}
+export function chainLength(d: Deep): number {
+  return d?.hs?.length
+}
+export function chainTupleLength(t: readonly [number, S]): number {
+  return t?.length
+}
+function same(s: S): S {
+  return s
+}
+export function chainCall(s: S): string {
+  return same(s)?._tag
+}
+export function chainVariantCall(s: S): string {
+  return variantOf(s)?._tag
+}
+export function chainDeclared(a: A): string {
+  return a?._tag
+}

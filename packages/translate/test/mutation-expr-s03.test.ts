@@ -50,6 +50,8 @@ const TYPES: readonly TsirTypeDecl[] = [
   { k: "union", id: tid("V"), name: "V", tagField: "kind", variants: [{ tag: "C", record: tid("C") }] } as unknown as TsirTypeDecl,
   { k: "typeofUnion", id: tid("SN"), name: "SN", members: [STR, NUM] } as unknown as TsirTypeDecl,
   { k: "alias", id: tid("ON"), name: "ON", typeParams: [], target: opt(NUM) } as unknown as TsirTypeDecl,
+  { k: "alias", id: tid("MR"), name: "MR", typeParams: [], target: opt(ref("R")) } as unknown as TsirTypeDecl,
+  { k: "alias", id: tid("MT"), name: "MT", typeParams: [], target: opt(tuple(NUM, STR)) } as unknown as TsirTypeDecl,
   rec("R", [
     ["n", NUM],
     ["o", NUM, true],
@@ -80,6 +82,8 @@ const PARAMS: Readonly<Record<string, TsirType>> = {
   va: ref("A"),
   r: ref("R"),
   or: opt(ref("R")),
+  mr: ref("MR"),
+  mt: ref("MT"),
   t: tuple(NUM, STR),
   ot: opt(tuple(NUM, STR)),
   xs: arr(NUM),
@@ -262,9 +266,9 @@ describe("o.f on a union", () => {
     expect(body(field(v("ou", opt(ref("U"))), "x", opt(NUM), true))).toBe(refusal)
   })
 
-  it("reads a plain union's tag through a ?. link too, and not a variant's (T-P6-145)", () => {
+  it("reads the tag through a ?. on a present receiver as through a plain link (T-P6-145)", () => {
     expect(body(field(v("u", ref("U")), "_tag", STR, true))).toBe("return (TsLeanCorpus.Input.Union_U.tsTag u)")
-    expect(body(field(v("va", ref("A")), "_tag", STR, true))).toBe("return (_root_.Option.map (fun o => o._tag) va)")
+    expect(body(field(v("va", ref("A")), "_tag", STR, true))).toBe('return (TsLean.JsString.ofUtf16 "A")')
   })
 })
 
@@ -278,7 +282,9 @@ describe("o.f on a tuple", () => {
       "refused TSL-E500: the member `.foo` of a tuple has no emission (a tuple is a product; only `length` and literal-index reads are modelled)",
     )
     const optional = "refused TSL-E500: `.length` of an optional tuple (`t?.length`) has no emission (a tuple is a product, not a list)"
-    expect(body(field(v("t", tuple(NUM, STR)), "length", NUM, true))).toBe(optional)
+    expect(body(field(v("mt", ref("MT")), "length", opt(NUM), true))).toBe(optional)
+    // A `?.` on a tuple that is present is the plain read (T-P6-145).
+    expect(body(field(v("t", tuple(NUM, STR)), "length", NUM, true))).toBe("return (TsLean.JsNum.int 2)")
     expect(body(field(v("ot", opt(tuple(NUM, STR))), "length", opt(NUM)))).toBe(optional)
   })
 })
@@ -295,6 +301,10 @@ describe("o?.f", () => {
     expect(body(field(v("or", opt(ref("R"))), "n", opt(NUM)))).toBe("return (_root_.Option.map (fun o => o.n) or)")
     expect(body(field(v("or", opt(ref("R"))), "o", opt(NUM), true))).toBe("return (_root_.Option.bind or (fun o => o.o))")
     expect(body(field(v("or", opt(ref("R"))), "p", opt(NUM), true))).toBe("return (_root_.Option.bind or (fun o => o.p))")
+    // An alias of an option is the option; a present receiver has no option to walk, whatever the link (T-P6-145).
+    expect(body(field(v("mr", ref("MR")), "n", opt(NUM), true))).toBe("return (_root_.Option.map (fun o => o.n) mr)")
+    expect(body(field(v("mr", ref("MR")), "p", opt(NUM), true))).toBe("return (_root_.Option.bind mr (fun o => o.p))")
+    expect(body(field(v("r", ref("R")), "n", NUM, true))).toBe("return r.n")
   })
 
   it("maps a projection named length on a record, which has no length row", () => {

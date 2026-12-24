@@ -470,7 +470,6 @@ function refuseMemberWhole(m: MemberNarrowing): never {
  * field is refused, and the tag is read by {@link storedUnionTag}. `undefined` when the receiver is no such value. */
 function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Emission | undefined {
   const obj = expr.obj
-  if (expr.optionalChain) return undefined
   const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(obj.obj.type, obj.name, ctx) : obj.k === "index" ? presentStored(obj, ctx) : undefined
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
@@ -865,8 +864,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     }
     case "field": {
       // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
-      // on a value declared at a variant it is that variant's literal.
-      const tagged = expr.optionalChain ? undefined : unionOf(expr.obj.type, declsOf(ctx))
+      // on a value declared at a variant it is that variant's literal. A `?.` on
+      // either changes nothing: the receiver is present.
+      const tagged = unionOf(expr.obj.type, declsOf(ctx))
       if (tagged !== undefined && expr.name === tagged.tagField) {
         const objTag = emitExpr(expr.obj, ctx)
         return { bindings: objTag.bindings, doc: raw(`(${tagFnName(ctx.lean, tagged)} ${arg(objTag.doc)})`) }
@@ -875,7 +875,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // the checker narrowed the nils away.
       const storedTag = expr.obj.type.k === "option" ? undefined : storedUnionTag(expr.obj, expr.name, ctx)
       if (storedTag !== undefined) return storedTag
-      const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, declsOf(ctx))
+      const narrowedTag = variantOf(expr.obj.type, declsOf(ctx))
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
         // The receiver is still evaluated: a call may throw, and a cast to the variant may fail.
         return { bindings: emitExpr(expr.obj, ctx).bindings, doc: raw(tagTerm(narrowedTag.tag)) }
@@ -902,11 +902,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return refuse("TSL-E500", `\`.${expr.name}\` of an ES \`Map\` value has no emission: a \`Map\` holds its entries apart from its properties, and its only property read is \`size\``)
       }
       const obj = member ?? emitExpr(expr.obj, ctx)
+      // A receiver that may be absent. The receiver's type decides, not the spelling: a `?.` on a receiver the checker
+      // narrowed to present reads a Lean value that is no `Option`, so it is the plain read (T-P6-145).
+      const receiverType = declResolver(declsOf(ctx)).resolve(expr.obj.type)
+      const chained = receiverType.k === "option" ? receiverType : undefined
       // A tuple is a Lean product, not a list or a record: its `length` is the constant arity (a built-in member row,
       // D-03), and it has no other member the model reads (T-CHK-06 audit rows 3, 7).
-      const tupleReceiver = receiverTuple(expr.obj.type, ctx)
+      const tupleReceiver = tupleOf(chained?.some ?? expr.obj.type, ctx)
       if (tupleReceiver !== undefined) {
-        if (expr.optionalChain || expr.obj.type.k === "option") {
+        if (chained !== undefined) {
           return refuse("TSL-E500", `\`.${expr.name}\` of an optional tuple (\`t?.${expr.name}\`) has no emission (a tuple is a product, not a list)`)
         }
         if (expr.name !== "length") return refuse("TSL-E500", `the member \`.${expr.name}\` of a tuple has no emission (a tuple is a product; only \`length\` and literal-index reads are modelled)`)
@@ -916,15 +920,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // (`o?.a.f`) is the same walk: the checker accepts a plain `.f` on the
       // chain's `T | undefined` only because the chain short-circuits, and the
       // value it reads from is still the Lean `Option` (T-BLT-10).
-      if (expr.optionalChain || expr.obj.type.k === "option") {
-        const inner = expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type
+      if (chained !== undefined) {
+        const inner = chained.some
         // `o?.f` over a `T | null | undefined` (`TsLean.Nilable`, T-P6-56): either nil short-circuits to `undefined`, so
         // the walk is over its payload as an `Option` (`val?`). A read whose own value would keep the two nils apart
         // (a field of `T | null` read through the chain: `T | null | undefined`) has no such walk: refused.
         if (expr.type.k === "option" && expr.type.none === "both") {
           return refuse("TSL-E500", `\`?.${expr.name}\` whose value is \`T | null | undefined\` (a \`null\` field read through an optional chain) has no emission`)
         }
-        const objDoc = expr.obj.type.k === "option" && expr.obj.type.none === "both" ? raw(`(TsLean.Nilable.val? ${arg(obj.doc)})`) : obj.doc
+        const objDoc = chained.none === "both" ? raw(`(TsLean.Nilable.val? ${arg(obj.doc)})`) : obj.doc
         // `length` is a built-in member row (D-03), not a record projection:
         // `List.length` is a `Nat`, the row is the `JsNum` (`Array.length`).
         const lengthRow = expr.name === "length" ? lengthRowOf(inner) : undefined

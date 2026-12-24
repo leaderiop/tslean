@@ -45,6 +45,14 @@ const ROWS: readonly Row[] = [
   ...each(["classTag"], [{ _tag: "Plain", n: 1 }, { _tag: "Other", m: 2 }]),
   ...each(["destructured", "asserted", "testedAsserted", "called", "testedCall", "declared", "testedDeclared"], [A]),
   ...each(["declaredOptional"], [A, undefined]),
+  ...each(["chainParam", "chainParamTested", "checkedParam", "checkedParamTested", "chainData"], [{ s: A }, { s: B }, undefined]),
+  ...each(["chainField", "chainFieldTested", "checkedField", "checkedFieldTested", "checkedSwitch"], [{ hs: [], oh: { s: A } }, { hs: [], oh: { s: B } }, { hs: [] }]),
+  ...each(["chainElem", "chainElemTested", "checkedElem", "checkedElemTested", "chainLength"], [{ hs: [{ s: A }] }, { hs: [{ s: B }, { s: A }] }, { hs: [] }]),
+  ...each(["chainTwice"], [{ s: B, o: A }, { s: A, o: B }, { s: A }, undefined]),
+  ...each(["chainOption"], [{ s: A }, { s: A, o: B }]),
+  ...each(["chainTupleLength"], [[1, A]]),
+  ...each(["chainCall"], [A, B]),
+  ...each(["chainMergedData", "chainVariantCall", "chainDeclared"], [A]),
 ]
 
 /** The model fails: Node throws on an absent value, or reads the tag of a value the model took whole as a variant it is not. */
@@ -52,6 +60,8 @@ const FAILS: readonly Row[] = [
   ...each(["always"], [undefined, null]),
   ...each(["alwaysElem"], [[]]),
   ...each(["destructured", "asserted", "testedAsserted"], [B]),
+  // A data field of a variant the value is not: Node reads `undefined`.
+  ...each(["chainMergedData"], [B]),
 ]
 
 interface Emitted {
@@ -117,15 +127,15 @@ describe("the tag of a value a type predicate narrowed (T-P6-145)", () => {
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: readonly unknown[]) => unknown>
     expect(new Set(ROWS.map((r) => r.fn))).toEqual(new Set(e.mod.functions.map((f) => f.name).filter((n) => n in exports)))
     // The lies are real in Node.
-    for (const [fn, arg] of [["localTag", B], ["field", { s: B }], ["member", [1, B]], ["elem", [B]], ["merged", B]] as const) expect(exports[fn]!(arg), fn).toBe("B")
+    for (const [fn, arg] of [["chainParam", { s: B }], ["chainField", { hs: [], oh: { s: B } }], ["chainElem", { hs: [{ s: B }] }], ["localTag", B], ["field", { s: B }], ["member", [1, B]], ["elem", [B]], ["merged", B]] as const) expect(exports[fn]!(arg), fn).toBe("B")
     const guards = ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))
     for (const row of FAILS) {
-      if (row.args[0] === B) expect(exports[row.fn]!(B), row.fn).toBe(row.fn === "testedAsserted" ? false : "B")
+      if (row.args[0] === B) expect(exports[row.fn]!(B), row.fn).toBe(row.fn === "testedAsserted" ? false : row.fn === "chainMergedData" ? undefined : "B")
       else expect(() => exports[row.fn]!(...row.args), row.fn).toThrow(TypeError)
       guards.push(`-- ${row.fn}(${row.args.map(shown).join(", ")}) fails\n#guard (match ${callOf(row, e)}.run with | some (.error (.model .unsupported)) => true | _ => false)`)
     }
     // A call whose result is declared at the variant runs before its tag is read.
-    for (const fn of ["called", "testedCall"]) {
+    for (const fn of ["called", "testedCall", "chainVariantCall"]) {
       expect(() => exports[fn]!(B), fn).toThrow("no A")
       guards.push(`#guard (match ${callOf({ fn, args: [B] }, e)}.run with | some (.error (.model _)) => false | some (.error _) => true | _ => false)`)
     }
