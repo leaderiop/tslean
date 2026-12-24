@@ -42,9 +42,10 @@ import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./
  *            option nor nil (`!(isOptionType(type) || isNilType(type))`), so the option is unwrapped with the failing
  *            `getDM`. An element of `unknown` values is the carrier, its absent value `.undef`: monadic only when read at
  *            a kind the checker narrowed it to (T-P6-100). A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
- *            A read (a local, a constant, a field, an index) of an option of a union the checker narrowed binds its payload's
- *            narrowing too (`narrowedPayload`, T-P6-97), decided from the declared type of the place, not here; so does a
- *            present tuple member of such a union, or of a tagged union read at a variant (`presentNarrowed`, T-P6-104, T-P6-113).
+ *            A read (a local, a constant, a field, an index) of an option of a union the checker narrowed (its kinds, or its
+ *            variant) binds its payload's narrowing too (`narrowedPayload`, T-P6-97, T-P6-140), decided from the declared
+ *            type of the place, not here; so does a present tuple member of such a union, or of a tagged union read
+ *            at a variant (`presentNarrowed`, T-P6-104, T-P6-113).
  *   rel      pure on two strings (`JsString.lt`), monadic otherwise (`JsStrNum.lt`, ToNumeric), or through its operands
  *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
  *            object, spreadUpdate, spreadMerge, array, typeTest, assumeCast, lambda
@@ -749,7 +750,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // The tag of an option of a union (`s?.success === true`, `true === s?.success`, T-P2-81) is an `Option`: a
       // present (non-option) other side is lifted to it explicitly, so an absent `s` (tag `undefined`) is unequal to
       // every tag value, whichever side the literal is on, without leaning on the elaborator's `Option` coercion.
-      if (optionTagUnion(expr.l, ctx) !== undefined || optionTagUnion(expr.r, ctx) !== undefined) {
+      if (optionTagOf(expr.l, ctx) !== undefined || optionTagOf(expr.r, ctx) !== undefined) {
         const lifted = (e: Emission, side: TsirExpr): LeanDoc => (side.type.k === "option" ? e.doc : raw(`(some ${arg(e.doc)})`))
         return { bindings, doc: binop(expr.negate ? "!=" : "==", lifted(l, expr.l), lifted(r, expr.r)) }
       }
@@ -863,7 +864,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // The tag of an option of a union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`) is the option of
       // the union's tag: absent when `u` is (T-P2-81). A projection on the `Option` itself does not elaborate.
-      const optionTagged = optionTagUnion(expr, ctx)
+      const optionTagged = optionTagOf(expr, ctx)
       if (optionTagged !== undefined) return emitOptionTag(optionTagged, expr.obj, ctx)
       // A union value (or an option of one) has one field of its own, the discriminant: any other property, a second
       // literal-typed candidate the discriminant rule did not choose included (T-P6-14), is a variant's, read only once
@@ -1268,9 +1269,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
         // An option of a union (`u?._tag === "Ok"` on `U | undefined`, T-P2-81): an absent `u` has the tag `undefined`,
         // never equal to a tag literal (ECMA-262 §7.2.15), so the test holds only on a present value of that variant.
-        const optionUnion = expr.arg.type.k === "option" ? unionOf(expr.arg.type.some, declsOf(ctx)) : undefined
-        if (optionUnion !== undefined) {
-          const tag = emitOptionTag(optionUnion, expr.arg, ctx)
+        const optionTag = optionTagFn(expr.arg.type, undefined, ctx) ?? optionRecordTag(expr.arg.type, ctx)
+        if (optionTag !== undefined) {
+          const tag = emitOptionTag(optionTag, expr.arg, ctx)
           return { bindings: tag.bindings, doc: paren(binop("==", tag.doc, raw(`(some ${arg(literal)})`))) }
         }
         // Already narrowed to a variant: the answer is static.
@@ -1628,18 +1629,19 @@ function heldType(expr: TsirExpr, ctx: DeclarationScope): TsirType {
   return typeofNarrowing(payload, read.some, declsOf(ctx), ctx.lean) === undefined ? expr.type : { ...read, some: payload }
 }
 
-/** The VALUE of a read held at a wider option than its type ({@link heldType}, T-P6-97): `return x` of an
- * `x: string | Date | null` after `if (x instanceof Date) return`. An absent value stays absent, each nil its own, and a
- * present one is narrowed as a present read is (`narrow`): through the declared union's `tsAs_<tag>`, a wrong narrowing a
- * model failure, never a wrong value. Any other read is as emitted. */
+/** The VALUE of a read held at a wider option than its type (T-P6-97, T-P6-140): `return x` of an
+ * `x: string | Date | null` after `if (x instanceof Date) return`, or of a `u: U | undefined` of a tagged union after
+ * `if (u?._tag === "B") return`. An absent value stays absent, each nil its own, and a present one is narrowed as a present
+ * read is ({@link presentNarrowing}: the kinds, or the variant through the declared union's `tsAs_<tag>`), a wrong
+ * narrowing a model failure, never a wrong value. Any other read is as emitted. */
 function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope): Emission {
-  const held = heldType(expr, ctx)
-  if (held === expr.type || held.k !== "option") return read
-  const types = declResolver(declsOf(ctx))
-  const to = types.resolve(expr.type) as typeof held
-  const member = typeofNarrowing(held.some, to.some, declsOf(ctx), ctx.lean)
+  // No place is read: a node the translator synthesises, which carries no recorded type, included.
+  if (storedType(expr, ctx) === undefined) return read
+  const to = declResolver(declsOf(ctx)).resolve(expr.type)
+  if (to.k !== "option") return read
+  const narrow = presentNarrowing({ ...expr, type: to.some }, "kind", ctx)
   const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
-  return member === undefined ? read : optionOfNarrowed(read, (present) => narrowedKind(member, present, "kind", ctx), held.none === "both", base, ctx)
+  return narrow === undefined ? read : optionOfNarrowed(read, narrow, to.none === "both", base, ctx)
 }
 
 /** `read` (a value of a union of primitive members) taken through `member`, its function to the kinds the checker narrowed
@@ -1668,8 +1670,8 @@ function optionOfNarrowed(read: Emission, narrow: (present: string) => Emission,
   }
 }
 
-/** The declared type of the present value of the index read `expr`: the type of its element or tuple member, without its
- * nils; `undefined` when no element type is declared for it ({@link storedType}). */
+/** The declared type of the present value of the read `expr`: the type of its place (an element or a tuple member, for an
+ * index read), without its nils; `undefined` when no type is declared for it ({@link storedType}). */
 function presentStored(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
   const stored = storedType(expr, ctx)
   if (stored === undefined) return undefined
@@ -1677,12 +1679,12 @@ function presentStored(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefi
   return at.k === "option" ? at.some : at
 }
 
-/** How the present value of the index read `expr` is taken from the union its element or tuple member is declared at to
- * what the checker narrowed the read to: the kinds of a union of primitive members (`typeofNarrowing`, T-P6-104), or the
+/** How the present value of the read `expr` (an index, or any place that may still be absent, {@link narrowedPayload}) is
+ * taken from the union its place is declared at to what the checker narrowed the read to: the kinds of a union of primitive members (`typeofNarrowing`, T-P6-104), or the
  * variant of a tagged union (`variantNarrowing`, T-P6-113). As for a local (`narrow`) or a field, a wrong narrowing is a
  * model failure, never a wrong value, and a value narrowed by a type predicate to an intersection is refused whole
- * (T-P6-42; a field read of it is {@link memberFieldReceiver}'s). `undefined` when the read is not narrowed, or may still
- * be absent ({@link narrowedPayload}). `base` names the binding of a kind. */
+ * (T-P6-42; a field read of it is {@link memberFieldReceiver}'s). `undefined` when the read is not narrowed.
+ * `base` names the binding of a kind. */
 function presentNarrowing(expr: TsirExpr, base: string, ctx: DeclarationScope): ((present: string) => Emission) | undefined {
   const stored = presentStored(expr, ctx)
   if (stored === undefined) return undefined
@@ -2947,16 +2949,32 @@ export function emitExprDo(expr: TsirExpr, ctx: DeclarationScope): string {
   return [""].concat(bindings).concat([render(doc)]).join("\n").replace(/^\n/, "")
 }
 
-/** The union whose tag `expr` reads on an option of it (`u?._tag`, `s?.success` on `U | undefined`, T-P2-81). */
-function optionTagUnion(expr: TsirExpr, ctx: DeclarationScope): ReturnType<typeof unionOf> {
-  if (expr.k !== "field" || expr.obj.type.k !== "option") return undefined
-  const union = unionOf(expr.obj.type.some, declsOf(ctx))
-  return union !== undefined && expr.name === union.tagField ? union : undefined
+/** How the tag `name` of the present value of `type`, an option of a tagged union (`u?._tag`, `s?.success` on
+ * `U | undefined`, T-P2-81) or of one variant of it (T-P6-140: the constructor carries the tag, the variant's record does
+ * not), is read: the Lean function from the payload. `undefined` for any other type or name. */
+function optionTagFn(type: TsirType, name: string | undefined, ctx: DeclarationScope): string | undefined {
+  if (type.k !== "option") return undefined
+  const union = unionOf(type.some, declsOf(ctx))
+  if (union !== undefined) return name === undefined || name === union.tagField ? tagFnName(ctx.lean, union) : undefined
+  const variant = variantOf(type.some, declsOf(ctx))
+  if (variant === undefined || (name !== undefined && name !== variant.union.tagField)) return undefined
+  return `(fun _ => ${tagTerm(variant.tag)})`
 }
 
-/** The tag of `value`, an option of `union`, as an `Option`: absent for either nil of a `U | null | undefined`, whose
- * carrier is read through {@link chainOption} (T-P6-128). */
-function emitOptionTag(union: NonNullable<ReturnType<typeof unionOf>>, value: TsirExpr, ctx: DeclarationScope): Emission {
+/** {@link optionTagFn} of the field read `expr`; `undefined` when it reads no tag of an option. */
+function optionTagOf(expr: TsirExpr, ctx: DeclarationScope): string | undefined {
+  return expr.k === "field" ? optionTagFn(expr.obj.type, expr.name, ctx) : undefined
+}
+
+/** The tag of `value`, an option read by `tagFn` ({@link optionTagFn}), as an `Option`: absent for either nil of a
+ * `U | null | undefined`, whose carrier is read through {@link chainOption} (T-P6-128). */
+function emitOptionTag(tagFn: string, value: TsirExpr, ctx: DeclarationScope): Emission {
   const option = chainOption(emitExpr(value, ctx), value.type, declResolver(declsOf(ctx)))
-  return { bindings: option.bindings, doc: raw(`(_root_.Option.map ${tagFnName(ctx.lean, union)} ${arg(option.doc)})`) }
+  return { bindings: option.bindings, doc: raw(`(_root_.Option.map ${tagFn} ${arg(option.doc)})`) }
+}
+
+/** The tag of an option of a record that holds it as a field (a class of a union of Effect data classes the checker
+ * narrowed to it, `classNarrowing`, T-P6-140): the field's projection. `undefined` for any other type. */
+function optionRecordTag(type: TsirType, ctx: DeclarationScope): string | undefined {
+  return type.k === "option" && heldTag(type.some, "_tag", declsOf(ctx)) !== undefined ? `(fun o => o.${projName("_tag")})` : undefined
 }
