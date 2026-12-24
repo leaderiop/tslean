@@ -6,7 +6,7 @@
 
 | Epic | Programme | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | R1 | 1 | 0 | 0 | 1 | 0 | 0 | 55 | 0 | 57 | 93 % |
+| [TRK](epics/TRK/README.md) | R1 | 0 | 1 | 0 | 1 | 0 | 0 | 55 | 0 | 57 | 93 % |
 | [BUG](epics/BUG/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | — | 1 | 0 | 0 | 1 | 0 | 0 | 272 | 0 | 274 | 99 % |
+| **all** | — | 0 | 1 | 0 | 1 | 0 | 0 | 272 | 0 | 274 | 99 % |
 
 Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 3 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,15 +27,13 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 3 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them |  | M | front | — |
+_None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 - `packages/front/src/lower/expr.ts`: 1/2 (T-P6-112)
 - `packages/translate/src/expr.ts`: 1/2 (T-P6-138)
-- `packages/tsir/src/builtins/forms.ts`: 0/2
+- `packages/tsir/src/builtins/forms.ts`: exclusive (T-TRK-52)
 - `packages/translate/src/facade.ts`: 0/2
 
 ## 3. External waits
@@ -153,7 +151,7 @@ _None._
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
-| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-TRK-51 (`done`), T-TRK-52 (`todo`), T-TRK-53 (`done`), T-TRK-54 (`done`), T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`done`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-TRK-51 (`done`), T-TRK-52 (`claimed`), T-TRK-53 (`done`), T-TRK-54 (`done`), T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`done`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`done`), T-BLT-09 (`done`), T-BLT-17 (`done`) | closed |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-TRK-49 (`done`), T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
@@ -465,7 +463,7 @@ T-TRK-52 → T-TRK-EXIT
 | [T-TRK-49](epics/TRK/tasks/T-TRK-49-one-owner-alias-site.md) | No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one | `done` | wf131-impl-T-TRK-49 | S |  | W0 | — | D-03 | C03.3 | — |
 | [T-TRK-50](epics/TRK/tasks/T-TRK-50-census-readonly-private-tmp.md) | `tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root | `done` | wf133-impl-T-TRK-50 | S |  | W0 | — | D-01 | T47 | — |
 | [T-TRK-51](epics/TRK/tasks/T-TRK-51-form-id-sets-in-front-lowering-again.md) | The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so | `done` | wf143-impl-T-TRK-51 | M |  | W0 | — | D-03 | C03.1 | — |
-| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `todo` | — | M |  | W1 | T-TRK-51, T-P6-108, T-P6-141 | D-03 | C03.1 | — |
+| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `claimed` | wf147-impl-T-TRK-52 | M |  | W1 | T-TRK-51, T-P6-108, T-P6-141 | D-03 | C03.1 | — |
 | [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided | `done` | wf145-impl-T-TRK-53 | M |  | W0 | T-P6-107, T-P6-129 | D-03 | C03.1 | — |
 | [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so | `done` | wf146-impl-T-TRK-54 | M |  | W0 | — | D-03 | C03.1, C03.6 | — |
 | [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `done` | wf145-impl-T-TRK-55 | M | soundness | W0 | T-P6-129 | D-04 | C04.2 | — |
