@@ -23,6 +23,7 @@ touches:
   - "packages/drt/test/fixtures/record-member-union/**"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
+  - "fixtures/README.md"
 kpis: [TSL-S3]
 adrs: []
 evidence: []
