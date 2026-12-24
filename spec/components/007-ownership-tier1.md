@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.39 |
+> | Revision | 1.40 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.40 (2026-12-24): CCR-EL-382 — T-P6-151 states in §6, *A member on the prototype*, the refusal T-P6-141 added: a widening whose missing optional field is a method or a get accessor of the value's class, or of a base, is `TSL-E305` whether or not the value is exact, because JavaScript finds the member on the prototype and the translation fills the field with its absent value. Text only: the code is unchanged. |
 > | Change History | 1.39 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; TSL-C3; EL-COMP-008 revision 1.111, EL-COMP-013 revision 1.27) states in §9, *A supplied function*, what admits a value handed to a function parameter. Of a function its module does not export, and whose every call the program holds, the bodies those calls hand it decide, with no assumption. Of an exported one, the function comes from code outside the program: the call is admitted under a located reliance, that the function writes nothing it is handed and keeps none of it, stated in the entry `a:function-input.<name>.<n>` of the call. Every other function value of unknown body stays `TSL-E309`. Before, both were refused. |
 > | Change History | 1.38 (2026-12-24): CCR-EL-376 — T-P6-108 (TSL-C3; EL-COMP-005 revision 1.40 §3 and §6) adds §6 *The record member of a union*: what `typeof`, `instanceof Date` and `Array.isArray` rely on when a member of the union is a record (`string \| Options`, `DateInput \| FormatOptions`). Each such test carries a located `a:realm.6.<name>.<n>`; a flow into the record member of a value that is no object record is `TSL-E305`, as into the record itself. §10 names the tests among the sixth assumption's reliances. The statement of realm.6 is unchanged |
 > | Change History | 1.37 (2026-12-23): CCR-EL-362 — T-P6-81 states what the code does since T-P6-57 (CCR-EL-360; EL-COMP-005 §6; realm.7). §10 *Located reliances*: each test `x instanceof Date` relies on the seventh assumption, next to the member calls and numbered with them in source order, and the two are its whole trusted surface; *No other value becomes one*: a cast into a union with a `Date` member (`string \| Date`) of a value that is neither a primitive nor typed with that `Date` is refused `TSL-E305`, as a cast into `Date`; *Excluded inputs* states the answer of the test on each. §13 names the tests among the per-declaration reliances. The statement of realm.7, the rules and the code are unchanged. |
@@ -605,6 +606,21 @@ Such a widening (also below a field, an array element, an option, or a function'
 result) is refused with `TSL-E305` unless the value is exact (deeply exact when the missing field is
 below the value). This is independent of the realm assumptions, and it covers the admitted spread's
 result flowing into a wider shape (`const n: Noted = { ...r }`).
+
+*A member on the prototype (T-P6-141).* Exactness speaks of a value's own keys, and a class instance
+also has the members of its prototype. The record of a class holds its fields only, so an instance
+converted to a record type with an optional field `inner` would get the absent value there even when
+its class has a method or a get accessor `inner`, which JavaScript finds: with
+`class C { readonly n: number = 1; inner(): number { return 1 } }` and
+`interface I { readonly n: number; readonly inner?: () => number }`, `const i: I = new C()` reads the
+method. A widening whose missing optional field is a method or a get accessor of the value's class,
+or of a base of it, is therefore refused with `TSL-E305` whether or not the value is exact: a new
+instance and a parameter declared `//@ exact` are refused as any other. The rule holds at every flow
+site and at every depth *Widening* reaches (a field, an element, an option, a union's variant, a
+function's parameter or result). An optional field that no such member supplies, a static member of
+the name included, keeps the rule above, so an exact instance is admitted there. A spread of the
+instance (`{ ...new C() }`) copies its own keys only: the result has no such member, and the rule
+above decides it.
 
 *Non-record values (T-P3-15).* Structural typing lets a value whose runtime kind is not an
 object record — an array or tuple, a string, a number, a boolean, a bigint, an enum member, a

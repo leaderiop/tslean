@@ -3,7 +3,7 @@ id: T-P6-151
 title: "EL-COMP-007 §6 states that exactness does not excuse a member an instance finds on its prototype"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf151-impl-T-P6-151
 claimed_at: 2026-12-24T23:09Z
 size: S
