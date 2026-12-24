@@ -556,7 +556,11 @@ export function callableShape(ctx: TypeMapContext, type: CheckerType, readAsReco
 function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string | undefined {
   const symbol = certain(() => ctx.adapter.typeSymbol(type))
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
-  return ctx.adapter.symbolName(symbol)
+  const name = ctx.adapter.symbolName(symbol)
+  if (name !== "default") return name
+  // `export default interface I`: the symbol is named `default`, the refusal names the declaration (T-P6-148).
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol)) as unknown as { readonly name?: { readonly text?: string } } | undefined
+  return declaration?.name?.text ?? name
 }
 
 /** An instantiation of a generic interface (T-P0-31): the generic's symbol id and name, and its type arguments in the

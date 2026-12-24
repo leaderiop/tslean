@@ -71,6 +71,29 @@ interface CollectProgress {
   current: { readonly statement: Node; readonly file: SourceFile } | undefined
 }
 
+/** The name of a default export's symbol, whatever its declaration is called (ECMA-262 §16.2.3). A reserved word, so no
+ * declaration has it as its identifier. */
+const DEFAULT_EXPORT = "default"
+
+/** The names the name caches hold a declaration under (T-P6-148): its identifier, which its id, its outcome row and a source
+ * reference spell, and for `export default class C` (or `interface I`) also `default`, the name of the symbol its type has. */
+function cacheNames(statement: Node): readonly string[] {
+  const view = statement as unknown as { readonly name?: { readonly text?: unknown }; readonly modifiers?: readonly Node[] }
+  const name = view.name?.text
+  if (typeof name !== "string") return []
+  return (view.modifiers ?? []).some((modifier) => modifier.kind === SyntaxKind.DefaultKeyword) ? [name, DEFAULT_EXPORT] : [name]
+}
+
+/** Cache the refusal of a declaration under each of its names, so every reference to it re-refuses. */
+function cacheRefusal(ctx: TypeMapContext, statement: Node, refusal: Diagnostic): void {
+  for (const name of cacheNames(statement)) caches(ctx).aliases.set(name, refusal)
+}
+
+/** Cache the id of a declaration under each of its names. */
+function cacheId(ctx: TypeMapContext, statement: Node, id: TypeId): void {
+  for (const name of cacheNames(statement)) caches(ctx).ids.set(name, id)
+}
+
 const declarationKey = (statement: Node, file: SourceFile): string => `${file.fileName}:${statement.getStart(file)}:${statement.getEnd()}`
 
 /** The refusal of a declaration the collection set aside: located at the statement, so the lowering's outcome for it is refused
@@ -90,7 +113,7 @@ function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file:
       : refuse("TSL-E241", statement, file, `the collection of the type declaration ${label} failed: ${panic.message}`, ctx.repoRoot)
   caches(ctx).diagnostics.push(diagnostic)
   if (typeof name === "string" && !(panic instanceof InfiniteLiteralTypeError)) {
-    caches(ctx).aliases.set(name, diagnostic)
+    cacheRefusal(ctx, statement, diagnostic)
     caches(ctx).unreadable.add(name)
     // T-CHK-47 (C09.50): a set-aside enum never reached pass 3, so its members are in no refused-enum key, and a type that
     // names them (`Mixed.A`, `Mixed.A | Mixed.B`, `Mixed.A | "z"`) would map as the bare string literals. Its keys are
@@ -152,8 +175,10 @@ function collectTypeDeclsOnce(
       const nameNode = declaration.name
       if (nameNode === undefined) continue
       const nameSymbol = certain(() => ctx.adapter.symbolAt(nameNode))
-      const name = nameSymbol === undefined ? undefined : ctx.adapter.symbolName(nameSymbol)
-      if (name === undefined) continue
+      if (nameSymbol === undefined) continue
+      // The identifier, as the lowering names the declaration: the symbol of a default export is named `default` (T-P6-148).
+      const symbolName = ctx.adapter.symbolName(nameSymbol)
+      const name = symbolName === DEFAULT_EXPORT ? cacheNames(statement)[0]! : symbolName
       const type = certain(() => ctx.adapter.typeAt(nameNode))
       if (type === undefined) continue
       // A declaration of a file outside the repository root has no id (an id's
@@ -199,16 +224,16 @@ function collectTypeDeclsOnce(
       // reference site (a parameter, a field, a return type, an alias, an intersection member) re-refuses with it.
       const callable = callableObjectRefusal(ctx, callableShape(ctx, entry.type, true), entry.declaration, `interface ${entry.name}`)
       if (callable !== undefined) {
-        caches(ctx).aliases.set(entry.name, callable)
+        cacheRefusal(ctx, entry.declaration, callable)
         caches(ctx).diagnostics.push(callable)
       } else if (certain(() => ctx.adapter.indexInfos(entry.type)).length > 0) {
         const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
-        caches(ctx).aliases.set(entry.name, refusal)
+        cacheRefusal(ctx, entry.declaration, refusal)
         // T-P0-28: the refusal is a located diagnostic of the module, not
         // only a cache entry.
         caches(ctx).diagnostics.push(refusal)
       } else {
-        caches(ctx).ids.set(entry.name, entry.id)
+        cacheId(ctx, entry.declaration, entry.id)
       }
     }
     if (entry.kind === SyntaxKind.EnumDeclaration) {
@@ -219,7 +244,7 @@ function collectTypeDeclsOnce(
     // fields, registered like an interface (T-P5-02).
     if (entry.kind === SyntaxKind.ClassDeclaration) {
       const data = dataClassOf(ctx.adapter, entry.declaration)
-      if (data !== undefined && !data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
+      if (data !== undefined && !data.hasMembers) cacheId(ctx, entry.declaration, entry.id)
     }
   }
 
@@ -282,22 +307,25 @@ function collectTypeDeclsOnce(
   const recordClasses = new Map<Node, RecordClassShape>()
   // Each cached class refusal and its class: an alias whose target maps to one is refused at the alias (pass 5).
   const classRefusals = new Map<Diagnostic, { readonly id: TypeId; readonly name: string }>()
-  // Declaration merging joins the declarations of one name in one module scope: an interface of the class's name in its file.
-  const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).map((entry) => `${entry.file.fileName}#${entry.name}`))
+  // Declaration merging joins the declarations of one symbol in one module scope: an interface of the class's name in its
+  // file, or two default exports, whatever each is called (`export default class A` and `export default interface B`).
+  const mergeKeys = (file: SourceFile, statement: Node): readonly string[] => cacheNames(statement).map((name) => `${file.fileName}#${name}`)
+  const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).flatMap((entry) => mergeKeys(entry.file, entry.declaration)))
   // An interface a contained panic set aside is not gathered, and still merges with its class (T-P6-102).
   const asideInterfaces = new Set((files ?? [ctx.sourceFile]).flatMap((file) => file.statements
     .filter((statement) => statement.kind === SyntaxKind.InterfaceDeclaration && asideKeys.has(declarationKey(statement, file)))
-    .map((statement) => `${file.fileName}#${(statement as InterfaceDeclaration).name.text}`)))
+    .flatMap((statement) => mergeKeys(file, statement))))
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.ClassDeclaration) continue
     if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
-    if (asideInterfaces.has(`${entry.file.fileName}#${entry.name}`)) {
+    const keys = mergeKeys(entry.file, entry.declaration)
+    if (keys.some((key) => asideInterfaces.has(key))) {
       // Its record would be admitted without the interface's fields: the class is refused with the interface.
       caches(ctx).diagnostics.push(refuse("TSL-E241", entry.declaration, entry.file, `the collection of the interface merged with class ${entry.name} failed`, ctx.repoRoot))
       continue
     }
-    if (isAmbientClass(entry.declaration) || interfaceNames.has(`${entry.file.fileName}#${entry.name}`)) {
+    if (isAmbientClass(entry.declaration) || keys.some((key) => interfaceNames.has(key))) {
       caches(ctx).diagnostics.push(typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (an ambient or merged class is outside v0 records)`))
       continue
     }
@@ -306,7 +334,7 @@ function collectTypeDeclsOnce(
     // position names, exactly as the lib's `Error` type is not mapped to it. Its type is refused at every use.
     if (isErrorClassShape(shape)) {
       const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} extends ${shape.error}: its instance is the modelled error value, which only \`new\` builds (a type position does not name it)`)
-      caches(ctx).aliases.set(entry.name, refusal)
+      cacheRefusal(ctx, entry.declaration, refusal)
       caches(ctx).diagnostics.push(refusal)
       classRefusals.set(refusal, { id: entry.id, name: entry.name })
       continue
@@ -317,12 +345,12 @@ function collectTypeDeclsOnce(
     if (isRecordClassRefusal(shape) || firstNonFiniteLiteral(entry.declaration) !== undefined) {
       const cause = isRecordClassRefusal(shape) ? `${shape.code} ${shape.detail}` : "TSL-E218 spells a numeric literal that is not a finite double"
       const refusal = typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name}: ${cause}`)
-      caches(ctx).aliases.set(entry.name, refusal)
+      cacheRefusal(ctx, entry.declaration, refusal)
       caches(ctx).diagnostics.push(refusal)
       classRefusals.set(refusal, { id: entry.id, name: entry.name })
       continue
     }
-    caches(ctx).ids.set(entry.name, entry.id)
+    cacheId(ctx, entry.declaration, entry.id)
     caches(ctx).recordClasses.set(entry.id, { name: entry.name, fields: new Set(shape.fields.map((field) => field.key)), getters: new Set(shape.getters.map((getter) => getter.key)) })
     recordClasses.set(entry.declaration, shape)
   }
@@ -529,7 +557,7 @@ function collectTypeDeclsOnce(
     const entry = nameOf.get(id)
     if (entry !== undefined) {
       caches(ctx).ids.delete(entry.name)
-      caches(ctx).aliases.set(entry.name, diagnostic)
+      cacheRefusal(ctx, entry.declaration, diagnostic)
     }
   }
   return caches(ctx).decls

@@ -60,7 +60,7 @@ describe("a class whose record the type mapper refused has a refused row (T-P6-1
   it("a default export with a name, whose symbol is `default`", async () => {
     const e = await project({ "a.ts": ["export default class C { readonly v!: unknown", STATIC] })
     expect(rows(e)).toEqual(["a.ts#C refused TSL-E101", "a.ts#C.s extracted"])
-    expect(located(e, "class default is refused, field v")).toEqual(["src/a.ts:1 TSL-E101"])
+    expect(located(e, "class C is refused, field v")).toEqual(["src/a.ts:1 TSL-E101"])
   })
 
   it("each class carries the diagnostic located at it: a base, its derived class, and the same class of another module", async () => {
