@@ -62,6 +62,7 @@ describe("an optional field named as an Object.prototype member (T-P6-144)", () 
       "export const w = (): boolean => v({})",
     ])
     expect(refusals(e)).toEqual(["2 C hasOwnProperty"])
+    expect(e.program.diagnostics.map((d) => d.message).join("\n")).toContain("field `hasOwnProperty` is optional and")
     expect([outcome(e, "t:src/a.ts#C"), outcome(e, "v:src/a.ts#v")]).toEqual(["refused TSL-E310", "refused TSL-E310"])
     expect(outcome(e, "v:src/a.ts#w")).toMatch(/^refused/)
   })
@@ -115,6 +116,7 @@ describe("a required field named as an Object.prototype member (T-P6-144)", () =
       "export const l = (c: { readonly toLocaleString: (() => string) | undefined }): boolean => c.toLocaleString === undefined",
     ])
     expect(refusals(e)).toEqual(["1 C toLocaleString", "4 - toLocaleString"])
+    expect(e.program.diagnostics.map((d) => d.message).join("\n")).toContain("field `toLocaleString` admits `undefined` and")
     expect(["v", "u", "l"].map((name) => outcome(e, `v:src/a.ts#${name}`))).toEqual(["refused TSL-E310", "refused TSL-E217", "refused TSL-E310"])
   })
 
