@@ -42,5 +42,6 @@ A function that keeps its argument and writes it later is as bad as one that wri
 ## Consequences
 
 - Every theorem over a declaration of case (b), and over its callers, lists the reliance (EL-COMP-013 §3, §4). DRT does not test it: a declaration with a function-typed parameter is not run.
+- qadi's `fieldsClause` (`fields.map(term)`, an exported function's parameter) is extracted (96/986).
 - `calendarDiff` is extracted once `diff`, its only caller, is. Until then case (a) refuses it.
 - No gate, KPI threshold or census rule changes.
