@@ -516,7 +516,11 @@ function closeOverRefusedDependencies(
  * the number of refusals. */
 export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string): number {
   const lowered = new Set(program.modules.map((m) => m.path))
-  const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: withoutLostRecords(outcomes) }, presentDeclarations(program))
+  // A refused type row says nothing about code (T-P6-130). A class lowered member by member that lost only its record is judged
+  // by its members' rows: with its own row too, the body of each extracted member would be code the model does not run. A
+  // statement left without a row (a class refused whole, an enum) is such code.
+  const ofCode = outcomes.filter((outcome) => outcome.status !== "refused" || !outcome.decl.startsWith("t:"))
+  const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode }, presentDeclarations(program))
   // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): a call signature is
   // refused with its implementation, for the same state or for naming the function itself. A declaration refused at its own
   // statement is reported there only (a refusal lies in its declaration's file, so the offset tells); one refused only
@@ -526,19 +530,6 @@ export function refuseUnmodelledModuleState(program: TsirProgram, project: Loade
   const reported = new Set(refusals.filter(atOwn).map((refusal) => refusal.decl))
   refuseAfterLowering(program, outcomes, refusals.filter((refusal) => atOwn(refusal) || !reported.has(refusal.decl)))
   return refusals.length
-}
-
-/** The outcomes that say which code the model carries: all but the refused row of a class whose members have rows of their
- * own (T-P6-130). Such a class was lowered member by member and lost only its record, so its members' rows tell whether its
- * code is modelled; counted, its row would make every member's body code the model does not run. A class refused whole
- * without a member's row keeps its own. */
-function withoutLostRecords(outcomes: readonly DeclarationOutcome[]): readonly DeclarationOutcome[] {
-  const owners = new Set<string>()
-  for (const { decl } of outcomes) {
-    const dot = decl.indexOf(".", decl.indexOf("#"))
-    if (decl.startsWith("v:") && dot !== -1) owners.add(`t:${decl.slice("v:".length, dot)}`)
-  }
-  return outcomes.filter((outcome) => outcome.status !== "refused" || !owners.has(outcome.decl))
 }
 
 /** A declaration the post-lowering analyses refuse (the thrown-type rules,

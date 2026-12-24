@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import type { Extraction } from "./support/extract-cache.ts"
@@ -17,6 +17,7 @@ function project(files: Readonly<Record<string, readonly string[]>>): Promise<Ex
   const dir = mkdtempSync(join(tmpdir(), "tsl-class-row-"))
   scratch.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["es2022"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] }, include: ["src"] }))
+  symlinkSync(resolve(import.meta.dirname, "../../../node_modules"), join(dir, "node_modules"))
   mkdirSync(join(dir, "src"))
   for (const [name, lines] of Object.entries(files)) writeFileSync(join(dir, "src", name), [...lines, ""].join("\n"))
   return extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -93,6 +94,24 @@ describe("a class whose record the type mapper refused has a refused row (T-P6-1
     expect(all).toContain("a.ts#K refused TSL-E244")
     expect(all).toContain("a.ts#r refused TSL-E217")
   })
+
+  it("a class refused whole is still such code", async () => {
+    const e = await project({ "a.ts": ["export const K: number[] = [1]", "export class C { n: number = 1", "  static w(): void { K[0] = 2 } }"] })
+    expect(rows(e)).toEqual(["a.ts#C refused TSL-E121", "a.ts#K refused TSL-E244"])
+  })
+
+  it("a service class, whose row is `typeOnly`, is judged as before", async () => {
+    const e = await project({
+      "a.ts": [
+        "import { Context, Effect } from \"effect\"",
+        "export const K: readonly number[] = [1]",
+        "export interface Shape { readonly put: (n: number) => Effect.Effect<number> }",
+        "export class Store extends Context.Service<Store, Shape>()(\"Store\") {",
+        "  static readonly put = (n: number) => { let a: number[] = []; a.push(n); const l = a.length + K.length; return Store.use((s) => s.put(l)) } }",
+      ],
+    })
+    expect(rows(e)).toEqual(["a.ts#K refused TSL-E244", "a.ts#Shape typeOnly", "a.ts#Store typeOnly", "a.ts#Store.put refused TSL-E244"])
+  })
 })
 
 describe("a class without a name has no record to key: its row is refused TSL-E121 at the class (T-P6-130)", () => {
@@ -118,6 +137,7 @@ describe("the row of a class is not changed where another rule decides it (T-P6-
     ["merged with an interface that maps", ["export class C {", STATIC, "export interface C { readonly n?: number }"], ["a.ts#C extracted", "a.ts#C.constructor extracted", "a.ts#C.s extracted"]],
     ["a literal past the double range is the cause", ["export class C {", "  static s(): number { return 1e999 } }"], ["a.ts#C refused TSL-E218"]],
     ["the same, in a class with no other member to extract", ["export class C { readonly n: number = 1e999 }"], ["a.ts#C refused TSL-E218"]],
+    ["the same, where no query meets the literal and the class has no other row", ["export class C { readonly a!: number", "  readonly n: number = 1e999 }"], ["a.ts#C refused TSL-E218"]],
     ["the same, in a class without a name", ["export default class { readonly n: number = 1e999 }"], ["a.ts#<anonymous> refused TSL-E218"]],
     ["the same, in a class without a name or a lowered member", ["export default class { readonly n!: 1e999 }"], ["a.ts#<anonymous> refused TSL-E218"]],
   ])("%s", async (_, source, expected) => {
