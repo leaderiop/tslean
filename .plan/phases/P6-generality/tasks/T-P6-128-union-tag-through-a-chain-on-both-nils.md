@@ -3,7 +3,7 @@ id: T-P6-128
 title: "The tag of a union read through `?.` on `U | null | undefined` (`u?._tag`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf143-impl-T-P6-128
 claimed_at: 2026-12-24T17:51Z
 size: S
