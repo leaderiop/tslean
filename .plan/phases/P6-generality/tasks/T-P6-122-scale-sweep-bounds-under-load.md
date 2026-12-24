@@ -3,7 +3,7 @@ id: T-P6-122
 title: "scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf141-impl-T-P6-122
 claimed_at: 2026-12-24T12:03Z
 size: M
