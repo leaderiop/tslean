@@ -176,5 +176,5 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
   - Worker count, `packages/front` through `--kind full`, order 8, 4, 4, 8: 8 workers → 9742 passed twice (612 s and 888 s; mean load 24.9 and 50.4, highest 98.2); 4 workers → `scale-sweep` failed twice (605 s and 555 s; mean load 26.9 and 19.6). So 8 workers stay accepted. One pair each: this says nothing finer about speed.
 - Regenerated artifacts: none listed (R4 not applicable)
 - Flakes: the two timeouts of G1
-- Deviations: 1 and 2 of the implementer accepted. 3: the four leftover `heavy.mjs` processes (pids 3455317, 3512970, 3588365, 3778569) still run, with a few test shells of the same time (3490341, 3588386, 3678370, 3708102, 3778606). I did not start them and left them. They hold no place in the shared queue.
+- Deviations: 1 and 2 of the implementer accepted. 3: accepted. The four leftover `heavy.mjs` processes and their test shells still ran at 22:42 CET on 2026-12-23 and were gone at the end of this review; I did not stop them, so nothing is left to clean.
 - Next: G2 and G3, then one full check by the reviewer and a solo merge (§7 (a) and (b)).
