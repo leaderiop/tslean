@@ -453,6 +453,10 @@ describe("the steps that declare their inputs", () => {
         if (existsSync(resolved) && !isCovered(resolved)) undeclared.add(`${path.relative(ROOT, file)} -> ${path.relative(ROOT, resolved)}`)
       }
     }
+    // pnpm puts a link to each dependency of a package beside it.
+    for (const link of covered.filter((entry) => entry.includes("node_modules/.pnpm/")).flatMap((entry) => globSync(["node_modules/*", "node_modules/@*/*"], { cwd: entry }).map((f) => path.join(entry, f)))) {
+      if (!isCovered(realpathSync(link))) undeclared.add(`${path.relative(ROOT, link)} -> ${path.relative(ROOT, realpathSync(link))}`)
+    }
     // Hashed for every step without being declared.
     const always = `-> ${path.join("scripts", "lib", "step-record.mjs")}`
     expect([...undeclared].filter((line) => !line.endsWith(always))).toEqual([])
