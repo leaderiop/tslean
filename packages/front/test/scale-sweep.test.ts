@@ -135,7 +135,7 @@ interface ScaleBounds {
 }
 const SCALE_BOUNDS = {
   interfaces: { growth: 8, cpu: 7.75, roundTrips: 3 },
-  literals: { growth: 8, cpu: 13, roundTrips: 4 },
+  literals: { growth: 6.75, cpu: 12, roundTrips: 4 },
 } as const satisfies Record<string, ScaleBounds>
 
 /** The requests `work` sends to the checker processes it opens. They are counted where every request of an API session
