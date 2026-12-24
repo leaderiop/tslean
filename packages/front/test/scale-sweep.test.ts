@@ -118,13 +118,18 @@ const BUDGET_MS = 150_000
  * It hides the checker's side of the cost, which the round trips cover: they are a count, the same in every run, so
  * their bound can be close. What neither sees is a question that costs the checker more at the same number of questions.
  *
- * Measured (T-P6-122 handoff), unchanged code over 100 runs of this file at loads of 11 to 41, against the least value under
- * the planted regressions (a copying checkpoint, a walk of every declaration per literal, busy-waits that double the
- * extraction's time, every question asked twice). Each bound lies between the two:
+ * Measured (T-P6-122 handoff). Unchanged code: the interfaces over 200 runs of this file at loads of 11 to 57, the
+ * literals over 50 at loads of 20 to 57 (n is 20,000 there since the review of T-P6-122). Against it, the least single
+ * measurement under the planted regressions: a walk of every declaration per literal (24 runs), 0.01 ms more per question
+ * to the checker (`slower`, 21 runs), a copying checkpoint, and every question asked twice (3 runs or more each):
  *
- *   | case       | growth                          | cpu                     | round trips             |
- *   | interfaces | 3.6 to 6.1, copy 13.8           | 3.4 to 6.7, slower 10.2 | 2.72 always, twice 5.43 |
- *   | literals   | 3.1 to 5.8, walk 6.9, copy 10.7 | 6.8 to 9.6, walk 14.8   | 3.57 always, twice 7.07 |
+ *   | case       | growth                          | cpu                                 | round trips             |
+ *   | interfaces | 3.1 to 6.1, copy 13.8           | 3.4 to 6.7, slower 8.0              | 2.72 always, twice 5.43 |
+ *   | literals   | 4.0 to 6.2, walk 7.8, copy 15.0 | 7.6 to 11.9, slower 14.3, walk 18.9 | 3.57 always, twice 7.07 |
+ *
+ * Each bound lies between the two, with one exception: `slower` on the literals had one measurement of 42 below 15. The
+ * interfaces failed it in all 21 runs. The literals' cpu bound keeps its distance from 11.9 because the quotient rises
+ * with the load (at most 9.2 in the 9 runs at 19 to 23, up to 11.9 above 40).
  *
  * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
  * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
@@ -134,8 +139,8 @@ interface ScaleBounds {
   readonly roundTrips: number
 }
 const SCALE_BOUNDS = {
-  interfaces: { growth: 8, cpu: 7.75, roundTrips: 3 },
-  literals: { growth: 6.75, cpu: 12, roundTrips: 4 },
+  interfaces: { growth: 8, cpu: 7.5, roundTrips: 3 },
+  literals: { growth: 7, cpu: 15, roundTrips: 4 },
 } as const satisfies Record<string, ScaleBounds>
 
 /** The requests `work` sends to the checker processes it opens. They are counted where every request of an API session
