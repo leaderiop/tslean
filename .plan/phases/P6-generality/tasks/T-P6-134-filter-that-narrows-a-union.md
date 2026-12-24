@@ -16,6 +16,8 @@ touches:
   - "packages/translate/test/narrowing-filters.test.ts"
   - "packages/translate/test/fixtures/narrowing-filters/**"
   - "fixtures/README.md"
+  - "packages/translate/test/facade.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
