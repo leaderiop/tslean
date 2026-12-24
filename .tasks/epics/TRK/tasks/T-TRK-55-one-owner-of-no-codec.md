@@ -3,7 +3,7 @@ id: T-TRK-55
 title: "One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree"
 phase: TRK
 lane: translate
-status: review
+status: done
 owner: wf145-impl-T-TRK-55
 claimed_at: 2026-12-24T17:40:13Z
 size: M
@@ -86,7 +86,7 @@ export function noCodecReason(type: TsirType): string | undefined
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical), or each changed file is justified per PROTOCOL §8 R3; the corpus `Oracle.lean` files are unchanged
 - [x] `node scripts/drt-mutation.mjs --check-fresh` → exit 0 (D-22 M1; if it exits 1, PROTOCOL §8 M2 applies before any regeneration)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0: deferred to the sentinel (§9.2)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -127,3 +127,15 @@ export function noCodecReason(type: TsirType): string | undefined
   2. The translate suite was run, though the wave prompt says no whole suite for the implementer: call sites moved to a new owner, so §9.2 rule 1 with §7 exception (c) asks for it. The protocol wins.
 - Open: the `TSL-E509` row of `spec/components/008-tsl-diagnostics.md` does not name the carriers (it did not name `RegExp` either); it is outside `touches`. From source, the front end already refuses a thrown `unknown` (`unknown-uses.ts`), so that cell is reachable only from hand-built TSIR.
 - Next: T-ORCL-02 can call `noCodecReason`.
+
+### 2026-12-24T18:30Z · wf145-rev-T-TRK-55 · review → done
+- Verdict: approved, merged under §9.2.
+- Diff: inside `touches` (`--touches-diff T-TRK-55` → exit 0), no tracker edit, matches the Deliverables; `channelCodec` unchanged.
+- Acceptance, re-run by me: `rg` of the four predicates → `noCodecReason`, the definitions and `channelCodec` only; `no-codec-agreement.test.ts` → exit 0; `gen-corpus-lean --check` → exit 0, 158 files byte-identical; `drt-mutation --check-fresh` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0.
+- Verdict change checked: with `stmt.ts` of `main`, a thrown `Date` and a thrown Effect `Option` do not elaborate (`Application type mismatch … expected to have type TslValue`), and a thrown number does. From TypeScript source, `throw` of a `Date`, a `Date[]` (also through an alias), a `Date | undefined`, an Effect `Option` and a `RegExp` is now `TSL-E509` with the oracle's reason; a thrown `unknown` and a rethrown catch binding were already refused by the front end (`TSL-E101`), so no translated program loses a rethrow.
+- Mutations: 10, of which 7 killed at once. Survivors, each "ask `noCodecReason` after the form": in `thrownValue` and in `codecOf` → killed by the row I added (`the carrier is asked about before the form`, commit "reviewer row"); in `declCodec` → equivalent, because `declCodecRefusal` and `ValueCodec.form` report a record the form refuses before `declCodec`'s reason is read. The new row pins that both paths then report the form's reason.
+- Pre-merge gate on the rebased tree: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3540 passed, 233 files, record `3f8afa63aa82aaf0`; the 8 files the wave names → exit 0, 312 passed; `run-check --step 74-corpus-lean`, `gen-loop-examples --check` → exit 0.
+- `main` moved after that suite (T-TRK-53, T-P6-128, filings). Rebased, and re-run what they can affect: typecheck, hygiene, corpus, loop examples, `--check-fresh` → exit 0; 27 files (their new tests; the model-run, oracle, codec, `Date`, Effect, regex, `unknown` and throw suites; `tests/vitest-projects.test.ts`) → exit 0, 386 passed.
+- Deviations: 1 accepted (the wording is pinned by the corpus; the verdict has one owner). 2 accepted (§9.2 rule 1).
+- `TSL_CHECK_PROFILE=ci pnpm check`: deferred to the sentinel (§9.2). Baseline-only: yes. Regenerated artifacts (R4): none listed, none changed.
+- Filed: T-P6-143, the `TSL-E509` row of the diagnostics spec does not name the four carriers.
