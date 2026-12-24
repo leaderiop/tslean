@@ -11,9 +11,9 @@ priority: normal
 depends_on: [T-P6-104]
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/model-run.ts"
+  - "fixtures/README.md"
   - "packages/translate/test/present-index-optional-binding.test.ts"
   - "packages/translate/test/fixtures/present-index-optional-binding/**"
 kpis: []
