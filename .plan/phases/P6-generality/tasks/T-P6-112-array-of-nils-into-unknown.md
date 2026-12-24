@@ -3,7 +3,7 @@ id: T-P6-112
 title: "An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf147-impl-T-P6-112
 claimed_at: 2026-12-24T19:33Z
 size: S
@@ -47,9 +47,9 @@ The emission passes `TsLean.List.ofArray [(), ()]`, a `List Unit`, where Lean ex
 2. `null` and `undefined` must stay distinct in the carrier. If the type of the literal has lost which is which, refuse, or fix the type (then amend `touches` first, PROTOCOL §6 step 3).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/array-of-nils-into-unknown.test.ts` → exit 0: the constants above, Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/array-of-nils-into-unknown.test.ts` → exit 0: the constants above, Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -58,3 +58,23 @@ The emission passes `TsLean.List.ofArray [(), ()]`, a `List Unit`, where Lean ex
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T19:46Z · wf147-impl-T-P6-112 · in-progress → review
+- Did: the cause is in the front, not in `convert.ts`. The checker types `[undefined, null]` as `(undefined | null)[]` and `[]` as `never[]`; neither has a TSIR type, so `lowerArrayLiteral` took the contextual type, and at an `unknown` slot the literal itself was typed `unknown`: no conversion ran and the emission passed a `List Unit`. `literalListContext` (`packages/front/src/lower/expr.ts`) now types the literal as the list of `unknown` values it builds. Each nil then converts at its own flow site (`null` and `undefined` stay distinct) and the list at the literal's, by the existing rules of `intoUnknown`. `convert.ts` is unchanged. The empty list `[]` had the same failure and is fixed by the same rule.
+- Red first: on `main`, `[undefined, null]`, `[null, undefined]` and `[]` fail in Lean ("Application type mismatch"/"Type mismatch") in a constant, an argument, a local, a result, a field, a spread and a `?:` (16 declarations of the fixture, run with `main`'s `expr.ts`). `[null]` and `[undefined]` alone already built on `main` (their type is an array type); they are kept as rows.
+- Acceptance:
+  - `npx vitest run packages/translate/test/array-of-nils-into-unknown.test.ts` → exit 0, 3 passed: 14 constants, and 10 functions at 4 indices each, Node against the real Lean compiler
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate`: not run, the reviewer's pre-merge gate (§9.2 rule 1), box unticked; packages/front is touched too, so its suite is due as well
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates and check-steps: `gen-tsir-goldens --check` → exit 0 (53); `gen-loop-examples --check` → exit 0; `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → exit 0; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`, `88-census-generality-fresh` → exit 0 each; 18 affected test files of translate, front and `tests/vitest-projects.test.ts` → exit 0, 366 passed. These ran on the code commit before its rebase; after the rebase the task test and `tests/vitest-projects.test.ts` ran again → exit 0
+- Tree: 8fa84df4650780ad3c73bc41b6e6c09e63f17379 (the code commit, before this handoff); base 8d81c7006
+- Baseline-only: no failure seen; no full check run (§9.2)
+- Probes: 6 mutants, 6 killed, all by "each one holds Node's value in the real Lean compiler": the new rule removed; its guard inverted; its element `undef`; its element `null`; in `intoUnknown`, `null` → `Unknown.undef` and `undefined` → `Unknown.null`
+- Regenerated artifacts: unchanged (goldens, corpus, both censuses)
+- Hub: `packages/front/src/lower/expr.ts` shared, no co-holder at the amendment; one branch added in `literalListContext`, no signature change
+- Flakes: none
+- Evidence: this branch
+- Deviations: 1. `touches` +`packages/front/src/lower/expr.ts` (882dcf20d, on `main` before the edit). 2. `touches` +`fixtures/README.md` (8d81c7006, the provenance row, append-only §8) was amended on `main` after the row was committed on the branch, not before the edit as §6 step 3 asks; no overlap outside the append-only class. 3. The claim commit 4fa1a6d95 carries no tracker change: `main` had a V10 error from the claim of T-P6-141 at that moment, so `--write` refused; 028ca95aa repaired it, and `--check-trackers` exited 0 after 882dcf20d.
+- Open: a nested list of nils (`isList([[undefined, null], [null]])`) stays a located refusal TSL-E103, since the inner literals have no context (row in `refused.ts`)
+- Next: review
