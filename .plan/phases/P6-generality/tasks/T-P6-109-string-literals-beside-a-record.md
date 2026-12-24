@@ -3,7 +3,7 @@ id: T-P6-109
 title: "A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf147-impl-T-P6-109
 claimed_at: 2026-12-24T22:48Z
 size: S
@@ -59,8 +59,8 @@ ccr: CCR-EL-381
 - [x] `npx vitest run packages/front/test/literal-or-record-union.test.ts` → exit 0: literals of one kind, of two kinds, with and without `string & {}`, and a union that stays refused
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - Two object members with no tag.
@@ -103,3 +103,23 @@ ccr: CCR-EL-381
   5. Touches: narrowed at the claim to 19 paths, then one amendment (`lower-panic-sweep.ts`, 0c2eb9c1c).
 - Open: T-P6-160.
 - Next: review under §9.2: the whole suites of `packages/front` and `packages/translate`.
+
+### 2026-12-24T23:32Z · wf147-rev-T-P6-109 · review → done
+- Verdict: approved; merge under §9.2.
+- Diff: inside touches (`check-plan --touches-diff T-P6-109` → exit 0, 22 paths); no tracker edit; out of scope respected.
+- Deviations judged: (1) no effect. (2) accepted: `named` and the `switch` of `rank` need the enum, and both agree with Node. (3) accepted: `{}` excludes no string, and no property of the value can differ. (4) unchanged codes, pinned by rows. (5) in order. The goal is met for one record only; T-P6-160 holds the rest, as instruction 2 allows.
+- Reviewer change: one stale doc comment (`mapTypeofUnion`: a union of number literals no longer always refuses). No test row was missing.
+- Acceptance, re-run by the reviewer:
+  - the front `literal-or-record-union` file with the translate one, `primitive-or-record-union`, `number-literal-unions`, `branded-string-intersection` → exit 0, 34 passed.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, before and after the first rebase.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10065 passed (record 1a2f2dff1c925c32).
+- Mutants (independent, by hand, against the four front files): 10 of 10 killed. The `some` of the open-string rule → `every`; `=== 0` properties → `<= 1`; the one-record count dropped; the `Date`-only test of the other objects dropped; the assignability check dropped; `string & {}` counted a number; any plain property a brand; the literal gate restored for strings; the enum guard dropped; the number member read from its first literal only.
+- Probes (throwaway, removed):
+  - 18 functions over other shapes (`""` and `0` among the literals under truthiness and `!`, a record of optional fields only, the union in a field and an optional field, widening `"a" | Style` into a wider union, an exhaustive `switch` over `1 | 2`): each agrees with Node in the real Lean compiler. A string or a number that reaches a record of optional fields through `{}` is refused `TSL-E305`; `string & Class` and `string & Object` stay `TSL-E108`.
+  - The DRT with the real oracle over the 22 functions of the translate fixture: verdict pass, 2521 cases, 2493 agree, 28 out of the number model, 0 divergences.
+- Rebase: onto 1ec4dffe3 with one conflict, the append-only change history of `spec/README.md` (CCR-EL-382 took revision 1.387): both rows kept, this one is revision 1.388.
+- Pre-merge gate on that tree, each → exit 0: the suites `packages/front` (above) and `packages/translate` (3792 passed, record cb48a57d968196f3); `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `drt-mutation --check-fresh`, the `--check` of `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples`; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`; the static steps of §9.2 rule 3 (exit 3, its pass); the eight files the wave names and `tests/check-plan` (567 passed).
+- Main then moved by T-P6-145 (`packages/translate/src/expr.ts`) and two plan commits: rebased without conflict onto 40f11780d and re-ran what they can affect, each → exit 0: `check-plan`, `typecheck:packages`, `check-front-hygiene`, the three generators' `--check`, and ten test files (translate `literal-or-record-union`, `primitive-or-record-union`, `primitive-unions`, `number-literal-unions`, `tag-of-a-claimed-variant`, `predicate-intersection-narrowing`, `expr`, `mutation-expr-s03`; `tests/vitest-projects`, `tests/check-plan`): 350 passed.
+- Regenerated artifacts: unchanged.
+- Baseline-only: n/a (no full check, §9.2).
+- Flakes: none.
