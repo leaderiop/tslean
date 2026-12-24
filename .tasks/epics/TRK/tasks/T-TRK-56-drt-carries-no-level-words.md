@@ -3,7 +3,7 @@ id: T-TRK-56
 title: "DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check"
 phase: TRK
 lane: drt
-status: review
+status: done
 owner: wf143-impl-T-TRK-56
 claimed_at: 2026-12-24T15:58Z
 size: S
@@ -88,7 +88,7 @@ export function dischargeInputDomain(decl: string, domain: SchemaParam, argument
 - [x] `npx vitest run tests/claim-level-words-guard.test.ts packages/drt/test/schema.test.ts packages/cli/test/claims.test.ts` → exit 0; the guard shown red on a planted line (handoff)
 - [x] The digest's claims part is byte-identical (PROTOCOL §8 R3 `jq '{verdict, steps, summary, register, theorems}'` on `main` and the branch); the whole digest is byte-identical, or each non-claims change is justified in the handoff
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0: deferred to the sentinel (§9.2)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -130,3 +130,17 @@ export function dischargeInputDomain(decl: string, domain: SchemaParam, argument
 - Deviations: none
 - Open: none
 - Next: the reviewer runs the package suite `packages/drt` (§9.2 step 3).
+
+### 2026-12-24T16:18Z · wf143-rev-T-TRK-56 · review → done
+- Verdict: approved, merged on the pre-merge gate of §9.2 (D-29). The diff matches the Deliverables; `run.ts`, `claims.ts` and the report formats are unchanged; no tracker edit on the branch.
+- Acceptance, re-run on the branch: D-08:388's `grep` → exit 1, no match; the `rg` → exit 1, no match; the 3 vitest files → exit 0, 201 passed; digest against main → `cmp` exit 0, whole and claims part; `pnpm typecheck:packages` → exit 0; `node scripts/check-plan.mjs` → exit 0; `TSL_CHECK_PROFILE=ci pnpm check` → not run, deferred to the sentinel (§9.2).
+- Mutations: 12 run, 12 killed, 0 survivors:
+  - `dischargeInputDomain`: `outside` always 0; `cases` without the outside ones; an empty run reported unreachable; `param` reported as 0; the unreachable count's `schemaId` replaced by `decl` → `schema.test.ts`
+  - `// "TESTED"` planted in `packages/drt/src/run.ts`; `// level: "BOUNDED"` planted in `packages/cli/src/commands/drt.ts` → the guard's two scans
+  - guard: the smt root dropped; REFUTED dropped; the `verdict` field dropped; UNPROVEN dropped; the line number off by one → the guard's own tests
+- Pre-merge gate, on the branch at base f3aa4498a: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/drt` → exit 0, 30 files, 523 passed (record 510eabc3e15ae642); the 8 files the wave prompt names → exit 0, 312 passed; `run-check.mjs --step 80-drt-pr` and `--step 90-report-claims` → exit 0 each.
+- Main moved during the suite (T-P6-106: `packages/front/src/lower/module.ts`; T-P6-121: `check-plan`). Rebased onto 859c9617a without a conflict and re-ran what those commits can affect: the 6 `packages/drt` test files that import the front end or the CLI, the guard, `claims.test.ts`, `check-plan.test.ts` and 5 of the 8 named files → exit 0, 14 files, 593 passed; `--step 80-drt-pr` → exit 0; typecheck, `check-front-hygiene`, `check-plan`, `--touches-diff T-TRK-56` → exit 0 each. The whole suite and step 90 were not repeated.
+- R4: no regenerated artifact listed; none changed. `drt-mutation.mjs --check-fresh` → exit 0 (before the rebase).
+- Tree: 527376a2b801b1d2797ae6959c9bc401fa91061f before this entry; base 859c9617a
+- Baseline-only: no full run (§9.2); no failure in the runs above. Flakes: none.
+- Deviations: none. Open: none.
