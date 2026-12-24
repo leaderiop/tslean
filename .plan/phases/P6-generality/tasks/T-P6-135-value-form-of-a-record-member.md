@@ -14,6 +14,7 @@ touches:
   - "packages/tsir/src/value.ts"
   - "packages/tsir/test/record-member-form.test.ts"
   - "packages/tsir/test/primitive-or-record-union.test.ts"
+  - "packages/tsir/test/spread-calls.test.ts"
   - "packages/translate/src/codec.ts"
   - "packages/translate/test/record-member-codec.test.ts"
   - "packages/translate/test/primitive-or-record-union.test.ts"
