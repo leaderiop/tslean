@@ -796,6 +796,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // never emitted and its model failure (an out-of-range index) cannot surface. Neither `match a with | some v`
         // nor `Logic.nullish a (fun () => b)` elaborates over a non-option `a` (no `Nullish` instance for `JsNum`).
         if (neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
+        // A nil result (`y ?? y`, `y ?? null` with `y` read at its nil, T-P6-133): `a` is a nil too, so the value is `b`
+        // and there is no option to match. `a` is still evaluated, for its effects and its check.
+        if (isNilType(expr.type)) {
+          const nil = emitExpr(expr.l, ctx)
+          const right = emitExpr(expr.r, ctx)
+          return { bindings: [...nil.bindings, ...right.bindings], doc: right.doc }
+        }
         // `a ?? b` with an option right operand and an option result: `a` when present, else `b`, ONE option level
         // (`Logic.nullish` returns the payload, so it has no instance for an option `b`). `b` runs only in the `none` arm.
         // An `a` narrowed to its nil lands as the option that holds it (`heldNilLands`), so it takes the same form (T-P6-133).
@@ -1767,7 +1774,7 @@ function presentNarrowed(expr: TsirExpr, read: Emission, ctx: DeclarationScope):
 }
 
 /** The declared type of the place `expr` reads: a local or a module constant, a record field (through an optional chain
- * too), a tuple member at a literal index, an array element; `undefined` for any other expression. */
+ * too), a tuple member at a literal index, an array element, a string's unit; `undefined` for any other expression. */
 function storedType(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
   if (expr.k === "var") return localType(String(expr.ref), ctx)
   if (expr.k === "field") return fieldTypeOf(expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type, expr.name, ctx)
@@ -1777,7 +1784,8 @@ function storedType(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined
   const types = declResolver(declsOf(ctx))
   const receiver = types.resolve(expr.arr.type)
   const array = receiver.k === "option" ? types.resolve(receiver.some) : receiver
-  return array.k === "array" ? array.elem : undefined
+  // A string's elements are its one-unit strings.
+  return array.k === "array" ? array.elem : array.k === "str" ? array : undefined
 }
 
 /** Is an operand of the tested `&&` / `||` `expr` (at any depth) an option held at a wider union than it is read at

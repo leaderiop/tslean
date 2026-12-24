@@ -39,12 +39,20 @@ const ROWS: readonly Row[] = [
   ...over(["chained"], ONE, 3),
   ...[null, 5, 0].flatMap((d) => over(["coalesced"], ONE, d)),
   ...[2, 0].flatMap((a) => over(["coalescedFallible"], ONE, a)),
+  ...over(["nilThenNull", "nilThenOther", "nilTwice", "nilTwiceOption", "nilThrice"], ONE),
+  ...over(["nilThenUndef", "undefTwice", "undefTwiceOption"], BOTH),
+  ...ONE.flatMap((z) => [...over(["nilPairOption"], ONE, z), ...[null, 5].flatMap((d) => over(["nilPairThen"], ONE, z, d))]),
+  ...[null, "k"].flatMap((z) => over(["nilPair"], ONE, z)),
+  ...[null, 5].flatMap((d) => over(["nilTwiceThen", "thenNilTwice"], ONE, d)),
+  ...[0, 2, 9].flatMap((a) => over(["nilTwiceArm", "nilTwiceFallible"], ONE, a)),
   ...over(["fieldOne", "fieldBoth", "fieldOptional"], [HOLDER, { v: 7, w: 7, o: 7 }, { v: 7, w: null }]),
   ...over(["fieldChained"], [{}, { inner: { n: 7 } }]),
   ...over(["fieldChainedOptional"], [{}, { inner: { n: 7 } }, { inner: { n: 7, o: 7 } }]),
   ...over(["memberOne"], ONE.map((v) => ["k", v])),
   ...over(["memberBoth"], BOTH.map((v) => ["k", v])),
   ...over(["element"], [[], [7]]),
+  ...over(["unit", "unitOption"], ["", "ab"]),
+  ...over(["unitChained"], [{}, { s: "" }, { s: "ab" }]),
   ...over(["carrierElement"], [[], [undefined], [null], [7]]),
   ...[true, false].flatMap((c) => over(["arm"], ONE, c)),
   { fn: "plainNull", args: [null] },
@@ -54,11 +62,11 @@ const ROWS: readonly Row[] = [
 ]
 
 /** The predicate is false: the value is a present one, or the other nil. */
-const LIES: readonly Row[] = [...over(["lieOne"], [7]), ...over(["lieNull"], [undefined, 7]), ...over(["lieUndef", "lieOther"], [null, 7])]
+const LIES: readonly Row[] = [...over(["lieOne", "lieCoalesced", "lieThenThrow"], [7]), ...over(["lieNull"], [undefined, 7]), ...over(["lieUndef", "lieOther"], [null, 7])]
 /** The predicate is true of the same functions' own nil, or the value lands at the option that holds it: Node's value. */
-const TRUE_CLAIMS: readonly Row[] = [...over(["lieOne", "lieNull"], [null]), ...over(["lieUndef", "lieOther"], [undefined]), ...over(["lieOption"], ONE)]
+const TRUE_CLAIMS: readonly Row[] = [...over(["lieOne", "lieNull", "lieCoalesced", "lieThenThrow"], [null]), ...over(["lieUndef", "lieOther"], [undefined]), ...over(["lieOption"], ONE)]
 /** The functions only another one calls. */
-const HELPERS = ["takeNull", "takeUndef", "claimsNull", "claimsUndef"]
+const HELPERS = ["takeNull", "takeUndef", "claimsNull", "claimsUndef", "positive", "thrown"]
 
 interface Emitted {
   readonly mod: TsirModule

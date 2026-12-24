@@ -37,6 +37,9 @@ export function fieldChainedOptional(d: Outer): undefined { if (d.inner?.o !== u
 export function memberOne(t: readonly [string, number | null]): null { if (t[1] !== null) throw new Error("x"); return t[1] }
 export function memberBoth(t: readonly [string, N]): undefined { if (t[1] !== undefined) throw new Error("x"); return t[1] }
 export function element(xs: readonly number[]): undefined { if (xs[0] !== undefined) throw new Error("x"); return xs[0] }
+export function unit(s: string): undefined { if (s[0] !== undefined) throw new Error("x"); return s[0] }
+export function unitOption(s: string): string | undefined { if (s[0] !== undefined) return "k"; return s[0] }
+export function unitChained(h: { readonly s?: string }): undefined { if (h.s?.[0] !== undefined) throw new Error("x"); return h.s?.[0] }
 
 // An arm, a record slot, an array item, a cast.
 export function arm(y: number | null, c: boolean): null { if (y !== null) throw new Error("x"); return c ? y : null }
@@ -47,6 +50,23 @@ export function cast(y: number | null): null { if (y !== null) throw new Error("
 export function chained(y: number | null, z: number): number { return y ?? y ?? z }
 export function coalesced(y: number | null, d: number | null): number | null { if (y !== null) return 0; return y ?? d }
 export function coalescedFallible(y: number | null, a: number): number | null { if (y !== null) return 0; return y ?? (a > 0 ? a * 2 : null) }
+// Both operands are a nil: the value is the right one.
+export function nilThenNull(y: number | null): null { if (y !== null) throw new Error("x"); return y ?? null }
+export function nilThenUndef(y: N): undefined { if (y !== undefined) throw new Error("x"); return y ?? undefined }
+export function nilThenOther(y: number | null): undefined { if (y !== null) throw new Error("x"); return y ?? undefined }
+export function nilTwice(y: number | null): null { if (y !== null) throw new Error("x"); return y ?? y }
+export function undefTwice(y: N): undefined { if (y !== undefined) throw new Error("x"); return y ?? y }
+export function nilPair(y: number | null, z: string | null): null { if (y !== null || z !== null) throw new Error("x"); return y ?? z }
+export function nilTwiceOption(y: number | null): number | null { if (y !== null) return 0; return y ?? y }
+export function undefTwiceOption(y: N): N { if (y !== undefined) return 1; return y ?? y }
+export function nilThrice(y: number | null): number | null { if (y !== null) return 0; return y ?? y ?? null }
+export function nilTwiceThen(y: number | null, d: number | null): number | null { if (y !== null) return 0; return y ?? y ?? d }
+export function thenNilTwice(y: number | null, d: number | null): number | null { if (y !== null) return 0; return d ?? (y ?? y) }
+export function nilTwiceArm(y: number | null, a: number): number | null { if (y !== null) return 0; return y ?? y ?? (a > 0 ? a : null) }
+export function nilTwiceFallible(y: number | null, a: number): number | null { if (y !== null) return 0; return y ?? y ?? (a > 0 ? positive(a) : null) }
+export function nilPairOption(y: number | null, z: number | null): number | null { if (y !== null || z !== null) return 0; return y ?? z }
+export function nilPairThen(y: number | null, z: number | null, d: number | null): number | null { if (y !== null || z !== null) return 0; return y ?? z ?? d }
+function positive(a: number): number { if (a > 5) throw new Error("x"); return a }
 // The nil lands where an option is expected, and is read where the option itself is tested.
 export function optionOne(y: number | null): number | null { if (y !== null) return 1; return y }
 export function optionBoth(y: N): number | undefined { if (y !== undefined) return 1; return y }
@@ -71,3 +91,7 @@ export function lieNull(y: N): null { if (!claimsNull(y)) throw new Error("x"); 
 export function lieUndef(y: N): undefined { if (!claimsUndef(y)) throw new Error("x"); return y }
 export function lieOption(y: number | null): number | null { if (!claimsNull(y)) return 1; return y }
 export function lieOther(y: N): number | undefined { if (!claimsUndef(y)) return 1; return y }
+export function lieCoalesced(y: number | null): null { if (!claimsNull(y)) throw new Error("x"); return y ?? null }
+// The left operand's check runs before the right one's throw.
+function thrown(): null { throw new Error("x") }
+export function lieThenThrow(y: number | null): null { if (!claimsNull(y)) throw new Error("x"); return y ?? thrown() }
