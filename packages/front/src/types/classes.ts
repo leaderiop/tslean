@@ -9,7 +9,7 @@ import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import { caches, createTypeMapContext } from "./context.ts"
 import type { CheckerType, RecordClassMembers, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { declIdOrRefusal } from "./naming.ts"
+import { declIdOrRefusal, symbolKeyOf } from "./naming.ts"
 import { callableShape } from "./structural.ts"
 import { collectTypeDecls } from "./collect.ts"
 
@@ -47,7 +47,8 @@ export interface RecordClassField {
  * base's declaration, which the checker resolves a call to); `ctor` is its own constructor's implementation (the function
  * `Class.constructor` returning the record), `undefined` when the class declares none; `derived` says it extends a program
  * class, whose construction (`super(...)`) is not modelled; `merged` says an interface of its own file merges with it, so
- * the type of an instance of a class that extends it may have members that no class body declares (T-P6-142). */
+ * the type of an instance of a class that extends it may have members that no class body declares (T-P6-142); `chain` is
+ * the declaration of the class and those of the classes it extends, whose bodies declare every member the shape holds. */
 export interface RecordClassShape {
   readonly fields: readonly RecordClassField[]
   readonly methods: readonly RecordClassMethod[]
@@ -56,6 +57,7 @@ export interface RecordClassShape {
   readonly ctor: Node | undefined
   readonly derived: boolean
   readonly merged: boolean
+  readonly chain: readonly Node[]
 }
 
 /** T-P6-06: a class whose heritage reaches the built-in `Error` or a NativeError (`class E extends Error {}`, through any
@@ -171,15 +173,16 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
     }
   }
   const ownMerged = mergesWithOwnFile(sf, statement)
-  const added = ownMerged ? undefined : addedMember(statement, env.adapter, base?.merged === true)
+  const chain = [statement, ...(base?.chain ?? [])]
+  const added = ownMerged ? undefined : addedMember(statement, env.adapter, chain, base?.merged === true)
   if (added !== undefined) {
     return { code: "TSL-E121", node: statement, detail: `has ${added} that its class body does not define: an interface of its name adds it (a module augmentation, another file, or one merged with a base), and the record of an instance does not hold it` }
   }
-  if (base === undefined) return { fields, methods, getters, statics, ctor, derived: false, merged: ownMerged }
+  if (base === undefined) return { fields, methods, getters, statics, ctor, derived: false, merged: ownMerged, chain }
   const own = new Set([...methods, ...getters].map((method) => method.key))
   const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
   const inheritedGetters = base.getters.filter((getter) => !own.has(getter.key)).map((getter) => ({ ...getter, inherited: true }))
-  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true, merged: ownMerged }
+  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true, merged: ownMerged, chain }
 }
 
 /** Whether an interface of the class's name is declared at the top level of its file, and so merges with it. Its record is then
@@ -195,8 +198,9 @@ function mergesWithOwnFile(sf: SourceFile, statement: Node): boolean {
  * `declare module`, `declare global` or another script file, or merged with the base (`mergedBase`; when one merged further
  * up adds a member, the base is refused itself). TypeScript then types a read, a call or a widening of an instance by a
  * member that no code gives it. A member the interface only declares again (an overload of a method, a field with its type)
- * adds nothing. The checker is asked only when there is such a declaration. */
-function addedMember(statement: Node, adapter: CheckerAdapter, mergedBase: boolean): string | undefined {
+ * adds nothing. An interface may extend a class, so a member is judged by the class that declares it (one of `chain`), not
+ * by being declared in some class. The checker is asked only when there is such a declaration. */
+function addedMember(statement: Node, adapter: CheckerAdapter, chain: readonly Node[], mergedBase: boolean): string | undefined {
   // A class without a name has no record, and nothing can name it to add a member.
   const name = (statement as unknown as { readonly name?: Node }).name
   const symbol = name === undefined ? undefined : certain(() => adapter.symbolAt(name))
@@ -206,9 +210,21 @@ function addedMember(statement: Node, adapter: CheckerAdapter, mergedBase: boole
   if (type === undefined) return undefined
   if (certain(() => adapter.indexInfos(type)).length > 0) return "an index signature"
   if (certain(() => adapter.callSignatures(type)).length > 0) return "a call signature"
-  const inClass = (member: Node): boolean => certain(() => adapter.parentOf(member))?.kind === SyntaxKind.ClassDeclaration
-  const property = certain(() => adapter.properties(type)).find((p) => !certain(() => adapter.declarationsOf(p)).some(inClass))
-  return property === undefined ? undefined : `the member ${adapter.symbolName(property)}`
+  const inChain = (member: Node): boolean => {
+    const owner = certain(() => adapter.parentOf(member))
+    return owner !== undefined && chain.includes(owner)
+  }
+  const property = certain(() => adapter.properties(type)).find((p) => !certain(() => adapter.declarationsOf(p)).some(inChain))
+  return property === undefined ? undefined : memberPhrase(adapter, property)
+}
+
+/** A member of an instance type, named for a refusal. The checker's name of a symbol-keyed member and of a private name
+ * holds a symbol id, which differs between runs, so neither reaches the message (`symbolKeyOf`). */
+function memberPhrase(adapter: CheckerAdapter, property: SymbolRef): string {
+  const symbolKey = symbolKeyOf(adapter, property)
+  if (symbolKey !== undefined) return `the member keyed by the symbol \`${symbolKey}\``
+  const name = (certain(() => adapter.primaryDeclaration(property)) as unknown as { readonly name?: Node } | undefined)?.name
+  return `the member ${name?.kind === SyntaxKind.PrivateIdentifier ? adapter.nodeText(name) : adapter.symbolName(property)}`
 }
 
 /** The member kind a class member outside the record+methods shape is (T-P6-09), named so the refusal says which kind:

@@ -30,13 +30,14 @@ const typesOf = (e: Extraction): readonly string[] => e.program.modules.flatMap(
 /** `<file>:<line> <class> <what is added>` of each `TSL-E121` that names an added member (a derived class names its base). */
 const added = (e: Extraction): readonly string[] =>
   e.program.diagnostics.flatMap((d) => {
-    const found = /: class (\S+) has (the member \S+|an? \w+ signature) that its class body does not define/.exec(d.message)
+    const found = /: class (\S+) has (the member (?:keyed by the symbol )?\S+|an? \w+ signature) that its class body does not define/.exec(d.message)
     return d.code === "TSL-E121" && found !== null ? [`${d.span.file}:${d.span.line} ${found[1]} ${found[2]}`] : []
   })
 
 const CLASS = ["export class C { readonly n: number = 1", "  get(): number { return this.n } }"]
 const IMPORT = "import { C } from \"./a.ts\""
 const INNER = "declare module \"./a.ts\" { interface C { readonly inner: number } }"
+const EXTENDS = "declare module \"./a.ts\" { interface C extends X {} }"
 const ELEMENT = "export const element = (c: C): boolean => c[\"inner\"] === undefined"
 const OK = "export const ok = (x: number): number => x"
 const REFUSED = ["a.ts#C refused TSL-E121", "b.ts#element refused TSL-E107"]
@@ -114,6 +115,29 @@ describe("a class to whose type another declaration adds a member is refused, TS
       ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "a.ts#D refused TSL-E121", "b.ts#element refused TSL-E107"],
       ["src/a.ts:4 D the member inner"],
     ],
+    // An interface may extend a class: a member that class declares is no member of `C`.
+    [
+      "a field of a class the added interface extends: the class, a read, a widening and a construction",
+      { "a.ts": CLASS, "b.ts": [IMPORT, "class X { readonly inner: number = 2 }", EXTENDS, "export interface I { readonly inner: number }", ELEMENT, "export const widened = (c: C): I => c", "export const made = (): I => new C()"] },
+      ["a.ts#C refused TSL-E121", "b.ts#I typeOnly", "b.ts#X extracted", "b.ts#X.constructor extracted", "b.ts#element refused TSL-E107", "b.ts#made refused TSL-E205", "b.ts#widened refused TSL-E107"],
+      MEMBER,
+    ],
+    ["a field of an ambient class the added interface extends", { "a.ts": CLASS, "b.ts": [IMPORT, "declare class X { readonly inner: number }", EXTENDS, ELEMENT] }, ["a.ts#C refused TSL-E121", "b.ts#X refused TSL-E107", "b.ts#element refused TSL-E107"], MEMBER],
+    [
+      "a field of a class that an interface of another script file extends",
+      { "a.ts": ["class C { readonly n: number = 1 }"], "b.ts": ["class X { readonly inner: number = 2 }", "interface C extends X {}", ELEMENT.replace("export ", "")] },
+      ["a.ts#C refused TSL-E121", "b.ts#C typeOnly", "b.ts#X extracted", "b.ts#X.constructor extracted", "b.ts#element refused TSL-E107"],
+      MEMBER,
+    ],
+    [
+      "a field of a class that the interface merged with a base extends",
+      { "a.ts": ["class X { readonly inner: number = 2 }", ...CLASS, "export interface C extends X {}", "export class D extends C {}"], "b.ts": ["import { D } from \"./a.ts\"", ELEMENT.replace(": C", ": D")] },
+      ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "a.ts#D refused TSL-E121", "a.ts#X extracted", "a.ts#X.constructor extracted", "b.ts#element refused TSL-E107"],
+      ["src/a.ts:5 D the member inner"],
+    ],
+    // The checker's names of these two hold a symbol id, which differs between runs.
+    ["a member keyed by a symbol", { "a.ts": CLASS, "b.ts": [IMPORT, "declare module \"./a.ts\" { interface C { [Symbol.iterator](): Iterator<number> } }", "export const read = (c: C): number => c.n"] }, ["a.ts#C refused TSL-E121", "b.ts#read refused TSL-E107"], ["src/a.ts:1 C the member keyed by the symbol `iterator`"]],
+    ["a private name of a class the added interface extends", { "a.ts": CLASS, "b.ts": [IMPORT, "class X { readonly #inner: number = 2", "  get(): number { return this.#inner } }", EXTENDS, "export const read = (c: C): number => c.n"] }, ["a.ts#C refused TSL-E121", "b.ts#X refused TSL-E121", "b.ts#read refused TSL-E107"], ["src/a.ts:1 C the member #inner"]],
   ])("%s", async (_, files, expected, named) => {
     const e = await project(files)
     expect(rows(e)).toEqual(expected)
@@ -129,6 +153,10 @@ describe("a class to which no other declaration adds a member is lowered as befo
     ["an interface of another name", { "a.ts": CLASS, "b.ts": [IMPORT, "declare module \"./a.ts\" { interface E { readonly inner: number } }", "export const read = (c: C): number => c.n"] }, [...LOWERED, "b.ts#read extracted"]],
     ["a derived class: its own members and its base's", { "a.ts": [...CLASS, "export class D extends C { twice(): number { return this.n + this.n } }"], "b.ts": ["import { D } from \"./a.ts\"", "export const read = (d: D): number => d.n"] }, [...LOWERED, "a.ts#D extracted", "a.ts#D.get extracted", "a.ts#D.twice extracted", "b.ts#read extracted"]],
     ["a derived class whose base merges with an interface that adds nothing", { "a.ts": [...CLASS, "export interface C { readonly n: number }", "export class D extends C {}"], "b.ts": ["import { D } from \"./a.ts\"", "export const read = (d: D): number => d.n"] }, ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "a.ts#D extracted", "a.ts#D.get extracted", "b.ts#read extracted"]],
+    ["an interface that extends a class with a field of its own", { "a.ts": CLASS, "b.ts": [IMPORT, "class X { readonly n: number = 2 }", EXTENDS, "export const read = (c: C): number => c.n"] }, [...LOWERED, "b.ts#X extracted", "b.ts#X.constructor extracted", "b.ts#read extracted"]],
+    ["an interface that extends the base of the class", { "a.ts": [...CLASS, "export class D extends C {}"], "b.ts": ["import { C, D } from \"./a.ts\"", "declare module \"./a.ts\" { interface D extends C {} }", "export const read = (d: D): number => d.n"] }, [...LOWERED, "a.ts#D extracted", "a.ts#D.get extracted", "b.ts#read extracted"]],
+    ["an interface that extends another class with a field of the base", { "a.ts": [...CLASS, "export class D extends C {}"], "b.ts": ["import { D } from \"./a.ts\"", "class X { readonly n: number = 2 }", "declare module \"./a.ts\" { interface D extends X {} }", "export const read = (d: D): number => d.n"] }, [...LOWERED, "a.ts#D extracted", "a.ts#D.get extracted", "b.ts#X extracted", "b.ts#X.constructor extracted", "b.ts#read extracted"]],
+    ["keys the checker may spell another way (a leading `__`, a leading U+FEFF)", { "a.ts": ["export class C { readonly __n: number = 1", "  readonly \"\\uFEFFk\": number = 2 }"], "b.ts": [IMPORT, "declare module \"./a.ts\" { interface C {} }", "export const read = (c: C): number => c.__n"] }, ["a.ts#C extracted", "a.ts#C.constructor extracted", "b.ts#read extracted"]],
     ["merged with an interface of its own file too: its record is that of the whole type", { "a.ts": [...CLASS, "export interface C { readonly z?: number }"], "b.ts": [IMPORT, INNER, ELEMENT] }, ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "b.ts#element refused TSL-E107"]],
   ])("%s", async (_, files, expected) => {
     const e = await project(files)
