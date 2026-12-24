@@ -3,7 +3,7 @@ id: T-P6-139
 title: "An alias of a tagged union with a nil (`type M = U | undefined`) loses the nil: `m === undefined` is emitted as `false`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf147-impl-T-P6-139
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -126,3 +126,28 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
 - Baseline-only: not applicable (no full check, §9.2). Regenerated artifacts: unchanged.
 - Deviations: F1 fixed in another function than the one proposed, as above; no new path in `touches`.
 - Open: a self-recursive alias with `| null | undefined` and an optional field of itself is now `TSL-E123`; `main` extracted it with the nils lost. That is the existing rule for an optional field that admits `null`, and loud.
+
+### 2026-12-24T20:53Z · wf147-rev-T-P6-139 · review → in-progress (changes requested)
+- F1 and F2 of the first review are closed as described, and the shapes the round adds (`Ping`/`Pong`, `Deep`, the narrowed read) are right. The way F1 was fixed breaks shapes that `main` maps:
+  - [ ] **F3 (code, regression from `main`).** `keepsAlias` in `mapPropertyField` (`types/naming.ts`) holds for every aliased type of an optional field, also when stripping `undefined` leaves a type with a name of its own (`U`, an enum). The comment there covers `x?: U` only. Then the named declaration is no longer found:
+    - `type Maybe<T> = T | undefined`, `export type Own = { readonly k: "x"; readonly n?: Maybe<Own> } | { readonly k: "y" }`: `main` extracts `n?: Opt<Own, undef>`; the branch refuses `Own` and every function that names it, `TSL-E118`.
+    - `type A10 = { readonly k: "x"; readonly n?: A11 } | { readonly k: "y" }`, `type A11 = Maybe<A10>`: the field becomes `Opt<A11, undef>`, a second declaration, and `(u: A10): A10 => ({ k: "x", n: u })`, `v.n ?? d` and passing the narrowed `v.n` to a function of `A10` are refused by the translator. `main` emits all three.
+    - `interface H1 { readonly f?: Maybe<U> }` in a module that also has `type Ex = Exclude<U | null, null>`: `f` is `Opt<UnionAB-…>` instead of `Opt<U>`, and `(u: U): H1 => ({ f: u })` is now `TSL-E512`.
+    - `enum E { P = "p", Q = "q" }`, `type OE = E | undefined`, `f?: OE`: `Opt<EnumPQ>` instead of `Opt<E>` (harmless in Lean, both are `JsString`).
+    A fix I tried and reverted: keep the alias only when the stripped type has no name:
+    ```ts
+    const stripped = optional ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
+    const keepsAlias = optional && certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined
+      && certain(() => ctx.adapter.aliasSymbol(stripped)) === undefined && !ctx.adapter.typeFacts(stripped).has("enum")
+    const declared = keepsAlias ? propType : stripped
+    ```
+    With it all four shapes are as on `main`, both test files of the task pass (11 tests), and on two probe modules (about 70 types) nothing that `main` maps is refused or given a second declaration. The comment must say the new rule.
+  - [ ] **F4 (tests).** Front rows for the first, second and fourth shape of F3, and a Node-vs-Lean row for `Own` through `Maybe<Own>` and for the `A10`/`A11` pair (a missing key, a present value, one built). The mutants "keep the alias whatever the stripped type is" and "without the enum test" must be killed. Also a REQUIRED field at `MaybeNum` in `Flat` or beside it: the mutant that removes `optional &&` from `keepsAlias` survives the front test, and by reading it drops the option of such a field silently.
+- Accepted: F1 fixed in `mapPropertyField` instead of `mapDiscriminatedUnion`; `| null | undefined` with an optional field of itself is `TSL-E123`.
+- Re-run on 7034c2ad4 (not rebased; `git merge-tree` with `main` is clean):
+  - both test files → exit 0, 11 passed; `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-139` → exit 0; tracker diff empty
+  - `run-check.mjs --step 88-census-generality-fresh` → exit 0 at 1-minute load 61 to 76: the implementer's single failure did not repeat
+  - not run, because the outcome is not approve: rebase, R4, the package suites, the rest of the pre-merge gate
+- Mutants, mine, front test: 4 run, 3 killed (alias never kept, the option kept on a non-reference, a reference to a nilable alias read as its declaration); 1 survivor, in F4.
+- Baseline-only: not applicable (no full check, §9.2). Flakes: none.
