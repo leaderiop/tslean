@@ -127,6 +127,7 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
     ["a key list of form ids", 'const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal", "Date.new:parse", "Date.parse"])'],
     ["a key list of form ids", 'const CLOCK_FORMS = new Set<string>(["Date.now", "Date.new:now"])'],
     ["a key list of form ids", "const ONE = new Set(['Map.new'])"],
+    ["a key list of form ids", 'const ONE = new Set(["Map.new"]), other = keep(["a", "b"])'],
     ["a key list of form ids", 'const NAMES: ReadonlyMap<string, string> = new Map([["Date.now", "now"], ["Date.new:now", "date"]])'],
     ["a key list of form ids", 'const NAMES = new Map<string, { readonly n: number }>([["Date.now", { n: 1 }]])'],
   ]
