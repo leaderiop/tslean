@@ -31,7 +31,7 @@ import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type 
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, freshSynthesizedLocal, makeLowerContext, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
-import { SELF_ID, lowerExpr, unbuiltFields, withClassReceiver } from "./expr.ts"
+import { SELF_ID, lowerExpr, unbuiltFields, widerRecordClassValue, withClassReceiver } from "./expr.ts"
 import { lowerDefaultParameter, lowerPatternParameter, ownSignature, prependHeadBindings } from "./default-params.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { desugarMapWriteBacks, refuseInPlaceMutation } from "./receiver-mutation.ts"
@@ -1559,6 +1559,10 @@ function lowerFunctionLikeBound(
   // The async frame: `await` is admitted inside it, and a function that awaits is checked for shared state (T-P5-05).
   const loweredBody = hooks !== undefined ? hooks.body() : withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body!))
   if (isDiagnostic(loweredBody)) return loweredBody
+  // A function literal at an annotated position (`const f: (w: W) => Pt = (p: Pt) => p`) is judged as a lambda is, after
+  // its body (T-P6-103). A declaration has no contextual type.
+  const wider = node.kind === SyntaxKind.ArrowFunction || node.kind === SyntaxKind.FunctionExpression ? widerRecordClassValue(ctx, node) : undefined
+  if (wider !== undefined) return wider
   const lowered = prependHeadBindings(head, loweredBody)
   // The get-then-push idiom over a local map builder is an update of the map (T-P2-31): rewritten before the
   // receiver-mutation check and every pass, which then see the `set` it is. The `set` is built by the one constructor

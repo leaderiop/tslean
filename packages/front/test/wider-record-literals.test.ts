@@ -38,6 +38,11 @@ export function arrowReduce(ws: readonly W[]): number { return ws.reduce((n: num
 export function arrowEffect(e: Effect.Effect<W>): Effect.Effect<Pt> { return Effect.map(e, (p: Pt) => p) }
 export const constArrow: (w: W) => Pt = (p: Pt) => p
 export const constField: { readonly f: (w: W) => Pt } = { f: (p: Pt) => p }
+export const constFunction: (w: W) => Pt = function (p: Pt) { return p }
+export const constResult: (w: W) => Pt = (w: W): W => w
+export const constGeneric: <T>(w: W, t: T) => T = <T>(p: Pt, t: T) => t
+export function useGeneric(w: W): number { return constGeneric(w, 1) }
+export const constReturned: (w: W) => Pt = (w: W) => w
 export function annotatedResult(): (w: W) => Pt { return (w: W): W => w }
 
 export function returned(): (w: W) => Pt { return (w: W) => w }
@@ -49,6 +54,10 @@ export function safeFree(ws: readonly W[]): readonly number[] { return ws.map((p
 export function safeFresh(): (w: W) => Pt { return (w: W) => ({ x: w.x, y: w.y }) }
 export const safeConst: (w: Same) => Pt = (p: Pt) => p
 
+export const asyncParam: (w: W) => Promise<Pt> = async (p: Pt) => p
+export const asyncResult: (w: W) => Promise<Pt> = async (w: W): Promise<W> => w
+export const asyncReturned: (w: W) => Promise<Pt> = async (w: W) => w
+export const safeAsync: (w: Same) => Promise<Pt> = async (p: Pt) => p
 export function flat(ws: readonly W[]): readonly Pt[] { return ws.flatMap((p: Pt) => [p]) }
 export function filterThrows(ws: readonly W[]): readonly W[] { return ws.filter((p: Pt) => { if (p.x > 1) throw p; return true }) }
 function throwing(p: Pt): boolean { if (p.x > 1) throw p; return true }
@@ -173,6 +182,8 @@ describe("a function literal is judged against the function type of its position
     ["arrowReduce", "(param 2)", "Pt"],
     ["arrowEffect", "(param 1)", "Pt"],
     ["constArrow", "(param 1)", "Pt", "(p: Pt) => p"],
+    ["constFunction", "(param 1)", "Pt", "function (p: Pt)"],
+    ["constResult", "()", "Pt"],
     ["constField", "(param 1)", "Pt"],
     ["annotatedResult", "()", "Pt", "(w: W): W => w"],
   ])("%s is refused at %s", T, refusedIn("literals.ts"))
@@ -180,9 +191,15 @@ describe("a function literal is judged against the function type of its position
   it.each([
     ["returned", "", "Pt", "w }"],
     ["both", "", "Pt", "v }"],
+    ["constReturned", "", "Pt", "w"],
   ])("%s is refused once, at the returned expression", T, refusedIn("literals.ts"))
 
   it.each(["safeSame", "safeInterface", "safeFree", "safeFresh", "safeConst"])("%s, which drops nothing at a class, is extracted", T, extractedIn("literals.ts"))
+})
+
+it("the instance of a generic constant is judged as the constant is", T, async () => {
+  const { outcomes } = await extraction()
+  expect(outcomes.filter((o) => o.decl.startsWith("v:literals.ts#constGeneric"))).toEqual([expect.objectContaining({ status: "refused", codes: ["TSL-E214"] })])
 })
 
 describe("a type the mapper has no whole TSIR type for, or that holds an `unknown`, is related in its other parts", () => {
@@ -195,9 +212,12 @@ describe("a type the mapper has no whole TSIR type for, or that holds an `unknow
     ["restOfTarget", "(param 2)", "Pt"],
     ["restOfBoth", "(param 2)", "Pt"],
     ["restSecond", "(param 3)", "Pt"],
+    ["asyncParam", "(param 1)", "Pt", "async (p: Pt) => p"],
+    ["asyncResult", "()", "Pt"],
+    ["asyncReturned", "", "Pt", "w"],
   ])("%s is refused at %s", T, refusedIn("literals.ts"))
 
-  it("safeFlat, which drops nothing at a class, is extracted", T, () => extractedIn("literals.ts")("safeFlat"))
+  it.each(["safeFlat", "safeAsync"])("%s, which drops nothing at a class, is extracted", T, extractedIn("literals.ts"))
 })
 
 describe("a union of record classes below the value", () => {

@@ -3218,7 +3218,7 @@ function literalPropertyNamed(ctx: LowerContext, node: Node, key: string): Node 
  * (`lowerObjectLiteral`), so T-P6-62's located refusal of a member key stays first. A binary expression is not either:
  * TypeScript gives its operands (`a ?? b`, `a || b`, `p = o`, `(f(), o)`) the contextual type, so each is judged. Nor
  * `new`: a `new C(…)` at a record class type is the class itself or a subclass, whose construction is refused TSL-E205.
- * A function literal is judged too, after its body (`lowerLambda`, T-P6-103): what it returns is judged at the returned
+ * A function literal is judged too, after its body (`lowerLambda`, `lowerFunctionLike` of a constant, T-P6-103): what it returns is judged at the returned
  * expression, but its parameters' annotations, and a result annotation, are types of its own. */
 const WIDER_VALUE_KINDS: ReadonlySet<number> = new Set<number>([
   SyntaxKind.Identifier,
@@ -3254,7 +3254,7 @@ interface WiderRecordFlow {
  * contextual type it is assignable to (`TagB` is no `TagA` of `TagA | TagB`). The types are mapped in a detached session,
  * so the check registers no declaration. A key beyond the record is a field of the value's record, or the tag of a union
  * it is a variant of (the variant record leaves the tag out; the object holds it). `undefined` when nothing is dropped. */
-function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | undefined {
+export function widerRecordClassValue(ctx: LowerContext, node: Node): Diagnostic | undefined {
   const flows = widerRecordClassFlows(ctx, node)
   const found = flows[0]
   if (found === undefined) return undefined
@@ -3287,8 +3287,8 @@ function widerRecordClassFlows(ctx: LowerContext, node: Node): readonly (WiderRe
     for (const part of unionMembers(ctx.adapter, value)) {
       for (const target of targets) {
         if (certain(() => ctx.adapter.isAssignable(part, target)) !== true) continue
-        const to = scratch.map(target, node) ?? elementwiseTarget(ctx, scratch, target, node) ?? parametersTarget(ctx, scratch, target, node)
-        const from = to === undefined ? undefined : scratch.map(part, node)
+        const to = scratch.map(target, node) ?? elementwiseTarget(ctx, scratch, target, node) ?? signatureParts(ctx, scratch, target, node)
+        const from = to === undefined ? undefined : scratch.map(part, node) ?? signatureParts(ctx, scratch, part, node)
         if (to === undefined || from === undefined) continue
         const flow = widerRecordFlow(ctx, from, to, declarations(ctx.types), "", new RelatedPairs())
         if (flow !== undefined) found.push({ ...flow, type: certain(() => ctx.adapter.typeText(part, node)) })
@@ -3349,19 +3349,21 @@ function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: C
   return mapped === undefined ? undefined : { k: "array", elem: mapped, readonly: true }
 }
 
-/** T-P6-103: a contextual function type the mapper has no TSIR type for as a whole, read as its parameters, so an argument
- * the value narrows is still judged: the callback of `Array#flatMap` answers a `U | readonly U[]`, a union that is not
- * discriminated. A part that does not map is an `unknown`, to which nothing is related. */
-function parametersTarget(ctx: LowerContext, scratch: DetachedMapper, target: CheckerType, node: Node): TsirType | undefined {
-  const signature = certain(() => ctx.adapter.callSignatures(target))[0]
+/** T-P6-103: a function type the mapper has no TSIR type for as a whole, read as its parameters and the awaited type of a
+ * promise it returns, so a part the value narrows is still judged: the callback of `Array#flatMap` answers a
+ * `U | readonly U[]`, a union that is not discriminated, and an async function a `Promise`, which only `await` reads. A
+ * part that does not map is an `unknown`, to which nothing is related. */
+function signatureParts(ctx: LowerContext, scratch: DetachedMapper, type: CheckerType, node: Node): TsirType | undefined {
+  const signature = certain(() => ctx.adapter.callSignatures(type))[0]
   if (signature === undefined) return undefined
   const parameters = certain(() => ctx.adapter.signatureShape(signature).parameters)
   const rest = certain(() => ctx.adapter.signatureShape(signature).rest)
-  const params = parameters.map((parameter) => {
-    const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
-    return (type === undefined ? undefined : scratch.map(type, node)) ?? UNKNOWN_TYPE
-  })
-  return { k: "fn", params, result: UNKNOWN_TYPE, throws: null, ...(rest ? { rest: true } : {}) }
+  const returned = certain(() => ctx.adapter.signatureShape(signature).returnType)
+  const promise = returned !== undefined && certain(() => ctx.adapter.referenceName(returned)) === "Promise"
+  const awaited = promise ? certain(() => ctx.adapter.typeArguments(returned))?.[0] : undefined
+  const mapped = (part: CheckerType | undefined): TsirType => (part === undefined ? undefined : scratch.map(part, node)) ?? UNKNOWN_TYPE
+  const params = parameters.map((parameter) => mapped(certain(() => ctx.adapter.typeOfSymbol(parameter))))
+  return { k: "fn", params, result: mapped(awaited), throws: null, ...(rest ? { rest: true } : {}) }
 }
 
 /** The first key the conversion of a value of type `from` to `to` would drop at a record class (T-P6-67), or `undefined`.
