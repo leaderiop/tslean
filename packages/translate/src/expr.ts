@@ -1819,7 +1819,7 @@ function presentPayloads(list: string, ctx: DeclarationScope): string {
  * element read `xs[i]` over `(W | undefined)[]` is already `Option W`, T-BLT-15): an absent `a` and an absent `b` are
  * one `none`, never `some none`. `b`'s bindings run inside the `none` arm only. */
 function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission {
-  return nullishOf(emitExpr(expr.l, ctx), emitExpr(expr.r, ctx), ctx)
+  return nullishOf(emitExpr(expr.l, ctx), emitExpr(expr.r, ctx), bothOption(expr.type, ctx) !== undefined, ctx)
 }
 
 /** The resolved type when `type` is `T | null | undefined` (the option whose `none` is `both`, T-P6-56). */
@@ -1842,7 +1842,7 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, lBoth: E
   const lOption: Emission = { bindings: l.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(l.doc)})`) }
   const asUndef: TsirType = { k: "option", some: payload, none: "undef" }
   if (expr.op === "nullish") {
-    if (expr.type.k === "option") return nullishOf(lOption, emitExpr(expr.r, ctx), ctx)
+    if (expr.type.k === "option") return nullishOf(lOption, emitExpr(expr.r, ctx), false, ctx)
     const r = emitExpr(expr.r, ctx)
     const bound = bindMonadic("nullish", "", ctx)
     const present = ctx.names.fresh("present")
@@ -1862,19 +1862,21 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, lBoth: E
   return valueLogic(view, lOption, emitExpr(expr.r, ctx), view.l.type, ctx)
 }
 
-/** `a ?? b` over option operands at an option result, from the operands' emissions. */
-function nullishOf(l: Emission, r: Emission, ctx: DeclarationScope): Emission {
+/** `a ?? b` over option operands at an option result, from the operands' emissions. At a `T | null | undefined` result
+ * (`both`) the operands are `TsLean.Nilable`s, and either nil of `a` selects `b` (T-P6-133). */
+function nullishOf(l: Emission, r: Emission, both: boolean, ctx: DeclarationScope): Emission {
   const v = ctx.names.fresh("present")
+  const [some, nil] = both ? ["TsLean.Nilable.val", "_"] : ["some", "none"]
   if (r.bindings.length === 0) {
-    return { bindings: l.bindings, doc: raw(`(match ${render(l.doc)} with | some ${v} => some ${v} | none => ${render(r.doc)})`) }
+    return { bindings: l.bindings, doc: raw(`(match ${render(l.doc)} with | ${some} ${v} => ${some} ${v} | ${nil} => ${render(r.doc)})`) }
   }
   const bound = bindMonadic("nullish", "", ctx)
   return {
     bindings: [
       ...l.bindings,
       `${bound.binding}match ${render(l.doc)} with`,
-      `  | some ${v} => pure (some ${v})`,
-      "  | none => do",
+      `  | ${some} ${v} => pure (${some} ${v})`,
+      `  | ${nil} => do`,
       ...indentBlock([...r.bindings, `pure ${arg(r.doc)}`], 4),
     ],
     doc: ident(bound.name),
@@ -1929,14 +1931,15 @@ export function thunkList(head: string, items: readonly { readonly bindings: rea
 /** The operands of the chain of `expr`'s operator that `expr` heads (both sides: `||`, `&&` and `??` are associative in
  * value and in evaluation order), or `undefined` when the chain is shorter than {@link FLAT_CHAIN_MIN} or `expr` is not a
  * chain of a kind the flat form takes (boolean `||` / `&&`; `??` over options at an option result, the {@link optionNullish}
- * case). An inner node joins the chain only when its type is its parent's: an operand of `||` / `&&` / `??` is a flow site
+ * case, but not at `T | null | undefined`: `List.findSome?` reads an `Option`, not a `TsLean.Nilable`). An inner node
+ * joins the chain only when its type is its parent's: an operand of `||` / `&&` / `??` is a flow site
  * to its parent's own type (`flows.ts`, `self`), so the conversion `emitExpr` would apply to it is then the identity, and
  * skipping it changes nothing. Any other node is an operand, emitted (and converted) by `emitExpr`. */
 function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): readonly TsirExpr[] | undefined {
   const joins = (e: TsirExpr): e is Extract<TsirExpr, { readonly k: "logic" }> => {
     if (e.k !== "logic" || e.op !== expr.op) return false
     if (e.op !== "nullish") return isBoolType(e.l.type) && isBoolType(e.r.type)
-    return !neverNullish(e.l.type, ctx) && (isOptionType(e.r.type) || isNilType(e.r.type)) && e.l.type.k === "option" && e.type.k === "option"
+    return !neverNullish(e.l.type, ctx) && (isOptionType(e.r.type) || isNilType(e.r.type)) && e.l.type.k === "option" && e.type.k === "option" && bothOption(e.type, ctx) === undefined
   }
   if (!flatChains.enabled || !joins(expr)) return undefined
   const operands: TsirExpr[] = []
@@ -1965,7 +1968,7 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
   const rest = emitted.slice(1)
   const op = expr.op
   if (rest.some((e) => writesLocal(e.bindings))) {
-    return rest.reduce((acc, r) => (op === "nullish" ? nullishOf(acc, r, ctx) : boolLogic(op, acc, r, ctx)), emitted[0]!)
+    return rest.reduce((acc, r) => (op === "nullish" ? nullishOf(acc, r, false, ctx) : boolLogic(op, acc, r, ctx)), emitted[0]!)
   }
   if (rest.every((e) => e.bindings.length === 0)) {
     const items = emitted.map((e) => render(e.doc)).join(", ")

@@ -67,6 +67,30 @@ export function nilTwiceFallible(y: number | null, a: number): number | null { i
 export function nilPairOption(y: number | null, z: number | null): number | null { if (y !== null || z !== null) return 0; return y ?? z }
 export function nilPairThen(y: number | null, z: number | null, d: number | null): number | null { if (y !== null || z !== null) return 0; return y ?? z ?? d }
 function positive(a: number): number { if (a > 5) throw new Error("x"); return a }
+// The result is `T | null | undefined`: either nil of the left operand selects the right one.
+export function joinBoth(y: N, z: N): N { if (y !== undefined) return 1; return y ?? z }
+export function joinBothNull(y: N, z: N): N { if (y !== null) return 1; return y ?? z }
+export function joinOne(y: number | null, z: N): N { if (y !== null) return 1; return y ?? z }
+export function joinUndef(y: number | undefined, z: N): N { if (y !== undefined) return 1; return y ?? z }
+export function joinText(y: string | null, z: N): N { if (y !== null) return 1; return y ?? z }
+export function joinHeld(y: number | null, z: N): N { return y ?? z }
+export function joinTwice(y: N, z: N): N { if (y !== undefined) return 1; return y ?? y ?? z }
+export function joinThen(y: N, z: N): number { if (y !== undefined) return 1; return y ?? z ?? 9 }
+export function joinField(h: Holder): N { if (h.v !== null) return 1; return h.v ?? h.w }
+export function joinElement(xs: readonly number[], z: N): N { if (xs[0] !== undefined) return 1; return xs[0] ?? z }
+export function joinElementHeld(xs: readonly number[], z: N): N { return xs[0] ?? z }
+export function joinConst(y: N, z: N): N { if (y !== undefined) return 1; const q = y ?? z; return q }
+export function joinItem(y: N, z: N): N[] { if (y !== undefined) return []; return [y ?? z] }
+export function joinAssigned(y: N, z: N): N { if (y !== undefined) return 1; let r: N = y; r = r ?? z; return r }
+export function joinArm(y: N, a: number): N { if (y !== undefined) return 1; return y ?? (a > 0 ? positive(a) : null) }
+export function joinArmHeld(y: number | null, a: number): N { return y ?? (a > 0 ? positive(a) : undefined) }
+// A right operand that can fail runs only when it is selected.
+function wide(a: number): N { if (a > 5) throw new Error("x"); return a > 0 ? a : a < 0 ? undefined : null }
+export function joinCall(y: N, a: number): N { if (y !== undefined) return 1; return y ?? wide(a) }
+export function joinCallHeld(y: number | null, a: number): N { return y ?? wide(a) }
+export function joinNested(y: number | null, a: number): N { return y ?? (a > 3 ? wide(a) : a > 0 ? undefined : null) }
+export function joinLong(xs: readonly number[], z: N): N { return xs[0] ?? (xs[1] ?? (xs[2] ?? (xs[3] ?? (xs[4] ?? (xs[5] ?? (xs[6] ?? (xs[7] ?? z))))))) }
+export function joinOption(y: N, d: number | null): number | null { return y ?? d }
 // The nil lands where an option is expected, and is read where the option itself is tested.
 export function optionOne(y: number | null): number | null { if (y !== null) return 1; return y }
 export function optionBoth(y: N): number | undefined { if (y !== undefined) return 1; return y }
@@ -89,6 +113,9 @@ function claimsUndef(v: N): v is undefined { return true }
 export function lieOne(y: number | null): null { if (!claimsNull(y)) throw new Error("x"); return y }
 export function lieNull(y: N): null { if (!claimsNull(y)) throw new Error("x"); return y }
 export function lieUndef(y: N): undefined { if (!claimsUndef(y)) throw new Error("x"); return y }
+function claimsUnit(v: string | undefined): v is undefined { return true }
+export function lieUnit(s: string): undefined { if (!claimsUnit(s[0])) throw new Error("x"); return s[0] }
+export function lieJoin(y: number | null, z: N): N { if (!claimsNull(y)) return 1; return y ?? z }
 export function lieOption(y: number | null): number | null { if (!claimsNull(y)) return 1; return y }
 export function lieOther(y: N): number | undefined { if (!claimsUndef(y)) return 1; return y }
 export function lieCoalesced(y: number | null): null { if (!claimsNull(y)) throw new Error("x"); return y ?? null }
