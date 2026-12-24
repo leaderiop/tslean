@@ -3,7 +3,7 @@ id: T-TRK-52
 title: "The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them"
 phase: TRK
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-TRK-52
 claimed_at: 2026-12-24T21:06Z
 size: M
@@ -85,13 +85,13 @@ No wrong output is known.
 - **Kept unchanged (regression guards):** `packages/front/test/ownership-exact*.test.ts`, the realm (local-time, `Date` parse) suites, the unknown-value suites (`unknown-holder-records`, `unknown-passthrough-params`), the receiver-mutation and visited-set suites.
 
 ## Acceptance criteria
-- [ ] `rg -n 'form (===|!==) "' packages/front/src` → only `adapters/effect.ts:637` and `adapters/effect.ts:953` (the named exemptions) and the sites the handoff names as exemptions, each listed in the guard with its reason
-- [ ] `rg -n 'INSPECTING_FORMS|PASSTHROUGH_FORMS|LOCAL_TIME_FORMS' packages/*/src` → no match
+- [x] `rg -n 'form (===|!==) "' packages/front/src` → only `adapters/effect.ts:637` and `adapters/effect.ts:953` (the named exemptions) and the sites the handoff names as exemptions, each listed in the guard with its reason
+- [x] `rg -n 'INSPECTING_FORMS|PASSTHROUGH_FORMS|LOCAL_TIME_FORMS' packages/*/src` → no match
 - [ ] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir packages/front` → exit 0; each new guard pattern shown red on a planted line (handoff)
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - The guard's plain pattern `form (===|!==) "` matches the Effect port form at `adapters/effect.ts:637` and `:953`. Without the two named exemptions the guard fails on its first run.
@@ -105,3 +105,36 @@ No wrong output is known.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T21:19Z · wf147-impl-T-TRK-52 · in-progress → review
+- Did: `CallForm` gains `unknownOperands` (`inspected`, `moved`, `kept`), `reflectsCarrierKeys`, `readsLocalTime` (`always`, `without-offset`) and `readsClock`, plus `formOfValue(id)`, the total lookup for a node read as an untyped record. Per site:
+  - `ownership/exact.ts:147` → `reflectsCarrierKeys`
+  - `ownership/realm.ts:112` → `readsLocalTime`; `:116-117` → the same fact (`without-offset`), with the call spelled from the resolved member (texts unchanged)
+  - `lower/unknown-uses.ts:54` → `inspected`; `:72` → `moved` / `kept`; `:456` → `kept`
+  - `lower/receiver-mutation.ts:651` (`Map.new`) and `lower/visited-set.ts:136` (`Set.new`) → named exemptions, files unchanged: each matches one construction inside an idiom (`const m = new Map()`, `const seen = new Set()`), not a fact that another form could share
+  - `translate/src/program.ts` (a second `LOCAL_TIME_FORMS`) → `readsLocalTime`; `tsir/src/clock.ts` `CLOCK_FORMS` → derived from `readsClock`
+  - Guard: new patterns "a form compared with a literal" (front) and "a key list of form ids" (every package, whole source, `Set` and `Map`); the two `PENDING` rows are gone; four exemptions by file and matched text, each with its reason
+- Acceptance:
+  - `rg -n 'form (===|!==) "' packages/front/src` → 4 lines: `effect.ts:637`, `:953`, `receiver-mutation.ts:651`, `visited-set.ts:136`, all exempted in the guard
+  - `rg -n 'INSPECTING_FORMS|PASSTHROUGH_FORMS|LOCAL_TIME_FORMS' packages/*/src` → exit 1, no match
+  - `npx vitest run` on 41 files (guard, `forms-site-facts`, `clock-reads`; the exactness, realm, date, clock, unknown, entries, receiver-mutation and visited-set files of front; the date, clock, program, facade, entries and unknown files of translate) → exit 0, 1377 passed. Afterwards only comments of `realm.ts` and `program.ts` and one guard row changed; guard alone → 25 passed. The whole tsir and front suites were not run (§9.2, the reviewer's; translate too, since `program.ts` changed), so that box stays unticked
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0, byte-identical
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness 71-tsir-determinism 72-tsir-goldens 73-assumptions 74-corpus-lean 83-builtin-ids 85-extract-callers` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-TRK-52` → exit 0
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Tree: code commit 34b78eb90, base eee675868
+- Baseline-only: no full check run (§9.2)
+- Probes: the new guard on the old sources is red on the 9 lines the task removed (sets, key lists and compared literals of `unknown-uses`, `exact`, `realm`, `program`, `clock`). Mutations: 37 applied, 36 killed at first; the survivor (the key-list scan not stopping at the list's end) is killed by a planted row added for it.
+  - `inspected` / `moved` / `kept` ignored, any form moves, `keepsElement` check removed → `unknown-*` and `object-entries-records` (front)
+  - `reflectsCarrierKeys` ignored → `object-entries-records`; `readsLocalTime` ignored or inverted, either spelling of the parse call removed → front `date-string-parse`, `date-local-time`
+  - translator local time ignored or inverted, clock ignored → translate `date-string-parse`, `date-local-time`, `clock-reads`; `CLOCK_FORMS` filter → tsir `clock-reads`
+  - `formOfValue` accepting inherited names or finding nothing, and 6 fact edits on the rows → `forms-site-facts`
+  - guard: key list off, `Map` keys off, values read as keys, comments read, nested literals counted, empty list, `every` dropped, scope dropped, exemption not bound to its file, exemptions off, catalogue scanned, reversed comparison dropped; a compared literal planted in `receiver-mutation.ts` and a set in `smt/src/bindings.ts` → `builtin-facts-guard`
+  - not mutated: the `ref === undefined` arm of `localTimeCall` for the parse forms; unreachable, since those forms are selected from a catalogue row, whose model always resolves
+- Regenerated artifacts: unchanged
+- hub packages/tsir/src/builtins/forms.ts: held exclusively
+- Flakes: none
+- Deviations: (1) `touches` amended on `main` before the first edit (eee675868): `translate/src/program.ts`, because the second acceptance line covers every package, and `tsir/src/clock.ts`, which the key-list check catches. Estimate miss: a second package (translate). (2) The claim was made while 1.5 % of the processor was idle: the script printed the figure and did not wait for the 25 % of §14. (3) §7 exception (c) with §9.2 rule 1 would ask the implementer for whole suites for a removed table; the wave's prompt says the reviewer runs them, and this entry follows the prompt.
+- Open: comments in `packages/front/test/unknown-record-entries.test.ts:8` and `unknown-holder-records.test.ts:111` still name `PASSTHROUGH_FORMS`; the task keeps those files unchanged.
+- Next: the reviewer runs the tsir, front and translate suites once.
