@@ -639,11 +639,3 @@ Sizes: S = 229, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-03](phases/P8-heap/tasks/T-P8-03-tag-correlated-any-narrowing-memo.md) | Research memo (ADR candidate): tag-correlated narrowing of written any (zod getParsedType pattern) | front | M |  | T-P6-EXIT |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-TRK-55](../.tasks/epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `claimed` | wf145-impl-T-TRK-55 | `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`, `packages/translate/src/stmt.ts`, `packages/translate/src/types.ts`, `packages/translate/src/regex-term.ts`, `packages/translate/test/no-codec-agreement.test.ts` |
