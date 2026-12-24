@@ -3,7 +3,7 @@ id: T-P6-122
 title: "scale-sweep's linearity bounds hold on a shared machine, and still fail a lowering that is not linear"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf141-impl-T-P6-122
 claimed_at: 2026-12-24T12:03Z
 size: M
@@ -55,7 +55,7 @@ One such failure turns a full check red and costs its task another one.
 ## Acceptance criteria
 - [x] The file alone: 50 runs, 0 failures, with the loads recorded
 - [x] `packages/front` through the heavy-run queue, or as PROTOCOL §7 says at that time → exit 0
-- [x] Hand-applied mutants: a checkpoint that copies the mapper's tables, a walk of every declaration per literal, and a constant-factor slowdown, each killed
+- [ ] Hand-applied mutants: a checkpoint that copies the mapper's tables, a walk of every declaration per literal, and a constant-factor slowdown, each killed
 - [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -114,3 +114,22 @@ One such failure turns a full check red and costs its task another one.
   4. Not run on the GitHub runner. The pinned Node 22.22.0 has `process.threadCpuUsage` (documented from 22.19.0).
   5. With `walk` the growth quotient alone is close to its bound (6.86 against 6.5); the cpu quotient kills it clearly. Under Stryker only growth is judged, and `walk` was not measured there on the CPU clock (T-P2-137 measured 11.07 on the wall clock).
 - Next: the reviewer samples 50 runs; `TSL_SCALE_LOG=<file>` logs the quotients of every run.
+
+### 2026-12-24T14:43Z · wf141-rev-T-P6-122 · review → in-progress (changes requested)
+- Did: §9 steps 1 to 4 on d176b1338. Not rebased, no pre-merge gate, no full check (not approving). Tracker diff empty, diff inside `touches`, titles unchanged.
+- Findings:
+  - [ ] **F1. The `walk` regression (T-P2-137) is not reliably killed.** Mutant: in `namedRecordOf`, `caches(ctx).recordsShaped(fieldSignature(fields))` → `caches(ctx).decls.values()`, the walk that T-CHK-45 replaced. `-t "10,000 interfaces"`, P3, loads 16.5 to 38.4: **1 of 24 runs passes** (load 16.50, growth 6.07, cpu 10.26). With 3 runs of `-t interfaces`: 26 of 27 killed. Control: the test of `main` on the same mutant kills it 8 of 8 (growth 5.41 to 6.34, bound 5). So on this mutant the new test is weaker than the old one, and criterion 3 ("each killed", unticked here) does not hold.
+  - [ ] **F2. The table above `SCALE_BOUNDS`, and Open 5 of the handoff, are wrong for `walk`.** They give the least mutant values as growth 6.9 and cpu 14.8, and say the cpu quotient kills it clearly. Over the 27 runs the least are growth 5.21 and cpu 9.92. Unchanged code reaches 5.77 and 9.56, so the growth ranges overlap and the cpu ranges are 4 % apart: no pair of bounds has a margin on both sides at this n. 14 of the 24 runs were caught by growth and 9 by cpu only. Also `ct0.01`, interfaces: single measurements go down to cpu 9.04 (table: 10.2); still killed 12 of 12.
+  - Direction, the choice is the implementer's: separate the ranges instead of moving a bound inside the overlap. For example a larger n for the literals (the walk is quadratic, so its share grows with n), a wider step for growth (n/8), or a steadier denominator (the checker pass took 610 to 1116 ms in these runs; it is the noisy side). A count of the work, as for the round trips, would be steadiest. Then give the least values over at least 20 runs of `walk`, not 1 or 2, and correct the table.
+- Acceptance re-run:
+  - the file alone: `seq 1 50 | xargs -P5 … npx vitest run packages/front/test/scale-sweep.test.ts` → 50/50 exit 0, loads 18.7 to 37.7, no repeat. reviewer sampled 50 (policy 2026-11-30). interfaces growth 3.09 to 5.26, cpu 4.70 to 6.33; literals 4.05 to 5.04, 6.98 to 8.87; round trips 380198 and 500198 / 140009 in all 50.
+  - `node scripts/check-plan.mjs` → exit 0. The front suite was not re-run: the findings come first.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-122` → 0.
+- Probes (own mutants, `-t interfaces`, reverted): copying checkpoint → both FAIL (growth 14.53, 9.84); 0.2 ms per checkpoint → both FAIL (cpu 11.61, 16.53); `contain` asks twice → both FAIL; `typeAt` alone asks twice → both FAIL (round trips 4.43, 5.86); request counter disabled → both FAIL with the intended message. Test mutants: host assertion off with the 0.2 ms slowdown → passes; round-trip assertion off with `twice` → passes; growth and host off with the copy → passes. So each assertion carries weight.
+- Observed, not requested: 0.008 ms per `contain` survives the interfaces case in some runs at loads near 40. It is below the documented mutant. All requests of typescript 7.0.2 pass `requestBytesSync`, so the count is complete.
+- Tree: d176b1338, base 5b2039585; main is at 5b7aa6c3c (T-P6-125, no `packages/` change)
+- Baseline-only: not run
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: the implementer's new claim instead of a change request: accepted, the task was `todo`. Local Node is v26.13.0; the pinned 22.22.0 is not installed here, so it was not run on it.
+- Next: fix F1 and F2. The next review repeats 24 runs of `walk`.
