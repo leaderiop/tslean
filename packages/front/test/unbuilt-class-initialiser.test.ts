@@ -71,6 +71,8 @@ describe("a construction that writes reaches what the instance gives it (T-P6-15
     ["a field of the base of the base", [K, "export class A { readonly v!: number; readonly ks: number[] = K }", "export class B extends A {}", "export class C extends B { readonly n: number = this.ks.push(1) }", R], KR],
     ["a method the constructor of the base calls and the class overrides", [K, "export class B { readonly n: number", "  constructor() { this.n = this.shared().push(1) }", "  shared(): number[] { return [] }", "}", "export class C extends B {", "  shared(): number[] { return K }", "}", R], KR],
     ["a method of the base the class overrides", [K, "export class B { readonly v!: number", "  shared(): number[] { return K }", "}", "export class C extends B { readonly n: number = super.shared().push(1)", "  shared(): number[] { return [] }", "}", R], KR],
+    ["a refused method of the base the class overrides, which writes its argument", [K, "export class B { readonly v!: number", "  put(a: number[]): number { return a.push(1) }", "}", "export class C extends B { readonly n: number = super.put(K)", "  put(a: number[]): number { return a.length }", "}", R], KR],
+    ["a method the overridden method of the base calls", [K, "export class B { readonly v!: number", "  m(): number[] { return this.shared() }", "  shared(): number[] { return [] }", "}", "export class C extends B { readonly n: number = super.m().push(1)", "  m(): number[] { return [] }", "  shared(): number[] { return K }", "}", R], KR],
     ["a method the base calls and the class overrides", [K, "export class B { readonly v!: number; readonly n: number = this.shared().push(1)", "  shared(): number[] { return [] }", "}", "export class C extends B {", "  shared(): number[] { return K }", "}", R], KR],
   ])("%s", async (_, source, expected) => {
     expect(await refused(source)).toEqual(expect.arrayContaining([...expected]))
@@ -92,5 +94,9 @@ describe("a class whose initialisers write nothing keeps its outcomes (T-P6-150)
   it("a class with a constructor function is judged by the row of that function, as before", async () => {
     expect(await refused([K, "export class C { readonly n: number = K.push(1)", STATIC, "}", R])).toEqual(["C.constructor refused TSL-E313", "C.s refused TSL-E244", ...KR])
     expect(await refused([K, "export class C { readonly n: number = K.length", STATIC, "}", R])).toEqual([])
+    // Its body is modelled: the push to an array of its own does not make the state it reads module state.
+    expect(await refused([K, "export class C { readonly n: number", "  constructor(v: number) { let a: number[] = []; a.push(v); this.n = a.length + K.length }", "}", R])).toEqual([])
+    // State that other code writes: the constructor function reads it, so it is refused too.
+    expect(await refused([K, "K.push(1)", "export class C { readonly n: number = K.length }", R])).toEqual(["C.constructor refused TSL-E217", ...KR, "top-level@2 refused TSL-E242"])
   })
 })

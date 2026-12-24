@@ -1150,7 +1150,7 @@ class ModuleInitAnalysis {
       if (out.refs.has(unit.key)) members = true
     })
     const reach = this.reach(unit, code)
-    return members && (reach.writes || reach.universal) ? this.reach(unit) : reach
+    return members && reach.writes ? this.reach(unit) : reach
   }
 
   /** How the construction code of a class uses the instance: not at all, only its fields (`this.a`), or in another way
