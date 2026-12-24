@@ -55,7 +55,7 @@ async function projectUnderPanic(files: Files, name: string): Promise<Extracted>
         return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value
       },
     })
-  return withProject({ repoRoot: dir, tsconfig }, (loaded) => buildProgram({ ...loaded, adapter: faulty(loaded.adapter) }, registry, tsconfig, dir)) as Promise<Extracted>
+  return withProject({ repoRoot: dir, tsconfig }, (loaded) => buildProgram({ ...loaded, adapter: faulty(loaded.adapter) }, registry, tsconfig, dir))
 }
 
 const rows = (e: Extracted): readonly string[] => e.outcomes.map((o) => [o.decl.replace("src/", ""), o.status, ...o.codes].join(" ")).sort()
