@@ -3,7 +3,7 @@ id: T-P6-105
 title: "A library call through an optional chain on `T | null | undefined` (`x?.getTime()`, `x?.includes(s)`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf141-impl-T-P6-105
 claimed_at: 2026-12-24T12:03Z
 size: S
@@ -47,10 +47,10 @@ export function has(x: string | null | undefined): boolean { return x?.includes(
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/nilable-chain-calls.test.ts` → exit 0: Node-vs-Lean rows with `null`, `undefined` and a present value, over a local, a field and a tuple member
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
+- [x] `npx vitest run packages/translate/test/nilable-chain-calls.test.ts` → exit 0: Node-vs-Lean rows with `null`, `undefined` and a present value, over a local, a field and a tuple member
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -58,3 +58,26 @@ export function has(x: string | null | undefined): boolean { return x?.includes(
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T12:23Z · wf141-impl-T-P6-105 · in-progress → review
+- Did: `packages/translate/src/expr.ts`. `chainOption` reads a `T | null | undefined` receiver (`TsLean.Nilable`) through `val?` before `emitOptionalChainCall` places the call, for a `libCall` and an `extCall`; a receiver with one nil is unchanged. `refuseChainOfBothNils` refuses (TSL-E500) a chain whose own value keeps both nils (`xs?.reduce<number | null>(…)`). New test, its fixture, a provenance row and a `SPAWNING_TESTS` row.
+- Red first, through the real compiler, before the fix: a pure row (`Option.map … x`, "has type `Nilable JsDate.Cell` but is expected to have type `Option JsDate.Cell`"), a fallible row and an external call (the `none` arm: "has type `Option ?m` but is expected to have type `Nilable …`").
+- Acceptance:
+  - `npx vitest run packages/translate/test/nilable-chain-calls.test.ts` → exit 0, 5 passed. Rows over a parameter, a local, an alias, a field, a tuple member and a call's result, with `null`, `undefined` and present values; arguments that throw run only when the receiver is present
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: 9 of 9 killed (below)
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 228 files, 3507 passed, record 5117147ec78791d6. It ran before the rebase, which brought only `.plan`/`.tasks` files
+  - `pnpm check` exits 0 → deferred to §9 step 5 (`TSL_CHECK_PROFILE=ci pnpm check`)
+- Gates, before the same rebase, each → exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`; `node scripts/drt-mutation.mjs --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/nilable-chain-calls.test.ts`. After it, each → exit 0: `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-105`.
+- Tree: 7a07f6b72e957cf789d854b093cdba12b0ec8c09 (before this entry); base 988b68cb7
+- Baseline-only: not measured, no full check was run.
+- Implementer mutations → killing test. "rows" is the Node-vs-Lean test, "text" the emitted-form test, "alias" and "refused" the last two:
+  - M1 `chainOption` returns the receiver as it is → rows, text, alias; M2 `val?` on an `Option` too → rows, text; M3 an alias not followed → alias
+  - M4 the `libCall` receiver raw → rows, text, alias; M5 the `extCall` receiver raw → rows, text; M6 the receiver's own bindings dropped → rows
+  - M7 the `libCall` refusal removed, M8 the `extCall` refusal removed → refused; M9 every option result refused → rows, text, alias
+- Regenerated artifacts: unchanged. Flakes: none.
+- hub packages/translate/src/expr.ts: clean (no co-holder on `main`).
+- Deviations:
+  1. `fixtures/README.md` added to `touches` in the claim commit (append-only provenance row).
+  2. *Out of scope* says a chain whose own value is `T | null | undefined` is refused since T-P6-56. That held for a field, not for a library call: `x?.reduce<number | null>(…)` was ill-typed, for a one-nil receiver too. The goal's "or is refused" covers it, so it is refused here.
+- Open, both loud (Lean rejects the module), found in probes and filed: T-P6-127, a mutating call through `?.` on a local that may be nil (`d?.setTime(4)`), one nil or both; T-P6-128, `u?._tag` on `U | null | undefined`.
