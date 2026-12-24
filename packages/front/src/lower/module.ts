@@ -1906,6 +1906,8 @@ function lowerClass(
   // a member is refused with it (`closeOverRefusedDependencies`, TSL-E217).
   const at = span(ctx, statement)
   if (declarationDiagnostics(ctx.types).some((d) => d.code === "TSL-E241" && sameSpan(d.span, at))) return [{ decl: typeId, status: "refused", codes: ["TSL-E241"] }]
+  const lost = refusedClassRecord(ctx, statement, typeId)
+  if (lost !== undefined) return refuseClassWithItsRecord(ctx, statement, shape, name, typeId, rel, lost)
   const classExported = isExported(statement)
   // Each member is its own declaration `Class.member` with its own outcome (T-P0-70, like the generic instances and the
   // service accessors): a refused member is located and the others are still lowered, so every function the class puts in
@@ -1964,6 +1966,47 @@ function lowerClass(
   return [{ decl: typeId, status: "extracted", codes: [] }, ...memberOutcomes]
 }
 
+/** The refusal of the record `typeId` of an admitted class, when the type mapper refused it (T-P6-106): the record of a
+ * class merged with an interface of its name is the interface's, which has members the class's own shape does not show.
+ * `undefined` when the record is declared, and for a class without a name, which has none. */
+function refusedClassRecord(ctx: LowerContext, statement: Node, typeId: `t:${string}#${string}`): Diagnostic | undefined {
+  const nameNode = (statement as unknown as { readonly name?: Node }).name
+  if (nameNode === undefined || declarations(ctx.types).has(typeId)) return undefined
+  const record = typeAt(ctx, nameNode)
+  return "code" in record ? record : undefined
+}
+
+/** A class whose record was refused, with each of its members (T-P6-106): no body is lowered over a type that has no
+ * declaration. The class carries the record's code; each member (a static one too: the class it belongs to is not in the
+ * program) is refused TSL-E217 at its declaration, and a caller of one is refused with it (`closeOverRefusedDependencies`). */
+function refuseClassWithItsRecord(
+  ctx: LowerContext,
+  statement: Node,
+  shape: RecordClassShape,
+  name: string,
+  typeId: `t:${string}#${string}`,
+  rel: string,
+  record: Diagnostic,
+): DeclarationOutcome[] {
+  const rows: DeclarationOutcome[] = [{ decl: typeId, status: "refused", codes: [record.code as DiagnosticCode] }]
+  const refuseMember = (key: string, node: Node, sf: SourceFile): void => {
+    const decl = `v:${rel}#${name}.${key}` as const
+    // An overloaded method is one declaration, refused once at its first signature, as `lowerClass` refuses it.
+    if (rows.some((row) => row.decl === decl)) return
+    refuseExpr({ ...ctx, sf }, "TSL-E217", node, `${name}.${key} uses ${typeId}, and it is refused (${record.code})`)
+    rows.push({ decl, status: "refused", codes: ["TSL-E217"] })
+  }
+  for (const member of [...shape.methods, ...shape.getters, ...shape.statics]) refuseMember(member.key, member.node, member.file)
+  if (hasConstructorFunction(shape)) refuseMember("constructor", shape.ctor ?? statement, ctx.sf)
+  return rows
+}
+
+/** Whether an admitted class has the function `Class.constructor`: not a derived class (construction through `super` is not
+ * modelled), nor a class with neither a constructor nor an initialiser for every field. */
+function hasConstructorFunction(shape: RecordClassShape): boolean {
+  return !shape.derived && (shape.ctor !== undefined || unbuiltFields(shape).length === 0)
+}
+
 /** The constructor function `Class.constructor` of an admitted record class (T-P6-09): its parameters are the
  * constructor's, its result the record `typeId`. It runs what `new` runs: each field initialiser in declaration order
  * (`readonly k = e`, before the body, ECMA-262 §10.2.1.3 InitializeInstanceElements), then the body, whose top-level
@@ -1973,8 +2016,7 @@ function lowerClass(
  * a `declare` field, or an order of the fields' first definitions other than their declaration order (the instance's key
  * order would then depend on `useDefineForClassFields`) refuses the constructor TSL-E121, located; the class and its
  * other members stand, and a `new` of it is refused with it (TSL-E217). `undefined` when the class has no constructor
- * function: a derived class (construction through `super` is not modelled) and a class with neither a constructor nor an
- * initialiser for every field (`new` is refused TSL-E205 for both). */
+ * function (`hasConstructorFunction`; its `new` is refused TSL-E205). */
 function lowerClassConstructor(
   ctx: LowerContext,
   statement: Node,
@@ -1984,8 +2026,7 @@ function lowerClassConstructor(
   rel: string,
   exported: boolean,
 ): LoweredFunction | Diagnostic | undefined {
-  if (shape.derived) return undefined
-  if (shape.ctor === undefined && unbuiltFields(shape).length > 0) return undefined
+  if (!hasConstructorFunction(shape)) return undefined
   const node = shape.ctor ?? statement
   const refused = (at: Node, detail: string): Diagnostic => refuseExpr(ctx, "TSL-E121", at, `class ${name} constructor ${detail}`)
   for (const field of shape.fields) {
