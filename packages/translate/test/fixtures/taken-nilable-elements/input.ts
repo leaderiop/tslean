@@ -84,10 +84,10 @@ export function record(ys: (Item | null)[]): number {
 }
 
 // Elements that are only ever `undefined`: the element taken is `undefined`, there or not.
-export function onlyUndef(ys: undefined[]): number {
+export function onlyUndef(ys: undefined[]): undefined {
   const xs = [...ys]
   const x = xs.pop()
-  return x === undefined ? xs.length : -1
+  return x
 }
 
 // The builder of a lambda's own frame.
