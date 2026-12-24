@@ -3,7 +3,7 @@ id: T-P6-150
 title: "A field initialiser of a class without a constructor function is carried by no row, and the state it writes stands"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf148-impl-T-P6-150
 claimed_at: 2026-12-24T19:53Z
 size: S
@@ -59,8 +59,8 @@ With a constructor function the same initialiser is judged: `C.constructor` is r
 - [x] `npx vitest run packages/front/test/unbuilt-class-initialiser.test.ts` → exit 0, red before the fix: both examples, and each with a static method that stays `extracted`
 - [x] A class whose initialisers write nothing keeps its outcomes
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - Extracting the constructor of a derived class.
@@ -153,3 +153,20 @@ With a constructor function the same initialiser is judged: `C.constructor` is r
 - Deviations: none new
 - Open: none
 - Next: reviewer: rebase, `packages/front` suite.
+
+### 2026-12-24T22:00Z · wf148-rev-T-P6-150 · review → done
+- Did: approved, merged under §9.2. F1 and F2 of the previous review are closed in the code and by rows. One gap closed here instead of a bounce (§9.2 step 2):
+  - `packages/front/test/support/lower-panic-sweep.ts`: `SWEEP` lists `resolveAll` for `class-member-kinds`, a read the new pass makes there. Without the row, "the sweep's list of (target, adapter query) pairs …" of `lower-panic.test.ts` fails; with `module-init.ts` of `main` it passes, so the pair comes from this task. With the row the sweep also faults that read, and nothing refused is accepted. `touches` amended on `main` first (213a10c9e).
+- Acceptance:
+  - `npx vitest run packages/front/test/unbuilt-class-initialiser.test.ts` → exit 0, 35 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 220 files, 9985 passed (record b20d32771dc055af). The run before the `SWEEP` row: exit 1, that one test failed, 9939 passed.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Pre-merge gate on the rebased tree, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-150`; `gen-tsir-goldens.mjs --check`; `gen-corpus-lean.mjs --check`; `gen-loop-examples.mjs --check`; `run-check.mjs --step` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh; the task test with the eight test files the wave names, 347 passed.
+- Tree: 804c28554d91a91f8cb64c63f3b7c122c5e01b52 (commit 67015bdb7, before this entry); base 213a10c9e. `main` moved after it by plan files only, so nothing was run again but `check-plan.mjs`.
+- Baseline-only: no full check run
+- Probes: 19 throwaway projects near F1 (`this.constructor` cast, called and handed over; the base imported under another name, through a namespace, in parentheses, generic; a sibling class that inherits the static; an overridden member handed to an inherited static; a getter; an arrow field; a destructured instance; an initialiser that only reads): `K` and `r` refused in the 18 that write, `extracted` in the one that does not.
+- Mutants on the task test, 11 run before the rebase, 11 killed: `extends` clause not read (5 rows red); own name no longer sets `members` (1); `declared.length > 0` removed (2); `endsWith("constructor")` (1); whole class never read (8); read whenever a member is used (2); read whenever it writes (6); rule off (29); member reading off (7); base chain off (4); `super` heritage off (1).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none new; 1 and 2 were accepted in the previous review
+- Open: none
