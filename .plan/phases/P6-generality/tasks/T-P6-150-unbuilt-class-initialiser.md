@@ -3,7 +3,7 @@ id: T-P6-150
 title: "A field initialiser of a class without a constructor function is carried by no row, and the state it writes stands"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf148-impl-T-P6-150
 claimed_at: 2026-12-24T19:53Z
 size: S
@@ -56,9 +56,9 @@ With a constructor function the same initialiser is judged: `C.constructor` is r
 2. Check the constructor body and `super` arguments of a derived class the same way.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/unbuilt-class-initialiser.test.ts` → exit 0, red before the fix: both examples, and each with a static method that stays `extracted`
-- [ ] A class whose initialisers write nothing keeps its outcomes
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/unbuilt-class-initialiser.test.ts` → exit 0, red before the fix: both examples, and each with a static method that stays `extracted`
+- [x] A class whose initialisers write nothing keeps its outcomes
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
@@ -67,3 +67,36 @@ With a constructor function the same initialiser is judged: `C.constructor` is r
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T20:15Z · wf148-impl-T-P6-150 · in-progress → review
+- Did:
+  - `packages/front/src/lower/module-init.ts`: a class whose rows are all `extracted` and that has no `Class.constructor` row is now "construction" code the model does not run. Only its field initialisers are scanned. State they write is refused `TSL-E244`, its readers `TSL-E217`.
+  - A construction that uses the instance is read with the initialisers and constructors of its bases (`this.f(K)`, or a base that calls a member the class overrides); `super` reaches the base class whole. If it writes and also uses a member other than a field (`this.shared().push(1)`, `C.shared()`), it reaches what the whole class names.
+  - The members of such a class are read without its initialisers, so a static method stays `extracted` when only an initialiser names the refused state.
+  - `module.ts` is in `touches` but needed no change.
+  - New test `packages/front/test/unbuilt-class-initialiser.test.ts` (26).
+- Instructions 2: a derived class with its own constructor is refused whole (`TSL-E121`, `recordClassShape`), so its body and `super` arguments were already scanned as part of the class. No code was needed and no row was added for it.
+- Acceptance:
+  - `npx vitest run packages/front/test/unbuilt-class-initialiser.test.ts` → exit 0, 26 passed. With `module-init.ts` of `main`: 21 failed, both examples and their static-method forms among them.
+  - class whose initialisers write nothing: rows of the third `describe` in that file, same run. One outcome does change, see Deviations.
+  - mutants: below
+  - `npx vitest run packages/front`: not run, unticked, for the reviewer (§9.2 step 3)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Affected tests: one `npx vitest run` of 24 files (the `packages/front` files that name `TSL-E244`, `module-init`, `class C` or are `class-*`; two of `packages/translate`; `tests/vitest-projects.test.ts`) → 508 passed.
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-150`; `gen-tsir-goldens.mjs --check`; `gen-corpus-lean.mjs --check`; `gen-loop-examples.mjs --check`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh.
+- Tree: 0bc6d57880e2f7bbb6ad93931f8cfd9e045a1ec4 (commit 5e8027449, before this entry); base 1b6d00133
+- Baseline-only: no full check run
+- Probes: 22 hand-applied mutants on the task's test file. First run 18 killed, 4 survived; 3 of the survivors got a row that now kills them, the fourth showed a redundant condition, which was removed. After those edits only the mutants of the constructor-row check, `super` and "whole class without a write" were run again.
+  - rule off → 19 rows; constructor row ignored → "a class with a constructor function is judged by the row of that function" (row added)
+  - readers read the whole class; initialisers kept in the member reading; the class itself in the reach → the static-method rows
+  - base chain always → "only its base writes …"; base chain never, field use does not add bases → "a field of the base" (and of the base's base); nearest base only → "a field of the base of the base"
+  - virtual call ignored → the two "calls and the class overrides" rows; base constructor not read → "a method the constructor of the base calls …"
+  - member use never / `this` always a field → "a method"; always → the static-method rows; `this` always a member → "state that only an extracted member names …"; later field downgrades → "a method, and a field after it"; own name ignored → "a static method"
+  - `super` heritage dropped → "a refused method of the base …" (row added); `super` no member use → "a method the overridden method of the base calls" (row added)
+  - whole class read without a write → "it calls a method of its own"; message → the message row
+  - `writes || universal` reduced to `writes` survived: a reach that builds code taints every stateful declaration anyway. The `universal` half was removed.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1. A member of a class without a constructor function is no longer refused `TSL-E217` because only an initialiser of its class names state that OTHER code writes; it is now `extracted` (row "it reads state that other code writes …"). No row runs that initialiser, and without this the new refusals would have spread to classes that only read the state.
+- Open: EL-COMP-005 §2.1 lists the kinds of unmodelled code and does not name this one. Its general definition ("every part of the program whose effect the TSIR does not carry") covers it, so `spec/` was not changed (no CCR reserved); a sentence there would need one.
+- Next: reviewer: rebase, `packages/front` suite.
