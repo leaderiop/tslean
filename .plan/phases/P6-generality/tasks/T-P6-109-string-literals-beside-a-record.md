@@ -21,6 +21,7 @@ touches:
   - "packages/front/test/fixtures/number-literal-unions/mixed.ts"
   - "packages/front/test/branded-string-intersection.test.ts"
   - "packages/front/test/fixtures/branded-string-intersection/refused.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/translate/test/literal-or-record-union.test.ts"
   - "packages/translate/test/fixtures/literal-or-record-union/**"
   - "fixtures/README.md"
