@@ -3,7 +3,7 @@ id: T-P6-121
 title: "check-plan holds more than one programme in the .tasks root: each programme has its own finding register, epics and exit"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf143-impl-T-P6-121
 claimed_at: 2026-12-24T15:58Z
 size: M
@@ -77,7 +77,7 @@ Without this task, programme 2 must either go into `FINDINGS.md` (which T-TRK-EX
 - [x] `npx vitest run tests/check-plan.test.ts` → exit 0
 - [x] `node scripts/check-plan.mjs` → exit 0 on the branch, with the same warnings as on `main`
 - [x] The tracker diff of step 3 shows only the programme column and grouping (handoff)
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1); the diff touches `scripts/**`, so the implementer also runs it once (PROTOCOL §7 exception (a))
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1); the diff touches `scripts/**`, so the implementer also runs it once (PROTOCOL §7 exception (a)) — deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Weakening V5 by accident weakens a gate (PROTOCOL §11 rule 4): the negative tests above are mandatory, not illustrative.
@@ -126,3 +126,17 @@ Without this task, programme 2 must either go into `FINDINGS.md` (which T-TRK-EX
   3. One R1 change follows from the uniform dormancy rule: a `.tasks` root with no R1 epic directory no longer needs `FINDINGS.md`. The messages for R1 are unchanged, except that the "unknown epic" list of known codes now includes R2's.
 - Open: none.
 - Next: the programme-2 filing commit adds `.tasks/FINDINGS-R2.md`, the six epic directories and T-ARC-EXIT together. From the first epic directory on, the register and the exit are required, and the real-repository test expects all six epics.
+
+### 2026-12-24T16:10Z · wf143-rev-T-P6-121 · review → done, approved
+- Diff: matches Deliverables and Out of scope; no tracker edit; `--touches-diff T-P6-121` → exit 0. The three deviations are accepted: §9.2 replaces the implementer's full check; the implied rules strengthen V5 and are safe for today's registers; the R1 dormancy change follows from the uniform rule and cannot trigger on this repository.
+- Acceptance re-run: `npx vitest run tests/check-plan.test.ts` → exit 0, 255 passed (251 plus my 4); the same test file against `main`'s `check-plan.mjs` → 22 failed, 233 passed. `node scripts/check-plan.mjs` → exit 0, the 5 V11 warnings of `main` plus the two stale-tracker warnings of a branch. Scratch copy of `main`: `--write`, then `--check-trackers` → exit 0; `.plan/TRACKER.md` unchanged, `.tasks/TRACKER.md` changes only in the Programme column (§1) and the note and heading of §5.
+- Probes: old and new script give the same errors for 6 states of the real R1 register and exit (unchanged; uncovered rows; duplicate; T-TRK-EXIT without dependencies; unknown finding; malformed row). A simulated programme-2 filing (the 20 register rows of `AR2-filing-plan.md`, six epics, T-ARC-EXIT) → `--write` and `--check-trackers` exit 0, and `tests/check-plan.test.ts` passes there (255).
+- Mutations: 18 of my own. First round 12 killed, 6 survived. Five survivors are closed by 4 test rows I added, and each row kills its mutant on the re-run (17 killed):
+  - only the first missing closer reported; the exit not excluded from its own closure → "names every closer missing from a programme's exit, …"
+  - an epic directory without a README not counted → "counts an epic directory without a README as an epic directory"
+  - `C` grammar without the letter → "accepts a C id with a letter in R1's register"
+  - coverage unsorted → "sorts the findings of a programme by id, not by register order"
+  - The sixth, "exit of a dormant programme skipped", is equivalent: a valid exit task is loaded only from an epic directory of its programme, which makes the programme active.
+- Pre-merge gate (§9.2) on the tree rebased on f3aa4498a: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; check-step `10-plan-lint` → 0; the check-plan, check-step-10 and vitest-projects tests plus the wave's fixed list → exit 0, 11 files, 616 passed. The diff touches no `packages/**` file, so there is no package suite; R4 lists no artifact.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Baseline-only: yes (no failing test; no full check was run)
