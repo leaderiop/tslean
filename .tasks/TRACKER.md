@@ -32,6 +32,7 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 9.5 agent-days (S = ½, M
 | [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | soundness | M | translate | — |
 | [T-TRK-56](epics/TRK/tasks/T-TRK-56-drt-carries-no-level-words.md) | DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check | soundness | S | drt | — |
 | [T-TRK-51](epics/TRK/tasks/T-TRK-51-form-id-sets-in-front-lowering-again.md) | The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so |  | M | front | — |
+| [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided |  | M | translate | — |
 | [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so |  | M | translate | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
@@ -47,7 +48,6 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P6-107 | `claimed` | wf137-impl-T-P6-107 | T-TRK-53 |
 | T-P6-108 | `claimed` | wf142-impl-T-P6-108 | T-TRK-52 |
 
 ## 4. Fulfils ledger

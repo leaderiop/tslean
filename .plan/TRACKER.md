@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 34 |
-| `claimed` | 10 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 489 |
+| `done` | 491 |
 | `dropped` | 18 |
 | **total** | **559** |
 
@@ -580,7 +580,7 @@ Sizes: S = 222, M = 254, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-104](phases/P6-generality/tasks/T-P6-104-present-index-reads-of-narrowed-unions.md) | A present element or tuple member narrowed to one kind of a union: `if (t[1] instanceof Date) …; return t[1]` emits ill-typed Lean | translate | S |  | T-P6-97 |  | `done` | wf137-impl-T-P6-104 |
 | [T-P6-105](phases/P6-generality/tasks/T-P6-105-chain-calls-on-both-nils.md) | A library call through an optional chain on `T \| null \| undefined` (`x?.getTime()`, `x?.includes(s)`) emits ill-typed Lean | translate | S |  | T-P6-97 |  | `done` | wf141-impl-T-P6-105 |
 | [T-P6-106](phases/P6-generality/tasks/T-P6-106-class-merged-with-a-refused-interface.md) | A class merged with an interface the type mapper refuses throws the whole extraction | front | S |  | T-P6-96, T-P6-102 |  | `claimed` | wf141-impl-T-P6-106 |
-| [T-P6-107](phases/P6-generality/tasks/T-P6-107-unknown-elements-in-constant-initialisers.md) | A constant whose initialiser binds an element of `unknown[]` that is `null` or absent is refused TSL-E502, though Lean completes it | translate | S |  | T-P6-100, T-TRK-47 |  | `claimed` | wf137-impl-T-P6-107 |
+| [T-P6-107](phases/P6-generality/tasks/T-P6-107-unknown-elements-in-constant-initialisers.md) | A constant whose initialiser binds an element of `unknown[]` that is `null` or absent is refused TSL-E502, though Lean completes it | translate | S |  | T-P6-100, T-TRK-47 |  | `done` | wf137-impl-T-P6-107 |
 | [T-P6-108](phases/P6-generality/tasks/T-P6-108-unions-of-primitives-and-one-record.md) | A union of `string`, `number` or `Date` with one record (`DateInput \| FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow | front | M |  | T-P6-57, T-P6-98 |  | `claimed` | wf142-impl-T-P6-108 |
 | [T-P6-109](phases/P6-generality/tasks/T-P6-109-string-literals-beside-a-record.md) | A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117` | front | S |  | T-P6-108 |  | `todo` | — |
 | [T-P6-110](phases/P6-generality/tasks/T-P6-110-values-handed-to-supplied-functions.md) | A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it | front | M |  | T-P6-91, T-P6-98 |  | `todo` | — |
@@ -604,7 +604,7 @@ Sizes: S = 222, M = 254, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-128](phases/P6-generality/tasks/T-P6-128-union-tag-through-a-chain-on-both-nils.md) | The tag of a union read through `?.` on `U \| null \| undefined` (`u?._tag`) emits ill-typed Lean | translate | S |  | T-P6-105 |  | `todo` | — |
 | [T-P6-129](phases/P6-generality/tasks/T-P6-129-present-index-into-an-optional-binding.md) | A present index read bound to a wider optional type emits well-typed Lean | translate | S |  | T-P6-104 |  | `todo` | — |
 | [T-P6-130](phases/P6-generality/tasks/T-P6-130-class-row-of-a-refused-record.md) | The row of a class stays `extracted` when the type mapper refused its record | front | S |  | T-P6-106 |  | `todo` | — |
-| [T-P6-131](phases/P6-generality/tasks/T-P6-131-external-types-with-both-nils.md) | An external call whose type holds `T \| null \| undefined` (`m.get(k)` on a `Map<string, number \| null>`, `xs.at(0)` on a `(number \| null)[]`) is declared with `Option` and emits ill-typed Lean | translate | S |  | T-P6-105 |  | `claimed` | wf142-impl-T-P6-131 |
+| [T-P6-131](phases/P6-generality/tasks/T-P6-131-external-types-with-both-nils.md) | An external call whose type holds `T \| null \| undefined` (`m.get(k)` on a `Map<string, number \| null>`, `xs.at(0)` on a `(number \| null)[]`) is declared with `Option` and emits ill-typed Lean | translate | S |  | T-P6-105 |  | `done` | wf142-impl-T-P6-131 |
 | [T-P6-132](phases/P6-generality/tasks/T-P6-132-non-null-assertion-on-both-nils.md) | A non-null assertion on a `T \| null \| undefined` (`x!`, `m.get(k)!`, `x as T`) emits ill-typed Lean | translate | S |  | T-P6-131 |  | `todo` | — |
 | [T-P6-133](phases/P6-generality/tasks/T-P6-133-local-narrowed-to-its-nil.md) | A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean | translate | S |  | T-P6-132 |  | `todo` | — |
 | [T-P6-134](phases/P6-generality/tasks/T-P6-134-filter-that-narrows-a-union.md) | `xs.filter` with a callback that narrows a union (`filter((u) => typeof u === "string")`) emits ill-typed Lean | translate | M |  | T-P6-108 |  | `todo` | — |
