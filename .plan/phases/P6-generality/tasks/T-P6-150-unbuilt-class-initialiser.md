@@ -3,7 +3,7 @@ id: T-P6-150
 title: "A field initialiser of a class without a constructor function is carried by no row, and the state it writes stands"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf148-impl-T-P6-150
 claimed_at: 2026-12-24T19:53Z
 size: S
@@ -100,3 +100,29 @@ With a constructor function the same initialiser is judged: `C.constructor` is r
 - Deviations: 1. A member of a class without a constructor function is no longer refused `TSL-E217` because only an initialiser of its class names state that OTHER code writes; it is now `extracted` (row "it reads state that other code writes …"). No row runs that initialiser, and without this the new refusals would have spread to classes that only read the state.
 - Open: EL-COMP-005 §2.1 lists the kinds of unmodelled code and does not name this one. Its general definition ("every part of the program whose effect the TSIR does not carry") covers it, so `spec/` was not changed (no CCR reserved); a sentence there would need one.
 - Next: reviewer: rebase, `packages/front` suite.
+
+### 2026-12-24T20:22Z · wf148-rev-T-P6-150 · review → in-progress (changes requested)
+- [ ] **F1 (code defect, silent wrong value): a static method the class inherits.** When the construction uses the class by its own name, the base class is not reached. Type-valid project:
+
+  ```ts
+  export const K: number[] = [1]
+  export class B { readonly v!: number
+    static put(a: number[]): number { return a.push(1) }
+  }
+  export class C extends B { readonly n: number = C.put(K) }
+  export const r = (): number => K.length
+  ```
+
+  Branch: `B` ok, `B.put` `TSL-E313`, `C`, `K`, `r` all `extracted` without a diagnostic. After a client's `new C()`, `r()` is 2 and the model says 1. The same with `B.put(K)` in the initialiser is refused as asked. Also missed: the method in the base of the base; a base that has a constructor function; the class handed over (`w(C)` with `w = (c: { put(a: number[]): number }) => c.put(K)`); `[C].map((c) => c.put(K))`.
+  - Cause: `constructionReach` sets `members` when `out.refs.has(unit.key)`, but `summarise` then deletes that ref, and the whole class is read only when `reach.writes`. An inherited instance method has a row in the class (`C.put`), an inherited static has none (`types/classes.ts`: own only), so the comment "Every member of the class is extracted, so none of them writes" is false for it.
+  - Fix that was tried and closes all five, task test 26 passed: at that line also scan `heritageOf(unit.node)` into `out`, as is done for `super`. Any fix that reaches the base is fine. Correct the comment.
+  - Rows: `C.put(K)` with the static in the base and in the base of the base; the class handed to a function. Each red without the fix.
+- [ ] **F2 (missing row): `declared.length > 0` in `instanceUse` has no killing test.** Without it the 26 tests pass, and `w(this)` (`function w(b: { shared(): number[] }): number { return b.shared().push(1) }`, `C.shared` returns `K`) and `this["shared"]().push(1)` are missed again. The branch code is right on both. Add both as rows.
+- Checked and accepted:
+  - Deviation 1 (a member is no reader of state that only an initialiser names): right. No row runs the initialiser (`new C` is refused `TSL-E205`, measured), so the old `TSL-E217` on `C.s` had no reason.
+  - Deviation 2 (no `spec/` change): accepted, the general definition of EL-COMP-005 §2.1 covers it.
+  - Instructions 2: a derived class with its own constructor is `TSL-E121` and its `super(K.push(1))` is refused, measured.
+- Commands (branch tree 8f716c217, not rebased), exit 0 each: the task test, 26 passed; `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-150`; `gen-tsir-goldens.mjs --check`. Tracker diff empty.
+- Probes: 37 projects, extracted with the branch and with the `module-init.ts` of `main`; two of them (cyclic `extends`) were run through a wrong import and say nothing. F1 is the only miss found.
+- Mutants on the task test: killed: constructor dropped from `constructionCode`; field of an initialiser kept in the member reading; the class itself in the reach. Survived: `declared.length > 0` (F2); `every` → `some`, `access.kind` not asked, the heritage of the class instead of the base's for `super` in a base (no input found that tells them apart); `endsWith(".constructor")` → `endsWith("constructor")` (a static method named `xconstructor` tells them apart; a row is welcome, not required).
+- Not run, because the outcome is not an approval: rebase, the `packages/front` suite, the pre-merge gate.
