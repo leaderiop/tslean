@@ -9,7 +9,7 @@ import { spanOf } from "../span.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../tsapi.ts"
 import { spanKey, type Callers, type CallersOf } from "./external.ts"
 
-/** The mentions of one name in one file, declarations of a function or a variable of that name left out. */
+/** The mentions of one name in one file. The declaration of a function or a variable of that name is none, but gives the name its entry. */
 interface Mentions {
   /** The span of each call whose callee is the name. */
   readonly calls: string[]
@@ -61,12 +61,12 @@ export function callersInSource(files: ReadonlyMap<string, SourceFile>, repoRoot
   return (fn: TsirFunction, calls: ReadonlySet<string>): Callers => {
     if (fn.exported) return "outside"
     const file = files.get(fn.span.file)
-    // A class member and an instance of a generic have a name of the front end's, not the one the file calls them by.
-    if (file === undefined || fn.instanceOf !== undefined || fn.name.includes(".") || !isModule(file)) return "hidden"
+    if (file === undefined || !isModule(file)) return "hidden"
     let known = mentions.get(file)
     if (known === undefined) mentions.set(file, (known = mentionsOf(file, repoRoot)))
     const of = known.get(fn.name)
-    if (of === undefined) return "shown"
+    // A class member and an instance of a generic have a name of the front end's, not the one the file calls them by.
+    if (of === undefined) return "hidden"
     if (of.exported) return "outside"
     return !of.other && of.calls.every((call) => calls.has(call)) ? "shown" : "hidden"
   }

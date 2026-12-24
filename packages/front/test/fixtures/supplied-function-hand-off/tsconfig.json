@@ -1,4 +1,4 @@
 {
-  "compilerOptions": { "target": "es2024", "module": "nodenext", "strict": true, "noEmit": true, "types": [] },
+  "compilerOptions": { "target": "es2024", "module": "nodenext", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "moduleDetection": "auto", "types": [] },
   "include": ["*.ts"]
 }

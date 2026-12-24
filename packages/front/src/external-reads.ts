@@ -229,13 +229,11 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
     const found: Assumption[] = []
     const judge = (name: string, scope: Scope, walk: (visitor: TsirVisitor) => void): void => {
       let n = 0
-      /** `given`: the entry is of a function value, which a hand-off reliance at the same call is about. */
-      const assume = (span: SourceSpan, what: string, given = false): void => {
+      const assume = (span: SourceSpan, what: string): void => {
         n += 1
         const key = callKey(scope.owner, span)
-        const handed = given && relied.has(key)
-        if (handed) stated.add(key)
-        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call${handed ? HAND_OFF_CLAUSE : ""}` })
+        stated.add(key)
+        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps breaks every claim about this call${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
       }
       const label = (e: TsirExpr): string => (e.k === "var" ? ` \`${idName(e.ref)}\`` : e.k === "field" ? ` \`${e.name}\`` : "")
       /** The operands `by` calls or runs, judged one by one; with `runs`, `by` also runs the computation a function operand
@@ -246,7 +244,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
           if (as === null) continue
           const sources = sourcesOf(operand, scope, new Set())
           const unknown = sources.includes("unknown")
-          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`, true)
+          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`)
           else if (unknown) assume(span, `the ${library.noun} value${label(operand)}, which ${by} runs and the program does not build, ${RUNS}`)
           else if (runs && as === "function" && answersUnbuilt(sources)) assume(span, `an ${library.noun} value the program does not build, answered by the function ${by} calls and run by it, ${RUNS}`)
         }
@@ -255,7 +253,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
         expr: (e) => {
           if (e.k === "call") {
             if (!sourcesOfName(e.callee, scope, new Set()).includes("unknown")) return
-            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`, true)
+            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`)
           } else if (e.k === "yieldStar") {
             applied([e.arg], "this `yield*`", e.span, false)
           } else if (e.k === "libCall" || e.k === "extCall") {

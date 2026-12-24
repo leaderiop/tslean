@@ -67,29 +67,31 @@ export function callsSuppliedInner(b: Box, f: (b: Box) => number): number {
 }
 
 // The module text holds a function that writes, in a call the front refuses: the program does not show it.
-function refusedWriter(b: Box, f: (b: Box) => void): number {
-  f(b)
-  return b.v
+function refusedWriter(b: Box, f: (b: Box) => number): number {
+  return f(b) + b.v
 }
 export function handsReader(b: Box): number {
-  return refusedWriter(b, (x) => void x.v)
+  return refusedWriter(b, read)
 }
 export function handsWriter(b: Box): number {
   return refusedWriter(b, (x) => {
     x.v = 2
+    return 0
   })
 }
 // One that keeps what it is handed, and writes it later.
 const kept: Box[] = []
-function keep(b: Box): void {
-  kept.push(b)
+function keep(b: Box): number {
+  return kept.push(b)
 }
 export function writeKept(): void {
   for (const b of kept) b.v = 2
 }
-function refusedKeeper(b: Box, f: (b: Box) => void): number {
-  f(b)
-  return b.v
+function refusedKeeper(b: Box, f: (b: Box) => number): number {
+  return f(b) + b.v
+}
+export function handsNoKeeper(b: Box): number {
+  return refusedKeeper(b, read)
 }
 export function handsKeeper(b: Box): number {
   const n = refusedKeeper(b, keep)
@@ -117,6 +119,13 @@ function refusedElementInner(b: Box, f: (b: Box) => number): number {
 }
 export function handsElement(b: Box, fs: readonly ((b: Box) => number)[]): number {
   return fs.length === 0 ? 0 : refusedElementInner(b, fs[0]!)
+}
+// A field of a record a private function is handed.
+function refusedPrivateField(b: Box, o: { readonly f: (b: Box) => number }): number {
+  return [b].map(o.f).length
+}
+export function callsPrivateField(b: Box): number {
+  return refusedPrivateField(b, { f: read })
 }
 // Never called: no function reaches it, and the program shows none.
 function refusedNeverCalled(b: Box, f: (b: Box) => number): number {
@@ -190,6 +199,15 @@ export function refusedElement(b: Box, fs: readonly ((b: Box) => number)[]): num
 export function refusedAnswer(b: Box, mk: () => (b: Box) => number): number {
   const f = mk()
   return f(b)
+}
+// One arm of a choice is enough.
+export function refusedThen(b: Box, c: boolean, fs: readonly ((b: Box) => number)[]): number {
+  const g = c ? fs[0]! : read
+  return g(b)
+}
+export function refusedElse(b: Box, c: boolean, fs: readonly ((b: Box) => number)[]): number {
+  const g = c ? read : fs[0]!
+  return g(b)
 }
 // The parameter keeps its name: the lambda's own `f` is another one.
 export function refusedShadow(b: Box, f: (b: Box) => number): number {

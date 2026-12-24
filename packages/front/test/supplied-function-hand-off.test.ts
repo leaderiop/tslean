@@ -28,7 +28,7 @@ const reliances = (name: string): readonly string[] =>
   inputs().filter((a) => a.id.startsWith(`a:function-input.${name}.`) && a.note.includes(RELIES)).map((a) => source.slice(a.span.start, a.span.end))
 
 describe("a private function whose every call the program holds: the bodies decide (D-30 (a))", () => {
-  it.each(["shownDates", "callsShownDates", "shownInner", "shownOuter", "callsShownOuter", "shownArrow", "callsShownArrow", "shownDefault", "callsShownDefault"])("%s is extracted, and relies on no function for what it is handed", (name) => {
+  it.each(["shownDates", "callsShownDates", "shownInner", "shownOuter", "callsShownOuter", "shownArrow", "callsShownArrow", "shownDefault", "callsShownDefault", "shownInImporter", "shownInExporter"])("%s is extracted, and relies on no function for what it is handed", (name) => {
     expect(outcome(name)).toMatchObject({ status: "extracted", codes: [] })
     expect(reliances(name)).toEqual([])
   })
@@ -48,6 +48,7 @@ describe("a private function whose every call the program holds: the bodies deci
     refusedAsValue: ["namesAsValue", "TSL-E217"],
     refusedElementInner: ["handsElement", "TSL-E217"],
     refusedDefault: ["callsRefusedDefault", "TSL-E217"],
+    refusedPrivateField: ["callsPrivateField", "TSL-E217"],
     refusedNeverCalled: null,
     // A script: another script can call it.
     refusedScript: ["scriptValue", "TSL-E217"],
@@ -87,6 +88,11 @@ describe("a function the caller of an export supplies: a located reliance (D-30 
     expect(reliances(name)).toEqual(calls)
   })
 
+  it.each(["suppliedByAssignment", "suppliedByOnlyList"])("%s, exported by a statement of its own, is supplied", (name) => {
+    expect(outcome(name)).toMatchObject({ status: "extracted", codes: [] })
+    expect(inputs().filter((a) => a.id === `a:function-input.${name}.1` && a.note.includes(RELIES))).toHaveLength(1)
+  })
+
   it("the reliance is part of the entry T-P6-91 records, and a call that hands nothing writable does not state it", () => {
     const [first, second, ...rest] = inputs().filter((a) => a.id.startsWith("a:function-input.suppliedOnce."))
     expect(rest).toEqual([])
@@ -112,7 +118,7 @@ describe("a function the caller of an export supplies: a located reliance (D-30 
 })
 
 describe("a function value from anywhere else stays refused (D-30 (c))", () => {
-  it.each(["refusedElement", "refusedAnswer", "refusedReassigned", "refusedShadow", "refusedLocalField", "refusedReassignedRecord"])("%s is refused TSL-E309", (name) => {
+  it.each(["refusedElement", "refusedAnswer", "refusedReassigned", "refusedThen", "refusedElse", "refusedShadow", "refusedLocalField", "refusedReassignedRecord"])("%s is refused TSL-E309", (name) => {
     expect(outcome(name)).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
   })
 })
