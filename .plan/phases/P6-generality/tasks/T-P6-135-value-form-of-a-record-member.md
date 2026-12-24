@@ -78,16 +78,16 @@ T-P6-108 refuses the form (`FORM_REFUSALS.recordMember`), so a function that tak
   - `pnpm check` exits 0: deferred to the sentinel (§9.2).
 - Affected tests: the 84 test files of `packages/{tsir,translate,drt,cli,smt}` and `tests` that name the form, the codec, the generator or the comparator, with `spread-calls`, `vitest-projects`, `check-plan` → exit 0, 87 files, 1869 passed.
 - Cheap gates, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-135` (17 paths), `gen-tsir-goldens.mjs --check`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `check-registries`, `check-links`, `check-ccr`.
-- Mutants: 22 applied by hand, 22 killed, each by the new file of its package.
+- Mutants: 22 applied by hand, 22 killed, each by the new file of its package, on the tree before the last rebase (V5 after it; no source file changed in between).
   - `value.ts`: V1 an object is no member; V2 `null` is a record; V3 an array is a record; V4 a `{rec}` is no member; V5 an `{arr}` is no member (survived the new file first; it has a row now); V6 the record is settled apart from the group; V7 its dependency dropped; V8, V9, V12 a refusal without the union's, the field's or the record's words; V10 the `Date` check dropped; V11 the member's refusal without the union.
   - `codec.ts`: C1 the structural set does not look through the union; C2 the structural mode dropped at the member; C3 another value pattern for the record.
   - `arbitrary.ts`: A1 the record among the smallest values; A2 a record with no finite value drawn; A3 the tie matches the kind, not its `typeof`; A4 the smallest value is the record.
   - `compare.ts`: M1 no record member found; M2 the comparison without it; M3 the walk without it.
-- Baseline-only: not applicable, no whole suite was run.
+- Baseline-only: not applicable. No suite ran on the final tree; `npx vitest run packages/tsir/test` ran once before the rebase and failed only in `spread-calls.test.ts`, fixed since (it passes in the affected run above).
 - Hubs: none held.
 - Deviations:
   1. The assignment speaks of reviewer findings and an existing worktree; there were neither (the task was `todo`), so this was a new claim (2f405be27).
-  2. Two paths joined `touches` after the claim: `fixtures/README.md` (append-only provenance row) and `packages/tsir/test/spread-calls.test.ts` (it lists the source text of a spread this task changes). The row of `fixtures/README.md` was written on the branch BEFORE its amendment, against §6 step 3; no active task held the path.
+  2. Two paths joined `touches` after the claim: `fixtures/README.md` (append-only provenance row) and `packages/tsir/test/spread-calls.test.ts` (it lists the source text of a spread this task changes). The row of `fixtures/README.md` was written on the branch BEFORE its amendment, against §6 step 3; the file is append-only (§8).
   3. `packages/{tsir,translate}/test/primitive-or-record-union.test.ts` asserted the refusal this task removes: that test of tsir is deleted, its cases are in `record-member-form.test.ts`; the line of translate now expects the codec.
   4. The translate test reads the DRT's fixture instead of a second one.
 - Open: none.
