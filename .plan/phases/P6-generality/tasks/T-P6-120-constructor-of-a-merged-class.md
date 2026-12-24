@@ -3,7 +3,7 @@ id: T-P6-120
 title: "The constructor of a class merged with an interface builds a record without the interface's fields"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf145-impl-T-P6-120
 claimed_at: 2026-12-24T17:50Z
 size: S
@@ -89,3 +89,27 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
 - Deviations: (1) T-P6-119 moved the `Merged` rows of Instructions 3 to `lower-panic-classes.test.ts`; it was added to `touches` in the claim commit, and `lower-panic.test.ts` needed no change. In it, `Merged.constructor` is now refused in the unfaulted run, so it left the rows a panic changes. (2) `merged-class-records.test.ts` (T-P6-106) added by `plan(amend)` ca0c0a0ad: its row "merged with an interface that maps" expected the constructor of a class with the method `get` to be `extracted`; it now expects `TSL-E121`.
 - Open: an interface merged through `declare module "./a"` does not reach this rule: the declared record there is the class's own, and a read of the interface's field was refused `TSL-E214` in a probe.
 - Next: reviewer: the method decision above is the one to judge.
+
+### 2026-12-24T18:16Z · wf145-rev-T-P6-120 · review → in-progress (changes requested)
+- Verdict: **changes requested**, one defect in the code. The rule exempts every optional field; the exemption is wrong for an optional field that is a **method of the class body**, and the result is a silent wrong translation.
+- [ ] **`m?()` with a body in the class.** Type-valid, `target: ES2022`:
+
+  ```ts
+  export interface C {}
+  export class C { m?(): number { return 1 } }
+  export const f = (): number => { const c: C = new C(); const m = c.m; return m === undefined ? 0 : 1 }
+  export const h = (): boolean => { const c: C = new C(); return c.m === undefined }
+  ```
+
+  `C.constructor`, `f`, `h` are all `extracted`. The record `C` is `{ m? }`, the constructor returns `fields: []`, so the TSIR of `f` gives 0 and of `h` gives true. At run time `m` is on the prototype: `f()` is 1 and `h()` is false (run on Node). The same with a built field beside it (`readonly n: number = 1; m?(): number { return this.n }`). `main` has it too, but it is this rule's case: the comment of the new code, "An optional field is absent from the record built here, as from the instance", is false here. The class without an interface is safe (`c.m` is refused `TSL-E214`).
+  - Fix tried by hand and reverted: `(!f.optional || shape.methods.some((m) => m.key === f.name)) && !values.has(f.name)`. Both merged-class test files stay green, `C.constructor` is refused `TSL-E121`, `f`, `h` and `make` `TSL-E217`.
+  - Correct the code comment, and the message: such a field is not one "the record requires".
+  - Add the row (with and without a built field), and record the mutant "the optional method exempt again" → that row.
+- [ ] File the `declare module` gap of the *Open* line as a task (§6 step 5), or show with a test that every read of the augmented field is refused; one probe is not evidence for a rule that is known not to apply.
+- Accepted: the required-method decision (a merged class with an instance method has no extracted constructor): the record requires it, and `new` does not build it. Deviations 1 and 2: both paths are in `touches` on `main`, and the changed rows follow from the rule.
+- Acceptance: `npx vitest run` of `merged-class-constructor`, `merged-class-records`, `lower-panic`, `lower-panic-classes` → 276 passed. `npx vitest run packages/front`: not run (step 5, only on approval).
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-120` (5 paths inside). Tracker diff empty. The generators' `--check` were not re-run.
+- Probes: 4 mutants, 4 killed: rule off → 9 rows; optional fields required → 3; only when no field is built → 2; methods of the class exempt → 2. 20 throwaway class shapes: inherited, repeated, `undefined`-typed and quoted fields, accessors, index and call signatures, generics and base classes are refused or built correctly.
+- Baseline-only: no full check run
+- Flakes: none
+- Next: implementer: the two boxes above, then `review`.
