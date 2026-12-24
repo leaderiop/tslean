@@ -3,7 +3,7 @@ id: T-P6-131
 title: "An external call whose type holds `T | null | undefined` (`m.get(k)` on a `Map<string, number | null>`, `xs.at(0)` on a `(number | null)[]`) is declared with `Option` and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf142-impl-T-P6-131
 claimed_at: 2026-12-24T14:13Z
 size: S
@@ -82,3 +82,22 @@ export function mget(m: Map<string, Date | null | undefined>, k: string): number
 - Deviations: 1. `packages/translate/test/nilable-chain-calls.test.ts` (the comment) and `fixtures/README.md` (append-only row) added to `touches` in the claim commit.
 - Open: T-P6-132 filed. An assertion that removes both nils (`m.get(k)!`) is still ill-typed Lean, loudly. It is not about externals: `x!` on a parameter `number | null | undefined` fails the same way, in `convert.ts`. So one consumer of these externals' results does not compile yet. Nothing in the fixture uses it.
 - Next: `x?.at(0)` over `(number | null)[]` stays refused (TSL-E500, T-P6-105); checked in a probe.
+
+### 2026-12-24T14:28Z · wf142-rev-T-P6-131 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (blocking, silent wrong model).** Two calls that pass different nils to one external now share one declaration AND one argument value, so Lean proves equal what Node tells apart. `null`, `undefined` (both `Unit`, value `()`) and `T | null`, `T | undefined` (both `Option T`, value `none`) are generalised to the same text, hence the same hash and the same name. Both calls below are well typed because the list may hold both nils:
+    ```ts
+    export function litNull(x: N[]): boolean { return x.includes(null) }       // N = number | null | undefined
+    export function litUndef(x: N[]): boolean { return x.includes(undefined) }
+    export function argNull(x: N[], y: number | null): boolean { return x.includes(y) }
+    export function argUndef(x: N[], y: number | undefined): boolean { return x.includes(y) }
+    ```
+    On this branch both of the first pair emit `ext_es_Array_prototype_includes_31a44e5e x ()`, both of the second `ext_es_Array_prototype_includes_42fd88fb x y`. Lean accepts `theorem same (x) : litNull x = litUndef x := rfl` and `theorem same (x) : argNull x none = argUndef x none := rfl`, with no axiom. Node on `[null]`: `true`/`false`, and `true`/`false`. With `externals.ts` of `main` both pairs are rejected by Lean (`List (Nilable JsNum)` against `List (Option JsNum)`): this change turns a loud failure into a silent wrong value, against the Goal ("compiles … or is refused") and the T-P6-56 pitfall "never collapse the two nils into one `none`". The fixture's own stand-in shows it: `sought` reads every `Option` argument as `ofUndefOption`, which is right for `includesOptional` and wrong for a `number | null` argument of the same declaration.
+    Fix, one of: (a) make the name depend on which nil each `Unit`/`Option` position holds, at least when the signature also holds a `none: "both"` option (only then, so that the corpus names stay as they are; the emitter and `External.lean` must keep sharing the function); or (b) refuse such a call.
+  - [ ] **F2 (with F1).** Rows and a pin for it: `includes(null)`, `includes(undefined)`, `includes(y: number | null)` beside the present `includesOptional`, each run in Node, with the stand-in choosing the nil of the declaration it implements; and an assertion that the two declarations of each pair have different names. A mutant that drops the distinction must die. Check a callback result (`fn` whose result holds one nil) by the same rule.
+  - [ ] **F3 (minor, test gap).** Survivor: the payload of an option generalised with a fresh `new Map()` in place of `vars` passes all 4 tests (Lean auto-binds the unbound `α0`). Pin the text of one signature with two different record types, one of them under a both-nils option.
+- Did (steps 1 to 4): diff read against the task; deviations judged. Accepted: the two added `touches` (claim commit), the `SPAWNING_TESTS` row (§8), T-P6-132 filed for `x!` (loud, in `convert.ts`, no external needed). No tracker edit on the branch.
+- Acceptance re-run, each exit 0: `npx vitest run packages/translate/test/nilable-externals.test.ts packages/translate/test/nilable-chain-calls.test.ts tests/vitest-projects.test.ts` (16 passed); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` (158 byte-identical); `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → `heavy: REUSED … 3511 passed (3511), files 229 passed (229); record a41269843b59aabc`.
+- Gates, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-131` (8 paths), `gen-tsir-goldens --check`, `gen-loop-examples --check`, step 74-corpus-lean.
+- Probes: 4 mutants with the Lean probe cache off: always-`Option`-for-both, the two names swapped, and a stand-in that reads a stored `null` as `undefined` killed; F3 survives. Throwaway probes (removed): 11 more functions seen emitted compile against the declared externals (string and boolean elements, `findLastIndex`, `lastIndexOf`, a tuple payload, a record field, `unknown`, two calls in a chain, among others); `x?.at(0)` over `(number | null)[] | undefined` is extracted as an external call and refused with TSL-E500, as the corrected comment of `nilable-chain-calls.test.ts` and the implementer's *Next* line say.
+- Baseline-only: not measured; no full check was run (not approving). Not rebased, no train.
