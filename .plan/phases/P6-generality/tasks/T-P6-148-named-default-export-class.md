@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/front/src/types/collect.ts"
   - "packages/front/test/named-default-export-class.test.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/test/refused-class-record-row.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
