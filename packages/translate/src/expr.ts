@@ -596,7 +596,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   // A library callee's argument is the exception ({@link emitArgs}).
   const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
   const to = override.to ?? site.to
-  if (heldNilLands(expr, to, at, ctx)) return read
+  if (heldNilLands(expr, to, ctx)) return read
   const converted = conversion(expr.type, to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
   return applyConversion(emitted, converted, ctx)
@@ -1703,13 +1703,11 @@ function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilK
 
 /** Does a read narrowed to a nil land at the very option its place holds (`return y` at `number | null`, an operand of
  * `y ?? y ?? 0`)? The value held is then the value that lands: it is passed as it is, with nothing to check (T-P6-133). */
-function heldNilLands(expr: TsirExpr, to: TsirType, at: ConversionSite, ctx: DeclarationScope): boolean {
+function heldNilLands(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): boolean {
   const types = declResolver(declsOf(ctx))
   const read = types.resolve(expr.type)
   const stored = read.k === "null" || read.k === "undef" ? storedType(expr, ctx) : undefined
-  if (stored === undefined || types.resolve(stored).k !== "option") return false
-  const lands = conversion(stored, to, at, ctx)
-  return !(lands instanceof TranslatorRefusal) && lands.k === "identity"
+  return stored !== undefined && types.resolve(stored).k === "option" && tyOf(stored, ctx) === tyOf(to, ctx)
 }
 
 /** `read` (a value of a union of primitive members) taken through `member`, its function to the kinds the checker narrowed

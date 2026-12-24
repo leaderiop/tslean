@@ -64,7 +64,7 @@ const ROWS: readonly Row[] = [
 /** The predicate is false: the value is a present one, or the other nil. */
 const LIES: readonly Row[] = [...over(["lieOne", "lieCoalesced", "lieThenThrow"], [7]), ...over(["lieNull"], [undefined, 7]), ...over(["lieUndef", "lieOther"], [null, 7])]
 /** The predicate is true of the same functions' own nil, or the value lands at the option that holds it: Node's value. */
-const TRUE_CLAIMS: readonly Row[] = [...over(["lieOne", "lieNull", "lieCoalesced", "lieThenThrow"], [null]), ...over(["lieUndef", "lieOther"], [undefined]), ...over(["lieOption"], ONE)]
+const TRUE_CLAIMS: readonly Row[] = [...over(["lieOne", "lieNull", "lieCoalesced", "lieThenThrow"], [null]), ...over(["lieUndef", "lieOther"], [undefined]), ...over(["lieOption"], ONE), ...[null, 5].flatMap((d) => over(["lieLeft"], ONE, d))]
 /** The functions only another one calls. */
 const HELPERS = ["takeNull", "takeUndef", "claimsNull", "claimsUndef", "positive", "thrown"]
 
@@ -177,7 +177,7 @@ describe("a value narrowed to its nil (T-P6-133)", () => {
 
   it("a read whose option is only tested or lands whole, and a place declared at a nil, are not matched", async () => {
     const { text } = await fixture()
-    for (const name of ["tested", "optionOne", "optionUndef", "coalesced", "localOption", "localBoth", "chained", "lieOption", "plainNull", "plainField", "plainElement", "plainMember"]) expect(defOf(text, name), name).not.toContain("_nil")
+    for (const name of ["tested", "optionOne", "optionUndef", "coalesced", "localOption", "localBoth", "chained", "lieOption", "lieLeft", "plainNull", "plainField", "plainElement", "plainMember"]) expect(defOf(text, name), name).not.toContain("_nil")
     expect(defOf(text, "bothUndef")).toContain("| TsLean.Nilable.undef => pure ()")
     expect(defOf(text, "present")).toContain("return (some y_some")
     expect(defOf(text, "oneNull")).toContain("| none => pure ()")

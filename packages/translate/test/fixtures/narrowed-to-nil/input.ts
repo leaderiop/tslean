@@ -95,3 +95,5 @@ export function lieCoalesced(y: number | null): null { if (!claimsNull(y)) throw
 // The left operand's check runs before the right one's throw.
 function thrown(): null { throw new Error("x") }
 export function lieThenThrow(y: number | null): null { if (!claimsNull(y)) throw new Error("x"); return y ?? thrown() }
+// At an option result the left operand is still the option it is held at: a present value is that value, as in Node.
+export function lieLeft(y: number | null, d: number | null): number | null { if (!claimsNull(y)) return 1; return y ?? d }
