@@ -3,7 +3,7 @@ id: T-P6-139
 title: "An alias of a tagged union with a nil (`type M = U | undefined`) loses the nil: `m === undefined` is emitted as `false`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-139
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -129,7 +129,7 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
 
 ### 2026-12-24T20:53Z · wf147-rev-T-P6-139 · review → in-progress (changes requested)
 - F1 and F2 of the first review are closed as described, and the shapes the round adds (`Ping`/`Pong`, `Deep`, the narrowed read) are right. The way F1 was fixed breaks shapes that `main` maps:
-  - [ ] **F3 (code, regression from `main`).** `keepsAlias` in `mapPropertyField` (`types/naming.ts`) holds for every aliased type of an optional field, also when stripping `undefined` leaves a type with a name of its own (`U`, an enum). The comment there covers `x?: U` only. Then the named declaration is no longer found:
+  - [x] **F3 (code, regression from `main`).** `keepsAlias` in `mapPropertyField` (`types/naming.ts`) holds for every aliased type of an optional field, also when stripping `undefined` leaves a type with a name of its own (`U`, an enum). The comment there covers `x?: U` only. Then the named declaration is no longer found:
     - `type Maybe<T> = T | undefined`, `export type Own = { readonly k: "x"; readonly n?: Maybe<Own> } | { readonly k: "y" }`: `main` extracts `n?: Opt<Own, undef>`; the branch refuses `Own` and every function that names it, `TSL-E118`.
     - `type A10 = { readonly k: "x"; readonly n?: A11 } | { readonly k: "y" }`, `type A11 = Maybe<A10>`: the field becomes `Opt<A11, undef>`, a second declaration, and `(u: A10): A10 => ({ k: "x", n: u })`, `v.n ?? d` and passing the narrowed `v.n` to a function of `A10` are refused by the translator. `main` emits all three.
     - `interface H1 { readonly f?: Maybe<U> }` in a module that also has `type Ex = Exclude<U | null, null>`: `f` is `Opt<UnionAB-…>` instead of `Opt<U>`, and `(u: U): H1 => ({ f: u })` is now `TSL-E512`.
@@ -142,7 +142,7 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
     const declared = keepsAlias ? propType : stripped
     ```
     With it all four shapes are as on `main`, both test files of the task pass (11 tests), and on two probe modules (about 70 types) nothing that `main` maps is refused or given a second declaration. The comment must say the new rule.
-  - [ ] **F4 (tests).** Front rows for the first, second and fourth shape of F3, and a Node-vs-Lean row for `Own` through `Maybe<Own>` and for the `A10`/`A11` pair (a missing key, a present value, one built). The mutants "keep the alias whatever the stripped type is" and "without the enum test" must be killed. Also a REQUIRED field at `MaybeNum` in `Flat` or beside it: the mutant that removes `optional &&` from `keepsAlias` survives the front test, and by reading it drops the option of such a field silently.
+  - [x] **F4 (tests).** Front rows for the first, second and fourth shape of F3, and a Node-vs-Lean row for `Own` through `Maybe<Own>` and for the `A10`/`A11` pair (a missing key, a present value, one built). The mutants "keep the alias whatever the stripped type is" and "without the enum test" must be killed. Also a REQUIRED field at `MaybeNum` in `Flat` or beside it: the mutant that removes `optional &&` from `keepsAlias` survives the front test, and by reading it drops the option of such a field silently.
 - Accepted: F1 fixed in `mapPropertyField` instead of `mapDiscriminatedUnion`; `| null | undefined` with an optional field of itself is `TSL-E123`.
 - Re-run on 7034c2ad4 (not rebased; `git merge-tree` with `main` is clean):
   - both test files → exit 0, 11 passed; `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
@@ -151,3 +151,26 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
   - not run, because the outcome is not approve: rebase, R4, the package suites, the rest of the pre-merge gate
 - Mutants, mine, front test: 4 run, 3 killed (alias never kept, the option kept on a non-reference, a reference to a nilable alias read as its declaration); 1 survivor, in F4.
 - Baseline-only: not applicable (no full check, §9.2). Flakes: none.
+
+### 2026-12-24T21:20Z · wf147-impl-T-P6-139 · in-progress → review
+- Did (F3): `mapPropertyField` (`packages/front/src/types/naming.ts`) keeps the alias of an optional field only when the type stripped of `undefined` has no alias of its own; the comment states the rule. `Own`, `A10`/`A11`, the `Exclude` shape (c) and the enum are at `Opt<Own>`, `Opt<A10>`, `Opt<U>` and `Opt<E>` again.
+- Two differences from the fix the review proposed, both because the condition changes nothing:
+  - no enum test: the checker gives the union of an enum's members the enum's symbol as its alias, so "no alias of its own" already excludes an enum. With and without the test, about 20 enum shapes (several members, one member, `const`, `declare`, imported, in a namespace, a member, a subset, `Exclude`, mixed with another enum or a literal, through `Maybe`) have the same types. The required mutant "without the enum test" therefore has nothing to remove; the enum has its own front row, which the mutant "keep the alias whatever the stripped type is" fails.
+  - no `optional &&`: a required field is not stripped, so both alias reads are of one type and `keepsAlias` is false. The danger the review named is covered by the new required field `Flat.must` and the mutant "a required field stripped too".
+- Did (F4): front rows for `Self` (`n?: Maybe<Self>`), `Whole`/`MaybeWhole` (the `A10`/`A11` pair), `Painted` (`MaybeColor`, `Maybe<U>`), `Flat.must: MaybeNum`, and `Void` (`nothing?: undefined`, `TSL-E116`). Node-vs-Lean rows for `Self` and `Whole`: read, recursion or the narrowed field passed to a function of the union, and built, over a missing key, `undefined` and present values. Shape (c) was checked by a throwaway probe, not by a row.
+- **Correction to F3 (b):** `v.n ?? d` at the `A10`/`A11` pair is refused `TSL-E512` with `main`'s `map-type.ts` and `naming.ts` (of 23a01563c) too, in 6 variants (three declaration orders, `exactOptionalPropertyTypes` on and off). It is no regression, it is loud, and it stays refused: the type of the expression `v.n` is the alias `A11`, a second declaration. Filed as T-P6-154. The other two forms of (b) (built, narrowed and passed) are emitted.
+- Acceptance:
+  - `npx vitest run packages/front/test/nilable-union-alias.test.ts packages/translate/test/nilable-union-alias.test.ts` → exit 0, 14 passed
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical; `gen-loop-examples.mjs --check` → exit 0
+  - `npx vitest run packages/front packages/translate` → not run: the reviewer's (§9.2 rule 3)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Mutants (both test files): 6 run, 6 killed.
+  - keep the alias whatever the stripped type is → "… and a named type to that name", "… and an enum, or a union mapped before, to its declaration", and the Node-vs-Lean test
+  - an alias kept without one on the field's type → "refuses an optional field that holds nothing but `undefined`"
+  - a required field stripped too, the alias never kept, the option kept on a non-reference, the option dropped on every non-reference → "keeps the option in an optional field of the alias itself, …" (the first two also the Node-vs-Lean test)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-139` → exit 0; check-steps 70-front-hygiene, 71-census-freshness, 71-tsir-determinism, 73-assumptions → exit 0; 88-census-generality-fresh → exit 0 (census unchanged)
+- Directly affected tests: 158 front and translate files by name (types, unions, aliases, options, nils, records, fields, classes, enums, tags, schemas, destructuring) and `tests/vitest-projects.test.ts` → exit 0, 159 files, 2220 passed
+- Tree: 83a55cb68cd9ad073494171f491386d3981ccfe9 before this entry; not rebased
+- Baseline-only: not applicable (no full check, §9.2). Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: the two differences from the proposed fix, above; no new path in `touches`.
+- Open: T-P6-154 (above).
