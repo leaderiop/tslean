@@ -33,7 +33,8 @@ export class Lost { readonly n: number = 1; inner(): number { return eval("1") a
 export class Plain { readonly n: number = 1; static inner(): number { return 1 } }
 export class Own { readonly n: number = 1; readonly inner: () => number = () => 1 }
 export class Holder { readonly v: Req = new Req() }
-export class Inline { readonly o: { readonly n: number } = { n: 1 }; inner(): number { return 1 } }
+export interface Gen<T> { readonly n: T }
+export class HoldsGen { readonly o: Gen<number> = { n: 1 }; inner(): number { return 1 } }
 export class TagA { readonly tag = "a"; readonly n: number = 1; inner(): number { return 1 } }
 export type Tagged = { readonly tag: "a"; readonly n: number; readonly inner?: () => number } | { readonly tag: "b" }
 export interface Must { readonly n: number; readonly inner: () => number }
@@ -87,7 +88,7 @@ export const absentBesideStatic = (): boolean => r(new Plain())
 export const ownField = (): boolean => r(new Own())
 export const sameClass = (): Req => new Req()
 export const requiredMember = (): Must => new Req()
-export const inlineOfClassField = (): boolean => { const q: { readonly n: number } = { n: 1 }; return r(q) }
+export const genericOfClassField = (): boolean => { const q: Gen<number> = { n: 1 }; return r(q) }
 export const copy = (): I => ({ ...new Req() })
 `
 
@@ -163,7 +164,7 @@ describe("an instance whose prototype supplies an optional member (T-P6-141)", (
     ["ownField", "the record holds the member"],
     ["sameClass", "no conversion"],
     ["copy", "a spread copies the own keys only"],
-    ["inlineOfClassField", "an inline record met first inside a class is not the class's record"],
+    ["genericOfClassField", "a generic record instantiated first by a class's field is declared at the class, and is not its record"],
     // The translator refuses this one (TSL-E512, no conversion): nothing is filled with `none`.
     ["requiredMember", "a required member"],
   ])("%s is extracted: %s", async (name) => {
