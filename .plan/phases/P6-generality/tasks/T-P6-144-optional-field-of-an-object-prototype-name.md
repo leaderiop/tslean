@@ -3,7 +3,7 @@ id: T-P6-144
 title: "An optional field named as an Object.prototype member is read as absent where the object inherits it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf146-impl-T-P6-144
 claimed_at: 2026-12-24T19:05Z
 size: S
@@ -54,8 +54,8 @@ Measured on the branch of T-P6-120 rebased onto `9539f4fe8`: outcomes and Lean t
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, red before the fix: each name of `Object.prototype` as an optional field (interface, type literal, merged class) is refused; another name is extracted
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A member that a class prototype supplies (T-P6-141).
@@ -86,3 +86,20 @@ Measured on the branch of T-P6-120 rebased onto `9539f4fe8`: outcomes and Lean t
   3. No spec change: EL-COMP-007 §10 does not state the rule yet (T-P6-108 holds the file; instruction 3 of T-P6-147).
 - Open: T-P6-147.
 - Next: an alias of a type literal or of an intersection carries two `TSL-E310` diagnostics, the record's (which names the field) and the alias's as its dependent.
+
+### 2026-12-24T19:38Z · wf146-rev-T-P6-144 · review → done (approved, merged under §9.2)
+- Verdict: approved. The diff is inside the touches and no tracker is touched. Tree `03c820fbc`, rebased; the only commit of `main` since the implementer's base files a task (T-P6-148).
+- Acceptance:
+  - `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, 15 passed.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 9853 passed, 215 files (record 1d26d0a3c544df3b, load 33).
+  - `pnpm check` → deferred to the sentinel (§9.2).
+- Pre-merge gate, each exit 0: the eight cross-package files the wave names (312 passed); `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan` and its `--touches-diff T-P6-144`; `--check` of the goldens, corpus and loop generators (R4: nothing to regenerate); check-steps 71-census-freshness, 71-tsir-determinism, 73-assumptions.
+- Mutants: 13 of the reviewer's own, 12 killed. The survivor swapped "is optional" and "admits `undefined`" in the message; two assertions added by the reviewer kill it (2 failed).
+- Probes, extracted and translated (24 programs): an inherited, picked, mapped, destructured, imported, recursive, array-element, generic-function and subclass field of such a name is refused with its reader. A required field of type `unknown` is kept; `u`, which widens an object without the key to it, is refused `TSL-E512`.
+- Deviations judged:
+  1. Goal only partly met for a union or an intersection mapped at its use: reproduced for the union (the function is `extracted`; the translator refuses the direct read of my two probes with `TSL-E500`). The intersection was not probed. Accepted: the file is held by T-P6-108, the acceptance lines do not ask for it, and T-P6-147 is filed, critical path.
+  2. The refusal of a required field that admits `undefined` is the same error and answers instruction 2. Accepted.
+  3. The row of a non-merged class: reproduced (`C extracted`, its reader refused); T-P6-130. Accepted.
+- Baseline-only: not measured (no full check).
+- Flakes: none.
+- Open: T-P6-147.
