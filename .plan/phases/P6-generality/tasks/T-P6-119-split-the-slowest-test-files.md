@@ -28,6 +28,7 @@ touches:
   - "packages/front/test/lower-panic-classes.test.ts"
   - "packages/front/test/lower-panic-fixtures.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "tests/longest-first-order.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
