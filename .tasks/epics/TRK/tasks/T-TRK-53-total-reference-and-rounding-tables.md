@@ -102,7 +102,7 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }
 - Did:
   - `packages/translate/src/model-run.ts`: exported `REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }`, with `ReferenceCall` (the switch's helpers `list`, `callback`, `each`, `num1`, `nums`, bound per call). The `switch` and its `default` are gone. A `:idx` form and its plain form are two rows of one builder; no string test on the id is left. The `Date` comment now says every `Date` form is `Undecidable`.
   - `packages/smt/src/encode.ts`: `ROUNDING: { readonly [F in FormId]: RoundKind | null }`.
-  - New tests: `packages/translate/test/model-run-forms.test.ts` (99), `packages/smt/test/encode-rounding.test.ts` (92).
+  - New tests: `packages/translate/test/model-run-forms.test.ts` (99), `packages/smt/test/encode-rounding.test.ts` (91).
 - Before (instruction 2): 89 `FORM_IDS`, 53 with a case, **36** reaching the `default`: `Array.includes:unknown`; `String.includes`, `trim`, `trimStart`, `trimEnd`, `replace:regexp`, `split:regexp`, `match:regexp`, `search:regexp`, `replaceAll:regexp`, `matchAll:regexp`, `replace:regexp:fn`, `replaceAll:regexp:fn`; `RegExp.literal`, `test`, `exec`; `JSON.parse`; `Object.hasOwn:unknown`, `keys:unknown`, `values:unknown`, `entries:record`, `fromEntries:record`; `Reflect.has:unknown`; `Error.new`; and the 12 `Date.*` forms. After: the same 36 are `Undecidable`, pinned by name, text and count.
 - Acceptance (rebased on `ca0c0a0ad`):
   - `rg -n 'no reference row' packages/translate/src/model-run.ts` → one match, the reason text in `noReference`; `rg -n 'switch \(form\)' …` → exit 1, no match
@@ -117,7 +117,7 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable }
 - Tree: 79799ec5e655ec236a5e71d67a860808d361b0bd (commit 19e27a4b2, before this entry); base ca0c0a0ad
 - Baseline-only: no full check run (§9.2)
 - Probes:
-  - Differential run, `main`'s module against the branch's: every form and one unknown id, over 34 receivers and up to two arguments, 456 840 calls (46 729 complete, 15 154 fail, 394 489 undecided, 468 throw on ill-formed `Math.pow` calls in both): 0 differences in verdict, depth or value. Throwaway script, not committed.
+  - Differential run, `main`'s module against the branch's: every form and one unknown id, over 36 receivers and up to two arguments, 456 840 calls (46 729 complete, 15 154 fail, 394 489 undecided, 468 throw on ill-formed `Math.pow` calls in both): 0 differences in verdict, depth or value. Throwaway script, not committed.
   - Mutations, 37 applied, 37 killed. By `tsc`: 4 deleted entries. By `model-run-forms.test.ts`: refusal of an `Undecidable` row → `undefined`; a reason naming another form; `JSON.parse` → a row answering `undefined`; `includes` ↔ `indexOf` equality (2); `max` → `min`; `sort`/`toSorted` names (2); a plain array form that passes the index (6, survivors of the first round, killed by the row added for them). By `mutation-model-run-library.test.ts` or `model-run.test.ts`: no `?? noReference`; `Array.isArray` answers; `concat` drops its receiver; `nest` notes nothing; guards of `list`, `callback`, `nums`, `num1`; a `:idx` form that loses its index (6). By `encode-rounding.test.ts`: `floor` → `ceil`; `round` → `null`; `abs` → `trunc`; no `?? null`; guard inverted.
 - Regenerated artifacts: unchanged
 - Flakes: none
