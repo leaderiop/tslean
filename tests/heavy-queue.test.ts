@@ -461,6 +461,7 @@ describe("the idle guard (T-P6-136)", () => {
   })
   it("a busy processor with a low load average: the run waits, and starts when the window has room", async () => {
     const cpu = processor(0.2)
+    await expect(guarded(cpu.read, 1, { timeoutMs: 0 })).rejects.toThrow(/next in the queue; measuring how much of the processor is idle/)
     await expect(guarded(cpu.read, 1, { maxLoad: 24, timeoutMs: 500 })).rejects.toThrow(/20\.0 % of the processor was idle over the last \d s, below 25\.0 %/)
     const waiting = guarded(cpu.read, 1, { maxLoad: 24 })
     setTimeout(() => (cpu.state.share = 0.5), 300)
@@ -530,6 +531,8 @@ describe("the idle guard (T-P6-136)", () => {
     expect([started.status, started.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle over the last \d+ s\), load /)])
     expect(heavy(["--kind", "suite", "--", "true"]).stderr).toMatch(/after \d+ s \(the 1-minute load is [\d.]+\)/)
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "" }).stdout).toMatch(/, [\d.]+ % of the processor idle over the last 2 s \(a run starts at 25 % or more over 20 s\), 1-minute load [\d.]+\n/)
+    const knobs = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0.5", TSL_HEAVY_IDLE_WINDOW_MS: "5000" }
+    expect(heavy(["--status"], knobs).stdout).toContain("(a run starts at 50 % or more over 5 s)")
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "7" }).stdout).toMatch(/, 1-minute load [\d.]+ \(a run starts at 7 or less\)\n/)
     const child = start(["--kind", "suite", "--", ...step("held")], { ...idle, TSL_HEAVY_MIN_IDLE: "1.01" })
     await until(() => expect(names("wait-")).toHaveLength(1))
