@@ -3,7 +3,7 @@ id: T-P6-120
 title: "The constructor of a class merged with an interface builds a record without the interface's fields"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf145-impl-T-P6-120
 claimed_at: 2026-12-24T17:50Z
 size: S
@@ -113,3 +113,31 @@ The type mapper declares `Merged` as the interface's record, `{ inner: Holder }`
 - Baseline-only: no full check run
 - Flakes: none
 - Next: implementer: the two boxes above, then `review`.
+
+### 2026-12-24T18:30Z · wf145-impl-T-P6-120 · in-progress → review
+- Did (commit 2952583bd), both boxes of the review:
+  - `packages/front/src/lower/module.ts`: an optional field of the record is exempt only when it is not a method of the class body. `m?()` with a body, with or without a built field beside it, now refuses `C.constructor` `TSL-E121`, and the functions that build the class `TSL-E217`. The two comments are corrected, and the message says "does not build m, a field of the record …" instead of "requires".
+  - `packages/front/test/merged-class-constructor.test.ts`: 3 rows: the optional method alone and beside a built field (refused), and an optional method that only the interface has (extracted: the instance lacks it).
+  - The `declare module` gap is filed as **T-P6-142**. More probes showed that the earlier *Open* line was wrong: not every read is refused. `c["inner"]` and a widening of `C` into a record that requires `inner` are `extracted`. The Lean of the first does not compile, and the translator refuses the second (`TSL-E512`). No silent wrong result was found there.
+- **Found on the way, filed as T-P6-141 (critical-path):** a silent wrong translation with no merged class. `r(new C())`, where `C` has the method `inner` and the parameter of `r` is an interface with `inner?`, is `extracted` and gets `inner := none`. The compiled Lean gives `true`, Node `false`.
+- Acceptance:
+  - `npx vitest run packages/front/test/merged-class-constructor.test.ts packages/front/test/merged-class-records.test.ts` → exit 0, 34 passed. The 2 refused rows fail on the previous rule (mutant 1).
+  - `npx vitest run` of `merged-class*`, `merged-declaration-outcome`, `lower-panic*` (`lower-panic.test.ts` included), `class-*`, `imported-class-types`, `record-class-*` in `packages/front/test` → exit 0, 15 files, 573 passed
+  - `npx vitest run packages/front`: not run, left unticked for the reviewer (§9.2 step 3)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-120`; `gen-tsir-goldens.mjs --check` (53 byte-identical); `gen-corpus-lean.mjs --check` (158 byte-identical); `gen-loop-examples.mjs --check`; `npx vitest run tests/vitest-projects.test.ts`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh
+- Tree: 437a540c8f022e9c46bf681ba5825d2237ea15ea (commit 2952583bd, before this entry); base ca0c0a0ad
+- Baseline-only: no full check run
+- Probes: 6 hand-applied mutants of the changed condition, 6 killed, on the two merged-class files:
+  - the optional method exempt again → "an optional method of the class, which a read finds on the prototype", "… beside a built field"
+  - every optional field refused → "after an optional field", "an optional field, absent as in the instance", "an optional method of the interface only", "an optional field beside a built one"
+  - only methods refused → 7 "refused" rows
+  - `isMethod` inverted → the two optional-method rows
+  - the optional method refused only when no field is built → "… beside a built field"
+  - `values.has` dropped → 6 rows
+  - Shapes that need no row: `m?()` in one declaration and `m()` in the other is a type error (TS2386); a getter merged with an optional field, or an optional `toString`, refuses the class `TSL-E310`; `"m"?()` and `m?()` without a body are refused by the rule.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none new
+- Open: T-P6-141, T-P6-142
+- Next: reviewer: rebase, `packages/front` suite.
