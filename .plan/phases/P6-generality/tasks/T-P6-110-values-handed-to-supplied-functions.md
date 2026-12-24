@@ -174,3 +174,4 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
   - `71-census-freshness` failed once, in the middle of the rebase, with two census workers `extraction-failed` (`Errors.ts`, `PortSpanEncode.ts`), on a machine short of memory; it passed on the final tree.
 - Deviations: none
 - Open: none beyond the implementer's note on `format` (T-P6-109).
+- After `main` moved again (T-P6-139, base bfa735fd6): the same cheap gates and check-steps → exit 0; 26 test files (the changed ones, the panic sweep, the affected ones) → exit 0, 1907 passed.
