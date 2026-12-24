@@ -249,7 +249,9 @@ export function violationsIn(file: string, source: string): string[] {
  * closed under imports: a namespace import, a re-export, a dynamic import or an `as` alias of `convert.ts` is a
  * violation, and a named import outside this list is too. */
 const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
-  "expr.ts": ["applyConversion", "conversion", "NARROW_FAIL", "siteOf", "spreadReadAt", "ConversionSite"],
+  // T-P6-134: `leanKey` tells whether a type predicate narrows the elements of a `filter` to another Lean type (a
+  // type-identity query, as in `effect.ts`: the narrowing converts nothing).
+  "expr.ts": ["applyConversion", "conversion", "leanKey", "NARROW_FAIL", "siteOf", "spreadReadAt", "ConversionSite"],
   "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],
   // T-P5-03b: the Effect adapter asks whether two channels are one Lean type (a type-identity query, not the conversion
   // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).

@@ -158,8 +158,8 @@ describe("the facts of a form that the emitters read from its row (T-TRK-54)", (
     expect(declaring((row) => row.annotateResult === true)).toEqual(["Map.new"])
   })
 
-  it("predicateNarrows: the two filter forms", () => {
-    expect(declaring((row) => row.predicateNarrows === true)).toEqual(["Array.filter", "Array.filter:idx"])
+  it("predicateNarrows: the two filter forms and the two find forms (T-P6-134)", () => {
+    expect(declaring((row) => row.predicateNarrows === true)).toEqual(["Array.filter", "Array.filter:idx", "Array.find", "Array.find:idx"])
   })
 
   it("dateSetter: the two Date setter forms, and they are the forms of every `set…` member of a Date", () => {
