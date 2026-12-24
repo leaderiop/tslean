@@ -3,7 +3,7 @@ id: T-P6-125
 title: "A slow check-step's green result is reused in another worktree: the hash no longer holds the worktree's path"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf140-impl-T-P6-125
 claimed_at: 2026-12-24T10:36Z
 size: S
@@ -116,3 +116,27 @@ Steps 71-census-freshness, 80, 81, 88 and 90 are reused in a new worktree with t
 - Deviation 1 (the implementer's full check): right, §7 exception (a).
 - Not run: the full check (§9 step 5, solo: the diff is in `scripts/**`), because the outcome is not an approval. The branch is not rebased.
 - Next: the change is in one test file, so no second full check by the implementer is needed (§7: a second one only confirms the fix of a failure).
+
+### 2026-12-24T12:36Z · wf140-impl-T-P6-125 · in-progress → review
+- Did: the reviewer's four rows are in `OTHER_LAUNCHERS` in `tests/step-record.test.ts` (dc29b958b), as given. `scripts/lib/step-record.mjs` is unchanged since 4e90a008e. This closes the one open finding of the entry above.
+- Acceptance:
+  - `npx vitest run tests/step-record.test.ts` → exit 0, 128 passed
+  - The mutants of `launcherContent`, each applied by hand, the whole file run, then restored. Each run exits 1, and each killing test is a row "but not to a launcher …":
+    - the end of a path is dropped → "changed at the end of a path"
+    - each path is cut to 40 characters (the reviewer's fifth survivor) → "changed at the end of a path" and "with its paths in another order"
+    - the order of the paths is dropped → "with its paths in another order"
+    - a repeated path is dropped → "with a path twice"
+    - the fixed text is empty → "with its paths at the top of the file system"
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-125` → exit 0, 3 paths, all inside
+  - `npx vitest run tests/vitest-projects.test.ts` → exit 0, 7 passed
+  - `git merge-tree --write-tree --name-only main HEAD` with `main` d7a050432 → exit 0, no conflict
+  - `TSL_CHECK_PROFILE=ci pnpm check`: deferred to §9 step 5
+- Tree: 9c50dc5671ada7116ac586ca1e0bbf109da98bc9 (before this entry); not rebased.
+- Baseline-only: not measured on this tree (no full check since the entry of 11:57Z)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry; commit dc29b958b
+- Deviations: no second full check: the change adds four rows to one test file, and the reviewer said that none is needed. The 19 mutants of the first entry were not run again: the code they change is the same, and no test was removed.
+- Open: none
+- Next: review; the full check is solo (the diff is in `scripts/**`).
