@@ -3,7 +3,7 @@ id: T-P6-133
 title: "A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf147-impl-T-P6-133
 claimed_at: 2026-12-24T22:14Z
 size: S
@@ -54,8 +54,8 @@ The TSIR reads the variable with `type: null` (or `undef`), and the emitter writ
 - [x] `npx vitest run packages/translate/test/narrowed-to-nil.test.ts` → exit 0: Node-vs-Lean rows for the three probes
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An assertion that removes both nils (T-P6-132).
@@ -199,3 +199,25 @@ Verified:
 - Deviations: none new.
 - Open: as in the last handoff.
 - Next: rebase, run the `packages/translate` suite once, then merge (§9.2).
+
+### 2026-12-24T23:42Z · wf147-rev-T-P6-133 · review → done
+Approved. F4 and F5 are fixed. Rebased onto `main` (`3498d649e`), no conflict.
+- **Found by the package suite, fixed here (tests only, §9.2 rule 2):** the first run of `packages/translate` on the rebased tree → exit 1, 3 failed, 3792 passed: three unit rows still stated the text from before this task. None is a code defect:
+  - `mutation-expr-s03`: a field read at `undefined` was `return r.o`, the ill-typed read this task removes; it now states the `match` with its model failure (two assertions). `undefined ?? p` at an option was `Logic.nullish none (fun () => p)`; it is now the option match.
+  - `mutation-expr-s07`: the same `??` text inside a flat chain.
+  - The two new `??` texts were elaborated and `#guard`ed in Lean → exit 0, same value as before.
+  - Each new row kills its mutant: the nil left not sent to `optionNullish` → s03 and s07; `narrowedNil` never called → s03.
+  - Both files were outside `touches`; added first by plan commit `3498d649e` (§6 step 3; no active task held them).
+- The implementer's survivor (`flatChain`'s fallback passing `both`) is not one: `mutation-expr-s07.test.ts` ("an operand that writes a local back keeps the nested emission") kills it.
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/narrowed-to-nil.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 249 files, 3797 passed (record `a89e2d30b5ed37ea`)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Mutants: 10 of my own on `expr.ts`, 10 killed by `narrowed-to-nil.test.ts`: `both` read from the left operand; `undef` alone as the nil arm; `b`'s bindings dropped, and run before the match; the opposite nil's constructor; the failure arm returning `()`; no stored type for a string unit; the flat chain kept at `T | null | undefined`; a nil left not taken; a nil result dropping `a`'s bindings.
+- Probes: 70 throwaway functions (removed), 994 rows of Node against Lean, before and after the rebase: closures, `switch`, `try`, loops, lambdas, records, fallible and conditional right operands, chains of 9, union, boolean, string and record payloads, a false predicate. Every function that is emitted agrees with Node on every row. None accepted by Lean with the base's `expr.ts` is rejected now; 20 rejected before are accepted. The others are refused with a diagnostic.
+- Gate: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-133`, `gen-loop-examples.mjs --check` → each exit 0; the ten static steps of §9.2 → exit 3 (its pass); steps 53, 74, 75, 79, 88, 89 → exit 0; step 71-census-freshness → exit 0 on the tree before the last rebase. The eight guard files the wave names, with this task's test → exit 0, 315 passed.
+- Tracker diff empty. Regenerated artifacts (R4): none listed, corpus unchanged.
+- Deviations: accepted (none new).
+- Baseline-only: no full check ran (§9.2)
+- Flakes: none
