@@ -142,6 +142,12 @@ export function elemChainedTag(xs: readonly S[]): string {
 export function elemNested(xs: readonly (readonly [S, number])[]): string {
   return xs[0] !== undefined && xs[0][0]._tag === "A" ? xs[0][0].a : "b"
 }
+// The receiver has bindings of its own, and the option is kept.
+export function elemNestedBound(xs: readonly (readonly S[])[]): string {
+  if (xs[0] === undefined || xs[0][1] === undefined || xs[0][1]._tag === "B") return "b"
+  const s = xs[0][1]
+  return s.a
+}
 export function elemSwitch(xs: readonly Three[]): string {
   if (xs[0] === undefined) return "u"
   switch (xs[0].kind) {

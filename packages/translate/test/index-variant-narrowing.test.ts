@@ -51,6 +51,7 @@ const ROWS: readonly Row[] = [
   ...each(["elemOptional"], lists([undefined, ...S_VALUES])),
   ...each(["elemChained"], [undefined, ...lists(S_VALUES)]),
   ...each(["elemNested"], [[], ...S_VALUES.map((v) => [[v, 1]])]),
+  ...each(["elemNestedBound"], [[], ...lists(S_VALUES).map((xs) => [xs]), ...S_VALUES.map((v) => [[S_VALUES[0], v]])]),
   ...each(["elemSwitch", "subElem"], lists(THREE)),
   ...pairs(S_VALUES).flatMap((t) => lists(S_VALUES).map((xs) => ({ fn: "whole", args: [t, xs] }))),
   ...RIGHTS.map((r) => ({ fn: "sharedMember", args: [[S_VALUES[2], r]] })),
