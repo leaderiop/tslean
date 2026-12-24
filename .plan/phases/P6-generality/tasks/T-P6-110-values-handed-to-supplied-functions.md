@@ -3,7 +3,7 @@ id: T-P6-110
 title: "A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-110
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -71,10 +71,10 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] The decision is recorded and spec 007 §9 states it
-- [ ] `npx vitest run packages/front/test/supplied-function-hand-off.test.ts` → exit 0: both shapes, a supplied function that writes and one that retains its argument
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] The decision is recorded and spec 007 §9 states it
+- [x] `npx vitest run packages/front/test/supplied-function-hand-off.test.ts` → exit 0: both shapes, a supplied function that writes and one that retains its argument
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the committed (regenerated when changed) census
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -83,3 +83,27 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T20:44Z · wf147-impl-T-P6-110 · in-progress → review
+- Did: decision [D-30](../../../../.tasks/decisions/D-30-supplied-function-hand-off.md), then the code (CCR-EL-379; EL-COMP-007 §9 *A supplied function*, EL-COMP-008, EL-COMP-013 §3).
+  - (a) A private function whose every mention in its module is a call the program holds: the functions those calls hand it decide, no assumption. New `packages/front/src/ownership/callers.ts` reads the mentions off the syntax tree, because a refused declaration's calls have left the TSIR and `export { f }` leaves `exported` false.
+  - (b) A parameter of an exported function, or a function-typed field of one: admitted, and the call's existing `a:function-input.<name>.<n>` entry also states that the function writes nothing it is handed and keeps none of it. A reliance no entry would state is an internal error.
+  - (c) Every other function value of unknown body stays `TSL-E309`.
+- Acceptance (on the rebased tree unless said):
+  - `npx vitest run packages/front/test/supplied-function-hand-off.test.ts` and 15 other affected files (front 11, translate 3, `tests/` 2) → exit 0, 618 passed. A function that writes (`refusedWriter`) and one that keeps its argument (`refusedKeeper`) are rows of (a); Node shows why (b) needs its reliance for both.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, census unchanged
+  - `npx vitest run packages/front` → not run, the reviewer's (§9.2 rule 1). 43 files that hold callbacks, 5575 tests, ran → exit 0, before the last rebase.
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `check-registries`, `check-links`, `check-ccr`, the `--check` of `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` → exit 0. Check-steps `70`, `71-tsir-determinism`, `73`, `85`, `88` → exit 0 before the last rebase (`main` then brought T-P6-144 and T-P6-146); `71-census-freshness` → exit 0 after it, on the regenerated census (exit 1 before the regeneration). `node scripts/check-plan.mjs --touches-diff T-P6-110` → exit 0.
+- Tree: 19ff9b294e13 (before this entry); base c58e08d8c
+- Baseline-only: not run (no full check)
+- Probes: 50 hand-applied mutants of `external.ts`, `callers.ts`, `external-reads.ts` and `extract.ts`: 34 killed in the first round (`supplied-function-hand-off`, `external-and-callback-mutation`, `function-parameter-determinism`, `effect-row-handoff`), 16 survivors. Of those, 7 got a test row and were killed in the second round by `supplied-function-hand-off.test.ts`; 7 were in redundant code, now simplified, and the 3 mutants of the code that replaced it are killed; 2 are left, both equivalent: `file === undefined` in `callers.ts` (every function of the program has a source file of the project; the type asks for the test), and `same(parent.expression, node)` for a call (it differs only for a function handed to itself, whose recursive function type is refused `TSL-E118`).
+- Regenerated artifacts: goldens, Lean corpus, generality census unchanged. `.reports/tsl/census/qadi.json` regenerated: 95 → 96 of 986, `Wording.ts` `fieldsClause` (`fields.map(term)`) extracts.
+- Flakes: none
+- Deviations:
+  1. The two tempo declarations are not extracted, so TSL-C3 does not move. `calendarDiff` waits on its only caller, `diff` (refused `TSL-E103`, `DiffOptions.skip`), under (a). `format` has earlier refusals (`TSL-E117` at `Format`, T-P6-109).
+  2. D-30 was decided by the implementer, not by a panel; it adds a trust to theorems over case (b). The reviewer should judge it as a decision.
+  3. Tests that used an exported function's parameter as "a function of unknown body" now use a private, uncalled one. `viaMap` of `record-fn-field-error-type` is admitted, and its caller `mapDbl` is compared between Node and the emitted Lean.
+  4. Estimate miss: the claim listed too few files; five `plan(amend)` commits on `main`, each before its edits except the one for `fixtures/README.md` (append-only), which landed after the edit was committed on the branch.
+- Open: `format` assigns `partFilter` from a record it also reassigns (`({ date: inputDateOrOptions, partFilter } = inputDateOrOptions)`). (b) refuses a field of a reassigned parameter, and a probe of that shape is refused `TSL-E215` first; check it when T-P6-109 lands.
+- Next: review D-30 first, then `callers.ts`.
