@@ -260,6 +260,25 @@ describe("heavy.mjs: a killed agent does not block the queue", () => {
     await until(() => expect(ownerProvablyDead(owner)).toBe(true))
   })
 
+  it("a command group whose leader has ended keeps the slot until its last member is gone", async () => {
+    // The usual state after heavy.mjs is killed: TERM ends the leader, and a child that ignores it lives on.
+    const leader = spawn("sh", ["-c", "sleep 600 & read _"], { detached: true, stdio: ["pipe", "ignore", "ignore"] })
+    const group = leader.pid!
+    const gone = spawnSync(process.execPath, ["-e", ""])
+    const owner = { token: "t", pid: gone.pid, host: os.hostname(), group, groupStart: processStart(group) }
+    try {
+      expect(owner.groupStart).not.toBe(null)
+      leader.stdin!.end("\n")
+      await exited(leader)
+      expect(processStart(group), "the leader is gone").toBe(null)
+      expect(alive(-group), "its child is not").toBe(true)
+      expect(ownerProvablyDead(owner)).toBe(false)
+    } finally {
+      process.kill(-group, "SIGKILL")
+    }
+    await until(() => expect(ownerProvablyDead(owner)).toBe(true))
+  })
+
   it("the ticket of a killed waiter, or one that cannot be read, holds nobody back", async () => {
     start(["--kind", "full", "--", ...step("holder")])
     await until(() => expect(log()).toEqual(["in holder"]))
@@ -309,10 +328,16 @@ describe("one queue for callers in different time zones", () => {
     await Promise.all(children.map(exited))
   }, 60_000)
   it("the command group of a killed run keeps the slot too", async () => {
+    const holder = await acquireSlot({ dir: slots, kind: "full" })
     const child = start([...full, "sh", "-c", "trap '' TERM; while :; do sleep 0.1; done"], { TZ: "Asia/Tokyo" })
+    await until(() => expect(names("wait-")).toHaveLength(1))
+    // Start times have a resolution of 1 s: the command has to start in a later second than heavy.mjs itself.
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    holder.release()
     await until(() => expect(recorded().group).toBeGreaterThan(1))
-    const { group, groupStart } = recorded()
+    const { group, groupStart, procStart } = recorded()
     try {
+      expect(groupStart).not.toBe(procStart)
       expect(groupStart).toBe(processStart(group))
       child.kill("SIGKILL") // the watchdog sends KILL only 10 s after TERM: until then the group lives on without its owner
       await exited(child)
@@ -330,6 +355,13 @@ describe("one queue for callers in different time zones", () => {
     const script = `import { processStart } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href)}; console.log(processStart(process.pid))`
     const env = environment({ PATH: `${dir}:${process.env.PATH ?? ""}`, LC_ALL: "fr_FR.UTF-8", TZ: "Asia/Tokyo" })
     expect(spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env }).stdout).toBe("C UTC\n")
+  })
+  it("an owner whose start time cannot be read counts as alive", () => {
+    writeFileSync(path.join(dir, "ps"), "#!/bin/sh\nexit 1\n")
+    chmodSync(path.join(dir, "ps"), 0o755)
+    const script = `import os from "node:os"; import { ownerProvablyDead } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href)}; console.log(ownerProvablyDead({ pid: process.pid, host: os.hostname(), procStart: "Thu Jan  1 00:00:00 1970" }))`
+    const env = environment({ PATH: `${dir}:${process.env.PATH ?? ""}` })
+    expect(spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env }).stdout).toBe("false\n")
   })
 })
 
