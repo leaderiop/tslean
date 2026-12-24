@@ -3,9 +3,9 @@ id: T-P6-127
 title: "A mutating call through `?.` on a local that may be nil (`d?.setTime(4)`, `xs?.push(3)`, `s?.add(k)`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf143-impl-T-P6-127
+claimed_at: 2026-12-24T16:55Z
 size: S
 priority: normal
 depends_on: [T-P6-105]
@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/nilable-local-writes.test.ts"
   - "packages/translate/test/fixtures/nilable-local-writes/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

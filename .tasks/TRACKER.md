@@ -31,12 +31,11 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 9 agent-days (S = ½, M =
 |---|---|---|---|---|---|
 | [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | soundness | M | translate | — |
 | [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided |  | M | translate | — |
-| [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so |  | M | translate | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 - `packages/front/src/lower/expr.ts`: 2/2 (T-P6-108, T-TRK-51)
-- `packages/translate/src/expr.ts`: 1/2 (T-P6-108)
+- `packages/translate/src/expr.ts`: 2/2 (T-P6-108, T-P6-127)
 - `packages/tsir/src/builtins/forms.ts`: exclusive (T-TRK-51)
 - `packages/translate/src/facade.ts`: 0/2
 
