@@ -3,9 +3,9 @@ id: T-P6-147
 title: "A union or an intersection with an optional field of an Object.prototype name, mapped at its use, still reads it as absent"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf151-impl-T-P6-147
+claimed_at: 2026-12-24T23:30Z
 size: S
 priority: critical-path
 depends_on: [T-P6-108, T-P6-144]
@@ -13,10 +13,12 @@ human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/test/object-prototype-field.test.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-383
 ---
 
 # T-P6-147 — `Object.prototype` names in a union or an intersection mapped at its use
