@@ -98,3 +98,4 @@ Measured on the branch of T-P6-120 (base `ca0c0a0ad`), which changes the constru
 - Regenerated artifacts (R4): none listed, all three `--check` clean.
 - Baseline-only: not measured (no full check).
 - Flakes: none.
+- Main moved again before the merge (T-P6-140, translate and narrowing): rebased onto 57d27cc13; typecheck, hygiene, the three generators, and the task's, flow-relations-below, ownership-exact, convert and that task's test files → exit 0, Tests  761 passed (761).
