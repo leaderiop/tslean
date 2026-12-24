@@ -149,3 +149,28 @@ Measured on T-P6-95's branch and on `main` `1271a55a7` with a scratch project. E
 - Deviations: the branch is not rebased; `main` is ahead by one plan commit (ad1c9b78e).
 - Open: none.
 - Next: the review of this diff, then the train.
+
+### 2026-12-24T10:49Z · wf139-rev-T-P6-103 · review → review (approved, train)
+- Verdict: **approved (train)**. F1 and F2 are closed, and so are the two points that did not block.
+- Tree: d0964a8dae130b6b95dceefeb25327ab51928343, rebased onto `main` 55937fde0 without a conflict. Under `packages`, the diff since the first review is test rows and one wrapped comment. The new commits of `main` are plan commits only.
+- Step 1: `node scripts/check-plan.mjs --touches-diff T-P6-103` → exit 0, 8 paths; no tracker edit.
+- Acceptance and pre-merge gate, my own runs on the rebased tree, exit 0 each:
+  - `npx vitest run packages/front/test/wider-record-literals.test.ts` → 59 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → 212 files, 9804 passed, record ca7741b3be485104
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/tsir` → 40 files, 2134 passed, record a338f4fe674dd829
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `tsl-census.mjs --corpus generality --check`, `drt-mutation.mjs --check-fresh`
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 85-extract-callers, 88-census-generality-fresh
+  - the 8 train-bounce files → 312 passed
+- Mutations on the new test file: 9 run, 9 killed:
+  - rest flag always set → `listFirst`; rest flag inverted → `listFirst`, `restOfTarget`, `restOfBoth`, `restSecond`
+  - value read by `signatureParts` only when the target does not map → `toVoid`, `toUnknown`; never → these, `listFirst`, `asyncParam`, `asyncResult`
+  - a literal at a service accessor not judged → its own test
+  - result always `unknown` → `asyncResult`, `resultBeside`; first parameter only → `restOfTarget`, `restOfBoth`, `restSecond`; `lowerLambda` not judging → 23 tests; `keepUnknown` off → `holdsUnknown`
+- Probes: 9 scratch declarations. An array parameter between two others, an async function expression at `void`, an async rest parameter and a `Promise<unknown>` result are refused `TSL-E214`; an async literal passed as an argument is refused `TSL-E406`; the 4 that drop nothing are extracted.
+- R4: the task lists no regenerated artifact; the `--check` forms above show none changed.
+- Hub `packages/front/src/lower/expr.ts`: local edits only.
+- Baseline-only: full check not run; it is the train's (§9.1), so its acceptance line stays unticked. Flakes: none.
+- Deviations: none new. Open: none.
+
+train: ready
