@@ -3,7 +3,7 @@ id: T-P6-103
 title: "A wider record value narrowed to a record class by a function literal's own parameter type, or by a union of classes below the value, is judged"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf137-impl-T-P6-103
 claimed_at: 2026-12-23T17:27Z
 size: S
@@ -114,8 +114,8 @@ Measured on T-P6-95's branch and on `main` `1271a55a7` with a scratch project. E
 ### 2026-12-24T10:27Z · wf139-rev-T-P6-103 · review → in-progress (changes requested)
 - Verdict: **changes requested**, for two missing tests. No wrong behaviour was found in the code: both misses of the task are refused and nothing that drops no class key is refused.
 - Findings:
-  - [ ] **F1 (test gap, soundness guard): the rest flag of `signatureParts` (`lower/expr.ts`) set for every function survives.** Only its loss was mutated. Mutation: `...(rest ? { rest: true } : {})` → `rest: true` → 95 passed over the three wider-record files. It is not equivalent: `export const listFirst: (ws: readonly W[], n: number) => Promise<number> = async (ps: readonly Pt[]) => ps.length` is refused `TSL-E214` on the branch and **extracted** under the mutant (a last array parameter is taken for a rest one). Add this row to `wider-record-literals.test.ts`.
-  - [ ] **F2 (test gap, soundness guard): `signatureParts` for the value when the target maps as a whole survives its removal.** Mutation: `scratch.map(part, node) ?? signatureParts(ctx, scratch, part, node)` → the second operand only when `scratch.map(target, node)` is `undefined` → 95 passed. It is not equivalent: `export const toVoid: (w: W) => void = async (p: Pt) => { return }` and `export const toUnknown: (w: W) => unknown = async (p: Pt) => p` are refused on the branch and **extracted** under the mutant. Add a row for one of them.
+  - [x] **F1 (test gap, soundness guard): the rest flag of `signatureParts` (`lower/expr.ts`) set for every function survives.** Only its loss was mutated. Mutation: `...(rest ? { rest: true } : {})` → `rest: true` → 95 passed over the three wider-record files. It is not equivalent: `export const listFirst: (ws: readonly W[], n: number) => Promise<number> = async (ps: readonly Pt[]) => ps.length` is refused `TSL-E214` on the branch and **extracted** under the mutant (a last array parameter is taken for a rest one). Add this row to `wider-record-literals.test.ts`.
+  - [x] **F2 (test gap, soundness guard): `signatureParts` for the value when the target maps as a whole survives its removal.** Mutation: `scratch.map(part, node) ?? signatureParts(ctx, scratch, part, node)` → the second operand only when `scratch.map(target, node)` is `undefined` → 95 passed. It is not equivalent: `export const toVoid: (w: W) => void = async (p: Pt) => { return }` and `export const toUnknown: (w: W) => unknown = async (p: Pt) => p` are refused on the branch and **extracted** under the mutant. Add a row for one of them.
   - Not blocking: the comment line added above `WIDER_VALUE_KINDS` is about twice as long as its neighbours; wrap it. No test has a literal at a service accessor, which the entry above says is covered: it shares the path of a constant.
 - Step 1: diff inside `touches` on `main` (`--touches-diff` → exit 0, 8 paths), no tracker edit, out of scope respected, hub edits local. Deviations 1 to 6 accepted; for (3), the sweep's own test passes and fails when the new fixture declaration is removed.
 - Step 2, my own runs at dd16cd18a:
@@ -127,3 +127,25 @@ Measured on T-P6-95's branch and on `main` `1271a55a7` with a scratch project. E
 - Step 4: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0; check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 85-extract-callers, 88-census-generality-fresh → exit 0 each; the 8 train-bounce files → exit 0, 312 passed.
 - Full check: not run (no approval). Baseline-only: not measured.
 - Next: add the two rows, show each mutant killed, then back to review. A test-only diff needs the new file's run, the two mutants and the pre-merge gate.
+
+### 2026-12-24T10:36Z · wf139-impl-T-P6-103 · in-progress → review
+- Did (commit 073a93121; tests, and one comment in `src`):
+  - F1: row `listFirst`, an async literal whose last parameter is an array, refused at `(param 1)[]`.
+  - F2: rows `toVoid` and `toUnknown`, async literals at positions that map as a whole, both refused at `(param 1)`.
+  - Not blocking: the comment above `WIDER_VALUE_KINDS` is wrapped. A literal at a service accessor has its own test: one that drops `z` is refused, one that drops nothing is extracted.
+- Mutations, by hand, on `wider-record-literals.test.ts` (59 tests); 3 run, 3 killed:
+  - `...(rest ? { rest: true } : {})` → `rest: true` → `listFirst`
+  - `signatureParts` for the value only when `scratch.map(target, node)` is `undefined` → `toVoid`, `toUnknown`
+  - a literal that is a class property's initializer not judged (`lowerFunctionLikeBound`) → "the accessor of a service is judged as a constant is"
+- Acceptance and gates, exit 0 each:
+  - `npx vitest run packages/front/test/wider-record-literals.test.ts` → 59 passed; with `wider-record-parts`, `record-class-wider-value` and `lower-panic` → 249 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → 212 files, 9804 passed, record 0ef3d777a456a252
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-103`
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 85-extract-callers, 88-census-generality-fresh (the generality census `--check`)
+  - `pnpm check`: deferred to §9 step 5
+- Hub `packages/front/src/lower/expr.ts`: only the comment changed since the review. Regenerated artifacts: unchanged. Spec: unchanged.
+- Baseline-only: full check not run. Flakes: none; `scale-sweep.test.ts` passed in the suite.
+- Deviations: the branch is not rebased; `main` is ahead by one plan commit (ad1c9b78e).
+- Open: none.
+- Next: the review of this diff, then the train.
