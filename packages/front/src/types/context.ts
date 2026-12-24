@@ -3,13 +3,14 @@ import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
 import type { TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
-import { certain } from "../tsapi.ts"
+import { SyntaxKind, certain } from "../tsapi.ts"
 import { findEmbeddedDiagnostic } from "../lower/context.ts"
 import { declaredTypeNames } from "./naming.ts"
 import { mapType } from "./map-type.ts"
 import { fieldSignature } from "./structural.ts"
 import type { GenericInstance } from "./structural.ts"
-import { importedRecordClasses } from "./classes.ts"
+import { importedRecordClasses, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
+import { notePrototypeKeys } from "../ownership/exact.ts"
 
 /** A checker type: the adapter's `TypeRef` (kept under its old name for the
  * unmigrated `lower/expr.ts`, `call-flows.ts`, `effect.ts` and `mono.ts`). */
@@ -573,10 +574,17 @@ export function noteReusedSites(ctx: TypeMapContext, type: TsirType, at: Node): 
   visitValue(type)
 }
 
-/** Registers `decl` (a new declaration, or a re-mapping of one with the same id) and notes `at` as its site. */
+/** Registers `decl` (a new declaration, or a re-mapping of one with the same id) and notes `at` as its site. The record of
+ * a class declared at its own statement leaves out the instance's methods and get accessors, inherited ones included
+ * (T-P6-05): R-Exact is told their keys (T-P6-141). */
 export function declareType(ctx: TypeMapContext, decl: TsirTypeDecl, at: Node, statement = false): void {
   caches(ctx).decls.set(decl.id, decl)
   noteDeclSite(ctx, decl.id, at, statement)
+  if (!statement || at.kind !== SyntaxKind.ClassDeclaration) return
+  const shape = recordClassShape(ctx.sourceFile, at, ctx)
+  const site = caches(ctx).sites.get(decl.id)
+  if (site === undefined || isErrorClassShape(shape) || isRecordClassRefusal(shape)) return
+  notePrototypeKeys(site.span, new Set([...shape.methods, ...shape.getters].map((member) => member.key)))
 }
 
 /** Removes the declaration `id` and its site (a refusal after registration). */

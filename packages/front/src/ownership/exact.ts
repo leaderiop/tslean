@@ -694,8 +694,32 @@ interface Widening extends MissingField {
   readonly below?: string
 }
 
-/** Where a pair of the walk is: at the value itself (`passed`: its own missing fields are passed over), or below it. */
-type WalkPosition = "value" | "passed" | "inside"
+/** Where a pair of the walk is: at the value itself (`passed`: its own missing fields are passed over), or below it. A
+ * walk begun at `prototype` stays there at every depth and finds only the missing fields a class instance has on its
+ * prototype (`inheritedOnWidening`). */
+type WalkPosition = "value" | "passed" | "inside" | "prototype"
+
+/** The position of a pair below one at `position`. */
+const inner = (position: WalkPosition): WalkPosition => (position === "prototype" ? position : "inside")
+
+/** The keys an instance of a class finds on its prototype, not among its own: the methods and get accessors of the class and
+ * of its bases, by the span object of the class's record declaration, which the TSIR declaration carries. Written only
+ * where the record is declared (`types/context.ts` `declareType`). The program alone does not say it: a refused method
+ * leaves no function there. */
+const PROTOTYPE_KEYS = new WeakMap<SourceSpan, ReadonlySet<string>>()
+
+/** The type mapper's hand-off (T-P6-141). */
+export function notePrototypeKeys(record: SourceSpan, keys: ReadonlySet<string>): void {
+  PROTOTYPE_KEYS.set(record, keys)
+}
+
+/** Where converting a value of type `from` to type `to` would fill a field with `none` that a class instance has on its
+ * prototype (T-P6-141): `r(new C())` with `r: (i: I)`, `interface I { inner?: () => number }` and a method or a get accessor
+ * `inner` in `C`. A read of it finds the member in JavaScript, so no exactness of the value's own keys excuses it: a
+ * fresh instance is refused as any other. The walk is `missingOnWidening`'s. */
+function inheritedOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  return missingField(from, to, decls, new RelatedPairs(), "prototype")?.path
+}
 
 /** `missingOnWidening` for one pair of a walk. */
 function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, position: WalkPosition): MissingField | undefined {
@@ -704,8 +728,8 @@ function missingField(from: TsirType, to: TsirType, decls: ReadonlyMap<string, T
   const dst = unaliased(to, decls)
   if (typeKey(src) === typeKey(dst) || !pairs.firstVisit(src, dst, position)) return undefined
   const below = (a: TsirType, b: TsirType, step: string): MissingField | undefined => {
-    const inner = missingField(a, b, decls, pairs, "inside")
-    return inner === undefined ? undefined : { path: `${step}.${inner.path}`, nested: true }
+    const found = missingField(a, b, decls, pairs, inner(position))
+    return found === undefined ? undefined : { path: `${step}.${found.path}`, nested: true }
   }
   if (src.k === "ref" && dst.k === "ref") return widenDeclaration(src, dst, decls, pairs, position)
   if (src.k === "array" && dst.k === "array") return below(src.elem, dst.elem, "[]")
@@ -740,11 +764,12 @@ function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: Read
   for (const slot of target.fields) {
     const own = source.fields.find((f) => f.name === slot.name)
     if (own === undefined) {
-      if (position !== "passed" && fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
+      const counts = position === "prototype" ? source.span !== undefined && PROTOTYPE_KEYS.get(source.span)?.has(slot.name) === true : position !== "passed"
+      if (counts && fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
       continue
     }
-    const inner = missingField(fieldValueType(own), fieldValueType(slot), decls, pairs, "inside")
-    if (inner !== undefined) return { path: `${slot.name}.${inner.path}`, nested: true }
+    const found = missingField(fieldValueType(own), fieldValueType(slot), decls, pairs, inner(position))
+    if (found !== undefined) return { path: `${slot.name}.${found.path}`, nested: true }
   }
   return undefined
 }
@@ -1099,6 +1124,11 @@ export function analyzeExactness(
       }
       const missing = missingOnWidening(site.value.type, site.to, decls)
       if (missing === undefined) continue
+      const inherited = inheritedOnWidening(site.value.type, site.to, decls)
+      if (inherited !== undefined) {
+        report(`widening of ${describeValue(site.value)} to ${describeType(site.to, decls)} reads \`${inherited}\`, which the record of the value's class does not hold: a method or a get accessor of the class supplies it from the prototype (spec 007 R-Exact, T-P6-141)`)
+        continue
+      }
       const open = unexcusedGap(missing, (nested) => flowExact(site.value, undefined, nested ? deepCtx : shallowCtx))
       const gap = open === undefined ? undefined : lambdaResultGap(site.value, site.to, open, shallowCtx, deepCtx)
       if (gap === undefined) continue
