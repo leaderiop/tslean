@@ -476,7 +476,8 @@ function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | unde
 /** A union (no `null`/`undefined` left in it) whose members are all primitives or literals of them, of at least two
  * distinct `typeof` kinds (`string | number`, `string | boolean`, `"a" | "b" | number`), mapped to a `typeofUnion`
  * declaration (`tsir/0.7`, T-P6-08): one member per kind, each the mapping of that kind's parts alone (the existing
- * rules: `true | false` is `bool`, string literals are an `enum`, a union of number literals has no form and refuses).
+ * rules: `true | false` is `bool`, string literals are an `enum`, a union of number literals is `number`
+ * beside a record and refuses without one).
  * `undefined` when the union is not of that shape (one kind, or a non-primitive member): the caller's rules apply.
  * One member may be an object: an array of strings (T-P6-22) or the ES-lib `Date` (T-P6-57), and one a record, alone or
  * beside the `Date` (T-P6-108, {@link mapRecordMember}); `Date | Options` holds no primitive member at all.
