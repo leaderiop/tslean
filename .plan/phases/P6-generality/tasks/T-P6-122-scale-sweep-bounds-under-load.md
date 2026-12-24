@@ -169,3 +169,33 @@ One such failure turns a full check red and costs its task another one.
   3. The CPU quotients are not independent of the load: the literals' cpu was at most 9.2 at loads of 19 to 23 and up to 11.86 above 40.
   4. Opens 1 to 4 of the first entry still hold.
 - Next: the reviewer repeats `walk` with `-t "20,000 interfaces, each"` (2 to 4 minutes per run).
+
+### 2026-12-24T18:57Z · wf141-rev-T-P6-122 · review, approved (train)
+- Did: §9 steps 1 to 5 for the fix of F1 and F2. Runs and mutants were made in two detached worktrees on the branch rebased onto 1a6d4e1d9; the pre-merge gate on the branch itself, rebased again. Both findings are closed. Tracker diff empty; diff = the test and this file.
+- Acceptance re-run:
+  - the file alone, `npx vitest run packages/front/test/scale-sweep.test.ts`, 50 runs, 5 at a time → **48 of 50 exit 0**. reviewer sampled 50 (policy 2026-11-30). No run failed a quotient. The two others hit the 150 s limits while the machine was out of memory (kernel OOM killer at 18:46:12, load up to 258; my five parallel runs were part of that load): run 46, `20,000 interfaces in one module`, timed out during its repeat (cpu 7.53, then 5.88); run 50, `20000 functions`, 189.7 s against 150 s, a test this diff does not change. Then 12 more runs, 4 at a time → 12 of 12 exit 0, loads 32.5 to 50.9, no repeat.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` on the rebased tree → exit 0, 214 files, 9838 passed, `RECORDED` record bea78d10a819025b.
+  - `node scripts/check-plan.mjs` → exit 0.
+  - [ ] `TSL_CHECK_PROFILE=ci pnpm check`: the train's (§9.1), not run.
+- Ranges over single measurements (62 unchanged runs):
+
+  | | runs | loads | growth | cpu | killed |
+  |---|---|---|---|---|---|
+  | interfaces, unchanged | 62 | 31.2 to 257.9 | 3.86 to 5.57 | 3.53 to 7.53 | none failed on a quotient |
+  | literals, unchanged | 62 | 27.5 to 163.5 | 3.41 to 7.08 | 6.89 to 14.69 | none failed |
+  | literals, `walk` | 24 | 24.2 to 69.0 | 8.46 to 19.59 | 18.49 to 49.07 | 24 of 24 |
+  | interfaces, `ct0.01` | 12 | 39.4 to 72.8 | 4.00 to 4.89 | 7.93 to 11.53 | 12 of 12 |
+
+- Mutations (own plants, 3 runs each, reverted): `checkpoint()` copies `decls` and `ids` into new maps → both cases FAIL 3/3 (growth 12.57 at the least); 0.3 ms per checkpoint → both FAIL 3/3 (cpu 10.44 and 19.70 at the least); `contain` asks twice → both FAIL 3/3 (round trips 5.43 and 7.07). Each assertion is needed: only cpu catches the 0.3 ms one, and only the round trips catch the doubled questions on the literals (cpu 13.27 to 13.76).
+- Survivors, not findings: the tag-field walk of every declaration in `variantTagFields` (3 of 3 pass, growth 5.47 to 6.12) is R0 of T-P2-137, "not a target"; a checkpoint that only spreads `decls.values()` into an array (3 of 3 pass) costs far less than the copy of the tables.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs --touches-diff T-P6-122` → 0. Train-bounce guards (8 files) → exit 0, 312 passed. No check-step input changes.
+- Tree: 03ab83458 (before this entry), base 0e9f086a9; main has since gained one plan commit
+- Baseline-only: not run (the full check is the train's)
+- Regenerated artifacts: none listed, R4 does not apply
+- Flakes: the two time limits above
+- Deviations: none by the implementer. The missing 50 runs with the final bounds are covered by the runs above.
+- Open:
+  1. The unchanged ranges are wider than the table above `SCALE_BOUNDS` says (it covers loads up to 57). Five runs started together at a load of 64 all measured the literals' cpu at 13.45 to 14.69 against 15, because the checker pass was short (1.3 s against 2.0 to 2.5 s). They are correlated, so the repeat might not help there. If the literals case ever fails on cpu alone, raise that bound to about 17: `walk` stays above it (18.49), and the interfaces case kills `ct0.01`.
+  2. For the interfaces the unchanged maximum (7.53) and the least `ct0.01` value (7.93) are 5 % apart; the lower of two measurements decides.
+
+train: ready
