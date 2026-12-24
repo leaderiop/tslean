@@ -97,14 +97,9 @@ function loaderRefusal(r: Run): { readonly code: string; readonly span: SourceSp
 /** A budget for one case: generous (the full gate runs under load), but a hang or a cubic blow-up still fails. */
 const BUDGET_MS = 150_000
 
-/** The most the thread CPU time of an extraction may grow from n/4 to n declarations (T-P2-137, on the CPU clock since
- * T-P6-122). Measured by T-P6-122 (its handoff has the table): linear 3.9 to 5.0, garbage collection being the part
- * above 4; `namedRecordOf` back to a walk of every declaration per literal 7.7 to 8.0; a checkpoint that copies the
- * mapper's tables 11.2 to 16.4. */
-const LINEAR_GROWTH_BOUND = 6
-
-/** The most an extraction may cost as a multiple of {@link checkerPass} over the same project, measured in the same
- * thread right after it (T-P4-23: no absolute bound holds on both the GitHub runner and the development machine):
+/** The bounds of {@link extractScales}, per case. All are quotients (T-P4-23: no absolute bound holds on both the GitHub
+ * runner and the development machine). `growth` is the thread CPU time of n declarations against n/4 (T-P2-137). The other
+ * two compare the extraction with a {@link checkerPass} over the same project, measured in the same thread right after it:
  *  - `cpu`: the thread CPU time of the extraction against that of the pass;
  *  - `roundTrips`: the requests the extraction sends to the checker process against those of the pass.
  *
@@ -122,15 +117,26 @@ const LINEAR_GROWTH_BOUND = 6
  * the load, and a slowdown of front stands out more: an extraction made twice as slow has about 2.5 times the quotient.
  * It hides the checker's side of the cost, which the round trips cover: they are a count, the same in every run, so
  * their bound can be close. What neither sees is a question that costs the checker more at the same number of questions.
- * Measured (T-P6-122 handoff): CPU 4.3 to 5.4 for the interfaces and 7.0 to 8.6 for the literals, against 11.3 and 14.8
- * at the least under the planted slowdowns; round trips 2.72 and 3.57 in every run. The bounds hold for uninstrumented
- * code only: Stryker instruments front, not the checker pass. A change of front that asks the checker more on purpose
- * raises `roundTrips` here, with its reason. */
-interface CheckerMultiple {
+ *
+ * Measured (T-P6-122 handoff), unchanged code over 50 runs of this file at loads of 11 to 41, against the least value under
+ * the planted regressions (a copying checkpoint, a walk of every declaration per literal, busy-waits that double the
+ * extraction's time, every question asked twice). Each bound lies between the two:
+ *
+ *   | case       | growth                          | cpu                     | round trips             |
+ *   | interfaces | 3.6 to 6.1, copy 15.5           | 3.4 to 6.7, slower 11.3 | 2.72 always, twice 5.43 |
+ *   | literals   | 3.1 to 5.8, walk 7.7, copy 11.2 | 6.9 to 9.0, walk 14.8   | 3.57 always, twice 7.07 |
+ *
+ * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
+ * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
+interface ScaleBounds {
+  readonly growth: number
   readonly cpu: number
   readonly roundTrips: number
 }
-const CHECKER_MULTIPLE = { literals: { cpu: 12, roundTrips: 4 }, interfaces: { cpu: 8, roundTrips: 3 } } as const satisfies Record<string, CheckerMultiple>
+const SCALE_BOUNDS = {
+  interfaces: { growth: 8, cpu: 8.5, roundTrips: 3 },
+  literals: { growth: 6.5, cpu: 12, roundTrips: 4 },
+} as const satisfies Record<string, ScaleBounds>
 
 /** The requests `work` sends to the checker processes it opens. They are counted where every request of an API session
  * passes, the channel under `API.client`, which the package does not declare: a version of TypeScript that moves it makes
@@ -165,7 +171,7 @@ async function countRoundTrips<A>(work: () => A | Promise<A>): Promise<{ readonl
   }
 }
 
-/** The calibration of {@link CHECKER_MULTIPLE}: the thread CPU ms of opening the project at `dir` in a fresh native API
+/** The calibration of {@link SCALE_BOUNDS}: the thread CPU ms of opening the project at `dir` in a fresh native API
  * session, collecting its diagnostics, and asking the native checker, for every name a top-level statement of
  * `index.ts` declares, its type and that type's text, and the type and text of each of its properties. It calls the
  * `typescript/unstable/sync` objects directly: no front module (adapter, loader, lowering) runs inside it. */
@@ -219,11 +225,11 @@ const loadAverage = (): string => {
 }
 
 /** Extract `source(n)` and judge its cost by quotients of measures taken in this thread (T-P2-137, T-P4-23, T-P6-122):
- *  - growth: the CPU time of n declarations against n/4, under {@link LINEAR_GROWTH_BOUND}, which fails a lowering that is
+ *  - growth: the CPU time of n declarations against n/4, under `bounds.growth`, which fails a lowering that is
  *    not linear (a walk of every declaration per declaration, a checkpoint that copies the mapper's tables);
- *  - host: the CPU time of n against a {@link checkerPass} over the same project, under `multiple.cpu`, which fails front
+ *  - host: the CPU time of n against a {@link checkerPass} over the same project, under `bounds.cpu`, which fails front
  *    (its checker adapter or its lowering) becoming a constant factor slower;
- *  - round trips: the checker requests of n against those of that pass, under `multiple.roundTrips`, which fails front
+ *  - round trips: the checker requests of n against those of that pass, under `bounds.roundTrips`, which fails front
  *    asking the checker more.
  * The last two are judged on uninstrumented code only (`globalThis.__stryker__` is defined by Stryker's vitest setup),
  * and host only where the runtime has the CPU clock (its bound is no bound of wall-clock times).
@@ -231,7 +237,7 @@ const loadAverage = (): string => {
  * JIT's start-up cost out of the n/4 run. When a time quotient is over its bound the measurement is repeated once and the
  * lower quotient decides (a collection of the heap this thread shares with other test files can land on one run; a
  * lowering that is not linear, or slower, is over the bound in both). `check` judges the first n run's result. */
-async function extractScales(name: string, source: (size: number) => string, n: number, multiple: CheckerMultiple, check: (r: Run) => void): Promise<void> {
+async function extractScales(name: string, source: (size: number) => string, n: number, bounds: ScaleBounds, check: (r: Run) => void): Promise<void> {
   const instrumented = "__stryker__" in globalThis
   const measure = async () => {
     const quarter = await run(source(n / 4))
@@ -247,16 +253,16 @@ async function extractScales(name: string, source: (size: number) => string, n: 
   await run(source(n / 16))
   const first = await measure()
   check(first.full)
-  const second = first.growth >= LINEAR_GROWTH_BOUND || first.host >= multiple.cpu ? await measure() : undefined
+  const second = first.growth >= bounds.growth || first.host >= bounds.cpu ? await measure() : undefined
   const measured = `${HAS_THREAD_CPU ? "thread CPU" : "wall"} ms, ${first.text}${second === undefined ? "" : `; repeated: ${second.text}`}`
   // TSL_SCALE_LOG=<file> appends one line per case, so the quotients of passing runs (a loop, a loaded gate) can be read.
   if (SCALE_LOG !== undefined) appendFileSync(SCALE_LOG, `${name} ${n} load ${loadAverage()}: ${measured}\n`)
-  expect(Math.min(first.growth, second?.growth ?? Infinity), `growth: ${measured}`).toBeLessThan(LINEAR_GROWTH_BOUND)
-  expect(Math.min(first.host, second?.host ?? Infinity), `host: ${measured}`).toBeLessThan(multiple.cpu)
+  expect(Math.min(first.growth, second?.growth ?? Infinity), `growth: ${measured}`).toBeLessThan(bounds.growth)
+  expect(Math.min(first.host, second?.host ?? Infinity), `host: ${measured}`).toBeLessThan(bounds.cpu)
   if (first.asked !== undefined) {
     expect(first.asked.pass, `the requests of the checker pass are counted: ${measured}`).toBeGreaterThan(0)
     expect(first.asked.extraction, `the requests of the extraction are counted: ${measured}`).toBeGreaterThan(0)
-    expect(first.asked.extraction / first.asked.pass, `round trips: ${measured}`).toBeLessThan(multiple.roundTrips)
+    expect(first.asked.extraction / first.asked.pass, `round trips: ${measured}`).toBeLessThan(bounds.roundTrips)
   }
 }
 
@@ -303,7 +309,7 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
   it("20,000 interfaces in one module are extracted within 20 s (a checkpoint is a journal position, not a copy)", async () => {
     const n = 20_000
     const source = (size: number): string => range(size).map((i) => `export interface I${i} { readonly a${i}: number; readonly b: string }`).join("\n")
-    await extractScales("interfaces", source, n, CHECKER_MULTIPLE.interfaces, (r) => {
+    await extractScales("interfaces", source, n, SCALE_BOUNDS.interfaces, (r) => {
       expect(r.typeErrors).toEqual([])
       expect([...r.counts]).toEqual([["typeOnly", n]])
       expect(r.flows).toBe("ok")
@@ -317,7 +323,7 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
   // instrumented mutation dry run (21.6 s against about 7 s uninstrumented), and it caught the regressions it guards only
   // on a loaded machine. Instrumentation slows both runs alike, so the ratio holds there too. n is 10,000 (seconds per run).
   // T-P4-23: the absolute 20 s bound T-P2-137 kept for the uninstrumented run failed on the GitHub runner in every run
-  // (21 to 31 s for a linear lowering); it is now a multiple of a checker pass over the same project (`CHECKER_MULTIPLE`),
+  // (21 to 31 s for a linear lowering); it is now a multiple of a checker pass over the same project (`SCALE_BOUNDS`),
   // which fails the same constant-factor slowdown on both hosts.
   it("10,000 interfaces, each with an object literal of its record, are extracted in time linear in n (and within a multiple of a checker pass)", async () => {
     const n = 10_000
@@ -325,7 +331,7 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
       range(size)
         .map((i) => `export interface I${i} { readonly a${i}: number; readonly b: string }\nexport const v${i}: I${i} = { a${i}: ${i}, b: "s" }`)
         .join("\n")
-    await extractScales("literals", source, n, CHECKER_MULTIPLE.literals, (r) => {
+    await extractScales("literals", source, n, SCALE_BOUNDS.literals, (r) => {
       expect(r.typeErrors).toEqual([])
       expect([...r.counts]).toEqual([["typeOnly", n], ["extracted", n]])
       expect(r.flows).toBe("ok")
