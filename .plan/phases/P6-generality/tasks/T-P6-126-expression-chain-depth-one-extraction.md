@@ -3,7 +3,7 @@ id: T-P6-126
 title: "expression-chain-depth extracts its fixture once, not in every test, so its tests stop running into the 30 s timeout"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf141-impl-T-P6-126
 claimed_at: 2026-12-24T12:03Z
 size: S
@@ -35,9 +35,9 @@ No test of `packages/translate/test/expression-chain-depth.test.ts` comes near i
 2. The one shared extraction gets a timeout of its own that fits it. Do not raise the timeout of the tests.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/expression-chain-depth.test.ts` → exit 0, the same 20 tests, with the wall time before and after
-- [ ] Hand-applied mutants: for two of the tests that read the extraction, the behaviour each guards is broken and the test fails
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `npx vitest run packages/translate/test/expression-chain-depth.test.ts` → exit 0, the same 20 tests, with the wall time before and after
+- [x] Hand-applied mutants: for two of the tests that read the extraction, the behaviour each guards is broken and the test fails
+- [x] `node scripts/check-plan.mjs` exits 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -45,3 +45,26 @@ No test of `packages/translate/test/expression-chain-depth.test.ts` comes near i
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T12:15Z · wf141-impl-T-P6-126 · in-progress → review
+- Did: `packages/translate/test/expression-chain-depth.test.ts` only. `extracted()`, called by 11 tests, is replaced by one file-level `beforeAll` with its own timeout of 180 s. The module is deep-frozen, so a test that changes it throws. The tests that no longer await are synchronous; no assertion and no test timeout changed.
+- Acceptance:
+  - `npx vitest run packages/translate/test/expression-chain-depth.test.ts --reporter=verbose` → exit 0, 20 passed (20), the same 20 names. Before: exit 0, 20 passed, wall 78.5 s, each extracting test 5.7 to 7.7 s (load 10.9 at the start, 15.4 at the end). After: wall 14.8 s, slowest test 1.3 s, every test under the 30 s default at most 0.6 s (load 16.4 at the end).
+  - hand-applied mutants → all fail, see Probes.
+  - `node scripts/check-plan.mjs` → exit 0, 824 tasks valid.
+  - `TSL_CHECK_PROFILE=ci pnpm check` → deferred to §9 step 5 (or the merge train §9.1).
+  - `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → exit 0. `node scripts/check-plan.mjs --touches-diff T-P6-126` → exit 0, 2 changed paths, all inside.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3502 passed (3502), 227 files; record e9e48af3634e3384.
+- Tree: afbab7d6816b75d4a89c338ab3e742f0205d37a5 (before this entry); base 18a9c5afeb2c1de439b9cba16852b60a13092f2b
+- Baseline-only: not judged, no full check run (§7)
+- Probes: 4 run, 4 killed.
+  - `stmt.ts`, the ladder's index `k` → `k + 1` → "a ladder is the tests as thunks…", "the cases are the rungs…", "the scrutinee is evaluated once…", "the checked module elaborates whole…"
+  - `expr.ts`, an `and` chain emitted with `anyM` → "a fallible chain is one binding over thunks…", "the checked module elaborates whole…"
+  - `stmt.ts`, the ladder ignores `flatChains.enabled` → "under the bound, and with the flat form off…", "the checked module elaborates whole…"
+  - the freeze: a `pop()` on a function's body inside "each row is emitted…" → that test throws `TypeError`; the other 19 pass
+- Regenerated artifacts: unchanged (test file only; no generator reads it)
+- Flakes: none
+- Evidence: commit ce92c6acf; the record above
+- Deviations: none
+- Open: none
+- Next: a failure of the `beforeAll` now fails the whole file, also the tests that do not read the module.
