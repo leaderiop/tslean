@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
-import { BIND_COST, REFERENCE } from "../src/model-run.ts"
-import { arrayOf, fails, lambda, libCall, lit, local, num, outcome, typeTest } from "./fixtures/mutation-model-run/harness.ts"
+import { BIND_COST, ELEMENT_COST, FRAME_COST, REFERENCE } from "../src/model-run.ts"
+import { arrayOf, body, fails, lambda, letOf, libCall, lit, local, num, one, outcome, ret, typeTest, undef } from "./fixtures/mutation-model-run/harness.ts"
 
 /** T-TRK-53 (C03.1, D-03): the reference run decides every call form in one total table. `tsc` rejects a missing entry;
  * this file pins which forms are decided as `Undecidable`, and what a constant that calls one reports. */
@@ -105,5 +105,19 @@ describe("the reference table", () => {
     const xs = arrayOf(lit(7), lit(8))
     expect(outcome(libCall(`Array.${name}`, xs, absent, ...rest)).replace(/^\d+ /, "")).toBe(plain)
     expect(outcome(libCall(`Array.${name}:idx`, xs, absent, ...rest)).replace(/^\d+ /, "")).toBe(indexed)
+  })
+
+  // Two row details no other test pins (review of T-TRK-53): the depth of `Map.get`, and the `0` limit read before the separator.
+  it("Map.get charges ELEMENT_COST per entry it compares, from the chain of its block", () => {
+    const entries = arrayOf(...[1, 2, 3].map((k) => arrayOf(lit(k), lit(k * 10))))
+    const lets = [1, 2, 3, 4, 5].map((i) => letOf(`p${i}`, one()))
+    const get = (key: number) => body([letOf("m", libCall("Map.new:entries", null, entries)), ...lets, ret(libCall("Map.get", local("m"), lit(key)))])
+    const base = FRAME_COST + 7 * BIND_COST
+    expect(get(3)).toBe(`${base + 3 * ELEMENT_COST} 30`)
+    expect(get(2)).toBe(`${base + 2 * ELEMENT_COST} 20`)
+  })
+
+  it("String.split with a limit of 0 is empty, also without a separator", () => {
+    expect(outcome(libCall("String.split", lit("a,b"), undef(), lit(0)))).toBe(`${BIND_COST} []`)
   })
 })
