@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 30 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 521 |
+| `done` | 522 |
 | `dropped` | 18 |
 | **total** | **586** |
 
@@ -606,7 +606,7 @@ Sizes: S = 247, M = 256, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-130](phases/P6-generality/tasks/T-P6-130-class-row-of-a-refused-record.md) | The row of a class stays `extracted` when the type mapper refused its record | front | S |  | T-P6-106 |  | `done` | wf145-impl-T-P6-130 |
 | [T-P6-131](phases/P6-generality/tasks/T-P6-131-external-types-with-both-nils.md) | An external call whose type holds `T \| null \| undefined` (`m.get(k)` on a `Map<string, number \| null>`, `xs.at(0)` on a `(number \| null)[]`) is declared with `Option` and emits ill-typed Lean | translate | S |  | T-P6-105 |  | `done` | wf142-impl-T-P6-131 |
 | [T-P6-132](phases/P6-generality/tasks/T-P6-132-non-null-assertion-on-both-nils.md) | A non-null assertion on a `T \| null \| undefined` (`x!`, `m.get(k)!`, `x as T`) emits ill-typed Lean | translate | S |  | T-P6-131 |  | `done` | wf147-impl-T-P6-132 |
-| [T-P6-133](phases/P6-generality/tasks/T-P6-133-local-narrowed-to-its-nil.md) | A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean | translate | S |  | T-P6-132 |  | `claimed` | wf147-impl-T-P6-133 |
+| [T-P6-133](phases/P6-generality/tasks/T-P6-133-local-narrowed-to-its-nil.md) | A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean | translate | S |  | T-P6-132 |  | `done` | wf147-impl-T-P6-133 |
 | [T-P6-134](phases/P6-generality/tasks/T-P6-134-filter-that-narrows-a-union.md) | `xs.filter` with a callback that narrows a union (`filter((u) => typeof u === "string")`) emits ill-typed Lean | translate | M |  | T-P6-108 |  | `todo` | — |
 | [T-P6-135](phases/P6-generality/tasks/T-P6-135-value-form-of-a-record-member.md) | A union of primitives and one record (`string \| Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one | drt | M |  | T-P6-108 |  | `done` | wf147-impl-T-P6-135 |
 | [T-P6-136](phases/P6-generality/tasks/T-P6-136-queue-reads-the-idle-processor.md) | The heavy-run queue starts a run when the processor has room, instead of reading the load average | process | S | ★ | T-P6-115 |  | `done` | wf144-impl-T-P6-136 |
