@@ -3,7 +3,7 @@ id: T-P6-126
 title: "expression-chain-depth extracts its fixture once, not in every test, so its tests stop running into the 30 s timeout"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf141-impl-T-P6-126
 claimed_at: 2026-12-24T12:03Z
 size: S
