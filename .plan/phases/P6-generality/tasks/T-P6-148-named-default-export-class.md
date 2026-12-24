@@ -3,7 +3,7 @@ id: T-P6-148
 title: "The record of `export default class C` has the id `#default`, and its members look for `#C`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf149-impl-T-P6-148
 claimed_at: 2026-12-24T23:19Z
 size: S
@@ -100,3 +100,20 @@ No wrong program was seen: the code is refused, or reads the record that is ther
 - Deviations: 1. `touches` +`packages/front/src/types/structural.ts` and +`packages/front/test/refused-class-record-row.test.ts`, by plan commit 40f11780d before the branch was committed; the one-line change of the second file was already in the worktree when the amendment was made.
 - Open: the `TSL-E218` message for a use of a default export that spells an infinite literal still says ``it depends on `default` `` (`packages/front/src/literal-range.ts`): wording only, codes and rows are the same; not filed.
 - Next: the reviewer runs the whole `packages/front` suite.
+
+### 2026-12-24T23:53Z · wf149-rev-T-P6-148 · review → in-progress (changes requested)
+- Reviewed: d15f44e6a, base 40f11780d; tracker diff empty; touches inside. The naming rule in `collect.ts` holds: 15 more kinds of declaration (abstract, derived, statics, tagged union variant, tagged error, service, schema class, cyclic pair, inherited field, non-positive, mapped types, ...) give the rows and diagnostics of a plain `export`.
+- Findings:
+  - [ ] **F1, the package suite is red.** `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1, 1 failed, 10070 passed: `lower-panic.test.ts` > "every contained read and certain wrap of the swept files is reached by the fixtures" names the new read `src/types/structural.ts:562` (`primaryDeclaration` in `declaredInterfaceName`). It fails alone too, so it is no flake. Add a swept fixture declaration that reaches the read: an `export default interface` with a call signature in another module than its use, as `NumFn` of `fixtures/panic-packages/rest` is. No `UNREACHED` entry: the read is reachable. Amend `touches` for the fixture.
+  - [ ] **F2, two rows of the new test fail on the current `main`** (measured on a throwaway merge with `main`, which has T-P6-142): "two default exports are one symbol" (`C` is `TSL-E121`, not `TSL-E107`, and the row of `C.constructor` changes) and "a class merged with such an interface is refused with it". `mergesWithOwnFile` in `packages/front/src/types/classes.ts` (new on `main`) finds the merged interface by its identifier, so `export default interface J` beside `export default class C` reads as an augmentation from elsewhere. Still a refusal, with a wrong cause. Rebase, and make that function see two default exports as one symbol, with the rule of `cacheNames` in one place; amend `touches` by `classes.ts`.
+  - [ ] **F3, a generic default interface keeps the defect** (instruction 2; the entry above records only the plain one). `export default interface D<T> { readonly v: T }` with `(x: D<number>)` declares the record `t:src/a.ts#default__num`; a plain `export` declares `t:src/a.ts#D__num`, as the comment of `genericInstanceId` promises. The `TSL-E118` message of a recursive one says "the generic default of another module". Cause: `genericInterfaceInstance` in `structural.ts` (in `touches`) takes `symbolName(symbol)`. Naming it by `declaration.name.text` made both parity probes pass. Add parity rows for a generic interface and a recursive generic one.
+  - [ ] **F4, small:** the `TSL-E218` text "it depends on `default`" (`literal-range.ts`, left open above) is the same defect. Fix it here if `touches` can take the file, or file it (§6 step 5).
+- Not a finding: `interface F extends D` in the importing module lists its fields in another order with `import D from` than with `import { D } from`. The order is the checker's and follows the import form (`import { default as D }` gives the order of the named import).
+- Acceptance re-run:
+  - `npx vitest run packages/front/test/named-default-export-class.test.ts packages/front/test/refused-class-record-row.test.ts` → exit 0, 39 passed (on this base; F2 on `main`)
+  - `npx vitest run packages/front` → exit 1 (F1), so its box stays open
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-148`, `gen-tsir-goldens --check` → exit 0 each
+- Mutations (7, 6 killed): `DefaultKeyword` read as `ExportKeyword`; every declaration also under `default`; the published refusal under the identifier only; the interface merge keys by identifier only; `every` for `some` in the merge test; the guard of `declaredInterfaceName` inverted → killed. The file dropped from the merge key survives: every caller in `src` collects one file at a time, so it is equivalent there, and the file part is older than this task.
+- Deviation 1 (the edit made before the amendment): accepted. The amendment was on `main` before the first commit of the branch.
+- Baseline-only: not applicable. Not merged; no rebase and no pre-merge gate, because the review ends at a finding (§9 step 2).
+- Next: the implementer closes F1 to F4 on the rebased branch and runs the `lower-panic*.test.ts` files before the handoff.
