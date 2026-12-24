@@ -12,6 +12,7 @@ depends_on: [T-P6-107]
 human_gate: null
 touches:
   - "packages/translate/src/convert.ts"
+  - "packages/front/src/lower/expr.ts"
   - "packages/translate/test/array-of-nils-into-unknown.test.ts"
   - "packages/translate/test/fixtures/array-of-nils-into-unknown/**"
 kpis: [TSL-C3]
