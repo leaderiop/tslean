@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: []
+depends_on: [T-P6-129]
 human_gate: null
 touches:
   - "packages/translate/src/codec.ts"
