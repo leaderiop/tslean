@@ -27,12 +27,14 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 4.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so |  | M | translate | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 - `packages/front/src/lower/expr.ts`: 1/2 (T-P6-108)
-- `packages/translate/src/expr.ts`: 2/2 (T-P6-108, T-P6-113)
+- `packages/translate/src/expr.ts`: 1/2 (T-P6-108)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
 
