@@ -3,9 +3,9 @@ id: T-TRK-51
 title: "The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf143-impl-T-TRK-51
+claimed_at: 2026-12-24T16:18Z
 size: M
 priority: normal
 depends_on: []
