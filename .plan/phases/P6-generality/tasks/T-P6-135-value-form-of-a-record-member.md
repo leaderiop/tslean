@@ -3,7 +3,7 @@ id: T-P6-135
 title: "A union of primitives and one record (`string | Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-135
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -51,9 +51,9 @@ T-P6-108 refuses the form (`FORM_REFUSALS.recordMember`), so a function that tak
 4. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/tsir/test/record-member-form.test.ts packages/translate/test/record-member-codec.test.ts packages/drt/test/record-member-union.test.ts` → exit 0: round trips in the real compiler, a recursive family, and a seeded wrong model that diverges
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/tsir/test/record-member-form.test.ts packages/translate/test/record-member-codec.test.ts packages/drt/test/record-member-union.test.ts` → exit 0: round trips in the real compiler, a recursive family, and a seeded wrong model that diverges
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/tsir packages/translate packages/drt` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -62,3 +62,33 @@ T-P6-108 refuses the form (`FORM_REFUSALS.recordMember`), so a function that tak
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T19:51Z · wf147-impl-T-P6-135 · in-progress → review
+- Did (CCR-EL-380):
+  - `packages/tsir/src/value.ts`: a `typeofUnion` with a record member has a form; `members[].tag` is now the member's kind (`record` added). The record is settled with the declaration group that mentions the union, so a record may hold the union. A dependency carries its refusal text, so a refusal reads the same whichever declaration is asked about first. `FORM_REFUSALS.recordMember` is gone. A `Date` or `bigint` member still refuses the union (instruction 3).
+  - `packages/translate/src/codec.ts`: the decoder takes a `{rec}` to `.record` with the record's own decoder; a record above a discriminated union gets its structural encoder through the union too.
+  - `packages/drt/src/arbitrary.ts`: both members are drawn; at the depth bound only a member other than the record; a record member with no finite value is never drawn; a tie reaches the record member and the leaves below it. Instruction 1: the rank stays the constant 1, which is the rank of the lowest member, because at most one member is a record.
+  - `packages/drt/src/compare.ts`: the comparison, the excess-key walk and the record paths read the record member at its record type.
+  - Spec: EL-COMP-009 revision 1.33 (§7.3, §8.2, §8.7), EL-00 revision 1.384.
+- Acceptance, on 2fb67ca88 (base: `main` with the last amendment of this task):
+  - `npx vitest run packages/tsir/test/record-member-form.test.ts packages/translate/test/record-member-codec.test.ts packages/drt/test/record-member-union.test.ts` → exit 0, 23 passed: round trips in the real Lean compiler with a control that is rejected; two recursive families; the DRT gate (`runDrt`) against an oracle built by `lake`, 13 functions agree with Node over 120 cases each, and `sizeOf`, whose TSIR literal the test changes from 7 to 8, diverges.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+  - Mutants: below.
+  - `npx vitest run packages/tsir packages/translate packages/drt`: NOT run by me, the reviewer's pre-merge gate (§9.2). Left unticked.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Affected tests: the 84 test files of `packages/{tsir,translate,drt,cli,smt}` and `tests` that name the form, the codec, the generator or the comparator, with `spread-calls`, `vitest-projects`, `check-plan` → exit 0, 87 files, 1869 passed.
+- Cheap gates, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-135` (17 paths), `gen-tsir-goldens.mjs --check`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `check-registries`, `check-links`, `check-ccr`.
+- Mutants: 22 applied by hand, 22 killed, each by the new file of its package.
+  - `value.ts`: V1 an object is no member; V2 `null` is a record; V3 an array is a record; V4 a `{rec}` is no member; V5 an `{arr}` is no member (survived the new file first; it has a row now); V6 the record is settled apart from the group; V7 its dependency dropped; V8, V9, V12 a refusal without the union's, the field's or the record's words; V10 the `Date` check dropped; V11 the member's refusal without the union.
+  - `codec.ts`: C1 the structural set does not look through the union; C2 the structural mode dropped at the member; C3 another value pattern for the record.
+  - `arbitrary.ts`: A1 the record among the smallest values; A2 a record with no finite value drawn; A3 the tie matches the kind, not its `typeof`; A4 the smallest value is the record.
+  - `compare.ts`: M1 no record member found; M2 the comparison without it; M3 the walk without it.
+- Baseline-only: not applicable, no whole suite was run.
+- Hubs: none held.
+- Deviations:
+  1. The assignment speaks of reviewer findings and an existing worktree; there were neither (the task was `todo`), so this was a new claim (2f405be27).
+  2. Two paths joined `touches` after the claim: `fixtures/README.md` (append-only provenance row) and `packages/tsir/test/spread-calls.test.ts` (it lists the source text of a spread this task changes). The row of `fixtures/README.md` was written on the branch BEFORE its amendment, against §6 step 3; no active task held the path.
+  3. `packages/{tsir,translate}/test/primitive-or-record-union.test.ts` asserted the refusal this task removes: that test of tsir is deleted, its cases are in `record-member-form.test.ts`; the line of translate now expects the codec.
+  4. The translate test reads the DRT's fixture instead of a second one.
+- Open: none.
+- Next: review.
