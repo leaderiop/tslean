@@ -80,6 +80,9 @@ export function noTest(x: string | Opts): boolean {
 export function callsOne(x: string): boolean {
   return textFirst(x)
 }
+export function isAbsent(x: string | Opts | undefined): boolean {
+  return x === undefined
+}
 export function plainTests(x: string | Date, y: string | number): boolean {
   return typeof x === "string" && typeof y === "string"
 }
@@ -131,6 +134,13 @@ export function besideLiteral(x: "auto" | Opts): boolean {
 export function besideNumberLiteral(x: string | 1 | 2 | Opts): boolean {
   return typeof x === "string"
 }
+export function besideBigintLiteral(x: 1n | Opts): boolean {
+  return typeof x === "bigint"
+}
+/** The mapping tried for the member is rolled back: no record of the map's values stays declared. */
+export function besideRecordMap(x: string | Map<string, { readonly undone: number }>): boolean {
+  return typeof x === "string"
+}
 /** The record's own refusal is the union's. */
 export interface Broken {
   readonly bad: symbol
@@ -138,6 +148,12 @@ export interface Broken {
 export function besideBroken(x: string | Broken): boolean {
   return typeof x === "string"
 }
+
+/** A record refused after it is declared (it recurses through a function) takes the union with it. */
+export interface Loop {
+  readonly again: (x: Loop) => number
+}
+export type TextOrLoop = string | Loop
 
 // --- uses that need an identity, one kind, or a write ---
 export function same(x: string | Opts, y: string | Opts): boolean {
@@ -222,6 +238,23 @@ export function classInto(w: { readonly near: number; readonly more: string }): 
 }
 export function classUnionInto(w: string | { readonly near: number; readonly more: string }): string | Near {
   return w
+}
+export function classesInto(ws: { readonly near: number; readonly more: string }[]): (string | Near)[] {
+  return ws
+}
+export function classUnionsInto(ws: (string | { readonly near: number; readonly more: string })[]): (string | Near)[] {
+  return ws
+}
+/** An array of strings where the union has a `Date`: their `typeof` is one, and the array lands at the record. */
+export function popped(x: string | Date | { readonly pop: () => string | undefined }): boolean {
+  return x instanceof Date
+}
+export function arrayBesideDate(x: string | string[]): boolean {
+  return popped(x)
+}
+/** A supplied function hands its callback a value of any type, which would land at the union's record. */
+export function replaced(s: string): string {
+  return s.replace("a", (m: string, at: string | Opts) => (typeof at === "string" ? m : at.text))
 }
 export function castIn(w: unknown): string | Opts {
   return w as string | Opts

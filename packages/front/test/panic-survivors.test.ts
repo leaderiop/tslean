@@ -102,8 +102,9 @@ describe("a panic in the type collection refuses one declaration, not the projec
     expect(e241[0]!.message).toContain("P")
     // The one function that names `P` is refused with it (a reference to a set-aside declaration resolves to its refusal), not lowered around the hole.
     expect(faulty.outcomes["a.ts#useP"]).toBe("refused:TSL-E241")
-    // Nothing else is lost: every other declaration keeps its outcome and its lowered item.
-    const lost = untouched(base, faulty, ["a.ts#P", "a.ts#U", "a.ts#useP"])
+    // Nothing else is lost: every other declaration keeps its outcome and its lowered item. `U` is `P | string`, whose union
+    // is declared with `P` as its record member (T-P6-108), so that declaration goes with `P`.
+    const lost = untouched(base, faulty, ["a.ts#P", "a.ts#U", "a.ts#StringOrP", "a.ts#useP"])
     expect(lost).toEqual([])
   })
 

@@ -651,7 +651,6 @@ export function restMarks(type: TsirType, scope: DeclarationScope, seen: Readonl
       const decl = resolved.decl
       if (decl.k === "record") return decl.fields.map((f) => `${f.name}:${restMarks(f.type, scope, next)}`).sort().join(",")
       if (decl.k === "union") return decl.variants.map((v) => restMarks({ k: "ref", decl: v.record }, scope, next)).join("|")
-      if (decl.k === "typeofUnion") return decl.members.map((m) => restMarks(m, scope, next)).join("|")
       return ""
     }
     default:

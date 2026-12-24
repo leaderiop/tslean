@@ -89,9 +89,10 @@ describe("the static type decides the run-time test, or the union is refused (T-
 
   it("a second object member with no tag, and an object member that is no record, are TSL-E103", async () => {
     const e = await extracted()
-    for (const name of ["twoRecords", "dateTwoRecords", "besideArray", "besideMap", "besideFunction", "besideDictionary"]) {
+    for (const name of ["twoRecords", "dateTwoRecords", "besideArray", "besideMap", "besideFunction", "besideDictionary", "besideRecordMap", "besideBigintLiteral"]) {
       expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
     }
+    expect(moduleOf(e).types.filter((t) => t.k === "record" && t.fields.some((f) => f.name === "undone"))).toEqual([])
   })
 
   it("a literal beside the record keeps TSL-E117 (T-P6-109), and a refused record its own code", async () => {
@@ -99,16 +100,23 @@ describe("the static type decides the run-time test, or the union is refused (T-
     for (const name of ["besideLiteral", "besideNumberLiteral"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E117"] })
     expect(outcome(e, "besideBroken")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
     expect(outcome(e, "besideCallable")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
+    // A record refused once it is declared takes the union, and the alias of it, with it.
+    const typeOutcome = (name: string) => e.outcomes.find((o) => o.decl.endsWith(`${INPUT}#${name}`))
+    expect(typeOutcome("Loop")).toMatchObject({ status: "refused" })
+    expect(typeOutcome("TextOrLoop")).toMatchObject({ status: "refused", codes: typeOutcome("Loop")!.codes })
+    expect(moduleOf(e).types.some((t) => t.name === "StringOrLoop")).toBe(false)
   })
 
   it("a flow into the record member of a value that is no object record is TSL-E305, naming its kind", async () => {
     const e = await extracted()
-    const kinds: Readonly<Record<string, string>> = { intoRecord: "an array", functionInto: "a function", stringInto: "a string", dateInto: "an opaque value", elementsInto: "an array", unionInto: "a string", unionIntoRecord: "a string" }
+    const kinds: Readonly<Record<string, string>> = { intoRecord: "an array", functionInto: "a function", stringInto: "a string", dateInto: "an opaque value", elementsInto: "an array", arrayBesideDate: "an array", unionInto: "a string", unionIntoRecord: "a string" }
     for (const [name, kind] of Object.entries(kinds)) {
       expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
       expect(messages(e, name), name).toContain(`the value there is ${kind}`)
     }
     expect(messages(e, "elementsInto")).toContain("at `[]`")
+    // A value of any type handed to a callback whose parameter is such a union could land at the record.
+    expect(outcome(e, "replaced")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
     // The union's own record is taken out of it by a cast alone, an ASSUMED projection.
     expect(outcome(e, "castOut")).toMatchObject({ status: "extracted" })
     expect(outcome(e, "castIn")).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
@@ -121,9 +129,9 @@ describe("the static type decides the run-time test, or the union is refused (T-
       expect(messages(e, name), name).toContain("reads `size`")
     }
     for (const name of ["fresh", "narrowedRecord", "emptyLiteral"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
-    for (const name of ["classInto", "classUnionInto"]) {
+    for (const name of ["classInto", "classUnionInto", "classesInto", "classUnionsInto"]) {
       expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
-      expect(messages(e, name), name).toContain("with its own property `more` flows to the class type Near")
+      expect(messages(e, name), name).toMatch(/with its own property `more` (?:\(at `[^`]*` of the value\) )?flows to the class type Near/)
     }
   })
 })
@@ -140,10 +148,10 @@ describe("each test of such a union relies on realm assumption 6, located (T-P6-
     expect(e.realmReliances.filter((r) => r.decl === `v:${INPUT}#threeTests` && r.assumption === "a:realm.6").map((r) => r.id)).toEqual(three.map((a) => a.id))
   })
 
-  it("a caller relies on it through its callee; a truthiness test and the tests of other unions do not", async () => {
+  it("a caller relies on it through its callee; a test for truthiness or `undefined` and the tests of other unions do not", async () => {
     const e = await extracted()
     expect(relying(e, "callsOne", 6)).toMatchObject([{ note: expect.stringContaining(`through v:${INPUT}#textFirst`) }])
-    for (const name of ["noTest", "plainTests"]) expect(relying(e, name, 6), name).toEqual([])
+    for (const name of ["noTest", "isAbsent", "plainTests"]) expect(relying(e, name, 6), name).toEqual([])
   })
 })
 

@@ -494,7 +494,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
 function recordBeside(ctx: TypeMapContext, groups: ReadonlyMap<MemberKind, readonly CheckerType[]>): boolean {
   const objects = groups.get("object") ?? []
   if (groups.get("record")!.length !== 1 || !objects.every((part) => dateCandidate(ctx, part))) return false
-  return !(["string", "number", "bigint"] as const).some((tag) => groups.get(tag)?.some((part) => certain(() => ctx.adapter.typeFacts(part).has("literal"))))
+  return !(["string", "number", "bigint"] as const).some((tag) => groups.get(tag)?.some((part) => ctx.adapter.typeFacts(part).has("literal")))
 }
 
 /** The record member of a union of primitive members (`string | Options`, `string | Date | Options`, `Date | Options`;

@@ -4,13 +4,17 @@ import { describe, expect, it } from "vitest"
 import type { MemberKind, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { DATE_VALUE_TYPE, isDateValueType } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../../front/src/extract.ts"
+import { missingOnWidening } from "../../front/src/ownership/exact.ts"
+import { conversion } from "../src/convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName, typeofNarrowing } from "../src/typeof-unions.ts"
 import type { TypeofUnionDecl } from "../src/typeof-unions.ts"
+import { emitTypes } from "../src/type-decls.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { probeScope } from "./support/probe-scope.ts"
 
 /** T-P6-108: a union of primitive members, with or without a `Date`, and one record (`string | Options`, tempo's
  * `DateInput | FormatOptions`, `tsir/0.18`) is a Lean sum whose `.record` constructor carries the record's structure.
@@ -193,6 +197,30 @@ describe("the translator refuses what has no emission, whatever the front end ad
     const outcome = translate([{ ...mod, functions: [{ ...fn, body: [{ k: "return", value }] }], constants: [] }]).declarations.get(fn.id)
     expect(outcome).toMatchObject({ status: "refused", code: "TSL-E500" })
     expect((outcome as { detail: string }).detail).toContain("object identity")
+  })
+
+  it("a conversion into the record member fills the fields the front end's widening check names, alone and from another union", async () => {
+    const { mod } = await fixture()
+    const id = (name: string): TypeofUnionDecl["id"] => `t:${REL}#${name}` as TypeofUnionDecl["id"]
+    const plain = { k: "record", id: id("Plain"), name: "Plain", fields: [{ name: "text", type: { k: "str" }, optional: false }], exact: false } as unknown as TsirTypeDecl
+    const from: TsirTypeDecl = { k: "typeofUnion", id: id("StringOrPlain"), name: "StringOrPlain", members: [{ k: "str" }, { k: "ref", decl: id("Plain") }] }
+    const wide = { ...mod, types: [...mod.types, plain, from], functions: [mod.functions[0]!], constants: [] }
+    const program = indexProgram([wide])
+    const scope = probeScope(program, leanNames(program, DEFAULT_LEAN_ROOT), mod.functions[0]!.id)
+    const to: TsirType = { k: "ref", decl: id("StringOrOptions") }
+    for (const source of [plain, from]) {
+      const type: TsirType = { k: "ref", decl: source.id }
+      expect(conversion(type, to, { rule: "declared", path: "body[0].init" }, scope), source.name).toMatchObject({ k: "term", absent: ["size"] })
+      expect(missingOnWidening(type, to, program.facts.types)?.path, source.name).toBe("size")
+    }
+  })
+
+  it("the site of each union is the line that declares its inductive, in a recursive family too", async () => {
+    const { mod, names } = await fixture()
+    const { lines, sites } = emitTypes(mod, new Map(mod.types.map((t) => [t.id, t])), names)
+    const unions = mod.types.filter((t) => t.k === "typeofUnion")
+    expect(unions.map((t) => t.name)).toEqual(expect.arrayContaining(["StringOrOptions", "StringOrTree", "NumberOrLeaf"]))
+    for (const t of unions) expect(lines[sites.get(t.id)!], t.name).toContain(`inductive ${names.site(t.id, "typeofUnion")} where`)
   })
 
   it("a narrowing takes the record member for its own record only, and keeps a `Date` a `Date`", async () => {
