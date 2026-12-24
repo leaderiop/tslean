@@ -3,7 +3,7 @@ id: T-P6-108
 title: "A union of `string`, `number` or `Date` with one record (`DateInput | FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf142-impl-T-P6-108
 claimed_at: 2026-12-24T14:25Z
 size: M
@@ -137,3 +137,19 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
   5. A destructuring ASSIGNMENT (`({ date: input, … } = input)`), which tempo writes, is `TSL-E215` for any type, so the fixture assigns field by field.
 - Open: T-P6-134 (`filter` with a narrowing callback, and `find` as a probe showed, emit ill-typed Lean for any union, on `main` too; loud, never a wrong value), T-P6-135.
 - Next: T-P6-109 can hand its literals to `mapRecordMember`: `recordBeside` is where a literal beside the record is turned away. The diff touches `schema.ts`: solo review (§9 step 5).
+
+### 2026-12-24T16:14Z · wf142-rev-T-P6-108 · review → in-progress (changes requested)
+- Verdict: no defect found in the code. Five of my mutants survive the three `primitive-or-record-union` files and none is equivalent; two of them admit a value the model reads wrongly (F1, F2). All are missing test rows.
+- [ ] **F1 (blocking, test gap).** `ownership/exact.ts` `flowExact`: `kind !== undefined && kind !== "record"` → `kind !== undefined` survives. It then admits `export function f(b: boolean, s: string, n: Narrower): string { return sized(b ? s : n) }`, whose undeclared `size` the model reads as absent. Unmutated: `TSL-E305`. `freshOrGiven` does not reach the line, because its conditional is typed `Narrower`, not the union. Add this row.
+- [ ] **F2 (blocking, test gap).** `exact.ts` `nonRecordPart`: dropping `kind !== "record" &&` survives. It then admits an array below the record member: with `interface Sz { readonly l: { readonly length: number } }` and `g(x: string | Sz)`, both `g(p)` for `p: { readonly l: string[] }` and for `p: string | { readonly l: string[] }`. Unmutated: `TSL-E305`. Add both rows.
+- [ ] **F3 (test gap).** `exact.ts` `nonRecordPart`: `targetDecl?.k === "record" || targetDecl?.k === "union"` → `"record"` alone survives. It then extracts `(x: string | VA): VA | VB => x as VA | VB` for a tagged union `VA | VB`. Unmutated: `TSL-E305`. Add the row.
+- [ ] **F4 (test gap).** `lower/unknown-uses.ts` `admittedShape`: `decl.members.every(shape)` → `true`, or → `some(shape)`, survives. It then extracts `(x: string | { readonly s: Set<unknown> }): boolean => typeof x === "string"`. Unmutated: `TSL-E101`. Add the row.
+- [ ] **F5 (test gap, minor).** `types/map-type.ts` `mapTypeofUnion`: `typeFacts(part).has("object") ? "record" : undefined` → `"record"` survives. `string | symbol` then moves from `TSL-E103` to `TSL-E102`. Add the row.
+- [ ] **F6 (handoff text).** Deviation 2 says `main` failed `check-plan` "for seconds"; the implementer's report says the lock was held for up to about 10 minutes, and `main` failed for part of that. State the real duration.
+- Step 1: diff read in full against the Goal, Instructions, Out of scope and §7. Tracker diff empty; `--touches-diff T-P6-108` exit 0 (45 paths). Deviations 1, 3, 4 and 5 accepted. `Date | Options` (no primitive member) is accepted: tempo's rest type needs it.
+- Step 2, on 113f724cd, all exit 0: the three acceptance files (27 passed), `tsl-census.mjs --corpus generality --check`, `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`. **Not run**, because the verdict is a bounce: the three whole package suites and the full check.
+- Step 3: 52 mutants of my own (28 + 24), 46 killed, 6 survivors: F1, F2, F3, F4 (two mutants), F5. About 95 throwaway functions through the front end and the real Lean compiler (narrowing by `switch`, truthiness, `??`, `||`, both nils, generics, defaults, destructuring, `for…of`, callbacks, async, writes, and 36 ways to bring an array, function or `Date` into the record member): each is refused, or elaborates and reads as Node does, except two defects that are on `main` too:
+  - `const { a }: { a: Len } = { a: xs }` drops its annotation: a silent wrong value for a record, loud for a union. Reproduced with the `src` of b3b8a8b95. Filed as **T-P6-137** (9d145408d). Not this task's.
+  - `h?.o` on an `h` that is never absent emits ill-typed Lean. Loud; reproduced on this branch without the new unions, not filed.
+- Step 4, exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `check-registries`, `check-links`, `check-ccr`, `npx vitest run tests/vitest-projects.test.ts`.
+- Next: only tests and the handoff change, so the next review re-runs F1 to F5, then the pre-merge gate and the solo full check (§7 exception (a), `schema.ts`). `main` has moved (T-P6-106 and plan commits): rebase first.
