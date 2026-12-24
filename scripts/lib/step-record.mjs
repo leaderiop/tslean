@@ -1,0 +1,205 @@
+/**
+ * The green results of slow check-steps (T-P6-118).
+ *
+ * A check-step module opts in by exporting `inputs`: everything its result depends on. When the step passes, the hash of
+ * those inputs is recorded outside the worktrees, and a later full check in which every one of them has the same content
+ * reuses the result (`REUSED <step> <hash> <recorded at>`) instead of running the step. A step without `inputs` always runs.
+ *
+ *   export const inputs = {
+ *     files: ["lean/TsLean", …],     files, directories (everything below them) and globs; each must exist
+ *     optional: ["lakefile.lean"],   files that change the result if someone adds them
+ *     tools: ["lean"],               keys of TOOLS: what the tool says it is, asked at that moment
+ *     values: { … },                 anything else, as JSON
+ *   }
+ *
+ * `inputs` may be a function of `{ root, env }` that returns such an object, or throws when it cannot state the inputs.
+ *
+ * Always part of the hash, declared or not: the step's module, this file, the Node binary, the time zone, and every
+ * environment variable that ENVIRONMENT matches. When anything cannot be read, resolved or named there is no hash: the
+ * step runs and nothing is recorded. The hash is of content, never of a time or of the worktree's path, so a result
+ * recorded in one worktree answers in another.
+ *
+ * An input left out hides a failure. The lists of the present steps come from a system-call trace of each step (the
+ * handoff of T-P6-118); tests/step-record.test.ts checks that the imports of what they declare are declared too.
+ */
+import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { globSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
+
+/** A record older than this is not used: whatever the inputs miss is found at the latest then. */
+export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+
+/** The variables that can change what a step computes. A variable outside this list that a step reads goes in its `values`. */
+const ENVIRONMENT = /^(?:TSL_|QADI|NODE_|LEAN|LAKE|ELAN|LD_|GIT_|GO[A-Z]|UV_|Z3|LC_|LANG|TZ$|CI$)/
+/** The TSL_ variables that say how the check is scheduled. Only the runner, the queue, vitest and check-step 10 read them. */
+const SCHEDULING = /^TSL_(?:CHECK_(?:FRESH|JOBS|PROFILE|SLOT_HELD|STEPS_DIR|TRACKERS)|HEAVY_\w+|SLOTS|SLOT_\w+|VITEST_\w+|PARTIAL_OK|MIN_FREE_GB|LEAN_PROBE_CACHE|KNOWN_FAILURES_FILE)$/
+
+/** What the `ts-lean` CLI reads of this repository whatever its arguments: its packages and the installed packages they load. */
+export const TS_LEAN_FILES = Object.freeze([
+  "package.json",
+  "packages/*/package.json",
+  "packages/*/src",
+  "packages/*/node_modules",
+  "node_modules/effect",
+  "node_modules/typescript",
+  "node_modules/.bin/tsc",
+  ...["@typescript+*", "async-mutex", "effect", "fast-check", "pure-rand", "tslib", "typescript", "z3-solver"].map((name) => `node_modules/.pnpm/${name}@*`),
+])
+/** A Lake build of the TsLean library. */
+export const TSLEAN_FILES = Object.freeze(["lakefile.toml", "lake-manifest.json", "lean-toolchain", "lean/TsLean.lean", "lean/TsLean"])
+/** Paths nobody has today that Node, TypeScript or Lake look for beside the ones above. */
+export const TS_LEAN_OPTIONAL = Object.freeze([
+  ...["packages", "scripts", "scripts/lib", "scripts/check-steps", "fixtures"].map((dir) => `${dir}/package.json`),
+  ...["packages", "scripts", "scripts/lib", "fixtures"].map((dir) => `${dir}/node_modules`),
+])
+export const TSLEAN_OPTIONAL = Object.freeze([
+  "lakefile.lean",
+  // The audit looks for a module's source in every source directory of the workspace.
+  ...["TsLean", "TsLeanCorpus", "TsLeanProofs", "TsLeanProject", "lean/TsLeanProofs", "lean/TsLeanProject", "proof/TsLean", "proof/TsLeanCorpus", "proof/TsLeanProject"].flatMap((name) => [name, `${name}.lean`]),
+])
+
+const sha256 = (data) => createHash("sha256").update(data).digest("hex")
+
+function reported(command, args, root, env) {
+  const result = spawnSync(command, args, { cwd: root, env, encoding: "utf8" })
+  if (result.error !== undefined || result.status !== 0 || result.stdout.trim() === "") throw new Error(`${command} ${args.join(" ")} does not answer`)
+  return result.stdout.trim()
+}
+
+/** What each tool says it is. */
+const TOOLS = {
+  lean: (root, env) => processToolchain(resolveLake(env), { timeoutMs: 60_000 }).version(root),
+  git: (root, env) => reported("git", ["--version"], root, env),
+}
+
+/** The content of `file`: `[label, kind, hash]` rows, in name order, pushed to `rows`. */
+function describe(file, label, rows) {
+  const stat = lstatSync(file)
+  if (stat.isDirectory()) {
+    rows.push([label, "directory"])
+    for (const name of readdirSync(file).sort()) describe(path.join(file, name), `${label}/${name}`, rows)
+  } else if (stat.isSymbolicLink()) {
+    const target = statSync(file, { throwIfNoEntry: false })
+    // A link to a directory is one place more to declare. pnpm's are known: the packages they lead to are declared.
+    if (target?.isDirectory() && !label.split("/").includes("node_modules")) throw new Error(`${label} is a link to a directory`)
+    rows.push([label, "link", readlinkSync(file), target?.isFile() ? sha256(readFileSync(file)) : null])
+  } else if (stat.isFile()) rows.push([label, "file", sha256(readFileSync(file))])
+  else throw new Error(`${label} is not a file, a directory or a link`)
+}
+
+/** The declared `inputs` of a step, evaluated. */
+function declared(step, root, env) {
+  const inputs = typeof step.inputs === "function" ? step.inputs({ root, env }) : step.inputs
+  const { files, optional = [], tools = [], values = {}, ...unknown } = inputs
+  if (Object.keys(unknown).length > 0) throw new Error(`unknown kind of input: ${Object.keys(unknown).join(", ")}`)
+  if (!Array.isArray(files) || files.length === 0) throw new Error("it declares no files")
+  return { files, optional, tools, values }
+}
+
+/** The hash of everything the result of `step` (`{ file, path, inputs }`) depends on. Throws when something is unknown. */
+export function stepHash(step, { root, env = process.env }) {
+  const { files, optional, tools, values } = declared(step, root, env)
+  const rows = []
+  for (const pattern of [...files].sort()) {
+    const matches = globSync(pattern, { cwd: root }).sort()
+    if (matches.length === 0) throw new Error(`${pattern} does not exist`)
+    for (const match of matches) describe(path.resolve(root, match), match.split(path.sep).join("/"), rows)
+  }
+  for (const file of [...optional].sort()) {
+    if (lstatSync(path.resolve(root, file), { throwIfNoEntry: false }) === undefined) rows.push([file, "absent"])
+    else describe(path.resolve(root, file), file, rows)
+  }
+  return sha256(JSON.stringify({
+    step: step.file,
+    code: [step.path, fileURLToPath(import.meta.url)].map((file) => sha256(readFileSync(file))),
+    node: [process.version, process.platform, process.arch, sha256(readFileSync(process.execPath))],
+    zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    env: Object.entries(env).filter(([name]) => ENVIRONMENT.test(name) && !SCHEDULING.test(name)).sort(([a], [b]) => (a < b ? -1 : 1)),
+    tools: tools.map((name) => {
+      if (!Object.hasOwn(TOOLS, name)) throw new Error(`unknown tool ${name}`)
+      return [name, TOOLS[name](root, env)]
+    }),
+    values,
+    rows,
+  }))
+}
+
+/** Why no record may be read, or `null`. Throws on a TSL_CHECK_FRESH that is neither unset nor "1". */
+export function freshReason(env = process.env) {
+  const fresh = env.TSL_CHECK_FRESH ?? ""
+  if (fresh !== "" && fresh !== "1") throw new Error(`TSL_CHECK_FRESH must be "1" or unset, got "${fresh}"`)
+  if ((env.GITHUB_ACTIONS ?? "") !== "") return "GitHub CI"
+  if (env.TSL_CHECK_PROFILE === "local") return "TSL_CHECK_PROFILE=local"
+  return fresh === "1" ? "TSL_CHECK_FRESH=1" : null
+}
+
+/** Where records are kept: outside every worktree. `null` on GitHub CI, and without a home directory. */
+export function recordDirectory(env = process.env) {
+  if ((env.GITHUB_ACTIONS ?? "") !== "") return null
+  for (const [base, below] of [[env.XDG_CACHE_HOME, ""], [env.HOME, ".cache"]]) {
+    if (base !== undefined && path.isAbsolute(base)) return path.join(base, below, "tslean", "check-steps")
+  }
+  return null
+}
+
+const checksum = (hash, step, recordedAt) => sha256(JSON.stringify([hash, step, recordedAt]))
+
+/** When the step was recorded green under `hash`, or `null`: no record, a damaged one, one of another step or hash, or one out of date. */
+function readRecord(file, hash, step, now) {
+  try {
+    const { recordedAt, sum } = JSON.parse(readFileSync(file, "utf8"))
+    const age = now - Date.parse(recordedAt)
+    return sum === checksum(hash, step, recordedAt) && age >= 0 && age <= MAX_AGE_MS ? recordedAt : null
+  } catch {
+    return null
+  }
+}
+
+/** Written beside its place and renamed, so a reader sees a whole record or none. Records out of date are dropped. */
+function writeRecord(dir, hash, step, now) {
+  mkdirSync(dir, { recursive: true })
+  for (const name of readdirSync(dir)) {
+    const stat = statSync(path.join(dir, name), { throwIfNoEntry: false })
+    if (stat !== undefined && now - stat.mtimeMs > MAX_AGE_MS) rmSync(path.join(dir, name), { force: true })
+  }
+  const recordedAt = new Date(now).toISOString()
+  const temporary = path.join(dir, `${hash}.${process.pid}.tmp`)
+  writeFileSync(temporary, `${JSON.stringify({ step, recordedAt, sum: checksum(hash, step, recordedAt) })}\n`)
+  renameSync(temporary, path.join(dir, `${hash}.json`))
+}
+
+/**
+ * Looks `step` up before it runs. Returns `reused` (`{ hash, recordedAt }`, or `null`: run it), `note` (why the step has no
+ * hash, or `null`) and `settle(green)`, to call with the outcome of the run. `settle` records a green result only when the
+ * inputs still have the hash they had before the run; any other outcome drops a record of the same inputs. `read: false`
+ * never reuses.
+ */
+export function openRecord(step, { root, env = process.env, read = true, now = Date.now }) {
+  const none = { reused: null, note: null, settle() {} }
+  if (step.inputs === undefined) return none
+  const dir = recordDirectory(env)
+  if (dir === null) return none
+  let hash
+  try {
+    hash = stepHash(step, { root, env })
+  } catch (error) {
+    return { ...none, note: error.message }
+  }
+  const file = path.join(dir, `${hash}.json`)
+  const recordedAt = read && freshReason(env) === null ? readRecord(file, hash, step.file, now()) : null
+  return {
+    reused: recordedAt === null ? null : { hash, recordedAt },
+    note: null,
+    settle(green) {
+      try {
+        if (green && stepHash(step, { root, env }) === hash) writeRecord(dir, hash, step.file, now())
+        else if (!green) rmSync(file, { force: true })
+      } catch {
+        // an input that went away, or a directory that cannot be written: nothing is recorded
+      }
+    },
+  }
+}

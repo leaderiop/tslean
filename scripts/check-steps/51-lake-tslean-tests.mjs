@@ -1,8 +1,17 @@
 import { spawnSync } from "node:child_process"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { reportLeanRun } from "../lib/lean-run.mjs"
+import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "build TsLean tests and audit axioms"
+
+/** What the result depends on (scripts/lib/step-record.mjs). Reused, the step leaves `TsLean.Tests` unbuilt: no later step
+ * reads it (step 50 builds `TsLean`, and every other step builds what it needs itself). */
+export const inputs = {
+  files: [...TSLEAN_FILES, "package.json", "packages/cli/package.json", "packages/cli/src/lean", "scripts/check-lean-axioms.mjs", "scripts/lib/lean-run.mjs"],
+  optional: [...TSLEAN_OPTIONAL, ...TS_LEAN_OPTIONAL, "packages/cli/src/package.json"],
+  tools: ["lean"],
+}
 
 export function run() {
   const build = reportLeanRun(processToolchain(resolveLake()).build(process.cwd(), ["TsLean.Tests"]), "lake build TsLean.Tests failed")

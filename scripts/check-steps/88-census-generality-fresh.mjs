@@ -1,8 +1,25 @@
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "generality census .reports/tsl/census/generality/ equals a fresh run of tsl-census.mjs --corpus generality (D-14, TSL-C3)"
+
+/** What the result depends on (scripts/lib/step-record.mjs). */
+export const inputs = {
+  files: [
+    ...TS_LEAN_FILES,
+    ...TSLEAN_FILES,
+    "fixtures/generality",
+    ".reports/tsl/census/generality",
+    "scripts/tsl-census.mjs",
+    "scripts/tsl-census-generality.mjs",
+    "scripts/lib/census-generality.mjs",
+    "scripts/lib/qadi-snapshot.mjs",
+  ],
+  optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL],
+  tools: ["lean"],
+}
 
 /** T-TRK-40 (D-14, D-11). The committed generality census
  * (`.reports/tsl/census/generality/census.json` and `report.md`) is a

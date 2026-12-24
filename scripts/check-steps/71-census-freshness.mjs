@@ -18,10 +18,13 @@
 // (`node scripts/qadi-pin.mjs <rev>`) regenerates it in the bump's diff. Moving or editing qadi never fails this step.
 
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { EXPORT_PATHS } from "../lib/qadi-snapshot.mjs"
+import { TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "front census qadi.json equals a replay of tsl-census.mjs at its recorded qadi commit (TSL-C1)"
 
@@ -38,6 +41,31 @@ function qadiCheckout() {
 
 function git(qadi, args, options = {}) {
   return spawnSync("git", ["-C", qadi, ...args], { encoding: "utf8", env: GIT_ENV, ...options })
+}
+
+/** What the result depends on (scripts/lib/step-record.mjs): this repository, the exported bytes of the pinned commit, and the
+ * packages qadi resolves (its `effect`), which are not under the pin. Throws where the step skips: a skip is never recorded. */
+export function inputs({ root, env }) {
+  const qadi = path.resolve(env.QADI_ROOT ?? path.join(root, "..", "qadi"))
+  const { sha } = JSON.parse(fs.readFileSync(path.join(root, PIN), "utf8"))
+  const archive = git(qadi, ["archive", "--format=tar", sha, "--", ...EXPORT_PATHS], { encoding: "buffer", maxBuffer: 1 << 30 })
+  if (archive.status !== 0) throw new Error("the pinned qadi commit cannot be exported")
+  const from = path.relative(root, qadi)
+  return {
+    files: [
+      ...TS_LEAN_FILES,
+      "src",
+      COMMITTED,
+      PIN,
+      "scripts/tsl-census.mjs",
+      "scripts/lib/qadi-snapshot.mjs",
+      path.join(from, "packages", "core", "node_modules"),
+      path.join(from, "node_modules", ".pnpm", "effect@*"),
+    ],
+    optional: TS_LEAN_OPTIONAL,
+    tools: ["git"],
+    values: { archive: createHash("sha256").update(archive.stdout).digest("hex"), installed: fs.readdirSync(path.join(qadi, "node_modules")).sort() },
+  }
 }
 
 /** A scratch repository root: the census script and its snapshot module copied, the code it imports linked. */

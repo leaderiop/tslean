@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "ts-lean drt --profile pr (DRT gate: Node vs the Lean oracle on every exported corpus function)"
 
@@ -22,6 +23,13 @@ export const title = "ts-lean drt --profile pr (DRT gate: Node vs the Lean oracl
  * `.reports/tsl/drt/pr.json`) and justifies the rise in its handoff. */
 /** The committed PR report the run is held to (the outside pin). */
 export const PIN = ".reports/tsl/drt/pr.json"
+
+/** What the result depends on (scripts/lib/step-record.mjs). */
+export const inputs = {
+  files: [...TS_LEAN_FILES, ...TSLEAN_FILES, "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus", "fixtures/apps", "fixtures/golden/tsir", PIN],
+  optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL],
+  tools: ["lean"],
+}
 
 /** The `ts-lean drt` argv of the gate, reports written to `out`. */
 export function drtArgv(out) {

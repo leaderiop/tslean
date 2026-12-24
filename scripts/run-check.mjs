@@ -50,6 +50,10 @@
  * the steps that ran. While mutation testing is deferred (MUTATION_DEFERRED, D-21 item 6, T-TRK-46) an unset
  * TSL_CHECK_PROFILE skips the same locally, naming D-21. Under TSL_CHECK_PROFILE=local nothing is skipped.
  *
+ * A slow check-step that declares its inputs (`export const inputs`, scripts/lib/step-record.mjs, T-P6-118) is reused in
+ * the full run when it was green on the same inputs: `REUSED <step> <hash> <recorded at>`, counted apart in the summary.
+ * GitHub CI, TSL_CHECK_PROFILE=local and TSL_CHECK_FRESH=1 run every step, and `--step` always runs what it names.
+ *
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
  *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
@@ -70,6 +74,7 @@ import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, slotCapacit
 import { CI_SKIPPED_STEPS, checkProfile, excludedTests, skipLine, skipsMutation, skipsStep } from "./lib/check-profile.mjs"
 import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
+import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 
 
@@ -211,7 +216,7 @@ async function discoverCheckSteps(dir = CHECK_STEPS_DIR) {
       throw new Error(`check-steps: ${file} must export a non-empty title and a run() function`)
     }
 
-    steps.push({ file, number, title: step.title, run: step.run })
+    steps.push({ file, number, title: step.title, run: step.run, inputs: step.inputs, path: modulePath })
   }
   return steps
 }
@@ -258,17 +263,20 @@ const timings = []
 /** Check-steps the profile skipped, and test files it excluded: counted apart from the steps that ran. */
 const skippedSteps = []
 const excludedFiles = []
+/** Check-steps whose green result on the same inputs was reused: they did not run either. */
+const reusedSteps = []
 const cleanups = []
 let finished = false
 
 function printSummary() {
-  if (timings.length === 0 && skippedSteps.length === 0) return
+  if (timings.length === 0 && skippedSteps.length === 0 && reusedSteps.length === 0) return
   const sorted = [...timings].sort((a, b) => b.ms - a.ms)
   const width = Math.max(0, ...sorted.map((t) => t.name.length))
   const total = timings.reduce((sum, t) => sum + t.ms, 0)
   const skipped = skippedSteps.length > 0 || excludedFiles.length > 0 ? `; ${skippedSteps.length} step(s) skipped and ${excludedFiles.length} test file(s) excluded ${profile === "deferred" ? "while mutation testing is deferred (D-21)" : "on CI"}` : ""
-  console.log(`\nSTEP-SUMMARY (${timings.length} steps, ${(total / 1000).toFixed(1)} s of step time, slowest first${skipped})`)
+  console.log(`\nSTEP-SUMMARY (${timings.length} steps, ${(total / 1000).toFixed(1)} s of step time, slowest first${skipped}${reusedSteps.length > 0 ? `; ${reusedSteps.length} step(s) reused, not run` : ""})`)
   for (const t of sorted) console.log(`  ${t.name.padEnd(width)}  ${String(t.ms).padStart(8)} ms  ${t.status === 0 ? "ok" : `FAILED (${t.status})`}`)
+  for (const line of reusedSteps) console.log(`  ${line}`)
   for (const name of skippedSteps) console.log(`  ${skipLine(name, profile)}`)
   for (const file of excludedFiles) console.log(`  ${skipLine(file, profile)}`)
 }
@@ -349,7 +357,8 @@ async function lakeBuild(targets) {
   return reportLeanRun(await processToolchain(resolveLake()).buildAsync(ROOT, targets, { signal: interrupt.signal }), `lake build ${targets.join(" ")} failed`)
 }
 
-async function runCheckStep(step) {
+/** `reuse: false` (`--step`) runs the step whatever is recorded; its result is recorded like any other. */
+async function runCheckStep(step, { reuse = true } = {}) {
   const name = step.file.replace(/\.mjs$/, "")
   console.log(`> check-step ${step.file}: ${step.title}`)
   if (skipsStep(profile, name)) {
@@ -357,7 +366,19 @@ async function runCheckStep(step) {
     skippedSteps.push(name)
     return
   }
-  await mustPass(name, () => step.run())
+  const record = openRecord(step, { root: ROOT, read: reuse })
+  if (record.reused !== null) {
+    const line = `REUSED ${name} ${record.reused.hash} ${record.reused.recordedAt}`
+    console.log(line)
+    reusedSteps.push(line)
+    return
+  }
+  if (record.note !== null) console.log(`run-check: ${name} is not recorded: ${record.note}`)
+  let returned
+  const status = await timed(name, async () => (returned = await step.run()))
+  // Only an explicit 0 is recorded: a step that threw, returned nothing or set an exit code is not known to be green.
+  record.settle(returned === 0 && !process.exitCode)
+  if (status !== 0) finish(status)
 }
 
 const scriptArgs = (step) => [...(step.strip ? ["--experimental-strip-types"] : []), step.file, ...(step.extraArgs ?? [])]
@@ -591,8 +612,10 @@ process.on("SIGINT", () => finish(130))
 process.on("SIGTERM", () => finish(143))
 
 let profile
+let fresh
 try {
   profile = checkProfile()
+  fresh = freshReason()
 } catch (error) {
   console.error(`run-check: ${error.message}`)
   finish(2)
@@ -606,6 +629,8 @@ console.log(
     ? `run-check: ${profileReason}: skips ${CI_SKIPPED_STEPS.join(", ")} and excludes ${excludedTests(profile).length} Stryker-launching test file(s)`
     : "run-check: profile local: nothing is skipped",
 )
+
+if (fresh !== null) console.log(`run-check: every check-step runs, none is reused (${fresh})`)
 
 const originalTmp = os.tmpdir()
 const slotDir = defaultSlotDir()
@@ -632,7 +657,7 @@ if (stepOnly !== -1) {
       await enterHeavyPhase(runTmp, originalTmp, slotDir)
       heavy = true
     }
-    await runCheckStep(step)
+    await runCheckStep(step, { reuse: false })
   }
   finish(partialCode(0))
 }

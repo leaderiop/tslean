@@ -1,6 +1,24 @@
 import { spawnSync } from "node:child_process"
+import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "ts-lean report: the corpus's combined per-property claims report, re-judged (TSL-S8; T-CLAIM-05, EL-COMP-013 §7)"
+
+/** What the result depends on (scripts/lib/step-record.mjs). */
+export const inputs = {
+  files: [
+    ...TS_LEAN_FILES,
+    ...TSLEAN_FILES,
+    "lean/TsLeanCorpus.lean",
+    "lean/TsLeanCorpus",
+    "proof/TsLeanProofs.lean",
+    "proof/TsLeanProofs",
+    "fixtures",
+    ".reports/tsl/drt/pr.json",
+    "scripts/check-report-claims.mjs",
+  ],
+  optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL],
+  tools: ["lean"],
+}
 
 /** The gate builds the corpus's combined report in a temporary directory (verify, analyze, drt pr, report) and
  * re-judges every level from the evidence it records (`scripts/check-report-claims.mjs`); it writes no tracked

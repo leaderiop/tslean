@@ -279,6 +279,7 @@ export const SPAWNING_TESTS = [
   "tests/run-check-known-failures.test.ts",
   "tests/run-check.test.ts",
   "tests/spec-gate.test.ts",
+  "tests/step-record.test.ts",
   "tests/stryker-lean-skip.test.ts",
   "tests/suite-record.test.ts",
   "tests/test-time-budget.test.ts",

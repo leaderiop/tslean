@@ -20,6 +20,28 @@ All modules outside the static band run after the fixed legacy chain, ordered by
 
 Every step prints `STEP <name> <ms>` as it ends. At the end of the run, green or red, a `STEP-SUMMARY` table lists all steps slowest first. A step name is the module file name without `.mjs` (`82-lean-seam`), or `check:<fixture>+<proof>`, `contract:<fixture>`, `script:<name>`, `static:<name>`, `lake-build:EffectLean`, `slot-wait`, `vitest`.
 
+## A step that is not repeated (T-P6-118)
+
+A slow, deterministic step can declare everything its result depends on. In a local full check it is then reused when it was green on the same inputs, in any worktree of the machine:
+
+```
+REUSED 51-lake-tslean-tests <hash> 2026-12-24T03:10:00.000Z
+```
+
+The `STEP-SUMMARY` counts reused steps apart from the steps that ran. GitHub CI, `TSL_CHECK_PROFILE=local` and `TSL_CHECK_FRESH=1` run every step. `--step` always runs what it names, and records it.
+
+To opt in, export `inputs` from the module (the fields are described in `scripts/lib/step-record.mjs`):
+
+```js
+export const inputs = { files: ["lean/TsLean", "scripts/x.mjs"], optional: ["lakefile.lean"], tools: ["lean"] }
+```
+
+- **An input left out hides a failure.** Derive the list from what the step really opens (a system-call trace, for example `strace -f -e trace=file`), not from reading the code. Declare directories rather than files. A step whose inputs cannot be stated completely does not opt in.
+- The step's module, the Node binary, the time zone and the variables that can reach a step (`ENVIRONMENT` in the library) are always inputs. A path that does not exist, a tool that does not answer or an unknown field means that the step runs and nothing is recorded; the run prints why.
+- Only a run that returns `0` is recorded, and only when its inputs did not change meanwhile. A red run drops the record of the same inputs.
+- A reused step builds nothing: a later step must not depend on what it leaves in `.lake/build`. Lake's build products are not inputs, they follow from the sources and the compiler.
+- Records are small files in `${XDG_CACHE_HOME:-~/.cache}/tslean/check-steps`, used for seven days. Deleting them is always safe.
+
 ## Knobs
 
 All optional. Defaults are chosen for a shared 12-core machine.
@@ -33,6 +55,7 @@ All optional. Defaults are chosen for a shared 12-core machine.
 | `TSL_SLOTS` | `floor(cores/4)`, at least 1 | Capacity of the machine-wide semaphore taken for the heavy phase of a partial run (`--step`, `--vitest-only`). The full check takes the one full slot of the heavy-run queue instead. `0` or a non-integer is rejected. |
 | `TSL_SLOT_WAIT_MIN` | `120` | Minutes the heavy phase waits for a slot before failing with exit 6 (the message names the holders). |
 | `TSL_PARTIAL_OK` | unset | `1` makes a successful partial run (`--step`, `--vitest-only`, `--ratchet-report`) exit 0 instead of 3. Never needed for `pnpm check`. |
+| `TSL_CHECK_FRESH` | unset | `1` runs every check-step, also one that was green on the same inputs (see "A step that is not repeated"). Any other value is refused (exit 2). |
 | `TSL_CHECK_STEPS_DIR` | `scripts/check-steps` | Read by `--step` only (the full run ignores it): the directory whose modules `--step` discovers. For the run-check tests, which use a scratch directory. |
 | `TSL_SLOT_DIR` | `$XDG_STATE_HOME/tsl-check-slots`, else `~/.local/state/tsl-check-slots` | Where the slot directories and the heavy-run queue live: one directory for all worktrees (until T-P6-115 it followed `TMPDIR`, which every agent points at its own worktree). Setting it makes a private queue: for tests only. Each slot holds an `owner.json` (pid, host, start time, process start time, worktree, label). A slot whose owner is provably dead on this host (pid gone, or the pid now belongs to another process) is reaped; an owner on another host or with an unreadable record is never reaped. |
 | `TSL_MIN_FREE_GB` | `5` | The heavy phase refuses to start with less free space on the temp volume (and the worktree volume). The message names the `find` command that lists stale `tsl-*` directories; nothing outside the worktree is ever deleted by the script. |

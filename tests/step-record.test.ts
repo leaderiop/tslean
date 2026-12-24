@@ -1,0 +1,450 @@
+/**
+ * T-P6-118: a slow check-step whose inputs did not change since a green run is not repeated (scripts/lib/step-record.mjs).
+ *
+ * The unit part works on a scratch repository and a scratch record directory; the runner part drives the real
+ * run-check.mjs in a scratch directory whose only check-step is a stand-in; the last part checks what the real steps declare.
+ */
+import { spawnSync } from "node:child_process"
+import { chmodSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { MAX_AGE_MS, freshReason, openRecord, recordDirectory, stepHash } from "../scripts/lib/step-record.mjs"
+
+const ROOT = process.cwd()
+const scratch = mkdtempSync(path.join(os.tmpdir(), "tsl-step-record-"))
+afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+
+let root: string
+let cache: string
+let env: Record<string, string | undefined>
+let count = 0
+
+const put = (file: string, text: string, base = root): string => {
+  const full = path.join(base, file)
+  mkdirSync(path.dirname(full), { recursive: true })
+  writeFileSync(full, text)
+  return full
+}
+/** An executable that prints `line`, in place of a tool. */
+const stub = (file: string, line: string): string => {
+  const full = put(file, `#!/bin/sh\necho '${line}'\n`)
+  chmodSync(full, 0o755)
+  return full
+}
+
+beforeEach(() => {
+  root = path.join(scratch, `repo-${count++}`)
+  cache = `${root}-cache`
+  put("src/a.ts", "a")
+  put("src/deep/b.ts", "b")
+  put("fixture.json", "{}")
+  put("installed/node_modules/lib/index.js", "lib")
+  symlinkSync("lib", path.join(root, "installed/node_modules/alias"))
+  symlinkSync("../fixture.json", path.join(root, "src/link.json"))
+  put("steps/51-slow.mjs", "export const title = 'slow'")
+  stub("bin/git", "git version 1")
+  env = { XDG_CACHE_HOME: cache, PATH: `${path.join(root, "bin")}:${process.env.PATH}`, TSL_LAKE: stub("bin/lake-stub", "Lean (version 1)") }
+})
+
+type Inputs = Record<string, unknown>
+const INPUTS: Inputs = { files: ["src", "fixture.json", "installed/*"], optional: ["lakefile.lean"], tools: ["lean", "git"], values: { seed: 1 } }
+const step = (inputs: unknown = INPUTS) => ({ file: "51-slow.mjs", path: path.join(root, "steps/51-slow.mjs"), inputs })
+const open = (options: Record<string, unknown> = {}, inputs: unknown = INPUTS) => openRecord(step(inputs), { root, env, ...options })
+const green = () => {
+  const first = open()
+  expect(first).toMatchObject({ reused: null, note: null })
+  first.settle(true)
+}
+const recordsOf = (dir = path.join(cache, "tslean", "check-steps")) => (existsSync(dir) ? readdirSync(dir) : [])
+
+describe("a green result is reused while every input is the same", () => {
+  it("answers the second time, with the hash and the time of the record", () => {
+    const at = Date.UTC(2026, 11, 24)
+    const first = open({ now: () => at })
+    expect(first.reused).toBeNull()
+    first.settle(true)
+    const again = open({ now: () => at + 1000 })
+    expect(again.reused).toEqual({ hash: stepHash(step(), { root, env }), recordedAt: "2026-12-24T00:00:00.000Z" })
+  })
+
+  it("answers in another worktree with the same content", () => {
+    green()
+    const other = `${root}-other`
+    cpSync(root, other, { recursive: true, verbatimSymlinks: true })
+    const moved = openRecord({ ...step(), path: path.join(other, "steps/51-slow.mjs") }, { root: other, env })
+    expect(moved.reused).not.toBeNull()
+  })
+
+  it("does not depend on the time of a file, or on how the check is scheduled", () => {
+    green()
+    utimesSync(path.join(root, "src/a.ts"), new Date(0), new Date(0))
+    Object.assign(env, {
+      TSL_CHECK_PROFILE: "ci", TSL_CHECK_SLOT_HELD: "1", TSL_HEAVY_TOKEN: "x", TSL_VITEST_WORKERS: "8", TSL_PARTIAL_OK: "1", TSL_CHECK_TRACKERS: "1",
+      TSL_SLOTS: "1", TSL_SLOT_DIR: "/x", TSL_CHECK_JOBS: "2", TSL_MIN_FREE_GB: "1", TSL_CHECK_STEPS_DIR: "x", TSL_LEAN_PROBE_CACHE: "off", TSL_CHECK_FRESH: "", TSL_KNOWN_FAILURES_FILE: "x", TMPDIR: "/elsewhere", PWD: "/x",
+    })
+    expect(open().reused).not.toBeNull()
+  })
+
+  it("inputs may be a function of the root and the environment", () => {
+    const inputs = (given: { root: string; env: Record<string, string> }) => ({ files: ["src"], values: { of: [given.root === root, given.env.OTHER ?? null] } })
+    open({}, inputs).settle(true)
+    expect(open({}, inputs).reused).not.toBeNull()
+    env.OTHER = "1"
+    expect(open({}, inputs).reused).toBeNull()
+  })
+})
+
+describe("a change of one input runs the step", () => {
+  const CHANGES: Record<string, () => unknown> = {
+    "a source file": () => put("src/a.ts", "A"),
+    "a source file deep in a declared directory": () => put("src/deep/b.ts", "B"),
+    "a file added to a declared directory": () => put("src/deep/c.ts", ""),
+    "an empty directory added": () => mkdirSync(path.join(root, "src/empty")),
+    "a file removed": () => rmSync(path.join(root, "src/deep/b.ts")),
+    "a file renamed": () => renameSync(path.join(root, "src/a.ts"), path.join(root, "src/z.ts")),
+    "a file renamed in its place": () => renameSync(path.join(root, "src/a.ts"), path.join(root, "src/aa.ts")),
+    "two files with their contents exchanged": () => { put("src/a.ts", "b"); put("src/deep/b.ts", "a") },
+    "a fixture": () => put("fixture.json", "[]"),
+    "a second match of a glob": () => put("installed/other", ""),
+    "an installed package": () => put("installed/node_modules/lib/index.js", "LIB"),
+    "where a link leads": () => {
+      rmSync(path.join(root, "installed/node_modules/alias"))
+      symlinkSync("./lib", path.join(root, "installed/node_modules/alias"))
+    },
+    "an optional file that appears": () => put("lakefile.lean", ""),
+    "the script of the step": () => put("steps/51-slow.mjs", "export const title = 'slower'"),
+    "the version of Lean": () => stub("bin/lake-stub", "Lean (version 2)"),
+    "the version of another tool": () => stub("bin/git", "git version 2"),
+    "a value": () => { INPUTS_CHANGED.values = { seed: 2 } },
+  }
+  let INPUTS_CHANGED: Inputs
+  beforeEach(() => { INPUTS_CHANGED = { ...INPUTS } })
+
+  it.each(Object.keys(CHANGES))("%s", (name) => {
+    green()
+    CHANGES[name]!()
+    expect(open({}, INPUTS_CHANGED)).toMatchObject({ reused: null, note: null })
+  })
+
+  it("the target of a link, which is outside the declared directory", () => {
+    const inputs = { files: ["src"] }
+    open({}, inputs).settle(true)
+    expect(open({}, inputs).reused).not.toBeNull()
+    put("fixture.json", "[]")
+    expect(open({}, inputs).reused).toBeNull()
+  })
+
+  it.each(["TSL_LAKE_TIMEOUT_MS", "QADI_ROOT", "NODE_OPTIONS", "LEAN_PATH", "LAKE_HOME", "ELAN_TOOLCHAIN", "LD_PRELOAD", "GIT_DIR", "GODEBUG", "UV_X", "Z3_X", "LC_ALL", "LANG", "TZ", "CI"])("the variable %s, set and changed", (name) => {
+    green()
+    env[name] = name === "TZ" ? "UTC" : "0"
+    const second = open()
+    expect(second).toMatchObject({ reused: null, note: null })
+    second.settle(true)
+    expect(open().reused).not.toBeNull()
+    env[name] = name === "TZ" ? "Asia/Tokyo" : "1"
+    expect(open().reused).toBeNull()
+  })
+
+  it.each(["version", "platform", "arch", "execPath"] as const)("the Node that runs: %s", (name) => {
+    const before = stepHash(step(), { root, env })
+    const own = Object.getOwnPropertyDescriptor(process, name)!
+    Object.defineProperty(process, name, { ...own, value: name === "execPath" ? path.join(root, "fixture.json") : "other" })
+    try {
+      expect(stepHash(step(), { root, env })).not.toBe(before)
+    } finally {
+      Object.defineProperty(process, name, own)
+    }
+    expect(stepHash(step(), { root, env })).toBe(before)
+  })
+
+  it("the time zone of the machine, when TZ does not set one", () => {
+    const real = new Intl.DateTimeFormat().resolvedOptions()
+    const hashes = ["UTC", "Asia/Tokyo"].map((timeZone) => {
+      const zone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ ...real, timeZone })
+      try {
+        return stepHash(step(), { root, env })
+      } finally {
+        zone.mockRestore()
+      }
+    })
+    expect(hashes[0]).not.toBe(hashes[1])
+  })
+
+  it("the code that makes the hash", async () => {
+    symlinkSync(path.join(ROOT, "packages"), path.join(root, "packages"))
+    const source = readFileSync("scripts/lib/step-record.mjs", "utf8")
+    const hashes = []
+    for (const [name, text] of [["one", source], ["two", source], ["three", `${source}// changed\n`]] as const) {
+      const copy = (await import(put(`scripts/${name}/step-record.mjs`, text))) as { stepHash: typeof stepHash }
+      hashes.push(copy.stepHash(step(), { root, env }))
+    }
+    expect(hashes[1]).toBe(hashes[0])
+    expect(hashes[2]).not.toBe(hashes[0])
+  })
+
+  it("another step with the same inputs", () => {
+    green()
+    expect(stepHash({ ...step(), file: "52-slow.mjs" }, { root, env })).not.toBe(stepHash(step(), { root, env }))
+    expect(openRecord({ ...step(), file: "52-slow.mjs" }, { root, env }).reused).toBeNull()
+  })
+})
+
+describe("an unknown input runs the step and records nothing", () => {
+  const UNKNOWN: Record<string, [inputs: () => unknown, note: RegExp]> = {
+    "a declared path that does not exist": [() => ({ files: ["src", "gone"] }), /gone does not exist/],
+    "no files": [() => ({ files: [] }), /declares no files/],
+    "files left out": [() => ({ tools: ["git"] }), /declares no files/],
+    "a kind of input that is not known": [() => ({ files: ["src"], dirs: ["x"] }), /unknown kind of input: dirs/],
+    "a tool that is not known": [() => ({ files: ["src"], tools: ["constructor"] }), /unknown tool constructor/],
+    "a function that cannot say": [() => () => { throw new Error("no checkout") }, /no checkout/],
+    "a link to a directory": [() => { symlinkSync("..", path.join(root, "src/up")); return { files: ["src"] } }, /src\/up is a link to a directory/],
+    "a pipe": [() => { spawnSync("mkfifo", [path.join(root, "src/pipe")]); return { files: ["src"] } }, /src\/pipe is not a file/],
+    "a file that cannot be read": [() => { chmodSync(path.join(root, "src/a.ts"), 0); return { files: ["src"] } }, /EACCES/],
+    "a tool that fails": [() => { put("bin/git", "#!/bin/sh\necho 'git version 1'\nexit 1\n"); return { files: ["src"], tools: ["git"] } }, /git --version does not answer/],
+    "a tool that says nothing": [() => { put("bin/git", "#!/bin/sh\n"); return { files: ["src"], tools: ["git"] } }, /git --version does not answer/],
+    "a Lean that is not there": [() => { env.TSL_LAKE = "/nowhere/lake"; return { files: ["src"], tools: ["lean"] } }, /lake/],
+  }
+  it.each(Object.keys(UNKNOWN))("%s", (name) => {
+    const [inputs, note] = UNKNOWN[name]!
+    const given = inputs()
+    const first = open({}, given)
+    expect(first.reused).toBeNull()
+    expect(first.note).toMatch(note)
+    first.settle(true)
+    expect(recordsOf()).toEqual([])
+  })
+
+  it("a step that declares nothing", () => {
+    const first = open({}, null)
+    expect(first.note).not.toBeNull()
+    const none = openRecord({ ...step(), inputs: undefined }, { root, env })
+    expect(none).toMatchObject({ reused: null, note: null })
+    none.settle(true)
+    expect(recordsOf()).toEqual([])
+  })
+})
+
+describe("only a green run of the same inputs is recorded", () => {
+  it("a red step leaves no record", () => {
+    open().settle(false)
+    expect(recordsOf()).toEqual([])
+    expect(open().reused).toBeNull()
+  })
+
+  it("a red step drops the record of the same inputs", () => {
+    green()
+    open({ read: false }).settle(false)
+    expect(open().reused).toBeNull()
+  })
+
+  it("an input edited while the step ran", () => {
+    const first = open()
+    put("src/a.ts", "edited")
+    first.settle(true)
+    expect(recordsOf()).toEqual([])
+  })
+
+  it("an input removed while the step ran", () => {
+    const first = open()
+    rmSync(path.join(root, "fixture.json"))
+    first.settle(true)
+    expect(recordsOf()).toEqual([])
+  })
+
+  it("a directory that cannot be written keeps nothing and does not fail the step", () => {
+    writeFileSync(cache, "a file")
+    open().settle(true)
+    expect(open().reused).toBeNull()
+  })
+})
+
+describe("a record is used only as it was written", () => {
+  const file = () => path.join(cache, "tslean", "check-steps", recordsOf()[0]!)
+  const edit = (change: (record: Record<string, unknown>) => unknown) => writeFileSync(file(), JSON.stringify(change(JSON.parse(readFileSync(file(), "utf8")))))
+
+  it("damaged, or with another time", () => {
+    green()
+    edit((r) => ({ ...r, recordedAt: new Date(Date.now() - 1000).toISOString() }))
+    expect(open().reused).toBeNull()
+    writeFileSync(file(), "{")
+    expect(open().reused).toBeNull()
+  })
+
+  it("copied to the hash of other inputs", () => {
+    green()
+    const from = file()
+    put("src/a.ts", "a fault")
+    cpSync(from, path.join(path.dirname(from), `${stepHash(step(), { root, env })}.json`))
+    expect(open().reused).toBeNull()
+  })
+
+  it("for seven days, and never from the future", () => {
+    const at = Date.now()
+    open({ now: () => at }).settle(true)
+    expect(open({ now: () => at + MAX_AGE_MS }).reused).not.toBeNull()
+    expect(open({ now: () => at + MAX_AGE_MS + 1 }).reused).toBeNull()
+    expect(open({ now: () => at - 1 }).reused).toBeNull()
+  })
+
+  it("records out of date are dropped at the next one, the others stay", () => {
+    green()
+    const old = path.join(path.dirname(file()), "old.json")
+    const recent = path.join(path.dirname(file()), "recent.json")
+    for (const [name, age] of [[old, MAX_AGE_MS + 60_000], [recent, MAX_AGE_MS - 60_000]] as const) {
+      writeFileSync(name, "{}")
+      utimesSync(name, new Date(Date.now() - age), new Date(Date.now() - age))
+    }
+    put("src/a.ts", "next")
+    open().settle(true)
+    expect([existsSync(old), existsSync(recent), recordsOf().length]).toEqual([false, true, 3])
+  })
+})
+
+describe("the switch", () => {
+  it("GitHub CI, the local profile and TSL_CHECK_FRESH=1 reuse nothing", () => {
+    green()
+    for (const [name, value] of [["GITHUB_ACTIONS", "true"], ["GITHUB_ACTIONS", "1"], ["TSL_CHECK_PROFILE", "local"], ["TSL_CHECK_FRESH", "1"]] as const) {
+      expect(openRecord(step(), { root, env: { ...env, [name]: value } }).reused, name).toBeNull()
+    }
+    expect(open({ read: false }).reused).toBeNull()
+    expect(open().reused).not.toBeNull()
+  })
+
+  it("says why, and refuses another value of TSL_CHECK_FRESH", () => {
+    expect(freshReason({})).toBeNull()
+    expect(freshReason({ TSL_CHECK_FRESH: "", TSL_CHECK_PROFILE: "ci" })).toBeNull()
+    expect(freshReason({ GITHUB_ACTIONS: "true", TSL_CHECK_PROFILE: "ci" })).toBe("GitHub CI")
+    expect(freshReason({ TSL_CHECK_PROFILE: "local" })).toBe("TSL_CHECK_PROFILE=local")
+    expect(freshReason({ TSL_CHECK_FRESH: "1" })).toBe("TSL_CHECK_FRESH=1")
+    for (const value of ["0", "true"]) expect(() => freshReason({ TSL_CHECK_FRESH: value })).toThrow(/TSL_CHECK_FRESH must be "1" or unset/)
+  })
+
+  it("keeps its records outside the worktrees, and none on GitHub CI", () => {
+    expect(recordDirectory({ XDG_CACHE_HOME: "/c", HOME: "/h" })).toBe("/c/tslean/check-steps")
+    expect(recordDirectory({ XDG_CACHE_HOME: "relative", HOME: "/h" })).toBe("/h/.cache/tslean/check-steps")
+    expect(recordDirectory({ HOME: "/h" })).toBe("/h/.cache/tslean/check-steps")
+    expect(recordDirectory({})).toBeNull()
+    expect(recordDirectory({ HOME: "/h", GITHUB_ACTIONS: "true" })).toBeNull()
+  })
+})
+
+describe("run-check", () => {
+  /** The stand-in step: it says that it ran, and does what the file `outcome` says. */
+  const STEP = `import { readFileSync } from "node:fs"
+export const title = "a slow stand-in"
+export const inputs = { files: ["src"] }
+export function run() {
+  console.log("THE STEP RAN")
+  return eval(readFileSync("outcome", "utf8"))
+}
+`
+  const runCheck = (args: readonly string[] = [], extra: Record<string, string> = {}) => {
+    const result = spawnSync(process.execPath, [path.join(ROOT, "scripts/run-check.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, XDG_CACHE_HOME: cache, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", TSL_CHECK_FRESH: "", TSL_CHECK_STEPS_DIR: "", TSL_SLOT_DIR: path.join(root, "slots"), TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_PARTIAL_OK: "1", ...extra },
+    })
+    return { status: result.status, out: `${result.stdout}${result.stderr}`, ran: result.stdout.includes("THE STEP RAN") }
+  }
+  /** The full run goes on to the spec gates, which a scratch directory does not have: it ends there, after the step. */
+  const full = (extra: Record<string, string> = {}) => runCheck([], extra)
+  beforeEach(() => {
+    put("scripts/check-steps/11-slow.mjs", STEP)
+    put("outcome", "0")
+  })
+
+  it("the full check reuses a green step, prints the record and counts it apart", () => {
+    const first = full()
+    expect(first.ran).toBe(true)
+    expect(first.out).toMatch(/STEP 11-slow \d+/)
+    expect(first.out).not.toContain("reused")
+    const second = full()
+    expect(second.ran).toBe(false)
+    expect(second.out).toMatch(/^REUSED 11-slow [0-9a-f]{64} 20\S+Z$/m)
+    expect(second.out).not.toMatch(/STEP 11-slow/)
+    expect(second.out).toMatch(/STEP-SUMMARY \(1 steps.*; 1 step\(s\) reused, not run\)/)
+    put("src/a.ts", "a fault")
+    expect(full().ran).toBe(true)
+  })
+
+  it("a red step is found again, and stops the run, with its own code", () => {
+    put("outcome", "7")
+    for (let i = 0; i < 2; i += 1) expect(full()).toMatchObject({ ran: true, status: 7 })
+  })
+
+  it.each([["throws", "(() => { throw new Error('x') })()"], ["returns nothing", "undefined"], ["sets an exit code", "process.exitCode = 3, 0"], ["does not return a number", "'0'"]])("a step that %s is not recorded", (_, outcome) => {
+    put("outcome", outcome)
+    full()
+    expect(recordsOf()).toEqual([])
+  })
+
+  it("--step runs the step it names, and its green result counts for the full check", () => {
+    for (let i = 0; i < 2; i += 1) expect(runCheck(["--step", "11-slow"])).toMatchObject({ ran: true, status: 0 })
+    expect(full().ran).toBe(false)
+  })
+
+  it("TSL_CHECK_FRESH=1, the local profile and GitHub CI run every step and say so", () => {
+    full()
+    for (const [extra, why] of [[{ TSL_CHECK_FRESH: "1" }, "TSL_CHECK_FRESH=1"], [{ TSL_CHECK_PROFILE: "local" }, "TSL_CHECK_PROFILE=local"], [{ GITHUB_ACTIONS: "true" }, "GitHub CI"]] as const) {
+      const run = full(extra)
+      expect(run.ran, why).toBe(true)
+      expect(run.out).toContain(`every check-step runs, none is reused (${why})`)
+    }
+    expect(full({ TSL_CHECK_FRESH: "yes" })).toMatchObject({ status: 2, ran: false })
+  })
+
+  it("says why a step that declares its inputs is not recorded", () => {
+    put("scripts/check-steps/11-slow.mjs", STEP.replace('"src"', '"src", "gone"'))
+    expect(full().out).toContain("11-slow is not recorded: gone does not exist")
+  })
+})
+
+describe("the steps that declare their inputs", () => {
+  const DECLARING = ["51-lake-tslean-tests", "71-census-freshness", "80-drt-pr", "81-lean-scenarios", "88-census-generality-fresh", "90-report-claims"]
+  const load = async (name: string) => {
+    const file = path.join(ROOT, "scripts/check-steps", `${name}.mjs`)
+    return { file: `${name}.mjs`, path: file, inputs: ((await import(file)) as { inputs?: unknown }).inputs }
+  }
+
+  it("are these", async () => {
+    const found = []
+    for (const file of readdirSync("scripts/check-steps").filter((f) => f.endsWith(".mjs")).sort()) {
+      if ((await load(file.replace(/\.mjs$/, ""))).inputs !== undefined) found.push(file.replace(/\.mjs$/, ""))
+    }
+    expect(found).toEqual(DECLARING)
+  })
+
+  it("the census step throws, so nothing is recorded, where it skips: no checkout, or the pin is not in it", async () => {
+    const { inputs } = (await load("71-census-freshness")) as { inputs: (given: unknown) => unknown }
+    expect(() => inputs({ root: ROOT, env: { QADI_ROOT: scratch } })).toThrow("the pinned qadi commit cannot be exported")
+  })
+
+  const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g
+  it.each(DECLARING)("%s: every declared path exists, and what the declared code imports is declared", async (name) => {
+    const step = await load(name)
+    let inputs = step.inputs as { files: readonly string[]; optional: readonly string[] }
+    if (typeof step.inputs === "function") {
+      // Without a checkout of the other repository there is nothing to state: the step skips.
+      if (!existsSync(process.env.QADI_ROOT ?? path.join(ROOT, "../qadi"))) return
+      inputs = step.inputs({ root: ROOT, env: process.env })
+    }
+    const missing = inputs.files.filter((pattern) => globSync(pattern).length === 0)
+    expect(missing).toEqual([])
+    const covered = inputs.files.flatMap((pattern) => globSync(pattern)).map((file) => path.resolve(file))
+    const isCovered = (file: string) => covered.some((entry) => file === entry || file.startsWith(`${entry}/`))
+    const code = [step.path, ...covered.flatMap((entry) => (statSync(entry).isDirectory() ? globSync("**/*.{ts,mjs}", { cwd: entry, exclude: (f) => f.includes("node_modules") }).map((f) => path.join(entry, f)) : [entry]))]
+      .filter((file) => /\.(?:ts|mjs)$/.test(file) && /^(?:scripts|packages|src)\//.test(path.relative(ROOT, file)) && !file.includes("node_modules"))
+    const undeclared = new Set<string>()
+    for (const file of code) {
+      for (const [, target] of readFileSync(file, "utf8").matchAll(IMPORT)) {
+        if (!target!.startsWith(".")) continue
+        const resolved = path.resolve(path.dirname(file), target!)
+        if (existsSync(resolved) && !isCovered(resolved)) undeclared.add(`${path.relative(ROOT, file)} -> ${path.relative(ROOT, resolved)}`)
+      }
+    }
+    // Hashed for every step without being declared.
+    const always = `-> ${path.join("scripts", "lib", "step-record.mjs")}`
+    expect([...undeclared].filter((line) => !line.endsWith(always))).toEqual([])
+  })
+})

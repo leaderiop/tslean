@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process"
+import { TSLEAN_FILES, TSLEAN_OPTIONAL, TS_LEAN_FILES, TS_LEAN_OPTIONAL } from "../lib/step-record.mjs"
 
 export const title = "recorded Lean scenarios equal the real toolchain's answers (lean-scenarios --check)"
+
+/** What the result depends on (scripts/lib/step-record.mjs). */
+export const inputs = {
+  files: [...TS_LEAN_FILES, ...TSLEAN_FILES, "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus", "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs"],
+  optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL, "packages/cli/test/package.json", "packages/cli/test/fixtures/package.json"],
+  tools: ["lean"],
+}
 
 /** T-PIPE-03 (D-07 Decision 6). `recordedToolchain` is trusted only because
  * this step replays every `tsl-lean-scenario/0` recording through the real
