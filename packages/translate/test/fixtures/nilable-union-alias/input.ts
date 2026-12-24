@@ -19,6 +19,8 @@ export type Own = { readonly k: "x"; readonly n: number } | { readonly k: "y"; r
 export type OwnBoth = Own | null
 /** Recursive through itself, and through the alias it adds the nil to. */
 export type Tree = { readonly t: "leaf"; readonly v: number } | { readonly t: "node"; readonly l: Tree; readonly r: Tree } | null
+/** Recursive through an optional field of the alias itself: the key may be missing, or present with the alias's `undefined`. */
+export type Link = { readonly k: "x"; readonly n?: Link } | { readonly k: "y" } | undefined
 export type OptList = List | undefined
 export type List = { readonly c: "last"; readonly v: number } | { readonly c: "cons"; readonly v: number; readonly rest: OptList }
 
@@ -61,6 +63,23 @@ export const fieldOptional = (h: Holder): boolean => h.w === undefined
 export function sum(t: Tree): number {
   if (t === null) return 0
   return t.t === "leaf" ? t.v : sum(t.l) + sum(t.r)
+}
+export const linkUndef = (x: Link): boolean => x === undefined
+export const linkNext = (x: Link): string => {
+  if (x === undefined) return "none"
+  if (x.k === "y") return "y"
+  return x.n === undefined ? "end" : x.n.k
+}
+export function linkLength(x: Link): number {
+  if (x === undefined) return 0
+  return x.k === "y" ? 1 : 1 + linkLength(x.n)
+}
+/** Built with the key missing, present, and present with `undefined`. */
+export function linkBuilt(n: number): string {
+  const missing: Link = { k: "x" }
+  const present: Link = { k: "x", n: { k: "y" } }
+  const undef: Link = { k: "x", n: undefined }
+  return linkNext(n > 0 ? missing : n === 0 ? present : undef)
 }
 export function total(l: OptList): number {
   if (l === undefined) return 0

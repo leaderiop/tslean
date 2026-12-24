@@ -61,6 +61,19 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
     expect(fields("OwnY")).toEqual({ next: "Opt<Own, null>" })
   })
 
+  it("keeps the option in an optional field of the alias itself, and refuses one that also admits `null`", async () => {
+    const { parameter, module, codes, fields } = await fixture()
+    expect(parameter("skip")).toBe("Opt<Skip, undef>")
+    const record = module.types.find((t) => t.name === "SkipX")
+    if (record?.k !== "record") throw new Error("no record SkipX")
+    const self = { k: "option", some: { k: "ref", decl: `t:${INPUT}#Skip` }, none: "undef" }
+    expect(record.fields).toEqual(["n", "m", "u"].map((name) => ({ name, type: self, optional: true })))
+    expect([fields("PingX"), fields("PongX"), fields("RecordDeep")]).toEqual([{ n: "Opt<Pong, undef>" }, { n: "Opt<Ping, undef>" }, { deep: "Opt<Deep, undef>" }])
+    expect(fields("Flat")).toEqual({ num: "num", u: "Opt<U, undef>" })
+    expect(parameter("skipNext")).toBe("Opt<Skip, undef>")
+    for (const id of ["t:SkipNull", "v:skipNull", "t:SkipBoth", "v:skipBoth"]) expect([id, codes(id)]).toEqual([id, ["TSL-E123"]])
+  })
+
   it("declares no second union for an alias that only adds a nil", async () => {
     const { module } = await fixture()
     const unions = module.types.filter((t) => t.k === "union").map((t) => t.name.replace(/-[0-9a-f]{12}$/, ""))

@@ -34,6 +34,8 @@ const ROWS: readonly Row[] = [
   ...over(["optOf", "nullUOf", "bothOf", "ownOf"], [3, 0, -1]),
   ...over(["fieldUndef", "fieldOwn", "fieldOptional"], [{ u: undefined, own: OWNS[0], w: US[0] }, { u: US[1], own: undefined }]),
   ...over(["sum"], [null, leaf(3), { t: "node", l: leaf(3), r: null }, { t: "node", l: null, r: { t: "node", l: leaf(4), r: leaf(5) } }]),
+  ...over(["linkUndef", "linkNext", "linkLength"], [undefined, { k: "y" }, { k: "x" }, { k: "x", n: undefined }, { k: "x", n: { k: "y" } }, { k: "x", n: { k: "x" } }]),
+  ...over(["linkBuilt"], [1, 0, -1]),
   ...over(["total"], [undefined, { c: "last", v: 7 }, { c: "cons", v: 1, rest: undefined }, { c: "cons", v: 1, rest: { c: "last", v: 2 } }]),
 ]
 

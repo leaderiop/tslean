@@ -277,12 +277,18 @@ export function mapPropertyField(
   if (optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))) {
     return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
   }
-  const declared = optional ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
+  // An alias that itself admits `undefined` (`x?: M` with `type M = … | undefined`) is mapped as it stands (T-P6-139): stripped,
+  // it is its bare members, which find no declaration by name while the union of the alias is in flight (TSL-E118). The type of
+  // an optional field carries an alias only then: `x?: U` has the type `U | undefined`, which is no alias.
+  const keepsAlias = optional && certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined
+  const declared = optional && !keepsAlias ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
   // A field that holds an `unknown` value further down (a list of it, a record holding it) is a passthrough too (T-P0-46);
   // the uses pass judges the shapes a binding may hold. Not in a generic instance or a class (`unknownField` false).
   if (!unknownField && holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
+  // Only a reference keeps the option: any other type has its absence on the field flag, as when it is stripped.
+  if (keepsAlias && mapped.k === "option" && mapped.some.k !== "ref") return mapped.some
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
 }
 
