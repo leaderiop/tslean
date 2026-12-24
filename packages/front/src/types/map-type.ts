@@ -9,7 +9,7 @@ import { caches, checkpointTypeMap, declareType, noteClassMember, noteDeclSite, 
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
-import { callableObjectRefusal, callableShape, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
+import { callableObjectRefusal, callableShape, inheritedFieldRefusal, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
 import { schemaMemberShape } from "./schema.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
@@ -837,6 +837,12 @@ function mapDiscriminatedUnion(
         }
       }
       if (!usable) break
+      // A field the object may inherit from `Object.prototype` (T-P6-147), through the same transaction.
+      memberFailure = fields.map((field) => inheritedFieldRefusal(ctx, field, at, `union ${name} is refused: `)).find((refusal) => refusal !== undefined)
+      if (memberFailure !== undefined) {
+        usable = false
+        break
+      }
       const tagValue = memberTag
       const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, at)
       if (isDiagnostic(variantRecord)) {
@@ -1007,6 +1013,9 @@ export function mapIntersection(
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection has no mergeable properties")
   }
   const fields = [...merged.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  // Asked of the merged field (T-P6-147): one member that requires it makes it the object's own.
+  const inherited = fields.map((field) => inheritedFieldRefusal(ctx, field, at, "")).find((refusal) => refusal !== undefined)
+  if (inherited !== undefined) return inherited
   const registered = registerAnonymousRecord(ctx, "Merged", fields.map((f) => f.name), fields, at)
   if (isDiagnostic(registered)) return registered
   return { k: "ref", decl: registered.id }

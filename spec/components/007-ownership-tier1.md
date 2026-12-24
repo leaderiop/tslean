@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.40 |
+> | Revision | 1.41 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.41 (2026-12-25): CCR-EL-383 — T-P6-147 (TSL-C1; ADR-EL-005) states in §10 the rule of T-P6-144 and T-P6-147: a record field with the name of an `Object.prototype` member that is optional or admits `undefined` is refused `TSL-E310`, whatever type spells it. |
 > | Change History | 1.40 (2026-12-24): CCR-EL-382 — T-P6-151 states in §6, *A member on the prototype*, the refusal T-P6-141 added: a widening whose missing optional field is a method or a get accessor of the value's class, or of a base, is `TSL-E305` whether or not the value is exact, because JavaScript finds the member on the prototype and the translation fills the field with its absent value. Text only: the code is unchanged. |
 > | Change History | 1.39 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; TSL-C3; EL-COMP-008 revision 1.111, EL-COMP-013 revision 1.27) states in §9, *A supplied function*, what admits a value handed to a function parameter. Of a function its module does not export, and whose every call the program holds, the bodies those calls hand it decide, with no assumption. Of an exported one, the function comes from code outside the program: the call is admitted under a located reliance, that the function writes nothing it is handed and keeps none of it, stated in the entry `a:function-input.<name>.<n>` of the call. Every other function value of unknown body stays `TSL-E309`. Before, both were refused. |
 > | Change History | 1.38 (2026-12-24): CCR-EL-376 — T-P6-108 (TSL-C3; EL-COMP-005 revision 1.40 §3 and §6) adds §6 *The record member of a union*: what `typeof`, `instanceof Date` and `Array.isArray` rely on when a member of the union is a record (`string \| Options`, `DateInput \| FormatOptions`). Each such test carries a located `a:realm.6.<name>.<n>`; a flow into the record member of a value that is no object record is `TSL-E305`, as into the record itself. §10 names the tests among the sixth assumption's reliances. The statement of realm.6 is unchanged |
@@ -1009,6 +1010,23 @@ test). Both are recognised by resolved origin only (ADR-EL-005), never callee te
 value shadowing a realm name (a local object called `Reflect`) is unaffected. A shared mutable
 value live across an `await` boundary in an async function is refused with `TSL-E308` (the
 resumption order is not modeled in v0). The remaining assumptions are reported, not enforced.
+A record field with the name of an `Object.prototype` member (ECMA-262 §20.1.3 and §B.2.2:
+`constructor`, `hasOwnProperty`, `toString`, `__proto__`, …) that is optional or admits
+`undefined` is refused with `TSL-E310` too (T-P6-144, T-P6-147). A value without its own field
+flows into the type, the model holds `none` for it, and a read in JavaScript answers the
+inherited member. The rule holds for the field of an interface, a class, an object type, a
+variant of a union and an intersection; the field of an intersection is the merged one, so one
+member that requires it, without `undefined`, makes it the object's own. A required field that
+does not admit `undefined` is mapped.
+
+> Counterexample: JS prints `false`; a model that reads the field as absent prints `true`.
+>
+> ```ts
+> type C = { readonly a: number } & { readonly hasOwnProperty?: (k: string) => boolean }
+> const w = (c: C): boolean => c.hasOwnProperty === undefined
+> console.log(w({ a: 1 })) // JS: false
+> ```
+
 Every TSIR module carries the eight as `realm` assumptions `a:realm.1`…`a:realm.8` (T-P3-08,
 T-P3-11, T-P6-52, T-P6-54); the structural refusals are T-P3-12/T-BUG-05 (`TSL-E310`) and P5-05 (`TSL-E308`).
 
@@ -1220,7 +1238,7 @@ allocation, all in the `ownership` block:
 | `TSL-E307` | R-ThrowPath | post-state on the throw path cannot be carried to a rebinding owner |
 | `TSL-E308` | realm | shared mutable state live across an `await` boundary |
 | `TSL-E309` | R-External | a call hands a value to an external without the matching contract clause |
-| `TSL-E310` | realm | a data type requires an accessor or `valueOf` observable by the model |
+| `TSL-E310` | realm | a data type requires an accessor or `valueOf` observable by the model, or has a field its objects may inherit from `Object.prototype` (§10) |
 | `TSL-E311` | §10 | `this`-mutation without a uniquely-owned receiver at every call site |
 | `TSL-E312` | §2 | mutation of a place rooted at a borrowed local |
 | `TSL-E313` | §4a | a receiver-mutating built-in on anything but a fresh temporary |

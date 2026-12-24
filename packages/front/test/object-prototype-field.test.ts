@@ -79,7 +79,6 @@ describe("an optional field named as an Object.prototype member (T-P6-144)", () 
     expect(outcome(e, "v:src/a.ts#r")).toBe("refused TSL-E310")
   })
 
-  // The rows of the types only: a function whose parameter is a union or an intersection maps it again (T-P6-147).
   it("the alias of a union is refused at its statement, for the member that is a type literal or an interface", async () => {
     const e = await project([
       `export interface A { readonly _tag: "a"; readonly n: number; readonly hasOwnProperty?: ${FN} }`,
@@ -101,8 +100,60 @@ describe("an optional field named as an Object.prototype member (T-P6-144)", () 
       `export type I = { readonly a: number } & { readonly hasOwnProperty?: ${FN} }`,
       `export type J = { readonly hasOwnProperty: ${FN} } & { readonly hasOwnProperty?: ${FN} }`,
     ])
-    expect(refusals(e).map((line) => line.replace(/Merged\S+/, "Merged"))).toEqual(["1 Merged hasOwnProperty"])
+    expect(refusals(e)).toEqual(["1 - hasOwnProperty"])
     expect(["I", "J"].map((name) => outcome(e, `t:src/a.ts#${name}`))).toEqual(["refused TSL-E310", "typeOnly"])
+  })
+})
+
+describe("such a field in a union or an intersection mapped at its use (T-P6-147)", () => {
+  const own = `readonly hasOwnProperty?: ${FN}`
+  const both = (field: string): string => `{ readonly _tag: "a"; ${field} } | { readonly _tag: "b"; readonly n: number }`
+  const merged = (field: string): string => `{ readonly a: number } & { ${field} }`
+  const inUnion = (name: string): string => `c._tag === "a" ? c.${name} === undefined : false`
+
+  it.each<readonly [string, (field: string) => string, (name: string) => string]>([
+    ["union", both, inUnion],
+    ["intersection", merged, (name) => `c.${name} === undefined`],
+  ])("a reader of an inline and of a named one is refused, and of another name extracted: %s", async (_, type, read) => {
+    const e = await project([
+      `export const inline = (c: ${type(own)}): boolean => ${read("hasOwnProperty")}`,
+      `export type C = ${type(own)}`,
+      `export const named = (c: C): boolean => ${read("hasOwnProperty")}`,
+      `export const wide = (c: ${type("readonly toLocaleString: (() => string) | undefined")}): boolean => ${read("toLocaleString")}`,
+      `export const inlineOther = (c: ${type(`readonly own?: ${FN}`)}): boolean => ${read("own")}`,
+      `export type D = ${type(`readonly own?: ${FN}`)}`,
+      `export const namedOther = (c: D): boolean => ${read("own")}`,
+    ])
+    expect(["inline", "named", "wide", "inlineOther", "namedOther"].map((name) => outcome(e, `v:src/a.ts#${name}`))).toEqual(["refused TSL-E310", "refused TSL-E310", "refused TSL-E310", "extracted", "extracted"])
+  })
+
+  it("the caller of a reader that the inherited member would answer is refused", async () => {
+    // Node: `m()` is false, for `{ a: 1 }` inherits `hasOwnProperty`; both functions were extracted.
+    const e = await project([
+      `export type C = ${merged(own)}`,
+      "export const w = (c: C): boolean => c.hasOwnProperty === undefined",
+      "export const m = (): boolean => w({ a: 1 })",
+    ])
+    expect(outcome(e, "v:src/a.ts#w")).toBe("refused TSL-E310")
+    expect(outcome(e, "v:src/a.ts#m")).toMatch(/^refused/)
+  })
+
+  it("a field one member of the intersection requires is read", async () => {
+    const e = await project([
+      "export const r = (c: { readonly constructor: number } & { readonly constructor?: number }): number => c.constructor",
+      "export const l = (c: { readonly constructor?: number } & { readonly constructor: number }): number => c.constructor",
+    ])
+    expect(refusals(e)).toEqual([])
+    expect(["r", "l"].map((name) => outcome(e, `v:src/a.ts#${name}`))).toEqual(["extracted", "extracted"])
+  })
+
+  it("the name of a refused recursive union does not survive its refusal", async () => {
+    const e = await project([
+      `export type U = { readonly _tag: "a"; readonly next: readonly U[]; ${own} } | { readonly _tag: "b"; readonly n: number }`,
+      `export const r = (u: U): boolean => u._tag === "b"`,
+      "export const s = (us: readonly U[]): number => us.length",
+    ])
+    expect(["t:src/a.ts#U", "v:src/a.ts#r", "v:src/a.ts#s"].map((decl) => outcome(e, decl))).toEqual(["refused TSL-E310", "refused TSL-E310", "refused TSL-E310"])
   })
 })
 
