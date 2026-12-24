@@ -3,9 +3,9 @@ id: T-P6-125
 title: "A slow check-step's green result is reused in another worktree: the hash no longer holds the worktree's path"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf140-impl-T-P6-125
+claimed_at: 2026-12-24T10:36Z
 size: S
 priority: critical-path
 depends_on: [T-P6-118]
