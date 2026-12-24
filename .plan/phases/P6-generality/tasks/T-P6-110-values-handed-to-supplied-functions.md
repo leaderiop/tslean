@@ -3,7 +3,7 @@ id: T-P6-110
 title: "A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf147-impl-T-P6-110
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -107,3 +107,27 @@ R-External (spec 007 §9) refuses it `TSL-E309`, because the function could writ
   4. Estimate miss: the claim listed too few files; five `plan(amend)` commits on `main`, each before its edits except the one for `fixtures/README.md` (append-only), which landed after the edit was committed on the branch.
 - Open: `format` assigns `partFilter` from a record it also reassigns (`({ date: inputDateOrOptions, partFilter } = inputDateOrOptions)`). (b) refuses a field of a reassigned parameter, and a probe of that shape is refused `TSL-E215` first; check it when T-P6-109 lands.
 - Next: review D-30 first, then `callers.ts`.
+
+### 2026-12-24T20:58Z · wf147-rev-T-P6-110 · review → in-progress (changes requested)
+- Did: §9 steps 1 to 4 on 43086af3e. D-30 is accepted as a decision, and so are deviations 1 to 6. One defect in the code, in the accepting direction, so it goes back (§9.2 rule 2).
+- Findings:
+  - [ ] **F1 (soundness).** `searchName` in `packages/front/src/ownership/external.ts` keys `seen` by `scope.fn?.id ?? ""`, so every module constant shares one key space, and local ids are unique only inside a declaration (`l:g` in both constants below). The second constant's `g` is taken for the first's and never followed. A function that is the result of a call then reaches a private function's parameter with no refusal and no assumption, against D-30 (c):
+
+    ```ts
+    export interface Box { v: number }
+    const read = (b: Box): number => b.v
+    const mk = (n: number): ((b: Box) => number) => n > 0 ? read : (b) => b.v + 1
+    const C1 = [1, 2].map((n) => { const g = read; return collA({ v: n }, g) })
+    const C2 = [1, 2].map((n) => { const g = mk(n); return collA({ v: n }, g) })
+    export const both = (): number => C1.length + C2.length
+    function collA(b: Box, f: (b: Box) => number): number { return f(b) + b.v }
+    ```
+
+    Observed: `collA` extracted, its entry without the hand-off clause. Expected, and observed when `C1` is removed: `collA` `TSL-E309`, `C2` `TSL-E217`. Fix tried and reverted: give `Scope` the id of its declaration (function or constant) and key by it; the example is then refused and the 54 task tests pass.
+  - [ ] **F2 (test).** Add that shape to the fixture, with the good constant first, and show that the row kills the mutant that puts the shared key back for constants (the existing rows kill only the one that drops a function's id).
+- Acceptance: the task test and 7 other affected files → exit 0, 472 passed; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; package suites and `pnpm check` not run (the outcome is not an approval).
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-110`, `check-registries`, `check-links`, `check-ccr` → exit 0. Tracker diff empty.
+- Baseline-only: not run
+- Probes: 17 hand-applied mutants of `external.ts`, `callers.ts` and `external-reads.ts`, 17 killed by `supplied-function-hand-off.test.ts`. About 95 throwaway declarations (aliasing through the result, writes after the hand-off, shadowing, reassignment, generics, overloads, exports by list, each built-in with a callback): no other wrong admission, and no internal error.
+- Flakes: none
+- Open: none. / Next: after F1 and F2, the review repeats for the new diff, then rebases and runs the pre-merge gate (`main` has moved: T-P6-111).
