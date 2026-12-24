@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, idleMeter, idleShare, nextInQueue, ownerProvablyDead, processStart, readCpuTimes, SlotTimeoutError, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, capTestWorkers, defaultSlotDir, heldAdmission, idleMeter, idleShare, memoryMeter, nextInQueue, ownerProvablyDead, processStart, readAvailableMemory, readCpuTimes, SlotTimeoutError, START_MEMORY, testWorkers } from "../scripts/lib/check-slots.mjs"
 
 /** The heavy-run queue (T-P6-115): `scripts/heavy.mjs` over scripts/lib/check-slots.mjs, with real processes and a private slot directory. */
 
@@ -27,13 +27,14 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-// This file may itself run under a queued run: its variables are cleared, and the guard is off unless a test sets it.
+// This file may itself run under a queued run: its variables are cleared, the guard is off unless a test sets it, and no test reads the memory of the machine.
 const environment = (extra: Record<string, string> = {}) => ({
   ...process.env,
   TSL_SLOT_DIR: slots,
   TSL_CHECK_SLOT_HELD: "",
   TSL_HEAVY_TOKEN: "",
   TSL_HEAVY_MAX_LOAD: "1000000",
+  TSL_HEAVY_MEMINFO: path.join(dir, "no-meminfo"),
   TSL_HEAVY_SETTLE_MS: "0",
   TSL_HEAVY_POLL_MS: "50",
   TSL_VITEST_WORKERS: "",
@@ -139,7 +140,8 @@ describe("heavy.mjs: limits and order", () => {
     await until(() => expect(names("wait-")).toHaveLength(3))
     const status = heavy(["--status"]).stdout.split("\n")
     expect(status.filter((line) => line.startsWith("slot-"))).toHaveLength(2)
-    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c /)
+    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c .*; no place beside the live runs \(full: 1, suite: 1\)$/)
+    expect(status.find((line) => line.startsWith("waiting 2")), "only the head has a reason").not.toContain("no place")
     go("suite")
     await until(() => expect(log()).toContain("out suite"))
     await settle()
@@ -425,7 +427,7 @@ describe("the load guard", () => {
   })
   it("the guard cannot be changed for the shared queue", async () => {
     // XDG_STATE_HOME moves the default directory; "x" would be a usage error (exit 2) if it were read.
-    const shared = { TSL_SLOT_DIR: "", XDG_STATE_HOME: dir, TSL_HEAVY_MAX_LOAD: "x", TSL_HEAVY_MIN_IDLE: "x", TSL_HEAVY_IDLE_WINDOW_MS: "x" }
+    const shared = { TSL_SLOT_DIR: "", XDG_STATE_HOME: dir, TSL_HEAVY_MAX_LOAD: "x", TSL_HEAVY_MIN_IDLE: "x", TSL_HEAVY_IDLE_WINDOW_MS: "x", TSL_HEAVY_MEMORY_WAIT_MS: "x" }
     expect(heavy(["--kind", "suite", "--", "true"], { TSL_HEAVY_MAX_LOAD: "x" }).status).toBe(2)
     slots = path.join(dir, "tsl-check-slots")
     const child = start(["--kind", "suite", "--", ...step("shared")], shared)
@@ -436,19 +438,20 @@ describe("the load guard", () => {
   })
 })
 
-describe("the idle guard (T-P6-136)", () => {
-  /** A processor of 32 cores at 100 ticks per second and core, whose idle share can change while a run waits. */
-  const processor = (share: number) => {
-    const state = { share, idle: 0, total: 0, at: performance.now() }
-    const read = () => {
-      const now = performance.now()
-      state.total += (now - state.at) * 3.2
-      state.idle += (now - state.at) * 3.2 * state.share
-      state.at = now
-      return { idle: state.idle, total: state.total }
-    }
-    return { state, read }
+/** A processor of 32 cores at 100 ticks per second and core, whose idle share can change while a run waits. */
+const processor = (share: number) => {
+  const state = { share, idle: 0, total: 0, at: performance.now() }
+  const read = () => {
+    const now = performance.now()
+    state.total += (now - state.at) * 3.2
+    state.idle += (now - state.at) * 3.2 * state.share
+    state.at = now
+    return { idle: state.idle, total: state.total }
   }
+  return { state, read }
+}
+
+describe("the idle guard (T-P6-136)", () => {
   const guarded = (readCpu: () => { idle: number; total: number } | null, load: number, extra = {}) =>
     acquireSlot({ dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 200, pollMs: 20, readCpu, readLoad: () => load, ...extra })
 
@@ -543,7 +546,7 @@ describe("the idle guard (T-P6-136)", () => {
     const started = heavy(["--kind", "suite", "--", "true"], { ...idle, TSL_HEAVY_MIN_IDLE: "0" })
     expect([started.status, started.stderr]).toEqual([0, expect.stringMatching(/slot-suite-0 after \d+ s \([\d.]+ % of the processor was idle over the last \d+ s\), load /)])
     expect(heavy(["--kind", "suite", "--", "true"]).stderr).toMatch(/after \d+ s \(the 1-minute load is [\d.]+\)/)
-    expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "" }).stdout).toMatch(/, [\d.]+ % of the processor idle over the last 2 s \(a run starts at 25 % or more over 20 s\), 1-minute load [\d.]+\n/)
+    expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "" }).stdout).toMatch(/, [\d.]+ % of the processor idle over the last 2 s \(a run starts at 25 % or more over 20 s\), 1-minute load [\d.]+, /)
     const knobs = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0.5", TSL_HEAVY_IDLE_WINDOW_MS: "5000" }
     expect(heavy(["--status"], knobs).stdout).toContain("(a run starts at 50 % or more over 5 s)")
     expect(heavy(["--status"], { TSL_HEAVY_MAX_LOAD: "7" }).stdout).toMatch(/, 1-minute load [\d.]+ \(a run starts at 7 or less\)\n/)
@@ -555,6 +558,137 @@ describe("the idle guard (T-P6-136)", () => {
     child.kill("SIGTERM")
     await exited(child)
   }, 60_000)
+})
+
+describe("the memory guard (T-P6-157)", () => {
+  /** A suite that needs 10 GiB. `share` is the idle share of the processor, `memory.free` what is available. */
+  const guarded = (share: number, memory: { free: number | null }, extra = {}) =>
+    acquireSlot({ dir: slots, kind: "suite", minIdle: 0.25, idleWindowMs: 200, settleMs: 0, pollMs: 20, readCpu: processor(share).read, minMemory: 10, readMemory: () => memory.free, ...extra })
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  it("an idle processor and little memory: the run waits, and starts when the memory is there", async () => {
+    await expect(guarded(0.9, { free: 9.9 }, { timeoutMs: 500 })).rejects.toThrow(/next in the queue; 9\.9 GiB of memory available, below 10\.0 GiB \(it waits 15 min for that at most\)/)
+    const memory = { free: 2 }
+    const waiting = guarded(0.9, memory)
+    await pause(500)
+    expect(names("slot-")).toEqual([])
+    memory.free = 12
+    const slot = await waiting
+    expect(slot.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s, 12\.0 GiB of memory available$/)
+    slot.release()
+  })
+  it("enough of both: the run starts, also at the bound, and its slot record keeps both readings", async () => {
+    const slot = await guarded(0.9, { free: 10 })
+    const owner = JSON.parse(readFileSync(path.join(slots, slot.name, "owner.json"), "utf8"))
+    expect(owner.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s, 10\.0 GiB of memory available$/)
+    slot.release()
+  })
+  it("memory does not replace the processor: a busy one holds the run back", async () => {
+    await expect(guarded(0.1, { free: 60 }, { timeoutMs: 500 })).rejects.toThrow(/10\.0 % of the processor was idle over the last \d s, below 25\.0 %/)
+  })
+  it("memory that cannot be read: the processor alone decides", async () => {
+    const readMemory = () => readAvailableMemory(path.join(dir, "no-such-file"))
+    const slot = await guarded(0.9, { free: null }, { readMemory })
+    expect(slot.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s$/)
+    slot.release()
+    await expect(guarded(0.1, { free: null }, { readMemory, timeoutMs: 500 })).rejects.toThrow(/below 25\.0 %/)
+  })
+  it("where the load average replaces the processor times, memory still counts", async () => {
+    const unreadable = { readCpu: () => null, readLoad: () => 1 }
+    await expect(guarded(0, { free: 3 }, { ...unreadable, timeoutMs: 100 })).rejects.toThrow(/3\.0 GiB of memory available, below/)
+    const slot = await guarded(0, { free: 30 }, unreadable)
+    expect(slot.measure).toBe("the 1-minute load is 1.0, 30.0 GiB of memory available")
+    slot.release()
+  })
+  it("a run reads the memory while others are ahead of it: a low reading counts for a whole window", async () => {
+    const first = await acquireSlot({ dir: slots, kind: "full" })
+    const memory = { free: 1 }
+    const waiting = guarded(0.9, memory, { kind: "full", idleWindowMs: 600 })
+    await pause(800)
+    memory.free = 50
+    first.release()
+    const released = Date.now()
+    const second = await waiting
+    expect(Date.now() - released).toBeGreaterThanOrEqual(500)
+    second.release()
+  })
+  it("memory that never comes back: the run starts after the longest wait, and its readings say so", async () => {
+    const queued = Date.now()
+    const slot = await guarded(0.9, { free: 2 }, { memoryWaitMs: 600 })
+    expect(Date.now() - queued).toBeGreaterThanOrEqual(790) // one window, then the wait
+    expect(slot.measure).toMatch(/, 2\.0 GiB of memory available, below 10\.0 GiB after a wait of 0\.01 min$/)
+    slot.release()
+  })
+  it("only the time in which memory alone holds the run back counts for the longest wait", async () => {
+    const cpu = processor(0)
+    const waiting = guarded(0, { free: 2 }, { readCpu: cpu.read, memoryWaitMs: 600 })
+    await pause(1000)
+    cpu.state.share = 1
+    const idle = Date.now()
+    const slot = await waiting
+    expect(Date.now() - idle).toBeGreaterThanOrEqual(590)
+    slot.release()
+  })
+  it("reads MemAvailable in GiB; anything else is unreadable", () => {
+    const file = path.join(dir, "meminfo")
+    const read = (text: string) => {
+      writeFileSync(file, text)
+      return readAvailableMemory(file)
+    }
+    expect(read("MemTotal:       65455672 kB\nMemFree:         1048576 kB\nMemAvailable:   25690112 kB\n")).toBe(24.5)
+    for (const text of ["", "MemFree: 1048576 kB\n", "MemAvailable: x kB\n"]) expect(read(text), text).toBe(null)
+  })
+  it("the meter gives the lowest reading of the window, and starts again after a failed reading", () => {
+    let at = 0
+    let free: number | null = 5
+    const meter = memoryMeter(20, () => free, () => at)
+    const after = (ms: number, next: number | null) => {
+      at += ms
+      free = next
+      return meter()
+    }
+    expect([meter(), after(10, 30), after(10, 20), after(1, 25), after(19, 25), after(1, 40)]).toEqual([5, 5, 5, 20, 20, 25])
+    expect([after(1, null), after(1, 60)]).toEqual([null, 60])
+  })
+  describe("heavy.mjs", () => {
+    const guard = { TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "100" }
+    /** The environment of a machine with `free` GiB of memory available. */
+    const machine = (free: number) => {
+      const file = path.join(dir, `meminfo-${free}`)
+      writeFileSync(file, `MemAvailable: ${free * 1024 ** 2} kB\n`)
+      return { ...guard, TSL_HEAVY_MEMINFO: file }
+    }
+    const { full, suite } = START_MEMORY
+
+    it("each kind waits for its own memory, and --status prints the reading, the bounds and why the head waits", async () => {
+      const little = machine(full - 1)
+      expect(suite).toBeLessThan(full - 1)
+      const started = heavy(["--kind", "suite", "--", "true"], little)
+      expect([started.status, started.stderr]).toEqual([0, expect.stringContaining(`, ${full - 1}.0 GiB of memory available), load `)])
+      const child = start(["--kind", "full", "--", ...step("full")], little)
+      const because = (free: number, bound: number) => ` in ${process.cwd()}; ${free}.0 GiB of memory available, below ${bound}.0 GiB (it waits 15 min for that at most)`
+      const waiting = () => heavy(["--status"], little).stdout.trimEnd().split("\n").slice(1)
+      await until(() => expect(waiting()).toEqual([expect.stringContaining(because(full - 1, full))]))
+      expect(heavy(["--status"], little).stdout).toContain(` idle over the last 2 s (a run starts at 0 % or more over 0.1 s), 1-minute load `)
+      expect(heavy(["--status"], little).stdout.split("\n")[0]).toMatch(new RegExp(`, ${full - 1}\\.0 GiB of memory available \\(a full check starts at ${full} or more, a suite at ${suite}\\)$`))
+      // A train goes to the head: what the first run wrote when it was next no longer holds.
+      const train = start(["--kind", "suite", "--train", "--", ...step("train")], machine(suite - 1))
+      await until(() => expect(waiting()).toEqual([expect.stringContaining(because(suite - 1, suite)), expect.stringMatching(new RegExp(` in ${process.cwd()}$`))]))
+      expect(log()).toEqual([])
+      for (const run of [child, train]) run.kill("SIGTERM")
+      await Promise.all([child, train].map(exited))
+    }, 60_000)
+    it("starts after the longest wait, and prints what it lacked", () => {
+      const waited = heavy(["--kind", "suite", "--", "true"], { ...machine(1), TSL_HEAVY_MEMORY_WAIT_MS: "60" })
+      expect([waited.status, waited.stderr]).toEqual([0, expect.stringMatching(/ was idle over the last \d+ s, 1\.0 GiB of memory available, below \d+\.0 GiB after a wait of 0\.001 min\), load /)])
+    })
+    it("the memory file cannot be changed for the shared queue", () => {
+      const file = { TSL_HEAVY_MEMINFO: path.join(dir, "no-such-file") }
+      expect(heavy(["--status"], { ...guard, ...file }).stdout).toMatch(/, memory cannot be read\n$/)
+      const shared = heavy(["--status"], { ...guard, ...file, TSL_SLOT_DIR: "", XDG_STATE_HOME: dir }).stdout
+      expect(shared.includes("memory cannot be read")).toBe(readAvailableMemory() === null)
+    })
+  })
 })
 
 describe("one queue for the machine", () => {

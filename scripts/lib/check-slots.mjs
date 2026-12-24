@@ -113,6 +113,41 @@ export function idleMeter(windowMs, read = readCpuTimes, now = () => performance
   }
 }
 
+/**
+ * GiB of memory a run needs to start (T-P6-157): the measured peak of a run of its kind and room for what is live to grow.
+ * Measurements: scripts/check-steps/README.md.
+ */
+export const START_MEMORY = { full: 24, suite: 10 }
+/** A run that only memory holds back starts without it after this long: the memory may belong to somebody outside the queue. */
+export const MEMORY_WAIT_MS = 15 * 60_000
+
+/** GiB of memory the kernel can give out without swapping, or null where `file` cannot be read. */
+export function readAvailableMemory(file = "/proc/meminfo") {
+  try {
+    const kib = /^MemAvailable: +(\d+) kB$/m.exec(readFileSync(file, "utf8"))?.[1]
+    return kib === undefined ? null : Number(kib) / 1024 ** 2
+  } catch {
+    return null
+  }
+}
+
+/** A function that takes a reading and returns the lowest one of the last `windowMs`; null when memory cannot be read. */
+export function memoryMeter(windowMs, read = readAvailableMemory, now = () => performance.now()) {
+  let readings = []
+  return () => {
+    const free = read()
+    if (free === null) {
+      readings = []
+      return null
+    }
+    const at = now()
+    readings = [...readings.filter((reading) => at - reading.at <= windowMs), { at, free }]
+    return Math.min(...readings.map((reading) => reading.free))
+  }
+}
+
+const gib = (value) => `${value.toFixed(1)} GiB`
+
 const percent = (share) => `${(share * 100).toFixed(1)} %`
 
 const FULL_WORKERS = 8
@@ -308,13 +343,26 @@ function liveRuns(dir) {
   })
 }
 
+/** Why the head of the queue has no place, or null when the limits leave it one. */
+function noPlace(live, waiting) {
+  if (waiting.length === 0 || nextInQueue(live, waiting.slice(0, 1)) !== null) return null
+  const count = (kind) => live.filter((run) => run === kind).length
+  return `no place beside the live runs (full: ${count("full")}, suite: ${count("suite")})`
+}
+
+/** How the reason of a run begins that only the guard holds back. */
+const NEXT = "next in the queue; "
+
 const describeOwner = (owner) => (owner === null ? "unreadable owner" : `pid ${owner.pid} ${owner.label ?? owner.cwd ?? ""}`.trim())
 
-/** What runs and what waits, one line each (`heavy.mjs --status`). */
+/** What runs and what waits, one line each (`heavy.mjs --status`). A run that is next has written into its ticket why it waits. */
 export function describeQueue(dir) {
+  const waiting = queue(dir)
+  const full = noPlace(liveRuns(dir).map((run) => run.kind), waiting)
+  const why = (owner, index) => (index === 0 && full !== null ? full : owner.waitsFor)
   return [
     ...occupants(dir).map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`),
-    ...queue(dir).map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : ""} ${describeOwner(owner)}`),
+    ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : ""} ${describeOwner(owner)}${why(owner, index) ? `; ${why(owner, index)}` : ""}`),
   ]
 }
 
@@ -339,7 +387,9 @@ export class SlotTimeoutError extends Error {}
  * With `kind` ("full" or "suite") the call goes through the heavy-run queue: `train: true` goes to its head. A guard is
  * optional: with `minIdle` the run also waits until at least that share of the processor was idle over the last
  * `idleWindowMs`; with `maxLoad` alone, or where the processor times cannot be read, until the 1-minute load is at most
- * `maxLoad`. Both also wait until `settleMs` have passed since the last start. `slot.measure` is what the guard read.
+ * `maxLoad`. Both also wait until `settleMs` have passed since the last start. With `minMemory` the run waits as well until
+ * that many GiB of memory were available over the last `idleWindowMs`, for at most `memoryWaitMs`; memory that cannot be
+ * read holds nothing back. `slot.measure` is what the guard read; the owner record keeps it as `measure`.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command).
  */
 export async function acquireSlot(opts = {}) {
@@ -405,37 +455,56 @@ export async function acquireSlot(opts = {}) {
     return null
   }
   const meter = opts.minIdle === undefined ? null : idleMeter(opts.idleWindowMs ?? IDLE_WINDOW_MS, opts.readCpu)
+  const memory = opts.minMemory === undefined ? null : memoryMeter(opts.idleWindowMs ?? IDLE_WINDOW_MS, opts.readMemory)
+  const memoryWaitMs = opts.memoryWaitMs ?? MEMORY_WAIT_MS
+  let shortSince = null // when memory alone first held this run back
   let measure = null
   /** Why this queued run may not start now, or null when it is next and the guard allows it. */
   const heldBack = () => {
     const cpu = meter === null ? null : meter() // also while others are ahead: the window is full when the turn comes
+    const free = memory === null ? null : memory()
     const live = liveRuns(dir)
     const waiting = queue(dir)
     if (nextInQueue(live.map((run) => run.kind), waiting)?.token !== token) return `place ${waiting.findIndex((run) => run.token === token) + 1} of ${waiting.length} in the queue`
     if (meter === null && opts.maxLoad === undefined) return null
+    const available = free === null ? "" : `, ${gib(free)} of memory available`
     if (cpu === null) {
       const load = (opts.readLoad ?? (() => os.loadavg()[0]))()
       const maxLoad = opts.maxLoad ?? MAX_START_LOAD
-      measure = `the 1-minute load is ${load.toFixed(1)}`
-      if (!(load <= maxLoad)) return `next in the queue; ${measure}, above ${maxLoad}`
+      const reading = `the 1-minute load is ${load.toFixed(1)}`
+      measure = `${reading}${available}`
+      if (!(load <= maxLoad)) return `${NEXT}${reading}, above ${maxLoad}`
     } else {
-      if (cpu.share === null) return "next in the queue; measuring how much of the processor is idle"
-      measure = `${percent(cpu.share)} of the processor was idle over the last ${Math.round(cpu.ms / 1000)} s`
-      if (cpu.share < opts.minIdle) return `next in the queue; ${measure}, below ${percent(opts.minIdle)}`
+      if (cpu.share === null) return `${NEXT}measuring how much of the processor is idle`
+      const reading = `${percent(cpu.share)} of the processor was idle over the last ${Math.round(cpu.ms / 1000)} s`
+      measure = `${reading}${available}`
+      if (cpu.share < opts.minIdle) return `${NEXT}${reading}, below ${percent(opts.minIdle)}`
     }
     const settleMs = opts.settleMs ?? (cpu === null ? START_SETTLE_MS : IDLE_SETTLE_MS)
     const last = Math.max(0, ...live.map((run) => run.owner?.admittedAt ?? 0))
-    return Math.abs(Date.now() - last) < settleMs ? `next in the queue; the previous run started less than ${settleMs / 1000} s ago` : null
+    if (Math.abs(Date.now() - last) < settleMs) return `${NEXT}the previous run started less than ${settleMs / 1000} s ago`
+    if (free === null || free >= opts.minMemory) return null
+    shortSince ??= performance.now()
+    const minutes = `${memoryWaitMs / 60_000} min`
+    if (performance.now() - shortSince < memoryWaitMs) return `${NEXT}${gib(free)} of memory available, below ${gib(opts.minMemory)} (it waits ${minutes} for that at most)`
+    measure += `, below ${gib(opts.minMemory)} after a wait of ${minutes}`
+    return null
+  }
+  /** Writes why this run waits into its ticket, for `--status`; only a run that is next has a reason of its own. */
+  const explain = (reason) => {
+    const waitsFor = reason.startsWith(NEXT) ? reason.slice(NEXT.length) : null
+    if (waitsFor !== (owner.waitsFor ?? null)) writeOwner(mine, { waitsFor })
+    return { reason }
   }
   /** One admission attempt: `{ slot }` or `{ reason }`. The gate is only taken when this run looks admissible. */
   const admit = async () => {
     let reason = heldBack()
-    if (reason !== null) return { reason }
+    if (reason !== null) return explain(reason)
     const gate = await acquireSlot({ dir: path.join(dir, "gate"), slots: 1, signals: opts.signals })
     try {
       reason = heldBack()
-      if (reason !== null) return { reason }
-      writeOwner(mine, { admittedAt: Date.now() })
+      if (reason !== null) return explain(reason)
+      writeOwner(mine, { admittedAt: Date.now(), measure, waitsFor: null })
       const slot = take(`slot-${kind}-`, slots)
       return slot === null ? { reason: "its slot names are taken" } : { slot: { ...slot, measure } }
     } finally {

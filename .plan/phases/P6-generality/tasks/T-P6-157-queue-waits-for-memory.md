@@ -3,7 +3,7 @@ id: T-P6-157
 title: "The heavy-run queue starts a run only when the machine has memory for it"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf149-impl-T-P6-157
 claimed_at: 2026-12-24T22:08:15Z
 size: S
