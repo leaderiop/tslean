@@ -3,7 +3,7 @@ id: T-P6-121
 title: "check-plan holds more than one programme in the .tasks root: each programme has its own finding register, epics and exit"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: wf143-impl-T-P6-121
 claimed_at: 2026-12-24T15:58Z
 size: M
@@ -65,7 +65,7 @@ Without this task, programme 2 must either go into `FINDINGS.md` (which T-TRK-EX
 4. Edit PROTOCOL §15 and the README last, and run `npx vitest run tests/check-plan.test.ts` after each edit (it parses PROTOCOL §8).
 
 ## Acceptance criteria
-- [ ] Mandatory tests in `tests/check-plan.test.ts`, each green and each shown red against `main`'s `check-plan.mjs` or by a hand-applied mutant (handoff):
+- [x] Mandatory tests in `tests/check-plan.test.ts`, each green and each shown red against `main`'s `check-plan.mjs` or by a hand-applied mutant (handoff):
   - an `R` finding of `FINDINGS-R2.md` that no task closes is an error;
   - a task that closes an `R` finding and is not in T-ARC-EXIT's dependency closure is an error;
   - T-TRK-EXIT still must cover every B/T/C finding: removing one closer from its closure is an error;
@@ -74,9 +74,9 @@ Without this task, programme 2 must either go into `FINDINGS.md` (which T-TRK-EX
   - a finding id present in two registers is an error, and an `R` id in `FINDINGS.md` (or a `C` id in `FINDINGS-R2.md`) is an error;
   - a dormant programme (no epic directory) needs no register file and no exit; an active one without its register or its exit is an error;
   - `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` (after `--write` at the merge).
-- [ ] `npx vitest run tests/check-plan.test.ts` → exit 0
-- [ ] `node scripts/check-plan.mjs` → exit 0 on the branch, with the same warnings as on `main`
-- [ ] The tracker diff of step 3 shows only the programme column and grouping (handoff)
+- [x] `npx vitest run tests/check-plan.test.ts` → exit 0
+- [x] `node scripts/check-plan.mjs` → exit 0 on the branch, with the same warnings as on `main`
+- [x] The tracker diff of step 3 shows only the programme column and grouping (handoff)
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1); the diff touches `scripts/**`, so the implementer also runs it once (PROTOCOL §7 exception (a))
 
 ## Pitfalls
@@ -91,3 +91,38 @@ Without this task, programme 2 must either go into `FINDINGS.md` (which T-TRK-EX
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T16:03Z · wf143-impl-T-P6-121 · in-progress → review
+- Did: `scripts/check-plan.mjs`: a `PROGRAMMES` table (id, register, finding-id grammar, exit, epics) from which `EPIC_ORDER` is derived (R1's epics first, in today's order); every register is loaded into one map that records the programme of each id; V5 is judged per programme; dormancy by epic directory; a Programme column in the totals and one findings-coverage table per programme. `tests/check-plan.test.ts`: 16 new tests, 2 updated (`EPIC_ORDER`, the real repository's epics). PROTOCOL §15 and `.tasks/README.md`: programmes, registers, exits.
+- Acceptance:
+  - tests first: `npx vitest run tests/check-plan.test.ts` with `main`'s `check-plan.mjs` → exit 1, 18 failed (the 16 new and the 2 updated), 233 passed
+  - `npx vitest run tests/check-plan.test.ts tests/check-step-10-adapter.test.ts tests/check-step-10-plan-lint.test.ts tests/vitest-projects.test.ts` → exit 0, 307 passed (307) (load 45.28); `tests/check-plan.test.ts` was also run after the PROTOCOL and README edits → exit 0, 251 passed
+  - `node scripts/check-plan.mjs` → exit 0, 833 tasks, the 5 V11 warnings of `main` plus the stale-tracker warning a task branch has by design
+  - Tracker diff (step 3), on a scratch copy of `main` f3aa4498a with this script: `--write` → exit 0, then `--check-trackers` → exit 0. `.plan/TRACKER.md` is byte-identical. `.tasks/TRACKER.md` differs only in the Programme column of §1, and in §5 by one sentence of the note and the heading `### Programme R1`
+  - `TSL_CHECK_PROFILE=ci pnpm check`: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-121` → exit 0, 4 paths inside; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → exit 0. No generator of the §7 map reads a changed file, and no `packages/**` file changed.
+- Tree: rebased on `main` f3aa4498a. Hubs: none.
+- Baseline-only: yes (no failing test in the runs above; no full check was run)
+- Probes: 26 hand-applied mutants of `scripts/check-plan.mjs`, 26 killed, all by `tests/check-plan.test.ts`. One survived the first round (the malformed-id error raised for every letter, not only `R`) and got an assertion. Mutation → killing test:
+  - active set never filled; a missing register or a missing exit not reported; either one reported for a dormant programme → "asks nothing of a dormant programme, …" (the dormant pair also fails 40 and more other tests)
+  - malformed `R` id skipped; error raised for every letter; `R` grammar with loose digits → "rejects a malformed R id instead of skipping its row"
+  - `R` grammar without the letter → "accepts programme R2 beside R1, and an R id with a letter"
+  - duplicate within a register or across registers accepted; register grammar not checked; its error dropped → "rejects an id in the wrong register, …"
+  - unknown finding accepted → "names the task's own register for an unknown finding"
+  - finding of the other programme accepted → "rejects a task that closes a finding of the other programme, …"
+  - dropped task counted as a closer → "does not count a dropped task as closing a finding"
+  - uncovered finding accepted → "rejects an R finding that no task closes" is one of the 5 that fail
+  - exit closure over all registers → "accepts programme R2 beside R1, …" (12 fail)
+  - V5 only for R1; exit gap accepted → "requires T-ARC-EXIT to depend on every task that closes an R finding"
+  - V5 only for R2; programme exit judged as an epic exit → "still requires T-TRK-EXIT to depend on every T, B and C closer, …"
+  - epic-exit check skipped → "requires the exit of an R2 epic to depend on every task of the epic"
+  - coverage not grouped; empty group rendered → "shows each epic's programme in the totals …"
+  - unknown epic accepted → "rejects an epic that is in no programme beside an active R2"
+- Regenerated artifacts: none on the branch; the merge's `--write` changes `.tasks/TRACKER.md` as described above.
+- Flakes: none
+- Deviations:
+  1. No full check by the implementer, although the acceptance line names §7 exception (a): PROTOCOL §9.2 replaces it for this wave.
+  2. Three rules the Deliverables only imply: a task that closes a finding of another programme is an error (PROTOCOL §15 now says so); a malformed `R` id is an error, where a malformed B/T/C id is still skipped as before; a register that exists is read even while its programme is dormant, so its findings still need a closer.
+  3. One R1 change follows from the uniform dormancy rule: a `.tasks` root with no R1 epic directory no longer needs `FINDINGS.md`. The messages for R1 are unchanged, except that the "unknown epic" list of known codes now includes R2's.
+- Open: none.
+- Next: the programme-2 filing commit adds `.tasks/FINDINGS-R2.md`, the six epic directories and T-ARC-EXIT together. From the first epic directory on, the register and the exit are required, and the real-repository test expects all six epics.
