@@ -3,7 +3,7 @@ id: T-P6-108
 title: "A union of `string`, `number` or `Date` with one record (`DateInput | FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf142-impl-T-P6-108
 claimed_at: 2026-12-24T14:25Z
 size: M
@@ -153,3 +153,24 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
   - `h?.o` on an `h` that is never absent emits ill-typed Lean. Loud; reproduced on this branch without the new unions, not filed.
 - Step 4, exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `check-registries`, `check-links`, `check-ccr`, `npx vitest run tests/vitest-projects.test.ts`.
 - Next: only tests and the handoff change, so the next review re-runs F1 to F5, then the pre-merge gate and the solo full check (§7 exception (a), `schema.ts`). `main` has moved (T-P6-106 and plan commits): rebase first.
+
+### 2026-12-24T16:31Z · wf142-impl-T-P6-108 · in-progress → review
+- Did: rebased onto 13c0ff6c0 without conflict, then the missing rows of the review (89775a51d), in `packages/front/test/primitive-or-record-union.test.ts` and its fixture. No source file changed.
+- Findings, each mutant hand-applied to the rebased tree, `npx vitest run packages/front/test/primitive-or-record-union.test.ts` (13 passed before and after the mutants):
+  - F1 `kind !== undefined && kind !== "record"` → `kind !== undefined` → killed by `textOrGiven` (`TSL-E305`).
+  - F2 `kind !== "record" &&` dropped → killed by `arrayBelow`, and by `arrayBelowUnion` alone when the first row is taken out (`TSL-E305`, "an array", at `l`).
+  - F3 `"record" || "union"` → `"record"` → killed by `castToTagged` (`TSL-E305`, "a string").
+  - F4 `decl.members.every(shape)` → `true`, and → `some` → both killed by `bagSet` (`TSL-E101`).
+  - F5 `has("object") ? "record" : undefined` → `"record"` → killed by `besideSymbol` (`TSL-E103`).
+  - F6, correction of deviation 2 of the entry of 15:57Z. `main` failed `check-plan` for **13 seconds**: from the claim a72d31e01 (14:25:56Z) to dbb27117f (14:26:09Z), by the reflog of `main`. "Up to about 10 minutes" in my report was the run time of the whole claim script (started 14:15:55Z), wrongly given as the time of the lock: the script first waits for the load guard and for the lock. The lock was held for **under one minute**: the script stamps `claimed_at` after it takes the lock, and that says 14:25Z; the lock directory was gone at 14:25:59Z. Another agent also committed to `main` under the lock at 14:17:55Z.
+- Acceptance, on 89775a51d:
+  - the three `primitive-or-record-union` files → exit 0, 27 passed.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 9834 passed, 214 files, `RECORDED` e043dfa5c4e4f656.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-108` (45 paths), `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `check-registries`, `check-links`, `check-ccr`, `npx vitest run tests/vitest-projects.test.ts`.
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean; hub `packages/translate/src/expr.ts`: clean (`git merge-tree` against the branch of T-P6-129, exit 0; it has since released the hub).
+- Deviations: the whole suites of `packages/tsir` and `packages/translate` were NOT run again after this rebase. This change touches only a front test and its fixture; their last green runs are in the entry of 15:57Z, and the rebase brought T-P6-106 (front `lower/module.ts`), T-P6-121 and T-TRK-56 below them. The pre-merge gate of the review covers them.
+- Open: as before (T-P6-134, T-P6-135).
+- Next: review, solo (`schema.ts`).
