@@ -12,11 +12,22 @@ depends_on: [T-P6-114, T-P6-115]
 human_gate: null
 touches:
   - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/verify-project.test.ts"
+  - "packages/cli/test/verify-interrupt.test.ts"
+  - "packages/cli/test/support/verify-run.ts"
   - "packages/cli/test/report.test.ts"
+  - "packages/cli/test/report-wide.test.ts"
+  - "packages/cli/test/support/report-run.ts"
+  - "packages/cli/test/support/wide-child.ts"
   - "packages/translate/test/oracle.test.ts"
-  - "packages/cli/test/pipeline.test.ts"
+  - "packages/translate/test/oracle-native.test.ts"
+  - "packages/translate/test/support/oracle-process.ts"
   - "packages/translate/test/name-capture.test.ts"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/lower-panic-queries.test.ts"
+  - "packages/front/test/lower-panic-classes.test.ts"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
