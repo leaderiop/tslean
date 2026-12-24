@@ -1,6 +1,6 @@
 // T-P6-135: unions of primitives and one record as parameters, results, fields, elements and map values, in a recursive
 // family and with a discriminated union below the record: the DRT runs every function here
-// (`packages/drt/test/record-member-union.test.ts`), and `packages/translate/test/record-member-codec.test.ts` round-trips
+// (`packages/cli/test/drt-record-member-union.test.ts`), and `packages/translate/test/record-member-codec.test.ts` round-trips
 // their values in the real Lean compiler.
 
 export interface Options {

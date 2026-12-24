@@ -107,3 +107,8 @@ T-P6-108 refuses the form (`FORM_REFUSALS.recordMember`), so a function that tak
 - Reviewer duty R4: no regenerated artifact changes.
 - Hubs: none held.
 - Baseline-only: yes (the suites have no failure; the one above is on `main`).
+
+### 2026-12-24T22:54Z · orchestrator · repair after a red sentinel (PROTOCOL §9.2 rule 5)
+- The sentinel was red at bd2c6d424 on check-step 82-lean-seam: `packages/drt/test/record-member-union.test.ts` imported `packages/cli/src/pipeline` (rule (c), L5). The review had not run that step.
+- Did: its last describe block, the DRT against the real oracle, moved unchanged to `packages/cli/test/drt-record-member-union.test.ts`; the `SPAWNING_TESTS` row and the fixture comment follow. No source file changed.
+- `node scripts/run-check.mjs --step` with 82-lean-seam and ten other static steps: all passed. The two test files, `record-member-codec.test.ts` and `tests/vitest-projects.test.ts`: 25 passed.
