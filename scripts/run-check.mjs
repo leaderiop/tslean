@@ -40,6 +40,10 @@
  * unexpected failure fails, and so does a listed test that now passes or did
  * not run. Still-failing listed tests print `KNOWN-FAILURE <id>` on every run.
  *
+ * A failing test file is then re-run alone, once: when it failed at a 1-minute load above the start guard and passes
+ * alone it is a load flake (scripts/lib/load-flakes.mjs, T-P6-124). A run whose only failures are load flakes exits 0,
+ * prints a LOAD-FLAKES block for the handoff and ends with "passed with load flakes". Never on GitHub CI.
+ *
  * TMPDIR of every child is `<worktree>/.reports/tmp/check-<pid>`, removed at
  * the end of the run, green or red. Knobs: scripts/check-steps/README.md.
  *
@@ -76,6 +80,7 @@ import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
+import { editedSince, readTimes, recordLoadFlakes, rerunLoadFlakes, sampleLoad } from "./lib/load-flakes.mjs"
 
 
 // ---------------------------------------------------------------------------
@@ -266,6 +271,8 @@ const excludedFiles = []
 /** Check-steps whose green result on the same inputs was reused: they did not run either. */
 const reusedSteps = []
 const cleanups = []
+/** Test files whose failure was a load flake. A green run that has any never prints "all steps passed". */
+let loadFlakes = 0
 let finished = false
 
 function printSummary() {
@@ -293,7 +300,9 @@ function finish(code) {
       console.error(`run-check: cleanup failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
-  console.log(code === 0 ? "\nrun-check: all steps passed" : code === PARTIAL_EXIT ? partialBanner("the partial run passed") : `\nrun-check: FAILED (exit ${code})`)
+  const withFlakes = `passed with load flakes: ${loadFlakes} test file(s) failed under load and passed alone (quote the LOAD-FLAKES block in the handoff)`
+  if (code === 0) console.log(`\nrun-check: ${loadFlakes > 0 ? withFlakes : "all steps passed"}`)
+  else console.log(code === PARTIAL_EXIT ? partialBanner(loadFlakes > 0 ? withFlakes : "the partial run passed") : `\nrun-check: FAILED (exit ${code})`)
   process.exit(code)
 }
 
@@ -530,41 +539,51 @@ function runVitestCaptured(args) {
   })
 }
 
-/** Judge a parsed vitest report plus the vitest exit status. Returns 0 or 1 and prints the verdict. */
-function judgeVitest(report, vitestStatus, text = "", errorsFile = null) {
+/**
+ * Judge a parsed vitest report plus the vitest exit status, and print the verdict. `sound` is false when vitest itself
+ * failed or left no usable record: then `ok` is false whatever the tests did.
+ */
+function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = loadKnownFailures(KNOWN_FAILURES_FILE)) {
   let hookErrors = []
-  let ok = true
+  let sound = true
   if (errorsFile === null) {
     console.log("ratchet: no error record given: suite/file-level hook errors are NOT checked in this mode")
   } else {
     const record = readHookErrors(errorsFile)
     if ("problem" in record) {
       console.error(`ratchet: ${record.problem}`)
-      ok = false
+      sound = false
     } else hookErrors = record.errors
   }
-  const verdict = evaluateRatchet(report, loadKnownFailures(KNOWN_FAILURES_FILE), ROOT, hookErrors)
+  const verdict = evaluateRatchet(report, list, ROOT, hookErrors)
   for (const line of formatRatchet(verdict, KNOWN_FAILURES_FILE)) console.log(line)
-  ok = ok && verdict.ok
   const failedTests = verdict.known.length + verdict.unexpected.length
   if (/⎯ Unhandled (Errors?|Rejections?) ⎯/.test(text)) {
     console.error("ratchet: vitest reported unhandled errors: they fail the run even when every test passed")
-    ok = false
+    sound = false
   }
   if (vitestStatus === 0 && failedTests > 0) {
     console.error("ratchet: vitest exited 0 but the report contains failing tests; the report cannot be trusted")
-    ok = false
+    sound = false
   }
   if (vitestStatus !== 0 && failedTests === 0 && verdict.fileFailures.length === 0) {
     console.error(`ratchet: vitest exited ${vitestStatus} with no failing test in its report (crash, timeout or unhandled error)`)
-    ok = false
+    sound = false
   }
+  const ok = sound && verdict.ok
   console.log(
     `ratchet: ${report.numTotalTests ?? "?"} tests, ${verdict.unexpected.length} unexpected failure(s), ${verdict.known.length} known failure(s) still failing, ` +
       `${verdict.passing.length} listed test(s) now passing, ${verdict.missing.length} listed test(s) missing: ${ok ? "OK" : "FAILED"}`,
   )
-  return ok ? 0 : 1
+  return { ok, sound, verdict }
 }
+
+/**
+ * A load to judge by instead of the real one, for tests/load-flakes.test.ts: read only in the partial `--vitest-only`
+ * mode with a private TSL_SLOT_DIR, never in a full check.
+ */
+const LOAD_FOR_TESTS =
+  process.argv.includes("--vitest-only") && process.env.TSL_SLOT_DIR && process.env.TSL_LOAD_FOR_TESTS ? () => Number(process.env.TSL_LOAD_FOR_TESTS) : undefined
 
 async function runVitest(runTmp, extraArgs = []) {
   // vitest.config.ts applies the exclusion (same environment, same profile); this names each file once.
@@ -572,11 +591,37 @@ async function runVitest(runTmp, extraArgs = []) {
     console.log(skipLine(file, profile))
     excludedFiles.push(file)
   }
+  const startedAt = Date.now()
+  const load = sampleLoad(LOAD_FOR_TESTS)
+  try {
+    const first = await vitestRun(runTmp, extraArgs, loadKnownFailures(KNOWN_FAILURES_FILE))
+    if (first.ok) return 0
+    loadFlakes = await rerunLoadFlakes({
+      first,
+      samples: load.samples,
+      runAlone: (file) => vitestRun(runTmp, aloneArgs(file, extraArgs), loadKnownFailures(KNOWN_FAILURES_FILE).filter(({ id }) => id.startsWith(`${file} > `))),
+      edited: () => editedSince(startedAt, ROOT),
+      github: process.env.GITHUB_ACTIONS === "true",
+      record: (flakes) => recordLoadFlakes(slotDir, flakes),
+    })
+    return loadFlakes > 0 ? 0 : first.report === null ? first.status || 1 : 1
+  } finally {
+    load.stop()
+  }
+}
+
+/** The arguments that run `file` alone: the options of the first run (`--name=value`) without its file filters. */
+const aloneArgs = (file, extraArgs) => [...extraArgs.filter((arg) => arg.startsWith("-")), path.resolve(ROOT, file)]
+
+/** One vitest run under the ratchet, judged against `list`. */
+async function vitestRun(runTmp, extraArgs, list) {
   const reportPath = path.join(runTmp, "vitest-report.json")
   const errorsPath = path.join(runTmp, "vitest-errors.json")
-  rmSync(errorsPath, { force: true })
+  const timesPath = path.join(runTmp, "vitest-times.json")
+  for (const file of [reportPath, errorsPath, timesPath]) rmSync(file, { force: true }) // what an earlier run left must not be judged
   process.env.TSL_VITEST_ERRORS_FILE = errorsPath // read by scripts/lib/vitest-error-reporter.mjs in the vitest process
-  const args = ratchetVitestArgs(reportPath, extraArgs)
+  process.env.TSL_VITEST_TIMES_FILE = timesPath // read by the reporter of scripts/lib/load-flakes.mjs there
+  const args = ratchetVitestArgs(reportPath, ["--reporter=./scripts/lib/load-flakes.mjs", ...extraArgs])
   console.log(`> pnpm ${args.join(" ")}`)
   const { status, text } = await runVitestCaptured(args)
   let report
@@ -584,9 +629,9 @@ async function runVitest(runTmp, extraArgs = []) {
     report = JSON.parse(readFileSync(reportPath, "utf8"))
   } catch (error) {
     console.error(`ratchet: no readable vitest JSON report at ${reportPath} (${error instanceof Error ? error.message : String(error)}); vitest exited ${status}`)
-    return status === 0 ? 1 : status
+    return { root: ROOT, status, ok: false, sound: false, report: null, verdict: null, times: null }
   }
-  return judgeVitest(report, status, text, errorsPath)
+  return { root: ROOT, status, report, times: readTimes(timesPath), ...judgeVitest(report, status, text, errorsPath, list) }
 }
 
 // ---------------------------------------------------------------------------
@@ -603,7 +648,7 @@ if (ratchetOnly !== -1) {
   const errorsFile = errorsAt === -1 ? null : (process.argv[errorsAt + 1] ?? null)
   const report = JSON.parse(readFileSync(reportFile, "utf8"))
   const vitestStatus = Number(process.env.TSL_RATCHET_VITEST_STATUS ?? (report.numFailedTests > 0 ? 1 : 0))
-  const code = partialCode(judgeVitest(report, vitestStatus, process.env.TSL_RATCHET_VITEST_TEXT ?? "", errorsFile))
+  const code = partialCode(judgeVitest(report, vitestStatus, process.env.TSL_RATCHET_VITEST_TEXT ?? "", errorsFile).ok ? 0 : 1)
   if (code === PARTIAL_EXIT) console.log(partialBanner("the saved report was judged OK"))
   process.exit(code)
 }

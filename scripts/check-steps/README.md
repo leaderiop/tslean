@@ -98,6 +98,28 @@ The vitest phase's echo cuts every line at 10,000 characters and names how many 
 
 To add an entry, a human owner must accept the debt: give a real `reason`, an `owner`, and the task or decision that retires it. An entry never hides a different test of the same name (the file is part of the id). To judge a saved report only: `node scripts/run-check.mjs --ratchet-report <vitest.json>`.
 
+## Load flakes (T-P6-124)
+
+When the vitest phase has failures outside the list above, `run-check` re-runs each failing file alone, whole, once, in the slot it already holds (`scripts/lib/load-flakes.mjs`). A file is a **load flake** only if all of this holds:
+
+- the 1-minute load was above 24 (`MAX_START_LOAD`) while each of its tests failed. The load is sampled every 5 s; the highest value during the failed test counts. For a failed hook, whose time is not known, the lowest value during the whole file counts;
+- alone, it passes and vitest ends normally (its entries in `tests/known-failures.json` still fail);
+- alone, at least the same tests are collected and run;
+- no file of the worktree changed since the vitest phase began (`.md` files of `.plan/` and `.tasks/` apart). So do not edit a worktree while its check runs.
+
+If every failure is a load flake, the run exits **0** and its last line is `run-check: passed with load flakes: …`, never "all steps passed". Otherwise it exits **1**. Either way it prints one block for the handoff:
+
+```
+LOAD-FLAKES: 1 file(s) failed and were re-run alone, once; 1 load flake(s) (1-minute loads, guard 24)
+  packages/cli/test/scale-bound.test.ts: LOAD FLAKE
+    failed at load 55.4: packages/cli/test/scale-bound.test.ts > <describe> > <test>
+    alone at load 22.0: passed, 10 test(s)
+```
+
+Nothing is re-run on GitHub CI, after a vitest crash, for an error outside any test file, when the known-failures list does not match, or when more than 6 files failed (`MAX_RERUN_FILES`; the most seen under load in one check is 5, at a load up to 127). `TSL_CHECK_PROFILE` does not matter. `--vitest-only` re-runs too; give its vitest options as `--name=value`.
+
+**A real, rare bug can look like a load flake**, for example one that needs another file to run beside it. The flakes of all checks are therefore kept in `load-flakes.jsonl` in the slot directory, and the block asks for a task when a file has 3 in 14 days.
+
 ## Vitest projects
 
 `vitest.config.ts` defines three projects: `gherkin` (`features/**/*.steps.test.ts`, serial files), `spawning` (the explicit `SPAWNING_TESTS` list) and `unit` (everything else, parallel files; it is named so that it sorts after `spawning`, which must start first). A new Lean-free test file needs no edit; a new test file that starts a child process (directly or through a relative import such as `packages/translate/test/support/lean-probe.ts`) must be added to `SPAWNING_TESTS`, and `tests/vitest-projects.test.ts` fails until it is. Rule (d) of the classification test follows RELATIVE imports only (`./x`, `../x`): a test that reaches a spawner through a package alias or a workspace package name is not detected, so add such a file to `SPAWNING_TESTS` by hand. Do not use `vitest related` to choose files for `pnpm check`: it cannot see tests that run `packages/*/src` through a spawned CLI.
@@ -108,6 +130,6 @@ Three partial modes exist for working on the gate itself and for the pre-review 
 - `node scripts/run-check.mjs --vitest-only [file...]` runs only the vitest phase under the ratchet (optionally narrowed to some files). `pnpm check --vitest-only` forwards to it;
 - `node scripts/run-check.mjs --step <name>...` runs only the named check-step modules, in the order given, through the same path as `pnpm check` (each judged as a `> check-step` line and a `STEP` line; the per-run `TMPDIR`; a module numbered below 10 or above 19 after the heavy-phase slot and disk guard). No legacy chain, no `lake build EffectLean`, no vitest. A name is a module file name with or without `.mjs` (`72-tsir-goldens`, `72-tsir-goldens.mjs`) or, when exactly one module has it, its slug without the number (`tsir-goldens`). A bare number is refused, because two modules share 71 and two share 80. An unknown or ambiguous name, or `--step` with no name, exits **2** before any step runs and lists the modules. The first failing step ends the run with its own exit code, with or without `TSL_PARTIAL_OK`.
 
-All three print a `PARTIAL RUN` banner and, when the partial run succeeds, exit **3**, not 0. A failing partial run exits 1 (or the usual failure code). Scripts that deliberately use a partial run as an acceptance command (for example a task's "the ratchet still holds" line) set `TSL_PARTIAL_OK=1`, which turns exit 3 into 0; the banner is still printed. `pnpm check` itself has no such mode: exit 0 means the whole gate passed.
+All three print a `PARTIAL RUN` banner and, when the partial run succeeds, exit **3**, not 0. A failing partial run exits 1 (or the usual failure code). Scripts that deliberately use a partial run as an acceptance command (for example a task's "the ratchet still holds" line) set `TSL_PARTIAL_OK=1`, which turns exit 3 into 0; the banner is still printed. `pnpm check` itself has no such mode: exit 0 means the whole gate passed, if need be with load flakes (see above).
 
 Slot guards: the heavy phase exports `TSL_CHECK_SLOT_HELD=<pid>`; a `pnpm check` started inside it (any child process) refuses at once with exit 6 instead of waiting for a second slot, which with `TSL_SLOTS=1` would never come. A wait for a slot ends after `TSL_SLOT_WAIT_MIN` minutes (default 120) with exit 6, naming the holders.
