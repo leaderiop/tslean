@@ -3,7 +3,7 @@ id: T-P6-106
 title: "A class merged with an interface the type mapper refuses throws the whole extraction"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf141-impl-T-P6-106
 claimed_at: 2026-12-24T12:04Z
 size: S
@@ -53,7 +53,7 @@ T-P6-102 is the same symptom with another cause (a checker panic while the class
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/merged-class-records.test.ts` → exit 0: the program above, the overloaded method, a method that reads a field, the class with no field; `ok` stays extracted in each
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -96,3 +96,21 @@ T-P6-102 is the same symptom with another cause (a checker panic while the class
 - Step 4: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-106`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each.
 - Full check: not run (no approval), not rebased. Baseline-only: not measured.
 - Next: add the two rows, show each mutant killed, tick the mutants box, then back to review.
+
+### 2026-12-24T12:55Z · wf141-impl-T-P6-106 · in-progress → review
+- Did: `packages/front/test/merged-class-records.test.ts`: the two rows of F1 ("a static method, neither declaration exported") and F2 ("a static method, the interface first"), as the review gave them; 18 tests. `packages/front/src/lower/module.ts`: the comment of `refusedMergedRecord` now says which interfaces are looked for (top level of the same file, not a module augmentation or another script file). No code change.
+- Acceptance:
+  - `npx vitest run packages/front/test/merged-class-records.test.ts` → exit 0, 18 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical
+  - mutants: below
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 9822 passed, 213 files, record 5fbb9f4541cbc58c
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception applies)
+- Cheap gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-106` (3 paths inside); `gen-corpus-lean.mjs --check` (158 byte-identical); `gen-loop-examples.mjs --check`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh
+- Tree: 04cc58af66ce0fc0c5380cce20ffd6167bf28998 (commit 1ecfb3af6, before this entry); base 93c18deab, not rebased
+- Baseline-only: no full check run
+- Probes: the 2 surviving mutants re-applied, 2 killed: `isExported(other) &&` → "a static method, neither declaration exported"; `other.pos > statement.pos &&` → "a static method, the interface first" (each 1 failed, 17 passed). The 18 mutants of the first entry were not re-run: the code is unchanged.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none new
+- Open: none new
+- Next: reviewer: F1 and F2 are the only findings to re-check.
