@@ -3,7 +3,7 @@ id: T-P6-144
 title: "An optional field named as an Object.prototype member is read as absent where the object inherits it"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf146-impl-T-P6-144
 claimed_at: 2026-12-24T19:05Z
 size: S

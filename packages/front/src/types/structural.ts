@@ -13,7 +13,7 @@ import { encodeTypeInstance } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { canonicalJson, declIdOrRefusal, declaredTypeNames, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
+import { absentKinds, canonicalJson, declIdOrRefusal, declaredTypeNames, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, typeArgumentsOf } from "./naming.ts"
 import { mapType } from "./map-type.ts"
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -22,6 +22,23 @@ const TUPLE_MEMBER_PHRASE: Readonly<Record<TupleElementKind, string>> = {
   optional: "an optional",
   rest: "a rest",
   variadic: "a variadic",
+}
+
+/** The own names of `Object.prototype` (ECMA-262 §20.1.3 and §B.2.2), which every ordinary object inherits: the list of
+ * `TsLean.Unknown.objectPrototypeKeys`, compared with the running Node in `test/object-prototype-field.test.ts`. */
+export const OBJECT_PROTOTYPE_NAMES: ReadonlySet<string> = new Set([
+  "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+  "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+])
+
+/** The refusal of a record field the model could read as absent where the object inherits it (T-P6-144): the field has the
+ * name of an `Object.prototype` member and is optional or admits `undefined`. TypeScript lets an object without the key
+ * flow into both (`const e = { n: 1 }; const c: { toLocaleString: (() => string) | undefined } = e`), and the model fills
+ * the field with `none`, but a read of it finds the inherited member. A required field that does not admit `undefined`
+ * has no absent value to fill in: the widening of an object without the key is refused by the translator (`TSL-E512`). */
+export function inheritedFieldRefusal(ctx: TypeMapContext, field: TsirField, at: Node, label: string): Diagnostic | undefined {
+  if (!OBJECT_PROTOTYPE_NAMES.has(field.name) || !(field.optional || absentKinds(field.type).has("undef"))) return undefined
+  return refuse("TSL-E310", at, ctx.sourceFile, `${label}field \`${field.name}\` ${field.optional ? "is optional" : "admits `undefined`"} and \`Object.prototype\` has a member of that name (TSL-E310): on an object without its own \`${field.name}\`, a read answers the inherited member, not \`undefined\` — rename the field`, ctx.repoRoot)
 }
 
 export function mapTuple(
@@ -289,7 +306,10 @@ export function mapObject(
       }
       const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, unknownField && passthroughField(ctx, prop))
       if (isDiagnostic(mapped)) return mapped
-      fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+      const field: TsirField = { name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") }
+      const inherited = inheritedFieldRefusal(ctx, field, at, "")
+      if (inherited !== undefined) return inherited
+      fields.push(field)
     }
   } finally {
     expanding.delete(handleId)

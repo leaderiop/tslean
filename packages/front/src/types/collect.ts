@@ -9,12 +9,12 @@ import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { dataClassOf, registerDataClassRecord, serviceTable } from "../adapters/effect.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
-import { caches, checkpointTypeMap, declareType, noteDeclSite, retractType, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declarationSpan, declareType, noteDeclSite, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
 import { declIdOrRefusal, declRefs, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyNameOf, propertyShape, typeRefs } from "./naming.ts"
-import { callableObjectRefusal, callableShape } from "./structural.ts"
+import { callableObjectRefusal, callableShape, inheritedFieldRefusal } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
 import { qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
@@ -459,10 +459,25 @@ function collectTypeDeclsOnce(
     caches(ctx).diagnostics.push(diagnostic)
   }
 
+  const nameOf = new Map<TypeId, Gathered>(interfaces.map((entry) => [entry.id, entry]))
+
+  // A field the object may inherit from `Object.prototype` (T-P6-144), in every record of the collection whatever path mapped
+  // it: an interface or a class (alone or merged), the variant of a union (refused at the alias of the union), a type literal
+  // or an intersection (refused where it is spelled; the alias that names it is refused as its dependent below).
+  for (const decl of [...caches(ctx).decls.values()]) {
+    if (decl.k !== "record" || refused.has(decl.id)) continue
+    const anchor = nameOf.get(decl.id) ?? [...caches(ctx).unionsWithVariant(decl.id)].map((union) => anchorOf.get(union)).find((entry) => entry !== undefined)
+    const refusal = decl.fields.map((field) => inheritedFieldRefusal(ctx, field, anchor?.declaration ?? ctx.sourceFile, `${anchor?.name ?? decl.name} is refused: `)).find((r) => r !== undefined)
+    if (refusal === undefined) continue
+    const site = anchor === undefined ? declarationSpan(ctx, decl.id) : undefined
+    const diagnostic: Diagnostic = site === undefined ? refusal : { ...refusal, span: site }
+    refused.set(decl.id, diagnostic)
+    caches(ctx).diagnostics.push(diagnostic)
+  }
+
   // Transitive refusal (T-P0-28): anything that mentions a refused type is
   // refused with the root cause's code, to a fixpoint — a declaration, an
   // interface or an alias, never silently emitted around a hole.
-  const nameOf = new Map<TypeId, Gathered>(interfaces.map((entry) => [entry.id, entry]))
   const refuseDependent = (id: TypeId, at: Node, label: string, dependency: TypeId): void => {
     const root = refused.get(dependency)!
     const code = (root.code in TYPE_CODES ? root.code : "TSL-E116") as TypeDiagnosticCode
