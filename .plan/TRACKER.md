@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 33 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 493 |
+| `done` | 494 |
 | `dropped` | 18 |
 | **total** | **561** |
 
@@ -602,7 +602,7 @@ Sizes: S = 224, M = 254, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-126](phases/P6-generality/tasks/T-P6-126-expression-chain-depth-one-extraction.md) | expression-chain-depth extracts its fixture once, not in every test, so its tests stop running into the 30 s timeout | process | S |  | — |  | `done` | wf141-impl-T-P6-126 |
 | [T-P6-127](phases/P6-generality/tasks/T-P6-127-writes-through-a-chain-on-a-nilable-local.md) | A mutating call through `?.` on a local that may be nil (`d?.setTime(4)`, `xs?.push(3)`, `s?.add(k)`) emits ill-typed Lean | translate | S |  | T-P6-105 |  | `todo` | — |
 | [T-P6-128](phases/P6-generality/tasks/T-P6-128-union-tag-through-a-chain-on-both-nils.md) | The tag of a union read through `?.` on `U \| null \| undefined` (`u?._tag`) emits ill-typed Lean | translate | S |  | T-P6-105 |  | `todo` | — |
-| [T-P6-129](phases/P6-generality/tasks/T-P6-129-present-index-into-an-optional-binding.md) | A present index read bound to a wider optional type emits well-typed Lean | translate | S |  | T-P6-104 |  | `claimed` | wf143-impl-T-P6-129 |
+| [T-P6-129](phases/P6-generality/tasks/T-P6-129-present-index-into-an-optional-binding.md) | A present index read bound to a wider optional type emits well-typed Lean | translate | S |  | T-P6-104 |  | `done` | wf143-impl-T-P6-129 |
 | [T-P6-130](phases/P6-generality/tasks/T-P6-130-class-row-of-a-refused-record.md) | The row of a class stays `extracted` when the type mapper refused its record | front | S |  | T-P6-106 |  | `todo` | — |
 | [T-P6-131](phases/P6-generality/tasks/T-P6-131-external-types-with-both-nils.md) | An external call whose type holds `T \| null \| undefined` (`m.get(k)` on a `Map<string, number \| null>`, `xs.at(0)` on a `(number \| null)[]`) is declared with `Option` and emits ill-typed Lean | translate | S |  | T-P6-105 |  | `done` | wf142-impl-T-P6-131 |
 | [T-P6-132](phases/P6-generality/tasks/T-P6-132-non-null-assertion-on-both-nils.md) | A non-null assertion on a `T \| null \| undefined` (`x!`, `m.get(k)!`, `x as T`) emits ill-typed Lean | translate | S |  | T-P6-131 |  | `todo` | — |
