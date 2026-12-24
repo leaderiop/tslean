@@ -3,7 +3,7 @@ id: T-P6-146
 title: "`mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate`"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-146
 claimed_at: 2026-12-24T19:33Z
 size: S

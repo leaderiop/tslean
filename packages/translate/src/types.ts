@@ -134,23 +134,25 @@ function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: Typ
 /** The library models whose Lean type is the adapter's own (`effectLeanType`), not the `TsLean.TslValue` of a library value. */
 const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, "pkg:effect/Result#Result", "pkg:effect/Option#Option"])
 
-/** Does `type` mention an Effect adapter type anywhere in it (an element, a component, a library type argument, a
- * function's parameter or result)? References are not followed. Such a value is no `TslValue`, so it has no tsl-value/0
- * codec (T-P5-03b: the DRT oracle and the record codecs refuse it, as `unknown` and `RegExp`). */
+/** Does `type` mention an Effect adapter type anywhere in it (an element, a component, a map's key or value, a library
+ * type argument, a function's parameter, result or thrown type)? The positions are those of `mentionsDate`, and
+ * references are not followed. Such a value is no `TslValue`, so it has no tsl-value/0 codec (T-P5-03b: the DRT oracle
+ * and the record codecs refuse it, as `unknown` and `RegExp`). */
 export function mentionsEffect(type: TsirType): boolean {
   switch (type.k) {
     case "lib":
       return EFFECT_ADAPTER_MODELS.has(type.model) || type.args.some(mentionsEffect)
     case "array":
+    case "set":
       return mentionsEffect(type.elem)
     case "tuple":
       return type.elems.some(mentionsEffect)
     case "option":
       return mentionsEffect(type.some)
     case "map":
-      return mentionsEffect(type.value)
+      return mentionsEffect(type.key) || mentionsEffect(type.value)
     case "fn":
-      return type.params.some(mentionsEffect) || mentionsEffect(type.result)
+      return type.params.some(mentionsEffect) || mentionsEffect(type.result) || (type.throws !== null && mentionsEffect(type.throws))
     default:
       return false
   }
