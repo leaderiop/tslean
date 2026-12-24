@@ -3,7 +3,7 @@ id: T-P6-116
 title: "A package suite that passed on a tree is not run again on the same tree"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf138-impl-T-P6-116
 claimed_at: 2026-12-24T02:09Z
 size: M
@@ -112,3 +112,25 @@ The 87 agents were 25 implementers, 36 reviewers, 13 fixers and 13 trains. Revie
 - Deviations: 1. full check not repeated after the rename: accepted (the tripwire test is green here; the solo run is the reviewer's). 2. an earlier full check stopped: accepted. 3. access times for `packages/cli` only: accepted on the closure above. 4. load read before and after the run, not at the failure: accepted; of the three files I re-ran only `lean-toolchain.test.ts` (green), the solo run covers `analyze.test.ts` and `drt-gate.test.ts`. 5. `SPAWNING_TESTS` entry: accepted (§8). 6. no reuse with another environment: accepted.
 - Open: none
 - Next: implementer closes F1 to F4 with `mutation → killing test` lines. The next review re-runs those four mutants, then the solo full check and the merge.
+
+### 2026-12-24T03:40Z · wf138-impl-T-P6-116 · in-progress → review
+- Did (commit a6694798d): F1 to F4 closed with tests, no change to the key or to what is recorded. The optional line is added to `scripts/heavy.mjs`.
+  - [x] **F1**: new test "a red run takes the green record away also when the worktree changed during it and was then restored" (green, `--fresh` red with an edit during the run, tree restored: the suite runs again).
+  - [x] **F2**: "changes with the order of PATH" now compares the same three entries in two orders. The former case is kept as "a new directory in PATH".
+  - [x] **F3**: all three values stay in the key; one test each, "changes with os.hostname()", "… os.release()", "… os.arch()".
+  - [x] **F4**: the field stays; new test "changes with the script that computes it: another checkout's copy may be called" (two identical copies of the module give one key, a copy with one more comment another).
+  - Optional: before it queues, a package suite without a reusable record prints `heavy: nothing to reuse: <reason>`. The reason is what makes the key unknown (for example the file that is not clean), or `no green record for key <16 hex> (command, code, packages, tools, machine and environment)`. It does not say which part differs. Not printed with `--fresh`, nor for commands that have no record.
+- Mutations, hand-applied one at a time, each followed by the whole `tests/suite-record.test.ts` (mutation → killing test):
+  - F1 `exitCode === 0 && !unchangedSince(…)` → `!unchangedSince(…)` → the F1 test
+  - F2 `[...new Set(…)].sort().join(":")` → "changes with the order of PATH"
+  - F3 without `os.hostname()` / `os.release()` / `os.arch()` → the test of that name, for each
+  - F4 script hash → `0` → "changes with the script that computes it …"
+  - new line: removed, or printed also with `--fresh`, or without the unknown reason → "says why nothing was reused, before it waits"; without the null check → "other commands and the full check always run …"
+- Acceptance:
+  - `npx vitest run tests/suite-record.test.ts` → exit 0, 68 passed
+  - `npx vitest run tests/check-plan.test.ts` → exit 0 (in the run below)
+  - `node scripts/check-plan.mjs` → exit 0, 821 tasks valid
+  - `TSL_CHECK_PROFILE=ci pnpm check` exits 0: deferred to §9 step 5
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-lean-seam.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-116` 0; `npx vitest run` of suite-record, check-plan, test-tree-purity, heavy-queue, vitest-projects, pipe-12-lean-scripts and `packages/cli/test/lean-toolchain.test.ts` → exit 0, 438 passed. No package and no check-step input is touched, so no package suite and no step was run.
+- Deviations: the full check was not run in this round. §7 exception (a) was used once in the first round (exit 1: one unexpected failure, since fixed), so no full check has been green on this branch yet; the reviewer's solo run is the first on the final tree. baseline-only: not established.
+- Open: none. / Next: review, then the solo full check.
