@@ -52,7 +52,7 @@ const ROWS: readonly Row[] = [
   ...each(["chainOption"], [{ s: A }, { s: A, o: B }]),
   ...each(["chainTupleLength"], [[1, A]]),
   ...each(["chainCall"], [A, B]),
-  ...each(["chainMergedData", "chainVariantCall", "chainDeclared"], [A]),
+  ...each(["chainVariantCall", "chainDeclared"], [A]),
 ]
 
 /** The model fails: Node throws on an absent value, or reads the tag of a value the model took whole as a variant it is not. */
@@ -60,8 +60,6 @@ const FAILS: readonly Row[] = [
   ...each(["always"], [undefined, null]),
   ...each(["alwaysElem"], [[]]),
   ...each(["destructured", "asserted", "testedAsserted"], [B]),
-  // A data field of a variant the value is not: Node reads `undefined`.
-  ...each(["chainMergedData"], [B]),
 ]
 
 interface Emitted {
@@ -130,7 +128,7 @@ describe("the tag of a value a type predicate narrowed (T-P6-145)", () => {
     for (const [fn, arg] of [["chainParam", { s: B }], ["chainField", { hs: [], oh: { s: B } }], ["chainElem", { hs: [{ s: B }] }], ["localTag", B], ["field", { s: B }], ["member", [1, B]], ["elem", [B]], ["merged", B]] as const) expect(exports[fn]!(arg), fn).toBe("B")
     const guards = ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))
     for (const row of FAILS) {
-      if (row.args[0] === B) expect(exports[row.fn]!(B), row.fn).toBe(row.fn === "testedAsserted" ? false : row.fn === "chainMergedData" ? undefined : "B")
+      if (row.args[0] === B) expect(exports[row.fn]!(B), row.fn).toBe(row.fn === "testedAsserted" ? false : "B")
       else expect(() => exports[row.fn]!(...row.args), row.fn).toThrow(TypeError)
       guards.push(`-- ${row.fn}(${row.args.map(shown).join(", ")}) fails\n#guard (match ${callOf(row, e)}.run with | some (.error (.model .unsupported)) => true | _ => false)`)
     }

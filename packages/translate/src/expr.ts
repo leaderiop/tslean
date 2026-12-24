@@ -470,6 +470,7 @@ function refuseMemberWhole(m: MemberNarrowing): never {
  * field is refused, and the tag is read by {@link storedUnionTag}. `undefined` when the receiver is no such value. */
 function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Emission | undefined {
   const obj = expr.obj
+  if (expr.optionalChain) return undefined
   const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(obj.obj.type, obj.name, ctx) : obj.k === "index" ? presentStored(obj, ctx) : undefined
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)

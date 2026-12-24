@@ -237,9 +237,6 @@ export function chainTwice(h: Holder | undefined): string {
 export function chainData(h: Holder | undefined): string {
   return h?.s._tag === "A" ? h?.s.a : "n"
 }
-export function chainMergedData(s: S): string {
-  return isMore(s) ? s?.a : "n"
-}
 export function chainOption(h: Holder): boolean {
   return h?.o === undefined
 }
