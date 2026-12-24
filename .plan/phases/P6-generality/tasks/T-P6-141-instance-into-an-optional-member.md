@@ -3,7 +3,7 @@ id: T-P6-141
 title: "A new instance passed as an interface with an optional member loses the method or getter that supplies it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf147-impl-T-P6-141
 claimed_at: 2026-12-24T19:33Z
 size: S
@@ -56,8 +56,8 @@ Measured on the branch of T-P6-120 (base `ca0c0a0ad`), which changes the constru
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/instance-into-optional-member.test.ts` → exit 0, red before the fix: an optional method, a required method, a getter and an inherited method are refused; an absent member is extracted
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The constructor of a merged class (T-P6-120).
@@ -83,3 +83,18 @@ Measured on the branch of T-P6-120 (base `ca0c0a0ad`), which changes the constru
 - Deviations: 1. touches +`packages/front/src/types/context.ts` (plan commit b8967c81a). 2. The claim commit dcec8f8eb left `check-plan` failing on `main` (V10: T-TRK-52 shares `exact.ts`) for a few minutes, until 028ca95aa added T-P6-141 to its `depends_on`. 3. EL-COMP-007 §6 does not state the rule yet: T-P6-110 holds the file; filed as T-P6-151.
 - Open: T-P6-151. An instance handed to an uncontracted external (`Array.from<I>([new C()])`) stays extracted: the external is opaque in Lean, nothing is filled with `none`. A `Map` of instances and a union of classes into `I` stay extracted and the translator refuses them (`TSL-E512`).
 - Next: the reviewer runs `packages/front` once and merges.
+
+### 2026-12-24T21:03Z · wf147-rev-T-P6-141 · review → done
+- Verdict: approved; merged under §9.2. Diff inside touches, tracker diff empty. The three deviations are accepted: a refused method leaves no function in the TSIR (row `refusedMethod`), so `types/context.ts` is needed; the V10 slip is fixed on main; the spec text is T-P6-151's.
+- Added in review: the row `optionCast` (`(b ? new Req() : undefined) as I`). It kills a mutant that survived: the prototype position lost where an option lands in its payload (`src.k === "option"` in `missingField`).
+- Acceptance, run by the reviewer:
+  - `npx vitest run packages/front/test/instance-into-optional-member.test.ts` → exit 0, 44 passed; with `packages/front/src` of main: 36 failed, 8 passed.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 218 files, 9932 passed (record 97955287b2004ee6, rebased onto c58e08d8c).
+  - `pnpm check`: deferred to the sentinel (§9.2).
+- Mutations (14 hand-applied, against the task test and `flow-relations-below.test.ts`): 12 killed (the walk begun inside; the position lost at an option target, option to option, option source, union variant, union with a record member; the walk ended at the first unheld field; the refusal removed; getters, methods, inherited members not noted; the `statement` guard dropped). 2 equivalent survivors: fields noted too (the record holds every field, so the key is never missing), and the class-kind guard (the implementer's argument; `interface X extends C {}` holds `inner` as a field).
+- Probes: an instance that passes through a plain record type first (local, function result, constant, cast, conditional, array, nested field) is refused by the older own-key rule; a quoted method name, `satisfies`, `Partial<I>`, a generic call, `reduce`, `switch`, an array spread, an async result, narrowed options, a union of two classes and an annotated pattern (`const { inner }: I = new Req()`, T-P6-137) are refused. `Array.from<I>([new C()])` goes to an opaque external and `Map<string, C>` into `Map<string, I>` is refused TSL-E512, as the implementer says.
+- Gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-141`, `gen-{tsir-goldens,corpus-lean,loop-examples} --check` → exit 0 each. Check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 85-extract-callers, 88-census-generality-fresh → exit 0 each (on the tree rebased onto 1b6d00133; the first census run was ended by the reviewer's own 280 s limit). The 8 files the wave names → 312 passed (same tree).
+- Main moved after the suite (T-P6-137, T-P6-111): rebased onto d5bc14afd; typecheck, hygiene, the three generators and 25 test files (the task's, annotated-pattern, destructuring, exact, flow, class, typeof-value, conversion-point-guard, vitest-projects) → exit 0, 1403 passed. The check-steps and the suite were not run again.
+- Regenerated artifacts (R4): none listed, all three `--check` clean.
+- Baseline-only: not measured (no full check).
+- Flakes: none.
