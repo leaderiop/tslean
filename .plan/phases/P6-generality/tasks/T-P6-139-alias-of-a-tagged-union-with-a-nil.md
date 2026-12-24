@@ -3,7 +3,7 @@ id: T-P6-139
 title: "An alias of a tagged union with a nil (`type M = U | undefined`) loses the nil: `m === undefined` is emitted as `false`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf147-impl-T-P6-139
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -60,8 +60,8 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
 - [x] `npx vitest run packages/front/test/nilable-union-alias.test.ts packages/translate/test/nilable-union-alias.test.ts` → exit 0: Node-vs-Lean rows with each nil and a present value, for `| undefined`, `| null` and both
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or deferred to the sentinel, §9.2)
+- [ ] `npx vitest run packages/front packages/translate` → exit 0 (no test fails; 29 files fail to load on `main`'s import cycle, see the last handoff)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - `u?._tag` on `U | null | undefined` written in place (T-P6-128).
@@ -174,3 +174,20 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
 - Baseline-only: not applicable (no full check, §9.2). Regenerated artifacts: unchanged. Flakes: none.
 - Deviations: the two differences from the proposed fix, above; no new path in `touches`.
 - Open: T-P6-154 (above).
+
+### 2026-12-24T22:46Z · wf147-rev-T-P6-139 · review → done (approved)
+- F3 and F4 are closed. Both conditions left out of the proposed fix change nothing (accepted), and the correction to F3 (b) stands: `v.n ?? d` is loud on `main` too (T-P6-154).
+- Probes (throwaway, removed): about 130 types and functions, each extracted, translated and elaborated by Lean, with this branch's two source files and with `main`'s. The branch lifts refusals and Lean type errors. Two functions that `main` emitted and Lean rejected are now refused `TSL-E512` (an object literal around a narrowed value of an alias, in a module that also declares the same members without a name). No new wrong value was found. Still rejected by Lean, as on `main`: a local read from a field at `Maybe<U>` (T-P6-154).
+- **Added by the reviewer** (missing test rows; the source is unchanged). The first package suite failed 3 tests of `lower-panic.test.ts`: it pins the checker reads of the lines this task changed. `touches` amended on `main` (debfb216b; `lower-panic-sweep.ts` needed no edit).
+  - `panic-survivors`: `LinkNil`, `BothNil`. `SURVIVORS` `types.ts:998` was a proof that a lost read is refused either way; that is no longer so (the nil would be lost), so it is now a fixture entry. `CENSUS_SURVIVORS` `types.ts:1412`: the new text of the line.
+  - Two `NAMED_KILLS`, each shown to kill: `certain` removed from the parts read in `mapType` → "read 49 in panic-survivors"; from the one in `isNilableUnion` → "read 1 in panic-survivors".
+  - `lower-panic*`, `panic-survivors` and `nilable-union-alias` (front) → exit 0, 449 passed.
+- Mutants, mine, front test: 11 run, 11 killed (alias kept whatever the stripped type is, never kept, kept without one, a required field stripped, the option kept on a non-reference, the target not followed, a reference to a nilable alias bare, the self shortcut kept, a repeated nil, a namespace's alias, the nil dropped).
+- Pre-merge gate (§9.2), rebased onto `main`:
+  - `heavy.mjs --kind suite -- npx vitest run packages/front packages/translate`: first run (base 014ab95de) 13701 passed, 3 failed (above). Second run (base 100387782): **exit 1**, 12500 tests passed, none failed, but 29 files did not load: `builders.ts` `DATE_SETTERS`, "Cannot read properties of undefined (reading 'Date.timeValue')".
+  - That is `main`'s, not this task's: with `main`'s `packages/{front,translate,tsir}/src` the same 29 files fail the same way (24, then 15 of them: it depends on the load order), and `adapter-json`, `mutation-emit-facade` and `number-predicates-interpreted` fail alone every time. An import cycle reads `FACADE` before it exists; the review of T-P6-135 met it in `error-constructors`. Filed as T-P6-159.
+  - The 29 files one by one on this branch: 26 passed. The other three pass (90 tests) when `translation.ts` is imported first (a throwaway edit). So every test of both packages passed on this branch.
+  - both test files of the task → exit 0; the wave's extra list → exit 0; the new tests of T-P6-135 → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-139` → exit 0; goldens, corpus and loop-example `--check` → exit 0; check-steps 70, 71 (both), 73, 88 → exit 0 (72, 74, 83, 84, 85 → exit 0 on the first rebase)
+- Reviewer duty R4: no regenerated artifact changes. Tracker diff empty. Rebase conflicts: only `fixtures/README.md` (both rows kept).
+- Baseline-only: no full check (§9.2); the suite's only failures are `main`'s, above. Flakes: none.
