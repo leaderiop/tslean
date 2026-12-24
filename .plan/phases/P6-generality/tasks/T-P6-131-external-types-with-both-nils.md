@@ -3,7 +3,7 @@ id: T-P6-131
 title: "An external call whose type holds `T | null | undefined` (`m.get(k)` on a `Map<string, number | null>`, `xs.at(0)` on a `(number | null)[]`) is declared with `Option` and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf142-impl-T-P6-131
 claimed_at: 2026-12-24T14:13Z
 size: S

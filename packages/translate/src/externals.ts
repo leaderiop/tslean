@@ -54,7 +54,7 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
     case "tuple":
       return type.elems.length === 0 ? "Unit" : `(${type.elems.map((e) => generalisedType(e, vars)).join(" × ")})`
     case "option":
-      return `(Option ${generalisedType(type.some, vars)})`
+      return `(${type.none === "both" ? "TsLean.Nilable" : "Option"} ${generalisedType(type.some, vars)})`
     case "map":
       return `(TsLean.JsMap ${generalisedType(type.value, vars)})`
     case "set":

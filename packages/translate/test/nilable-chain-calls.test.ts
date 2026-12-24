@@ -211,7 +211,7 @@ describe("a library call through an optional chain on `T | null | undefined` (T-
     }
     const library = expect.objectContaining({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("the library call `lib:es/Array#prototype.reduce` on an optional-chain receiver whose value is `T | null | undefined`") })
     expect(refused(mod)).toEqual([["bothNils", library], ["oneNil", library]])
-    // The same call as an external (no front end records one today: it refuses `match`, the member that returns `null`).
+    // The same call as an external (the front end records one for `x?.at(0)` over `(number | null)[] | undefined`, T-P6-131).
     const external = JSON.parse(JSON.stringify(mod), (_, v) => (v?.k === "libCall" ? { ...v, k: "extCall", ext: "x:t/nullable", model: undefined, form: undefined } : v)) as TsirModule
     const detail = expect.objectContaining({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("the external call `x:t/nullable` on an optional-chain receiver whose value is `T | null | undefined`") })
     expect(refused(external)).toEqual([["bothNils", detail], ["oneNil", detail]])
