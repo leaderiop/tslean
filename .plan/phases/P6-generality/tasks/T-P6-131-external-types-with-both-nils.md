@@ -3,9 +3,9 @@ id: T-P6-131
 title: "An external call whose type holds `T | null | undefined` (`m.get(k)` on a `Map<string, number | null>`, `xs.at(0)` on a `(number | null)[]`) is declared with `Option` and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf142-impl-T-P6-131
+claimed_at: 2026-12-24T14:13Z
 size: S
 priority: normal
 depends_on: [T-P6-105]
@@ -14,6 +14,8 @@ touches:
   - "packages/translate/src/externals.ts"
   - "packages/translate/test/nilable-externals.test.ts"
   - "packages/translate/test/fixtures/nilable-externals/**"
+  - "packages/translate/test/nilable-chain-calls.test.ts"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
