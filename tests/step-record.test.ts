@@ -136,6 +136,19 @@ describe("a change of one input runs the step", () => {
     expect(open({}, inputs).reused).toBeNull()
   })
 
+  it("the content of an optional file that exists", () => {
+    put("lakefile.lean", "one")
+    green()
+    put("lakefile.lean", "two")
+    expect(open()).toMatchObject({ reused: null, note: null })
+  })
+
+  it("the variable TSL_LAKE, also when the other Lean says the same version", () => {
+    green()
+    env.TSL_LAKE = stub("bin/other-lake", "Lean (version 1)")
+    expect(open()).toMatchObject({ reused: null, note: null })
+  })
+
   it.each(["TSL_LAKE_TIMEOUT_MS", "QADI_ROOT", "NODE_OPTIONS", "LEAN_PATH", "LAKE_HOME", "ELAN_TOOLCHAIN", "LD_PRELOAD", "GIT_DIR", "GODEBUG", "UV_X", "Z3_X", "LC_ALL", "LANG", "TZ", "CI"])("the variable %s, set and changed", (name) => {
     green()
     env[name] = name === "TZ" ? "UTC" : "0"
@@ -362,9 +375,11 @@ export function run() {
     expect(first.out).not.toContain("reused")
     const second = full()
     expect(second.ran).toBe(false)
-    expect(second.out).toMatch(/^REUSED 11-slow [0-9a-f]{64} 20\S+Z$/m)
     expect(second.out).not.toMatch(/STEP 11-slow/)
-    expect(second.out).toMatch(/STEP-SUMMARY \(1 steps.*; 1 step\(s\) reused, not run\)/)
+    const [steps, summary] = second.out.split("STEP-SUMMARY")
+    expect(steps).toMatch(/^REUSED 11-slow [0-9a-f]{64} 20\S+Z$/m)
+    expect(summary).toMatch(/^ \(1 steps.*; 1 step\(s\) reused, not run\)/)
+    expect(summary).toMatch(/^ {2}REUSED 11-slow [0-9a-f]{64} 20\S+Z$/m)
     put("src/a.ts", "a fault")
     expect(full().ran).toBe(true)
   })
@@ -383,6 +398,15 @@ export function run() {
   it("--step runs the step it names, and its green result counts for the full check", () => {
     for (let i = 0; i < 2; i += 1) expect(runCheck(["--step", "11-slow"])).toMatchObject({ ran: true, status: 0 })
     expect(full().ran).toBe(false)
+  })
+
+  it.each([["--step", () => runCheck(["--step", "11-slow"])], ["TSL_CHECK_FRESH=1", () => full({ TSL_CHECK_FRESH: "1" })]])("a red run with %s drops the green record of the same inputs", (_, run) => {
+    full()
+    expect(recordsOf()).toHaveLength(1)
+    put("outcome", "7")
+    expect(run()).toMatchObject({ ran: true, status: 7 })
+    expect(recordsOf()).toEqual([])
+    expect(full()).toMatchObject({ ran: true, status: 7 })
   })
 
   it("TSL_CHECK_FRESH=1, the local profile and GitHub CI run every step and say so", () => {
@@ -408,6 +432,145 @@ describe("the steps that declare their inputs", () => {
     return { file: `${name}.mjs`, path: file, inputs: ((await import(file)) as { inputs?: unknown }).inputs }
   }
 
+  type Declared = { files: readonly string[]; optional: readonly string[]; tools: readonly string[]; values?: Record<string, unknown> }
+  type Given = { root: string; env: Record<string, string | undefined> }
+
+  /** A small checkout of qadi, and a root whose pin names its commit: what step 71 declares there, with or without the real one. */
+  const qadiCheckout = (exported = "export {}"): Given => {
+    const at = `${root}-qadi`
+    const git = (...args: string[]): string => {
+      const result = spawnSync("git", ["-C", at, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" })
+      if (result.status !== 0) throw new Error(result.stderr)
+      return result.stdout.trim()
+    }
+    for (const [file, text] of [["packages/core/src/Policy.ts", exported], ["tsconfig.base.json", "{}"], ["package.json", "{}"]] as const) put(file, text, at)
+    git("init", "-q")
+    git("add", "packages", "tsconfig.base.json", "package.json")
+    git("commit", "-q", "--no-verify", "-m", "exported")
+    put("node_modules/.pnpm/effect@1/node_modules/effect/index.js", "", at)
+    put("node_modules/.pnpm/effect@2/node_modules/effect/index.js", "", at)
+    mkdirSync(path.join(at, "packages/core/node_modules"), { recursive: true })
+    lead(at, "effect@1")
+    put("scripts/qadi-pin.json", JSON.stringify({ sha: git("rev-parse", "HEAD") }))
+    return { root, env: { QADI_ROOT: at } }
+  }
+  /** Makes qadi's `effect` the installed `version`. */
+  const lead = (qadi: string, version: string) => {
+    const link = path.join(qadi, "packages/core/node_modules/effect")
+    rmSync(link, { force: true })
+    symlinkSync(`../../../node_modules/.pnpm/${version}/node_modules/effect`, link)
+  }
+  const evaluate = (inputs: unknown, given: Given): Declared => (typeof inputs === "function" ? inputs(given) : inputs) as Declared
+
+  // What each step must declare, beside the code its declared code imports. An entry goes only when the step stops reading it.
+  const TS_LEAN = [
+    "package.json", "node_modules/effect", "node_modules/typescript", "node_modules/.bin/tsc",
+    ...["cli", "drt", "front", "smt", "translate", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)),
+  ]
+  const TSLEAN = ["lakefile.toml", "lake-manifest.json", "lean-toolchain", "lean/TsLean.lean", "lean/TsLean"]
+  const CORPUS = ["lean/TsLeanCorpus.lean", "lean/TsLeanCorpus"]
+  /** Where Node or TypeScript would find a file that nobody has today, and where Lake would. */
+  const NODE_LOOKUPS = [
+    "packages/package.json", "scripts/package.json", "scripts/lib/package.json", "scripts/check-steps/package.json", "fixtures/package.json",
+    "packages/node_modules", "scripts/node_modules", "scripts/lib/node_modules", "fixtures/node_modules",
+  ]
+  const LAKE_LOOKUPS = ["lakefile.lean", "TsLean", "TsLeanCorpus", "TsLeanProofs", "TsLeanProject", "lean/TsLeanProofs", "lean/TsLeanProject", "proof/TsLean", "proof/TsLeanCorpus", "proof/TsLeanProject"]
+    .flatMap((name) => (name === "lakefile.lean" ? [name] : [name, `${name}.lean`]))
+  const LOOKUPS = [...NODE_LOOKUPS, ...LAKE_LOOKUPS]
+  const REQUIRED: Record<string, { files: string[]; optional: string[]; tools: string[]; values?: string[] }> = {
+    "51-lake-tslean-tests": { files: [...TSLEAN, "package.json", "packages/cli/package.json", "packages/cli/src/lean", "scripts/check-lean-axioms.mjs"], optional: [...LOOKUPS, "packages/cli/src/package.json"], tools: ["lean"] },
+    "71-census-freshness": {
+      files: [...TS_LEAN, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
+      optional: NODE_LOOKUPS, tools: ["git"], values: ["archive", "installed"],
+    },
+    "80-drt-pr": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "fixtures/apps", "fixtures/golden/tsir", ".reports/tsl/drt/pr.json"], optional: LOOKUPS, tools: ["lean"] },
+    "81-lean-scenarios": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs"], optional: [...LOOKUPS, "packages/cli/test/package.json", "packages/cli/test/fixtures/package.json"], tools: ["lean"] },
+    "88-census-generality-fresh": {
+      files: [...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot"].map((name) => `scripts/${name}.mjs`)],
+      optional: LOOKUPS, tools: ["lean"],
+    },
+    "90-report-claims": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "proof/TsLeanProofs.lean", "proof/TsLeanProofs", "fixtures", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], optional: LOOKUPS, tools: ["lean"] },
+  }
+
+  it.each(DECLARING)("%s declares every path, tool and value it must cover", async (name) => {
+    const given = qadiCheckout()
+    const { files, optional, tools, values = {} } = evaluate((await load(name)).inputs, given)
+    // A pattern covers what it matches and everything below it.
+    const covers = (patterns: readonly string[], wanted: string): boolean => {
+      const above = wanted.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/"))
+      return patterns.some((pattern) => above.some((at) => path.matchesGlob(at, pattern)))
+    }
+    const required = REQUIRED[name]!
+    expect({
+      files: required.files.map((file) => file.replace("<qadi>", path.relative(root, given.env.QADI_ROOT!))).filter((file) => !covers(files, file)),
+      optional: required.optional.filter((file) => !covers([...files, ...optional], file)),
+      tools: required.tools.filter((tool) => !tools.includes(tool)),
+      values: (required.values ?? []).filter((value) => !Object.hasOwn(values, value)),
+    }).toEqual({ files: [], optional: [], tools: [], values: [] })
+  })
+
+  it("the census step states the exported content of qadi, and where qadi's packages lead", async () => {
+    const { inputs } = await load("71-census-freshness")
+    const given = qadiCheckout()
+    const first = evaluate(inputs, given)
+    expect(evaluate(inputs, given)).toEqual(first)
+    lead(given.env.QADI_ROOT!, "effect@2")
+    const led = evaluate(inputs, given)
+    expect(led.values!.installed).not.toEqual(first.values!.installed)
+    expect(led.files.filter((file) => file.startsWith(".."))).toEqual([path.relative(root, path.join(given.env.QADI_ROOT!, "node_modules/.pnpm/effect@2"))])
+    expect(led.values!.archive).toBe(first.values!.archive)
+    rmSync(given.env.QADI_ROOT!, { recursive: true })
+    expect(evaluate(inputs, qadiCheckout("export const changed = 1")).values!.archive).not.toBe(first.values!.archive)
+  })
+
+  it.each(["go", "ts", ""])("the census step throws, so nothing is recorded, when EL_PARSER is set (%j): its value go runs a binary that is not declared", async (value) => {
+    const { inputs } = await load("71-census-freshness")
+    const given = qadiCheckout()
+    expect(() => evaluate(inputs, { ...given, env: { ...given.env, EL_PARSER: value } })).toThrow("EL_PARSER is set")
+  })
+
+  /** The variables that declared code reads and no hash has, and why each cannot change a result. */
+  const ANSWERED: Record<string, string> = {
+    HOME: "the place of elan, answered by the tool lean (src/cli.ts reads it too, which no declared step runs)",
+    PATH: "the place of a tool, answered by the tool",
+  }
+  /** `env.NAME`, `env["NAME"]` and `env[CONSTANT]`, on `process.env` or on a parameter named like it. */
+  const READS = /\b(?:env|\w+Env)(?:\?\.|\.|(?=\[))(?:([A-Z][A-Z0-9_]*)\b|\[\s*(?:["'](\w+)["']|([^\]]+?))\s*\])/g
+  const readsOf = (text: string, constants: ReadonlyMap<string, string>): string[] =>
+    [...text.matchAll(READS)].map(([, dotted, quoted, computed]) => dotted ?? quoted ?? constants.get(computed!) ?? `[${computed}]`)
+
+  /** Whether the hash of any step depends on `variable`: asked once, because a hash reads the whole Node binary. */
+  const asked = new Map<string, boolean>()
+  const isHashed = (variable: string): boolean => {
+    const hashOf = (given: Record<string, string>) => stepHash(step({ files: ["src"] }), { root, env: given })
+    if (!asked.has(variable)) asked.set(variable, hashOf({ [variable]: "1" }) !== hashOf({}))
+    return asked.get(variable)!
+  }
+
+  it("the reads of variables are found in every form", () => {
+    const text = 'process.env.A1; env?.B; env["C"]; process.env[D_ENV]; hostEnv.E; env[name]; env.get(id); path.env'
+    expect(readsOf(text, new Map([["D_ENV", "D"]]))).toEqual(["A1", "B", "C", "D", "E", "[name]"])
+  })
+
+  it.each(DECLARING)("%s: every variable its declared code reads is hashed, refused by the step or harmless", async (name) => {
+    const declaring = await load(name)
+    const given = qadiCheckout()
+    const files = [declaring.path, ...codeOf(evaluate(declaring.inputs, given).files.flatMap((pattern) => globSync(pattern)).map((file) => path.resolve(file)))]
+    const texts = files.map((file) => readFileSync(file, "utf8"))
+    const constants = new Map(texts.flatMap((text) => [...text.matchAll(/\bconst (\w+) = "(\w+)"/g)].map(([, constant, value]) => [constant!, value!] as const)))
+    const read = [...new Set(texts.flatMap((text) => readsOf(text, constants)))]
+    expect(read).toContain("TSL_LAKE")
+    const isRefused = (variable: string) => {
+      try {
+        evaluate(declaring.inputs, { ...given, env: { ...given.env, [variable]: "1" } })
+        return false
+      } catch (error) {
+        return (error as Error).message.includes(variable)
+      }
+    }
+    expect(read.filter((variable) => !isHashed(variable) && !isRefused(variable) && !Object.hasOwn(ANSWERED, variable))).toEqual([])
+  })
+
   it("are these", async () => {
     const found = []
     for (const file of readdirSync("scripts/check-steps").filter((f) => f.endsWith(".mjs")).sort()) {
@@ -431,10 +594,15 @@ describe("the steps that declare their inputs", () => {
     }
     return ""
   }
+  /** The code of this repository in `covered`. */
+  const codeOf = (covered: readonly string[]): string[] =>
+    covered
+      .flatMap((entry) => (statSync(entry).isDirectory() ? globSync("**/*.{ts,mjs}", { cwd: entry, exclude: (f) => f.includes("node_modules") }).map((f) => path.join(entry, f)) : [entry]))
+      .filter((file) => /\.(?:ts|mjs)$/.test(file) && /^(?:scripts|packages|src)\//.test(path.relative(ROOT, file)) && !file.includes("node_modules"))
   const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g
   it.each(DECLARING)("%s: every declared path exists, and what the declared code imports is declared", async (name) => {
     const step = await load(name)
-    let inputs = step.inputs as { files: readonly string[]; optional: readonly string[] }
+    let inputs = step.inputs as Declared
     if (typeof step.inputs === "function") {
       // Without a checkout of the other repository there is nothing to state: the step skips.
       if (!existsSync(process.env.QADI_ROOT ?? path.join(ROOT, "../qadi"))) return
@@ -444,8 +612,7 @@ describe("the steps that declare their inputs", () => {
     expect(missing).toEqual([])
     const covered = inputs.files.flatMap((pattern) => globSync(pattern)).map((file) => path.resolve(file))
     const isCovered = (file: string) => covered.some((entry) => file === entry || file.startsWith(`${entry}/`))
-    const code = [step.path, ...covered.flatMap((entry) => (statSync(entry).isDirectory() ? globSync("**/*.{ts,mjs}", { cwd: entry, exclude: (f) => f.includes("node_modules") }).map((f) => path.join(entry, f)) : [entry]))]
-      .filter((file) => /\.(?:ts|mjs)$/.test(file) && /^(?:scripts|packages|src)\//.test(path.relative(ROOT, file)) && !file.includes("node_modules"))
+    const code = [step.path, ...codeOf(covered)]
     const undeclared = new Set<string>()
     for (const file of code) {
       for (const [, target] of readFileSync(file, "utf8").matchAll(IMPORT)) {

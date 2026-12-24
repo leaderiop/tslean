@@ -44,8 +44,10 @@ function git(qadi, args, options = {}) {
 }
 
 /** What the result depends on (scripts/lib/step-record.mjs): this repository, the exported bytes of the pinned commit, and what
- * qadi has installed (its `effect` is read), which is not under the pin. Throws where the step skips: a skip is never recorded. */
+ * qadi has installed (its `effect` is read), which is not under the pin. Throws where the step skips: a skip is never recorded.
+ * Throws under `EL_PARSER` too: src/parseTree.ts reads it, and `go` runs a binary that is not declared. */
 export function inputs({ root, env }) {
+  if (env.EL_PARSER !== undefined) throw new Error("EL_PARSER is set")
   const qadi = path.resolve(env.QADI_ROOT ?? path.join(root, "..", "qadi"))
   const core = path.join(qadi, "packages", "core", "node_modules")
   const { sha } = JSON.parse(fs.readFileSync(path.join(root, PIN), "utf8"))

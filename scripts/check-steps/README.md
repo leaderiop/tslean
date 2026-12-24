@@ -36,8 +36,8 @@ To opt in, export `inputs` from the module (the fields are described in `scripts
 export const inputs = { files: ["lean/TsLean", "scripts/x.mjs"], optional: ["lakefile.lean"], tools: ["lean"] }
 ```
 
-- **An input left out hides a failure.** Derive the list from what the step really opens (a system-call trace, for example `strace -f -e trace=file`), not from reading the code. Declare directories rather than files. A step whose inputs cannot be stated completely does not opt in.
-- The step's module, the Node binary, the time zone and the variables that can reach a step (`ENVIRONMENT` in the library) are always inputs. A path that does not exist, a tool that does not answer or an unknown field means that the step runs and nothing is recorded; the run prints why.
+- **An input left out hides a failure.** Derive the list from what the step really opens (a system-call trace, for example `strace -f -e trace=file`), not from reading the code. Declare directories rather than files. A step whose inputs cannot be stated completely does not opt in. Add the step's list to the table in `tests/step-record.test.ts` too, so that nobody drops an entry unseen.
+- The step's module, the Node binary, the time zone and the variables that can reach a step (`ENVIRONMENT` in the library) are always inputs. Where a step reads another variable, its `inputs` states it in `values`, or throws when it is set. A path that does not exist, a tool that does not answer or an unknown field means that the step runs and nothing is recorded; the run prints why.
 - Only a run that returns `0` is recorded, and only when its inputs did not change meanwhile. A red run drops the record of the same inputs.
 - A reused step builds nothing: a later step must not depend on what it leaves in `.lake/build`. Lake's build products are not inputs, they follow from the sources and the compiler.
 - Records are small files in `${XDG_CACHE_HOME:-~/.cache}/tslean/check-steps`, used for seven days. Deleting them is always safe.

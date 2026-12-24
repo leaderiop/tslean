@@ -20,7 +20,8 @@
  * recorded in one worktree answers in another.
  *
  * An input left out hides a failure. The lists of the present steps come from a system-call trace of each step (the
- * handoff of T-P6-118); tests/step-record.test.ts checks that the imports of what they declare are declared too.
+ * handoff of T-P6-118); tests/step-record.test.ts holds a table of what each must cover, and checks that the imports of what
+ * they declare are declared too and that the variables this code reads are inputs.
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -32,7 +33,8 @@ import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index
 /** A record older than this is not used: whatever the inputs miss is found at the latest then. */
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
-/** The variables that can change what a step computes. A variable outside this list that a step reads goes in its `values`. */
+/** The variables that can change what a step computes. Where a step reads a variable outside this list, its `inputs` puts it
+ * in `values` or throws when it is set. */
 const ENVIRONMENT = /^(?:TSL_|QADI|NODE_|LEAN|LAKE|ELAN|LD_|GIT_|GO[A-Z]|UV_|Z3|LC_|LANG|TZ$|CI$)/
 /** The TSL_ variables that say how the check is scheduled. Only the runner, the queue, vitest and check-step 10 read them. */
 const SCHEDULING = /^TSL_(?:CHECK_(?:FRESH|JOBS|PROFILE|SLOT_HELD|STEPS_DIR|TRACKERS)|HEAVY_\w+|SLOTS|SLOT_\w+|VITEST_\w+|PARTIAL_OK|MIN_FREE_GB|LEAN_PROBE_CACHE|KNOWN_FAILURES_FILE)$/
