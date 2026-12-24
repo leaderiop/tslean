@@ -3,9 +3,9 @@ id: T-P6-121
 title: "check-plan holds more than one programme in the .tasks root: each programme has its own finding register, epics and exit"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf143-impl-T-P6-121
+claimed_at: 2026-12-24T15:58Z
 size: M
 priority: critical-path
 depends_on: [T-P6-115, T-P6-116]
