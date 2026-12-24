@@ -3,7 +3,7 @@ id: T-P6-142
 title: "A field that a module augmentation adds to a class is read or passed on without a refusal"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf148-impl-T-P6-142
 claimed_at: 2026-12-24T22:04Z
 size: S
@@ -63,8 +63,8 @@ No silent wrong result was found: the translator or the Lean compiler stops each
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/augmented-class.test.ts` → exit 0, red before the fix: the program above, a script-file merge, and an augmentation that adds nothing (extracted)
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A class merged with an interface of its own file (T-P6-106, T-P6-120).
@@ -110,3 +110,16 @@ No silent wrong result was found: the translator or the Lean compiler stops each
 - Tests of the affected files: the class and merge files of front, two class files of translate and two of `tests/` → exit 0, 591 passed; `lower-panic*.test.ts` and `internal-error-sweep.test.ts` → exit 0, 539 passed. After the second run one redundant lookahead was removed from the regular expression of the private-name text; the first run, the mutants and the gates are on the final code, the panic sweep was not repeated (the checker reads are the same).
 - A first version read the member's declaration to name it and failed two tests of `lower-panic.test.ts` (an uncovered and an unwrapped read); the name now comes from the checker's name alone.
 - Deviations: none. `touches` unchanged. Hubs: none held. Open: none.
+
+### 2026-12-24T23:46Z · wf148-rev-T-P6-142 · review → done
+- Verdict: approved. The diff is inside `touches` on `main`, no tracker is edited, F1, F2 and F3 are fixed, and no deviation is open.
+- F1 to F3 re-checked: `npx vitest run packages/front/test/augmented-class.test.ts` → exit 0, 31 passed (32 with the row below).
+- Row added by the reviewer (§9.2 rule 2): `chain` without the body of a derived class survived; "an augmented derived class with a field of its own, its base in another module" kills it.
+- Independent mutants of `types/classes.ts`: 11 applied, 11 killed by `augmented-class.test.ts` (one only after the row above): any class accepted; `chain` without the bases, without the derived class, cut to one base; `mergedBase` ignored; own-merge skip removed; `some` → `every`; private-name text and symbol key as the checker's; `merged` dropped on a derived class; any statement of the name counted as an own merge.
+- 15 throwaway programs. Refused as they should be: a base in another file whose derived class is augmented, an interface that extends a `Pick`, a `Record` or a subclass, a base field declared again with a narrower type, a static of the added name, an import through a re-export, a `__` key. Extracted, rightly: an empty augmentation of a derived class, a merged base that adds nothing, a mapped type with a key of the base, a merged namespace of types.
+- Seen, no change asked: a quoted key that itself starts like the checker's private name (`"__#1@a b"`) is refused, with the prefix missing from the text of the message.
+- Pre-merge gate (§9.2) on the tree rebased onto 711d9edaa: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10087 passed, 223 files (record 3ca1a41d4126b4d6); the 8 extra files the wave prompt names → exit 0, 312 passed.
+- `main` moved (T-P6-109, front): rebased, then the class files, `lower-panic*`, `internal-error-sweep` and the test files T-P6-109 changed → exit 0, 845 passed.
+- On that tree too, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `--touches-diff T-P6-142`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh. The ten static steps of §9.2 → exit 3, their pass.
+- `main` moved again (T-P6-133, translate only): rebased; what it can affect is re-run before the merge, which stops on a failure (the files it changed, `augmented-class.test.ts`, typecheck, `gen-corpus-lean` and `gen-loop-examples` `--check`).
+- R4: no regenerated artifact in `touches`. `pnpm check`: deferred to the sentinel (§9.2). baseline-only: not measured here (no full check).
