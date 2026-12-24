@@ -3,9 +3,9 @@ id: T-P6-140
 title: "An option of a tagged union narrowed to one variant (`if (u?._tag === \"B\") …; return u?._tag`) is read as that variant's record and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf146-impl-T-P6-140
+claimed_at: 2026-12-24T19:50Z
 size: S
 priority: normal
 depends_on: [T-P6-128]
