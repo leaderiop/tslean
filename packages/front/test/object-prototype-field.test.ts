@@ -127,6 +127,17 @@ describe("such a field in a union or an intersection mapped at its use (T-P6-147
     expect(["inline", "named", "wide", "inlineOther", "namedOther"].map((name) => outcome(e, `v:src/a.ts#${name}`))).toEqual(["refused TSL-E310", "refused TSL-E310", "refused TSL-E310", "extracted", "extracted"])
   })
 
+  it("every member and every field is asked, whatever the tag", async () => {
+    const among = `readonly a: number; ${own}; readonly z: number`
+    const e = await project([
+      `export const second = (c: { readonly _tag: "a" } | { readonly _tag: "b"; ${among} }): boolean => c._tag === "a"`,
+      `export const ok = (c: { readonly ok: true; ${among} } | { readonly ok: false }): boolean => c.ok`,
+      `export const three = (c: { readonly b: number } & { ${among} } & { readonly y: number }): number => c.b`,
+    ])
+    expect(refusals(e)).toEqual(["1 UnionAB hasOwnProperty", "2 UnionTrueFalse hasOwnProperty", "3 - hasOwnProperty"])
+    expect(["second", "ok", "three"].map((name) => outcome(e, `v:src/a.ts#${name}`))).toEqual(["refused TSL-E310", "refused TSL-E310", "refused TSL-E310"])
+  })
+
   it("the caller of a reader that the inherited member would answer is refused", async () => {
     // Node: `m()` is false, for `{ a: 1 }` inherits `hasOwnProperty`; both functions were extracted.
     const e = await project([
