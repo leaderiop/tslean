@@ -99,3 +99,6 @@ The undestructured `const o: { a: R } = { a: xs }` is `TSL-E305`. The same hole 
 - Deviations: 1 accepted (`TSL-E512`): the undestructured forms are refused the same way. 2 accepted (`const { n: k }: U = { t: "a", n }` is `TSL-E500`): the undestructured `const u: U = { t: "a", n }; u.n` IS emitted, because the checker narrows `u`; a pattern temp has no narrowing. The refusal is loud and instruction 2 asks for the declared type. Not logged by the implementer: `{ m = 3 }: { m?: number | null | undefined }` is now `TSL-E123` and `{ m = 3 }: { m?: unknown }` `TSL-E230`, where the annotation used to be ignored; undestructured, both annotations are refused too. The claim commit without trackers (971e69fee) was repaired by 028ca95aa.
 - Open: none
 - Next: nothing
+
+### 2026-12-24T20:55Z · wf147-rev-T-P6-137 · done (correction of the counts in the entry above)
+- Probes, as counted from the probe files: 103 declarations (not about 75). 22 of them have no annotation, 18 are extracted, and those bodies are byte-identical to `main`. The 34 Node-vs-Lean guards cover 14 annotated functions (not 20). An annotated form and its undestructured form are admitted or refused alike; the refusal code differs for `{ m = 3 }: { m?: unknown }` (`TSL-E230` against `TSL-E101`). The verdict does not change.
