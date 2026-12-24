@@ -3,7 +3,7 @@ id: T-P6-137
 title: "A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-137
 claimed_at: 2026-12-24T19:33:20Z
 size: S
