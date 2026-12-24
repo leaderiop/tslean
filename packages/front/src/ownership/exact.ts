@@ -1,4 +1,4 @@
-import { alignFunctionParams, exprParts, fieldValueType, isPrimitiveType, isUnknownType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -246,6 +246,15 @@ function landing(target: TsirType | undefined, own: TsirType): TsirType {
   return target.k === "option" ? target.some : target
 }
 
+/** The record of a union with a record member (T-P6-108), under aliases and an option; `undefined` for any other type. */
+function recordMemberType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
+  const at = unaliased(type, decls)
+  const held = at.k === "option" ? unaliased(at.some, decls) : at
+  const union = held.k === "ref" ? decls.get(held.decl) : undefined
+  const record = union?.k === "typeofUnion" ? recordMemberOf(union, decls) : undefined
+  return record === undefined ? undefined : { k: "ref", decl: record.id }
+}
+
 /** The declared type of field `name` of the record `type` names. */
 function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
   const slot = recordOf(type, decls)?.fields.find((f) => f.name === name)
@@ -265,8 +274,13 @@ function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<s
  *
  * Deep adds: every nested value of a literal is primitive-typed or itself a
  * deeply exact literal. A nested local or call is refused: the field's
- * declared type is not visible here, so a widening cannot be excluded. */
-function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness): boolean {
+ * declared type is not visible here, so a widening cannot be excluded.
+ *
+ * At a union with a record member (`string | Options`, T-P6-108) a value is judged at that record; a value of another
+ * member's kind (`b ? s : { text: s }`) is no record there, so it holds no excess key. */
+function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness): boolean {
+  const target = given === undefined ? undefined : recordMemberType(given, ctx.decls) ?? given
+  if (target !== given && ((kind) => kind !== undefined && kind !== "record")(memberKindOf(typeOf(expr)!, (id) => ctx.decls.get(id)?.k))) return true
   if (ctx.deep && isPrimitiveType(typeOf(expr), { throughOption: true })) return true
   // Which operands this value IS (a conditional's arms, a logical expression's operands) is the value-sources
   // module's answer; the exactness policy below is this function's.
@@ -759,6 +773,13 @@ function widenDeclaration(
   const target = decls.get(dst.decl)
   if (source === undefined || target === undefined) return undefined
   if (target.k === "record") return source.k === "record" ? widenRecord(source, target, decls, pairs, position) : undefined
+  // The record member of a union of primitive members (`string | Options`, T-P6-108): a record of another declaration, alone
+  // or as another such union's record member, is rebuilt as it.
+  if (target.k === "typeofUnion") {
+    const into = recordMemberOf(target, decls)
+    const own = source.k === "record" ? source : source.k === "typeofUnion" ? recordMemberOf(source, decls) : undefined
+    return into === undefined || own === undefined || own.id === into.id ? undefined : widenRecord(own, into, decls, pairs, position)
+  }
   if (target.k !== "union") return undefined
   // The variant injection (`coerceValue`): a record of ANOTHER declaration lands in the union by the variant its
   // discriminant names, which is rebuilt field by field; the variant record of this very union is only wrapped.
@@ -778,6 +799,15 @@ function widenDeclaration(
       const found = into?.k === "record" ? widenRecord(record, into, decls, pairs, position) : undefined
       if (found !== undefined) return found
     }
+  }
+  return undefined
+}
+
+/** The record of the record member of a union of primitive members (`string | Options`, T-P6-108), when it has one. */
+function recordMemberOf(union: Extract<TsirTypeDecl, { readonly k: "typeofUnion" }>, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
+  for (const member of union.members) {
+    const decl = member.k === "ref" ? decls.get(member.decl) : undefined
+    if (decl?.k === "record") return decl
   }
   return undefined
 }
@@ -857,6 +887,31 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   // An option narrowed away (`r!`, a checked `r !== undefined`): its payload.
   if (src.k === "option") return nonRecordPart(src.some, dst, decls, pairs)
   const targetDecl = dst.k === "ref" ? decls.get(dst.decl) : undefined
+  const sourceUnion = src.k === "ref" ? decls.get(src.decl) : undefined
+  if (targetDecl?.k === "typeofUnion") {
+    // Into a union with a record member (`string | Options`, T-P6-108): a value of another member's kind is that member, and
+    // any other value lands at the record. A union lands member by member.
+    const record = recordMemberOf(targetDecl, decls)
+    if (record === undefined) return undefined
+    const kindOf = (id: string): TsirTypeDecl["k"] | undefined => decls.get(id)?.k
+    for (const member of sourceUnion?.k === "typeofUnion" ? sourceUnion.members : [src]) {
+      const kind = memberKindOf(member, kindOf)
+      if (kind !== "record" && targetDecl.members.some((m) => memberKindOf(m, kindOf) === kind && isDateMember(m) === isDateMember(member))) continue
+      const found = nonRecordPart(member, { k: "ref", decl: record.id }, decls, pairs)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (sourceUnion?.k === "typeofUnion" && (targetDecl?.k === "record" || targetDecl?.k === "union")) {
+    // Into its own record member only a cast takes the union (no other member is assignable to it, `types/map-type.ts`
+    // `mapRecordMember`): the ASSUMED projection of `x as Options`, as `x as string` is one, a wrong one a model failure.
+    if (recordMemberOf(sourceUnion, decls)?.id === targetDecl.id) return undefined
+    for (const member of sourceUnion.members) {
+      const found = nonRecordPart(member, dst, decls, pairs)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
   if (targetDecl?.k === "record" || targetDecl?.k === "union") {
     const kind = nonRecordKind(src, decls)
     if (kind !== undefined) return { path: "", kind }
@@ -937,6 +992,15 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
     default:
       return type.k
   }
+}
+
+/** The run-time test `expr`, when its operand is a union with a record member (`string | Options`, T-P6-108, absent or not)
+ * and its answer for that member is the static type's: `typeof`, `instanceof Date` and `Array.isArray`. */
+function testedRecordMember(expr: Extract<TsirExpr, { readonly k: "typeTest" }>, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly test: string; readonly record: string } | undefined {
+  const test = expr.op === "typeof" ? "`typeof`" : expr.op === "instanceof" ? "`instanceof Date`" : expr.op === "isArray" ? "`Array.isArray`" : undefined
+  if (test === undefined) return undefined
+  const record = recordOf(recordMemberType(expr.arg.type, decls), decls)
+  return record === undefined ? undefined : { test, record: record.name }
 }
 
 /** The declaration ids a body references: calls and function values. */
@@ -1046,6 +1110,14 @@ export function analyzeExactness(
     visit({
       expr: (expr) => {
         for (const read of reflectiveReads(expr)) check(read.value, read.deep, "reflective operation")
+        const tested = expr.k === "typeTest" ? testedRecordMember(expr, decls) : undefined
+        if (tested !== undefined) {
+          direct.push({
+            decl,
+            span: expr.span,
+            note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): ${tested.test} is decided by the static type, so a value typed \`${tested.record}\` is an object record, never an array, a function, a \`Date\` or a primitive that holds its fields (spec 007 §6)`,
+          })
+        }
         if (expr.k === "spreadUpdate") for (const site of updateSites(expr)) check(site.value, false, "spread construction", site)
         if (expr.k === "spreadMerge") for (const site of mergeSites(expr)) check(site.value, false, "spread construction", site)
       },

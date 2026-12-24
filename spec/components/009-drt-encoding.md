@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.31 |
+> | Revision | 1.32 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.32 (2026-12-24): CCR-EL-376 — T-P6-108 (EL-COMP-005 revision 1.40, `tsir/0.18`): a union of primitive members with a record member (`string \| Options`) has no `tsl-value/0` form, so the DRT runs no function that takes or returns one. No encoding changes |
 > | Change History | 1.31 (2026-12-23): CCR-EL-371 — T-P6-91 (EL-COMP-013 revision 1.25 §3): §8.6 names one more blind spot of a report, a given function or a port operation that answers two equal calls differently: no case holds one. No encoding, bucket or report key changes. |
 > | Change History | 1.30 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18, D-17; EL-COMP-007 §10 *Clock reads*): §8.1 adds the `outside` reason `clock-read`: a case whose run in Node reads the host clock is excluded, for a declaration whose translation reads it, and §8.6 states the report's PROVEN-only warning. No encoding and no report key changes. |
 > | Change History | 1.29 (2026-12-22): CCR-EL-360 — T-P6-57 (EL-COMP-005 revision 1.36, `tsir/0.17`): a union of primitive members with a `Date` member (`string \| Date`) has no `tsl-value/0` form, like one with a `bigint` member: a `Date` has no encoding (§1 is unchanged). A declaration with such a parameter or result has no oracle, and the entry's reason names the member; no case is drawn for it. |
@@ -300,7 +301,7 @@ entry with the form's refusal text, like any other parameter (below). The Node
 side encodes `argsAfter[i]` (the structured clone of the argument after the
 call, on the return and on the throw path alike) at the same type.
 
-A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint` or a `Date` member,
+A declaration whose type has no `tsl-value/0` form (`null`, `bigint`, a union of primitive members with a `bigint`, a `Date` or a record member,
 function values, an option whose `none` is `null` (an option whose `none` is `both` has the form `nilable`), an alias-only cycle, a
 refused declaration) has no oracle: its entry answers `{"error": "no oracle
 for <id>: <reason>"}`, and the generated dispatch table reports the reason.

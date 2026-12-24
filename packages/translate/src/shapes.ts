@@ -1,4 +1,4 @@
-import { isUnknownType, pushAll, typeTable } from "@ts-lean/tsir"
+import { isDateMember, isUnknownType, pushAll, typeTable } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
@@ -102,6 +102,9 @@ export function derivable(type: TsirType, decls: TypeDecls, seen: ReadonlySet<st
       if (resolved.k === "type") return derivable(resolved.ty, decls, inner)
       if (resolved.k === "unresolved" || resolved.decl.k === "union") return false
       if (resolved.decl.k === "record") return resolved.decl.fields.every((f) => derivable(f.type, decls, inner.add(resolved.decl.id)))
+      // A union of primitive members derives them when its members do: the `Date`'s cell does (T-P6-57), a record may not
+      // (T-P6-108: a field typed as a function, or a record that holds the union).
+      if (resolved.decl.k === "typeofUnion") return resolved.decl.members.every((m) => isDateMember(m) || derivable(m, decls, inner))
       return true
     }
     default:

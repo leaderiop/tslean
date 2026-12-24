@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.37 |
+> | Revision | 1.38 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.38 (2026-12-24): CCR-EL-376 — T-P6-108 (TSL-C3; EL-COMP-005 revision 1.40 §3 and §6) adds §6 *The record member of a union*: what `typeof`, `instanceof Date` and `Array.isArray` rely on when a member of the union is a record (`string \| Options`, `DateInput \| FormatOptions`). Each such test carries a located `a:realm.6.<name>.<n>`; a flow into the record member of a value that is no object record is `TSL-E305`, as into the record itself. §10 names the tests among the sixth assumption's reliances. The statement of realm.6 is unchanged |
 > | Change History | 1.37 (2026-12-23): CCR-EL-362 — T-P6-81 states what the code does since T-P6-57 (CCR-EL-360; EL-COMP-005 §6; realm.7). §10 *Located reliances*: each test `x instanceof Date` relies on the seventh assumption, next to the member calls and numbered with them in source order, and the two are its whole trusted surface; *No other value becomes one*: a cast into a union with a `Date` member (`string \| Date`) of a value that is neither a primitive nor typed with that `Date` is refused `TSL-E305`, as a cast into `Date`; *Excluded inputs* states the answer of the test on each. §13 names the tests among the per-declaration reliances. The statement of realm.7, the rules and the code are unchanged. |
 > | Change History | 1.36 (2026-12-22): CCR-EL-361 — T-P6-60 (H-18 option (a), D-17; EL-COMP-006 §4, EL-COMP-008, EL-COMP-009 §8.1). §10 adds *Clock reads*: `new Date()` and `Date.now()` are inputs of the run, not an assumption about it, so the assumptions stay eight. A function that reads the clock takes the reads of its run as a `TsLean.JsDate.Clock`, one value per position, each a time value and otherwise unconstrained; a read with no position of its own (in a loop, a function value, an Effect computation or a module constant) stays refused `TSL-E214`. The seventh's *Writes* no longer lists `new Date()` and `new Date(s)` among the refused calls. |
 > | Change History | 1.35 (2026-12-22): CCR-EL-357 — T-P6-80 (realm.8). §10 *The window of the table*: the zone of a DRT run is right after 2041. A zone that still changes its offset there is given with the table of the 400 years from 2041, which the oracle repeats, so a drawn instant past the table is no longer a false divergence. *Excluded inputs and a finding* states how a DRT run reports V8's truncated `getTimezoneOffset`: as a divergence that fails the run. realm.8 and every theorem are unchanged. |
@@ -691,6 +692,30 @@ A parameter whose declared type is a type parameter of the callee's own signatur
 
 The test of the flow sites also places an array probe at every flow site and requires this finding there.
 
+*The record member of a union (T-P6-108).* In a union of primitive members, with or without a `Date`, and one record
+(`string | Options`, `string | Date | Options`; EL-COMP-005 §3) a run-time test picks the member, where the model reads the
+constructor the static type chose. The two agree when a value typed as the record is an object record: not a primitive, not
+an array, not a function, not a `Date`. TypeScript does not say so. It lets `Object.assign(new Date(0), { text: "t" })` and
+`Object.assign(() => 0, { text: "t" })` flow into `{ readonly text: string }`; Node then answers `true` to `instanceof Date`
+for the first and `"function"` to `typeof` for the second, where the model answers `false` and `"object"`. Three rules close
+the gap:
+
+* the union is mapped only when no other member of it is assignable to the record (`TSL-E103` otherwise): the members the
+  type itself names are always told apart;
+* in verified code, a flow into the record member of a value that is no object record is refused `TSL-E305`, as a flow into
+  the record is (*Non-record values*): a value of another member's kind is that member, and any other value (a function, an
+  array, a `Date` where the union has none, a string where it has none) lands at the record;
+* at the program's boundary realm assumption 6 excludes such a value (§10), whether or not the record's fields are its own
+  enumerable properties, and each test that would show it is a **located reliance**: `typeof x`, `x instanceof Date` and
+  `Array.isArray(x)` on such a union, absent or not, record `a:realm.6.<name>.<n>` at the test (n in source order with the
+  declaration's spreads), and a declaration that calls or passes a relying one records one through it, as for a spread.
+  `x instanceof Date` records its `a:realm.7.<name>.<n>` as well. A test for truthiness or for `undefined` or `null` answers
+  the same for every object and relies on nothing.
+
+A conversion into the record member follows *Widening*: the record's missing optional fields are paths, and a literal is
+exact there. A cast of the union to its own record (`x as Options`) is the ASSUMED projection of any `as` cast: a value of
+another member is a model failure.
+
 *A string-keyed plain object (T-P6-46).* `Object.entries(o)` of a value typed `Record<string, V>` or `{ [k: string]: V }`
 (the TSIR `map` marked `plain`), lowered to the call form `Object.entries:record` (EL-COMP-015 §5), is no finding. The type
 declares every string key, so no own key of the object exceeds it; its carrier is the `JsMap` of every own enumerable key
@@ -942,7 +967,9 @@ keys exist: a value may still carry excess own keys (§6). It also excludes, at 
 boundary, a value of a record type whose runtime kind is not an object record (an array, a string,
 a `Map`, a function passed where a record is declared: their `length`, `size`, `name` are not own
 enumerable data properties); inside verified code such a flow is refused (§6, T-P3-15). It is what a first-position spread over
-a non-exact value relies on (§6), and each declaration that does names it in its own located
+a non-exact value relies on (§6), and what a run-time test of a union with a record member relies on (§6, *The record
+member of a union*, T-P6-108): there it excludes a function or a `Date` that holds the record's fields as its own
+enumerable properties too. Each declaration that relies on it names it in its own located
 `a:realm.6.<name>.<n>` assumption. The input it excludes, and the only kind on which such a spread
 and its model differ, is a value whose declared field is inherited or non-enumerable. In Node:
 

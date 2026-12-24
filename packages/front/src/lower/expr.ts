@@ -17,7 +17,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, alignFunctionParams, idModule, idName, isDateMember, isUnknownType, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, alignFunctionParams, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -2364,8 +2364,9 @@ export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
     decided.add(next)
     const resolved = types.resolve({ k: "ref", decl: next as TypeId })
     // A union with an array member (`string | string[]`, T-P6-22) or a `Date` member (`string | Date`, T-P6-57) holds an
-    // object, compared by reference: not primitive.
-    if (resolved.k === "decl") return resolved.decl.k === "enum" || (resolved.decl.k === "typeofUnion" && !resolved.decl.members.some((m) => m.k === "array" || isDateMember(m)))
+    // object, compared by reference: not primitive. Nor is one with a record member (`string | Options`, T-P6-108): its
+    // only reference is to that record or to an enum.
+    if (resolved.k === "decl") return resolved.decl.k === "enum" || (resolved.decl.k === "typeofUnion" && !resolved.decl.members.some((m) => m.k === "array" || isDateMember(m) || (m.k === "ref" && types.decl(m.decl)?.k !== "enum")))
     if (resolved.k === "unresolved") return false
     let held: TsirType = resolved.ty
     while (held.k === "option") held = held.some
@@ -2579,7 +2580,7 @@ const NUMBER_HINT_OPERATORS: ReadonlyMap<SyntaxKind, string> = new Map([
 ])
 
 /** Does the type hold a `Date` value: the ES-lib `Date` itself, or a union of primitive members with a `Date` member
- * (`string | Date`, `tsir/0.17`, T-P6-57), its `undefined` / `null` side removed? */
+ * (`string | Date`, `tsir/0.17`, T-P6-57; `string | Date | Options`, T-P6-108), its `undefined` / `null` side removed? */
 function mayHoldDate(ctx: LowerContext, type: TsirType): boolean {
   if (isTypeDiagnostic(type)) return false
   const payload = optionPayload(type)
@@ -2589,7 +2590,8 @@ function mayHoldDate(ctx: LowerContext, type: TsirType): boolean {
 /** `x instanceof Date` (ECMA-262 §13.10.2, T-P6-57) where `Date` is the ES-lib constructor, by origin, and `x` is typed
  * `Date` or a union of primitive members and `Date`, absent or not: OrdinaryHasInstance (§7.3.21) is `false` for a
  * primitive, `undefined` and `null`, and `true` for the `Date`, whose prototype chain holds %Date.prototype% by realm
- * assumption 7: the `typeTest` `instanceof`, which carries its located reliance (`ownership/realm.ts`). `undefined` for
+ * assumption 7: the `typeTest` `instanceof`, which carries its located reliance (`ownership/realm.ts`). Beside a record
+ * member (T-P6-108) it is `false` for the record, by realm assumption 6, located too (`ownership/exact.ts`). `undefined` for
  * every other `instanceof` (another constructor, an operand with an object member that is no `Date`): the caller refuses
  * it as before. The operand's type is read before it is lowered, so nothing is lowered twice. */
 function lowerInstanceofDate(ctx: LowerContext, node: Node, left: Node, right: Node): Lowered | undefined {
@@ -2797,7 +2799,7 @@ function relOperandRefusal(ctx: LowerContext, type: TsirType): string | undefine
   if (resolved.k === "decl") {
     if (resolved.decl.k === "enum") return undefined
     if (resolved.decl.k !== "typeofUnion") return `a value of the ${resolved.decl.k} \`${resolved.decl.name}\``
-    const other = resolved.decl.members.map((m) => typeofTagOfMember(m, isEnum)).find((tag) => tag !== "string" && tag !== "number")
+    const other = resolved.decl.members.map((m) => memberKindOf(m, (id) => types.decl(id)?.k)).find((kind) => kind !== "string" && kind !== "number")
     return other === undefined ? undefined : `a union with a \`${other}\` member (only string and number members are compared)`
   }
   const tag = typeofTagOfMember(resolved.ty, isEnum)
@@ -3375,6 +3377,11 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
           if (flow !== undefined) return flow
         }
       }
+      // A union with a record member lands in another one (T-P6-108): its record is that one's.
+      if (record?.k === "typeofUnion") {
+        const member = record.members.find((m) => m.k === "ref" && decls.get(m.decl)?.k === "record")
+        return member === undefined ? undefined : widerRecordFlow(ctx, member, target, decls, path, pairs)
+      }
       if (record?.k !== "record") return undefined
       if (into?.k === "union") {
         for (const variant of variantsForRecord(record, into, decls)) {
@@ -3383,6 +3390,11 @@ function widerRecordFlow(ctx: LowerContext, from: TsirType, to: TsirType, decls:
           if (flow !== undefined) return flow
         }
         return undefined
+      }
+      // Into the record member of a union of primitive members (`string | Options`, T-P6-108), which is the record itself.
+      if (into?.k === "typeofUnion") {
+        const member = into.members.find((m) => m.k === "ref" && decls.get(m.decl)?.k === "record")
+        return member === undefined ? undefined : widerRecordFlow(ctx, source, member, decls, path, pairs)
       }
       const cls = recordClassOf(ctx.types, target.decl)
       const own = cls === undefined ? undefined : droppedKey(ctx, record, [cls], path)
@@ -3601,7 +3613,10 @@ function spreadMayOverride(ctx: LowerContext, type: TsirType, names: readonly st
  * these field names can be that record: every literal name is a field, and
  * every required field is given. */
 function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly string[]): TypeId | undefined {
-  const mapped = contextualType(ctx, node)
+  const context = contextualType(ctx, node)
+  // At a union of primitive members the literal is its record member (`f({})` at `number | Options`, T-P6-108).
+  const union = context === undefined ? undefined : typeofUnionDeclOf(ctx, context)
+  const mapped = union === undefined ? context : union.members.find((m) => m.k === "ref" && declarations(ctx.types).get(m.decl)?.k === "record")
   if (mapped === undefined || mapped.k !== "ref") return undefined
   const record = declarations(ctx.types).get(mapped.decl)
   if (record === undefined || record.k !== "record") return undefined

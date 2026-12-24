@@ -9,7 +9,7 @@ import { derivable, shapeOfRecord } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
-import { TYPEOF_UNION_SITE_LINE, typeofUnionLines } from "./typeof-unions.ts"
+import { TYPEOF_UNION_SITE_LINE, typeofUnionHelperLines, typeofUnionInductiveLines } from "./typeof-unions.ts"
 
 /** What {@link emitTypes} emits for a module: the lines, the 0-based line of each type declaration (the line holding
  * its site name, or its refusal comment), and the declarations it refused (`TSL-E503`) with why. */
@@ -95,7 +95,8 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
         break
       case "typeofUnion":
         mark(decl.id, TYPEOF_UNION_SITE_LINE)
-        pushAll(lines, typeofUnionLines(names, decl, program))
+        pushAll(lines, typeofUnionInductiveLines(names, decl, program))
+        pushAll(lines, typeofUnionHelperLines(names, decl, program))
         break
       default:
         assertNever(decl, "TSIR type declaration")
@@ -156,13 +157,17 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     } else if (nonAliases.length > 0) {
       lines.push("mutual")
       for (const member of nonAliases) {
-        mark(member.id, member.k === "union" ? UNION_SITE_LINE : 0)
+        mark(member.id, member.k === "union" ? UNION_SITE_LINE : member.k === "typeofUnion" ? TYPEOF_UNION_SITE_LINE : 0)
         if (member.k === "record") pushAll(lines, structureLines(member, "  ", false))
         else if (member.k === "union") pushAll(lines, unionInductiveLines(names, member, "  "))
+        else if (member.k === "typeofUnion") pushAll(lines, typeofUnionInductiveLines(names, member, program, "  "))
         else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)
       }
       lines.push("end")
-      for (const member of nonAliases) if (member.k === "union") pushAll(lines, unionHelperLines(names, member))
+      for (const member of nonAliases) {
+        if (member.k === "union") pushAll(lines, unionHelperLines(names, member))
+        else if (member.k === "typeofUnion") pushAll(lines, typeofUnionHelperLines(names, member, program))
+      }
     }
     for (const a of aliases.values()) {
       if (ordered.includes(a)) {

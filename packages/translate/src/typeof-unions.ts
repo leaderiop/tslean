@@ -1,7 +1,8 @@
-import { isDateMember, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
-import type { TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
+import { isDateMember, memberKindOf, typeofOfKind, unaliased } from "@ts-lean/tsir"
+import type { MemberKind, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
+import { derivable } from "./shapes.ts"
 import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 
@@ -23,7 +24,12 @@ import type { TypeDecls } from "./types.ts"
  * the union is the test of that constructor (`expr.ts`).
  *
  * `tsir/0.17` (T-P6-57): the member of tag `object` may instead be a `Date` (`string | Date`): `.object` carries its cell
- * `TsLean.JsDate.Cell`, and `x instanceof Date` is the test of that constructor (realm assumption 7). */
+ * `TsLean.JsDate.Cell`, and `x instanceof Date` is the test of that constructor (realm assumption 7).
+ *
+ * `tsir/0.18` (T-P6-108): one member may be a record (`string | Options`, `string | Date | Options`, `Date | Options`): the
+ * constructor `.record` carries the record's structure. `tsTypeof` answers `"object"` for it, as for the `Date`, and
+ * `x instanceof Date` is false of it (spec 007 §6, *The record member of a union*). A record that holds such a union makes a
+ * recursive family, emitted in one `mutual` block (`type-decls.ts`). */
 
 export type TypeofUnionDecl = Extract<TsirTypeDecl, { readonly k: "typeofUnion" }>
 
@@ -36,14 +42,15 @@ export function typeofUnionOf(type: TsirType, decls: TypeDecls | undefined): Typ
   return decl?.k === "typeofUnion" ? decl : undefined
 }
 
-/** The `typeof` tag of a member type (through aliases): `str`, `num`, `bigint`, `bool`, a literal, a string enum, or an
- * array of strings or a `Date` (`object`, T-P6-22, T-P6-57). */
-export function memberTagOf(type: TsirType, decls: TypeDecls): TypeofTag | undefined {
-  return typeofTagOfMember(unaliased(type, decls), (id) => decls.get(id)?.k === "enum")
+/** The kind of a member type (through aliases), which names its constructor: the `typeof` tag of `str`, `num`, `bigint`,
+ * `bool`, a literal, a string enum, or an array of strings or a `Date` (`object`, T-P6-22, T-P6-57), and `record` for a
+ * record (T-P6-108). */
+export function memberTagOf(type: TsirType, decls: TypeDecls): MemberKind | undefined {
+  return memberKindOf(unaliased(type, decls), (id) => decls.get(id)?.k)
 }
 
-/** The member of `union` whose tag is `tag`. */
-export function memberOfTag(union: TypeofUnionDecl, tag: TypeofTag, decls: TypeDecls): TsirType | undefined {
+/** The member of `union` whose kind is `tag`. */
+export function memberOfTag(union: TypeofUnionDecl, tag: MemberKind, decls: TypeDecls): TsirType | undefined {
   return union.members.find((m) => memberTagOf(m, decls) === tag)
 }
 
@@ -52,8 +59,13 @@ export function hasDateMember(union: TypeofUnionDecl, decls: TypeDecls): boolean
   return union.members.some((m) => isDateMember(unaliased(m, decls)))
 }
 
-/** The tags of a union's members, in member order. */
-export function memberTags(union: TypeofUnionDecl, decls: TypeDecls): readonly TypeofTag[] {
+/** Is a member of `union` a record (T-P6-108)? Then no member is an array of strings (the decoder refuses the pair). */
+export function hasRecordMember(union: TypeofUnionDecl, decls: TypeDecls): boolean {
+  return memberOfTag(union, "record", decls) !== undefined
+}
+
+/** The kinds of a union's members, in member order. */
+export function memberTags(union: TypeofUnionDecl, decls: TypeDecls): readonly MemberKind[] {
   return union.members.map((m) => {
     const tag = memberTagOf(m, decls)
     if (tag === undefined) throw new Error(`ts-lean internal error: typeofUnion ${union.id} has a member without a typeof tag (the TSIR decoder refuses it)`)
@@ -65,33 +77,41 @@ const unionName = (names: LeanNames, union: TypeofUnionDecl): string => names.si
 const unionRef = (names: LeanNames, union: TypeofUnionDecl): string => names.ref(union.id, "typeofUnion")
 
 /** The constructor of the member of `tag` (a reference). */
-export const typeofCtorName = (names: LeanNames, union: TypeofUnionDecl, tag: TypeofTag): string => `${unionRef(names, union)}.${tag}`
+export const typeofCtorName = (names: LeanNames, union: TypeofUnionDecl, tag: MemberKind): string => `${unionRef(names, union)}.${tag}`
 /** The `typeof` function of the union (a reference). */
 export const typeofFnName = (names: LeanNames, union: TypeofUnionDecl): string => `${unionRef(names, union)}.tsTypeof`
 /** The narrowing function to the member of `tag` (a reference). */
-export const typeofAsFnName = (names: LeanNames, union: TypeofUnionDecl, tag: TypeofTag): string => `${unionRef(names, union)}.tsAs_${tag}`
+export const typeofAsFnName = (names: LeanNames, union: TypeofUnionDecl, tag: MemberKind): string => `${unionRef(names, union)}.tsAs_${tag}`
 
-/** The line of {@link typeofUnionLines} that declares the inductive (after its doc comment). */
+/** The line of {@link typeofUnionInductiveLines} that declares the inductive (after its doc comment). */
 export const TYPEOF_UNION_SITE_LINE = 1
 
-/** The `inductive` declaration and its helpers. The members are primitives, string enums and an array of strings
- * (T-P6-22) or a `Date` (T-P6-57), so the inductive is never part of a recursive group, and every member carrier derives `Repr` and `BEq` (a
- * record holding the union derives them too, `shapes.ts` `derivable`). */
-export function typeofUnionLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls): readonly string[] {
+/** The `inductive` declaration, each line after `indent`. The carrier of a primitive, a string enum, an array of strings
+ * (T-P6-22) and a `Date` (T-P6-57) derives `Repr` and `BEq`; the record member's may not (a field typed as a function), and
+ * nothing of a recursive group does (`shapes.ts` `derivable`, which answers the same for a record holding the union). */
+export function typeofUnionInductiveLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls, indent = ""): readonly string[] {
+  const tags = memberTags(union, decls)
+  const object = !tags.includes("object") ? [] : hasDateMember(union, decls) ? [["a `Date`", "`instanceof Date`", "T-P6-57"]] : [["an array of strings", "`Array.isArray`", "T-P6-22"]]
+  const extra = [...object, ...(tags.includes("record") ? [["a record", "", "T-P6-108"]] : [])]
+  const listed = (at: number): string => extra.map((e) => e[at]!).filter((text) => text !== "").map((text) => ` and ${text}`).join("")
+  const lines = [
+    `/-- \`${docCommentText(union.name)}\`: a union of primitive members${listed(0)} (${tags.join(" | ")}), discriminated by \`typeof\`${listed(1)}; one constructor per member, named by its tag (T-P6-08${extra.map((e) => `, ${e[2]!}`).join("")}). -/`,
+    `inductive ${unionName(names, union)} where`,
+    ...union.members.map((m, i) => `  | ${tags[i]} (v : ${leanType(m, { decls, names })})`),
+    ...(derivable({ k: "ref", decl: union.id }, decls) ? ["  deriving Repr, BEq"] : []),
+  ]
+  return lines.map((line) => `${indent}${line}`)
+}
+
+/** The helpers of the inductive: `tsTypeof` and one `tsAs_<tag>` per member. */
+export function typeofUnionHelperLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls): readonly string[] {
   const tags = memberTags(union, decls)
   const carrier = (member: TsirType): string => leanType(member, { decls, names })
   const name = unionName(names, union)
   const ref = unionRef(names, union)
-  const [and, test, task] = !tags.includes("object") ? ["", "", ""]
-    : hasDateMember(union, decls) ? [" and a `Date`", " and `instanceof Date`", ", T-P6-57"]
-    : [" and an array of strings", " and `Array.isArray`", ", T-P6-22"]
   const lines: string[] = [
-    `/-- \`${docCommentText(union.name)}\`: a union of primitive members${and} (${tags.join(" | ")}), discriminated by \`typeof\`${test}; one constructor per member, named by its tag (T-P6-08${task}). -/`,
-    `inductive ${name} where`,
-    ...union.members.map((m, i) => `  | ${tags[i]} (v : ${carrier(m)})`),
-    "  deriving Repr, BEq",
     `def ${name}.tsTypeof : ${ref} → TsLean.JsString`,
-    ...tags.map((tag) => `  | .${tag} _ => ${jsStringTerm(tag)}`),
+    ...tags.map((tag) => `  | .${tag} _ => ${jsStringTerm(typeofOfKind(tag))}`),
   ]
   for (const [i, tag] of tags.entries()) {
     lines.push(
@@ -115,7 +135,8 @@ export function typeofUnionLines(names: LeanNames, union: TypeofUnionDecl, decls
  *   constructor of the same kind, `none` for the others.
  *
  * `undefined` when `from` is no `typeofUnion`, `to` is the same declaration, or `to` is not one of its kinds. An array of
- * strings and a `Date` have one tag (`object`) and two carriers, so one is never a narrowing to the other (T-P6-57). */
+ * strings and a `Date` have one tag (`object`) and two carriers, so one is never a narrowing to the other (T-P6-57), and the
+ * record member is narrowed to its own record only (T-P6-108): another record has another carrier. */
 export function typeofNarrowing(from: TsirType, to: TsirType, decls: TypeDecls, names: LeanNames): string | undefined {
   const union = typeofUnionOf(from, decls)
   if (union === undefined) return undefined
@@ -126,6 +147,7 @@ export function typeofNarrowing(from: TsirType, to: TsirType, decls: TypeDecls, 
     const kept = memberTags(sub, decls)
     if (!kept.every((tag) => tags.includes(tag))) return undefined
     if (kept.includes("object") && hasDateMember(union, decls) !== hasDateMember(sub, decls)) return undefined
+    if (kept.includes("record") && !sameRecord(union, memberOfTag(sub, "record", decls)!, decls)) return undefined
     const arms = kept.map((tag) => `| ${typeofCtorName(names, union, tag)} v => some (${typeofCtorName(names, sub, tag)} v)`)
     // A wildcard arm only for the kinds the target lacks: Lean rejects a redundant alternative.
     const rest = kept.length < tags.length ? " | _ => none" : ""
@@ -134,5 +156,15 @@ export function typeofNarrowing(from: TsirType, to: TsirType, decls: TypeDecls, 
   const tag = memberTagOf(to, decls)
   if (tag === undefined || memberOfTag(union, tag, decls) === undefined) return undefined
   if (tag === "object" && hasDateMember(union, decls) !== isDateMember(unaliased(to, decls))) return undefined
+  if (tag === "record" && !sameRecord(union, to, decls)) return undefined
   return typeofAsFnName(names, union, tag)
+}
+
+/** Is `type` the record of the record member of `union` (through aliases)? */
+function sameRecord(union: TypeofUnionDecl, type: TsirType, decls: TypeDecls): boolean {
+  const record = (t: TsirType | undefined): string | undefined => {
+    const resolved = t === undefined ? undefined : unaliased(t, decls)
+    return resolved?.k === "ref" ? resolved.decl : undefined
+  }
+  return record(memberOfTag(union, "record", decls)) === record(type)
 }

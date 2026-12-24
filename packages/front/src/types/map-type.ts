@@ -1,6 +1,6 @@
 import type { Diagnostic } from "@ts-lean/tsir"
-import { TYPEOF_TAGS, UNKNOWN_TYPE, isArrayMember, isDateMember, typeofTagOfMember, variantName } from "@ts-lean/tsir"
-import type { TypeofTag } from "@ts-lean/tsir"
+import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, typeofTagOfMember, variantName } from "@ts-lean/tsir"
+import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { Node, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
@@ -426,22 +426,31 @@ function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | unde
  * declaration (`tsir/0.7`, T-P6-08): one member per kind, each the mapping of that kind's parts alone (the existing
  * rules: `true | false` is `bool`, string literals are an `enum`, a union of number literals has no form and refuses).
  * `undefined` when the union is not of that shape (one kind, or a non-primitive member): the caller's rules apply.
- * Like an enum, it is a synthesized structural declaration of the module, named by its kinds (`StringOrNumber`); the
- * same members are the same declaration. */
+ * One member may be an object: an array of strings (T-P6-22) or the ES-lib `Date` (T-P6-57), and one a record, alone or
+ * beside the `Date` (T-P6-108, {@link mapRecordMember}); `Date | Options` holds no primitive member at all.
+ * Like an enum, it is a synthesized structural declaration of the module, named by its kinds and its record
+ * (`StringOrNumber`, `StringOrDateOrOptions`); the same members are the same declaration. */
 function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
-  const groups = new Map<TypeofTag, CheckerType[]>()
+  const groups = new Map<MemberKind, CheckerType[]>()
   for (const part of parts) {
-    const kind = primitiveKind(ctx, part) ?? (stringArrayCandidate(ctx, part) || dateCandidate(ctx, part) ? "object" : undefined)
+    const kind = primitiveKind(ctx, part) ?? (stringArrayCandidate(ctx, part) || dateCandidate(ctx, part) ? "object" : ctx.adapter.typeFacts(part).has("object") ? "record" : undefined)
     if (kind === undefined) return undefined
     const group = groups.get(kind)
     if (group === undefined) groups.set(kind, [part])
     else group.push(part)
   }
   if (groups.size < 2) return undefined
+  if (groups.has("record") && !recordBeside(ctx, groups)) return undefined
   const members: TsirType[] = []
-  for (const tag of TYPEOF_TAGS) {
+  for (const tag of MEMBER_KINDS) {
     const group = groups.get(tag)
     if (group === undefined) continue
+    if (tag === "record") {
+      const member = mapRecordMember(ctx, group[0]!, parts, at, depth)
+      if (member === undefined || isDiagnostic(member)) return member
+      members.push(member)
+      continue
+    }
     if (tag === "object") {
       const member = mapDateMember(ctx, group, at, depth) ?? mapArrayMember(ctx, group, at, depth)
       if (member === undefined) return undefined
@@ -464,7 +473,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   const key = canonicalJson(members)
   const identity = synthesizedIdentity(
     ctx,
-    [...groups.keys()].sort((a, b) => TYPEOF_TAGS.indexOf(a) - TYPEOF_TAGS.indexOf(b)).map((tag) => (tag === "object" ? (members.some(isDateMember) ? "Date" : "Array") : capitalize(tag))).join("Or"),
+    MEMBER_KINDS.filter((tag) => groups.has(tag)).map((tag, i) => (tag === "object" ? (members.some(isDateMember) ? "Date" : "Array") : tag === "record" ? recordName(ctx, members[i]!) : capitalize(tag))).join("Or"),
     key,
     (existing) => existing.k === "typeofUnion" && canonicalJson(existing.members) === key,
     caches(ctx).reservedNames,
@@ -476,6 +485,47 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   }
   noteDeclSite(ctx, identity.id, at)
   return { k: "ref", decl: identity.id }
+}
+
+/** Whether the parts beside the one record candidate leave the union to {@link mapTypeofUnion} (T-P6-108): exactly one object
+ * part that is neither an array nor a `Date`; no array beside it (its `typeof` is the record's, and a record typed with an
+ * array's own members holds one); a `Date` alone in its group; and no string, number or bigint literal, whose union with a
+ * record keeps its own refusal (`TSL-E117`, T-P6-109). */
+function recordBeside(ctx: TypeMapContext, groups: ReadonlyMap<MemberKind, readonly CheckerType[]>): boolean {
+  const objects = groups.get("object") ?? []
+  if (groups.get("record")!.length !== 1 || !objects.every((part) => dateCandidate(ctx, part))) return false
+  return !(["string", "number", "bigint"] as const).some((tag) => groups.get(tag)?.some((part) => certain(() => ctx.adapter.typeFacts(part).has("literal"))))
+}
+
+/** The record member of a union of primitive members (`string | Options`, `string | Date | Options`, `Date | Options`;
+ * T-P6-108, `tsir/0.18`): the one other object part, when it maps to a record. `undefined`, with the mapping rolled back,
+ * when it maps to anything else (a `Map`, a function type, a plain-object dictionary); the record's own refusal when it has
+ * one, so the declaration is refused for what is wrong with the record.
+ *
+ * The run-time test must decide the member the static type names. A value of another member that is ASSIGNABLE to the record
+ * may be typed as the record (`string` is assignable to `{ readonly length: number }`), and `typeof` then answers for the
+ * value, not for the type: such a record is refused `TSL-E103`, as is one the checker cannot answer about. What no member
+ * type says (a `Date` or a function that holds the record's fields) is refused in verified code (`TSL-E305`) and assumed
+ * away at the boundary by a reliance located at each test (spec 007 §6, *The record member of a union*). */
+function mapRecordMember(ctx: TypeMapContext, part: CheckerType, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
+  const checkpoint = checkpointTypeMap(ctx)
+  const mapped = mapType(ctx, part, at, depth + 1)
+  // A record whose fields are being mapped (`interface Tree { of: string | Tree }`) or of another module is not declared
+  // here yet; the program's decoder checks every record member against its declaration.
+  if (isDiagnostic(mapped) || mapped.k !== "ref" || (caches(ctx).decls.get(mapped.decl)?.k ?? "record") !== "record") {
+    rollbackTypeMap(ctx, checkpoint)
+    return isDiagnostic(mapped) ? mapped : undefined
+  }
+  const flowing = parts.find((other) => other !== part && certain(() => ctx.adapter.isAssignable(other, part)) !== false)
+  if (flowing === undefined) return mapped
+  const [value, record] = [flowing, part].map((type) => certain(() => ctx.adapter.typeText(type)))
+  return typeDiagnostic(ctx, "TSL-E103", at, `${parts.map((p) => certain(() => ctx.adapter.typeText(p))).join(" | ")}: a value of type \`${value}\` is assignable to \`${record}\`, so a value typed \`${record}\` may be one and no run-time test decides the member`)
+}
+
+/** The name of a record member, as its union's name spells it. */
+function recordName(ctx: TypeMapContext, member: TsirType): string {
+  const id = (member as Extract<TsirType, { readonly k: "ref" }>).decl
+  return capitalize(caches(ctx).decls.get(id)?.name ?? idName(id))
 }
 
 /** The ES match arrays, which the mapper maps to the array they are (`REGEXP_MATCH_ARRAY_TYPE`, T-P6-44). */
@@ -498,7 +548,7 @@ function dateCandidate(ctx: TypeMapContext, part: CheckerType): boolean {
 
 /** The `Date` member of a union of primitive members (`string | Date`, T-P6-57, `tsir/0.17`): the one object part, when it
  * maps to the ES-lib `Date` (ADR-EL-005, realm assumption 7). `undefined`, with the mapping rolled back, when it does not
- * (a user type named `Date`, a `Date` a program augments), or when the union has another object part (`string | string[]
+ * (a user type named `Date`, a `Date` a program augments), or when the union also has an array part (`string | string[]
  * | Date`): the caller's rules apply. */
 function mapDateMember(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | undefined {
   if (parts.length !== 1 || !dateCandidate(ctx, parts[0]!)) return undefined

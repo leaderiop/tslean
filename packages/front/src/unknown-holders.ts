@@ -34,6 +34,8 @@ export function holdsUnknown(type: TsirType, decls: DeclTable, visiting: Set<str
             return holds(decl.target)
           case "union":
             return decl.variants.some((v) => holds({ k: "ref", decl: v.record }))
+          case "typeofUnion":
+            return decl.members.some(holds)
           default:
             return false
         }

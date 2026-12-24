@@ -1,7 +1,7 @@
 import { isUnknownType, pushAll, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { effectConversion } from "./effect.ts"
 import { fieldValueType, restSplit, typeTable, unaliased } from "@ts-lean/tsir"
-import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirTag, TsirType, TsirTypeDecl, MemberKind } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
 import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
@@ -451,10 +451,11 @@ function unionIntoRecord(from: TsirType, to: TsirType, scope: DeclarationScope, 
 
 /** A value of `src` into the `typeofUnion` `into` (see `plan`): a member kind takes its constructor, over the member's own
  * conversion (a literal or an enum into a `string` member is one Lean value); another `typeofUnion` is matched, each arm
- * into the target member of its tag. */
+ * into the target member of its tag. A record of another declaration into the record member (T-P6-108) is rebuilt field by
+ * field, as into that record: its fields filled with `none` are the plan's `absent`. */
 function intoTypeofUnion(src: TsirType, into: TypeofUnionDecl, scope: DeclarationScope, depth: number, calling: boolean): Planned {
   const decls = scope.program.facts.types
-  const wrap = (tag: TypeofTag, member: TsirType, from: TsirType): { readonly arm: (term: string) => string; readonly absent: readonly string[] } | undefined => {
+  const wrap = (tag: MemberKind, member: TsirType, from: TsirType): { readonly arm: (term: string) => string; readonly absent: readonly string[] } | undefined => {
     const inner = plan(from, member, scope, depth + 1, calling)
     if (inner === undefined) return undefined
     const ctor = typeofCtorName(scope.lean, into, tag)
@@ -462,13 +463,15 @@ function intoTypeofUnion(src: TsirType, into: TypeofUnionDecl, scope: Declaratio
   }
   const from = typeofUnionOf(src, decls)
   if (from !== undefined) {
-    const arms: { readonly tag: TypeofTag; readonly arm: (term: string) => string }[] = []
+    const arms: { readonly tag: MemberKind; readonly arm: (term: string) => string }[] = []
     const fromTags = memberTags(from, decls)
+    const absent: string[] = []
     for (const [i, member] of from.members.entries()) {
       const tag = fromTags[i]!
       const target = memberOfTag(into, tag, decls)
       const wrapped = target === undefined ? undefined : wrap(tag, target, member)
-      if (wrapped === undefined || wrapped.absent.length > 0) return undefined
+      if (wrapped === undefined) return undefined
+      pushAll(absent, wrapped.absent)
       arms.push({ tag, arm: wrapped.arm })
     }
     return {
@@ -476,7 +479,7 @@ function intoTypeofUnion(src: TsirType, into: TypeofUnionDecl, scope: Declaratio
         const v = scope.names.fresh("v")
         return `(match ${term} with ${arms.map(({ tag, arm }) => `| ${typeofCtorName(scope.lean, from, tag)} ${v} => ${arm(v)}`).join(" ")})`
       },
-      absent: [],
+      absent,
     }
   }
   const tag = memberTagOf(src, decls)
@@ -648,6 +651,7 @@ export function restMarks(type: TsirType, scope: DeclarationScope, seen: Readonl
       const decl = resolved.decl
       if (decl.k === "record") return decl.fields.map((f) => `${f.name}:${restMarks(f.type, scope, next)}`).sort().join(",")
       if (decl.k === "union") return decl.variants.map((v) => restMarks({ k: "ref", decl: v.record }, scope, next)).join("|")
+      if (decl.k === "typeofUnion") return decl.members.map((m) => restMarks(m, scope, next)).join("|")
       return ""
     }
     default:

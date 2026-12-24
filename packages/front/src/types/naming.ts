@@ -565,6 +565,7 @@ export function declRefs(decl: TsirTypeDecl): TypeId[] {
     case "record": return decl.fields.flatMap((f) => typeRefs(f.type))
     case "union": return decl.variants.map((v) => v.record)
     case "alias": return typeRefs(decl.target)
+    case "typeofUnion": return decl.members.flatMap(typeRefs)
     default: return []
   }
 }

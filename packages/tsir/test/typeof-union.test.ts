@@ -52,7 +52,7 @@ describe("the declaration kind typeofUnion (tsir/0.7)", () => {
     ["no member", [], /at least two members/],
     ["two members of one kind", [STR, { k: "lit", value: "a" }], /distinct and in the order string, number, bigint, boolean/],
     ["members out of tag order", [NUM, STR], /distinct and in the order/],
-    ["a record member", [STR, { k: "ref", decl: REC }], /has no fixed typeof tag/],
+    ["a record member before a primitive", [{ k: "ref", decl: REC }, STR], /distinct and in the order/],
     ["an option member", [STR, { k: "option", some: NUM, none: "undef" }], /has no fixed typeof tag/],
     ["an undefined member", [STR, { k: "undef" }], /has no fixed typeof tag/],
   ])("refuses %s", (_what, members, message) => {
@@ -70,9 +70,9 @@ describe("the declaration kind typeofUnion (tsir/0.7)", () => {
     expect(() => decodeTsirProgram(withDecls([union([{ k: "ref", decl: missing }, NUM])]))).toThrow(/has no fixed typeof tag/)
     const module = (withDecls([union([{ k: "ref", decl: missing }, NUM])]).modules as unknown[])[0]
     expect(() => decodeTsirModule(SCHEMA_VERSION, module)).not.toThrow()
-    // Given the declaration and it is not an enum: refused.
-    const rec: TsirTypeDecl = { k: "record", id: missing, name: "Elsewhere", fields: [], exact: true } as TsirTypeDecl
-    expect(() => decodeTsirModule(SCHEMA_VERSION, module, { types: [rec] })).toThrow(/has no fixed typeof tag/)
+    // Given the declaration and it is neither an enum nor a record (`tsir/0.18`, T-P6-108: a record comes last): refused.
+    const other: TsirTypeDecl = { k: "typeofUnion", id: missing, name: "Elsewhere", members: [STR, NUM] } as TsirTypeDecl
+    expect(() => decodeTsirModule(SCHEMA_VERSION, module, { types: [other] })).toThrow(/has no fixed typeof tag/)
   })
 
   it("the member rule is one function: each primitive kind, a literal of it, an enum ref", () => {

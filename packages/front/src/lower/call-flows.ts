@@ -131,7 +131,7 @@ function reachesRecord(type: TsirType, table: ReadonlyMap<string, TsirTypeDecl>)
   switch (value.k) {
     case "ref": {
       const decl = table.get(value.decl)
-      return decl?.k === "record" || decl?.k === "union"
+      return decl?.k === "record" || decl?.k === "union" || (decl?.k === "typeofUnion" && decl.members.some((m) => reachesRecord(m, table)))
     }
     case "array":
     case "set":

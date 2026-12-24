@@ -7,15 +7,23 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
+/** `tsir/0.18` = `tsir/0.17` whose `typeofUnion` may hold a record member (`string | Options`, `string | Date | Options`,
+ * `Date | Options`): a `ref` to a `record`, last, after the `Date` when there is one and never beside an array
+ * (EL-COMP-005 §3, §8.1; T-P6-108, CCR-EL-376). A consumer of `tsir/0.17` refuses it (the member rule); the decoder refuses
+ * it in a document declaring `tsir/0.17` or older. A feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+export const TSIR_0_18 = "tsir/0.18" as const
+
+/** The spelling every producer writes. */
+export const SCHEMA_VERSION = TSIR_0_18
+
 /** `tsir/0.17` = `tsir/0.16` whose `typeofUnion` may hold a `Date` member (`string | Date`): a member of `typeof` tag
  * `object` that is the ES-lib `Date` (`opaque` of origin `es/Date`), and whose `typeTest` has the operation `instanceof`
  * (`value: "Date"`), the test `x instanceof Date` (EL-COMP-005 §3, §6, §8.1; T-P6-57, CCR-EL-360). A consumer of
  * `tsir/0.16` refuses the new operation (literal union) and the new member (the member rule); the decoder refuses both in
- * a document declaring `tsir/0.16` or older. A feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+ * a document declaring `tsir/0.16` or older. A feature gate names this fixed spelling, never `SCHEMA_VERSION`.
+ * Still accepted: a 0.17 document reads losslessly under `tsir/0.18` (it carries no record member of a `typeofUnion`). No
+ * producer writes it any more. */
 export const TSIR_0_17 = "tsir/0.17" as const
-
-/** The spelling every producer writes. */
-export const SCHEMA_VERSION = TSIR_0_17
 
 /** `tsir/0.16` = `tsir/0.15` whose `typeofUnion` may hold an array member: a member of `typeof` tag `object` that is an
  * array of strings (`string | string[]`, `string | string[] | RegExpMatchArray`), discriminated at run time by
@@ -165,7 +173,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_16, TSIR_0_15, TSIR_0_14, TSIR_0_13, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_17, TSIR_0_16, TSIR_0_15, TSIR_0_14, TSIR_0_13, TSIR_0_12, TSIR_0_11, TSIR_0_10, TSIR_0_9, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 /** Whether `version` is `floor` or a later spelling (the accepted list is newest first): the one reading of "this document's

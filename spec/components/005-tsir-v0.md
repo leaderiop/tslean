@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.39 |
+> | Revision | 1.40 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.40 (2026-12-24): CCR-EL-376 — T-P6-108 (TSL-C3; ADR-EL-001; EL-COMP-007 revision 1.38 §6), `tsir/0.18`: one member of a `typeofUnion` may be a record (§3), last, alone or after the `Date`, and §6 states what each test answers for it and what the answer relies on |
 > | Change History | 1.39 (2026-12-23): CCR-EL-375 — T-P6-98 (TSL-C3; ADR-EL-001) states in §2 when two types of an overload set are the same: by the checker's identity, and a function type literal by what it states. No change of the format |
 > | Change History | 1.38 (2026-12-23): CCR-EL-369 — T-P6-93 (TSL-C3; ADR-EL-001) states in §2 the rule for a function declared with overload signatures (T-P6-85) and where its types come from: the signature its implementation writes, so a defaulted or destructuring parameter and an inferred result are what they are in any other function. No change of the format |
 > | Change History | 1.37 (2026-12-23): CCR-EL-365 — T-P6-87 (TSL-C3) narrows the taint of §2.1, module initialization, once more: a `const` bound to a regular-expression literal without `g` and `y` is not state for a writing reach that can only match with it or read a primitive out of it. A match writes `lastIndex` only under those flags (ECMA-262 §22.2.7.2), so what can change a later match is a write to the expression itself (an own `exec`, `flags` or `[Symbol.match]`, `compile`, a `lastIndex` whose conversion throws), and that code has an escaping use. The new uses that are none: the receiver of a called `test` / `exec`, and the first argument of a built-in member of a primitive string (`match`, `matchAll`, `search`, `replace`, `replaceAll`, `split`). Found on tempo@e80e7f2: `iso8601Match` was refused `TSL-E244` because the refused `add` reaches it through `addDay` and `date`, and `addDay` calls `setDate`. No code, node or version is added. |
@@ -281,7 +282,7 @@ them all finds the same writers (a function nothing calls included).
 | `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. `tagField` is the property every member declares with its own literal (the discriminant, EL-COMP-018); a variant's `tag` is that literal, a string or (from `tsir/0.8`) a boolean. The tags of one union are pairwise distinct and all strings or all booleans. <!-- k:union --> |
 | `enum` | `id`, `name`, `members` | String-literal union. <!-- k:enum --> |
 | `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |
-| `typeofUnion` | `id`, `name`, `members` | From `tsir/0.7`: a union of members of distinct primitive kinds, discriminated by `typeof` at run time (`string \| number`). Each member is `str`, `num`, `bigint` or `bool`, a `lit` of one of them, or a `ref` to a string `enum` (kind `string`); there are at least two, their `typeof` tags (`string`, `number`, `bigint`, `boolean`) are pairwise distinct and the members are in that tag order. A value is a value of exactly one member, the one its `typeof` names. From `tsir/0.16` (T-P6-22, CCR-EL-347) a member may also be an `array` whose element is of kind `string` (or the `undefined` option of one, the match array's `(string \| undefined)[]`), of tag `object`, last: at most one, so `string[]` and `RegExpMatchArray` in one union are one member, the match array; its value is the one `Array.isArray` holds. From `tsir/0.17` (T-P6-57, CCR-EL-360) the member of tag `object` may instead be the ES-lib `Date` (`opaque` of origin `es/Date`, `string \| Date`); its value is the one `x instanceof Date` holds. A union that also admits `null` or `undefined` is an `option` of it (one nil only, `TSL-E123`); a union of string literals alone is an `enum`. <!-- k:typeofUnion --> |
+| `typeofUnion` | `id`, `name`, `members` | From `tsir/0.7`: a union of members of distinct primitive kinds, discriminated by `typeof` at run time (`string \| number`). Each member is `str`, `num`, `bigint` or `bool`, a `lit` of one of them, or a `ref` to a string `enum` (kind `string`); there are at least two, their `typeof` tags (`string`, `number`, `bigint`, `boolean`) are pairwise distinct and the members are in that tag order. A value is a value of exactly one member, the one its `typeof` names. From `tsir/0.16` (T-P6-22, CCR-EL-347) a member may also be an `array` whose element is of kind `string` (or the `undefined` option of one, the match array's `(string \| undefined)[]`), of tag `object`, last: at most one, so `string[]` and `RegExpMatchArray` in one union are one member, the match array; its value is the one `Array.isArray` holds. From `tsir/0.17` (T-P6-57, CCR-EL-360) the member of tag `object` may instead be the ES-lib `Date` (`opaque` of origin `es/Date`, `string \| Date`); its value is the one `x instanceof Date` holds. From `tsir/0.18` (T-P6-108, CCR-EL-376) one member may be a record, a `ref` to a `record`, last: `string \| Options`, `string \| Date \| Options`, and `Date \| Options`, which has no primitive member. Its `typeof` is `object` like the `Date`'s, and `x instanceof Date` tells the two apart; it is never beside an array. The front end maps the union only when no other member's type is assignable to the record (`TSL-E103` otherwise: a `string` is assignable to `{ readonly length: number }`, so `typeof` does not follow the static type). A record that holds the union is a recursive family with it. A union that also admits `null` or `undefined` is an `option` of it (one nil only, `TSL-E123`); a union of string literals alone is an `enum`. <!-- k:typeofUnion --> |
 
 Every kind may also carry `span` (from `tsir/0.10`, §2).
 
@@ -290,7 +291,7 @@ an option payload or a union variant may name a declaration that (transitively) 
 first: `RNode { inherits: RNode[] }`, or the interface/union pair `Rule { condition: Policy }`
 and `Policy = … | { _tag: "Rules", rules: Rule[] }`. No group marker is stored. A recursive
 group is the strongly connected component of the graph "record → the declarations its field
-types mention; union → its variant records; `typeofUnion` → its enum members" (`declarationGroups`, `packages/tsir/src/groups.ts`),
+types mention; union → its variant records; `typeofUnion` → its enum members and its record member" (`declarationGroups`, `packages/tsir/src/groups.ts`),
 derived from the declarations, so a decoder that predates this paragraph reads the same
 declarations (it fails only where it emits them, on a name it has not declared: a refusal at
 that consumer, never a different well-typed program). A reference that closes a cycle through a
@@ -436,7 +437,14 @@ this realm's %Date.prototype% on its prototype chain by realm assumption 7
 each such test, counted in source order with those of its `Date` member calls. A
 `Date` of another realm, for which Node answers `false`, is an input the assumption
 excludes. `typeof x === "string"` and `typeof x === "object"` on the same union read
-its members' tags and rely on nothing. Every other `instanceof` is refused
+its members' tags and rely on nothing.
+
+On a union with a record member (`tsir/0.18`, §3) the tests answer for the record as
+the static type says: `typeof` is `"object"`, `instanceof Date` and `isArray` are
+`false`. Node answers for the value, so each of the three relies on the value typed as
+the record being an object record (EL-COMP-007 §6, *The record member of a union*): the
+declaration carries a located `a:realm.6.<name>.<n>` at each, and `instanceof` its
+`a:realm.7.<name>.<n>` too. Every other `instanceof` is refused
 (`TSL-E213`: its constructor is no value of the program).
 
 `spreadMerge.sources` is an ordered list of `props` (a group of explicit
@@ -676,6 +684,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.18` | The record member of a `typeofUnion` (§3): a `ref` to a `record`, last, at most one and never beside an array, where the front end refused `TSL-E103` (`string \| Options`, `string \| Date \| Options`, `Date \| Options`). No key, node or kind is added; the decoder refuses such a member in a `tsir/0.17` (or older) document, and the bump keeps a `tsir/0.17` consumer, whose translator has no record constructor, from reading such a document. A union with a record member has no `tsl-value/0` form (EL-COMP-009). The goldens differ from their `tsir/0.17` form only by the manifest's `schemaVersion`. | CCR-EL-376 |
 | `tsir/0.17` | The `Date` member of a `typeofUnion` (§3): the ES-lib `Date`, of tag `object`, in the place of the array member, where the front end refused `TSL-E103` (`string \| Date`); and the `typeTest` operation `instanceof` (§6), `value` `"Date"`. Both are refused in a `tsir/0.16` (or older) document; an `instanceof` test of another constructor is refused in every version. A union with a `Date` member has no `tsl-value/0` form (EL-COMP-009). The goldens differ from their `tsir/0.16` form only by the manifest's `schemaVersion`. | CCR-EL-360 |
 | `tsir/0.16` | The array member of a `typeofUnion` (§3): an `array` of `string`-kind elements (or of the `undefined` option of one), of tag `object`, last and at most one, where the front end refused `TSL-E103` (`string \| string[] \| RegExpMatchArray`). No key, node or kind is added; the decoder refuses such a member in a `tsir/0.15` (or older) document, and the bump keeps a `tsir/0.15` consumer, whose translator and value codec have no array member, from reading such a document. The goldens differ from their `tsir/0.15` form only by the manifest's `schemaVersion`. | CCR-EL-347 |
 | `tsir/0.15` | The option of both nils (§3): the front end writes `{ k: "option", some, none: "both" }` for `T \| null \| undefined` (an optional parameter `x?: T \| null`), where it refused `TSL-E123`. No key, node or kind is added (`both` reads in every version); the bump keeps a `tsir/0.14` consumer, whose translator refused to emit it, from reading such a document. The goldens differ from their `tsir/0.14` form only by the manifest's `schemaVersion`. | CCR-EL-346 |
@@ -749,6 +758,10 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.17` as `tsir/0.18` is lossless.** The schema is the same; the member rule of `typeofUnion` (§3) admits
+  one more member. A `tsir/0.17` document never carries it (its producer refused such a union, `TSL-E103`), so it decodes
+  to the same value, keeps its `schemaVersion` and re-encodes to the same bytes. The decoder refuses a record member in a
+  document that declares `tsir/0.17` or older.
 - **Reading `tsir/0.16` as `tsir/0.17` is lossless.** The schema differs by one operation of `typeTest` (§6) and one more
   admitted member of `typeofUnion` (§3). A `tsir/0.16` document carries neither (its producer refused such a union,
   `TSL-E103`, and every `instanceof`, `TSL-E213`), so it decodes to the same value, keeps its `schemaVersion` and

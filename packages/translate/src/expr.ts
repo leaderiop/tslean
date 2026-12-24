@@ -11,7 +11,7 @@ import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
 import { asFnName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
-import { hasDateMember, memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
+import { hasDateMember, hasRecordMember, memberTagOf, memberTags, typeofAsFnName, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
 import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
@@ -2421,14 +2421,15 @@ function typeofTerm(type: TsirType, term: string, ctx: DeclarationScope): string
 /** The Lean `Bool` term of `Array.isArray(term)` (ECMA-262 §23.1.2.2) for a value of a union of primitive members, or
  * of an option of one (T-P6-22): the value is an array exactly when it holds the union's array member, the only member
  * of tag `object` (`tsir/0.16`); an absent value (`undefined` or `null`) is none. A union without an array member
- * answers `false`: from its constructor alone, or because its member of tag `object` is a `Date` (T-P6-57). `undefined` when the type holds no such union, or is the option of both
+ * answers `false`: from its constructor alone, or because its object members are a `Date` (T-P6-57) and a record (T-P6-108,
+ * whose located reliance the front end records: a value typed as the record is no array, EL-COMP-007 §6). `undefined` when the type holds no such union, or is the option of both
  * nils (refused by the caller, as for any type). */
 function unionIsArrayTerm(type: TsirType, term: string, ctx: DeclarationScope): string | undefined {
   const resolved = declResolver(declsOf(ctx)).resolve(type)
   if (resolved.k === "option" && resolved.none === "both") return undefined
   const union = typeofUnionOf(resolved.k === "option" ? resolved.some : resolved, declsOf(ctx))
   if (union === undefined) return undefined
-  if (hasDateMember(union, declsOf(ctx))) return "false"
+  if (hasDateMember(union, declsOf(ctx)) || hasRecordMember(union, declsOf(ctx))) return "false"
   const test = (x: string): string => `(${typeofFnName(ctx.lean, union)} ${x} == ${jsStringTerm("object")})`
   if (resolved.k !== "option") return test(term)
   // A fresh binder (T-P2-116), as in `typeofTerm`.
@@ -2440,14 +2441,18 @@ function unionIsArrayTerm(type: TsirType, term: string, ctx: DeclarationScope): 
  * of a union of primitive members and a `Date` (`string | Date`), or an option of one (of either nil, or of both). A
  * value typed `Date` has %Date.prototype% on its prototype chain (realm assumption 7, the test's located reliance); a
  * primitive, `undefined` and `null` are no objects (§7.3.21 step 3). So the test is that of the union's `.object`
- * constructor, its only `Date`. `undefined` when the type holds no `Date`. */
+ * constructor, its only `Date`; a union that also has a record member (T-P6-108) answers `"object"` to `typeof` for both, so
+ * the constructor itself is tested. `undefined` when the type holds no `Date`. */
 function instanceofDateTerm(type: TsirType, term: string, ctx: DeclarationScope): string | undefined {
   const decls = declsOf(ctx)
   const resolved = declResolver(decls).resolve(type)
   const held = resolved.k === "option" ? declResolver(decls).resolve(resolved.some) : resolved
   const union = typeofUnionOf(held, decls)
   if (union === undefined ? !isDateValueType(held) : !hasDateMember(union, decls)) return undefined
-  const test = (x: string): string => (union === undefined ? "true" : `(${typeofFnName(ctx.lean, union)} ${x} == ${jsStringTerm("object")})`)
+  const test = (x: string): string =>
+    union === undefined ? "true"
+    : hasRecordMember(union, decls) ? `(${typeofAsFnName(ctx.lean, union, "object")} ${x}).isSome`
+    : `(${typeofFnName(ctx.lean, union)} ${x} == ${jsStringTerm("object")})`
   if (resolved.k !== "option") return test(term)
   const option = resolved.none === "both" ? `(TsLean.Nilable.val? ${term})` : term
   const present = union === undefined ? "_" : ctx.names.fresh("present")
@@ -2546,9 +2551,9 @@ function typeofUnionEquality(expr: Extract<TsirExpr, { readonly k: "eq" }>, l: E
     const bTag = memberTagOf(bt, decls)
     if (aTag === undefined || bTag === undefined) throw new TranslatorRefusal("TSL-E500", "`===` of a union of primitive members with a value of no primitive kind has no emission")
     if (aTag !== bTag) return "pure false"
-    // Two arrays (the array member of a union, T-P6-22), or two `Date`s (T-P6-57), are strictly equal when they are the
+    // Two arrays (the array member of a union, T-P6-22), two `Date`s (T-P6-57) or two records (T-P6-108) are strictly equal when they are the
     // same object (ECMA-262 §7.2.15 step 6, SameValue): an identity the model's values do not carry, so it is not compared by value.
-    if (aTag === "object") throw new TranslatorRefusal("TSL-E500", "`===` of two objects (the array or `Date` member of a union) compares object identity, which the model does not carry")
+    if (aTag === "object" || aTag === "record") throw new TranslatorRefusal("TSL-E500", "`===` of two objects (the array, `Date` or record member of a union) compares object identity, which the model does not carry")
     return aTag === "number" ? `(TsLean.JsNum.strictEq ${a} ${b})` : `pure (${a} == ${b})`
   }
   const bound = bindMonadic("eq", compare(arg(l.doc), lt, arg(r.doc), rt), ctx)

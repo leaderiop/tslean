@@ -7,7 +7,7 @@ import { extractCached, memoInTests } from "./support/extract-cache.ts"
  * `typeofUnion` whose member of tag `object` is the `Date` (`tsir/0.17`), instead of TSL-E103. `x instanceof Date` lowers
  * to the `typeTest` `instanceof`, by the constructor's origin, for an operand typed `Date` or such a union (absent or
  * not), and each such test carries a located `a:realm.7.<name>.<n>` (spec 007 §10). Every other `instanceof`, the union
- * with another object member, the uses that need one kind or an identity, a write through the union and a cast into it of
+ * with an array member too, the uses that need one kind or an identity, a write through the union and a cast into it of
  * another object stay refused. The Lean side and the Node agreement are
  * `packages/translate/test/string-or-date-union.test.ts`. */
 
@@ -57,9 +57,10 @@ describe("`string | Date` maps to a typeofUnion with a `Date` member (T-P6-57)",
     expect(fnOf(e, "twoTests").params[1]?.type).toEqual({ k: "option", some: fnOf(e, "isDate").params[0]?.type, none: "null" })
   })
 
-  it("a union with another object member, a module's own `Date` and an augmented `Date` keep TSL-E103", async () => {
+  it("a union with an array beside the `Date`, a module's own `Date` and an augmented `Date` keep TSL-E103; a record beside it maps (T-P6-108)", async () => {
     const e = await extracted()
-    for (const name of ["withRecord", "dateOrRecord", "withArray", "dateBeforeArray", "ofRegExp"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
+    for (const name of ["withRecord", "dateOrRecord"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
+    for (const name of ["withArray", "dateBeforeArray", "ofRegExp"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
     expect(outcome(e, "localUnion", `${DIR}/own-type.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
     // The mapping tried for the member is rolled back: no instantiated `Date<number>` record stays declared.
     expect(outcome(e, "genericUnion", `${DIR}/own-generic.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })

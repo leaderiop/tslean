@@ -1,7 +1,7 @@
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable } from "./decls.ts"
 import type { TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
-import { isDateMember, typeofTagOfMember, variantName } from "./schema.ts"
+import { isDateMember, memberKindOf, typeofTagOfMember, variantName } from "./schema.ts"
 
 /** The format identifier committed in golden files (EL-COMP-009, tsl-value/0). */
 export const TSL_VALUE_FORMAT = "tsl-value/0"
@@ -401,6 +401,7 @@ export const FORM_REFUSALS = {
   null: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)",
   bigint: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)",
   date: "a `Date` has no tsl-value/0 encoding (EL-COMP-009 §1)",
+  recordMember: "a union with a record member has no tsl-value/0 form (EL-COMP-009 §1)",
   fn: "a function value cannot cross the oracle boundary",
   option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
   noDeclaration: (id: string): string => `type ${id} has no declaration`,
@@ -576,8 +577,11 @@ export function valueCodec(types: TypeTable): ValueCodec {
       const decl = r.decl
       if (decl.k === "enum") return { form: { k: "strIn", members: decl.members } }
       if (decl.k === "typeofUnion") {
-        // The members are primitives, enums, an array of strings and a `Date` (no reference to a record or union), so no declaration
-        // group is entered.
+        // The members are primitives, enums, an array of strings and a `Date`; a union with a record member has no form
+        // (`tsir/0.18`, T-P6-108: its generator, codec and comparison would have to pick the member by more than the value's
+        // kind), so no declaration group is entered.
+        const record = decl.members.find((m) => memberKindOf(m, (id) => types.decl(id)?.k) === "record")
+        if (record !== undefined) return { refused: FORM_REFUSALS.noCodec(decl.name, FORM_REFUSALS.recordMember) }
         const members: { tag: TypeofTag; form: ValueForm }[] = []
         for (const member of decl.members) {
           const tag = memberTag(member)

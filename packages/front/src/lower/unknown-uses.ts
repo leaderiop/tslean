@@ -137,6 +137,8 @@ function admittedShape(type: TsirType, w: Walk, visiting: Set<string> = new Set(
             return shape(decl.target)
           case "union":
             return decl.variants.every((v) => shape({ k: "ref", decl: v.record }))
+          case "typeofUnion":
+            return decl.members.every(shape)
           default:
             return false
         }

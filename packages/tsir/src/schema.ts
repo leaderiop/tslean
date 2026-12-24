@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, TSIR_0_18, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -265,7 +265,9 @@ export type TsirTypeDecl = TypeDeclSpan & (
    * the members are in tag order (`string`, `number`, `bigint`, `boolean`): see {@link typeofTagOfMember}.
    * `tsir/0.16` (T-P6-22): a member may also be an array of strings, of tag `object` (`string | string[]`), last in
    * tag order; at most one, since the tags are distinct.
-   * `tsir/0.17` (T-P6-57): the member of tag `object` may instead be the ES-lib `Date` (`string | Date`). */
+   * `tsir/0.17` (T-P6-57): the member of tag `object` may instead be the ES-lib `Date` (`string | Date`).
+   * `tsir/0.18` (T-P6-108): one member may be a record (`string | Options`, `string | Date | Options`, `Date | Options`),
+   * last: see {@link memberKindOf}. */
   | { readonly k: "typeofUnion"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<TsirType> }
   | { readonly k: "alias"; readonly id: TypeId; readonly name: string; readonly target: TsirType }
 )
@@ -620,16 +622,36 @@ export function isDateMember(member: TsirType): boolean {
 export const TYPEOF_TAGS = ["string", "number", "bigint", "boolean", "object"] as const
 export type TypeofTag = (typeof TYPEOF_TAGS)[number]
 
+/** The kinds a `typeofUnion`'s members are told apart by, in member order: the `typeof` tag of a primitive, an array or a
+ * `Date`, and `record`, the record member (`tsir/0.18`, T-P6-108), whose `typeof` is `"object"` too. */
+export const MEMBER_KINDS = [...TYPEOF_TAGS, "record"] as const
+export type MemberKind = (typeof MEMBER_KINDS)[number]
+
+/** The kind of a member of a `typeofUnion` declaration, or `undefined` when the type cannot be one: a `ref` to a `record` is
+ * the record member (`tsir/0.18`, T-P6-108), any other type the kind {@link typeofTagOfMember} gives it. `kindOf` answers the
+ * kind of a declaration by its id. */
+export function memberKindOf(member: TsirType, kindOf: (id: TypeId) => TsirTypeDecl["k"] | undefined): MemberKind | undefined {
+  if (member.k === "ref" && kindOf(member.decl) === "record") return "record"
+  return typeofTagOfMember(member, (id) => kindOf(id) === "enum")
+}
+
+/** What `typeof` answers for a value of a member of kind `kind`: an array, a `Date` and a record are all `"object"`. */
+export const typeofOfKind = (kind: MemberKind): TypeofTag => (kind === "record" ? "object" : kind)
+
 /** `tsir/0.7` adds the declaration kind `typeofUnion` (T-P6-08, CCR-EL-276). A document declaring `tsir/0.6` or older
  * that has one is refused, and in every version a `typeofUnion` must be well formed: at least two members, each with a
  * `typeof` tag ({@link typeofTagOfMember}; an enum member names a declared `enum`, or, in a module decoded without the
  * rest of its program, an id it does not declare), the tags pairwise distinct and in
  * {@link TYPEOF_TAGS} order. `tsir/0.16` adds the array member (tag `object`, T-P6-22, CCR-EL-347): an older document
- * that has one is refused. `tsir/0.17` adds the `Date` member (tag `object` too, T-P6-57, CCR-EL-360), refused likewise. */
+ * that has one is refused. `tsir/0.17` adds the `Date` member (tag `object` too, T-P6-57, CCR-EL-360), refused likewise.
+ * `tsir/0.18` adds the record member (T-P6-108, CCR-EL-376), of the kind of its own {@link memberKindOf} gives it: refused
+ * likewise, and in every version beside an array, which no test of the language tells from a record typed with the array's
+ * own members. */
 function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion, context: { readonly types: Iterable<TsirTypeDecl>; readonly complete: boolean }): void {
   const known = new Map<string, TsirTypeDecl["k"]>([...modules.flatMap((m) => m.types), ...context.types].map((d) => [d.id, d.k] as const))
-  // A module decoded alone may name an enum of another module it was not given: only a KNOWN non-enum is refused there.
-  const enums = { has: (id: string): boolean => known.get(id) === "enum" || (!context.complete && !known.has(id)) }
+  // A module decoded alone may name an enum or a record of another module it was not given: only a KNOWN declaration of
+  // another kind is refused there. An unknown one is read as the kind its position allows: the enum is the first member.
+  const kindAt = (first: boolean) => (id: string): TsirTypeDecl["k"] | undefined => known.get(id) ?? (context.complete ? undefined : first ? "enum" : "record")
   for (const module of modules) {
     for (const decl of module.types) {
       if (decl.k !== "typeofUnion") continue
@@ -638,14 +660,16 @@ function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: Accep
       if (decl.members.length < 2) fail("a typeofUnion has at least two members")
       let last = -1
       for (const member of decl.members) {
-        const tag = typeofTagOfMember(member, (id) => enums.has(id))
-        if (tag === undefined) fail(`member ${JSON.stringify(member)} has no fixed typeof tag among ${TYPEOF_TAGS.join(", ")}`)
+        const kind = memberKindOf(member, kindAt(last < 0))
+        if (kind === undefined) fail(`member ${JSON.stringify(member)} has no fixed typeof tag among ${TYPEOF_TAGS.join(", ")}`)
+        if (kind === "record" && !versionAtLeast(version, TSIR_0_18)) fail(`a ${version} document does not carry a record member of a typeofUnion (tsir/0.18)`)
         if (isDateMember(member) && !versionAtLeast(version, TSIR_0_17)) fail(`a ${version} document does not carry a \`Date\` member of a typeofUnion (tsir/0.17)`)
-        if (tag === "object" && !versionAtLeast(version, TSIR_0_16)) fail(`a ${version} document does not carry an array member of a typeofUnion (tsir/0.16)`)
-        const at = TYPEOF_TAGS.indexOf(tag!)
-        if (at <= last) fail(`the members' typeof tags must be distinct and in the order ${TYPEOF_TAGS.join(", ")}`)
+        if (kind === "object" && !versionAtLeast(version, TSIR_0_16)) fail(`a ${version} document does not carry an array member of a typeofUnion (tsir/0.16)`)
+        const at = MEMBER_KINDS.indexOf(kind!)
+        if (at <= last) fail(`the members' typeof tags must be distinct and in the order ${MEMBER_KINDS.join(", ")}`)
         last = at
       }
+      if (last === MEMBER_KINDS.indexOf("record") && decl.members.some((m) => m.k === "array")) fail("a record member and an array member have one typeof tag and no test that tells them apart")
     }
   }
 }
