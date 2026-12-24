@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 32 |
-| `claimed` | 15 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 504 |
+| `done` | 505 |
 | `dropped` | 18 |
 | **total** | **577** |
 
@@ -619,7 +619,7 @@ Sizes: S = 239, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-143](phases/P6-generality/tasks/T-P6-143-e509-row-names-the-carriers.md) | The `TSL-E509` row of the diagnostics spec names the carriers with no codec (`unknown`, `RegExp`, `Date`, an Effect value) | process | S |  | T-TRK-55 |  | `done` | wf146-impl-T-P6-143 |
 | [T-P6-144](phases/P6-generality/tasks/T-P6-144-optional-field-of-an-object-prototype-name.md) | An optional field named as an Object.prototype member is read as absent where the object inherits it | front | S | ★ | T-P6-120 |  | `claimed` | wf146-impl-T-P6-144 |
 | [T-P6-145](phases/P6-generality/tasks/T-P6-145-tag-of-a-claimed-variant.md) | The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value | translate | S | ★ | T-P6-140 |  | `todo` | — |
-| [T-P6-146](phases/P6-generality/tasks/T-P6-146-set-of-effect-values-codec.md) | `mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate` | translate | S |  | T-P6-143 |  | `claimed` | wf147-impl-T-P6-146 |
+| [T-P6-146](phases/P6-generality/tasks/T-P6-146-set-of-effect-values-codec.md) | `mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate` | translate | S |  | T-P6-143 |  | `done` | wf147-impl-T-P6-146 |
 | [T-P6-147](phases/P6-generality/tasks/T-P6-147-object-prototype-field-of-a-union-or-intersection.md) | A union or an intersection with an optional field of an Object.prototype name, mapped at its use, still reads it as absent | front | S | ★ | T-P6-108, T-P6-144 |  | `todo` | — |
 | [T-P6-148](phases/P6-generality/tasks/T-P6-148-named-default-export-class.md) | The record of `export default class C` has the id `#default`, and its members look for `#C` | front | S |  | T-P6-130 |  | `todo` | — |
 | [T-P6-149](phases/P6-generality/tasks/T-P6-149-unknown-tuple-member-narrowed-at-the-read.md) | A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === "string" ? t[0].length : 0` emits ill-typed Lean | translate | S |  | T-P6-111 |  | `todo` | — |
