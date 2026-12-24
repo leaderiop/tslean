@@ -3,7 +3,7 @@ id: T-P6-135
 title: "A union of primitives and one record (`string | Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf147-impl-T-P6-135
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -54,8 +54,8 @@ T-P6-108 refuses the form (`FORM_REFUSALS.recordMember`), so a function that tak
 - [x] `npx vitest run packages/tsir/test/record-member-form.test.ts packages/translate/test/record-member-codec.test.ts packages/drt/test/record-member-union.test.ts` → exit 0: round trips in the real compiler, a recursive family, and a seeded wrong model that diverges
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/tsir packages/translate packages/drt` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/tsir packages/translate packages/drt` → exit 0
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An encoding of `Date`.
@@ -92,3 +92,18 @@ T-P6-108 refuses the form (`FORM_REFUSALS.recordMember`), so a function that tak
   4. The translate test reads the DRT's fixture instead of a second one.
 - Open: none.
 - Next: review.
+
+### 2026-12-24T22:24Z · wf147-rev-T-P6-135 · review → done
+- Verdict: approved, merged under §9.2 (merge first, check after). No full check ran; `pnpm check` is deferred to the sentinel (§9.2).
+- Diff: within Deliverables and Out of scope; no tracker edit; `check-plan.mjs --touches-diff T-P6-135` → exit 0, 17 paths.
+- Deviations judged: 1 and 4 accepted. 2: the row of `fixtures/README.md` before its amendment is a process slip with no effect on another task. 3: the deleted tsir test asserted the refusal the Goal removes, and its cases are in `record-member-form.test.ts`. The constant rank 1 is right: a union has at least two members and at most one record, so a lower member always exists; the mutant that reads the record's rank is killed.
+- Acceptance, re-run: the three new files → exit 0, 23 passed (24 with the row below); `gen-corpus-lean.mjs --check` → exit 0.
+- Probes (a throwaway fixture, removed): `runDrt` against a real oracle, 300 cases per function, 13 functions, 0 divergences, 0 harness: the record and the alias declared in another module, a record declared after its holder, an option, a tuple and a map holding the union, a union thrown under the opaque carrier, a thrown discriminated union and record that hold the union (the structural encoder), truthiness. A record member with an `unknown` or a `Date` field is refused with the field's reason, and the emitted Lean still builds.
+- Mutants, 16 of my own: 15 killed at once. `the decoder's refusal says "record" for "object"` survived: row added to `record-member-codec.test.ts` ("a value of no member is refused with the `typeof` names …"), which kills it. Killed: the union's words dropped from a dependency's refusal; the member's dependencies dropped; a `{variant}` or a function read as the record; the member encoder always typed; the member declarations not visited by the generator; the comparison and the walk without the member; `formDecls` without the union; no finiteness filter; the smallest value may be the record; the rank read from the record too; the tie matched on the kind; another value pattern; the seeded model made right (a mutant of the test).
+- Pre-merge gate, on 1b6d00133..a312a5915 as base: whole suites through `heavy.mjs --kind suite`: `packages/tsir` → exit 0, 2161 passed; `packages/drt` → exit 0, 536 passed; `packages/translate` → exit 0, 3666 passed. Check-steps 71-tsir-determinism, 72, 73, 74, 80-lake-oracle, 80-drt-pr, 84, 89 → exit 0. The cross-package list of the wave (`vitest-projects`, `spread-calls`, `mutation-scope`, `t-p5-08-adapter-boundary`, `version`, `form-migration`, `sourcemap`, `adapter-effect`) → exit 0.
+- `main` moved twice since. First rebase: append-only conflict in `spec/README.md`, both rows kept, this task's EL-00 revision is now 1.385. Then 110 test files (those that name the form, the codec, the generator or the comparator, and the new tests of the merged tasks): 12 tests of 6 files failed, timeouts at a load of 144 to 160. Each file re-run alone: `analyze-lean-replay` (33 passed, load 66 → 52), `analyze` (52 passed, 52 → 50), `drt-gate` (exit 0, 50 → 46), `error-throws` (20 passed, 46 → 44), `narrowed-nilable-variant` (exit 0, 44 → 43): load flakes. `error-constructors`: next line.
+- On the tree merged here: typecheck, front hygiene, check-plan, touches-diff, registries, links, ccr, the goldens, corpus and loop-example `--check`, `drt-mutation --check-fresh` → exit 0; 21 test files (the task's, the wave's list, the new tests of the commits since) → exit 0, 589 passed.
+- Not this task's, for the sentinel: `npx vitest run packages/translate/test/error-constructors.test.ts` ALONE fails to load (`builders.ts` `DATE_SETTERS`: "Cannot read properties of undefined (reading 'Date.timeValue')", an import cycle that reads `FACADE` too early). It fails the same on `main` alone (014ab95de, 100387782, and before T-P6-111 at 9e3e453b5~1); inside the whole suite it passes.
+- Reviewer duty R4: no regenerated artifact changes.
+- Hubs: none held.
+- Baseline-only: yes (the suites have no failure; the one above is on `main`).
