@@ -14,6 +14,12 @@ touches:
   - "scripts/run-check.mjs"
   - "scripts/lib/step-record.mjs"
   - "scripts/check-steps/README.md"
+  - "scripts/check-steps/51-lake-tslean-tests.mjs"
+  - "scripts/check-steps/71-census-freshness.mjs"
+  - "scripts/check-steps/80-drt-pr.mjs"
+  - "scripts/check-steps/81-lean-scenarios.mjs"
+  - "scripts/check-steps/88-census-generality-fresh.mjs"
+  - "scripts/check-steps/90-report-claims.mjs"
   - "tests/step-record.test.ts"
 kpis: []
 adrs: []
