@@ -3,7 +3,7 @@ id: T-P6-118
 title: "A slow check-step whose inputs did not change since a green run is not repeated"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf138-impl-T-P6-118
 claimed_at: 2026-12-24T02:09Z
 size: M
@@ -143,3 +143,34 @@ The check-steps before vitest of wf136-train-4 took 1,383 s, on a loaded machine
 - Regenerated artifacts: unchanged. Flakes: none.
 - Deviations: 1 (late `touches` amendment) accepted, `main` had it before the first commit; 2 (two full checks) accepted, the first was the implementer's own fault edit; 3 (step 89 left out, T-P6-123) accepted, T-P6-03b holds the file; 4 (ptrace instead of strace) accepted, confirmed by the check above.
 - Next: the record of step 71 was dropped by the probe of finding 1; the next green run writes it again. A changed `step-record.mjs` invalidates all records anyway.
+
+### 2026-12-24T05:28Z · wf138-impl-T-P6-118 · in-progress → review
+- Did (the four findings of the review above):
+  - **1.** `inputs` of step 71 throws when `EL_PARSER` is set: the step runs, nothing is recorded, and a red run under it no longer drops the good record. New test per step: every variable that its declared code reads (`env.X`, `env["X"]`, `env[CONSTANT]`) changes the hash, is refused by the step, or is on the list `ANSWERED` with a reason (`HOME`, `PATH`). A read whose name the test cannot resolve fails it.
+  - **2.** One table, `REQUIRED` in `tests/step-record.test.ts`: per step the paths, the optional paths, the tools and the values it must cover, checked against its `inputs`. For step 71 the test makes a small qadi checkout, so this part also runs where there is no `../qadi`; a second test changes the exported content and where qadi's `effect` leads.
+  - **3.** (a) A red `--step` run and a red `TSL_CHECK_FRESH=1` run drop the earlier green record: tested through the real runner. (b) The content of an existing optional file: tested.
+  - **4.** The `REUSED` line is checked at the step and in the `STEP-SUMMARY` separately. `TSL_LAKE` has its own test (another Lean with the same version text), because the shared rows would make the tool unknown.
+  - `scripts/check-steps/README.md`: what to do with a variable outside the list, and to add a new step to the table.
+- Acceptance:
+  - `npx vitest run tests/step-record.test.ts tests/vitest-projects.test.ts tests/run-check.test.ts tests/run-check-known-failures.test.ts` → exit 0, 173 passed (108 in `step-record.test.ts`)
+  - Finding 1 on the real step: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0, 101 s; then `openRecord` answers `reused` with `EL_PARSER` unset, and `reused: null`, note "EL_PARSER is set" with `EL_PARSER=go`
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-118` → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check` → not run on this tree, deferred to §9 step 5 (Deviations)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-lean-seam.mjs` → exit 0. No `packages/*` file in the diff.
+- Tree: code at 9fcffa69c (tree 56ca837bb); base 3416710ca
+- Baseline-only: not applicable, no full check on this tree
+- Probes: 119 hand-applied by a script, 118 killed, 1 survivor:
+  - each entry of `files`, `optional` and `tools` of the six steps, and each entry of the shared lists in `step-record.mjs`, deleted one at a time → "declares every path, tool and value it must cover", or "what the declared code imports is declared"
+  - 71: `effect`, `archive`, `installed` left out, an empty archive hash, `installed` without `packages/core` → the table, or "the census step states the exported content of qadi …"
+  - 71: the `EL_PARSER` refusal removed, or only for `go` → "the census step throws … when EL_PARSER is set"
+  - `TSL_` or `QADI` taken out of `ENVIRONMENT` → "every variable its declared code reads …"
+  - `if (status === 0) record.settle(…)` → "a red run with … drops the green record"; `REUSED` line removed at the step, or in the summary → "the full check reuses a green step …"; optional file recorded as present → "the content of an optional file that exists"; `TSL_LAKE` in `SCHEDULING` → "the variable TSL_LAKE …"
+  - Survivor, equivalent: `archive` replaced by the commit id. The id already determines the exported bytes.
+- Regenerated artifacts: unchanged. No §8.1 hub held.
+- Flakes: none (1-minute load 28 to 43 during these runs)
+- Evidence: this entry; commit 9fcffa69c
+- Deviations:
+  - No full check on this tree, although the diff touches `scripts/**` (§7 exception (a)): the two that §7 allows were used in the first round. Since then the code changed by one refusal in step 71 and by comments. This task merges solo, so the reviewer's §9 step 5 run is the full gate.
+- Open:
+  - The variable test reads the code of this repository only. Installed packages and the native TypeScript compiler are covered by `ENVIRONMENT` as far as its prefixes go.
+- Next: review. `step-record.mjs` changed, so the earlier records are void: the next full check runs the steps, except 71, which is recorded for this tree.
