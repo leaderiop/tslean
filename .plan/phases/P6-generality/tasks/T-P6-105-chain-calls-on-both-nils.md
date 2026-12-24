@@ -3,7 +3,7 @@ id: T-P6-105
 title: "A library call through an optional chain on `T | null | undefined` (`x?.getTime()`, `x?.includes(s)`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf141-impl-T-P6-105
 claimed_at: 2026-12-24T12:03Z
 size: S
