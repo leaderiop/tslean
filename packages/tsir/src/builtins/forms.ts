@@ -177,6 +177,25 @@ export interface CallForm {
    * is one fixed function of its arguments, which neither the host clock (`Date.now`, ECMA-262 §21.4.3.1; T-P6-60) nor the
    * conversion of an argument that is no string (`Date.parse`, T-P6-55) is. Absent: the external stands for the call. */
   readonly neverExternal?: true
+  /** What the form does with an `unknown` value (or a value holding one) among its operands (T-TRK-52; the front end's
+   * unknown-use pass, spec 007). `inspected`: the call reads the carrier itself, so its operands may be `unknown` values or
+   * lists of them (T-P0-45). `moved`: it carries values of a passthrough shape from its operands to its result without
+   * inspecting them (T-P6-74): `Object.entries` of a string-keyed plain object and `Object.fromEntries` into one (the
+   * carrier's own `obj` order kept by `TsLean.JsMap.ownEntries` / `fromEntries`), `Array#map`. `kept`: moved too, and the
+   * result holds the receiver's own elements, whatever its type says (`Array#filter`: `filterM` keeps the receiver's
+   * element type, so a predicate that narrows the element is not carried). Absent: the call takes no such operand. */
+  readonly unknownOperands?: "inspected" | "moved" | "kept"
+  /** The own keys the call reflects are those of its operand's carrier, never a declared subset (T-P6-46, T-TRK-52):
+   * a `Record<string, V>` declares every string key, its `map` carrier holds every own enumerable key of the object (the
+   * `tsl-value/0` codec, T-P2-158), and a record value never flows into one (the translation has no conversion,
+   * TSL-E512). So the read needs no exact operand. Absent: the row's `facts.reflects` stands. */
+  readonly reflectsCarrierKeys?: true
+  /** The form reads the host's local time (realm.8, T-P6-54; T-TRK-52): `always`, or `without-offset` for the string
+   * parse, which reads it for a date-time string without an offset only (T-P6-55, ECMA-262 §21.4.3.2, §21.4.1.32).
+   * Absent: it reads no time zone. */
+  readonly readsLocalTime?: "always" | "without-offset"
+  /** The form reads the host clock (T-P6-60, H-18; T-TRK-52): every evaluation is a fresh time value. */
+  readonly readsClock?: true
 }
 export interface FormCall {
   readonly receiver: TsirType | null
@@ -223,6 +242,7 @@ function unknownObjectForm(id: FormId, args: number, name: string): CallForm {
     id,
     args: { min: args, max: args },
     site: "unknown-own-keys",
+    unknownOperands: "inspected",
     accepts: (call) => {
       if (call.receiver !== null) return `\`Object.${name}\` is a static call`
       if (call.args[0] === undefined || !isUnknownType(call.args[0])) return `an \`Object.${name}\` operand that is not an \`unknown\` value`
@@ -260,6 +280,8 @@ const OBJECT_ENTRIES_RECORD: CallForm = {
   id: "Object.entries:record",
   args: { min: 1, max: 1 },
   site: "record-object",
+  unknownOperands: "moved",
+  reflectsCarrierKeys: true,
   accepts: (call, types) => {
     if (call.receiver !== null) return "`Object.entries` is a static call"
     const source = plainObjectOf(call.args[0], types)
@@ -280,6 +302,7 @@ const OBJECT_FROM_ENTRIES_RECORD: CallForm = {
   id: "Object.fromEntries:record",
   args: { min: 1, max: 1 },
   site: "record-object",
+  unknownOperands: "moved",
   accepts: (call, types) => {
     if (call.receiver !== null) return "`Object.fromEntries` is a static call"
     const result = plainObjectOf(call.result, types)
@@ -850,15 +873,15 @@ function trimForm(id: "String.trim" | "String.trimStart" | "String.trimEnd"): Ca
 }
 
 const FORMS: Record<FormId, CallForm> = {
-  "Array.map": elementCallbackForm("Array.map", "map", false, false),
+  "Array.map": { ...elementCallbackForm("Array.map", "map", false, false), unknownOperands: "moved" },
   "Array.map:idx": elementCallbackForm("Array.map:idx", "map", true, false),
-  "Array.filter": elementCallbackForm("Array.filter", "filter", false, true),
+  "Array.filter": { ...elementCallbackForm("Array.filter", "filter", false, true), unknownOperands: "kept" },
   "Array.filter:idx": elementCallbackForm("Array.filter:idx", "filter", true, true),
   "Array.find": elementCallbackForm("Array.find", "find", false, true),
   "Array.find:idx": elementCallbackForm("Array.find:idx", "find", true, true),
-  "Array.some": elementCallbackForm("Array.some", "some", false, true),
+  "Array.some": { ...elementCallbackForm("Array.some", "some", false, true), unknownOperands: "inspected" },
   "Array.some:idx": elementCallbackForm("Array.some:idx", "some", true, true),
-  "Array.every": elementCallbackForm("Array.every", "every", false, true),
+  "Array.every": { ...elementCallbackForm("Array.every", "every", false, true), unknownOperands: "inspected" },
   "Array.every:idx": elementCallbackForm("Array.every:idx", "every", true, true),
   "Array.reduce": reduceForm("Array.reduce", false),
   "Array.reduce:idx": reduceForm("Array.reduce:idx", true),
@@ -922,6 +945,7 @@ const FORMS: Record<FormId, CallForm> = {
   "Array.includes:unknown": {
     id: "Array.includes:unknown",
     args: { min: 1, max: 1 },
+    unknownOperands: "inspected",
     accepts: (call) => {
       if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
       if (!isUnknownType(call.receiver.elem)) return "an `includes` over an element type that is not `unknown`"
@@ -960,6 +984,7 @@ const FORMS: Record<FormId, CallForm> = {
   "Reflect.has:unknown": {
     id: "Reflect.has:unknown",
     args: { min: 2, max: 2 },
+    unknownOperands: "inspected",
     accepts: (call) => {
       if (call.receiver !== null) return "`in` reads no receiver"
       if (!isUnknownType(call.args[0]!)) return "an `in` object that is not an `unknown` value"
@@ -1284,6 +1309,7 @@ const FORMS: Record<FormId, CallForm> = {
   "Date.new:parse": {
     id: "Date.new:parse",
     args: { min: 1, max: 1 },
+    readsLocalTime: "without-offset",
     accepts: (call, types) => {
       if (call.receiver !== null) return "a `Date` is constructed with `new`, not on a receiver"
       if (!isDateValueType(call.result)) return "the constructed value is not the modelled `Date`"
@@ -1297,6 +1323,7 @@ const FORMS: Record<FormId, CallForm> = {
     id: "Date.parse",
     args: { min: 1, max: 1 },
     neverExternal: true,
+    readsLocalTime: "without-offset",
     accepts: (call, types) => {
       if (call.receiver !== null) return "`Date.parse` is a static of `Date`, not called on a receiver"
       return call.args[0] !== undefined && isStrType(types.resolve(call.args[0])) ? undefined : "a `Date.parse` argument that is not a string (`ToString` of another value runs its own conversion)"
@@ -1310,11 +1337,13 @@ const FORMS: Record<FormId, CallForm> = {
     id: "Date.now",
     args: { min: 0, max: 0 },
     neverExternal: true,
+    readsClock: true,
     accepts: (call) => (call.receiver === null ? undefined : "`Date.now` is a static of `Date`, not called on a receiver"),
   },
   "Date.new:now": {
     id: "Date.new:now",
     args: { min: 0, max: 0 },
+    readsClock: true,
     accepts: (call) => {
       if (call.receiver !== null) return "a `Date` is constructed with `new`, not on a receiver"
       return isDateValueType(call.result) ? undefined : "the constructed value is not the modelled `Date`"
@@ -1366,6 +1395,7 @@ const FORMS: Record<FormId, CallForm> = {
   "Date.getLocal": {
     id: "Date.getLocal",
     args: { min: 0, max: 0 },
+    readsLocalTime: "always",
     accepts: (call) => (call.receiver !== null && isDateValueType(call.receiver) ? undefined : "the receiver is not a `Date`"),
   },
   // `d.setFullYear(…)` … `d.setMilliseconds(ms)` (§21.4.4.20-26; T-P6-54, realm.8): `TimeClip(UTC(MakeDate(…)))` of the
@@ -1376,6 +1406,7 @@ const FORMS: Record<FormId, CallForm> = {
   "Date.setLocal": {
     id: "Date.setLocal",
     args: { min: 1, max: 4 },
+    readsLocalTime: "always",
     accepts: (call, types) => {
       if (call.receiver === null || !isDateValueType(call.receiver)) return "the receiver is not a `Date`"
       return call.args.every((a) => isNumType(types.resolve(a))) ? undefined : "a `Date` setter argument that is not a plain number (`ToNumber` of an object runs its own `valueOf`)"
@@ -1420,6 +1451,12 @@ const FORMS: Record<FormId, CallForm> = {
 
 export function formById(id: FormId): CallForm {
   return FORMS[id]
+}
+
+/** The form a TSIR node names in its `form` property, or `undefined` for any value that is no form (`null`, an unknown
+ * id): total over an untyped node, for the passes that walk one (T-TRK-52). */
+export function formOfValue(id: unknown): CallForm | undefined {
+  return typeof id === "string" && Object.hasOwn(FORMS, id) ? FORMS[id as FormId] : undefined
 }
 
 /** The `String` forms whose first argument is a regular expression (T-P6-07, T-P6-44): read from

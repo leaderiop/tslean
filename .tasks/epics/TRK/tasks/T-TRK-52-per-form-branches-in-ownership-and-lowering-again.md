@@ -3,7 +3,7 @@ id: T-TRK-52
 title: "The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them"
 phase: TRK
 lane: front
-status: claimed
+status: in-progress
 owner: wf147-impl-T-TRK-52
 claimed_at: 2026-12-24T21:06Z
 size: M

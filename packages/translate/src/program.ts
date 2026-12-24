@@ -3,7 +3,9 @@ import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
 import { libraryArgTypes } from "./library-args.ts"
 import { localBuilderRebindings } from "./builders.ts"
-import { CLOCK_FORMS, idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
+import { idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
+import { formOfValue } from "@ts-lean/tsir/builtins"
+import type { CallForm } from "@ts-lean/tsir/builtins"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
  *
@@ -97,8 +99,8 @@ export interface ProgramIndex {
   meetsFunctionField(fn: string): boolean
   /** An `extCall` reachable over call and value edges, across modules. */
   reachesExternal(fn: string): boolean
-  /** The functions whose run can read the host clock (T-P6-60): a `CLOCK_FORMS` call in the body, closed over call and
-   * value edges across modules (the set `@ts-lean/tsir`'s `clockReaders` gives). Each takes the reads of its run as its
+  /** The functions whose run can read the host clock (T-P6-60): a call whose form `readsClock` in the body, closed over
+   * call and value edges across modules (the set `@ts-lean/tsir`'s `clockReaders` gives). Each takes the reads of its run as its
    * first parameter, a `TsLean.JsDate.Clock`. */
   readonly clockReaders: ReadonlySet<string>
   /** Every `extCall` of the module's functions and constants. */
@@ -414,7 +416,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
       }
     }
   }
-  const clockReaders = new Set(sorted.flatMap((m) => m.functions.filter((f) => callsForm(f.body, CLOCK_FORMS)).map((f) => f.id as string)))
+  const clockReaders = new Set(sorted.flatMap((m) => m.functions.filter((f) => callsForm(f.body, (form) => form.readsClock === true)).map((f) => f.id as string)))
   close(throwers)
   close(reach)
   close(clockReaders)
@@ -630,28 +632,25 @@ function linkProgram(
   }
 }
 
-/** The forms that read the host time zone (T-P6-54, realm.8): their Lean terms take the zone instance `TsLean.JsDate.Zone`.
- * The string parse (T-P6-55, `Date.new:parse` / `Date.parse`) reads it for a date-time string without an offset. */
-const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal", "Date.new:parse", "Date.parse"])
-
-/** Whether any declaration of the program reads local time (a `Date.getLocal` / `Date.setLocal` call, T-P6-54; a
- * `Date.new:parse` / `Date.parse` call, T-P6-55). Such a
- * program's function blocks and oracles bind the zone with `variable [TsLean.JsDate.Zone]`: Lean adds the instance
- * argument to exactly the definitions that use it (directly or through a callee), so every theorem about them
- * quantifies over all zones (realm.8, spec 007 §10), and only the DRT oracle supplies one. A program that reads no local
+/** Whether any declaration of the program reads local time (a call whose form's row says `readsLocalTime`: the local
+ * getters and setters of `Date`, T-P6-54, and its string parse, T-P6-55): the Lean terms of those forms take the zone
+ * instance `TsLean.JsDate.Zone`. Such a program's function blocks and oracles bind the zone with
+ * `variable [TsLean.JsDate.Zone]`: Lean adds the instance argument to exactly the definitions that use it (directly or
+ * through a callee), so every theorem about them quantifies over all zones (realm.8, spec 007 §10), and only the DRT oracle supplies one. A program that reads no local
  * time is emitted byte for byte as before. */
 export function programReadsLocalTime(modules: readonly TsirModule[]): boolean {
-  const reads = (decl: Declaration): boolean => callsForm(decl, LOCAL_TIME_FORMS)
+  const reads = (decl: Declaration): boolean => callsForm(decl, (form) => form.readsLocalTime !== undefined)
   return modules.some((m) => m.functions.some(reads) || m.constants.some(reads))
 }
 
-/** Whether a TSIR value holds a library call of one of `forms`, at any depth. */
-function callsForm(value: unknown, forms: ReadonlySet<string>): boolean {
+/** Whether a TSIR value holds a library call whose form satisfies `test`, at any depth. */
+function callsForm(value: unknown, test: (form: CallForm) => boolean): boolean {
   if (value === null || typeof value !== "object") return false
-  if (Array.isArray(value)) return value.some((item) => callsForm(item, forms))
+  if (Array.isArray(value)) return value.some((item) => callsForm(item, test))
   const node = value as Record<string, unknown>
-  if (node["k"] === "libCall" && typeof node["form"] === "string" && forms.has(node["form"])) return true
-  return Object.keys(node).some((key) => callsForm(node[key], forms))
+  const form = node["k"] === "libCall" ? formOfValue(node["form"]) : undefined
+  if (form !== undefined && test(form)) return true
+  return Object.keys(node).some((key) => callsForm(node[key], test))
 }
 
 /** The line that binds the zone in a function block or an oracle of a program that reads local time (T-P6-54). */

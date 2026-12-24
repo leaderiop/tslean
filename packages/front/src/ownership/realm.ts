@@ -22,8 +22,8 @@
 // fine: modelled built-ins. Only user data types matter (the pitfall).
 
 import type { Assumption, DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
-import { builtinRef } from "@ts-lean/tsir/builtins"
-import type { BuiltinRef } from "@ts-lean/tsir/builtins"
+import { builtinRef, formOfValue } from "@ts-lean/tsir/builtins"
+import type { BuiltinRef, CallForm } from "@ts-lean/tsir/builtins"
 
 /** The eight realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
@@ -106,21 +106,18 @@ export function dateReliances(program: TsirProgram): DateReliance[] {
   return out
 }
 
-/** The forms that read local time (T-P6-54): the local getters and `getTimezoneOffset`, and the local setters; and
- * (T-P6-55) the string parse, `new Date(s)` and `Date.parse(s)`, which reads it for a date-time string without an offset
- * (ECMA-262 §21.4.3.2, §21.4.1.32). */
-const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal", "Date.new:parse", "Date.parse"])
-
-/** How a reliance note names a local-time call: the member, or for the string parse the call itself (T-P6-55). */
-function localTimeCall(form: string, member: string): string {
-  if (form === "Date.new:parse") return "`new Date(s)` reads local time for a date-time string without an offset"
-  if (form === "Date.parse") return "`Date.parse(s)` reads local time for a date-time string without an offset"
-  return `\`Date#${member}\` reads local time`
+/** How a reliance note names a local-time call: the member, or for the string parse the call itself (T-P6-55), spelled
+ * from the resolved member and never from the source text. */
+function localTimeCall(reads: NonNullable<CallForm["readsLocalTime"]>, model: string): string {
+  const ref = builtinRef(model as never)
+  if (reads === "always") return `\`Date#${ref?.member ?? model}\` reads local time`
+  const callee = ref?.placement === "constructor" ? `new ${ref.owner}` : ref === undefined ? model : `${ref.owner}.${ref.member}`
+  return `\`${callee}(s)\` reads local time for a date-time string without an offset`
 }
 
 /** The realm.8 reliances of a program (T-P6-54, spec 007 §10): every `libCall` whose form reads local time
- * (`Date.getLocal`, `Date.setLocal`; T-P6-55: `Date.new:parse`, `Date.parse`), on any receiver, per declaration (function or constant) in source order. Each reads
- * the host offset function through `LocalTime` / `UTC` (ECMA-262 §21.4.1.25-26), which realm.8 assumes is one function
+ * (the row's `readsLocalTime`: the local getters and setters of `Date`; T-P6-55: the string parse), on any
+ * receiver, per declaration (function or constant) in source order. Each reads the host offset function through `LocalTime` / `UTC` (ECMA-262 §21.4.1.25-26), which realm.8 assumes is one function
  * for the whole run; the model takes it as a parameter (`TsLean.JsDate.Zone`), so no theorem fixes a zone. */
 export function localTimeReliances(program: TsirProgram): DateReliance[] {
   const out: DateReliance[] = []
@@ -135,9 +132,9 @@ export function localTimeReliances(program: TsirProgram): DateReliance[] {
         if (value === null || typeof value !== "object") return
         if (Array.isArray(value)) return value.forEach(walk)
         const node = value as Record<string, unknown>
-        if (node["k"] === "libCall" && typeof node["form"] === "string" && LOCAL_TIME_FORMS.has(node["form"]) && typeof node["model"] === "string") {
-          const ref = builtinRef(node["model"] as never)
-          found.push({ span: node["span"] as SourceSpan, call: localTimeCall(node["form"], ref?.member ?? String(node["model"])) })
+        const reads = node["k"] === "libCall" ? formOfValue(node["form"])?.readsLocalTime : undefined
+        if (reads !== undefined && typeof node["model"] === "string") {
+          found.push({ span: node["span"] as SourceSpan, call: localTimeCall(reads, node["model"]) })
         }
         for (const key of Object.keys(node)) walk(node[key])
       }

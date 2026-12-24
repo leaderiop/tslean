@@ -1,3 +1,4 @@
+import { FORM_IDS, formById } from "./builtins/index.ts"
 import { idName } from "./ids.ts"
 import type { SourceSpan, TsirExpr, TsirModule, TsirStmt } from "./schema.ts"
 import { exprParts, stmtParts, walkStmts, type TsirPart } from "./walk.ts"
@@ -11,8 +12,8 @@ import { exprParts, stmtParts, walkStmts, type TsirPart } from "./walk.ts"
  * is the one definition of what reads the clock and of the places where a read has no position of its own: the front
  * end refuses those (`TSL-E214`, `effects.ts`) and the translator refuses them again for a TSIR from elsewhere. */
 
-/** The call forms that read the clock: `Date.now()` and `new Date()`. */
-export const CLOCK_FORMS: ReadonlySet<string> = new Set(["Date.now", "Date.new:now"])
+/** The call forms that read the clock, by their catalogue row (`readsClock`): `Date.now()` and `new Date()`. */
+export const CLOCK_FORMS: ReadonlySet<string> = new Set(FORM_IDS.filter((id) => formById(id).readsClock === true))
 
 /** The clock form of the node, when the node itself reads the clock. */
 export const clockFormOf = (expr: TsirExpr): string | undefined => (expr.k === "libCall" && expr.form !== null && CLOCK_FORMS.has(expr.form) ? expr.form : undefined)

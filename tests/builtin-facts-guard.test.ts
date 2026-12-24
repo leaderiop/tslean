@@ -1,26 +1,36 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
+import { FORM_IDS } from "../packages/tsir/src/builtins/index.ts"
 
-/* T-TRK-51 (C03.1, D-03): a fact about a call form lives on its row in `packages/tsir/src/builtins/`, and a consumer reads
+/* T-TRK-51, T-TRK-52 (C03.1, D-03): a fact about a call form lives on its row in `packages/tsir/src/builtins/`, and a consumer reads
  * it through the row. A set of form ids, or a branch on one id, is such a fact kept elsewhere: every new form of its kind
- * would edit the consumer too. This is a text scan of `packages/<pkg>/src`, line by line, comments included. */
+ * would edit the consumer too. This is a text scan of `packages/<pkg>/src`: line by line, comments included, and, for the
+ * lists of form ids whatever their type says (`new Set<string>([…])`), over the literals of each `Set` or `Map` list. */
 
 const REPO = resolve(import.meta.dirname, "..")
 
 /** The catalogue, the one home of the facts. */
 const CATALOGUE = "packages/tsir/src/builtins/"
 
-const PATTERNS = {
+const LINE_PATTERNS = {
   "a set of form ids": /Set<\s*FormId\s*>/,
   "a branch on one form id": /\bform\??\.id\s*[!=]==?(?!=)|[!=]==?\s*(?:\w+\??\.)*form\??\.id\b/,
+  "a form compared with a literal": /\bform\s*[!=]==?\s*["'`]|["'`]\s*[!=]==?\s*(?:\w+\??\.)*form\b(?!\??\.)/,
 } as const satisfies Record<string, RegExp>
-type Pattern = keyof typeof PATTERNS
+const KEY_LIST = "a key list of form ids"
+type Pattern = keyof typeof LINE_PATTERNS | typeof KEY_LIST
 
-/** The sets that are left, each with the task that deletes it. Each entry must still match a line (no stale exemption). */
-const PENDING: readonly { readonly file: string; readonly text: string; readonly task: string }[] = [
-  { file: "packages/front/src/lower/unknown-uses.ts", text: "const INSPECTING_FORMS:", task: "T-TRK-52" },
-  { file: "packages/front/src/lower/unknown-uses.ts", text: "const PASSTHROUGH_FORMS:", task: "T-TRK-52" },
+/** The packages a line pattern scans, where it is not every one: the translator's rows and its reference run have their own
+ * guard (`translate-form-guard.test.ts`, T-TRK-54). */
+const SCOPE: Partial<Record<Pattern, string>> = { "a form compared with a literal": "packages/front/src/" }
+
+/** The matches that stay, by file and matched text, each with its reason. Each must still name exactly one line. */
+const EXEMPT: readonly { readonly file: string; readonly text: string; readonly reason: string }[] = [
+  { file: "packages/front/src/adapters/effect.ts", text: '.some((p) => p.form === "class")', reason: 'the form of an Effect service port ("const" | "class"), not a FormId' },
+  { file: "packages/front/src/adapters/effect.ts", text: 'if (port.form === "class" && ', reason: 'the form of an Effect service port ("const" | "class"), not a FormId' },
+  { file: "packages/front/src/lower/receiver-mutation.ts", text: 's.init.form === "Map.new" && s.init.args.length === 0', reason: "the rewrite matches one construction, `const m = new Map()`: the shape of an owned local builder, not a fact of the form" },
+  { file: "packages/front/src/lower/visited-set.ts", text: 'seenLet.init.form !== "Set.new" || seenLet.init.args.length > 0', reason: "the idiom matches one construction, `const seen = new Set()`: the shape of a visited set, not a fact of the form" },
 ]
 
 interface Hit {
@@ -30,13 +40,46 @@ interface Hit {
   readonly text: string
 }
 
-function hitsOf(file: string, source: string): readonly Hit[] {
-  if (file.startsWith(CATALOGUE)) return []
-  return source.split("\n").flatMap((text, i) =>
-    (Object.keys(PATTERNS) as Pattern[]).filter((p) => PATTERNS[p].test(text)).map((pattern) => ({ file, line: i + 1, pattern, text: text.trim() })))
+const FORMS: ReadonlySet<string> = new Set(FORM_IDS)
+
+/** The keys of the literal list that opens at `at` (just inside its `[`): the string literals of a `Set` list, the first
+ * literal of each pair of a `Map` list. Comments are skipped; a list that never closes ends with the source. */
+function keysOf(source: string, at: number, kind: "Set" | "Map"): readonly string[] {
+  const keys: string[] = []
+  const token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|[[\](){},]/g
+  token.lastIndex = at
+  let depth = 1
+  let first = false // just inside a pair's `[`
+  for (let m = token.exec(source); m !== null && depth > 0; m = token.exec(source)) {
+    const t = m[0]
+    if (t.startsWith("//") || t.startsWith("/*")) continue
+    if ("[({".includes(t)) {
+      depth += 1
+      first = t === "[" && depth === 2
+    } else if ("])}".includes(t)) depth -= 1
+    else if (t === ",") first = false
+    else if (kind === "Set" ? depth === 1 : depth === 2 && first) keys.push(t.slice(1, -1))
+  }
+  return keys
 }
 
-const pending = (hit: Hit): boolean => PENDING.some((p) => p.file === hit.file && hit.text.startsWith(p.text))
+function hitsOf(file: string, source: string): readonly Hit[] {
+  if (file.startsWith(CATALOGUE)) return []
+  const lines = source.split("\n")
+  const byLine = lines.flatMap((text, i) =>
+    (Object.keys(LINE_PATTERNS) as (keyof typeof LINE_PATTERNS)[])
+      .filter((p) => file.startsWith(SCOPE[p] ?? "") && LINE_PATTERNS[p].test(text))
+      .map((pattern): Hit => ({ file, line: i + 1, pattern, text: text.trim() })))
+  const lists = [...source.matchAll(/\bnew\s+(Set|Map)\s*(?:<[^()]*?>)?\s*\(\s*\[/g)].flatMap((m): readonly Hit[] => {
+    const keys = keysOf(source, m.index + m[0].length, m[1] as "Set" | "Map")
+    if (keys.length === 0 || !keys.every((k) => FORMS.has(k))) return []
+    const line = source.slice(0, m.index).split("\n").length
+    return [{ file, line, pattern: KEY_LIST, text: lines[line - 1]!.trim() }]
+  })
+  return [...byLine, ...lists]
+}
+
+const exempt = (hit: Hit): boolean => EXEMPT.some((e) => e.file === hit.file && hit.text.includes(e.text))
 
 function sources(): readonly string[] {
   const roots = readdirSync(join(REPO, "packages"), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => `packages/${e.name}/src`)
@@ -50,7 +93,7 @@ function sources(): readonly string[] {
   }).sort()
 }
 
-describe("the facts of a call form live on its catalogue row (T-TRK-51)", () => {
+describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52)", () => {
   const files = sources()
   const hits = files.flatMap((file) => hitsOf(file, readFileSync(join(REPO, file), "utf8")))
 
@@ -61,41 +104,61 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51)", () => 
   })
 
   it("no source outside the catalogue keeps a set of form ids or branches on one", () => {
-    expect(hits.filter((h) => !pending(h)).map((h) => `${h.file}:${h.line}: ${h.pattern}: ${h.text}`)).toEqual([])
+    expect(hits.filter((h) => !exempt(h)).map((h) => `${h.file}:${h.line}: ${h.pattern}: ${h.text}`)).toEqual([])
   })
 
-  it("every pending exemption still names exactly one line", () => {
-    for (const p of PENDING) expect(hits.filter((h) => h.file === p.file && h.text.startsWith(p.text)).length, `${p.file}: ${p.text} (${p.task})`).toBe(1)
+  it("every exemption still names exactly one line", () => {
+    for (const e of EXEMPT) expect(hits.filter((h) => h.file === e.file && h.text.includes(e.text)).length, `${e.file}: ${e.text} (${e.reason})`).toBe(1)
   })
 
-  // Planted lines: what this task removed, and the spellings next to them.
+  // Planted lines: what the two tasks removed, and the spellings next to them.
   const planted: readonly (readonly [Pattern, string])[] = [
     ["a set of form ids", "const RECORD_OBJECT_FORMS: ReadonlySet<FormId> = RECORDS"],
-    ["a set of form ids", 'const RECORD_OBJECT_FORMS = new Set<FormId>(["Object.entries:record"])'],
+    ["a set of form ids", 'const RECORD_OBJECT_FORMS = new Set<FormId>(RECORD_IDS)'],
     ["a branch on one form id", 'if (selected.form.id === "Array.isArray") {'],
     ["a branch on one form id", 'if (selected.form.id !== "Array.isArray") return undefined'],
     ["a branch on one form id", 'if (selected?.form?.id === "Array.isArray") {'],
     ["a branch on one form id", 'if ("Array.isArray" === selected.form.id) {'],
+    ["a form compared with a literal", 'if (expr.k === "libCall" && expr.form === "Object.entries:record") return []'],
+    ["a form compared with a literal", 'if (form === "Date.new:parse") return text'],
+    ["a form compared with a literal", 'if (e.form !== "Array.filter") return false'],
+    ["a form compared with a literal", "if (e.form == 'Array.filter') return false"],
+    ["a form compared with a literal", 'if ("Array.filter" === e.form) return false'],
+    ["a key list of form ids", 'const LOCAL_TIME_FORMS: ReadonlySet<string> = new Set(["Date.getLocal", "Date.setLocal", "Date.new:parse", "Date.parse"])'],
+    ["a key list of form ids", 'const CLOCK_FORMS = new Set<string>(["Date.now", "Date.new:now"])'],
+    ["a key list of form ids", "const ONE = new Set(['Map.new'])"],
+    ["a key list of form ids", 'const NAMES: ReadonlyMap<string, string> = new Map([["Date.now", "now"], ["Date.new:now", "date"]])'],
+    ["a key list of form ids", 'const NAMES = new Map<string, { readonly n: number }>([["Date.now", { n: 1 }]])'],
   ]
   it.each(planted)("%s is red: %s", (pattern, line) => {
     const found = hitsOf("packages/front/src/lower/planted.ts", `const before = 1\n${line}\n`)
     expect(found.map((h) => [h.pattern, h.line])).toEqual([[pattern, 2]])
-    expect(found.some(pending)).toBe(false)
+    expect(found.some(exempt)).toBe(false)
   })
 
   it("plants a line for every pattern", () => {
-    expect([...new Set(planted.map(([p]) => p))].sort()).toEqual(Object.keys(PATTERNS).sort())
+    expect([...new Set(planted.map(([p]) => p))].sort()).toEqual([...Object.keys(LINE_PATTERNS), KEY_LIST].sort())
+  })
+
+  it("reads a key list over several lines, with comments, at the line of its `new`", () => {
+    const source = 'const A = 1\nconst B: ReadonlySet<string> = new Set([\n  // the clock\'s "other" reads\n  "Date.now", /* and "this" */\n  "Date.new:now",\n])\n'
+    expect(hitsOf("packages/tsir/src/planted.ts", source)).toEqual([{ file: "packages/tsir/src/planted.ts", line: 2, pattern: KEY_LIST, text: "const B: ReadonlySet<string> = new Set([" }])
+  })
+
+  it("scans every package for a key list, and front alone for a compared literal", () => {
+    expect(hitsOf("packages/smt/src/planted.ts", 'const S = new Set(["Date.now"])').map((h) => h.pattern)).toEqual([KEY_LIST])
+    expect(hitsOf("packages/translate/src/planted.ts", 'if (form === "Date.now") return')).toEqual([])
   })
 
   it("an exemption holds in its own file only, and the catalogue is not scanned", () => {
-    const line = "const INSPECTING_FORMS: ReadonlySet<FormId> = new Set<FormId>(["
-    expect(hitsOf("packages/front/src/lower/unknown-uses.ts", line).map(pending)).toEqual([true])
-    expect(hitsOf("packages/front/src/lower/expr.ts", line).map(pending)).toEqual([false])
-    expect(hitsOf("packages/tsir/src/builtins/forms.ts", line)).toEqual([])
+    const line = 'if (s.init.form === "Map.new" && s.init.args.length === 0) maps.add(s.id)'
+    expect(hitsOf("packages/front/src/lower/receiver-mutation.ts", line).map(exempt)).toEqual([true])
+    expect(hitsOf("packages/front/src/lower/expr.ts", line).map(exempt)).toEqual([false])
+    expect(hitsOf("packages/tsir/src/builtins/forms.ts", `${line}\nconst S = new Set(["Map.new"])`)).toEqual([])
   })
 
   it("leaves a read through the row alone", () => {
-    for (const line of ["if (selected.form.typeTest !== undefined) {", "arms.push({ member, form: selected.form.id })", "const position = formById(form.id as FormId).callback?.arg", "const ids = new Set<string>()"]) {
+    for (const line of ["if (selected.form.typeTest !== undefined) {", "arms.push({ member, form: selected.form.id })", "const position = formById(form.id as FormId).callback?.arg", "const ids = new Set<string>()", 'if (outcome.form.k === "raw") return e', 'if (formById(e.form).unknownOperands === "inspected") return e', 'const MEMBERS = new Set(["now", "parse"])', 'const TERMS = new Map([["now", "Date.now"]])', 'const NESTED = new Set([idOf("Date.now")])']) {
       expect(hitsOf("packages/front/src/lower/planted.ts", line)).toEqual([])
     }
   })

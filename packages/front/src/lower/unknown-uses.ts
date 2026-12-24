@@ -1,7 +1,6 @@
 import { isUnknownType, mentionsUnknown, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
-import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import type { DeclTable } from "@ts-lean/tsir"
-import type { FormId } from "@ts-lean/tsir/builtins"
 
 import { typeCodeText } from "../types.ts"
 import { holdsUnknown } from "../unknown-holders.ts"
@@ -49,27 +48,6 @@ export interface UnknownUseRefusal {
   readonly reason: string
   readonly span: SourceSpan
 }
-
-/** The library forms whose receiver or arguments may be `unknown` values (or lists of them). */
-const INSPECTING_FORMS: ReadonlySet<FormId> = new Set<FormId>([
-  "Object.hasOwn:unknown",
-  "Object.keys:unknown",
-  "Object.values:unknown",
-  "Reflect.has:unknown",
-  "Array.includes:unknown",
-  "Array.some",
-  "Array.every",
-])
-
-/** The library forms that MOVE values of a passthrough shape without inspecting them (T-P6-74): `Object.entries` of a
- * string-keyed plain object and `Object.fromEntries` into one (T-P6-46's `:record` forms, the carrier's own `obj` order kept
- * by `TsLean.JsMap.ownEntries` / `fromEntries`), `Array#map` and `Array#filter` (a callback judged by this same pass: its
- * parameters must be passthrough shapes, its body's uses are judged at their own positions, and a `filter` callback
- * returns a boolean, `elementCallbackForm`'s predicate rule, so no `unknown` value is tested for truthiness by the call; a `filter` whose type predicate narrows the element is
- * refused, {@link keepsElement}).
- * Their receiver, arguments and result must be passthrough shapes ({@link admittedShape}); every other library call over
- * an `unknown` value stays refused. */
-const PASSTHROUGH_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.entries:record", "Object.fromEntries:record", "Array.map", "Array.filter"])
 
 /** The `Array` members that keep a holder record in a local list or take one out of it (T-P0-79). */
 const HOLDER_LIST_MEMBERS: ReadonlySet<string> = new Set(["push", "unshift", "pop", "shift"])
@@ -347,7 +325,7 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
         for (const a of e.args) sub(a, refused(`an argument of the external \`${e.ext}\``))
         return
       }
-      const inspecting = e.form !== null && INSPECTING_FORMS.has(e.form)
+      const inspecting = formOfValue(e.form)?.unknownOperands === "inspected"
       const at = inspecting || passthroughCall(e, w) ? ADMITTED : refused(`an argument of the library call \`${e.model}\``)
       if (e.receiver !== null) sub(e.receiver, at)
       for (const a of e.args) sub(a, at)
@@ -449,13 +427,17 @@ function objectSource(source: ObjectSourceOf, stored: boolean, sub: (child: Tsir
   }
 }
 
-/** Is `e` (a library call) one of the {@link PASSTHROUGH_FORMS} whose receiver, arguments and result are passthrough
- * shapes (T-P6-74)? Then each is admitted at the call and judged at its own uses (a callback's parameters and body by
- * the `lambda` case). */
+/** Is `e` a library call that moves values of a passthrough shape without inspecting them (its row's `unknownOperands`,
+ * T-P6-74), whose receiver, arguments and result are passthrough shapes ({@link admittedShape})? Then each is admitted at
+ * the call and judged at its own uses: a callback's parameters and body by the `lambda` case, and a `filter` callback
+ * returns a boolean (`elementCallbackForm`'s predicate rule), so the call tests no `unknown` value for truthiness. A form
+ * that keeps the receiver's elements is refused when its type says otherwise ({@link keepsElement}). Every other library
+ * call over an `unknown` value stays refused. */
 function passthroughCall(e: Extract<TsirExpr, { readonly k: "libCall" }>, w: Walk): boolean {
-  if (e.form === null || !PASSTHROUGH_FORMS.has(e.form) || !admittedShape(e.type, w)) return false
+  const operands = formOfValue(e.form)?.unknownOperands
+  if ((operands !== "moved" && operands !== "kept") || !admittedShape(e.type, w)) return false
   if (e.receiver !== null && !admittedShape(e.receiver.type, w)) return false
-  if (e.form === "Array.filter" && (e.receiver === null || !keepsElement(e.receiver.type, e.type, w))) return false
+  if (operands === "kept" && (e.receiver === null || !keepsElement(e.receiver.type, e.type, w))) return false
   return e.args.every((a) => admittedShape(a.type, w))
 }
 

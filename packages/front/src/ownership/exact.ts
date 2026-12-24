@@ -1,5 +1,5 @@
 import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
-import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
+import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 
@@ -140,11 +140,8 @@ interface ReflectiveRead {
  * serializes every nested own key. Keyed by resolved origin through
  * `builtinCallOf`, never by callee text (ADR-EL-005). */
 function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
-  // `Object.entries(o)` of a string-keyed plain object (T-P6-46, the `Object.entries:record` form) reads the carrier's own
-  // keys themselves: a `Record<string, V>` declares every string key, and its `map` carrier holds every own enumerable key
-  // of the object (the `tsl-value/0` codec, T-P2-158), never a declared subset; a record value never flows into one (the
-  // translation has no conversion, TSL-E512). So the reflected key set is the carrier's, nothing static.
-  if (expr.k === "libCall" && expr.form === "Object.entries:record") return []
+  // `Object.entries(o)` of a string-keyed plain object (T-P6-46): the reflected key set is the carrier's, nothing static.
+  if (expr.k === "libCall" && formOfValue(expr.form)?.reflectsCarrierKeys === true) return []
   const call = builtinCallOf(expr)
   const reflects = call?.row.facts.reflects
   if (reflects === undefined || reflects === null || (expr.k !== "libCall" && expr.k !== "extCall")) return []
