@@ -138,7 +138,7 @@ describe("a present index read bound to an optional type (T-P6-129)", () => {
     const mod = (await modules()).get(CONSTANTS)!
     const { declarations } = translate([mod])
     const outcomes = mod.constants.map((c) => [c.name, declarations.get(c.id as string)!.status])
-    expect(outcomes).toEqual([["PRESENT", "emitted"], ["ABSENT", "refused"], ["UNREAD", "refused"], ["UNREAD_KEPT", "emitted"]])
+    expect(outcomes).toEqual([["PRESENT", "emitted"], ["ABSENT", "refused"], ["UNREAD", "refused"], ["UNREAD_NULL", "refused"], ["UNREAD_BOTH", "refused"], ["UNREAD_KEPT", "emitted"]])
     const guards = ['#guard PRESENT == (TsLean.JsString.ofUtf16 "ab")', "#guard UNREAD_KEPT == (TsLean.JsNum.int 1)"]
     const text = `${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(CONSTANTS, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
     const outcome = await lean(text, { name: "PresentIndexOptionalBindingConstants" })
