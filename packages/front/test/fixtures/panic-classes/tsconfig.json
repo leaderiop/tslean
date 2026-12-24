@@ -15,6 +15,7 @@
   "files": [
     "input.ts",
     "shelf.ts",
-    "user.ts"
+    "user.ts",
+    "augmented.ts"
   ]
 }
