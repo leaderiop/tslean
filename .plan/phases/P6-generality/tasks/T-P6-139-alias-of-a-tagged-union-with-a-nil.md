@@ -3,7 +3,7 @@ id: T-P6-139
 title: "An alias of a tagged union with a nil (`type M = U | undefined`) loses the nil: `m === undefined` is emitted as `false`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf147-impl-T-P6-139
 claimed_at: 2026-12-24T19:34Z
 size: M
@@ -91,3 +91,20 @@ The TSIR has a `union` declaration under the alias's id and types every use as a
 - Deviations: (1) `touches` narrowed at the claim: `types/naming.ts` in place of `types/collect.ts`. `mapAlias` needed no change, so the task did not wait for T-P6-144. (2) `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8).
 - Open: T-P6-152 filed: `n > 0 ? variant : n === 0 ? null : undefined` at `U | null | undefined` is refused `TSL-E512`. It was already refused for the type written in place, and is now for its alias too (loud). Unchanged from `main`, and loud: a union recursive through `T | undefined` written in place (`TSL-E118`), an optional field of an alias that holds `null` (`TSL-E123`).
 - Next: a reviewer may probe aliases that reach a union by another way than a union node (`Exclude`, a generic `Opt<U>`): there the option is right, but the union can be a second declaration.
+
+### 2026-12-24T20:17Z · wf147-rev-T-P6-139 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (code, in scope: Instruction 2, "keep the option … for a self-recursive alias").** An OPTIONAL field of a self-recursive alias that spells its members beside `undefined` is refused `TSL-E118`, and with it the alias and every function that names it:
+    `export type R2 = { readonly k: "x"; readonly n?: R2 } | { readonly k: "y" } | undefined`, `export const r2 = (x: R2): boolean => x === undefined`.
+    `main` extracted it (with the lost nil), so the refusal is new, and the handoff does not list it. The shape can be mapped: the required field `n: R2` is. Cause: `!isNilableUnion(ctx, propType)` in `mapDiscriminatedUnion` (`map-type.ts`) sends the field to `mapPropertyField`, whose `nonNullable(propType)` drops the alias, so the bare members re-enter the union in flight. The comment there ("`mapType` maps it") holds for a required field only.
+    A fix I tried and reverted: inside the `typeText(propType) === nameHint` branch, read `none` with `splitNils`, and push `none === undefined ? ref : { k: "option", some: ref, none }` with the field's `optional` flag, except for an optional field whose `none` is `null` or `both`, which goes on to `mapPropertyField` for its `TSL-E123`. With it `r2` is `Opt<R2, undef>`, `R2X.n` is `Opt<R2, undef>`, `n?: R7` of an alias with `null` keeps `TSL-E123`, Lean accepts the module, and both test files of the task pass.
+  - [ ] **F2 (tests).** Rows for F1: the TSIR type in the front test (field and parameter), the `TSL-E123` of the `| null` form, and Node-vs-Lean rows for the absent key, a present value and the alias's own `undefined`. The mutants "optional field sent to `mapPropertyField`" and "optional `null` accepted" must be killed.
+- Accepted, no change needed: the three deviations (`naming.ts` for `collect.ts`, the `SPAWNING_TESTS` entry, a new claim). Tracker diff empty. T-P6-152 is filed and loud.
+- Acceptance and cheap gates re-run on this tree (not rebased):
+  - both test files → exit 0, 10 passed; `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-139` → exit 0
+  - not run, because the outcome is not approve: rebase, R4, the package suites and the rest of the pre-merge gate
+- Independent probes (throwaway, removed): 27 functions over `OptU`, `NullU`, `BothU` (maps, arrays, locals, defaults, `??`, `||`, `typeof`, callbacks, tuples, records) against the same functions with the union written in place → the emitted Lean is byte-identical. Imported aliases, `Maybe<U>`, `NonNullable`, `Exclude`, literal, boolean and number unions, generic instances and mutual recursion → the right nil everywhere.
+- Mutants, mine, against the front test: 11 run, 7 killed (constant nil in `mapNamedUnion`, registered declaration ignored, `ids` only, `isNilableUnion` false, name hint dropped, second alias not followed, members not flattened). 4 survive, judged equivalent by reading the code, not proven: `namedAliases` only (a non-generic union alias is always in it), `unionAliasOf` also without a nil (it gives the name back), and `isNilableUnion` always true for a union or without its `union` test (`mapType` returns the same `ref`). After F1, re-check the last two: that function loses a caller.
+- Not a finding: a union reached through a generic `Maybe<U>` or `NonNullable<OptU>` is a second declaration, and Lean rejects passing it as `U`. The same on `main`, and loud.
+- Baseline-only: not applicable (no full check, §9.2). Flakes: none.
