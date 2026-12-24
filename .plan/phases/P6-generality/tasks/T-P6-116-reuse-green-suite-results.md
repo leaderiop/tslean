@@ -3,7 +3,7 @@ id: T-P6-116
 title: "A package suite that passed on a tree is not run again on the same tree"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf138-impl-T-P6-116
 claimed_at: 2026-12-24T02:09Z
 size: M
@@ -87,3 +87,28 @@ The 87 agents were 25 implementers, 36 reviewers, 13 fixers and 13 trains. Revie
   - `--fresh`, both look-ups, open pipe, unwritable directory → the tests of the same names
   - Survivors on the way: the git exit code (test added), the grammar check in `heavy.mjs` (assertion added), an explicit slot release that the exit handler already does (removed).
 - Open: a caller whose PATH or other environment differs from the recorded run gets no reuse, by design. T-P6-118 adds another reader of green results; it does not share this key. / Next: review; §7 exception (a) makes it a solo full check.
+
+### 2026-12-24T03:33Z · wf138-rev-T-P6-116 · review → in-progress
+- Verdict: **changes requested**. The behaviour is right in every probe; four guards or parts of the key can be removed with all tests green (§7 implementer mutations), and one test does not test what its name says. Only `tests/suite-record.test.ts` has to change for the first four.
+- Findings:
+  - [ ] **F1 (safety).** `scripts/heavy.mjs`, `keep`: "A red result is kept even then". Mutation `reason === undefined && exitCode === 0 && !unchangedSince(…)` → `reason === undefined && !unchangedSince(…)`: 61 of 61 pass. Not equivalent, shown in a small repository: green, then a `--fresh` run that is red while the tree is edited, then the tree restored; the real script runs the suite again, the mutant prints `REUSED` with the old green record. Add that test.
+  - [ ] **F2.** `tests/suite-record.test.ts`, "changes with the order of PATH": it puts a new directory `/opt/x` in PATH and changes no order. Mutation `[...new Set(value.split(":"))].join(":")` → `[...new Set(value.split(":"))].sort().join(":")` survives. Compare two PATHs with the same entries in another order (and keep the new-entry case under its own name if wanted).
+  - [ ] **F3.** `suiteKey`, `machine`: without `os.hostname(), os.release(), os.arch()` all tests pass; only the time zone is tested. The handoff names host and kernel as parts of the key, but its mutation list ("each part of the key") leaves them out. Add a test per value (for example `vi.spyOn(os, …)`), or remove a value that is not wanted.
+  - [ ] **F4.** `suiteKey`, `script: sha256(readFileSync(import.meta.filename))` → `0`: all tests pass. It counts when the script of another checkout is called (§14, the copy of the primary checkout), where the tree does not hold it. Add a test (a copy of the module with one more comment gives another key), or remove the field with a justification.
+  - Optional, not a condition: when a clean tree has no record for its key, nothing is printed. With only `TERM` or `TMPDIR` different, the command went to the queue without a word, and the caller cannot see why. One line, such as `no record for this key`, would help.
+- Acceptance, on the branch rebased onto 3416710ca (plan commits only, no conflict):
+  - `npx vitest run tests/suite-record.test.ts` → exit 0, 61 passed
+  - `npx vitest run tests/check-plan.test.ts` → exit 0, 235 passed
+  - `node scripts/check-plan.mjs` → exit 0, 821 tasks valid
+  - `TSL_CHECK_PROFILE=ci pnpm check`: not run (§9 step 5 runs only when approving). It is owed as a **solo** run (§7 exception (a)).
+- Tree: 83ae01b5e8eac3d64644ed8a9995721d5361add7; base 3416710ca
+- Baseline-only: not established (no full check)
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-lean-seam.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-116` 0; tracker diff empty; `npx vitest run` of test-tree-purity, heavy-queue, vitest-projects, pipe-12-lean-scripts and `packages/cli/test/lean-toolchain.test.ts` → exit 0, 135 passed
+- Probes: 29 mutants of my own in throwaway clones: 24 killed, 5 survived. Four are F1 to F4; the fifth added `TSL_[A-Z]+` to `SESSION_ENV`, which misses the real names with an underscore, so it proves nothing and is no finding ("a variable nobody listed" covers the general case).
+  - Real use: `heavy.mjs --kind suite -- npx vitest run packages/tsir` ran and was recorded (2134 passed, record db3a794fb5f0267f); another session id and a repeated PATH entry → `REUSED`; another `TERM`, or no `TMPDIR` → not reused.
+  - Instruction 4: the import closure of the 13 scripts that package tests load or start, and of `vitest.config.ts`, names `.plan/` and `.tasks/` only in comments. This supports leaving out their `.md` and `.json` files for all six packages.
+- Regenerated artifacts: none
+- Flakes: none
+- Deviations: 1. full check not repeated after the rename: accepted (the tripwire test is green here; the solo run is the reviewer's). 2. an earlier full check stopped: accepted. 3. access times for `packages/cli` only: accepted on the closure above. 4. load read before and after the run, not at the failure: accepted, the three files pass alone. 5. `SPAWNING_TESTS` entry: accepted (§8). 6. no reuse with another environment: accepted.
+- Open: none
+- Next: implementer closes F1 to F4 with `mutation → killing test` lines. The next review re-runs those four mutants, then the solo full check and the merge.
