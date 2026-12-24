@@ -3,7 +3,7 @@ id: T-P6-150
 title: "A field initialiser of a class without a constructor function is carried by no row, and the state it writes stands"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf148-impl-T-P6-150
 claimed_at: 2026-12-24T19:53Z
 size: S

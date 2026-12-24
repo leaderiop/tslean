@@ -19,7 +19,10 @@ import { regexSourceAt } from "./expr.ts"
  * `Object.defineProperty(G, …)`, `init()`, a loop), the initializer of a
  * declaration that is not extracted (`const z = bump(P)` with `bump` refused,
  * a `let`, a Layer), a class's static parts, a namespace body, `export default
- * <expr>`, and the body of every refused function or class (anyone may call it).
+ * <expr>`, the body of every refused function or class (anyone may call it), and
+ * the field initializers of a class that has no `Class.constructor` (T-P6-150:
+ * a derived class, or one with a field nothing gives a value; a client may
+ * still construct it).
  *
  * The rule. For each such UNIT of unmodelled code, its reach is the set of
  * module-level declarations its code names, followed transitively through the
@@ -295,9 +298,10 @@ class ModuleInitAnalysis {
 
   // --- which code is unmodelled -------------------------------------------
 
-  /** The code of `unit` the model does not carry, or `undefined` when it
-   * carries all of it (or the unit has none). */
-  private unmodelledCode(unit: Unit): Node | undefined {
+  /** Which code of `unit` the model does not carry: all of it, only what `new`
+   * runs of a class (T-P6-150), or `undefined` when the model carries all of
+   * it (or the unit has none). */
+  private unmodelledCode(unit: Unit): "all" | "construction" | undefined {
     const statement = unit.statement
     switch (statement.kind) {
       case SyntaxKind.ImportDeclaration:
@@ -320,11 +324,13 @@ class ModuleInitAnalysis {
         // Its own outcome: the declaration's id, at the statement's span.
         const outcomes = this.outcomesOf(unit).filter((o) => o.decl === `v:${unit.rel}#${unit.name}` || o.decl.startsWith(`v:${unit.rel}#${unit.name}__`))
         if (outcomes.length > 0 && outcomes.every((o) => o.status === "extracted")) return undefined
-        return unit.node
+        return "all"
       }
       const outcomes = this.outcomesOf(unit)
-      if (outcomes.length > 0 && outcomes.every((o) => o.status === "extracted" || o.status === "reexport")) return undefined
-      return unit.node
+      if (outcomes.length === 0 || !outcomes.every((o) => o.status === "extracted" || o.status === "reexport")) return "all"
+      // A class whose rows are all extracted and that has no row `Class.constructor`: its members are modelled, and no row
+      // carries what `new` runs.
+      return statement.kind === SyntaxKind.ClassDeclaration && !outcomes.some((o) => o.decl.endsWith(".constructor")) ? "construction" : undefined
     }
     // A module the extraction did not lower (the census lowers one): all its
     // code is scanned as unmodelled. A full extraction scans a function only
@@ -332,7 +338,7 @@ class ModuleInitAnalysis {
     // what this pass counts (TSL-E215, TSL-E313/E314): scanning them all
     // finds the same writers, where taking them as modelled missed one that
     // nothing calls (a client may).
-    return unit.node
+    return "all"
   }
 
   private outcomesOf(unit: Unit): OutcomeView[] {
@@ -343,12 +349,25 @@ class ModuleInitAnalysis {
   // --- per-unit summaries -------------------------------------------------
 
   private summary(unit: Unit): Summary {
-    const known = this.summaries.get(unit.key)
+    return this.summarise(unit, unit.key, (out) => this.scan(unit.node, out, false))
+  }
+
+  /** The summary of the code the model carries, of a class without `Class.constructor` (T-P6-150): the class without the
+   * code `new` runs. A member is no reader of state that only an initializer names. */
+  private memberSummary(unit: Unit): Summary {
+    const construction = constructionCode(unit.node)
+    return this.summarise(unit, `${unit.key} members`, (out) => {
+      for (const child of children(unit.node)) if (!construction.some((code) => same(code, child) || same(code.parent, child))) this.scan(child, out, false)
+    })
+  }
+
+  private summarise(unit: Unit, key: string, read: (out: Summary) => void): Summary {
+    const known = this.summaries.get(key)
     if (known !== undefined) return known
     const summary: Summary = { writes: false, universal: false, unreadable: false, refs: new Set(), modules: new Set(), escapes: new Set() }
-    this.summaries.set(unit.key, summary)
+    this.summaries.set(key, summary)
     try {
-      this.scan(unit.node, summary, false)
+      read(summary)
     } catch (error) {
       // A contained checker panic while reading the unit's code (a symbol it names, a type it uses): what the code reaches and
       // writes is unknown, so the sound reading is the widest one, `writes` and `universal` (the rule above for `eval`), never
@@ -1071,19 +1090,21 @@ class ModuleInitAnalysis {
   }
 
   /** The reach of a unit and whether its code writes. */
-  private reach(root: Unit): { readonly units: ReadonlySet<string>; readonly escapes: ReadonlySet<string>; readonly writes: boolean; readonly universal: boolean } {
-    const units = new Set<string>([root.key])
+  private reach(root: Unit, code?: Summary): { readonly units: ReadonlySet<string>; readonly escapes: ReadonlySet<string>; readonly writes: boolean; readonly universal: boolean } {
+    const units = new Set<string>(code === undefined ? [root.key] : [])
     // The units some code of the reach can hand to a write as an object: an escaping use, or every unit of a module whose namespace object it uses.
     const escapes = new Set<string>()
     const seenModules = new Set<string>()
     const queue = [root.key]
     let writes = false
     let universal = false
+    let first = code
     while (queue.length > 0) {
       const key = queue.pop() as string
       const unit = this.unitByKey.get(key)
       if (unit === undefined) continue
-      const summary = this.summary(unit)
+      const summary = first ?? this.summary(unit)
+      first = undefined
       writes ||= summary.writes
       universal ||= summary.universal
       for (const escaped of summary.escapes) escapes.add(escaped)
@@ -1106,6 +1127,60 @@ class ModuleInitAnalysis {
       }
     }
     return { units, escapes, writes, universal }
+  }
+
+  /** What the construction of a class without `Class.constructor` reaches (T-P6-150). Every member of the class is
+   * extracted, so none of them writes; but one can hand module state to the code that does (`this.shared().push(1)`): a
+   * construction that writes and uses a member reaches what the whole class names. */
+  private constructionReach(unit: Unit): ReturnType<ModuleInitAnalysis["reach"]> {
+    let members = false
+    const code = this.summarise(unit, `${unit.key} construction`, (out) => {
+      const own = this.instanceUse(unit.node)
+      const bases = this.basesOf(unit.node)
+      // The code of the bases is judged at their own statements. It is read here with this class's when the two meet: an
+      // initializer uses the instance (`this.f(K)`, `f` given its value by the base), or the base calls a member this class
+      // may override.
+      const chain = own !== "none" || bases.some((base) => this.instanceUse(base) === "members") ? [unit.node, ...bases] : [unit.node]
+      for (const declaration of chain) {
+        for (const node of constructionCode(declaration)) this.scan(node, out, false)
+        if (this.instanceUse(declaration) === "members") members = true
+        // `super.m(K)`: the base's own member, which this class may override.
+        if (constructionCode(declaration).some(usesSuper)) for (const clause of heritageOf(declaration)) this.scan(clause, out, false)
+      }
+      if (out.refs.has(unit.key)) members = true
+    })
+    const reach = this.reach(unit, code)
+    return members && (reach.writes || reach.universal) ? this.reach(unit) : reach
+  }
+
+  /** How the construction code of a class uses the instance: not at all, only its fields (`this.a`), or in another way
+   * (a method, a get accessor, `super`, `this` as a value). */
+  private instanceUse(declaration: Node): "none" | "fields" | "members" {
+    let use: "none" | "fields" | "members" = "none"
+    const visit = (node: Node): void => {
+      if (node.kind === SyntaxKind.SuperKeyword) use = "members"
+      if (node.kind === SyntaxKind.ThisKeyword && use !== "members") {
+        const access = node.parent as unknown as (Node & { readonly expression?: Node; readonly name?: Node }) | undefined
+        const symbol = access?.kind === SyntaxKind.PropertyAccessExpression && access.name !== undefined ? certain(() => this.adapter.symbolAt(access.name as Node)) : undefined
+        const declared = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(symbol))
+        use = declared.length > 0 && declared.every((d) => d.kind === SyntaxKind.PropertyDeclaration) ? "fields" : "members"
+      }
+      for (const child of children(node)) visit(child)
+    }
+    for (const node of constructionCode(declaration)) visit(node)
+    return use
+  }
+
+  /** The program classes a class extends, nearest first. */
+  private basesOf(declaration: Node): Node[] {
+    const out: Node[] = []
+    for (let at: Node | undefined = declaration; at !== undefined; ) {
+      const base: Node | undefined = children(heritageOf(at)[0] ?? at)[0]
+      const target: Node | undefined = heritageOf(at).length === 0 || base === undefined ? undefined : strip((base as unknown as { readonly expression: Node }).expression)
+      at = target?.kind === SyntaxKind.Identifier ? this.classDeclarationOf(target) : undefined
+      if (at !== undefined) out.push(at)
+    }
+    return out
   }
 
   /** A `const` whose initializer is an object literal of data properties, none of whose
@@ -1249,8 +1324,9 @@ class ModuleInitAnalysis {
     for (const [rel, units] of this.unitsByFile) {
       if (!relevant.has(rel)) continue
       for (const unit of units) {
-        if (this.unmodelledCode(unit) === undefined) continue
-        const reach = this.reach(unit)
+        const code = this.unmodelledCode(unit)
+        if (code === undefined) continue
+        const reach = code === "all" ? this.reach(unit) : this.constructionReach(unit)
         if (!reach.writes && !reach.universal) continue
         if (reach.universal && everything === undefined) everything = unit
         for (const key of reach.units) {
@@ -1278,7 +1354,7 @@ class ModuleInitAnalysis {
         if (!this.lowered.has(rel)) continue
         for (const unit of units) {
           if (tainted.has(unit.key) || readers.has(unit.key)) continue
-          const summary = this.summary(unit)
+          const summary = this.unmodelledCode(unit) === "construction" ? this.memberSummary(unit) : this.summary(unit)
           const named = (ref: string): boolean => tainted.has(ref) || readers.has(ref)
           // A namespace object used as a value names every declaration of its module.
           const viaModule = [...summary.modules].sort().flatMap((rel) => (this.unitsByFile.get(rel) ?? []).map((u) => u.key)).find(named)
@@ -1331,7 +1407,7 @@ class ModuleInitAnalysis {
       case SyntaxKind.FunctionDeclaration:
         return `the function ${unit.name}, which is not extracted`
       case SyntaxKind.ClassDeclaration:
-        return `the class ${unit.name}, which is not extracted`
+        return this.unmodelledCode(unit) === "construction" ? `the construction of the class ${unit.name}, which has no constructor function,` : `the class ${unit.name}, which is not extracted`
       case SyntaxKind.VariableStatement:
         return `the initializer of ${unit.name}, which is not extracted`
       case SyntaxKind.ModuleDeclaration:
@@ -1352,6 +1428,25 @@ class ModuleInitAnalysis {
     }
     return out.sort()
   }
+}
+
+/** The code `new` runs of a class's own body (T-P6-150): the initializers of its fields and its constructor. An
+ * admitted class has no static field, and any other class is unmodelled code whole. */
+function constructionCode(declaration: Node): Node[] {
+  return (declaration as unknown as { readonly members: readonly Node[] }).members.flatMap((member) => {
+    if (member.kind === SyntaxKind.Constructor) return [member]
+    const initializer = member.kind === SyntaxKind.PropertyDeclaration ? (member as unknown as { readonly initializer?: Node }).initializer : undefined
+    return initializer === undefined ? [] : [initializer]
+  })
+}
+
+/** The `extends` clause of a class, if any. */
+function heritageOf(declaration: Node): Node[] {
+  return ((declaration as unknown as { readonly heritageClauses?: readonly Node[] }).heritageClauses ?? []).filter((c) => (c as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword)
+}
+
+function usesSuper(node: Node): boolean {
+  return node.kind === SyntaxKind.SuperKeyword || children(node).some(usesSuper)
 }
 
 /** The global object's names. */
