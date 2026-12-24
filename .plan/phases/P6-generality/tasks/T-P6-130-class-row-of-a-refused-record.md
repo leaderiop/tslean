@@ -3,7 +3,7 @@ id: T-P6-130
 title: "The row of a class stays `extracted` when the type mapper refused its record"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf145-impl-T-P6-130
 claimed_at: 2026-12-24T18:56Z
 size: S
@@ -50,8 +50,8 @@ No wrong program is accepted: only the report and the count of extracted declara
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/refused-class-record-row.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A class merged with an interface (T-P6-106, T-P6-120).
@@ -92,3 +92,19 @@ No wrong program is accepted: only the report and the count of extracted declara
 - Deviations: `merged-class-records.test.ts` was added to `touches` in the claim commit 28a5de1e3.
 - Open: **T-P6-148** filed: the record of `export default class C` has the id `#default`, so its members are refused and its row is `extracted` when the record maps. This rule refuses its row when the record is refused.
 - Next: reviewer: rebase, `packages/front` suite.
+
+### 2026-12-24T19:50Z · wf145-rev-T-P6-130 · review → done
+- Verdict: **approved** (§9.2, merge first). Tracker diff of the branch empty; `--touches-diff T-P6-130` exit 0. The deviation (`merged-class-records.test.ts` in `touches`) is accepted: its row for a class without a name states the decided behaviour.
+- **`refuseUnmodelledModuleState` change, judged and accepted.** Without it (mutant 6) extracted members and the state they read are refused. A dropped refused type row leaves an interface or alias out of the pass's reading as before, and an enum or a class refused whole without a row, which the pass reads as unmodelled code, as before.
+- Acceptance, reviewer's runs:
+  - `npx vitest run packages/front/test/refused-class-record-row.test.ts packages/front/test/merged-class-records.test.ts packages/front/test/merged-class-constructor.test.ts` → exit 0, 56 passed. With `module.ts` of `main`: 13 rows of the first two files fail.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 216 files, 9873 passed, on the tree rebased onto 5dfbb6708 (record 10bd166eab2b04a0).
+  - `pnpm check`: deferred to the sentinel (§9.2).
+- Probes: 36 throwaway projects compared with `module.ts` of `main`. Beside the class rows, the new `TSL-E121` and the reason in `TSL-E217` messages, one more difference, which the implementer's log does not name: **a class with a refused record and no member row** is now code the model does not run, so state its field initialiser writes is refused `TSL-E244` (`main` extracted it). That is the safe answer, no row carries that initialiser.
+- Added by the reviewer: the row "a class with a refused record and no member is such code: no row carries its field initialiser"; it kills mutant 8, which every other row lets pass.
+- Reviewer mutants, 11 on the three test files, 10 killed: 1 any diagnostic of the file; 2 a fixed code on the row; 3 literal guard dropped; 4 merged guard dropped; 5 every refused row dropped from the pass; 6 no row dropped; 7 the members' rows lost; 8 a refused type row other than `TSL-E121` read as extracted; 9 `TSL-E107` for a class without a name; 11 the members refused with the record. Survivor 10, the span compared by its start only: equivalent, the collection's diagnostics are those of the module's own file (probed with a refused imported class at the same offset), and a class shares its start with no other declaration.
+- Pre-merge gate, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `gen-tsir-goldens.mjs --check`; `gen-corpus-lean.mjs --check`; `gen-loop-examples.mjs --check`; the 8 cross-package files of the wave prompt; `run-check.mjs --step` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh.
+- `main` moved during the suite: T-TRK-54 (`packages/translate` and one test) and plan commits, nothing in `packages/front`. Re-run on the final tree, exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `tests/translate-form-guard.test.ts`, and the task's two test files.
+- Regenerated artifacts (R4): none listed, none changed.
+- Baseline-only: no full check run (§9.2). Flakes: none.
+- Filed: **T-P6-150**: a class whose record maps but that has no constructor function carries its field initialisers in no row, and the state they write stays `extracted` (on `main` too). T-P6-148 was missing from the `depends_on` of T-P6-EXIT; added in the same plan commit (5dfbb6708).
