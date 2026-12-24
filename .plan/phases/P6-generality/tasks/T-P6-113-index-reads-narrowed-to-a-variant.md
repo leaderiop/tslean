@@ -3,7 +3,7 @@ id: T-P6-113
 title: "An array element or tuple member narrowed to a variant of a tagged union: `t[1]._tag === \"A\" ? t[1].a : …` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf143-impl-T-P6-113
 claimed_at: 2026-12-24T18:32Z
 size: S
@@ -51,8 +51,8 @@ export function elem(xs: readonly S[]): string { return xs[0] !== undefined && x
 - [x] `npx vitest run packages/translate/test/index-variant-narrowing.test.ts` → exit 0: Node-vs-Lean rows for an element, a plain and an optional tuple member, read whole, bound and through a field
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - Unions of primitive members (T-P6-104).
@@ -79,3 +79,21 @@ export function elem(xs: readonly S[]): string { return xs[0] !== undefined && x
 - Deviations: 1. the package suite box is unticked, left to the reviewer (§9.2).
 - Open: a read that may still be absent (`xs[0]` typed `A | undefined` after `if (xs[0] !== undefined && xs[0]._tag === "B") return …`), of an element, a tuple member, a field or a local, still emits Lean that does not compile. It is not this rule (the value is not present) and is T-P6-140's cause; its Instructions name a field and a tuple member, and an array element, read whole, bound, and through `?.a`, fails too.
 - Next: review; `narrowedPayload` is where T-P6-140 can reuse `optionOfNarrowed`.
+
+### 2026-12-24T19:02Z · wf143-rev-T-P6-113 · review → done
+- Verdict: **approved**, merged under §9.2 (merge first, check after).
+- Diff: inside `touches` plus the `SPAWNING_TESTS` entry (§8); no tracker edit on the branch; the renamed functions are private to `expr.ts`, so the hub rule (§8.1) holds.
+- Added by the reviewer: fixture function `elemNestedBound` and its rows (a kept option whose receiver `xs[0]` has bindings). Mutant "`optionOfNarrowed` drops the read's bindings" survived before and is killed by it.
+- Acceptance and gate, on the rebased tree 82a4a11b11ad9ade20b2df1bdfda6b9b551d26b1:
+  - `npx vitest run packages/translate/test/index-variant-narrowing.test.ts` exit 0, 3 tests
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` exit 0, 236 files, 3647 tests, record b77529fa15382f1e
+  - `gen-corpus-lean.mjs --check` (158 files byte-identical), `gen-loop-examples.mjs --check`, `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-113`: exit 0
+  - check-steps `74-corpus-lean`, `79-source-maps`, `84-translate-imports`, `88-census-generality-fresh`, `89-generality-proofs`: exit 0
+  - the 8 cross-package files the wave prompt lists (vitest-projects, spread-calls, mutation-scope, t-p5-08, version, form-migration, sourcemap, adapter-effect): exit 0, 312 tests
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Mutations: 15 hand-applied, 13 killed (one only after the added row). Two survive: `presentStored` without its alias resolution (the line was there before this task; the front end expands the aliases I tried, and an alias of a tagged union with a nil is T-P6-139's), and `arg` around the kept payload (equivalent: the payload is a name or a braced record).
+- Probes: 28 throwaway functions against Node (template, `&&`/`||`, spread, array literal, loops, nested arrays, recursive union, optional fields, `!`, conditional binding, mutable array). All that emit agree, except the tag read below; on `main` most of them did not compile. An array literal of variants typed at the union is refused, as on `main`. Not judged: `optf` and `optf2` with the optional field absent (my probe wrote a bad Lean term).
+- Finding, filed as T-P6-145 and not a bounce: the tag of a value that a lying predicate claimed is the claimed variant's literal, a wrong value. `main` has it for a local, a field, an element and a member; this task gives an index read narrowed to an intersection the literal T-P6-42 chose for locals and fields (it did not compile before). So "never a wrong value" holds for the value and its data fields, not for the tag.
+- Deviations judged: suite left to the reviewer, accepted (§9.2). The open point on absent array elements belongs to T-P6-140.
+- Hub: `hub packages/translate/src/expr.ts: clean` (merge-tree with `tsl/T-P6-108-unions-of-primitives-and-one-record` after the rebase)
+- R4: no regenerated artifact listed; corpus unchanged. Flakes: none. Baseline-only: no full check run (§9.2).
