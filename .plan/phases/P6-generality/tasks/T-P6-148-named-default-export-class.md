@@ -15,6 +15,12 @@ touches:
   - "packages/front/test/named-default-export-class.test.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/test/refused-class-record-row.test.ts"
+  - "packages/front/src/types/classes.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/literal-range.ts"
+  - "packages/front/test/fixtures/panic-packages/rest/index.d.ts"
+  - "packages/front/test/fixtures/panic-packages/rest/input.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
