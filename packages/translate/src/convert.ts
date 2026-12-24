@@ -38,6 +38,7 @@ import type { TypeofUnionDecl } from "./typeof-unions.ts"
  *    declares (a 1-parameter callback at a 3-parameter calling type is never expanded to 3);
  *  - the unwrap at an `assumeCast`, `Option T` → `T`, under its ASSUMED id: the non-null assertion `x!` (`a:nonNull.N`) and
  *    the cast `x as T` (`a:cast.N`) are one construct in the model and take the same total unwrap (T-FLOW-16);
+ *    a `T | null | undefined` (`TsLean.Nilable`) is unwrapped the same way, a model failure at either nil (T-P6-132);
  *  - the projection at an `assumeCast` `x as V`, a union → one of its arms (the arm record, a separately declared
  *    record of the arm's shape, the arm written inline), under its ASSUMED id: the union's `tsAs_<V>` bound through
  *    `getDM` (a model failure where the value is another variant), the same total unwrap (T-FLOW-24). Over an
@@ -56,8 +57,9 @@ export type Conversion =
   | { readonly k: "identity" }
   /** `apply` takes an argument-position term. `absent`: the field paths filled with `none`. */
   | { readonly k: "term"; readonly apply: (term: string) => string; readonly absent: readonly string[] }
-  /** The unwrap of an `assumeCast` (`x!`, `x as T`): the value is `Option T`; it is bound through `getDM` (a model failure on `none`), then `then` converts the payload. */
-  | { readonly k: "unwrap"; readonly then: Conversion; readonly absent: readonly string[] }
+  /** The unwrap of an `assumeCast` (`x!`, `x as T`): the value is `Option T`; it is bound through `getDM` (a model failure on `none`), then `then` converts the payload.
+   * `both`: the value is `TsLean.Nilable T`, read as an option of its payload first (`val?`, `none` at either nil, T-P6-132). */
+  | { readonly k: "unwrap"; readonly both: boolean; readonly then: Conversion; readonly absent: readonly string[] }
   /** The union-arm projection of an `assumeCast` (`s as Circle`, T-FLOW-24): the value is a union; it is bound through
    * `(<asFn> value).getDM` (a model failure where it is another variant), then `then` converts the arm record. */
   | { readonly k: "project"; readonly asFn: string; readonly then: Conversion; readonly absent: readonly string[] }
@@ -331,7 +333,8 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
 
   // Into `T | null | undefined` (T-P6-56, the carrier `TsLean.Nilable`): each nil is its own constructor, an option
   // keeps its one nil (`undefined` or `null`), a present value is `val`. Out of it there is no conversion: a read of it at
-  // a narrower type is a narrowing (`expr.ts#narrow`), which may fail as a model failure, never a converted value.
+  // a narrower type is a narrowing (`expr.ts#narrow`), and an assertion an unwrap ({@link conversion}); each may fail as a model
+  // failure, never a converted value.
   if (dst.k === "option" && dst.none === "both") {
     if (isNilType(src)) return { apply: () => (src.k === "null" ? "TsLean.Nilable.null" : "TsLean.Nilable.undef"), absent: [] }
     if (src.k === "option") {
@@ -699,14 +702,15 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
   const decls = scope.program.facts.types
   const src = unaliased(from, decls)
   if (site.assumed !== undefined && src.k === "option" && !isNilType(unaliased(to, decls)) && !isOptionType(unaliased(to, decls))) {
+    const both = src.none === "both"
     const payload = plan(src.some, to, scope, 0, calling)
-    if (payload === "identity") return { k: "unwrap", then: { k: "identity" }, absent: [] }
-    if (payload !== undefined) return { k: "unwrap", then: { k: "term", apply: payload.apply, absent: payload.absent }, absent: payload.absent }
+    if (payload === "identity") return { k: "unwrap", both, then: { k: "identity" }, absent: [] }
+    if (payload !== undefined) return { k: "unwrap", both, then: { k: "term", apply: payload.apply, absent: payload.absent }, absent: payload.absent }
     // `Shape | undefined` cast to an arm: the option unwrap, then the projection (two failures in sequence).
     const projected = projection(src.some, to, scope, calling)
-    if (projected !== undefined) return { k: "unwrap", then: projected, absent: [] }
+    if (projected !== undefined) return { k: "unwrap", both, then: projected, absent: [] }
     const member = typeofNarrowing(src.some, to, decls, scope.lean)
-    if (member !== undefined) return { k: "unwrap", then: { k: "project", asFn: member, then: { k: "identity" }, absent: [] }, absent: [] }
+    if (member !== undefined) return { k: "unwrap", both, then: { k: "project", asFn: member, then: { k: "identity" }, absent: [] }, absent: [] }
   }
   if (site.assumed !== undefined) {
     const projected = projection(from, to, scope, calling)
@@ -752,7 +756,9 @@ export function applyConversion(e: Emission, c: Conversion, scope: DeclarationSc
       return { bindings: e.bindings, doc: raw(c.apply(print(paren(e.doc)))) }
     case "unwrap": {
       const name = scope.names.fresh("nonNull")
-      const bound: Emission = { bindings: [...e.bindings, `let ${name} ← ${print(paren(e.doc))}.getDM (${NARROW_FAIL})`], doc: ident(name) }
+      const value = print(paren(e.doc))
+      const option = c.both ? `(TsLean.Nilable.val? ${value})` : value
+      const bound: Emission = { bindings: [...e.bindings, `let ${name} ← ${option}.getDM (${NARROW_FAIL})`], doc: ident(name) }
       return applyConversion(bound, c.then, scope)
     }
     case "project": {

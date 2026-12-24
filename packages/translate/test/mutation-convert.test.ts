@@ -643,7 +643,7 @@ describe("the projection at a cast reads the arm by the target's own variant fir
     const s = scope()
     const asFn = `${NS}.Sum_SNB.tsAs_string`
     expect(conversion(R("SNB"), STR, CAST, s)).toEqual({ k: "project", asFn, then: { k: "identity" }, absent: [] })
-    expect(conversion(option(R("SNB")), STR, CAST, s)).toEqual({ k: "unwrap", then: { k: "project", asFn, then: { k: "identity" }, absent: [] }, absent: [] })
+    expect(conversion(option(R("SNB")), STR, CAST, s)).toEqual({ k: "unwrap", both: false, then: { k: "project", asFn, then: { k: "identity" }, absent: [] }, absent: [] })
   })
 })
 

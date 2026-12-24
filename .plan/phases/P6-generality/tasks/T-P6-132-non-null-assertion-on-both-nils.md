@@ -3,7 +3,7 @@ id: T-P6-132
 title: "A non-null assertion on a `T | null | undefined` (`x!`, `m.get(k)!`, `x as T`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf147-impl-T-P6-132
 claimed_at: 2026-12-24T21:22Z
 size: S
