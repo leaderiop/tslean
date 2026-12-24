@@ -3,7 +3,7 @@ id: T-P6-127
 title: "A mutating call through `?.` on a local that may be nil (`d?.setTime(4)`, `xs?.push(3)`, `s?.add(k)`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf143-impl-T-P6-127
 claimed_at: 2026-12-24T16:55Z
 size: S
@@ -51,8 +51,8 @@ The rebinding applies the member to the local itself (`JsDate.setTime d`, `Array
 - [x] `npx vitest run packages/translate/test/nilable-local-writes.test.ts` → exit 0: Node-vs-Lean rows with each nil and a present value
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A read through `?.` (T-P6-105).
@@ -83,3 +83,20 @@ The rebinding applies the member to the local itself (`JsDate.setTime d`, `Array
   1. `fixtures/README.md` added to `touches` in the claim commit (append-only provenance row).
   2. No initialiser the front end admits today makes the local `null` (a conditional, a user call that may return nil and `s.match(re)` are `TSL-E313`). The `null` rows come from `nullBoth` and `nullOne`, whose local the test initialises with the parameter in the TSIR; Node runs the same statements from the test file. The `undefined` rows are end to end (`x?.slice()`).
 - Open: filed T-P6-138. `const x = xs.pop()` over elements that may be nil is ill-typed on `main`, with or without `?.`; loud.
+
+### 2026-12-24T17:50Z · wf143-rev-T-P6-127 · review → done
+- Verdict: **approved**, merged under PROTOCOL §9.2. No code or test changed in the review.
+- Read: the diff against Goal, Instructions and Out of scope; tracker diff empty; `node scripts/check-plan.mjs --touches-diff T-P6-127` → exit 0, 7 paths inside touches.
+- Deviations: 1 accepted (append-only row, in the claim commit). 2 accepted: the twins keep the fixture's statements and replace only the initialiser; Node runs the same statements.
+- Acceptance and pre-merge gate, on the tree rebased onto 7db12bfe6, each → exit 0:
+  - `npx vitest run packages/translate/test/nilable-local-writes.test.ts` with the eight guard files of the wave: 9 files, 316 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate`: 3525 passed, 232 files, RECORDED b1d2183940e1067a
+  - `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `gen-corpus-lean.mjs --check`; `drt-mutation.mjs --check-fresh`
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh. Before the rebase also 78-lean-determinism and 86-drt-mutation-fresh.
+  - `pnpm check` exits 0 → deferred to the sentinel (§9.2), not run
+- Main moved after the gate by plan claims only; nothing to re-run but `check-plan`.
+- Probes: a throwaway fixture of 16 functions through the real compiler. The 8 extracted agree with Node (branches, a loop with `continue`, several arguments, arguments reading a local with both nils, a narrowed local written twice, spliced and popped, a read before a write). The other 8 (a write under an `if` guard, a used `push` result, a reassigned `let`, `reverse`, a `pop` as an argument) are `TSL-E313` in the front end, located.
+- Reviewer mutants: 10 run, 9 killed by the task's test: a fallible and a pure narrowed update not put back in `Nilable`; the carrier from the recorded type; the present arm always `some`; the update before its arguments; the taken read without `val?`; the `map` form over argument bindings; `shift` for `pop`; the plain form without its argument bindings.
+  Survivor: `isBothNils` without alias resolution. Checked: the front end inlines `MaybeDate` at the local's type, so no `alias` declaration reaches it from the fixture; the resolution was already in `chainOption`.
+- Regenerated artifacts (R4): none listed, none changed.
+- Baseline-only: not applicable, no failure seen. Flakes: none.
