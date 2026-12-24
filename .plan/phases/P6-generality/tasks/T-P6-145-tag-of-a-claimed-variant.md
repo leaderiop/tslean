@@ -16,6 +16,7 @@ touches:
   - "packages/translate/test/fixtures/tag-of-a-claimed-variant/**"
   - "packages/translate/test/mutation-expr-s03.test.ts"
   - "packages/translate/test/predicate-intersection-narrowing.test.ts"
+  - "packages/translate/test/expr.test.ts"
   - "lean/TsLeanCorpus/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
