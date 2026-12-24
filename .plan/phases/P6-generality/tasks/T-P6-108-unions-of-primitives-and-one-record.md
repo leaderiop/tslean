@@ -3,7 +3,7 @@ id: T-P6-108
 title: "A union of `string`, `number` or `Date` with one record (`DateInput | FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf142-impl-T-P6-108
 claimed_at: 2026-12-24T14:25Z
 size: M
@@ -80,11 +80,11 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
 4. The `touches` list is a first guess from T-P6-57: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/primitive-or-record-union.test.ts packages/tsir/test/primitive-or-record-union.test.ts packages/translate/test/primitive-or-record-union.test.ts` → exit 0: Node-vs-Lean rows for each member under each test, and the refused unions of instruction 1
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census; none of the three declarations is `TSL-E103` for its union
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front packages/tsir packages/translate` → exit 0
+- [x] `npx vitest run packages/front/test/primitive-or-record-union.test.ts packages/tsir/test/primitive-or-record-union.test.ts packages/translate/test/primitive-or-record-union.test.ts` → exit 0: Node-vs-Lean rows for each member under each test, and the refused unions of instruction 1
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census; none of the three declarations is `TSL-E103` for its union
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front packages/tsir packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -92,3 +92,48 @@ This alone does not extract `format`. Behind it, measured by rewriting the sourc
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T15:57Z · wf142-impl-T-P6-108 · in-progress → review
+- Did:
+  - TSIR `tsir/0.18` (CCR-EL-376), `packages/tsir/src/{schema,version,value,groups}.ts`: one member of a `typeofUnion` may be a `ref` to a `record`, last, never beside an array (`memberKindOf`, `MEMBER_KINDS`). The decoder refuses it under `tsir/0.17` or older. Such a union has no tsl-value/0 form.
+  - Front, `types/map-type.ts` (`mapRecordMember`, `recordBeside`): `string | Options`, `string | Date | Options`, `Date | Options` map to `StringOrOptions`, `StringOrDateOrOptions`, `DateOrOptions`. Instruction 1: a record another member is assignable to stays `TSL-E103`, naming both. Two records, an array beside the record, a `Map`, a function or a dictionary stay `TSL-E103`; a refused record gives its own code; a literal beside the record keeps `TSL-E117` (T-P6-109).
+  - Instruction 2, stated in EL-COMP-007 §6 *The record member of a union*: a located reliance AND a refusal. In verified code a value that is no object record (a `Date`, a function, an array, another primitive) flowing into the record member is `TSL-E305` (`ownership/exact.ts`). At the boundary realm assumption 6 excludes it, and each `typeof`, `instanceof Date` and `Array.isArray` of such a union carries a located `a:realm.6.<name>.<n>` (`instanceof` its `a:realm.7` too).
+  - The other passes that follow types see the record member: widening (R-Exact), wider values at a record class, `unknown` holders, opaque call sites, refused dependencies (`lower/expr.ts`, `lower/call-flows.ts`, `lower/unknown-uses.ts`, `unknown-holders.ts`, `types/naming.ts`).
+  - Translate: `.record` carries the structure; `typeof` answers `"object"` for it and the `Date`; `instanceof Date` tests the `Date` constructor; `Array.isArray` is `false`; `===` stays refused; a record that holds the union is one `mutual` family with it (`type-decls.ts`).
+  - Instruction 3: `tempoFormat` and `reassigned` of the translate fixture (`typeof x === "object" && !(x instanceof Date)`, then the narrowed parameter assigned).
+  - Spec: 005 rev 1.40, 007 rev 1.38, 008 rev 1.108, 009 rev 1.32, 016 rev 1.27, README rev 1.382.
+- Acceptance (on the tree rebased onto b3b8a8b95):
+  - `npx vitest run packages/front/test/primitive-or-record-union.test.ts packages/tsir/test/primitive-or-record-union.test.ts packages/translate/test/primitive-or-record-union.test.ts` → exit 0, 27 passed. Every function of the translate fixture runs in Node and in the real Lean compiler, plus a control guard that is rejected.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0. `TSL-E103` goes 18 → 15: `format` and `parse` move to `TSL-E117` (their record's `Format`, T-P6-109), `formatDuration` to `TSL-E214` (a computed key). No declaration more is extracted.
+  - `gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` → exit 0. Changed: `fixtures/golden/tsir/manifest.json`, `schemaVersion` only.
+  - Mutants: below.
+  - `npx vitest run packages/front packages/tsir packages/translate` → exit 0, run as whole suites through `heavy.mjs`: tsir 2141 passed, front 9816, translate 3514 (3525 after the rebase); cli 991.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Full check (§7 exception (a), once, started before the 2026-12-24 amendment): `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` → exit 0, "passed with load flakes"; 4 failed | 18657 passed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests and one load flake:
+  ```
+  LOAD-FLAKES: 1 file(s) failed and were re-run alone, once; 1 load flake(s) (1-minute loads, guard 24)
+    packages/front/test/scale-sweep.test.ts: LOAD FLAKE
+      failed at load 55.7: size: a wide module is a result (T-CHK-16) > 20,000 interfaces in one module are extracted within 20 s
+      alone at load 18.9: passed, 32 test(s)
+  ```
+- Tree: full check on 456de421424a989497f6b0c32390eee55d4bdbf4 (base dacccd2db). `main` then moved by T-P6-107 and T-P6-131 (translate) and plan commits; rebased without conflict to fdffdeb1d74c135be10ca2cc1fce92e9a1b3b5ac (base b3b8a8b95). Re-run there, exit 0: `packages/translate` whole, the three acceptance files, the census and every cheap gate below. Since then only this entry.
+- Cheap gates, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-108` (45 paths), `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `check-registries`, `check-links`, `check-ccr`, `npx vitest run tests/vitest-projects.test.ts`. The check-steps ran inside the full check.
+- Baseline-only: yes.
+- Probes: 64 hand-applied mutants (T1 to T8 tsir, F1 to F17 with F5b, F5c, F5d and F6b front mapping and type walks, E1 to E5 `lower/expr.ts`, X1 to X15 `exact.ts`, R1 to R14 translate), each against the `primitive-or-record-union` file of its package. 60 killed; 9 of them (F5d, F9, F14, F17, E3, E4, X5, R11, R13) survived first and got a row. Not killed:
+  - F6, the check that the mapped `ref` names a record: equivalent, no object type maps to a `ref` of another kind today; kept so such a union would be refused and not reach the decoder.
+  - F11, `isAssignable` unanswered counts as assignable: equivalent, `certain` refuses on the panic first.
+  - X14, a reliance on `isUndef`/`isNull` too: equivalent, the front end emits neither.
+  - R14, the rest marks of such a union in `convert.ts`: the line was dead (the Lean type of a union is its own name), so it was removed.
+  - Two throwaway modules of 60 functions (writes through the union and behind it, `switch (typeof x)`, generics, predicates, options, both nils, `Map` values, async): elaborated by Lean or refused, except T-P6-134.
+- Regenerated artifacts: census above; digest `report.sha256` only, claims part unchanged.
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean; hub `packages/translate/src/expr.ts`: clean (no co-holder is active).
+- Flakes: the block above.
+- Evidence: `.reports/tsl/census/generality/`; this branch.
+- Deviations:
+  1. The assignment names reviewer findings and an existing worktree; the task was `todo` with neither, so it was a new claim (a72d31e01).
+  2. The claim made T-TRK-52 (todo) overlap a claimed task (V10), so `main` failed `check-plan` for seconds until dbb27117f added the `depends_on` edge.
+  3. Estimate miss: the claim lists 15 more paths than the filing (the passes that follow types; `ownership/realm.ts` and `extract.ts` turned out not to change), and two amendments add six test and fixture files whose example of a refused or purely primitive union was a primitive and one record.
+  4. `packages/tsir/src/value.ts` gives the union no form, so the DRT runs no function that takes one: T-P6-135.
+  5. A destructuring ASSIGNMENT (`({ date: input, … } = input)`), which tempo writes, is `TSL-E215` for any type, so the fixture assigns field by field.
+- Open: T-P6-134 (`filter` with a narrowing callback, and `find` as a probe showed, emit ill-typed Lean for any union, on `main` too; loud, never a wrong value), T-P6-135.
+- Next: T-P6-109 can hand its literals to `mapRecordMember`: `recordBeside` is where a literal beside the record is turned away. The diff touches `schema.ts`: solo review (§9 step 5).
