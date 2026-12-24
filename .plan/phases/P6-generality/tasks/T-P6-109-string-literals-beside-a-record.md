@@ -3,25 +3,37 @@ id: T-P6-109
 title: "A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-109
+claimed_at: 2026-12-24T22:48Z
 size: S
 priority: normal
 depends_on: [T-P6-108]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/brand.ts"
   - "packages/front/test/literal-or-record-union.test.ts"
   - "packages/front/test/fixtures/literal-or-record-union/**"
+  - "packages/front/test/primitive-or-record-union.test.ts"
+  - "packages/front/test/fixtures/primitive-or-record-union/input.ts"
+  - "packages/front/test/number-literal-unions.test.ts"
+  - "packages/front/test/fixtures/number-literal-unions/mixed.ts"
+  - "packages/front/test/branded-string-intersection.test.ts"
+  - "packages/front/test/fixtures/branded-string-intersection/refused.ts"
+  - "packages/translate/test/literal-or-record-union.test.ts"
+  - "packages/translate/test/fixtures/literal-or-record-union/**"
+  - "fixtures/README.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/009-discriminated-unions.md"
+  - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-381
 ---
 
 # T-P6-109 — string literals beside a record
