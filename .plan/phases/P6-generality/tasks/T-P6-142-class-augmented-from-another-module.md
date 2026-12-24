@@ -3,7 +3,7 @@ id: T-P6-142
 title: "A field that a module augmentation adds to a class is read or passed on without a refusal"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf148-impl-T-P6-142
 claimed_at: 2026-12-24T22:04Z
 size: S
@@ -86,3 +86,14 @@ No silent wrong result was found: the translator or the Lean compiler stops each
   - A §6.3 slip, undone: the amendment for `packages/front/test/support/lower-panic-sweep.ts` was refused (T-P6-139 holds it), and my script edited the file in this worktree all the same. The edit was reverted uncommitted, and no result above was measured with it. The rule now makes no new read on the fixtures of that list, so the file needs no change.
   - The exhaustive panic run (`PANIC_SAMPLES=100000`), which the sweep's header asks for when a fixture of the sweep changes, was not run: it covers `panic` and `panic-packages`, and this change is to `panic-classes`.
 - Hubs: none held. Open: none.
+
+### 2026-12-24T22:55Z · wf148-rev-T-P6-142 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (defect, breaks the Goal).** `addedMember` accepts a member declared in *any* class (`inClass`: the parent is a `ClassDeclaration`), not in the class or one it extends. An interface may extend a class, so with `class X { readonly inner: number = 2 }` in `b.ts` and `declare module "./a.ts" { interface C extends X {} }`, `C` is `extracted`, and so are `element` (`c["inner"]`), `widened` and `made` of *Why*. The same with `declare class X` (`element` extracted), with `interface C extends X {}` in another script file (`element` extracted), and with a base merged in its own file (`interface C extends X {}`, `class D extends C {}`: `D` and `c["inner"]` over `D` extracted). Judge the member against the class itself, not against the kind of its parent. A trial that compared the property's name with the keys of the shape (own fields, methods, getters and the base's) refused all four and kept the 20 rows green; if names are compared, check a key whose checker name differs from its `staticPropertyKey` (a leading `__`, a leading U+FEFF) under an augmentation that adds nothing. Comparing the declaring class with the class chain avoids that question.
+  - [ ] **F2 (rows).** Add a refusal row for each of the four programs of F1, and two rows that stay extracted: the added interface extends a class that declares only a field `C` has (`class X { readonly n: number = 2 }`), and one that extends the class's own base (`interface D extends C {}` for `class D extends C`). A mutant that puts back "declared in any class" must be killed.
+  - [ ] **F3 (non-deterministic text).** For `interface C { [Symbol.iterator](): Iterator<number> }` the message reads `has the member __@iterator@2`. That number is the checker's allocation order and differs between runs; `symbolKeyOf` (`types/naming.ts`) states that a checker name never reaches a message. Name the member by `symbolKeyOf` (e.g. `[Symbol.iterator]`), with a row that pins the text.
+- Re-run on 514a6756f: `npx vitest run packages/front/test/augmented-class.test.ts` → exit 0, 20 passed; `lower-panic.test.ts` and the two `merged-class-*` files → 184 passed; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-142` → exit 0; tracker diff empty.
+- Independent mutants of `types/classes.ts`: 7 applied, 6 killed by `augmented-class.test.ts`; the survivor (`name !== undefined` dropped in `mergesWithOwnFile`) is equivalent, since an interface always has a name.
+- Not run: `npx vitest run packages/front` and the check-steps (the pre-merge gate comes after a green review).
+- Deviations judged: the `touches` amendments are on `main` and the diff is inside them; `lower-panic-sweep.ts` is unchanged on the branch; the exhaustive panic run is not needed for `panic-classes`.
+- Checked, no change asked: a namespace, a construct signature, a compatible overload called on an instance, and an augmented error class are refused at their uses as before.
