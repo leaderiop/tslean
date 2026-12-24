@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 36 |
+| `todo` | 37 |
 | `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 502 |
 | `dropped` | 18 |
-| **total** | **572** |
+| **total** | **573** |
 
-Sizes: S = 234, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 235, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -622,7 +622,8 @@ Sizes: S = 234, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-146](phases/P6-generality/tasks/T-P6-146-set-of-effect-values-codec.md) | `mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate` | translate | S |  | T-P6-143 |  | `todo` | — |
 | [T-P6-147](phases/P6-generality/tasks/T-P6-147-object-prototype-field-of-a-union-or-intersection.md) | A union or an intersection with an optional field of an Object.prototype name, mapped at its use, still reads it as absent | front | S | ★ | T-P6-108, T-P6-144 |  | `todo` | — |
 | [T-P6-148](phases/P6-generality/tasks/T-P6-148-named-default-export-class.md) | The record of `export default class C` has the id `#default`, and its members look for `#C` | front | S |  | T-P6-130 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90, T-P6-91, T-P6-92, T-P6-93, T-P6-94, T-P6-95, T-P6-96, T-P6-97, T-P6-98, T-P6-99, T-P6-100, T-P6-101, T-P6-102, T-P6-103, T-P6-104, T-P6-105, T-P6-127, T-P6-128, T-P6-106, T-P6-107, T-P6-108, T-P6-109, T-P6-110, T-P6-111, T-P6-112, T-P6-113, T-P6-114, T-P6-115, T-P6-116, T-P6-117, T-P6-118, T-P6-119, T-P6-120, T-P6-121, T-P6-122, T-P6-123, T-P6-124, T-P6-125, T-P6-126, T-P6-129, T-P6-130, T-P6-131, T-P6-132, T-P6-133, T-P6-134, T-P6-135, T-P6-136, T-P6-137, T-P6-138, T-P6-139, T-P6-140, T-P6-141, T-P6-142, T-P6-143, T-P6-144, T-P6-145, T-P6-146, T-P6-147 |  | `todo` | — |
+| [T-P6-149](phases/P6-generality/tasks/T-P6-149-unknown-tuple-member-narrowed-at-the-read.md) | A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === "string" ? t[0].length : 0` emits ill-typed Lean | translate | S |  | T-P6-111 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37, T-P6-52, T-P6-53, T-P6-54, T-P6-55, T-P6-56, T-P6-57, T-P6-58, T-P6-59, T-P6-60, T-P6-68, T-P6-75, T-P6-78, T-P6-79, T-P6-81, T-P6-82, T-P6-83, T-P6-84, T-P6-85, T-P6-86, T-P6-87, T-P6-88, T-P6-89, T-P6-90, T-P6-91, T-P6-92, T-P6-93, T-P6-94, T-P6-95, T-P6-96, T-P6-97, T-P6-98, T-P6-99, T-P6-100, T-P6-101, T-P6-102, T-P6-103, T-P6-104, T-P6-105, T-P6-127, T-P6-128, T-P6-106, T-P6-107, T-P6-108, T-P6-109, T-P6-110, T-P6-111, T-P6-112, T-P6-113, T-P6-114, T-P6-115, T-P6-116, T-P6-117, T-P6-118, T-P6-119, T-P6-120, T-P6-121, T-P6-122, T-P6-123, T-P6-124, T-P6-125, T-P6-126, T-P6-129, T-P6-130, T-P6-131, T-P6-132, T-P6-133, T-P6-134, T-P6-135, T-P6-136, T-P6-137, T-P6-138, T-P6-139, T-P6-140, T-P6-141, T-P6-142, T-P6-143, T-P6-144, T-P6-145, T-P6-146, T-P6-147, T-P6-149 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 
