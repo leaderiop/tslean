@@ -3,7 +3,7 @@ id: T-P6-157
 title: "The heavy-run queue starts a run only when the machine has memory for it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf149-impl-T-P6-157
 claimed_at: 2026-12-24T22:08:15Z
 size: S
@@ -48,7 +48,7 @@ A queued suite or full check waits while the machine is short of memory, and sta
 - [x] Hand-applied mutants of the new condition, each killed
 - [x] The measured peaks and the chosen bound are in the README
 - [x] `node scripts/check-plan.mjs` and `npx vitest run tests/check-plan.test.ts` → exit 0
-- [ ] `pnpm check` exits 0: the sentinel's (PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The rules of `scripts/lib/load-flakes.mjs`, its limit of 6 files included.
@@ -80,10 +80,10 @@ A queued suite or full check waits while the machine is short of memory, and sta
 - Open: none. / Next: review.
 
 ### 2026-12-24T23:00Z · wf149-rev-T-P6-157 · review → in-progress (changes requested)
-- [ ] **F1 (code, `acquireSlot` in `scripts/lib/check-slots.mjs`).** The 15 min do not count the time in which memory alone holds the run back. `shortSince` is set at the first such poll and never moves, so later time behind a busy processor, behind a train or with enough memory counts too. The run then starts with little memory after a memory wait of seconds, and its start line still says "after a wait of 15 min". This contradicts the Goal, §14 and the README ("a run that only memory holds back"), and the test title "only the time in which memory alone holds the run back counts for the longest wait", which covers only a processor that is busy first. It also voids the README's reason for 15 min: a train that passed may still hold its memory. Sentinel runs have waited up to 33 min in the queue, so this is an ordinary case.
+- [x] **F1 (code, `acquireSlot` in `scripts/lib/check-slots.mjs`).** The 15 min do not count the time in which memory alone holds the run back. `shortSince` is set at the first such poll and never moves, so later time behind a busy processor, behind a train or with enough memory counts too. The run then starts with little memory after a memory wait of seconds, and its start line still says "after a wait of 15 min". This contradicts the Goal, §14 and the README ("a run that only memory holds back"), and the test title "only the time in which memory alone holds the run back counts for the longest wait", which covers only a processor that is busy first. It also voids the README's reason for 15 min: a train that passed may still hold its memory. Sentinel runs have waited up to 33 min in the queue, so this is an ordinary case.
   - Reproduced with `memoryWaitMs: 2000`, 2 GiB free, 10 needed: (A) short for about 0.4 s, processor busy for 3 s, idle again → started after 34 ms; (B) the same with a train that held the queue for 3 s → 10 ms; (C) the same as A with 50 GiB free during the busy time → 22 ms. Expected: about 1.6 s more in each case.
   - Suggested fix: add up only the time between consecutive polls that memory alone held back. Do not restart the sum when the processor gets busy: the idle share crosses the bound often, and the wait might never end. Add rows for A and B; each must fail on today's code.
-- [ ] **F2 (test row).** Surviving mutant: the pause after a start is ignored when memory can be read (`if (free === null && Math.abs(Date.now() - last) < settleMs)`). That is every real run. Add a row with enough memory and a live run that has just started.
+- [x] **F2 (test row).** Surviving mutant: the pause after a start is ignored when memory can be read (`if (free === null && Math.abs(Date.now() - last) < settleMs)`). That is every real run. Add a row with enough memory and a live run that has just started.
 - Optional: the mutant that leaves `waitsFor` in the owner record at the admission also survives; nothing prints it for a slot.
 - Deviations: 1 (new claim), 2 (private queue in the tests) and 3 (`TSL_HEAVY_MAX_LOAD` replaces the whole guard; documented, private queue only) accepted. The owner record that goes away with the run is accepted: the sentinel's logs keep the start line.
 - Acceptance, re-run on d9bbae88d:
@@ -113,3 +113,20 @@ A queued suite or full check waits while the machine is short of memory, and sta
 - Generators and check-steps: no generator reads a changed file. No §8.1 hub.
 - Deviations: none. Not rebased onto `main` (the reviewer's step).
 - Open: none. / Next: review of the diff since 751533989.
+
+### 2026-12-24T23:45Z · wf149-rev-T-P6-157 · review → done (approved, merged under §9.2)
+- F1 and F2 are fixed. Reviewed: the diff since 751533989, and the whole diff against *Deliverables*, *Out of scope* and *Pitfalls* again. Tracker diff empty; no deviation claimed, none found.
+- Re-run on aec8804d0 before the rebase: `npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts tests/check-plan.test.ts tests/suite-record.test.ts --maxWorkers=4` → exit 0, 402 passed.
+- Mutations (independent, 11, against the memory-guard tests of `tests/heavy-queue.test.ts`). Killed by the implementer's rows (6): busy time counts; time behind a train counts; the sum restarts; the sum counts double; the pause ignored when memory can be read; `waitsFor` kept. Four survived and got rows from the reviewer (test only, no code change):
+  - the pause after a start counts → `the longest wait stands still while the previous run has just started`
+  - time above the load limit counts → `the longest wait stands still while the load average is above its limit`
+  - the pause ignored while memory is short; a used-up wait also lifts the processor bound → `a wait for memory that is used up does not lift the other conditions`
+  - The eleventh, time with enough memory counts, survives and needs no row: with enough memory and nothing else in the way the run starts at that poll, except when the second look under the gate differs.
+- The rows of the longest wait and of the pause, new ones included: 12 runs, 6 at a time, load up to 60 → 12 times exit 0.
+- Pre-merge gate on the tree rebased onto ce4c730f6:
+  - the four files above with `tests/load-flakes.test.ts tests/run-check-known-failures.test.ts` → exit 0, 474 passed
+  - the eight guard files of the wave prompt (`tests/vitest-projects.test.ts` … `packages/front/test/adapter-effect.test.ts`) → exit 0, 312 passed
+  - the ten static steps of §9.2 → exit 3 (their pass)
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-157` → exit 0 each
+  - No package is touched, so no package suite. R4: no regenerated artifact.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). baseline-only: not applicable, no full check run.
