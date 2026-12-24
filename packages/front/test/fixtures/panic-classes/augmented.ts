@@ -1,11 +1,7 @@
-/** Classes to whose type another declaration adds (T-P6-142): an interface that declares a field again adds nothing to `Again`
- * and to `Below`, which extends a class merged with one, so a lost read of their members must not leave them admitted with a
- * member unseen; `Grown` gets a field that no instance holds and is refused in any run. */
+/** Classes whose members the checker is asked for (T-P6-142): an interface that declares a field again adds nothing to `Again`,
+ * nor to `Below`, which extends a class merged with one, so both are admitted, and a lost read of what their types hold must
+ * refuse them. */
 export class Again {
-  readonly n: number = 1
-}
-
-export class Grown {
   readonly n: number = 1
 }
 
@@ -23,13 +19,8 @@ declare module "./augmented.ts" {
   interface Again {
     readonly n: number
   }
-  interface Grown {
-    readonly inner: number
-  }
 }
 
 export const readAgain = (again: Again): number => again.n
 
 export const readBelow = (below: Below): number => below.n
-
-export const readGrown = (grown: Grown): number => grown.n

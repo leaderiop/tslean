@@ -192,10 +192,10 @@ function mergesWithOwnFile(sf: SourceFile, statement: Node): boolean {
 
 /** T-P6-142: what the type of an instance has beyond the members that the class body, or that of a class it extends, declares:
  * an index signature, a call signature or a property, named for the refusal. An interface of the class's name adds it, from
- * `declare module`, `declare global` or another script file, or merged with the base (`mergedBase`; a base
- * further up has refused the base when it adds a member). TypeScript then types a
- * read, a call or a widening of an instance by a member that no code gives it. A member the interface only declares again (an
- * overload of a method, a field with its type) adds nothing. The checker is asked only when there is such a declaration. */
+ * `declare module`, `declare global` or another script file, or merged with the base (`mergedBase`; when one merged further
+ * up adds a member, the base is refused itself). TypeScript then types a read, a call or a widening of an instance by a
+ * member that no code gives it. A member the interface only declares again (an overload of a method, a field with its type)
+ * adds nothing. The checker is asked only when there is such a declaration. */
 function addedMember(statement: Node, adapter: CheckerAdapter, mergedBase: boolean): string | undefined {
   // A class without a name has no record, and nothing can name it to add a member.
   const name = (statement as unknown as { readonly name?: Node }).name
