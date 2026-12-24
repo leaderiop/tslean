@@ -3,7 +3,7 @@ id: T-P6-106
 title: "A class merged with an interface the type mapper refuses throws the whole extraction"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf141-impl-T-P6-106
 claimed_at: 2026-12-24T12:04Z
 size: S
@@ -53,7 +53,7 @@ T-P6-102 is the same symptom with another cause (a checker panic while the class
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/merged-class-records.test.ts` → exit 0: the program above, the overloaded method, a method that reads a field, the class with no field; `ok` stays extracted in each
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
-- [x] Hand-applied mutants of the new rule are killed
+- [ ] Hand-applied mutants of the new rule are killed
 - [x] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -81,3 +81,18 @@ T-P6-102 is the same symptom with another cause (a checker panic while the class
 - Deviations: (1) `packages/front/src/types/collect.ts` is in `touches` and was not needed. (2) A merged class of a refused interface that also spells `1e999` is now reported with the interface's code and its members, not also `TSL-E218`: an older cause decides (T-CHK-39). Probed, not pinned by a test. (3) An overloaded method of such a class is `TSL-E217`, no longer `TSL-E230`.
 - Open: T-P6-130 filed: the row of a class that is not merged stays `extracted` when its record was refused.
 - Next: T-P6-120 can compare the constructor with the declared record; a merged class whose record was refused never reaches `lowerClassConstructor`.
+
+### 2026-12-24T12:44Z · wf141-rev-T-P6-106 · review → in-progress (changes requested)
+- Verdict: **changes requested**, for two missing test rows. No wrong behaviour was found in the code.
+- Findings (both in `refusedMergedRecord`, the row to add goes in the `it.each` table of `packages/front/test/merged-class-records.test.ts`):
+  - [ ] **F1 (test gap): only an exported interface counts.** Mutation: `other.kind === SyntaxKind.InterfaceDeclaration && isExported(other) && …` → 16 passed. Not equivalent: for a class and an interface that are both not exported, `C.s` and its caller become `extracted` again. Row: `["a static method, neither declaration exported", ["class C { static s(x: number): number { return x } }", "interface C { readonly z: symbol }"], "TSL-E102", ["C.constructor", "C.s"], ["src/a.ts:1 C.s", "src/a.ts:1 C.constructor"]]`.
+  - [ ] **F2 (test gap): only an interface after the class counts.** Mutation: `other.pos > statement.pos && …` → 16 passed. The row "the interface first" has no static method, so it is green without the new rule. Row: `["a static method, the interface first", [REFUSED_INTERFACE, "export class C { static s(x: number): number { return x } }"], "TSL-E102", ["C.constructor", "C.s"], ["src/a.ts:2 C.s", "src/a.ts:2 C.constructor"]]`.
+  - With both rows in my scratch copy: 18 passed on the branch, and each mutant fails 1 test.
+  - Not blocking: the comment "declaration merging joins one module scope" leaves out `declare module "./a.ts" { interface C … }` and two script files. There the outcomes equal `main`'s (the class is mapped from its own fields, a caller of its method is refused `TSL-E213`, nothing throws).
+- Step 1: 3 paths, inside `touches`; no tracker edit; out of scope respected. Deviations: (1) and (3) accepted; (2) accepted on the T-CHK-39 rule, not reproduced by me; T-P6-130 is on `main`.
+- Step 2, at 168e8c7b5: `npx vitest run packages/front/test/merged-class-records.test.ts` → exit 0, 16 passed; `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical. `npx vitest run packages/front` was not re-run (no approval). The mutants box is unticked for F1 and F2.
+- Step 3, probes: 12 scratch projects extracted with the branch and with `main` `d7a050432`; none throws on either, and the only differences are the intended ones (statics and their users now refused, `TSL-E217` at each member). Seen, same on `main`: a merged class whose own field is refused gives no rows for its members (callers are still refused), and a class derived from a refused merged class stays `extracted`.
+- Step 3, mutations: 13 of my own, 10 killed, 3 survivors: F1, F2, and the class row returned as `extracted`, judged equivalent (`oneRowPerDeclaration` joins it with the refused row of the interface).
+- Step 4: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-106`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each.
+- Full check: not run (no approval), not rebased. Baseline-only: not measured.
+- Next: add the two rows, show each mutant killed, tick the mutants box, then back to review.
