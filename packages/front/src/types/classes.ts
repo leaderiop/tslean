@@ -46,8 +46,8 @@ export interface RecordClassField {
  * override); its `static` methods are module functions `Class.key` without `self` (own only: an inherited static is the
  * base's declaration, which the checker resolves a call to); `ctor` is its own constructor's implementation (the function
  * `Class.constructor` returning the record), `undefined` when the class declares none; `derived` says it extends a program
- * class, whose construction (`super(...)`) is not modelled; `merged` says an interface of its own file merges with it or with a
- * class it extends, so the type of an instance may have members that no class body declares (T-P6-142). */
+ * class, whose construction (`super(...)`) is not modelled; `merged` says an interface of its own file merges with it, so
+ * the type of an instance of a class that extends it may have members that no class body declares (T-P6-142). */
 export interface RecordClassShape {
   readonly fields: readonly RecordClassField[]
   readonly methods: readonly RecordClassMethod[]
@@ -179,7 +179,7 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   const own = new Set([...methods, ...getters].map((method) => method.key))
   const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
   const inheritedGetters = base.getters.filter((getter) => !own.has(getter.key)).map((getter) => ({ ...getter, inherited: true }))
-  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true, merged: ownMerged || base.merged }
+  return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, derived: true, merged: ownMerged }
 }
 
 /** Whether an interface of the class's name is declared at the top level of its file, and so merges with it. Its record is then
@@ -192,7 +192,8 @@ function mergesWithOwnFile(sf: SourceFile, statement: Node): boolean {
 
 /** T-P6-142: what the type of an instance has beyond the members that the class body, or that of a class it extends, declares:
  * an index signature, a call signature or a property, named for the refusal. An interface of the class's name adds it, from
- * `declare module`, `declare global` or another script file, or merged with a base (`mergedBase`). TypeScript then types a
+ * `declare module`, `declare global` or another script file, or merged with the base (`mergedBase`; a base
+ * further up has refused the base when it adds a member). TypeScript then types a
  * read, a call or a widening of an instance by a member that no code gives it. A member the interface only declares again (an
  * overload of a method, a field with its type) adds nothing. The checker is asked only when there is such a declaration. */
 function addedMember(statement: Node, adapter: CheckerAdapter, mergedBase: boolean): string | undefined {
