@@ -212,19 +212,17 @@ function addedMember(statement: Node, adapter: CheckerAdapter, chain: readonly N
   if (certain(() => adapter.callSignatures(type)).length > 0) return "a call signature"
   const inChain = (member: Node): boolean => {
     const owner = certain(() => adapter.parentOf(member))
-    return owner !== undefined && chain.includes(owner)
+    return chain.some((declaration) => declaration === owner)
   }
   const property = certain(() => adapter.properties(type)).find((p) => !certain(() => adapter.declarationsOf(p)).some(inChain))
   return property === undefined ? undefined : memberPhrase(adapter, property)
 }
 
-/** A member of an instance type, named for a refusal. The checker's name of a symbol-keyed member and of a private name
- * holds a symbol id, which differs between runs, so neither reaches the message (`symbolKeyOf`). */
+/** A member of an instance type, named for a refusal. The checker's name of a symbol-keyed member (`symbolKeyOf`) and of a
+ * private name (`__#<symbol id>@#x`) holds a symbol id, which differs between runs, so neither reaches the message. */
 function memberPhrase(adapter: CheckerAdapter, property: SymbolRef): string {
   const symbolKey = symbolKeyOf(adapter, property)
-  if (symbolKey !== undefined) return `the member keyed by the symbol \`${symbolKey}\``
-  const name = (certain(() => adapter.primaryDeclaration(property)) as unknown as { readonly name?: Node } | undefined)?.name
-  return `the member ${name?.kind === SyntaxKind.PrivateIdentifier ? adapter.nodeText(name) : adapter.symbolName(property)}`
+  return symbolKey === undefined ? `the member ${adapter.symbolName(property).replace(/^__#\d+@/, "")}` : `the member keyed by the symbol \`${symbolKey}\``
 }
 
 /** The member kind a class member outside the record+methods shape is (T-P6-09), named so the refusal says which kind:

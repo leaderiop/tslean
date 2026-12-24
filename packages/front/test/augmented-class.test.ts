@@ -135,6 +135,7 @@ describe("a class to whose type another declaration adds a member is refused, TS
       ["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "a.ts#D refused TSL-E121", "a.ts#X extracted", "a.ts#X.constructor extracted", "b.ts#element refused TSL-E107"],
       ["src/a.ts:5 D the member inner"],
     ],
+    ["a field with a computed key, named by its value", { "a.ts": CLASS, "b.ts": [IMPORT, "const K = \"inner\"", "declare module \"./a.ts\" { interface C { readonly [K]: number } }", "export const read = (c: C): number => c.n"] }, ["a.ts#C refused TSL-E121", "b.ts#K extracted", "b.ts#read refused TSL-E107"], MEMBER],
     // The checker's names of these two hold a symbol id, which differs between runs.
     ["a member keyed by a symbol", { "a.ts": CLASS, "b.ts": [IMPORT, "declare module \"./a.ts\" { interface C { [Symbol.iterator](): Iterator<number> } }", "export const read = (c: C): number => c.n"] }, ["a.ts#C refused TSL-E121", "b.ts#read refused TSL-E107"], ["src/a.ts:1 C the member keyed by the symbol `iterator`"]],
     ["a private name of a class the added interface extends", { "a.ts": CLASS, "b.ts": [IMPORT, "class X { readonly #inner: number = 2", "  get(): number { return this.#inner } }", EXTENDS, "export const read = (c: C): number => c.n"] }, ["a.ts#C refused TSL-E121", "b.ts#X refused TSL-E121", "b.ts#read refused TSL-E107"], ["src/a.ts:1 C the member #inner"]],
