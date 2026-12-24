@@ -90,6 +90,11 @@ describe("an optional field named as an Object.prototype member (T-P6-144)", () 
     expect(["A", "B", "U", "V"].map((name) => outcome(e, `t:src/a.ts#${name}`))).toEqual(["refused TSL-E310", "typeOnly", "refused TSL-E310", "refused TSL-E310"])
   })
 
+  it("a record refused for another cause keeps that refusal alone", async () => {
+    const e = await project(["export interface R { readonly toLocaleString?: string; readonly f: (r: R) => number }"])
+    expect(e.program.diagnostics.map((d) => d.code)).toEqual(["TSL-E109"])
+  })
+
   it("the alias of an intersection is refused where it is optional in every member, and not where one requires it", async () => {
     const e = await project([
       `export type I = { readonly a: number } & { readonly hasOwnProperty?: ${FN} }`,
