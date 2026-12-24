@@ -111,8 +111,8 @@ function installedPackages(root) {
   }
   walk("node_modules")
   for (const name of readdirSync(path.join(root, "packages")).sort()) {
-    const dir = path.join("packages", name, "node_modules")
-    if (statSync(path.join(root, dir), { throwIfNoEntry: false }) !== undefined) walk(dir)
+    const modules = path.join("packages", name, "node_modules")
+    if (statSync(path.join(root, modules), { throwIfNoEntry: false }) !== undefined) walk(modules)
   }
   return hash.digest("hex")
 }
