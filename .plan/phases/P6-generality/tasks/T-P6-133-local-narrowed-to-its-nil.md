@@ -3,7 +3,7 @@ id: T-P6-133
 title: "A local narrowed to its nil (`if (y !== null) …; return y`) is read at its declared type and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-133
 claimed_at: 2026-12-24T22:14Z
 size: S
@@ -167,3 +167,35 @@ Verified:
 - Probes: about 100 throwaway functions with rows over every nil, on the base's code and on the branch's. No wrong value for a true narrowing. Of the rejections the branch adds, all are F4.
 - Baseline-only: no full check ran (§9.2)
 - Next: fix F4 with rows, add F5's row, back to review.
+
+### 2026-12-24T23:18Z · wf147-impl-T-P6-133 · in-progress → review
+- Did:
+  - [x] **F4** (`packages/translate/src/expr.ts`): `nullishOf` takes `both`, passed by `optionNullish` for a `T | null | undefined` result, and then matches `TsLean.Nilable.val p` and `_`, in the form with bindings of `b` and in the one without. 21 functions with Node-vs-Lean rows: the 13 forms of the finding, `xs[0] ?? z` with nothing narrowed, conditional and fallible right operands (`y ?? wide(a)` throws only when `b` is selected), and the two below.
+  - Same defect, found here: a right-nested chain of 8 or more operands at that result went to `List.findSome?`, which reads an `Option`. `chainOperands` leaves it to the nested form (`joinLong`; without the condition 8 Lean errors).
+  - `joinOption` (`y: N`, `d: number | null`, `y ?? d`) covers the caller in `nilableLogic`, whose operands are options.
+  - [x] **F5**: `lieUnit`, `"ab"` a model failure and `""` Node's value.
+  - `lieJoin`: a false predicate on `y: number | null` at the `N` result is a model failure for a present `y`, as at any option other than the one the place holds (first handoff, deviation 3).
+- Red first: the new rows with `expr.ts` of `64d12f678` → exit 1.
+- Acceptance:
+  - `npx vitest run packages/translate/test/narrowed-to-nil.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 corpus files byte-identical
+  - `npx vitest run packages/translate` → not run: the reviewer's pre-merge gate (§9.2)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-133` (7 paths), `gen-loop-examples.mjs --check`, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for `74-corpus-lean`, `53-loop-examples`, `84-translate-imports` → each exit 0.
+- Affected tests:
+  - the 97 files of the last handoff → exit 0, 1821 passed.
+  - 16 more (`expression-chain-depth`, `name-capture`, `lean-names`, `funs`, `eq-audit`, `recursive`, `oracle`, `sourcemap` and 8 source guards under `tests/`) → exit 1: 15 files passed (284 tests), `recursive.test.ts` did not load (`FACADE` read through the import cycle). Not from this branch: it fails the same way with the base's `expr.ts`, and T-P6-159 fixed it on `main`. With `main`'s `regex-term.ts` put in for one run it passes (20 tests). A rebase brings the fix.
+- Mutants on the final code, killed by the rows test of `narrowed-to-nil.test.ts` unless said:
+  - `both` never set → killed; always set → killed
+  - the form without bindings matching `some`/`none` → killed; the form with bindings → killed (31 Lean errors, after `joinCall`, `joinCallHeld` and `joinNested` were added)
+  - the flat form taken at `T | null | undefined` → killed (`joinLong`); `nilableLogic` passing `both` → killed (`joinOption`)
+  - F5, a string unit's stored type as the read's own → killed (`lieUnit`)
+  - `flatChain`'s fallback passing `both` → **survives**. That call runs only for a chain with an operand that writes a local; the front refused both sources tried (nine `ys.pop()`, nine calls that update an object), and `expression-chain-depth.test.ts` notes the front produces no such call yet. The argument is a constant that keeps the text emitted before.
+- Tree: code commit `2860a57d6`, tree `41e068675a735d3269d121d0681c1694996dfdfa`; base `c0db45a0c`, not rebased.
+- Hub `packages/translate/src/expr.ts`: clean (`git merge-tree` against `main` and against `tsl/T-P6-145-tag-of-a-claimed-variant`, exit 0)
+- Baseline-only: no full check ran (§9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none new.
+- Open: as in the last handoff.
+- Next: rebase, run the `packages/translate` suite once, then merge (§9.2).
