@@ -23,7 +23,6 @@ describe("a panic while a record class is collected refuses the class and what u
       "user.ts#Full": "refused:TSL-E217",
       "user.ts#Stored": "refused:TSL-E217",
       "user.ts#Merged": "refused:TSL-E217",
-      "user.ts#Merged.constructor": "refused:TSL-E217",
       "user.ts#buildImported": "refused:TSL-E217",
       "user.ts#readImported": "refused:TSL-E217",
       "user.ts#countShelves": "refused:TSL-E217",
@@ -61,9 +60,9 @@ describe("a panic while a record class is collected refuses the class and what u
     return faults
   })
 
-  it.skipIf(skipped)("the unfaulted run admits every declaration but a mutable class", async () => {
+  it.skipIf(skipped)("the unfaulted run admits every declaration but a mutable class and the constructor of a class merged with an interface (T-P6-120)", async () => {
     const base = await traceOf("panic-classes")
-    expect(Object.entries(base.outcomes).filter(([, outcome]) => outcome !== "extracted:" && outcome !== "typeOnly:").map(([id, outcome]) => `${short(id)} ${outcome}`)).toEqual(["user.ts#Mixed refused:TSL-E121"])
+    expect(Object.entries(base.outcomes).filter(([, outcome]) => outcome !== "extracted:" && outcome !== "typeOnly:").map(([id, outcome]) => `${short(id)} ${outcome}`)).toEqual(["user.ts#Merged.constructor refused:TSL-E121", "user.ts#Mixed refused:TSL-E121"])
   })
 
   it.skipIf(skipped)("each read of the collection, faulted once: the class, its members and its users are refused, and nothing else", async () => {

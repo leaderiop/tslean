@@ -2015,8 +2015,9 @@ function hasConstructorFunction(shape: RecordClassShape): boolean {
  * `this.<field> = <value>` statements give the other fields their values; it returns the record of those values. The body
  * must assign every field exactly once (an initialiser counts), before any other read of `this`, and must not let `this`
  * escape: `this` anywhere else (a read, a call, an assignment inside a branch, a closure), a `return`, an optional field,
- * a `declare` field, or an order of the fields' first definitions other than their declaration order (the instance's key
- * order would then depend on `useDefineForClassFields`) refuses the constructor TSL-E121, located; the class and its
+ * a `declare` field, an order of the fields' first definitions other than their declaration order (the instance's key
+ * order would then depend on `useDefineForClassFields`), or a required field of the record that is no field of the
+ * class body (a class merged with an interface, T-P6-120) refuses the constructor TSL-E121, located; the class and its
  * other members stand, and a `new` of it is refused with it (TSL-E217). `undefined` when the class has no constructor
  * function (`hasConstructorFunction`; its `new` is refused TSL-E205). */
 function lowerClassConstructor(
@@ -2085,6 +2086,12 @@ function lowerClassConstructor(
     }
     const missing = shape.fields.find((f) => !values.has(f.key))
     if (missing !== undefined) return refused(node, `does not assign the field ${missing.key}: the instance would not hold the key its record declares`)
+    // The record of a class merged with an interface is that of the whole instance type (T-P6-120), and `new` gives the
+    // instance the fields of the class body only: a field of the interface is absent at run time, and a method (a field of
+    // that record too) is on the prototype. An optional field is absent from the record built here, as from the instance.
+    const record = declarations(ctx.types).get(typeId)
+    const unbuilt = record?.k === "record" ? record.fields.find((f) => !f.optional && !values.has(f.name)) : undefined
+    if (unbuilt !== undefined) return refused(node, `does not build ${unbuilt.name}, which the record ${typeId} requires (the class is merged with an interface): \`new\` gives the instance the fields of the class body only`)
     // Where class fields are defined (`useDefineForClassFields`, the default from ES2022 on), every field is defined in
     // declaration order before the body runs, so the instance's keys are in the record's order. Otherwise a field is
     // created by its initialiser or its assignment, in the order `order` records; where the options do not say which, the

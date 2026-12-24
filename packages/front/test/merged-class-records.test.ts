@@ -107,10 +107,10 @@ describe("a merged class whose record was refused is refused with its members (T
 })
 
 describe("a class that is not merged, or whose merged record maps, is lowered as before (T-P6-106)", () => {
-  it("merged with an interface that maps", async () => {
+  it("merged with an interface that maps: only the constructor is refused, for the method the record requires (T-P6-120)", async () => {
     const e = await project({ "a.ts": ["export class C { readonly n: number", "  constructor(n: number) { this.n = n }", "  get(): number { return this.n }", "  static s(x: number): number { return x } }", "export interface C { readonly n: number }", OK] })
-    expect(rows(e)).toEqual(["a.ts#C extracted", "a.ts#C.constructor extracted", "a.ts#C.get extracted", "a.ts#C.s extracted", "a.ts#ok extracted"])
-    expect(functionsOf(e)).toEqual(["C.constructor", "C.get", "C.s", "ok"])
+    expect(rows(e)).toEqual(["a.ts#C extracted", "a.ts#C.constructor refused TSL-E121", "a.ts#C.get extracted", "a.ts#C.s extracted", "a.ts#ok extracted"])
+    expect(functionsOf(e)).toEqual(["C.get", "C.s", "ok"])
   })
 
   it("not merged, its record refused for a field's type: each member keeps its own cause", async () => {

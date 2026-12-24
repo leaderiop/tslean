@@ -3,7 +3,7 @@ id: T-P6-120
 title: "The constructor of a class merged with an interface builds a record without the interface's fields"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf145-impl-T-P6-120
 claimed_at: 2026-12-24T17:50Z
 size: S
