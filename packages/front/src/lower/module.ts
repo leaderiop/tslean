@@ -516,7 +516,7 @@ function closeOverRefusedDependencies(
  * the number of refusals. */
 export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string): number {
   const lowered = new Set(program.modules.map((m) => m.path))
-  const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes }, presentDeclarations(program))
+  const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: withoutLostRecords(outcomes) }, presentDeclarations(program))
   // The rule judges statements, and an overload set is several statements of one declaration (T-P6-85): a call signature is
   // refused with its implementation, for the same state or for naming the function itself. A declaration refused at its own
   // statement is reported there only (a refusal lies in its declaration's file, so the offset tells); one refused only
@@ -526,6 +526,19 @@ export function refuseUnmodelledModuleState(program: TsirProgram, project: Loade
   const reported = new Set(refusals.filter(atOwn).map((refusal) => refusal.decl))
   refuseAfterLowering(program, outcomes, refusals.filter((refusal) => atOwn(refusal) || !reported.has(refusal.decl)))
   return refusals.length
+}
+
+/** The outcomes that say which code the model carries: all but the refused row of a class whose members have rows of their
+ * own (T-P6-130). Such a class was lowered member by member and lost only its record, so its members' rows tell whether its
+ * code is modelled; counted, its row would make every member's body code the model does not run. A class refused whole
+ * without a member's row keeps its own. */
+function withoutLostRecords(outcomes: readonly DeclarationOutcome[]): readonly DeclarationOutcome[] {
+  const owners = new Set<string>()
+  for (const { decl } of outcomes) {
+    const dot = decl.indexOf(".", decl.indexOf("#"))
+    if (decl.startsWith("v:") && dot !== -1) owners.add(`t:${decl.slice("v:".length, dot)}`)
+  }
+  return outcomes.filter((outcome) => outcome.status !== "refused" || !owners.has(outcome.decl))
 }
 
 /** A declaration the post-lowering analyses refuse (the thrown-type rules,
@@ -1908,6 +1921,7 @@ function lowerClass(
   if (declarationDiagnostics(ctx.types).some((d) => d.code === "TSL-E241" && sameSpan(d.span, at))) return [{ decl: typeId, status: "refused", codes: ["TSL-E241"] }]
   const lost = refusedMergedRecord(ctx, statement)
   if (lost !== undefined) return refuseClassWithItsRecord(ctx, statement, shape, name, typeId, rel, lost)
+  const record = refusedOwnRecord(ctx, statement)
   const classExported = isExported(statement)
   // Each member is its own declaration `Class.member` with its own outcome (T-P0-70, like the generic instances and the
   // service accessors): a refused member is located and the others are still lowered, so every function the class puts in
@@ -1963,7 +1977,27 @@ function lowerClass(
       memberOutcomes.push({ decl, status: "extracted", codes: uniqueCodes(constructed.diagnostics) })
     }
   }
-  return [{ decl: typeId, status: "extracted", codes: [] }, ...memberOutcomes]
+  const row: DeclarationOutcome = record === undefined ? { decl: typeId, status: "extracted", codes: [] } : { decl: typeId, status: "refused", codes: [record.code as DiagnosticCode] }
+  return [row, ...memberOutcomes]
+}
+
+/** Why a class that is not merged has no record in the program (T-P6-130), as a diagnostic located at the class: the type
+ * collection's, or, for a class without a name (`export default class { … }`), which the collection skips because it has
+ * nothing to key a record by, one reported here. Only the row of the class is refused with it: each member is lowered and
+ * keeps its own cause, and one that uses the record is refused by `closeOverRefusedDependencies`. `undefined` when the
+ * record is declared; also for a class that spells a literal past the double range: the literal is its cause, which
+ * `olderCauseOrNonFinite` reports only when no row here gives an older one. */
+function refusedOwnRecord(ctx: LowerContext, statement: Node): Diagnostic | undefined {
+  if (isMergedClass(ctx, statement) || firstNonFiniteLiteral(statement) !== undefined) return undefined
+  if (declarationName(statement) === undefined) return refuseStmt(ctx, "TSL-E121", statement, "class <anonymous> has no name: a class record is keyed by the class's name, so the program has none for it")
+  const at = span(ctx, statement)
+  return declarationDiagnostics(ctx.types).find((d) => sameSpan(d.span, at))
+}
+
+/** Whether an interface of the class's name is declared at the top level of its file, and so merges with it. */
+function isMergedClass(ctx: LowerContext, statement: Node): boolean {
+  const name = declarationName(statement)
+  return name !== undefined && topLevelStatements(ctx.sf).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && declarationName(other) === name)
 }
 
 /** The refusal of the record of a class merged with an interface of its name (declared at the top level of the same file; an
@@ -1972,8 +2006,7 @@ function lowerClass(
  * fields', and what refuses them refuses the members that use them, each with its own cause. */
 function refusedMergedRecord(ctx: LowerContext, statement: Node): Diagnostic | undefined {
   const nameNode = (statement as unknown as { readonly name?: Node }).name
-  const merged = nameNode !== undefined && topLevelStatements(ctx.sf).some((other) => other.kind === SyntaxKind.InterfaceDeclaration && declarationName(other) === declarationName(statement))
-  if (!merged) return undefined
+  if (nameNode === undefined || !isMergedClass(ctx, statement)) return undefined
   const record = typeAt(ctx, nameNode)
   return "code" in record ? record : undefined
 }

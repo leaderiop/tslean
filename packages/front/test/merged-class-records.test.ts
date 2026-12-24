@@ -115,11 +115,11 @@ describe("a class that is not merged, or whose merged record maps, is lowered as
 
   it("not merged, its record refused for a field's type: each member keeps its own cause", async () => {
     const e = await project({ "a.ts": ["export class C { readonly v: unknown", "  constructor(v: unknown) { this.v = v }", "  static s(x: number): number { return x } }", "export interface D { readonly n: number }", OK] })
-    expect(rows(e).filter((row) => !row.startsWith("a.ts#C "))).toEqual(["a.ts#C.constructor refused TSL-E101", "a.ts#C.s extracted", "a.ts#D typeOnly", "a.ts#ok extracted"])
+    expect(rows(e)).toEqual(["a.ts#C refused TSL-E101", "a.ts#C.constructor refused TSL-E101", "a.ts#C.s extracted", "a.ts#D typeOnly", "a.ts#ok extracted"])
   })
 
-  it("a class without a name", async () => {
+  it("a class without a name: its row is refused, for the record it cannot have (T-P6-130)", async () => {
     const e = await project({ "a.ts": ["export default class { static s(x: number): number { return x } }", OK] })
-    expect(rows(e)).toEqual(["a.ts#<anonymous> extracted", "a.ts#<anonymous>.constructor refused TSL-E217", "a.ts#<anonymous>.s extracted", "a.ts#ok extracted"])
+    expect(rows(e)).toEqual(["a.ts#<anonymous> refused TSL-E121", "a.ts#<anonymous>.constructor refused TSL-E217", "a.ts#<anonymous>.s extracted", "a.ts#ok extracted"])
   })
 })

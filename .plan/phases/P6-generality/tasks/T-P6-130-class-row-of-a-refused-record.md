@@ -3,7 +3,7 @@ id: T-P6-130
 title: "The row of a class stays `extracted` when the type mapper refused its record"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf145-impl-T-P6-130
 claimed_at: 2026-12-24T18:56Z
 size: S
