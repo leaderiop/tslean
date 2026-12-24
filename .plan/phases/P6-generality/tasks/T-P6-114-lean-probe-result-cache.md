@@ -3,7 +3,7 @@ id: T-P6-114
 title: "A Lean probe of a test whose inputs did not change reuses its recorded result"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf138-impl-T-P6-114
 claimed_at: 2026-12-23T19:30:35+01:00
 size: M
@@ -51,7 +51,7 @@ Measured from the agent logs of waves wf132 to wf136 (87 agents, 57.0 agent-hour
 - [x] `npx vitest run packages/translate` twice, second run with the cache: the same tests pass; both wall times and loads are in the handoff
 - [x] Hand-applied mutants: each key part dropped, each killed
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - A wrong hit hides a real failure: when in doubt, miss.
@@ -161,3 +161,10 @@ Second review: the diff since 973fb2b02, then the whole task on the rebased tree
 - Flakes: none
 
 train: ready
+
+### 2026-12-24T02:01Z · wf138-train-1 · review → done (merge train §9.1)
+- full gate: train wf138-train-1, `node scripts/heavy.mjs --kind full --train -- env TSL_CHECK_PROFILE=ci pnpm check` → exit 1, accepted as baseline plus one load flake: 97 of the 98 steps that ran are ok (step 68 is skipped by the profile), only `vitest` red with 18,325 of 18,329 tests passed. The four failures are the 3 known `evaluate-decision.differential` tests and the flake below. The acceptance line is ticked on that reading (§11 rule 10), not on an exit code of 0.
+- Stack: this task alone, rebased onto 857653a00 without a conflict; the gate ran on 961d43077, whose tree is the one of the commit before this entry. `main` did not move during the gate.
+- R4: no regenerated artifact listed or changed.
+- Flakes: `packages/cli/test/scale-bound.test.ts` > "an ill-typed library argument is refused before the flow walk (T-CHK-16, C09.14)" > `Number.parseFloat([["a", 1]])`: "Hook timed out in 30000ms" in the `afterEach` that removes the temporary directories; no assertion failed. 1-minute load 55.4 at the last sample before the failure was seen in the log. Re-run alone once, whole file → exit 0, 10 passed, load 22.0 at the start and 88.3 at the end. The file does not use the Lean probe.
+- Baseline-only: no (one load flake besides the baseline)
