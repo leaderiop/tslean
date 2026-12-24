@@ -6,7 +6,7 @@
 
 | Epic | Programme | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | R1 | 2 | 2 | 0 | 1 | 0 | 0 | 52 | 0 | 57 | 83 % |
+| [TRK](epics/TRK/README.md) | R1 | 2 | 1 | 0 | 1 | 0 | 0 | 53 | 0 | 57 | 86 % |
 | [BUG](epics/BUG/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | — | 2 | 2 | 0 | 1 | 0 | 0 | 269 | 0 | 274 | 98 % |
+| **all** | — | 2 | 1 | 0 | 1 | 0 | 0 | 270 | 0 | 274 | 98 % |
 
-Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 7.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 6 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -153,7 +153,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
-| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-TRK-51 (`done`), T-TRK-52 (`todo`), T-TRK-53 (`claimed`), T-TRK-54 (`todo`), T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`done`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-TRK-51 (`done`), T-TRK-52 (`todo`), T-TRK-53 (`done`), T-TRK-54 (`todo`), T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`done`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`done`), T-BLT-09 (`done`), T-BLT-17 (`done`) | closed |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-TRK-49 (`done`), T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
@@ -346,7 +346,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37 ✓, T-TRK-38 ✓, T-TRK-39 ✓, T-TRK-42 ✓, T-TRK-43 ✓, T-TRK-44 ✓, T-TRK-47 ✓, T-TRK-48 ✓, T-TRK-49 ✓, T-TRK-50 ✓, T-TRK-51 ✓, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-FLOW-37 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37 ✓, T-TRK-38 ✓, T-TRK-39 ✓, T-TRK-42 ✓, T-TRK-43 ✓, T-TRK-44 ✓, T-TRK-47 ✓, T-TRK-48 ✓, T-TRK-49 ✓, T-TRK-50 ✓, T-TRK-51 ✓, T-TRK-53 ✓, T-TRK-54, T-TRK-55, T-TRK-56 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-FLOW-37 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-TRK-40 ✓, T-TRK-45 ✓, T-TRK-52, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -466,7 +466,7 @@ T-TRK-52 → T-TRK-EXIT
 | [T-TRK-50](epics/TRK/tasks/T-TRK-50-census-readonly-private-tmp.md) | `tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root | `done` | wf133-impl-T-TRK-50 | S |  | W0 | — | D-01 | T47 | — |
 | [T-TRK-51](epics/TRK/tasks/T-TRK-51-form-id-sets-in-front-lowering-again.md) | The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so | `done` | wf143-impl-T-TRK-51 | M |  | W0 | — | D-03 | C03.1 | — |
 | [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `todo` | — | M |  | W1 | T-TRK-51, T-P6-108 | D-03 | C03.1 | — |
-| [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided | `claimed` | wf145-impl-T-TRK-53 | M |  | W0 | T-P6-107, T-P6-129 | D-03 | C03.1 | — |
+| [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided | `done` | wf145-impl-T-TRK-53 | M |  | W0 | T-P6-107, T-P6-129 | D-03 | C03.1 | — |
 | [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so | `todo` | — | M |  | W0 | — | D-03 | C03.1, C03.6 | — |
 | [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `claimed` | wf145-impl-T-TRK-55 | M | soundness | W0 | T-P6-129 | D-04 | C04.2 | — |
 | [T-TRK-56](epics/TRK/tasks/T-TRK-56-drt-carries-no-level-words.md) | DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check | `done` | wf143-impl-T-TRK-56 | S | soundness | W0 | — | D-08 | C08.6 | — |

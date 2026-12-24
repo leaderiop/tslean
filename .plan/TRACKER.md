@@ -643,5 +643,4 @@ Sizes: S = 226, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-TRK-53](../.tasks/epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided | `claimed` | wf145-impl-T-TRK-53 | `packages/translate/src/model-run.ts`, `packages/smt/src/encode.ts`, `packages/translate/test/model-run-forms.test.ts`, `packages/smt/test/encode-rounding.test.ts` |
 | [T-TRK-55](../.tasks/epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `claimed` | wf145-impl-T-TRK-55 | `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`, `packages/translate/src/stmt.ts`, `packages/translate/src/types.ts`, `packages/translate/src/regex-term.ts`, `packages/translate/test/no-codec-agreement.test.ts` |
