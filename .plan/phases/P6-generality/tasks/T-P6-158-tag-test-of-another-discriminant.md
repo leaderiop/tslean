@@ -3,7 +3,7 @@ id: T-P6-158
 title: "`k._tag === \"q\"` on a union discriminated by another field (`kind`) compares the `kind`, a wrong value"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf152-impl-T-P6-158
 claimed_at: 2026-12-24T23:45Z
 size: S
@@ -50,9 +50,9 @@ With `{ kind: "x", _tag: "q" }` Node answers `true` to both. The front writes `t
 4. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/tag-test-of-another-discriminant.test.ts` → exit 0: Node-vs-Lean rows for the narrowed value, a refusal or Node's value for the whole union and for the option
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/tag-test-of-another-discriminant.test.ts` → exit 0: Node-vs-Lean rows for the narrowed value, a refusal or Node's value for the whole union and for the option
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
@@ -61,3 +61,27 @@ With `{ kind: "x", _tag: "q" }` Node answers `true` to both. The front writes `t
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T23:51Z · wf152-impl-T-P6-158 · claimed → in-progress → review
+- Did: `packages/translate/src/expr.ts`: new function `tagFieldComparison`, called first in the `tagEq` branch of `emitExpr`. Where the union of the receiver (or of the variant it is typed at, or of an option of either) has a `tagField` other than `_tag`, the test is emitted as the comparison of the field read `x._tag`. The read's own rules then apply: the variant record's `_tag`, or the refusal `TSL-E500` on a value that may be any variant. Unions discriminated by `_tag` are emitted as before. `packages/translate/src/model-run.ts`: `tagEq` had the same defect (it read the union's `tagField`); it reads `_tag`. New test, fixture (`input.ts`, `refused.ts`, `constants.ts`), provenance row, `SPAWNING_TESTS` entry.
+- Red first: the new test on `main`'s two source files fails 4 of 4: 33 `#guard`s do not evaluate to `true` in the real compiler, the option forms `declared*` included; the whole-union tests are emitted, not refused; the constant `holds` runs to `false` where Node has `true`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/tag-test-of-another-discriminant.test.ts` → exit 0, 4 passed (again after the rebase)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 corpus files byte-identical (again after the rebase)
+  - `npx vitest run packages/translate` → not run: the reviewer's (§9.2)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Affected tests: `npx vitest run --maxWorkers=4` on `mutation-expr-s*`, `expr`, `recursive`, `tuples`, the tag, narrowing and `model-run*` test files and `tests/vitest-projects.test.ts` → exit 0, 29 files, 1048 passed (before the rebase, which brought no change under `packages/translate`)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-158`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 each; the static steps of §9.2 rule 3 with `node scripts/run-check.mjs --step …` → exit 3 (its pass)
+- Tree: `9d9e72ea14029047cedbbca2a6a57f418eb12e35` before this entry; base `1c7d1ebd5`
+- Baseline-only: no failure in what was run
+- Probes (mutation → killing test; `new` is the test of this task):
+  - the call of `tagFieldComparison` removed (`main`'s file) → `new`, all rows; `model-run.ts` as on `main` → `new`, the reference-run row
+  - `union.tagField === "_tag"` guard removed → `mutation-expr-s05`, "`_tag` of a narrowed variant is decided statically"
+  - `variantOf` dropped; `unionOf` dropped; the option not unwrapped; the field's type replaced by `string`; an optional field wrapped twice; a plain field wrapped; an option's read never wrapped; `negate` inverted → `new`, each
+  - survivor: `optionalChain: false`. Equivalent: the translator reads that flag in `memberFieldReceiver`, where it only matters for a merged record, which is neither a union nor a variant and never gets here, and in `backward-mode.ts`, which reads it on the arguments of a backward call, and this read is none.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Hubs: `hub packages/translate/src/expr.ts: clean` (`git merge-tree` with `tsl/T-P6-134-narrowing-filters`, the co-holder: 0 commit(s) of its own at that time)
+- Deviations: 1. `model-run.ts` was added to `touches` in the claim commit (Instructions, step 3).
+- Open: `isMore(k) && k._tag === "q"`, where the predicate narrows to an intersection with a record the union does not hold, stays refused (row `merged`), although the plain read `k._tag` there is emitted. No wrong value; no task filed.
+- Next: the reviewer runs the translate suite once.
