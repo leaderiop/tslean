@@ -3,9 +3,9 @@ id: T-P6-146
 title: "`mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate`"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-146
+claimed_at: 2026-12-24T19:33Z
 size: S
 priority: normal
 depends_on: [T-P6-143]
@@ -18,7 +18,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-378
 ---
 
 # T-P6-146 — a set of Effect values and the codec question
