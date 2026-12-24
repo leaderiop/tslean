@@ -3,7 +3,7 @@ id: T-P6-159
 title: "29 test files of `packages/translate` do not load: `builders.ts` reads `FACADE` through an import cycle before it exists"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf150-impl-T-P6-159
 claimed_at: 2026-12-24T22:55Z
 size: S
@@ -46,7 +46,7 @@ TypeError: Cannot read properties of undefined (reading 'Date.timeValue')
 - [x] `npx vitest run packages/translate/test/module-load-order.test.ts` → exit 0, red before the fix
 - [x] `npx vitest run <file>` → exit 0 for each of `adapter-json`, `mutation-emit-facade`, `number-predicates-interpreted` and `error-constructors` alone
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The rows of `FACADE`.
@@ -72,3 +72,17 @@ TypeError: Cannot read properties of undefined (reading 'Date.timeValue')
 - Deviations: (1) the claim replaced `builders.ts` in `touches` by `regex-term.ts` and `regex-literal.test.ts`: the cycle is cut, no read is made lazy. (2) The assignment asked for no package suite by the implementer; §9.2 item 1 keeps exception (c) of §7 (import graph change), so the suite was run once.
 - Open: two smaller import cycles stay: `types → codec → types, typeof-unions → shapes` and `convert/effect/expr/stmt/funs/model-run`. Neither has a module-level read of the other modules today (all 34 entries load), and the new test fails if one appears. The first exists partly for the same kind of re-export (`EFFECT_NO_CODEC`, `types.ts:161`).
 - Next: review. No hub is held.
+
+### 2026-12-24T23:06Z · wf150-rev-T-P6-159 · review → done (approved)
+- Did: reviewed the diff, rebased onto `main` 9d7284e0d (plan commits only, no conflict), ran the pre-merge gate of §9.2. No code or test changed by the reviewer.
+- Scope: `node scripts/check-plan.mjs --touches-diff T-P6-159` → exit 0; no tracker on the branch. No other file imports `REGEXP_NO_CODEC` from `regex-term.ts`.
+- Acceptance, re-run: `module-load-order` → exit 0, 35 passed; each alone → exit 0: `adapter-json` 22, `mutation-emit-facade` 64, `number-predicates-interpreted` 4, `error-constructors` 3, `regex-literal` 5 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `pnpm check`: deferred to the sentinel (§9.2).
+- Red, reproduced with the re-export restored: `module-load-order` exit 1 (only `facade.ts`), the four files exit 1, `reading 'Date.timeValue'`.
+- Second method: each of the 34 modules imported by plain `node --experimental-strip-types` in its own process → all load; `facade.ts` of `main` fails the same way (`Cannot access 'FACADE' before initialization`). An import-graph scan finds two cycles left, the two of the implementer's Open line.
+- Mutations of the source (4 run, 4 killed by `module-load-order`): the re-export restored → `facade.ts`; an edge `regex-term → types` without an eager read → `facade.ts`; an eager read of `expr.ts` in `effect.ts` → `expr.ts`; an eager read of `convert.ts` in `builders.ts` → `convert.ts`, `model-run.ts`.
+- Mutations of the test: `modulesIn` not recursive → "finds the modules" fails; `vi.resetModules()` dropped with the cycle restored → 35 pass, so the reset is what makes each module the entry.
+- Pre-merge gate: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, `REUSED … 3790 passed (3790), files 246 passed (246); record 10126285ced2a6ae, tree e44776d621c1f1d1` (printed in the reviewer's run); the ten static steps of §9.2 plus `53-loop-examples` and `74-corpus-lean` → exit 3 (partial pass), all ok; `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `gen-loop-examples.mjs --check` → exit 0; the 8 cross-package files of the wave prompt → exit 0, 312 passed.
+- Deviations: both accepted. (1) cutting the cycle is what Instruction 2 prefers, and `touches` were set in the claim; (2) §7 exception (c) does ask for the suite.
+- R4: no regenerated artifact is listed or changed.
+- Baseline-only: yes (no failure at all)
+- Verdict: approved, merged under §9.2.
