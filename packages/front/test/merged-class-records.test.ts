@@ -60,6 +60,8 @@ describe("a merged class whose record was refused is refused with its members (T
     ],
     ["no field", ["export class C { m(x: number): number { return x } }", REFUSED_INTERFACE], "TSL-E102", ["C.constructor", "C.m"], ["src/a.ts:1 C.m", "src/a.ts:1 C.constructor"]],
     ["a get accessor and a static method", ["export class C {", "  get one(): number { return 1 }", "  static s(x: number): number { return x } }", REFUSED_INTERFACE], "TSL-E310", ["C.constructor", "C.one", "C.s"], ["src/a.ts:2 C.one", "src/a.ts:3 C.s", "src/a.ts:1 C.constructor"]],
+    ["a static method, neither declaration exported", ["class C { static s(x: number): number { return x } }", "interface C { readonly z: symbol }"], "TSL-E102", ["C.constructor", "C.s"], ["src/a.ts:1 C.s", "src/a.ts:1 C.constructor"]],
+    ["a static method, the interface first", [REFUSED_INTERFACE, "export class C { static s(x: number): number { return x } }"], "TSL-E102", ["C.constructor", "C.s"], ["src/a.ts:2 C.s", "src/a.ts:2 C.constructor"]],
     ["an overloaded method, once, at its first signature", ["export class C {", "  m(x: number): number", "  m(x: string): number", "  m(x: unknown): number { return 1 } }", REFUSED_INTERFACE], "TSL-E230", ["C.constructor", "C.m"], ["src/a.ts:2 C.m", "src/a.ts:1 C.constructor"]],
     ["no constructor function: a field without an initialiser", ["export class C { readonly n?: number", "  m(): number { return 1 } }", REFUSED_INTERFACE], "TSL-E102", ["C.m"], ["src/a.ts:2 C.m"]],
     ["an interface whose dependency is refused", [...FIELD, "interface B { readonly z: symbol }", "export interface C { readonly b: B }"], "TSL-E102", ["C.constructor"], ["src/a.ts:2 C.constructor"]],

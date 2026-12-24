@@ -1966,8 +1966,8 @@ function lowerClass(
   return [{ decl: typeId, status: "extracted", codes: [] }, ...memberOutcomes]
 }
 
-/** The refusal of the record of a class merged with an interface of its name (declared beside it: declaration merging joins
- * one module scope), when the type mapper refused it (T-P6-106): that record is the interface's, which has members the
+/** The refusal of the record of a class merged with an interface of its name (declared at the top level of the same file; an
+ * interface merged from a module augmentation or another script file is not looked for), when the type mapper refused it (T-P6-106): that record is the interface's, which has members the
  * class's own shape does not show. `undefined` when it maps, and for a class that is not merged: its record is its own
  * fields', and what refuses them refuses the members that use them, each with its own cause. */
 function refusedMergedRecord(ctx: LowerContext, statement: Node): Diagnostic | undefined {
