@@ -3,9 +3,9 @@ id: T-P6-141
 title: "A new instance passed as an interface with an optional member loses the method or getter that supplies it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-141
+claimed_at: 2026-12-24T19:33Z
 size: S
 priority: critical-path
 depends_on: [T-P6-120]
