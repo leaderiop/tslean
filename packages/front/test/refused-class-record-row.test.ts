@@ -100,6 +100,11 @@ describe("a class whose record the type mapper refused has a refused row (T-P6-1
     expect(rows(e)).toEqual(["a.ts#C refused TSL-E121", "a.ts#K refused TSL-E244"])
   })
 
+  it("a class with a refused record and no member is such code: no row carries its field initialiser", async () => {
+    const e = await project({ "a.ts": ["export const K: number[] = [1]", "export class C { readonly v!: unknown", "  readonly n: number = K.push(1) }", "export const r = (): number => K.length"] })
+    expect(rows(e)).toEqual(["a.ts#C refused TSL-E101", "a.ts#K refused TSL-E244", "a.ts#r refused TSL-E217"])
+  })
+
   it("a service class, whose row is `typeOnly`, is judged as before", async () => {
     const e = await project({
       "a.ts": [
