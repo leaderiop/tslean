@@ -3,7 +3,7 @@ id: T-P6-159
 title: "29 test files of `packages/translate` do not load: `builders.ts` reads `FACADE` through an import cycle before it exists"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf150-impl-T-P6-159
 claimed_at: 2026-12-24T22:55Z
 size: S
@@ -43,9 +43,9 @@ TypeError: Cannot read properties of undefined (reading 'Date.timeValue')
 3. Look for other module-level reads of an import inside the same cycle.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/module-load-order.test.ts` → exit 0, red before the fix
-- [ ] `npx vitest run <file>` → exit 0 for each of `adapter-json`, `mutation-emit-facade`, `number-predicates-interpreted` and `error-constructors` alone
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] `npx vitest run packages/translate/test/module-load-order.test.ts` → exit 0, red before the fix
+- [x] `npx vitest run <file>` → exit 0 for each of `adapter-json`, `mutation-emit-facade`, `number-predicates-interpreted` and `error-constructors` alone
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -53,3 +53,22 @@ TypeError: Cannot read properties of undefined (reading 'Date.timeValue')
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T23:02Z · wf150-impl-T-P6-159 · in-progress → review
+- Did: removed the line `export { REGEXP_NO_CODEC } from "./codec.ts"` of `packages/translate/src/regex-term.ts`. Its only importer was `regex-literal.test.ts`, which now imports the constant from its owner, `codec.ts`. That edge closed the cycle `facade → regex-term → codec → types/lean-names → program → builders → facade`; without it `facade.ts` always runs before `builders.ts`, so `DATE_SETTERS` stays an ordinary constant and `builders.ts` is unchanged. New `module-load-order.test.ts`: each of the 34 modules of `packages/translate/src` is imported first, in a fresh module graph.
+- Red before the fix (d322c4cba): `module-load-order` exit 1 (1 failed, 34 passed: only `facade.ts` as the entry fails); `adapter-json`, `mutation-emit-facade`, `number-predicates-interpreted`, `error-constructors`, each alone: exit 1, `reading 'Date.timeValue'` at `builders.ts:52:84`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/module-load-order.test.ts` → exit 0, 35 passed
+  - `npx vitest run packages/translate/test/<file>.test.ts`, each alone → exit 0: `adapter-json` 22, `mutation-emit-facade` 64, `number-predicates-interpreted` 4, `error-constructors` 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0; `npx vitest run packages/translate/test/regex-literal.test.ts` → exit 0, 5 passed; `npx vitest run tests/vitest-projects.test.ts` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` with the ten static steps of §9.2 plus `53-loop-examples` and `74-corpus-lean` → exit 0, all ok.
+- Suite: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 246 files, 3790 passed; RECORDED 10126285ced2a6ae, tree e44776d621c1f1d1.
+- Tree: code commit ed1e7dd76, tree 0348623f1a6b; base d322c4cba
+- Baseline-only: yes (no failure at all in the suite)
+- Mutations (2 run, 2 killed): the re-export restored → `module-load-order` "facade.ts loads as the first module"; a module-level read of a `codec.ts` constant added to `types.ts` (the other cycle) → `module-load-order`, among others "codec.ts loads as the first module".
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: (1) the claim replaced `builders.ts` in `touches` by `regex-term.ts` and `regex-literal.test.ts`: the cycle is cut, no read is made lazy. (2) The assignment asked for no package suite by the implementer; §9.2 item 1 keeps exception (c) of §7 (import graph change), so the suite was run once.
+- Open: two smaller import cycles stay: `types → codec → types, typeof-unions → shapes` and `convert/effect/expr/stmt/funs/model-run`. Neither has a module-level read of the other modules today (all 34 entries load), and the new test fails if one appears. The first exists partly for the same kind of re-export (`EFFECT_NO_CODEC`, `types.ts:161`).
+- Next: review. No hub is held.
