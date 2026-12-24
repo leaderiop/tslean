@@ -3,7 +3,7 @@ id: T-P6-145
 title: "The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf149-impl-T-P6-145
 claimed_at: 2026-12-24T22:06Z
 size: S
@@ -110,3 +110,23 @@ export function merged(s: S): string { return isMore(s) ? s._tag : "n" }
 - Deviations: 1 and 2 accepted (both rows pinned a wrong or ill-typed text). 3 accepted as reported (a refusal, not a wrong value); a member shared by two unions with one Lean type was probed and is right. The destructured read and the cast: accepted, the goal allows a model failure.
 - Open: the load failure of `number-predicates-interpreted.test.ts` on `main` is T-P6-159, not this task's.
 - Next: F1, its rows, F2; the next review repeats §9 steps 1 to 4 on the new diff, then the pre-merge gate.
+
+### 2026-12-24T23:05Z · wf149-impl-T-P6-145 · in-progress → review
+- Did, **F1**: the `field` case decides an absent receiver by its type (aliases followed), not by the spelling `?.`: a `?.` on a receiver the checker narrowed to present is the plain read. The same condition in the `length` of a tuple (line 909 of the review) is changed too: `t?.length` of a present tuple is its arity, `length` of an optional tuple stays refused. The tag of a union value or of a declared variant is read through such a `?.` as through a `.` (`f(s)?._tag`, `a?._tag`), which would otherwise project a field the Lean record does not have.
+- F1 rows: 21 fixture functions. `chainParam`, `chainField`, `chainElem` and their `…Tested` (lying predicate), `checkedParam`, `checkedField`, `checkedElem` and their `…Tested` (checked narrowing), `checkedSwitch`, `chainTwice`, `chainData`, `chainLength`: every row of these 16 fails when the old condition is restored (counted with Lean's error cap raised). The other five (`chainOption`, `chainTupleLength`, `chainCall`, `chainVariantCall`, `chainDeclared`) pass under that mutant: they cover the test of an optional field, the tuple and the tag reads above.
+- **F2**: filed as T-P6-161, `T-P6-EXIT` waits on it; not fixed here (another cause, and T-P6-134 is the same missing conversion for `filter`). Its file has the forms measured: `tag`, `tested`, `chained` and `indexed` hold the constant, a data field is rejected by Lean.
+- Acceptance:
+  - `npx vitest run packages/translate/test/tag-of-a-claimed-variant.test.ts` exit 0
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate`: not run, the reviewer's (§9.2). Run instead, on the rebased tree: 146 files (145 translate files on unions, narrowing, options, `mutation-expr*` and every one that uses `?.`, plus `tests/vitest-projects.test.ts`): exit 0, 1578 tests
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `gen-loop-examples.mjs --check` exit 0; `node scripts/check-plan.mjs` and `--touches-diff T-P6-145` exit 0
+- Tree: dbc95a9175291d7300398b974a90e0f42585059b (before this entry); base 9d7284e0d
+- Baseline-only: no full check (§9.2)
+- Probes: 8 hand-applied mutants, 8 killed: old condition → task test, `mutation-expr-s03`; never an option → `nilable-*`, `mutation-expr-s03`, task test; alias not resolved → `mutation-expr-s03`; `?.` guard back on the union's tag → task test; on the variant's tag → task test, `mutation-expr-s03`; tuple looked up without the option's payload → `mutation-expr-s03`; refusal of the optional tuple off → `mutation-expr-s03`; both nils not read through `val?` → `nilable-*`
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Hub `packages/translate/src/expr.ts`: clean against the T-P6-133 branch (`git merge-tree`)
+- Deviations: 1. Three unit rows pinned an `Option.map`, or a refusal, on a receiver that is no option: `va?._tag` and `t?.length` in `mutation-expr-s03.test.ts`, `x?.next` in `expr.test.ts` (touches amended on `main`); each now expects the plain read, and the option form keeps its row. 2. A data field of an intersection-narrowed value through `?.` (`isMore(s) ? s?.a : …`) stays refused, as T-P6-42 pins it.
+- Open: none new (T-P6-158, T-P6-161 filed).
+- Next: re-review of the `field` case and the new rows, then the pre-merge gate.
