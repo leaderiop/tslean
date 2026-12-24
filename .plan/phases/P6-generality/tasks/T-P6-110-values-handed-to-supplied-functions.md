@@ -3,9 +3,9 @@ id: T-P6-110
 title: "A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf147-impl-T-P6-110
+claimed_at: 2026-12-24T19:34Z
 size: M
 priority: normal
 depends_on: [T-P6-91, T-P6-98]
@@ -13,8 +13,13 @@ human_gate: null
 touches:
   - "packages/front/src/ownership/external.ts"
   - "packages/front/src/external-reads.ts"
+  - "packages/front/src/ownership/integrate.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/supplied-function-hand-off.test.ts"
   - "packages/front/test/fixtures/supplied-function-hand-off/**"
+  - "packages/front/test/external-and-callback-mutation.test.ts"
+  - "packages/front/test/fixtures/external-and-callback-mutation/input.ts"
+  - ".tasks/decisions/D-30-supplied-function-hand-off.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
@@ -23,7 +28,7 @@ touches:
 kpis: [TSL-C3, TSL-C1]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-379
 ---
 
 # T-P6-110 — values handed to a supplied function
