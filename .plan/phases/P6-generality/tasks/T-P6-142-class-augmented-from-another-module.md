@@ -12,6 +12,7 @@ depends_on: [T-P6-120]
 human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
+  - "packages/front/src/types/classes.ts"
   - "packages/front/test/augmented-class.test.ts"
 kpis: [TSL-C1]
 adrs: []
