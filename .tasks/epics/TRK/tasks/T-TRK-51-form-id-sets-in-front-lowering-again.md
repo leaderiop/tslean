@@ -3,7 +3,7 @@ id: T-TRK-51
 title: "The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so"
 phase: TRK
 lane: front
-status: in-progress
+status: review
 owner: wf143-impl-T-TRK-51
 claimed_at: 2026-12-24T16:18Z
 size: M
@@ -91,13 +91,13 @@ export interface CallForm {
 - **Kept unchanged (regression guards):** `packages/tsir/test/builtins-forms.test.ts`, `builtins-catalogue.test.ts`, the front unknown-value, regex, `Object.entries` and `Date` suites, `tests/check-builtin-ids.test.ts`.
 
 ## Acceptance criteria
-- [ ] `rg -n 'REGEXP_ARGUMENT_FORMS|RECORD_OBJECT_FORMS|UNKNOWN_OBJECT_FORMS|DATE_HOST_STATICS' packages/*/src` → no match
-- [ ] `rg -n 'form\.id (===|!==)' packages/*/src -g '!packages/tsir/src/builtins/**'` → no match
+- [x] `rg -n 'REGEXP_ARGUMENT_FORMS|RECORD_OBJECT_FORMS|UNKNOWN_OBJECT_FORMS|DATE_HOST_STATICS' packages/*/src` → no match
+- [x] `rg -n 'form\.id (===|!==)' packages/*/src -g '!packages/tsir/src/builtins/**'` → no match
 - [ ] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir/test/forms-site-facts.test.ts packages/tsir packages/front` → exit 0; the guard is shown red on each planted pattern (handoff)
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical)
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - `DATE_HOST_STATICS` holds member names, not `FormId`s: `Date.now` and `Date.parse` may have no form today. Put the fact where `lowerCall` can read it for a member with no form (the member row), and do not invent a form to hang it on.
@@ -111,3 +111,27 @@ export interface CallForm {
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T16:36Z · wf143-impl-T-TRK-51 · in-progress → review
+- Did: `CallForm` gains `site`, `typeTest` and `neverExternal` (`packages/tsir/src/builtins/forms.ts`), set on the 10 opaque-call forms, `Array.isArray`, `Date.now` and `Date.parse`. In `lower/expr.ts` the four sets and the `form.id ===` branch are gone; `lowerCall` reads the facts, and the site texts are one table keyed by the fact (`FORM_SITES`, exhaustive by type, texts unchanged). New: `packages/tsir/test/forms-site-facts.test.ts`, `tests/builtin-facts-guard.test.ts` (two pending exemptions for T-TRK-52).
+- Acceptance (branch rebased onto `main`, except where noted):
+  - `rg` for the four set names → exit 1 (no match); `rg` for `form\.id (===|!==)` → exit 1 (no match)
+  - `npx vitest run` on the 2 new files, `call-flows`, `date-string-parse` → 385 passed, no failure. Before the rebase: 34 directly affected files (24 of front, 7 of tsir, 3 of tests/) → 1166 passed. The whole tsir and front suites were not run (§9.2 rule 1, the reviewer's), so that box stays unticked
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0, byte-identical
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness 71-tsir-determinism 72-tsir-goldens 73-assumptions 74-corpus-lean 83-builtin-ids 85-extract-callers` → exit 0 (before the rebase)
+  - `node scripts/check-plan.mjs` → no error; `node scripts/check-plan.mjs --touches-diff T-TRK-51` → exit 0
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Tree: code commit dd83c2699, base 5039a00c1
+- Baseline-only: no full check run (§9.2)
+- Probes: guard red on the old code (the 3 `Set<FormId>` lines and the `Array.isArray` branch of `expr.ts`) and on 6 planted lines, which stay as tests. `DATE_HOST_STATICS` was a set of member names, which no guard pattern matches. Mutations, 16 applied, 16 killed:
+  - `site` ignored in `lowerCall` → `object-entries-records` and others (11 tests); `typeTest` branch removed → `lower-expr`, `unknown-inspection` (24 tests)
+  - `neverExternal` never true → `date-string-parse` "`Date.parse` / `new Date` of an argument no form takes"; true for every `Date` static → `date-intl-model` "an argument that may be undefined selects no form"
+  - fact dropped from `Object.entries:record`, `String.search:regexp`, the three own-key forms, `Array.isArray`, `Date.now`, `Date.parse`; `site` added to `String.matchAll:regexp` → `forms-site-facts`
+  - guard: set pattern disabled, reversed comparison dropped, catalogue exemption removed, exemption not bound to its file, a `form.id ===` planted in `packages/smt/src/encode.ts` → `builtin-facts-guard`
+- Regenerated artifacts: unchanged
+- hub packages/front/src/lower/expr.ts: clean (`git merge-tree` with tsl/T-P6-108); hub packages/tsir/src/builtins/forms.ts: held exclusively
+- Flakes: none
+- Deviations: (1) the `Date` fact is on the forms `Date.now` / `Date.parse`, which exist, not on the member rows, so `es/date-regexp.ts` is unchanged. (2) It is named `neverExternal`, not `hostState`: `Date.parse` is refused for its argument's `ToString`, and other forms that read host state (`Date.getLocal`, `Date.new:now`) do not carry it.
+- Open: the guard does not see a set typed `ReadonlySet<string>` (`LOCAL_TIME_FORMS`, `ownership/realm.ts`), as the task states: T-TRK-52. `String.matchAll:regexp` and the two `:regexp:fn` forms had no protocol site before and have none now.
+- Next: T-TRK-52 deletes the two `PENDING` rows of the guard.
