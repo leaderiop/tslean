@@ -3,7 +3,7 @@ id: T-P6-108
 title: "A union of `string`, `number` or `Date` with one record (`DateInput | FormatOptions`) maps to a sum its `typeof` and `instanceof` tests narrow"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf142-impl-T-P6-108
 claimed_at: 2026-12-24T14:25Z
 size: M
