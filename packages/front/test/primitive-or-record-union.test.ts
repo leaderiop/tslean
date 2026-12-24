@@ -89,7 +89,7 @@ describe("the static type decides the run-time test, or the union is refused (T-
 
   it("a second object member with no tag, and an object member that is no record, are TSL-E103", async () => {
     const e = await extracted()
-    for (const name of ["twoRecords", "dateTwoRecords", "besideArray", "besideMap", "besideFunction", "besideDictionary", "besideRecordMap", "besideBigintLiteral"]) {
+    for (const name of ["twoRecords", "dateTwoRecords", "besideArray", "besideMap", "besideFunction", "besideDictionary", "besideRecordMap", "besideBigintLiteral", "besideSymbol"]) {
       expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
     }
     expect(moduleOf(e).types.filter((t) => t.k === "record" && t.fields.some((f) => f.name === "undone"))).toEqual([])
@@ -109,12 +109,14 @@ describe("the static type decides the run-time test, or the union is refused (T-
 
   it("a flow into the record member of a value that is no object record is TSL-E305, naming its kind", async () => {
     const e = await extracted()
-    const kinds: Readonly<Record<string, string>> = { intoRecord: "an array", functionInto: "a function", stringInto: "a string", dateInto: "an opaque value", elementsInto: "an array", arrayBesideDate: "an array", unionInto: "a string", unionIntoRecord: "a string" }
+    const kinds: Readonly<Record<string, string>> = { intoRecord: "an array", functionInto: "a function", stringInto: "a string", dateInto: "an opaque value", elementsInto: "an array", arrayBesideDate: "an array", unionInto: "a string", unionIntoRecord: "a string", arrayBelow: "an array", arrayBelowUnion: "an array", castToTagged: "a string" }
     for (const [name, kind] of Object.entries(kinds)) {
       expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
       expect(messages(e, name), name).toContain(`the value there is ${kind}`)
     }
     expect(messages(e, "elementsInto")).toContain("at `[]`")
+    // A record of another declaration at the record member is judged field by field.
+    for (const name of ["arrayBelow", "arrayBelowUnion"]) expect(messages(e, name), name).toContain("at `l`")
     // A value of any type handed to a callback whose parameter is such a union could land at the record.
     expect(outcome(e, "replaced")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
     // The union's own record is taken out of it by a cast alone, an ASSUMED projection.
@@ -124,7 +126,7 @@ describe("the static type decides the run-time test, or the union is refused (T-
 
   it("a wider conversion into the record member is R-Exact's: refused for a value from elsewhere, admitted for a literal", async () => {
     const e = await extracted()
-    for (const name of ["widened", "widenedUnion", "freshOrGiven"]) {
+    for (const name of ["widened", "widenedUnion", "freshOrGiven", "textOrGiven"]) {
       expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
       expect(messages(e, name), name).toContain("reads `size`")
     }
@@ -170,6 +172,6 @@ describe("what the union does not admit (T-P6-108)", () => {
   it("a union whose record holds an `unknown` value holds it too: a constant of it, and an uninspected use of the value, are TSL-E101", async () => {
     const e = await extracted()
     expect(outcome(e, "bagText")).toMatchObject({ status: "extracted" })
-    for (const name of ["LOADED_BAG", "bagValue"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
+    for (const name of ["LOADED_BAG", "bagValue", "bagSet"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
   })
 })

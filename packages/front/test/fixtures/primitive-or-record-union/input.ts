@@ -141,6 +141,10 @@ export function besideBigintLiteral(x: 1n | Opts): boolean {
 export function besideRecordMap(x: string | Map<string, { readonly undone: number }>): boolean {
   return typeof x === "string"
 }
+/** A member that is neither a primitive kind of the union nor an object. */
+export function besideSymbol(x: string | symbol): boolean {
+  return typeof x === "string"
+}
 /** The record's own refusal is the union's. */
 export interface Broken {
   readonly bad: symbol
@@ -276,6 +280,33 @@ export function freshOrGiven(b: boolean, n: Narrower): string {
 export function emptyLiteral(): boolean {
   return inline({})
 }
+/** One arm is the string member, the other a value from elsewhere: the conditional is typed `string | Narrower`. */
+export function textOrGiven(b: boolean, s: string, n: Narrower): string {
+  return sized(b ? s : n)
+}
+/** A value that is no object record, below the record member. */
+export interface Sz {
+  readonly l: { readonly length: number }
+}
+export function nested(x: string | Sz): boolean {
+  return typeof x === "string"
+}
+export function arrayBelow(p: { readonly l: string[] }): boolean {
+  return nested(p)
+}
+export function arrayBelowUnion(p: string | { readonly l: string[] }): boolean {
+  return nested(p)
+}
+/** A cast to a tagged union that holds the record: the string member is none of its variants. */
+export interface VA {
+  readonly tag: "a"
+}
+export interface VB {
+  readonly tag: "b"
+}
+export function castToTagged(x: string | VA): VA | VB {
+  return x as VA | VB
+}
 
 // --- a record that holds an `unknown` value ---
 export interface Bag {
@@ -289,3 +320,7 @@ export function bagValue(x: string | Bag): boolean {
   return typeof x === "string" ? false : x.value ? true : false
 }
 export const LOADED_BAG: string | Bag = { text: "a", value: 1 }
+/** A set of `unknown` values has no admitted shape, whichever member of the union holds it. */
+export function bagSet(x: string | { readonly s: Set<unknown> }): boolean {
+  return typeof x === "string"
+}
