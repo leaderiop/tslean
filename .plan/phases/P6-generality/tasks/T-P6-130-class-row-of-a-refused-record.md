@@ -3,7 +3,7 @@ id: T-P6-130
 title: "The row of a class stays `extracted` when the type mapper refused its record"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf145-impl-T-P6-130
 claimed_at: 2026-12-24T18:56Z
 size: S
@@ -48,8 +48,8 @@ No wrong program is accepted: only the report and the count of extracted declara
 2. Decide the class without a name, and record the decision.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/refused-class-record-row.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/refused-class-record-row.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -58,3 +58,37 @@ No wrong program is accepted: only the report and the count of extracted declara
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T19:28Z · wf145-impl-T-P6-130 · in-progress → review
+- Did:
+  - `packages/front/src/lower/module.ts`: `refusedOwnRecord` finds the type collection's diagnostic located at a class that is not merged, and the class row is `refused` with its code. The members are lowered as before and keep their outcomes and codes. `isMergedClass` is split out of `refusedMergedRecord`, with no change of behaviour.
+  - Same file, `refuseUnmodelledModuleState`: refused type rows are not passed to the module-state pass. Without this, the refused row made the whole class body "code the model does not run": a static method that pushes to a local `let` array got itself, its siblings, the constant it reads and that constant's readers refused `TSL-E244`/`TSL-E217`. A class refused whole has no other row, and the pass still counts it as such code.
+  - New test `packages/front/test/refused-class-record-row.test.ts` (22). `merged-class-records.test.ts`: the row of the class without a name is now `refused TSL-E121`, and the row "not merged, its record refused" also checks the class.
+- **Decided (Instructions 2): a class without a name is refused `TSL-E121`, located at the class.** A record is keyed by the class's name, so the program has none for it, and its instance members were already refused `TSL-E217` for that. Its static methods stay `extracted`. An error class without a name stays `extracted`: it has no record by design.
+- Kept: a class that spells a literal past the double range stays `TSL-E218`. The collection's `TSL-E107` at such a class is not an older cause.
+- Acceptance:
+  - `npx vitest run packages/front/test/refused-class-record-row.test.ts` → exit 0, 22 passed. Red before the fix: 11 of the first 19 rows failed with `module.ts` of `main`; the 3 rows added later pin the guards.
+  - mutants: below
+  - `npx vitest run packages/front`: not run, left unticked for the reviewer (§9.2 step 3)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Affected tests: one `npx vitest run` of 34 files of `packages/front/test` → exit 0, 1110 passed: the two above, `lower-panic*`, `merged-*`, `class-*`, `record-class-*`, `imported-class-types`, `own-nested-class-types`, `unknown-passthrough-params`, `numeric-literal-range`, `adapter-effect`, and the files that assert module-state refusals.
+- Cheap gates, exit 0 each: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-130`; `gen-tsir-goldens.mjs --check`; `gen-corpus-lean.mjs --check`; `gen-loop-examples.mjs --check`; `npx vitest run tests/vitest-projects.test.ts`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 88-census-generality-fresh
+- Tree: 5ef3f2fd7d50900b56d810e32a535734fc0a6ea5 (commit e37bf45c2, before this entry); base 28a5de1e3. `git merge-tree` with `main` da183844c: no conflict.
+- Baseline-only: no full check run
+- Probes: 13 hand-applied mutants of the final code, 13 killed, on `refused-class-record-row`, `merged-class-records` and `merged-class-constructor`:
+  - merged guard dropped → both "merged with an interface that maps" rows
+  - literal guard dropped → "the same, where no query meets the literal and the class has no other row" (survived first; the row was added for it)
+  - nameless rule dropped → the 3 rows of a class without a name
+  - any diagnostic of the file → "each class carries the diagnostic located at it"
+  - no diagnostic found → 10 rows; row always `extracted` → 13 rows
+  - `isMergedClass` always false → 17 rows; any interface of the file → "not merged, its record refused …"; any declaration of the name → 11 rows
+  - refused type rows passed to the module-state pass → "the refused row does not make the bodies of its members code …"
+  - every refused row dropped there → "a refused member's body is still code the model does not run"
+  - every type row dropped there → "a service class, whose row is `typeOnly`, is judged as before" (survived first; the row was added for it)
+  - the value rows dropped instead → "the refused row does not make the bodies …"
+  - 43 throwaway projects compared with `main`: only class rows, the new `TSL-E121` and the reason inside `TSL-E217` messages ("it is refused (TSL-E101)" instead of "it is not extracted") differ.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: `merged-class-records.test.ts` was added to `touches` in the claim commit 28a5de1e3.
+- Open: **T-P6-148** filed: the record of `export default class C` has the id `#default`, so its members are refused and its row is `extracted` when the record maps. This rule refuses its row when the record is refused.
+- Next: reviewer: rebase, `packages/front` suite.
