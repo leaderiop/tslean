@@ -3,7 +3,7 @@ id: T-P6-148
 title: "The record of `export default class C` has the id `#default`, and its members look for `#C`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: wf149-impl-T-P6-148
 claimed_at: 2026-12-24T23:19Z
 size: S
@@ -62,8 +62,8 @@ No wrong program was seen: the code is refused, or reads the record that is ther
 2. Check `export default interface I` the same way, and record what it does.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/named-default-export-class.test.ts` → exit 0, red before the fix: the example above, from its own module and from another one
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/named-default-export-class.test.ts` → exit 0, red before the fix: the example above, from its own module and from another one
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
@@ -72,3 +72,31 @@ No wrong program was seen: the code is refused, or reads the record that is ther
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T23:31Z · wf149-impl-T-P6-148 · in-progress → review
+- Did: `packages/front/src/types/collect.ts` names a collected declaration by its identifier when its symbol is `default`, and holds its id or its refusal in the name caches under both names (`cacheNames`, `cacheId`, `cacheRefusal`): the reference sites (`map-type.ts`, `naming.ts`) ask with the symbol's name, so none of them changed. A class and an interface merge when they share either name: `export default class C` and `export default interface J` are one symbol, and C is still refused as a merged class. `packages/front/src/types/structural.ts` (`declaredInterfaceName`) names an imported callable interface by its identifier in its refusal. New `packages/front/test/named-default-export-class.test.ts` (16 rows); the row of `refused-class-record-row.test.ts` that pinned `class default is refused` now says `class C is refused`.
+- Instruction 2, `export default interface I`: it had the same defect in part. Its record was `t:<file>#default` while its row was `t:<file>#I`; its users were extracted over `#default`. It now has the record `t:<file>#I`.
+- Behaviour: for 11 kinds of class and interface (admitted, derived, refused in each way, an error class, a tagged data class) the module and an importing module give the same rows, records and diagnostics as with a plain `export`. A call `c.m()` is `TSL-E213` with and without `default`: not part of this task.
+- Acceptance:
+  - `npx vitest run packages/front/test/named-default-export-class.test.ts packages/front/test/refused-class-record-row.test.ts` → exit 0, 39 passed. The new file is red with the `packages/front/src` of `main`
+  - mutants → 15 of 15 killed (Probes)
+  - `npx vitest run packages/front` → not run: the reviewer's (§9.2)
+  - `pnpm check` exits 0 → deferred to the sentinel (§9.2)
+  - 15 affected files of `packages/front/test` (class-*, merged-class-*, imported-class-types, own-nested-class-types, adapter-effect, alias-chains, types, empty-tuple, record-class-wider-value, unbuilt-class-initialiser, refused-class-record-row, lower-panic-classes) with `--maxWorkers=4` → exit 0, 441 passed
+  - `npx vitest run tests/vitest-projects.test.ts packages/front/test/named-default-export-class.test.ts` → exit 0
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-148` → exit 0
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0 each
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 82-lean-seam, 88-census-generality-fresh → exit 0 each
+- Tree: 470b89e31329341e323cfd93bbdb51bdee86eb88 (commit 5d114f151, before this handoff); base 40f11780d
+- Baseline-only: not applicable (no full check, §9.2)
+- Probes (mutation → a row that fails; "parity" is the row of that kind in the `it.each`):
+  - no `default` key → "has the record of its name"; `default` as the first name → the same; the name taken from the symbol → the same
+  - identifier key only, at one site each: refusal of a set-aside declaration → "a checker panic interrupts"; callable interface, index signature, data class, error class, refused shape, refused field → parity; interface id → "an interface that is the default export"; record class id → "has the record of its name"
+  - merge looked up by identifier only → "two default exports are one symbol"; the same for a set-aside interface → "a class merged with such an interface"
+  - no identifier for an imported interface → parity, call signature
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry; `git log main..tsl/T-P6-148-named-default-export-class`
+- Deviations: 1. `touches` +`packages/front/src/types/structural.ts` and +`packages/front/test/refused-class-record-row.test.ts`, by plan commit 40f11780d before the branch was committed; the one-line change of the second file was already in the worktree when the amendment was made.
+- Open: the `TSL-E218` message for a use of a default export that spells an infinite literal still says ``it depends on `default` `` (`packages/front/src/literal-range.ts`): wording only, codes and rows are the same; not filed.
+- Next: the reviewer runs the whole `packages/front` suite.
