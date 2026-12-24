@@ -3,7 +3,7 @@ id: T-P6-137
 title: "A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-137
 claimed_at: 2026-12-24T19:33:20Z
 size: S
@@ -50,9 +50,9 @@ The undestructured `const o: { a: R } = { a: xs }` is `TSL-E305`. The same hole 
 4. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/annotated-pattern.test.ts packages/translate/test/annotated-pattern.test.ts` → exit 0: `b4` and `b6` are `TSL-E305`, and Node-vs-Lean rows for the admitted cases of instruction 1
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/annotated-pattern.test.ts packages/translate/test/annotated-pattern.test.ts` → exit 0: `b4` and `b6` are `TSL-E305`, and Node-vs-Lean rows for the admitted cases of instruction 1
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -61,3 +61,22 @@ The undestructured `const o: { a: R } = { a: xs }` is `TSL-E305`. The same hole 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T19:45Z · wf147-impl-T-P6-137 · in-progress → review
+- Did: `packages/front/src/lower/stmt.ts`: `lowerPatternDeclaration` hands the mapped annotation to `destructure`, whose temp is declared at it, so the R-Exact flow rules and the translator's conversions judge the initializer as they do for `const x: T = e`. An annotation the mapper refuses is that refusal, located at the annotation. An initializer that is an index read which may be absent with `noUncheckedIndexedAccess` off keeps its own option type and stays `TSL-E230` (typed at the annotation it would be admitted). No annotation: the type passed is the initializer's own, as before. New: `packages/front/test/annotated-pattern.test.ts` (sources inline, no fixture directory), `packages/translate/test/annotated-pattern.test.ts` and its fixture; one `SPAWNING_TESTS` line in `vitest.config.ts`.
+- Red first: on the old rule `b4`, `b6`, the tuple, nested, `let` and widening (`{ n, m }: W = p`) forms were extracted with no diagnostic; `{ n, m = 7 }: W = { n }` was `TSL-E230`, now extracted.
+- Acceptance:
+  - `npx vitest run packages/front/test/annotated-pattern.test.ts packages/translate/test/annotated-pattern.test.ts` → exit 0, 22 tests (`b4`/`b6` are `arrayAsRecordD`/`dateAsRecordD`; Node-vs-Lean rows for 14 functions, flag on and off). The same two with `tests/vitest-projects.test.ts`, the six destructuring files of front and translate and the seven files naming `lower/stmt` or a fixture with an annotated pattern → exit 0, 16 files, 200 tests
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 identical; `gen-corpus-lean.mjs --check` → exit 0, 158 identical; `gen-loop-examples.mjs --check` → exit 0
+  - `npx vitest run packages/front packages/translate` → not run: the reviewer's pre-merge gate (§9.2)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-137` → exit 0, 8 paths; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh` → exit 0
+- Tree: 5f014f4700754454443645feb7552c5a1c8bdef7 before this entry; base 41ff927fe
+- Baseline-only: n/a (no full check, §9.2)
+- Probes: 6 mutations, 6 killed. Annotation dropped → 15 tests (refusal rows, Lean rows); absent-read guard removed → `indexD`, `parenD`, `nameD`, `rowD`; receiver judged on the value's type → `text`; temp kept at the value's type → refusal rows, "the temp has the annotated type", Lean rows; names read at the value's type → "every function is extracted", "the temp has the annotated type"; untyped-value check inverted → "every function is extracted"
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the two test files
+- Deviations: 1. A flow the translator has no conversion for is now `TSL-E512`, loud, where the pattern used to skip the flow. Measured: a tuple whose members change type (`[string | number] = [s]`; the undestructured form is E512 too), a tagged union into a plain record (`{ t }: { t: string } = u`), and `{ k }: { k: "a" | "b" } = b ? { k: "a" } : { k: "b" }`. 2. `const { n: k }: U = { t: "a", n }` with `U` a tagged union is now `TSL-E500` (the field is read on the un-narrowed union), where it used to be emitted. The last two of 1 and 2 were emitted before this change; instruction 2 asks for the declared type, and no wrong value results.
+- Open: none filed. A destructuring parameter with an annotation and a default (`({ a }: { a: R } = { a: ["x"] })`) was already `TSL-E305`: not the same defect.
+- Next: the reviewer runs the front and translate suites.
