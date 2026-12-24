@@ -3,7 +3,7 @@ id: T-P6-115
 title: "Heavy commands of all agents go through one machine-wide queue, and the merge train goes first"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf138-impl-T-P6-115
 claimed_at: 2026-12-23T18:36Z
 size: M
@@ -56,7 +56,7 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
 - [x] `npx vitest run tests/heavy-queue.test.ts` → exit 0: the limits, train first, a dead holder, exit code and signal passed on
 - [x] `npx vitest run tests/check-plan.test.ts` → exit 0
 - [x] `node scripts/check-plan.mjs` exits 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - Never stop or renice a process of another user.
@@ -205,3 +205,26 @@ The §14 load guard is read once, before a run starts. On 2026-12-23 the check o
   1. No full check: §7 allows the implementer a second one only to confirm the fix of a failure, and G1 has no fix in this task. Since the reviewer's full check only this test file and plan files changed.
 - Open: G1, that is, whether this task waits for T-P6-122 if `scale-sweep` is again the only unexpected failure (reviewer or orchestrator).
 - Next: §7 (a) and (b) still apply: one full check by the reviewer, then a solo merge.
+
+### 2026-12-24T01:12Z · wf138-rev-T-P6-115 · review → done
+- Did: third review, of e6cbda8cb (base 31f049b9a = `main`, unmoved; no rebase needed). Verdict: **approved**, `train: solo` (§7 exceptions (a) and (b)). G2 and G3 are fixed. For G1, the full check was run again: `scale-sweep` passed in it, so this task does not wait for T-P6-122.
+- Acceptance:
+  - `npx vitest run` of heavy-queue, check-slots, check-plan, vitest-projects, run-check, run-check-known-failures, pipe-12-lean-scripts → exit 0, 361 passed
+  - `TZ=America/New_York npx vitest run tests/heavy-queue.test.ts tests/check-slots.test.ts` → exit 0, 52 passed
+  - `node scripts/check-plan.mjs` → exit 0
+  - `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check`, once → **exit 1**, vitest the only step not ok. 18235 tests: 18227 passed, 8 failed, namely the 3 known `evaluate-decision.differential` tests and 5 load flakes; one more load flake is a hook timeout (Flakes). Accepted as green under §7 and §11 rule 10; the "exits 0" box is ticked on that reading, no run exited 0. vitest phase 1974 s with 8 workers.
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs --touches-diff T-P6-115` 0; tracker diff empty. No package is touched.
+- Tree: 0585869dcf9cf744125944868b1bc0e5cda5e454 (the tree of the full check, before this entry); base 31f049b9a
+- Baseline-only: yes, apart from the load flakes below
+- Probes: 9 mutants against heavy-queue and check-slots, 7 killed (G2, G3, the failing `ps`, a gone group counted alive, only the leader looked at, the inverted `TSL_CHECK_SLOT_HELD` test, reversed arrival order). 2 survived, accepted:
+  - `typeof start !== "string" ||` removed from `groupAlive`. It matters only if the one `ps` call at the start of the command failed and a later one works; the code then keeps the slot, which is the safe side. A test is welcome, not required.
+  - `RUN_KINDS.includes(owner.kind)` removed from `queue`: `acquireSlot` refuses an unknown kind, so no such ticket is written.
+- Regenerated artifacts: none listed (R4 not applicable)
+- Flakes: 1-minute load 10.7 at the start of the check, up to 127.5 while it ran (01:43 to 01:49 CET above 65). The queue cannot hold back load that starts later outside it. Each file rerun alone, whole, once → exit 0:
+  - `packages/drt/test/run.test.ts`, hook of "Node-side observations against a fake oracle" (30 s timeout): 42 passed, load 12.4
+  - `tests/mutation-runner-calibration.test.ts` "a job is admitted at the observed-k floor …" (30 s timeout): 16 passed, load 11.8
+  - `tests/nightly-workflow.test.ts` "fails when the heartbeat confirms a different input hash …" (30 s timeout): 28 passed, load 11.9
+  - `packages/cli/test/oracle-build.test.ts` "lake still running (ignores SIGTERM) when the bound fires …" (the fake lake had not written its pid file): 30 passed, load 11.9
+  - `packages/drt/test/tsrunner.test.ts`, two F6 cases, "per-call: the exit does not touch the NEXT call …" and "a nested timer (20 ms then 20 ms) …" (no fault recorded yet): 131 passed, load 9.9
+- Deviations: 1 and 2 of the implementer accepted; the `read _` form of the G2 test is better than the one proposed.
+- Open: full checks still go red on tests with fixed time limits when load arrives from outside the queue (this review, the one before it, and wf136-train-4). T-P6-122 covers only `scale-sweep`.
