@@ -176,6 +176,13 @@ export function liedBound(xs: readonly S[]): S {
   return s
 }
 
+// A code unit of a string: no element type is declared for it.
+export function textAt(s: string): string {
+  if (s[0] === undefined) return "none"
+  const c = s[0]
+  return c + s[0]
+}
+
 // Two variants of three are left: the read is still the union.
 export function subMember(t: readonly [number, Three]): Three {
   if (t[1].kind === "x") return { kind: "z" }

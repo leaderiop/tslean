@@ -55,6 +55,7 @@ const ROWS: readonly Row[] = [
   ...pairs(S_VALUES).flatMap((t) => lists(S_VALUES).map((xs) => ({ fn: "whole", args: [t, xs] }))),
   ...RIGHTS.map((r) => ({ fn: "sharedMember", args: [[S_VALUES[2], r]] })),
   ...lists(RIGHTS).flatMap((rs) => lists(S_VALUES).map((ls) => ({ fn: "sharedElem", args: [ls, rs] }))),
+  ...each(["textAt"], ["", "ab"]),
   ...each(["classMember", "classArg"], pairs(BOOMS)),
   ...each(["classElem"], lists(BOOMS)),
   // The predicate that lies tells the truth here.
