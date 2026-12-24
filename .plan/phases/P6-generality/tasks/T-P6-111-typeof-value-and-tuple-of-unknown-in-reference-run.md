@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/model-run.ts"
   - "packages/translate/test/typeof-value-in-constants.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/test/fixtures/typeof-value-in-constants/**"
 kpis: [TSL-C3]
 adrs: []
