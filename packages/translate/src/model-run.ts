@@ -1127,7 +1127,7 @@ class Run {
           case "isUndef": return v === undefined
           case "isNull": return v === null
           case "isArray": return isArr(v)
-          // No value of this run is a `Date` (a `Date` call has no reference row, so it stops the run undecided).
+          // No value of this run is a `Date` (every `Date` form is `Undecidable`, so it stops the run).
           case "instanceof": return false
           case "tagEq": {
             const union = unionOf(this.types.resolve(e.arg.type), this.program.facts.types)
@@ -1225,328 +1225,10 @@ class Run {
     if (e.receiver !== null && isNil(receiver) && this.types.resolve(e.receiver.type).k === "option") return undefined
     const args = e.args.map((a) => this.ev(a, scope, fr))
     this.bind(fr)
-    const where = at(e)
-    const list = (): readonly Value[] => {
-      if (isArr(receiver)) return receiver.a
-      throw new Undecided(`the library call \`${form}\` on a value that is not an array`)
-    }
-    const callback = (i: number): Fn => {
-      const f = args[i]
-      if (!isFn(f)) throw new Undecided(`the library call \`${form}\` with a callback that is not a function value`)
-      return f
-    }
-    /** Run the callback over the list, charging `weight` per element on top of the call's own frame. */
-    const each = (f: Fn, xs: readonly Value[], weight: number, withIndex: boolean, extra: (x: Value, i: number) => readonly Value[], visit: (result: Value, x: Value, i: number) => boolean): void => {
-      for (let i = 0; i < xs.length; i++) {
-        const inner: Frame = { depth: fr.depth + weight * (i + 1) }
-        this.note(inner.depth)
-        const result = this.call(f, [...extra(xs[i], i), ...(withIndex ? [int(BigInt(i))] : [])], inner)
-        if (visit(result, xs[i], i)) return
-      }
-    }
-    const idx = form.endsWith(":idx")
-    switch (form) {
-      case "Array.map":
-      case "Array.map:idx": {
-        const out: Value[] = []
-        each(callback(0), list(), reference.buildCost, idx, (x) => [x], (r) => { out.push(r); return false })
-        return arr(out)
-      }
-      case "Array.filter":
-      case "Array.filter:idx": {
-        const out: Value[] = []
-        each(callback(0), list(), reference.buildCost, idx, (x) => [x], (r, x) => { if (truthy(r)) out.push(x); return false })
-        return arr(out)
-      }
-      case "Array.find":
-      case "Array.find:idx": {
-        let found: Value = undefined
-        each(callback(0), list(), reference.elementCost, idx, (x) => [x], (r, x) => { if (truthy(r)) { found = x; return true } return false })
-        return found
-      }
-      case "Array.some":
-      case "Array.some:idx": {
-        let hit = false
-        each(callback(0), list(), reference.elementCost, idx, (x) => [x], (r) => { if (truthy(r)) { hit = true; return true } return false })
-        return hit
-      }
-      case "Array.every":
-      case "Array.every:idx": {
-        let all = true
-        each(callback(0), list(), reference.elementCost, idx, (x) => [x], (r) => { if (!truthy(r)) { all = false; return true } return false })
-        return all
-      }
-      case "Array.reduce":
-      case "Array.reduce:idx": {
-        let acc: Value = args[1]
-        each(callback(0), list(), reference.elementCost, idx, (x) => [acc, x], (r) => { acc = r; return false })
-        return acc
-      }
-      case "Array.flat": {
-        const out: Value[] = []
-        for (const x of list()) {
-          if (isArr(x)) for (const member of x.a) out.push(member)
-          else out.push(x)
-        }
-        return arr(out)
-      }
-      case "Array.concat": {
-        const out = [...list()]
-        for (const x of args) {
-          if (isArr(x)) for (const member of x.a) out.push(member)
-          else out.push(x)
-        }
-        return arr(out)
-      }
-      case "Array.slice": {
-        const xs = list()
-        const bound = (v: Value | undefined, dflt: Num): bigint => {
-          const n = v === undefined ? dflt : v
-          if (!isNum(n)) throw new Undecided("a slice bound that is not a number")
-          const len = BigInt(xs.length)
-          switch (n.k) {
-            case "int": return n.v < 0n ? (len + n.v > 0n ? len + n.v : 0n) : (n.v < len ? n.v : len)
-            case "nan": return 0n
-            case "frac": return fail("nonIntegral", `\`slice(<a non-integral number>)\` at ${where}`)
-            case "pinf": return len
-            case "ninf": return 0n
-          }
-        }
-        const s = bound(args[0], int(0n))
-        const t = bound(args[1], int(BigInt(xs.length)))
-        return arr(xs.slice(Number(s), Number(t > s ? t : s)))
-      }
-      case "Array.at": {
-        const xs = list()
-        const i = args[0]
-        if (!isNum(i)) throw new Undecided("an `at` index that is not a number")
-        switch (i.k) {
-          case "int": {
-            const j = i.v < 0n ? BigInt(xs.length) + i.v : i.v
-            return j >= 0n && j < BigInt(xs.length) ? xs[Number(j)] : undefined
-          }
-          case "nan": return xs[0]
-          case "frac": return fail("nonIntegral", `\`at(<a non-integral number>)\` at ${where}`)
-          default: return undefined
-        }
-      }
-      case "Array.includes:num":
-      case "Array.indexOf:num": {
-        const x = args[0]
-        if (!isNum(x)) throw new Undecided("a search for a value that is not a number")
-        const xs = list()
-        for (let i = 0; i < xs.length; i++) {
-          const y = xs[i]
-          if (!isNum(y)) throw new Undecided("a search over a list that is not of numbers")
-          this.note(fr.depth + reference.elementCost * (i + 1))
-          const same = form === "Array.includes:num" ? sameValueZero(y, x) : strictEq(y, x)
-          if (same) return form === "Array.includes:num" ? true : int(BigInt(i))
-        }
-        return form === "Array.includes:num" ? false : int(-1n)
-      }
-      case "Math.floor": return rounding(this.num1(args, form), "floor")
-      case "Math.ceil": return rounding(this.num1(args, form), "ceil")
-      case "Math.trunc": return rounding(this.num1(args, form), "trunc")
-      case "Math.round": return rounding(this.num1(args, form), "round")
-      case "Math.abs": return abs(this.num1(args, form))
-      case "Math.sign": return sign(this.num1(args, form))
-      case "Math.pow": {
-        const [a, b] = this.nums(args, form)
-        return pow(a!, b!)
-      }
-      case "Math.max":
-      case "Math.min":
-        return extremum(this.nums(args, form), form === "Math.max")
-      case "Set.has": {
-        const set = receiver
-        if (!isSet(set)) throw new Undecided("`has` on a value that is not a set")
-        const key = args[0]
-        for (let i = 0; i < set.a.length; i++) {
-          this.note(fr.depth + reference.elementCost * (i + 1))
-          if (keyEq(set.a[i], key)) return true
-        }
-        return false
-      }
-      case "Set.new":
-        return { k: "set", a: [] }
-      case "Set.new:array": {
-        const src = args[0]
-        if (!isArr(src)) throw new Undecided("`new Set` of a value that is not an array")
-        return this.seed(src.a, fr)
-      }
-      case "Set.new:copy": {
-        const src = args[0]
-        if (!isSet(src)) throw new Undecided("`new Set` of a value that is not a set")
-        return src
-      }
-      case "Map.get": {
-        const map = receiver
-        if (!isMap(map)) throw new Undecided("`get` on a value that is not a map")
-        for (let i = 0; i < map.e.length; i++) {
-          this.note(fr.depth + reference.elementCost * (i + 1))
-          const [key, value] = map.e[i]!
-          if (keyEq(key, args[0])) return value
-        }
-        return undefined
-      }
-      case "Map.new":
-        return { k: "map", e: [] }
-      case "Map.new:copy": {
-        const src = args[0]
-        if (!isMap(src)) throw new Undecided("`new Map` of a value that is not a map")
-        return src
-      }
-      case "Map.new:entries": {
-        const src = args[0]
-        if (!isArr(src)) throw new Undecided("`new Map` of a value that is not an array")
-        const entries: [Value, Value][] = []
-        for (let i = 0; i < src.a.length; i++) {
-          const pair = src.a[i]
-          if (!isArr(pair) || pair.a.length !== 2) throw new Undecided("`new Map` of an entry that is not a pair")
-          this.note(fr.depth + reference.buildCost * (i + 1))
-          const at_ = entries.findIndex(([k]) => keyEq(k, pair.a[0]))
-          if (at_ >= 0) entries[at_] = [entries[at_]![0], pair.a[1]]
-          else entries.push([pair.a[0], pair.a[1]])
-        }
-        return { k: "map", e: entries }
-      }
-      // `TsLean.Json.stringify` (T-P5-06): a number is `toJsString`'s digits (NaN and the infinities `null`), a string
-      // `QuoteJSONString` (the host's well-formed `JSON.stringify` of a string, ES2019), an absent value `null`, an array
-      // or tuple its elements in order. The form admits no other value (`jsonStringifyRejection`).
-      case "JSON.stringify": {
-        const encode = (v: Value, depth: number): string => {
-          if (v === null || v === undefined) return "null"
-          if (typeof v === "string") return JSON.stringify(v)
-          if (typeof v === "boolean") return v ? "true" : "false"
-          if (isNum(v)) return v.k === "nan" || v.k === "pinf" || v.k === "ninf" ? "null" : toJsString(v, `\`JSON.stringify\` at ${where}`)
-          if (isArr(v)) {
-            const parts = v.a.map((x, i) => {
-              this.note(depth + reference.elementCost * (i + 1))
-              return encode(x, depth + reference.elementCost * (i + 1))
-            })
-            return `[${parts.join(",")}]`
-          }
-          throw new Undecided("`JSON.stringify` of a value that is not a number, string, boolean, null, array or tuple")
-        }
-        return encode(args[0], fr.depth)
-      }
-      case "String.at": {
-        const s = receiver
-        if (typeof s !== "string") throw new Undecided("`at` on a value that is not a string")
-        const i = args[0]
-        if (!isNum(i)) throw new Undecided("an `at` index that is not a number")
-        if (i.k === "frac") return fail("nonIntegral", `\`at(<a non-integral number>)\` at ${where}`)
-        if (i.k === "pinf" || i.k === "ninf") return undefined
-        const n = i.k === "nan" ? 0n : i.v
-        const k = n < 0n ? BigInt(s.length) + n : n
-        return k >= 0n && k < BigInt(s.length) ? s[Number(k)] : undefined
-      }
-      case "String.split": {
-        const s = receiver
-        if (typeof s !== "string") throw new Undecided("`split` on a value that is not a string")
-        const limit = args[1] === undefined ? 4294967295n : isNum(args[1]) ? toUint32(args[1]) : undefined
-        if (limit === undefined) throw new Undecided("a `split` limit that is not a number")
-        if (limit === 0n) return arr([])
-        const sep = args[0]
-        if (sep === undefined) return arr([s])
-        if (typeof sep !== "string") throw new Undecided("a `split` separator that is not a string")
-        return arr(s.split(sep, Number(limit)))
-      }
-      // `mergeSortWith` / `List.mergeSort` recurse by well-founded recursion, which `rfl` does not unfold: measured with real
-      // Lean, every `sort()` (numbers or strings, even of an empty array) fails, and `sort(cmp)` is reduced only for the
-      // lists `toSorted` answers without a merge (zero or one element).
-      case "Array.sort:default":
-      case "Array.toSorted:default": {
-        const member = form === "Array.sort:default" ? "sort" : "toSorted"
-        return fail("unsupported", `\`${member}()\` at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
-      }
-      case "Array.sort:cmp":
-      case "Array.toSorted:cmp": {
-        const xs = list()
-        if (xs.length <= 1) return arr(xs)
-        const member = form === "Array.sort:cmp" ? "sort" : "toSorted"
-        return fail("unsupported", `\`${member}(compare)\` of ${xs.length} elements at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
-      }
-      case "Array.isArray":
-        throw new Undecided("`Array.isArray`")
-      // `Number.isInteger` / `isFinite` / `isNaN` (T-P2-26): the total `JsNum` predicates of `Num.lean`.
-      case "Number.isInteger": return this.num1(args, form).k === "int"
-      case "Number.isFinite":
-      case "globalThis.isFinite": {
-        const a = this.num1(args, form)
-        return a.k === "int" || a.k === "frac"
-      }
-      // The global `isNaN` / `isFinite` (T-P6-18): the form accepts a number only, whose ToNumber is itself.
-      case "Number.isNaN":
-      case "globalThis.isNaN": return this.num1(args, form).k === "nan"
-      // `lean/TsLean/Global.lean` (T-P6-18), row by row, including where it fails the model and where Lean's evaluator
-      // cannot finish (`leanPow`).
-      case "globalThis.parseInt": {
-        const s = args[0]
-        if (typeof s !== "string") throw new Undecided("`parseInt` of a value that is not a string")
-        const radix = args[1]
-        if (radix !== undefined && !isNum(radix)) throw new Undecided("a `parseInt` radix that is not a number")
-        this.note(fr.depth + reference.elementCost * s.length)
-        return parseIntM(s, radix, `\`parseInt\` at ${where}`)
-      }
-      case "globalThis.parseFloat": {
-        const s = args[0]
-        if (typeof s !== "string") throw new Undecided("`parseFloat` of a value that is not a string")
-        this.note(fr.depth + reference.elementCost * s.length)
-        return parseFloatM(s, `\`parseFloat\` at ${where}`)
-      }
-      case "globalThis.String": {
-        const a = args[0]
-        if (typeof a === "string") return a
-        if (typeof a === "boolean") return a ? "true" : "false"
-        if (isNum(a)) return toJsString(a, `\`String\` at ${where}`)
-        throw new Undecided("`String` of a value that is not a number, a string or a boolean")
-      }
-      case "globalThis.Number": {
-        const a = args[0]
-        if (typeof a === "string") {
-          this.note(fr.depth + reference.elementCost * a.length)
-          return stringToNumberM(a, `\`Number\` at ${where}`)
-        }
-        if (typeof a === "boolean") return int(a ? 1n : 0n)
-        if (isNum(a)) return a
-        throw new Undecided("`Number` of a value that is not a number, a string or a boolean")
-      }
-      case "globalThis.Boolean": {
-        const a = args[0]
-        if (typeof a === "string") return a.length !== 0
-        if (typeof a === "boolean") return a
-        if (isNum(a)) return a.k === "int" ? a.v !== 0n : a.k !== "nan"
-        throw new Undecided("`Boolean` of a value that is not a number, a string or a boolean")
-      }
-      // A form with no row here is never evaluated as if it completed (T-P6-18 review: a missing row used to fall through to
-      // `undefined`, a `completes` verdict for a constant whose `rfl` Lean could not finish).
-      default:
-        throw new Undecided(`the library call \`${form}\` (no reference row)`)
-    }
-  }
-
-  num1(args: readonly Value[], form: string): Num {
-    const [a] = this.nums(args, form)
-    if (a === undefined) throw new Undecided(`\`${form}\` without an argument`)
-    return a
-  }
-
-  nums(args: readonly Value[], form: string): readonly Num[] {
-    return args.map((a) => {
-      if (!isNum(a)) throw new Undecided(`\`${form}\` over a value that is not a number`)
-      return a
-    })
-  }
-
-  /** `JsSet.ofValues(M)`: seed by `add`, a number key compared with `sameValueZeroM` (two `frac` keys fail). */
-  seed(values: readonly Value[], fr: Frame): SetV {
-    const out: Value[] = []
-    for (let i = 0; i < values.length; i++) {
-      this.note(fr.depth + reference.buildCost * (i + 1))
-      if (!out.some((x) => keyEq(x, values[i]))) out.push(values[i])
-    }
-    return { k: "set", a: out }
+    // `form` is a `FormId` by its type; a module that skipped the schema may still hold another id, which has no row either.
+    const row: ReferenceRow | Undecidable = REFERENCE[form] ?? noReference(form)
+    if (typeof row !== "function") throw new Undecided(row.undecidable)
+    return row(new ReferenceCall(this, form, receiver, args, fr, at(e)))
   }
 }
 
@@ -1555,6 +1237,454 @@ function keyEq(a: Value, b: Value): boolean {
   if (isNum(a) && isNum(b)) return sameValueZero(a, b)
   if (typeof a === "string" || typeof b === "string" || typeof a === "boolean" || typeof b === "boolean") return a === b
   return false
+}
+
+/* ------------------------------------------------------------------ *
+ * The library calls: one row per call form
+ * ------------------------------------------------------------------ */
+
+/** One library call of the run, its receiver and arguments evaluated and its own bind charged: what a row works from. */
+class ReferenceCall {
+  readonly run: Run
+  readonly form: FormId
+  readonly receiver: Value
+  readonly args: readonly Value[]
+  readonly fr: Frame
+  /** The source position, for the message of a failure. */
+  readonly where: string
+
+  constructor(run: Run, form: FormId, receiver: Value, args: readonly Value[], fr: Frame, where: string) {
+    this.run = run
+    this.form = form
+    this.receiver = receiver
+    this.args = args
+    this.fr = fr
+    this.where = where
+  }
+
+  /** The elements of the receiver, an array. */
+  list(): readonly Value[] {
+    if (isArr(this.receiver)) return this.receiver.a
+    throw new Undecided(`the library call \`${this.form}\` on a value that is not an array`)
+  }
+
+  callback(): Fn {
+    const f = this.args[0]
+    if (!isFn(f)) throw new Undecided(`the library call \`${this.form}\` with a callback that is not a function value`)
+    return f
+  }
+
+  /** Run the callback over the list, charging `weight` per element on top of the call's own frame. */
+  each(f: Fn, xs: readonly Value[], weight: number, withIndex: boolean, extra: (x: Value) => readonly Value[], visit: (result: Value, x: Value) => boolean): void {
+    for (let i = 0; i < xs.length; i++) {
+      const inner: Frame = { depth: this.fr.depth + weight * (i + 1) }
+      this.run.note(inner.depth)
+      const result = this.run.call(f, [...extra(xs[i]), ...(withIndex ? [int(BigInt(i))] : [])], inner)
+      if (visit(result, xs[i])) return
+    }
+  }
+
+  /** The recursion over a list or string reaches `extra` steps below the call's own frame. */
+  nest(extra: number): void {
+    this.run.note(this.fr.depth + extra)
+  }
+
+  /** The arguments, all numbers. */
+  nums(): readonly Num[] {
+    return this.args.map((a) => {
+      if (!isNum(a)) throw new Undecided(`\`${this.form}\` over a value that is not a number`)
+      return a
+    })
+  }
+
+  /** The first argument, a number. */
+  num1(): Num {
+    const [a] = this.nums()
+    if (a === undefined) throw new Undecided(`\`${this.form}\` without an argument`)
+    return a
+  }
+}
+
+/** The reference evaluation of one call form. */
+export type ReferenceRow = (call: ReferenceCall) => Value
+
+/** A call form with no reference evaluation: the run that calls it stops undecided, with this reason. */
+export interface Undecidable {
+  readonly undecidable: string
+}
+
+function noReference(form: string): Undecidable {
+  return { undecidable: `the library call \`${form}\` (no reference row)` }
+}
+
+// A `:idx` form is its plain form with the index passed to the callback: one builder, two rows.
+
+const mapRow = (withIndex: boolean): ReferenceRow => (call) => {
+  const out: Value[] = []
+  call.each(call.callback(), call.list(), reference.buildCost, withIndex, (x) => [x], (r) => { out.push(r); return false })
+  return arr(out)
+}
+
+const filterRow = (withIndex: boolean): ReferenceRow => (call) => {
+  const out: Value[] = []
+  call.each(call.callback(), call.list(), reference.buildCost, withIndex, (x) => [x], (r, x) => { if (truthy(r)) out.push(x); return false })
+  return arr(out)
+}
+
+const findRow = (withIndex: boolean): ReferenceRow => (call) => {
+  let found: Value = undefined
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r, x) => { if (truthy(r)) { found = x; return true } return false })
+  return found
+}
+
+const someRow = (withIndex: boolean): ReferenceRow => (call) => {
+  let hit = false
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (truthy(r)) { hit = true; return true } return false })
+  return hit
+}
+
+const everyRow = (withIndex: boolean): ReferenceRow => (call) => {
+  let all = true
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (!truthy(r)) { all = false; return true } return false })
+  return all
+}
+
+const reduceRow = (withIndex: boolean): ReferenceRow => (call) => {
+  let acc: Value = call.args[1]
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [acc, x], (r) => { acc = r; return false })
+  return acc
+}
+
+/** `flat` (one level) and `concat`: an array contributes its members, any other value itself. */
+function spliced(into: Value[], xs: readonly Value[]): Arr {
+  for (const x of xs) {
+    if (isArr(x)) for (const member of x.a) into.push(member)
+    else into.push(x)
+  }
+  return arr(into)
+}
+
+function sliceRow(call: ReferenceCall): Value {
+  const xs = call.list()
+  const bound = (v: Value | undefined, dflt: Num): bigint => {
+    const n = v === undefined ? dflt : v
+    if (!isNum(n)) throw new Undecided("a slice bound that is not a number")
+    const len = BigInt(xs.length)
+    switch (n.k) {
+      case "int": return n.v < 0n ? (len + n.v > 0n ? len + n.v : 0n) : (n.v < len ? n.v : len)
+      case "nan": return 0n
+      case "frac": return fail("nonIntegral", `\`slice(<a non-integral number>)\` at ${call.where}`)
+      case "pinf": return len
+      case "ninf": return 0n
+    }
+  }
+  const s = bound(call.args[0], int(0n))
+  const t = bound(call.args[1], int(BigInt(xs.length)))
+  return arr(xs.slice(Number(s), Number(t > s ? t : s)))
+}
+
+function arrayAtRow(call: ReferenceCall): Value {
+  const xs = call.list()
+  const i = call.args[0]
+  if (!isNum(i)) throw new Undecided("an `at` index that is not a number")
+  switch (i.k) {
+    case "int": {
+      const j = i.v < 0n ? BigInt(xs.length) + i.v : i.v
+      return j >= 0n && j < BigInt(xs.length) ? xs[Number(j)] : undefined
+    }
+    case "nan": return xs[0]
+    case "frac": return fail("nonIntegral", `\`at(<a non-integral number>)\` at ${call.where}`)
+    default: return undefined
+  }
+}
+
+/** `includes` / `indexOf` of a number: the first index whose element is the `same` number, or `-1`. */
+function searchNumber(call: ReferenceCall, same: (y: Num, x: Num) => boolean): number {
+  const x = call.args[0]
+  if (!isNum(x)) throw new Undecided("a search for a value that is not a number")
+  const xs = call.list()
+  for (let i = 0; i < xs.length; i++) {
+    const y = xs[i]
+    if (!isNum(y)) throw new Undecided("a search over a list that is not of numbers")
+    call.nest(reference.elementCost * (i + 1))
+    if (same(y, x)) return i
+  }
+  return -1
+}
+
+// `mergeSortWith` / `List.mergeSort` recurse by well-founded recursion, which `rfl` does not unfold: measured with real
+// Lean, every `sort()` (numbers or strings, even of an empty array) fails, and `sort(cmp)` is reduced only for the
+// lists `toSorted` answers without a merge (zero or one element).
+
+const sortDefaultRow = (member: "sort" | "toSorted"): ReferenceRow => (call) =>
+  fail("unsupported", `\`${member}()\` at ${call.where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
+
+const sortCompareRow = (member: "sort" | "toSorted"): ReferenceRow => (call) => {
+  const xs = call.list()
+  if (xs.length <= 1) return arr(xs)
+  return fail("unsupported", `\`${member}(compare)\` of ${xs.length} elements at ${call.where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
+}
+
+function splitRow(call: ReferenceCall): Value {
+  const s = call.receiver
+  if (typeof s !== "string") throw new Undecided("`split` on a value that is not a string")
+  const [sep, max] = call.args
+  const limit = max === undefined ? 4294967295n : isNum(max) ? toUint32(max) : undefined
+  if (limit === undefined) throw new Undecided("a `split` limit that is not a number")
+  if (limit === 0n) return arr([])
+  if (sep === undefined) return arr([s])
+  if (typeof sep !== "string") throw new Undecided("a `split` separator that is not a string")
+  return arr(s.split(sep, Number(limit)))
+}
+
+function stringAtRow(call: ReferenceCall): Value {
+  const s = call.receiver
+  if (typeof s !== "string") throw new Undecided("`at` on a value that is not a string")
+  const i = call.args[0]
+  if (!isNum(i)) throw new Undecided("an `at` index that is not a number")
+  if (i.k === "frac") return fail("nonIntegral", `\`at(<a non-integral number>)\` at ${call.where}`)
+  if (i.k === "pinf" || i.k === "ninf") return undefined
+  const n = i.k === "nan" ? 0n : i.v
+  const k = n < 0n ? BigInt(s.length) + n : n
+  return k >= 0n && k < BigInt(s.length) ? s[Number(k)] : undefined
+}
+
+function powRow(call: ReferenceCall): Value {
+  const [a, b] = call.nums()
+  return pow(a!, b!)
+}
+
+const isFiniteRow: ReferenceRow = (call) => {
+  const a = call.num1()
+  return a.k === "int" || a.k === "frac"
+}
+
+const isNaNRow: ReferenceRow = (call) => call.num1().k === "nan"
+
+function setHasRow(call: ReferenceCall): Value {
+  const set = call.receiver
+  if (!isSet(set)) throw new Undecided("`has` on a value that is not a set")
+  const key = call.args[0]
+  for (let i = 0; i < set.a.length; i++) {
+    call.nest(reference.elementCost * (i + 1))
+    if (keyEq(set.a[i], key)) return true
+  }
+  return false
+}
+
+/** `JsSet.ofValues(M)`: seed by `add`, a number key compared with `sameValueZeroM` (two `frac` keys fail). */
+function setOfArrayRow(call: ReferenceCall): Value {
+  const src = call.args[0]
+  if (!isArr(src)) throw new Undecided("`new Set` of a value that is not an array")
+  const out: Value[] = []
+  for (let i = 0; i < src.a.length; i++) {
+    call.nest(reference.buildCost * (i + 1))
+    if (!out.some((x) => keyEq(x, src.a[i]))) out.push(src.a[i])
+  }
+  return { k: "set", a: out }
+}
+
+function setCopyRow(call: ReferenceCall): Value {
+  const src = call.args[0]
+  if (!isSet(src)) throw new Undecided("`new Set` of a value that is not a set")
+  return src
+}
+
+function mapGetRow(call: ReferenceCall): Value {
+  const map = call.receiver
+  if (!isMap(map)) throw new Undecided("`get` on a value that is not a map")
+  for (let i = 0; i < map.e.length; i++) {
+    call.nest(reference.elementCost * (i + 1))
+    const [key, value] = map.e[i]!
+    if (keyEq(key, call.args[0])) return value
+  }
+  return undefined
+}
+
+function mapCopyRow(call: ReferenceCall): Value {
+  const src = call.args[0]
+  if (!isMap(src)) throw new Undecided("`new Map` of a value that is not a map")
+  return src
+}
+
+function mapOfEntriesRow(call: ReferenceCall): Value {
+  const src = call.args[0]
+  if (!isArr(src)) throw new Undecided("`new Map` of a value that is not an array")
+  const entries: [Value, Value][] = []
+  for (let i = 0; i < src.a.length; i++) {
+    const pair = src.a[i]
+    if (!isArr(pair) || pair.a.length !== 2) throw new Undecided("`new Map` of an entry that is not a pair")
+    call.nest(reference.buildCost * (i + 1))
+    const known = entries.findIndex(([k]) => keyEq(k, pair.a[0]))
+    if (known >= 0) entries[known] = [entries[known]![0], pair.a[1]]
+    else entries.push([pair.a[0], pair.a[1]])
+  }
+  return { k: "map", e: entries }
+}
+
+/** `TsLean.Json.stringify` (T-P5-06): a number is `toJsString`'s digits (NaN and the infinities `null`), a string
+ * `QuoteJSONString` (the host's well-formed `JSON.stringify` of a string, ES2019), an absent value `null`, an array
+ * or tuple its elements in order. The form admits no other value (`jsonStringifyRejection`). */
+function stringifyRow(call: ReferenceCall): Value {
+  const encode = (v: Value, depth: number): string => {
+    if (v === null || v === undefined) return "null"
+    if (typeof v === "string") return JSON.stringify(v)
+    if (typeof v === "boolean") return v ? "true" : "false"
+    if (isNum(v)) return v.k === "nan" || v.k === "pinf" || v.k === "ninf" ? "null" : toJsString(v, `\`JSON.stringify\` at ${call.where}`)
+    if (isArr(v)) {
+      const parts = v.a.map((x, i) => {
+        call.run.note(depth + reference.elementCost * (i + 1))
+        return encode(x, depth + reference.elementCost * (i + 1))
+      })
+      return `[${parts.join(",")}]`
+    }
+    throw new Undecided("`JSON.stringify` of a value that is not a number, string, boolean, null, array or tuple")
+  }
+  return encode(call.args[0], call.fr.depth)
+}
+
+// `lean/TsLean/Global.lean` (T-P6-18), row by row, including where it fails the model and where Lean's evaluator cannot
+// finish (`leanPow`).
+
+function parseIntRow(call: ReferenceCall): Value {
+  const [s, radix] = call.args
+  if (typeof s !== "string") throw new Undecided("`parseInt` of a value that is not a string")
+  if (radix !== undefined && !isNum(radix)) throw new Undecided("a `parseInt` radix that is not a number")
+  call.nest(reference.elementCost * s.length)
+  return parseIntM(s, radix, `\`parseInt\` at ${call.where}`)
+}
+
+function parseFloatRow(call: ReferenceCall): Value {
+  const s = call.args[0]
+  if (typeof s !== "string") throw new Undecided("`parseFloat` of a value that is not a string")
+  call.nest(reference.elementCost * s.length)
+  return parseFloatM(s, `\`parseFloat\` at ${call.where}`)
+}
+
+function toStringRow(call: ReferenceCall): Value {
+  const a = call.args[0]
+  if (typeof a === "string") return a
+  if (typeof a === "boolean") return a ? "true" : "false"
+  if (isNum(a)) return toJsString(a, `\`String\` at ${call.where}`)
+  throw new Undecided("`String` of a value that is not a number, a string or a boolean")
+}
+
+function toNumberRow(call: ReferenceCall): Value {
+  const a = call.args[0]
+  if (typeof a === "string") {
+    call.nest(reference.elementCost * a.length)
+    return stringToNumberM(a, `\`Number\` at ${call.where}`)
+  }
+  if (typeof a === "boolean") return int(a ? 1n : 0n)
+  if (isNum(a)) return a
+  throw new Undecided("`Number` of a value that is not a number, a string or a boolean")
+}
+
+function toBooleanRow(call: ReferenceCall): Value {
+  const a = call.args[0]
+  if (typeof a === "string") return a.length !== 0
+  if (typeof a === "boolean") return a
+  if (isNum(a)) return a.k === "int" ? a.v !== 0n : a.k !== "nan"
+  throw new Undecided("`Boolean` of a value that is not a number, a string or a boolean")
+}
+
+/** The reference evaluation of every call form (D-03: a closed table, exhaustive at compile time). A form added to
+ * `FORM_IDS` fails `tsc` here until it is decided: a row, or `noReference` (never a row that answers `undefined` for a
+ * form nobody modelled, which would be a `completes` verdict for a constant whose `rfl` Lean cannot finish). */
+export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } = {
+  "Array.map": mapRow(false),
+  "Array.map:idx": mapRow(true),
+  "Array.filter": filterRow(false),
+  "Array.filter:idx": filterRow(true),
+  "Array.find": findRow(false),
+  "Array.find:idx": findRow(true),
+  "Array.some": someRow(false),
+  "Array.some:idx": someRow(true),
+  "Array.every": everyRow(false),
+  "Array.every:idx": everyRow(true),
+  "Array.reduce": reduceRow(false),
+  "Array.reduce:idx": reduceRow(true),
+  "Array.flat": (call) => spliced([], call.list()),
+  "Array.slice": sliceRow,
+  "Array.at": arrayAtRow,
+  "Array.concat": (call) => spliced([...call.list()], call.args),
+  "Array.includes:num": (call) => searchNumber(call, sameValueZero) >= 0,
+  "Array.includes:unknown": noReference("Array.includes:unknown"),
+  "Array.indexOf:num": (call) => int(BigInt(searchNumber(call, strictEq))),
+  "Array.sort:default": sortDefaultRow("sort"),
+  "Array.sort:cmp": sortCompareRow("sort"),
+  "Array.toSorted:default": sortDefaultRow("toSorted"),
+  "Array.toSorted:cmp": sortCompareRow("toSorted"),
+  // Decided to stop the run, with a reason of its own: not a form without a row.
+  "Array.isArray": () => { throw new Undecided("`Array.isArray`") },
+  "String.split": splitRow,
+  "String.at": stringAtRow,
+  "String.includes": noReference("String.includes"),
+  "String.trim": noReference("String.trim"),
+  "String.trimStart": noReference("String.trimStart"),
+  "String.trimEnd": noReference("String.trimEnd"),
+  "String.replace:regexp": noReference("String.replace:regexp"),
+  "String.split:regexp": noReference("String.split:regexp"),
+  "RegExp.literal": noReference("RegExp.literal"),
+  "RegExp.test": noReference("RegExp.test"),
+  "RegExp.exec": noReference("RegExp.exec"),
+  "String.match:regexp": noReference("String.match:regexp"),
+  "String.search:regexp": noReference("String.search:regexp"),
+  "String.replaceAll:regexp": noReference("String.replaceAll:regexp"),
+  "String.matchAll:regexp": noReference("String.matchAll:regexp"),
+  "String.replace:regexp:fn": noReference("String.replace:regexp:fn"),
+  "String.replaceAll:regexp:fn": noReference("String.replaceAll:regexp:fn"),
+  "Math.max": (call) => extremum(call.nums(), true),
+  "Math.min": (call) => extremum(call.nums(), false),
+  "Math.floor": (call) => rounding(call.num1(), "floor"),
+  "Math.ceil": (call) => rounding(call.num1(), "ceil"),
+  "Math.trunc": (call) => rounding(call.num1(), "trunc"),
+  "Math.round": (call) => rounding(call.num1(), "round"),
+  "Math.abs": (call) => abs(call.num1()),
+  "Math.sign": (call) => sign(call.num1()),
+  "Math.pow": powRow,
+  // `Number.isInteger` / `isFinite` / `isNaN` (T-P2-26): the total `JsNum` predicates of `Num.lean`.
+  "Number.isInteger": (call) => call.num1().k === "int",
+  "Number.isFinite": isFiniteRow,
+  "Number.isNaN": isNaNRow,
+  "Set.has": setHasRow,
+  "Map.get": mapGetRow,
+  "Map.new": () => ({ k: "map", e: [] }),
+  "Map.new:copy": mapCopyRow,
+  "Map.new:entries": mapOfEntriesRow,
+  "Set.new": () => ({ k: "set", a: [] }),
+  "Set.new:array": setOfArrayRow,
+  "Set.new:copy": setCopyRow,
+  "JSON.stringify": stringifyRow,
+  "JSON.parse": noReference("JSON.parse"),
+  "Object.hasOwn:unknown": noReference("Object.hasOwn:unknown"),
+  "Object.keys:unknown": noReference("Object.keys:unknown"),
+  "Object.values:unknown": noReference("Object.values:unknown"),
+  "Object.entries:record": noReference("Object.entries:record"),
+  "Object.fromEntries:record": noReference("Object.fromEntries:record"),
+  "Reflect.has:unknown": noReference("Reflect.has:unknown"),
+  "globalThis.parseInt": parseIntRow,
+  "globalThis.parseFloat": parseFloatRow,
+  // The global `isNaN` / `isFinite` (T-P6-18): the form accepts a number only, whose ToNumber is itself.
+  "globalThis.isNaN": isNaNRow,
+  "globalThis.isFinite": isFiniteRow,
+  "globalThis.String": toStringRow,
+  "globalThis.Number": toNumberRow,
+  "globalThis.Boolean": toBooleanRow,
+  "Error.new": noReference("Error.new"),
+  // No value of the run is a `Date`: the `instanceof` type test of `Run.ev` relies on it.
+  "Date.UTC": noReference("Date.UTC"),
+  "Date.new:time": noReference("Date.new:time"),
+  "Date.new:copy": noReference("Date.new:copy"),
+  "Date.timeValue": noReference("Date.timeValue"),
+  "Date.getUTC": noReference("Date.getUTC"),
+  "Date.setUTC": noReference("Date.setUTC"),
+  "Date.getLocal": noReference("Date.getLocal"),
+  "Date.setLocal": noReference("Date.setLocal"),
+  "Date.new:parse": noReference("Date.new:parse"),
+  "Date.parse": noReference("Date.parse"),
+  "Date.now": noReference("Date.now"),
+  "Date.new:now": noReference("Date.new:now"),
 }
 
 const RUNS = new WeakMap<ProgramIndex, Constants>()

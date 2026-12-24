@@ -3,7 +3,7 @@ id: T-TRK-53
 title: "Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided"
 phase: TRK
 lane: translate
-status: claimed
+status: in-progress
 owner: wf145-impl-T-TRK-53
 claimed_at: 2026-12-24T17:50Z
 size: M

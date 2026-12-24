@@ -162,13 +162,99 @@ const BOOL = "Bool"
 const MAX_SAFE = "9007199254740991"
 
 type RoundKind = "floor" | "ceil" | "trunc" | "round"
-/** The one-argument rounding forms of `Math` the encoder models (call forms of the builtin catalogue). */
-const ROUNDING: ReadonlyMap<FormId, RoundKind> = new Map<FormId, RoundKind>([
-  ["Math.floor", "floor"],
-  ["Math.ceil", "ceil"],
-  ["Math.trunc", "trunc"],
-  ["Math.round", "round"],
-])
+/** Which one-argument rounding of `Math` a call form is, or `null` when it is none (D-03: a closed table, exhaustive at
+ * compile time). A form added to `FORM_IDS` fails `tsc` here until it is decided. */
+const ROUNDING: { readonly [F in FormId]: RoundKind | null } = {
+  "Array.map": null,
+  "Array.map:idx": null,
+  "Array.filter": null,
+  "Array.filter:idx": null,
+  "Array.find": null,
+  "Array.find:idx": null,
+  "Array.some": null,
+  "Array.some:idx": null,
+  "Array.every": null,
+  "Array.every:idx": null,
+  "Array.reduce": null,
+  "Array.reduce:idx": null,
+  "Array.flat": null,
+  "Array.slice": null,
+  "Array.at": null,
+  "Array.concat": null,
+  "Array.includes:num": null,
+  "Array.includes:unknown": null,
+  "Array.indexOf:num": null,
+  "Array.sort:default": null,
+  "Array.sort:cmp": null,
+  "Array.toSorted:default": null,
+  "Array.toSorted:cmp": null,
+  "Array.isArray": null,
+  "String.split": null,
+  "String.at": null,
+  "String.includes": null,
+  "String.trim": null,
+  "String.trimStart": null,
+  "String.trimEnd": null,
+  "String.replace:regexp": null,
+  "String.split:regexp": null,
+  "RegExp.literal": null,
+  "RegExp.test": null,
+  "RegExp.exec": null,
+  "String.match:regexp": null,
+  "String.search:regexp": null,
+  "String.replaceAll:regexp": null,
+  "String.matchAll:regexp": null,
+  "String.replace:regexp:fn": null,
+  "String.replaceAll:regexp:fn": null,
+  "Math.max": null,
+  "Math.min": null,
+  "Math.floor": "floor",
+  "Math.ceil": "ceil",
+  "Math.trunc": "trunc",
+  "Math.round": "round",
+  "Math.abs": null,
+  "Math.sign": null,
+  "Math.pow": null,
+  "Number.isInteger": null,
+  "Number.isFinite": null,
+  "Number.isNaN": null,
+  "Set.has": null,
+  "Map.get": null,
+  "Map.new": null,
+  "Map.new:copy": null,
+  "Map.new:entries": null,
+  "Set.new": null,
+  "Set.new:array": null,
+  "Set.new:copy": null,
+  "JSON.stringify": null,
+  "JSON.parse": null,
+  "Object.hasOwn:unknown": null,
+  "Object.keys:unknown": null,
+  "Object.values:unknown": null,
+  "Object.entries:record": null,
+  "Object.fromEntries:record": null,
+  "Reflect.has:unknown": null,
+  "globalThis.parseInt": null,
+  "globalThis.parseFloat": null,
+  "globalThis.isNaN": null,
+  "globalThis.isFinite": null,
+  "globalThis.String": null,
+  "globalThis.Number": null,
+  "globalThis.Boolean": null,
+  "Error.new": null,
+  "Date.UTC": null,
+  "Date.new:time": null,
+  "Date.new:copy": null,
+  "Date.timeValue": null,
+  "Date.getUTC": null,
+  "Date.setUTC": null,
+  "Date.getLocal": null,
+  "Date.setLocal": null,
+  "Date.new:parse": null,
+  "Date.parse": null,
+  "Date.now": null,
+  "Date.new:now": null,
+}
 
 const PA = "(payload a)"
 const PB = "(payload b)"
@@ -1314,8 +1400,9 @@ class Encoder {
         return OPAQUE
       case "libCall": {
         const form = expr.form
-        const rounding = form === null ? undefined : ROUNDING.get(form)
-        if (rounding !== undefined && expr.receiver === null && expr.args.length === 1) {
+        // `?? null`: a module that skipped the schema may hold an id outside `FormId`, which is no rounding form.
+        const rounding = form === null ? null : ROUNDING[form] ?? null
+        if (rounding !== null && expr.receiver === null && expr.args.length === 1) {
           const arg = this.expr(expr.args[0]!, path)
           if (arg.s === JS_NUM) return { t: this.numRound(rounding, arg.t, path.g), s: JS_NUM }
           if (arg.s !== "") this.reportUnsupported(`library call ${String(expr.model)} on a non-number operand`)
