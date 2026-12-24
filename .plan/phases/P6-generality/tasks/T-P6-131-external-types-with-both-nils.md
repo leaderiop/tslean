@@ -3,7 +3,7 @@ id: T-P6-131
 title: "An external call whose type holds `T | null | undefined` (`m.get(k)` on a `Map<string, number | null>`, `xs.at(0)` on a `(number | null)[]`) is declared with `Option` and emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf142-impl-T-P6-131
 claimed_at: 2026-12-24T14:13Z
 size: S
@@ -101,3 +101,27 @@ export function mget(m: Map<string, Date | null | undefined>, k: string): number
 - Gates, each exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-131` (8 paths), `gen-tsir-goldens --check`, `gen-loop-examples --check`, step 74-corpus-lean.
 - Probes: 4 mutants with the Lean probe cache off: always-`Option`-for-both, the two names swapped, and a stand-in that reads a stored `null` as `undefined` killed; F3 survives. Throwaway probes (removed): 11 more functions seen emitted compile against the declared externals (string and boolean elements, `findLastIndex`, `lastIndexOf`, a tuple payload, a record field, `unknown`, two calls in a chain, among others); `x?.at(0)` over `(number | null)[] | undefined` is extracted as an external call and refused with TSL-E500, as the corrected comment of `nilable-chain-calls.test.ts` and the implementer's *Next* line say.
 - Baseline-only: not measured; no full check was run (not approving). Not rebased, no train.
+
+### 2026-12-24T14:40Z · wf142-impl-T-P6-131 · in-progress → review (F1, F2, F3 fixed)
+- **F1 fixed, by (a).** `generalisedType` writes a `null` as `Unit /- null -/` or `Option /- null -/ T`. The mark is a Lean comment, so the type is unchanged, but it is in the signature text and therefore in the hash. `undefined`, `void` and `Nilable` are unmarked. The emitter and `External.lean` still share the function. Lean now rejects both `rfl` proofs of the finding (`includesNull x = includesUndefined x`, `includesNullable x none = includesOptional x none`: "Type mismatch"); the control `includesNull x = includesNull x := rfl` is accepted.
+- **Wider than the finding asked, on purpose:** the mark applies to every signature, not only to one that also holds a both-nils option. The same silent wrong value is on `main` without any `Nilable`: `x.toSorted()` over `(string | null)[]` and over `(string | undefined)[]` both called `ext_es_Array_prototype_toSorted_a18c293f`, and Node gives `["a", null, "z"]` and `["a", "z", undefined]`. One unconditional rule closes both. The corpus names do not change (`gen-corpus-lean --check`, below).
+- **F2 fixed.** Rows for `includesNull`, `includesUndefined`, `includesNullable` (`y: number | null`), a callback whose result holds one nil (`undefinedToNull`, `nullToUndefined`, through `flatMap`) and `toSorted` over each one-nil list, each run in Node and `#guard`ed. The stand-in reads the nil from the declaration it implements. A new test asserts that the two calls of each of the 4 pairs name two externals.
+- **F3 fixed.** A new test pins the text of a signature with two record types, the second one under a both-nils option.
+- Implementer mutations → killing test, all in `nilable-externals.test.ts`:
+  - both marks dropped, or the `Option` mark dropped → rows, control, pairs, signature text
+  - the `Unit` mark dropped, or `undefined` marked too → rows, pairs, signature text
+  - the `Option` mark inverted → rows, control, signature text
+  - the marks left out of the hash only → rows, pairs
+  - `void` marked → signature text
+  - the payload generalised with a fresh `Map` (F3) → the two-record test
+  - both nils on `Option` (the old rule) → 5 of the 6 tests
+- Acceptance:
+  - `npx vitest run packages/translate/test/nilable-externals.test.ts` → exit 0, 6 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 229 files, 3513 passed, record 2ffe2a4232dbbab5
+  - `pnpm check` exits 0 → deferred to §9 step 5 (`TSL_CHECK_PROFILE=ci pnpm check`)
+- Gates, each → exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-131` (9 paths); `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`; `node scripts/drt-mutation.mjs --check-fresh`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 53-loop-examples, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 84-translate-imports, 88-census-generality-fresh; `npx vitest run tests/vitest-projects.test.ts` with `nilable-externals`, `nilable-chain-calls` and `mutation-emit-shapes` (71 passed).
+- Commit 44a24a8231eed7b9d8e4a741608e4fe41a2c95e2, tree a63bc548093865bf289bf24a7d4d389d5f0b6af8 (before this entry); base 7ab89ff6b, not rebased.
+- Baseline-only: not measured, no full check was run. Regenerated artifacts: unchanged. Flakes: none. hub: none held.
+- Deviations: `touches` +`packages/translate/test/mutation-emit-shapes.test.ts`, amended on `main` before the edit (1148213fe): its pin spelled a `null` parameter as a plain `Unit`.
+- Next: T-P6-132 is still open, as before.
