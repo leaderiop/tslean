@@ -7,7 +7,7 @@
  * is not known, there is no key, and the suite runs. So there is no key for:
  *
  * - a command that is not exactly `npx vitest run packages/<pkg>…` at the root of the worktree;
- * - a worktree with a modified, untracked, hidden (`assume-unchanged`, `skip-worktree`) or unusual ignored file;
+ * - a worktree with a modified, untracked or unusual ignored file;
  * - `TSL_LAKE` (a compiler of unknown content), GitHub Actions, `TSL_CHECK_PROFILE=local`.
  *
  * `.plan/` and `.tasks/` are left out: no package suite reads them (tests/suite-record.test.ts checks the sources). The
@@ -44,11 +44,10 @@ export function isPackageSuite(command) {
   return npx === "npx" && vitest === "vitest" && run === "run" && filters.length > 0 && filters.every((filter) => /^packages\/[a-z][a-z0-9-]*\/?$/.test(filter))
 }
 
-/** The output of git, with settings that make it look at every file. The caller's GIT_* variables could name another tree. */
+/** The output of git. The caller's GIT_* variables could name another tree. */
 function git(root, args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")))
-  const settings = ["core.fsmonitor=false", "core.untrackedCache=false", "core.trustctime=true", "core.checkStat=default", "core.fileMode=true"]
-  const result = spawnSync("git", [...settings.flatMap((setting) => ["-c", setting]), ...args], { cwd: root, encoding: "utf8", env, maxBuffer: 1 << 28 })
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", env, maxBuffer: 1 << 28 })
   if (result.error !== undefined || result.status !== 0) throw new Unknown(`git ${args[0]} failed`)
   return result.stdout
 }
@@ -57,18 +56,32 @@ const NOT_AN_INPUT = /^\.(?:plan|tasks)\//
 /** Ignored files that are installed packages (hashed apart), build products or scratch. */
 const KNOWN_IGNORED = /^(?:(?:packages\/[^/]+\/)?node_modules|\.lake\/build|\.tmp|\.reports\/(?:bdd\/out|bdd\/gen|tmp|tsl\/mutation))\/$/
 
-/** The committed files that count, `{ hash, files }`. Unknown when the worktree holds anything else. */
+/**
+ * The committed files that count, `{ hash, files }`. Unknown when the worktree holds anything else. Every file is read:
+ * `git status` trusts sizes and times, and an index can be told to hide an edit.
+ */
 function committedTree(root) {
-  const hidden = git(root, ["ls-files", "-v", "-z"]).split("\0").find((entry) => entry !== "" && !entry.startsWith("H "))
-  if (hidden !== undefined) throw new Unknown(`git does not track changes of ${hidden.slice(2)}`)
-  const status = git(root, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal", "--ignored=matching", "--ignore-submodules=none"])
+  const status = git(root, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal", "--ignored=matching"])
   for (const entry of status.split("\0")) {
     const file = entry.slice(3)
     if (entry === "" || NOT_AN_INPUT.test(file) || (entry.startsWith("!! ") && KNOWN_IGNORED.test(file))) continue
     throw new Unknown(`the worktree is not clean: ${file}`)
   }
-  const entries = git(root, ["ls-tree", "-r", "-z", "HEAD"]).split("\0").filter((entry) => entry !== "" && !NOT_AN_INPUT.test(entry.slice(entry.indexOf("\t") + 1)))
-  return { hash: sha256(entries.join("\0")), files: entries.map((entry) => entry.slice(entry.indexOf("\t") + 1)) }
+  const files = []
+  const hash = createHash("sha256")
+  for (const entry of git(root, ["ls-tree", "-r", "-z", "HEAD"]).split("\0")) {
+    const [, mode, id, file] = /^(\d+) \w+ (\w+)\t(.*)$/s.exec(entry) ?? []
+    if (file === undefined || NOT_AN_INPUT.test(file)) continue
+    const place = path.join(root, file)
+    const stat = lstatSync(place)
+    const link = stat.isSymbolicLink()
+    const content = link ? Buffer.from(readlinkSync(place)) : readFileSync(place)
+    const found = createHash(id.length === 40 ? "sha1" : "sha256").update(`blob ${content.length}\0`).update(content).digest("hex")
+    if (found !== id || mode !== (link ? "120000" : stat.mode & 0o100 ? "100755" : "100644")) throw new Unknown(`the worktree is not clean: ${file}`)
+    files.push(file)
+    hash.update(`${entry}\0`)
+  }
+  return { hash: hash.digest("hex"), files }
 }
 
 /** What pnpm and vitest keep about the installation and earlier runs: times and paths, no code. */
@@ -115,8 +128,8 @@ function toolVersions(root, env) {
   return { node: ask("node", ["-p", "JSON.stringify(process.versions)"]), lean: ask("lean", ["--version"]), z3: ask("z3", ["--version"]) }
 }
 
-/** Variables that name the calling session or terminal. Every other variable counts, also one nobody thought of. */
-const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|TERM|TERM_PROGRAM|COLORTERM|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|MOTD_SHOWN)$/
+/** Variables that name the calling session. Every other variable counts, also one nobody thought of. */
+const SESSION_ENV = /^(?:_|OLDPWD|SHLVL|AI_AGENT|CLAUDECODE|CLAUDE_\w+|HC_\w+|GPG_TTY|LS_COLORS|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_\w+|SSH_\w+|MOTD_SHOWN)$/
 
 function environment(root, env) {
   return Object.entries(env)

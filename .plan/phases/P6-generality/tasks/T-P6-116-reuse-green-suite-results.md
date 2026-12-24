@@ -3,7 +3,7 @@ id: T-P6-116
 title: "A package suite that passed on a tree is not run again on the same tree"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf138-impl-T-P6-116
 claimed_at: 2026-12-24T02:09Z
 size: M
