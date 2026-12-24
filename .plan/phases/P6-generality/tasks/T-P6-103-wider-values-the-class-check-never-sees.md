@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/fixtures/panic-survivors/input.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/context.ts"
   - "packages/front/test/wider-record-literals.test.ts"
