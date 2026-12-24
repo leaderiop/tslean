@@ -113,6 +113,18 @@ describe("no tsl-value/0 codec: one verdict and one reason at every position (T-
     }
   })
 
+  it("the carrier is asked about before the form: its reason wins over a refusal of `ValueCodec.form`", () => {
+    // A tuple whose first element the form refuses (`bigint`) and whose second holds the carrier.
+    const bigint = { k: "bigint" } as TsirType
+    for (const { name, type, why } of CARRIERS) {
+      const { text: _text, ...got } = verdicts(tupleOf(bigint, type))
+      expect(got, name).toEqual(everywhere(why))
+      // A declaration the form itself refuses reports the form's reason, at every position alike.
+      const { text: _record, ...record } = verdicts(arrayOf(HOLDER), [holder([bigint, type])])
+      expect(record, name).toEqual(everywhere(FORM_REFUSALS.noCodec("Holder", `field f0: ${FORM_REFUSALS.bigint}`)))
+    }
+  })
+
   it("a type that holds none of them keeps the form's own verdict at every position", () => {
     const opaque = { k: "opaque", origin: { k: "lib", name: "es/Error" } } as unknown as TsirType
     for (const type of [NUM, arrayOf(STR), opaque, lib("pkg:some/Lib#Value", [NUM])]) {
