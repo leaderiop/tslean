@@ -27,9 +27,7 @@ Sizes: S = 164, M = 87, L = 23 · remaining effort ≈ 4.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them |  | M | front | — |
+_None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -42,7 +40,9 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > `.plan` tasks that `.tasks` work depends on and that are not done.
 
-_None._
+| .plan task | Status | Owner | Waiting |
+|---|---|---|---|
+| T-P6-141 | `claimed` | wf147-impl-T-P6-141 | T-TRK-52 |
 
 ## 4. Fulfils ledger
 
@@ -465,7 +465,7 @@ T-TRK-52 → T-TRK-EXIT
 | [T-TRK-49](epics/TRK/tasks/T-TRK-49-one-owner-alias-site.md) | No source outside `builtins/ref.ts` compares a canonical built-in owner with a `Readonly*` spelling, and check-step 83 refuses one | `done` | wf131-impl-T-TRK-49 | S |  | W0 | — | D-03 | C03.3 | — |
 | [T-TRK-50](epics/TRK/tasks/T-TRK-50-census-readonly-private-tmp.md) | `tests/tsl-census-readonly.test.ts` counts only the census runs it started: its children get a private temp root | `done` | wf133-impl-T-TRK-50 | S |  | W0 | — | D-01 | T47 | — |
 | [T-TRK-51](epics/TRK/tasks/T-TRK-51-form-id-sets-in-front-lowering-again.md) | The FormId sets and the form-id branch that grew back in front lowering become catalogue form facts, and a guard test keeps it so | `done` | wf143-impl-T-TRK-51 | M |  | W0 | — | D-03 | C03.1 | — |
-| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `todo` | — | M |  | W1 | T-TRK-51, T-P6-108 | D-03 | C03.1 | — |
+| [T-TRK-52](epics/TRK/tasks/T-TRK-52-per-form-branches-in-ownership-and-lowering-again.md) ★ | The per-form branches and FormId sets of the ownership passes and lowering helpers read catalogue facts, and the guard covers them | `todo` | — | M |  | W1 | T-TRK-51, T-P6-108, T-P6-141 | D-03 | C03.1 | — |
 | [T-TRK-53](epics/TRK/tasks/T-TRK-53-total-reference-and-rounding-tables.md) | Every call form's reference evaluation and SMT rounding entry are compile-checked total tables: an unclassified form is a tsc error, not a runtime Undecided | `done` | wf145-impl-T-TRK-53 | M |  | W0 | T-P6-107, T-P6-129 | D-03 | C03.1 | — |
 | [T-TRK-54](epics/TRK/tasks/T-TRK-54-per-form-branches-in-the-translator-again.md) | The per-form branches of translate/src/expr.ts and builders.ts become FACADE row properties, and a guard test keeps it so | `claimed` | wf146-impl-T-TRK-54 | M |  | W0 | — | D-03 | C03.1, C03.6 | — |
 | [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `done` | wf145-impl-T-TRK-55 | M | soundness | W0 | T-P6-129 | D-04 | C04.2 | — |

@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 38 |
-| `claimed` | 7 |
+| `todo` | 34 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -585,7 +585,7 @@ Sizes: S = 236, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-109](phases/P6-generality/tasks/T-P6-109-string-literals-beside-a-record.md) | A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117` | front | S |  | T-P6-108 |  | `todo` | — |
 | [T-P6-110](phases/P6-generality/tasks/T-P6-110-values-handed-to-supplied-functions.md) | A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it | front | M |  | T-P6-91, T-P6-98 |  | `todo` | — |
 | [T-P6-111](phases/P6-generality/tasks/T-P6-111-typeof-value-and-tuple-of-unknown-in-reference-run.md) | The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown` | translate | S |  | T-P6-107, T-TRK-53 |  | `claimed` | wf146-impl-T-P6-111 |
-| [T-P6-112](phases/P6-generality/tasks/T-P6-112-array-of-nils-into-unknown.md) | An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build | translate | S |  | T-P6-107 |  | `todo` | — |
+| [T-P6-112](phases/P6-generality/tasks/T-P6-112-array-of-nils-into-unknown.md) | An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build | translate | S |  | T-P6-107 |  | `claimed` | wf147-impl-T-P6-112 |
 | [T-P6-113](phases/P6-generality/tasks/T-P6-113-index-reads-narrowed-to-a-variant.md) | An array element or tuple member narrowed to a variant of a tagged union: `t[1]._tag === "A" ? t[1].a : …` emits ill-typed Lean | translate | S |  | T-P6-104 |  | `done` | wf143-impl-T-P6-113 |
 | [T-P6-114](phases/P6-generality/tasks/T-P6-114-lean-probe-result-cache.md) | A Lean probe of a test whose inputs did not change reuses its recorded result | process | M | ★ | — |  | `done` | wf138-impl-T-P6-114 |
 | [T-P6-115](phases/P6-generality/tasks/T-P6-115-heavy-run-queue.md) | Heavy commands of all agents go through one machine-wide queue, and the merge train goes first | process | M | ★ | — |  | `done` | wf138-impl-T-P6-115 |
@@ -610,16 +610,16 @@ Sizes: S = 236, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-134](phases/P6-generality/tasks/T-P6-134-filter-that-narrows-a-union.md) | `xs.filter` with a callback that narrows a union (`filter((u) => typeof u === "string")`) emits ill-typed Lean | translate | M |  | T-P6-108 |  | `todo` | — |
 | [T-P6-135](phases/P6-generality/tasks/T-P6-135-value-form-of-a-record-member.md) | A union of primitives and one record (`string \| Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one | drt | M |  | T-P6-108 |  | `todo` | — |
 | [T-P6-136](phases/P6-generality/tasks/T-P6-136-queue-reads-the-idle-processor.md) | The heavy-run queue starts a run when the processor has room, instead of reading the load average | process | S | ★ | T-P6-115 |  | `done` | wf144-impl-T-P6-136 |
-| [T-P6-137](phases/P6-generality/tasks/T-P6-137-annotated-destructuring-declaration.md) | A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow | front | S | ★ | T-P6-108 |  | `todo` | — |
+| [T-P6-137](phases/P6-generality/tasks/T-P6-137-annotated-destructuring-declaration.md) | A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow | front | S | ★ | T-P6-108 |  | `claimed` | wf147-impl-T-P6-137 |
 | [T-P6-138](phases/P6-generality/tasks/T-P6-138-taken-elements-that-may-be-nil.md) | `const x = xs.pop()` (or `shift()`) on a local builder whose elements may be nil emits ill-typed Lean | translate | S |  | T-P6-127 |  | `todo` | — |
 | [T-P6-139](phases/P6-generality/tasks/T-P6-139-alias-of-a-tagged-union-with-a-nil.md) | An alias of a tagged union with a nil (`type M = U \| undefined`) loses the nil: `m === undefined` is emitted as `false` | front | M | ★ | — |  | `todo` | — |
 | [T-P6-140](phases/P6-generality/tasks/T-P6-140-option-of-a-union-narrowed-to-one-variant.md) | An option of a tagged union narrowed to one variant (`if (u?._tag === "B") …; return u?._tag`) is read as that variant's record and emits ill-typed Lean | translate | S |  | T-P6-128 |  | `todo` | — |
-| [T-P6-141](phases/P6-generality/tasks/T-P6-141-instance-into-an-optional-member.md) | A new instance passed as an interface with an optional member loses the method or getter that supplies it | front | S | ★ | T-P6-120 |  | `todo` | — |
+| [T-P6-141](phases/P6-generality/tasks/T-P6-141-instance-into-an-optional-member.md) | A new instance passed as an interface with an optional member loses the method or getter that supplies it | front | S | ★ | T-P6-120 |  | `claimed` | wf147-impl-T-P6-141 |
 | [T-P6-142](phases/P6-generality/tasks/T-P6-142-class-augmented-from-another-module.md) | A field that a module augmentation adds to a class is read or passed on without a refusal | front | S |  | T-P6-120 |  | `todo` | — |
 | [T-P6-143](phases/P6-generality/tasks/T-P6-143-e509-row-names-the-carriers.md) | The `TSL-E509` row of the diagnostics spec names the carriers with no codec (`unknown`, `RegExp`, `Date`, an Effect value) | process | S |  | T-TRK-55 |  | `done` | wf146-impl-T-P6-143 |
 | [T-P6-144](phases/P6-generality/tasks/T-P6-144-optional-field-of-an-object-prototype-name.md) | An optional field named as an Object.prototype member is read as absent where the object inherits it | front | S | ★ | T-P6-120 |  | `claimed` | wf146-impl-T-P6-144 |
 | [T-P6-145](phases/P6-generality/tasks/T-P6-145-tag-of-a-claimed-variant.md) | The tag of a value a type predicate narrowed wrongly (`claims(s) ? s._tag : …`) is emitted as the claimed variant's literal, a wrong value | translate | S | ★ | T-P6-140 |  | `todo` | — |
-| [T-P6-146](phases/P6-generality/tasks/T-P6-146-set-of-effect-values-codec.md) | `mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate` | translate | S |  | T-P6-143 |  | `todo` | — |
+| [T-P6-146](phases/P6-generality/tasks/T-P6-146-set-of-effect-values-codec.md) | `mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate` | translate | S |  | T-P6-143 |  | `claimed` | wf147-impl-T-P6-146 |
 | [T-P6-147](phases/P6-generality/tasks/T-P6-147-object-prototype-field-of-a-union-or-intersection.md) | A union or an intersection with an optional field of an Object.prototype name, mapped at its use, still reads it as absent | front | S | ★ | T-P6-108, T-P6-144 |  | `todo` | — |
 | [T-P6-148](phases/P6-generality/tasks/T-P6-148-named-default-export-class.md) | The record of `export default class C` has the id `#default`, and its members look for `#C` | front | S |  | T-P6-130 |  | `todo` | — |
 | [T-P6-149](phases/P6-generality/tasks/T-P6-149-unknown-tuple-member-narrowed-at-the-read.md) | A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === "string" ? t[0].length : 0` emits ill-typed Lean | translate | S |  | T-P6-111 |  | `todo` | — |
