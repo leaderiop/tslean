@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.7 · **Date:** 2026-12-02
+> **Document ID:** EL-COMP-018 · **Revision:** 1.8 · **Date:** 2026-12-24
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109) |
 
 ## What maps
 
@@ -60,12 +60,28 @@ The census's residual 69 `TSL-E103` declarations are classified:
   SURFACE with their sharp message (function-level refusal diagnostics were
   previously dropped, leaving census rows unattributable).
 
+## Literals beside a record (revision 1.8, T-P6-109)
+
+String and number literals beside exactly one record (`"full" | "long" | Style`)
+map to the `typeofUnion` with a record member of EL-COMP-005 §3, under the rules
+of that member: a record that a literal is assignable to stays refused
+(`TSL-E103`). The member of a kind is what a union of its literals alone maps to:
+string literals are their `enum`, number literals are `num`, one literal is
+itself. So the value a `typeof` test leaves has the member's type, and a `switch`
+over the string literals is still exhaustive.
+
+`string & {}` is `str`. It is TypeScript's spelling of `string` that keeps the
+literals beside it in a union apart, and `{}` excludes no string. String literals
+beside it are any string too: `"full" | (string & {})` is `str`, and
+`"full" | (string & {}) | Style` is the union of `str` and `Style`. The literals
+are lost to a claim, which can only make it weaker.
+
 ## What refuses
 
 | Shape | Code |
 | --- | --- |
 | non-discriminated unions (no common literal tag): the detail names each property every member declares with a literal in some member that fails the rule — optional in a member, not a literal in every member, a number literal, a string literal in one member and a boolean in another, or a value repeated in two members | `TSL-E103` |
-| unions mixing literal and object members | `TSL-E117` |
+| unions mixing literal and object members, except string and number literals beside exactly one record, with or without a `Date` | `TSL-E117` |
 | `Schema.Union` members without a literal `_tag`, or with properties outside the schema subset (`Schema.String`/`Finite`/`Number`/`Boolean`/`Literal`/`Array`/`Struct`) | `TSL-E103` (sharp detail) |
 | structurally recursive types beyond the unifier's depth bound during monomorphization | `TSL-E122` |
 
