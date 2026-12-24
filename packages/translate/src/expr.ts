@@ -1095,12 +1095,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (resultType.k !== "option" && !isNilType(resultType)) {
           return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\`, an option`)
         }
+        refuseChainOfBothNils(resultType, `the library call \`${expr.model}\``)
         const payload = ctx.names.fresh("v")
         const plain = rowCall(payload)
         const relation = resultType.k !== "option" ? "unit" : wraps ? "wrap" : "flatten"
         // `o?.ys.filter(x => x !== undefined)`: the member's own result is the type predicate's `W[]`, unwrapped as below
         const unwrap = plain.monadic && predicatePayload(form, receiverType, memberResult, ctx) !== undefined
-        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined, unwrap)
+        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined, unwrap)
       }
       const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
       // C03.25 (T-BLT-25): `JsMap.empty` names no value type, and a receiver position (`new Map<K, V>().size`) or the
@@ -1151,8 +1152,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (resultType.k !== "option" && !isNilType(resultType)) {
           return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\``)
         }
+        refuseChainOfBothNils(resultType, `the external call \`${expr.ext}\``)
         const payload = ctx.names.fresh("v")
-        return emitOptionalChainCall(receiver!, bindings, { fn: external, monadic: true, args: [payload, ...argDocs.map(arg)] }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
+        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: external, monadic: true, args: [payload, ...argDocs.map(arg)] }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
       }
       const applied = [external, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
@@ -2667,13 +2669,29 @@ function chainPayload(type: TsirType, types: TypeResolver): TsirType | undefined
   return resolved.k === "option" ? types.resolve(resolved.some) : undefined
 }
 
+/** The value of an optional-chain receiver as the `Option` the call is placed in: a `T | null | undefined` (the carrier
+ * `TsLean.Nilable`, T-P6-105) through `val?`, since either nil skips the call; any other receiver is that option already. */
+function chainOption(receiver: Emission, type: TsirType, types: TypeResolver): Emission {
+  const resolved = types.resolve(type)
+  if (resolved.k !== "option" || resolved.none !== "both") return receiver
+  return { bindings: receiver.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(receiver.doc)})`) }
+}
+
+/** A member that returns `null` (`o?.xs.reduce<number | null>(…)`) makes the chain's value `T | null | undefined`: its two
+ * nils come from different branches and the chain's `Option` has one. Refused, as for a field (`o?.f`, T-P6-56). */
+function refuseChainOfBothNils(result: TsirType, construct: string): void {
+  if (result.k === "option" && result.none === "both") {
+    refuse("TSL-E500", `${construct} on an optional-chain receiver whose value is \`T | null | undefined\` (the member returns \`null\`) has no emission`)
+  }
+}
+
 /** A call on the value of an optional chain (T-BLT-12, ECMA-262 §13.3.9): `o?.a.f(x)` evaluates `o`; when it is
  * `null` or `undefined` the whole chain, the evaluation of `x` included, is skipped and the value is `undefined`;
  * otherwise it is the plain call `o.a.f(x)`. So the arguments' bindings and the call are placed inside the `some`
  * branch, never before the test.
  *
- * `receiver` is the chain's value, an `Option` (already of the right depth, never re-wrapped); `payload` is the name the
- * unwrapped value goes by, which `call` already mentions (the row is applied to it, so an argument layout that reads the
+ * `receiver` is the chain's value, an `Option` ({@link chainOption}; of the right depth, never re-wrapped); `payload` is
+ * the name the unwrapped value goes by, which `call` already mentions (the row is applied to it, so an argument layout that reads the
  * receiver, `slice`'s absent end or a set's key kind, reads the value). `result` is the call's relation to the chain's
  * value: `wrap` (the call returns `U`, the chain `some U`), `flatten` (the call already returns the chain's `Option`:
  * `undefined` from the call and from the short-circuit are one value, `none`) or `unit` (the chain's value is

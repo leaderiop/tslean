@@ -181,6 +181,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/name-collision.test.ts",
   "packages/translate/test/narrow-translator-refusals.test.ts",
   "packages/translate/test/nested-option.test.ts",
+  "packages/translate/test/nilable-chain-calls.test.ts",
   "packages/translate/test/null-undef.test.ts",
   "packages/translate/test/nullish-binder.test.ts",
   "packages/translate/test/nullish-non-option-left.test.ts",
