@@ -3,7 +3,7 @@ id: T-P6-141
 title: "A new instance passed as an interface with an optional member loses the method or getter that supplies it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf147-impl-T-P6-141
 claimed_at: 2026-12-24T19:33Z
 size: S
@@ -54,8 +54,8 @@ Measured on the branch of T-P6-120 (base `ca0c0a0ad`), which changes the constru
 2. Cover each flow position of T-P3-14, or say which are unreachable.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/instance-into-optional-member.test.ts` → exit 0, red before the fix: an optional method, a required method, a getter and an inherited method are refused; an absent member is extracted
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/instance-into-optional-member.test.ts` → exit 0, red before the fix: an optional method, a required method, a getter and an inherited method are refused; an absent member is extracted
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -64,3 +64,22 @@ Measured on the branch of T-P6-120 (base `ca0c0a0ad`), which changes the constru
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T19:49Z · wf147-impl-T-P6-141 · in-progress → review
+- Did: `packages/front/src/ownership/exact.ts`: a flow whose conversion fills an optional field with `none` is refused `TSL-E305` when the value's class, or a base, has a method or a get accessor of that name, whatever the value's origin (`inheritedOnWidening`: the walk of `missingOnWidening` at a `prototype` position that holds at every depth). `packages/front/src/types/context.ts`: `declareType` notes those keys (`notePrototypeKeys`, a WeakMap by the record declaration's span object, as `noteArgumentNarrowings` does), read from `recordClassShape`. The TSIR alone does not say them: a refused method leaves no function there.
+- Flow positions (T-P3-14, instruction 2): each has a row in the test: let, return, assignment, argument, conditional arm, `??`, cast, literal field (required, optional, after a spread), array and tuple item, option, lambda result, callback, function value (result and parameter), record nested in a class, union variant, `string | I`, array method argument, parameter default, module constant. A thrown value: unreachable (a thrown type is inferred from the thrown values, T-P3-14). A field or element place (`o.f = c`): refused `TSL-E313`/`TSL-E314` before R-Exact.
+- Acceptance:
+  - `npx vitest run packages/front/test/instance-into-optional-member.test.ts` → exit 0, 43 passed; with `packages/front/src` stashed: 35 failed, 8 passed (the 7 admitted rows and the Node row).
+  - `npx vitest run` of the 21 affected files (front `*exact*`, `*flow*`, `*class*`, `*widen*`, `value-sources`; translate `convert`, `primitive-or-record-union`) → exit 0, 1537 passed.
+  - `npx vitest run packages/front`: not run, the reviewer's (§9.2). `pnpm check`: deferred to the sentinel (§9.2).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-141` → exit 0.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` for 71-census-freshness, 72-tsir-goldens, 85-extract-callers, 88-census-generality-fresh → exit 0 each.
+- Tree: the parent of this commit is 80bf9c9b8, tree 0075928c0; base 2d5898578. The 21 files and the check-steps ran before the rebase onto that base; the task test, typecheck and hygiene ran again after it.
+- Baseline-only: not measured (no full check).
+- Probes (13 hand-applied mutants, 12 killed; run with the task test and `flow-relations-below.test.ts`): the refusal removed → 35 rows; its `continue` removed → `parameter`, `field`, …; the prototype position not kept below the value → `nested`-kind rows and flow-relations-below; kept for every position → flow-relations-below; the key test dropped → `absentMember`; every missing field counted → `copy`; the option test dropped → `requiredMember`; methods, getters, inherited members not noted → their rows; statics noted → `absentBesideStatic`; the `statement` guard dropped → `genericOfClassField`. Survivor: the class-kind guard of `declareType`, equivalent: an interface is outside `recordClassShape` unless its body is empty, and then its record holds every property of its type, so no key of the noted set is ever missing from it.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: this entry.
+- Deviations: 1. touches +`packages/front/src/types/context.ts` (plan commit b8967c81a). 2. The claim commit dcec8f8eb left `check-plan` failing on `main` (V10: T-TRK-52 shares `exact.ts`) for a few minutes, until 028ca95aa added T-P6-141 to its `depends_on`. 3. EL-COMP-007 §6 does not state the rule yet: T-P6-110 holds the file; filed as T-P6-151.
+- Open: T-P6-151. An instance handed to an uncontracted external (`Array.from<I>([new C()])`) stays extracted: the external is opaque in Lean, nothing is filled with `none`. A `Map` of instances and a union of classes into `I` stay extracted and the translator refuses them (`TSL-E512`).
+- Next: the reviewer runs `packages/front` once and merges.
