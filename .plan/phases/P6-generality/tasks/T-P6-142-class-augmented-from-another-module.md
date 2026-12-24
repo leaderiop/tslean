@@ -3,7 +3,7 @@ id: T-P6-142
 title: "A field that a module augmentation adds to a class is read or passed on without a refusal"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf148-impl-T-P6-142
 claimed_at: 2026-12-24T22:04Z
 size: S
@@ -61,8 +61,8 @@ No silent wrong result was found: the translator or the Lean compiler stops each
 2. If the class must stay, refuse each position of *Why* instead, and amend `touches` (`lower/expr.ts`, `ownership/exact.ts`).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/augmented-class.test.ts` → exit 0, red before the fix: the program above, a script-file merge, and an augmentation that adds nothing (extracted)
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/augmented-class.test.ts` → exit 0, red before the fix: the program above, a script-file merge, and an augmentation that adds nothing (extracted)
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
@@ -71,3 +71,18 @@ No silent wrong result was found: the translator or the Lean compiler stops each
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-24T22:51Z · wf148-impl-T-P6-142 · in-progress → review
+- Did: one rule at the class (Instruction 1), in `recordClassShape` (`packages/front/src/types/classes.ts`), the predicate that the class lowering, the type collection, importers and `new` all read. A class whose instance type has a property, an index signature or a call signature that no class body declares is refused `TSL-E121` at the class; its uses are refused `TSL-E107` (a type position) or `TSL-E205` (`new`). `addedMember` asks the checker only when the class has another declaration or its base is merged in its own file. A class merged in its own file is skipped: its record is that of the whole type (T-P6-106, T-P6-120). `lower/module.ts`: one comment.
+- Found and covered, beyond *Why*: an added index signature was `extracted` too (`c["foo"]`); an added call signature stopped the whole extraction (`ts-lean internal error: call of local l:c, which is not a function value`); a class that extends a class merged in its own file has a record without the interface's member, and is refused by the same rule.
+- Measured, unchanged: an error class (`class C extends Error {}`) that is augmented keeps its row; every use tried (a widening, a read, a throw) was refused already.
+- Acceptance:
+  - `npx vitest run packages/front/test/augmented-class.test.ts` → exit 0, 20 passed. Red before the fix: with `packages/front/src` of `main`, 12 of the refusal rows then written failed; the two rows on merged bases further up were added later and were not run against `main`.
+  - Mutants, 16 applied, 16 killed. By `augmented-class.test.ts`: rule off → "a field"; own-merge skip removed → "the merged base of a base"; own merge always true / any interface / any statement of the name → "a field", "the merged base of a base", "a field"; `mergedBase` ignored / its guard inverted → "the merged base of a base"; declaration count never asks → "a field"; `merged` dropped on a derived class → "a derived class merged in its own file"; `merged` dropped on a base → "the merged base of a base"; index signature → "an index signature"; call signature → "a call signature"; property → "a field"; `inClass` inverted → "a field"; `some` → `every` → "its own field again". By `lower-panic.test.ts` "the sweep's list": declaration count always asks (it changes cost, not an outcome).
+  - `npx vitest run packages/front` → not run: the reviewer's (§9.2). `pnpm check` → deferred to the sentinel (§9.2).
+- Gates on the tree rebased onto `main` e6e8e9121, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; 30 test files (the class, merge, overload and panic-sweep files of front, 2 of translate, 3 of `tests/`), 1495 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-142`.
+- Deviations:
+  - `touches` amended on `main`: `types/classes.ts`, `fixtures/panic-classes/augmented.ts`, `fixtures/panic-classes/tsconfig.json`.
+  - A §6.3 slip, undone: the amendment for `packages/front/test/support/lower-panic-sweep.ts` was refused (T-P6-139 holds it), and my script edited the file in this worktree all the same. The edit was reverted uncommitted, and no result above was measured with it. The rule now makes no new read on the fixtures of that list, so the file needs no change.
+  - The exhaustive panic run (`PANIC_SAMPLES=100000`), which the sweep's header asks for when a fixture of the sweep changes, was not run: it covers `panic` and `panic-packages`, and this change is to `panic-classes`.
+- Hubs: none held. Open: none.
