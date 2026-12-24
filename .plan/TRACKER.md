@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 32 |
-| `claimed` | 10 |
+| `todo` | 31 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -611,7 +611,7 @@ Sizes: S = 239, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-135](phases/P6-generality/tasks/T-P6-135-value-form-of-a-record-member.md) | A union of primitives and one record (`string \| Options`) has a `tsl-value/0` form, so the DRT runs the functions that take one | drt | M |  | T-P6-108 |  | `claimed` | wf147-impl-T-P6-135 |
 | [T-P6-136](phases/P6-generality/tasks/T-P6-136-queue-reads-the-idle-processor.md) | The heavy-run queue starts a run when the processor has room, instead of reading the load average | process | S | ★ | T-P6-115 |  | `done` | wf144-impl-T-P6-136 |
 | [T-P6-137](phases/P6-generality/tasks/T-P6-137-annotated-destructuring-declaration.md) | A destructuring declaration with a type annotation (`const { a }: { a: Len } = { a: xs }`) binds its names at the annotated type, so R-Exact judges the flow | front | S | ★ | T-P6-108 |  | `done` | wf147-impl-T-P6-137 |
-| [T-P6-138](phases/P6-generality/tasks/T-P6-138-taken-elements-that-may-be-nil.md) | `const x = xs.pop()` (or `shift()`) on a local builder whose elements may be nil emits ill-typed Lean | translate | S |  | T-P6-127 |  | `todo` | — |
+| [T-P6-138](phases/P6-generality/tasks/T-P6-138-taken-elements-that-may-be-nil.md) | `const x = xs.pop()` (or `shift()`) on a local builder whose elements may be nil emits ill-typed Lean | translate | S |  | T-P6-127 |  | `claimed` | wf146-impl-T-P6-138 |
 | [T-P6-139](phases/P6-generality/tasks/T-P6-139-alias-of-a-tagged-union-with-a-nil.md) | An alias of a tagged union with a nil (`type M = U \| undefined`) loses the nil: `m === undefined` is emitted as `false` | front | M | ★ | — |  | `claimed` | wf147-impl-T-P6-139 |
 | [T-P6-140](phases/P6-generality/tasks/T-P6-140-option-of-a-union-narrowed-to-one-variant.md) | An option of a tagged union narrowed to one variant (`if (u?._tag === "B") …; return u?._tag`) is read as that variant's record and emits ill-typed Lean | translate | S |  | T-P6-128 |  | `done` | wf146-impl-T-P6-140 |
 | [T-P6-141](phases/P6-generality/tasks/T-P6-141-instance-into-an-optional-member.md) | A new instance passed as an interface with an optional member loses the method or getter that supplies it | front | S | ★ | T-P6-120 |  | `claimed` | wf147-impl-T-P6-141 |
