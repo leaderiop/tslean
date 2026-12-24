@@ -337,7 +337,9 @@ function patternElements(pattern: Node): readonly Node[] {
  * pattern reads its value into a temp of its own and destructures that. An element with a default value (`[a = e]`,
  * `{ k = e }`) is bound to the default's selection over its read (`defaultedRead`, T-P6-86). The forms whose meaning is
  * not these reads are refused before anything is lowered (`refusePatternForms`), and so is a value that is not an array or a tuple
- * (an array pattern runs the iterator protocol) or not a record (an object pattern). */
+ * (an array pattern runs the iterator protocol) or not a record (an object pattern). With an annotation
+ * (`const <pattern>: T = e`) the temp is declared `T`, as `const x: T = e` declares `x`: `e` flows into `T` there, so that
+ * flow is judged (R-Exact) and converted as any other, and the names are read at `T` (T-P6-137). */
 function lowerPatternDeclaration(ctx: LowerContext, declaration: VariableDeclaration, mutable: boolean): LoweredStatements {
   const pattern = declaration.name
   const form = refusePatternForms(ctx, pattern)
@@ -351,11 +353,13 @@ function lowerPatternDeclaration(ctx: LowerContext, declaration: VariableDeclara
   const init = hoisted?.value ?? lowerExpr(ctx, declaration.initializer)
   if (isDiagnostic(init)) return init
   // An annotated declaration's value has the annotation for contextual type, which is evidence.
-  const untyped = (declaration as unknown as { readonly type?: Node }).type === undefined
-    ? refusePatternTypedValue(ctx, pattern, declaration.initializer)
-    : undefined
+  const annotation = (declaration as unknown as { readonly type?: Node }).type
+  const untyped = annotation === undefined ? refusePatternTypedValue(ctx, pattern, declaration.initializer) : undefined
   if (untyped !== undefined) return untyped
-  const bound = destructure(ctx, pattern, init, mutable)
+  // An index read that may be absent where the checker does not say so (T-P6-90) is not a value of the annotation: it
+  // keeps the type it holds, an option, which no pattern reads.
+  const absent = absentElementType(ctx, declaration.initializer, init) !== undefined
+  const bound = destructure(ctx, pattern, init, mutable, annotation === undefined || absent ? init.type : typeAt(ctx, annotation))
   if (isDiagnostic(bound)) return bound
   pushAll(out, bound)
   return out
@@ -403,14 +407,14 @@ function refusePatternTypedValue(ctx: LowerContext, pattern: Node, value: Node):
   return "code" in own ? refusePatternReceiver(ctx, pattern, own) : undefined
 }
 
-/** Bind every name of `pattern` to its read of `value`, after holding `value` in a synthesized immutable temp (every
- * read is its own node: a TSIR node stands at one flow position only). */
-function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, mutable: boolean): LoweredStatements {
-  const receiver = refusePatternReceiver(ctx, pattern, value.type)
+/** Bind every name of `pattern` to its read of `value`, after holding `value` in a synthesized immutable temp of type
+ * `type` (every read is its own node: a TSIR node stands at one flow position only). */
+function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, mutable: boolean, type: TsirType = value.type): LoweredStatements {
+  const receiver = refusePatternReceiver(ctx, pattern, type)
   if (receiver !== undefined) return receiver
   const id = freshSynthesizedLocal(ctx, PATTERN_TEMP_BASE)
-  const out: TsirStmt[] = [ { k: "let", id, name: `${PATTERN_TEMP_BASE}'`, type: value.type, mutable: false, init: value } ]
-  const names = bindPatternNames(ctx, pattern, { id, type: value.type, span: value.span }, mutable)
+  const out: TsirStmt[] = [ { k: "let", id, name: `${PATTERN_TEMP_BASE}'`, type, mutable: false, init: value } ]
+  const names = bindPatternNames(ctx, pattern, { id, type, span: value.span }, mutable)
   if (isDiagnostic(names)) return names
   pushAll(out, names)
   return out
