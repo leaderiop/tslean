@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 31 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 510 |
+| `done` | 511 |
 | `dropped` | 18 |
 | **total** | **577** |
 
@@ -585,7 +585,7 @@ Sizes: S = 239, M = 255, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-109](phases/P6-generality/tasks/T-P6-109-string-literals-beside-a-record.md) | A union of string literals, `string & {}` and one record (tempo's `Format`) maps to a sum, not `TSL-E117` | front | S |  | T-P6-108 |  | `todo` | — |
 | [T-P6-110](phases/P6-generality/tasks/T-P6-110-values-handed-to-supplied-functions.md) | A record handed to a function the caller supplies (`ps.filter(partFilter ?? …)`, `diffUnit(current, target)`) is refused `TSL-E309`: decide what may admit it | front | M |  | T-P6-91, T-P6-98 |  | `claimed` | wf147-impl-T-P6-110 |
 | [T-P6-111](phases/P6-generality/tasks/T-P6-111-typeof-value-and-tuple-of-unknown-in-reference-run.md) | The reference run of a constant answers false for `typeof x` read as a value, and refuses a nil member of a tuple of `unknown` | translate | S |  | T-P6-107, T-TRK-53 |  | `done` | wf146-impl-T-P6-111 |
-| [T-P6-112](phases/P6-generality/tasks/T-P6-112-array-of-nils-into-unknown.md) | An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build | translate | S |  | T-P6-107 |  | `claimed` | wf147-impl-T-P6-112 |
+| [T-P6-112](phases/P6-generality/tasks/T-P6-112-array-of-nils-into-unknown.md) | An array literal of only `undefined` and `null` passed as `unknown` emits Lean that does not build | translate | S |  | T-P6-107 |  | `done` | wf147-impl-T-P6-112 |
 | [T-P6-113](phases/P6-generality/tasks/T-P6-113-index-reads-narrowed-to-a-variant.md) | An array element or tuple member narrowed to a variant of a tagged union: `t[1]._tag === "A" ? t[1].a : …` emits ill-typed Lean | translate | S |  | T-P6-104 |  | `done` | wf143-impl-T-P6-113 |
 | [T-P6-114](phases/P6-generality/tasks/T-P6-114-lean-probe-result-cache.md) | A Lean probe of a test whose inputs did not change reuses its recorded result | process | M | ★ | — |  | `done` | wf138-impl-T-P6-114 |
 | [T-P6-115](phases/P6-generality/tasks/T-P6-115-heavy-run-queue.md) | Heavy commands of all agents go through one machine-wide queue, and the merge train goes first | process | M | ★ | — |  | `done` | wf138-impl-T-P6-115 |
