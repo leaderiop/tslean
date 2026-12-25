@@ -17,6 +17,8 @@ export const nilsFirst = (n: number): U | null | undefined => (n <= 0 ? (n === 0
 // One nil in the outer arm, the other beside the variant.
 export const outerNull = (n: number): U | null | undefined => (n === 0 ? null : n > 0 ? { _tag: "A", a: n } : undefined)
 export const outerUndef = (n: number): U | null | undefined => (n === 0 ? undefined : n > 0 ? { _tag: "A", a: n } : null)
+// The variant last in the inner conditional: its first arm is a nil, but it does not hold only nils.
+export const variantLast = (n: number): U | null | undefined => (n === 0 ? null : n < 0 ? undefined : { _tag: "A", a: n })
 // The conditional of the nils two levels down.
 export const deep = (n: number): U | null | undefined =>
   n > 1 ? { _tag: "A", a: n } : n > 0 ? { _tag: "A", a: 0 } : n === 0 ? null : undefined
@@ -55,3 +57,5 @@ export const text = (n: number): string | null | undefined => (n > 0 ? "x" : n =
 export const literalField = (n: number): { readonly l: "x" | "y" | null | undefined } => ({ l: n > 0 ? "x" : n === 0 ? null : undefined })
 // The inner conditional holds the union, not only the nils: it keeps its own type.
 export const notOnlyNils = (n: number, u: U): U | null | undefined => (n > 1 ? { _tag: "A", a: n } : n === 0 ? null : n > 0 ? u : undefined)
+// The same for an arm that is a nilable value: it may be a nil, but it is not one.
+export const nilableArm = (n: number, u: U | null): U | null | undefined => (n > 1 ? undefined : n === 0 ? null : u)

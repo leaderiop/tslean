@@ -20,11 +20,12 @@ interface Row {
 
 /** Positive (a variant), zero (one nil) and negative (the other); 1 and 2 separate the two variant arms of `deep`, -1 and -2 the nils of `threeNils`. */
 const NS = [2, 1, 0, -1, -2]
-const FNS = ["inner", "innerSwapped", "nilsFirst", "outerNull", "outerUndef", "deep", "threeNils", "threeNilsFirst", "bothVariants", "alias", "own", "returned", "annotated", "argument", "field", "element", "unknownArgument", "numeric", "literal", "text", "literalField"]
+const FNS = ["inner", "innerSwapped", "nilsFirst", "outerNull", "outerUndef", "variantLast", "deep", "threeNils", "threeNilsFirst", "bothVariants", "alias", "own", "returned", "annotated", "argument", "field", "element", "unknownArgument", "numeric", "literal", "text", "literalField"]
 
 const ROWS: readonly Row[] = [
   ...FNS.flatMap((fn) => NS.map((n) => ({ fn, args: [n] }))),
-  ...["whole", "notOnlyNils"].flatMap((fn) => NS.map((n) => ({ fn, args: [n, { _tag: "B", b: "bee" }] }))),
+  ...["whole", "notOnlyNils", "nilableArm"].flatMap((fn) => NS.map((n) => ({ fn, args: [n, { _tag: "B", b: "bee" }] }))),
+  { fn: "nilableArm", args: [1, null] },
 ]
 
 interface Emitted {
@@ -103,6 +104,8 @@ describe("a conditional of one variant of a tagged union and both nils (T-P6-152
     expect(types("threeNilsFirst")).toEqual(["UA?both", "UA?both", "UA?both"])
     expect(types("outerNull")).toEqual(["UA?both", "UA?undef"])
     expect(types("outerUndef")).toEqual(["UA?both", "UA?null"])
+    expect(types("variantLast")).toEqual(["UA?both", "UA?undef"])
+    expect(types("nilableArm")).toEqual(["U?both", "U?null"])
   })
 
   it("control: a guard that gives one nil for the other is rejected by the same probe", { timeout: 900000 }, async () => {
