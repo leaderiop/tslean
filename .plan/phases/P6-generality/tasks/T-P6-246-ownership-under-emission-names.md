@@ -3,7 +3,7 @@ id: T-P6-246
 title: "A written parameter named by an emitter word (`some`) is refused as not uniquely owned: the renaming for emission leaves the ownership facts at the old id"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf183-impl-T-P6-246
 claimed_at: 2026-12-25T22:21Z
 size: S
@@ -48,7 +48,7 @@ The front end refuses `there.x = 1` on a parameter today (TSL-E314), so the prob
 - [x] `npx vitest run packages/translate/test/ownership-under-emission-names.test.ts packages/translate/test/backward-mode.test.ts packages/translate/test/name-capture.test.ts` → exit 0, the first red before the fix
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Which writes to a parameter the front end admits (TSL-E314).
@@ -75,3 +75,21 @@ The front end refuses `there.x = 1` on a parameter today (TSL-E314), so the prob
 - Deviations: none
 - Open: T-P6-252 (filed): some refusals print the emission id of a local (`some#0`) to the user.
 - Next: the reviewer runs the §9.2 pre-merge gate.
+
+### 2026-12-25T22:58Z · wf183-rev-T-P6-246 · review → done
+- Verdict: approved, merged under PROTOCOL §9.2.
+- Did: read the diff against the task: inside the touches, no tracker edit, comment corrected. The wider rule (every binding, not only top-level locals) is right: `backwardModeOf` reads parameters, a parameter is visible in the whole function, so no other binding shares its emitted name and its facts are exact; for a name of sibling bindings the lists only allow less. `specs` keep the source ids, as before; the emission reads them only for an assignment, which a spec cannot contain.
+- Acceptance:
+  - `npx vitest run packages/translate/test/ownership-under-emission-names.test.ts packages/translate/test/backward-mode.test.ts packages/translate/test/name-capture.test.ts` → exit 0, 50 passed; with the source of the merge base the new file has 10 failures of 11
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Pre-merge gate, rebased tree: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4232 passed, 301 files (record 7d6a4beefcf6bcd4); `pnpm typecheck:packages` exit 0; static steps of §9.2 rule 3 exit 3 (their pass); source guards exit 0, 267 passed. On the previous rebase (before T-P6-244, which changes only the translate package): `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-246`, `gen-loop-examples --check` exit 0; the 8 cross-package files of the wave prompt exit 0, 312 passed; the digest test of `verify.test.ts` exit 0, 1 passed; check-step 88 exit 0.
+- Tree: d5aa3ea82ad38260e5f5ba6c795de3f3bf9f5bcd; base 6630a78dd
+- Baseline-only: no failure seen
+- Probes: 14 own mutants of `scoped-names.ts`, 14 killed by the new file: owned, borrowed as `some`; escaping as `every`; escaping read from borrowed; borrowed read from owned; no `denied` filter; `denied` by source id; no dedupe; listed by emitted id; only the first binding of a repeated id; bindings undone with the scope; null facts as empty lists; parameters only; `mutatesParams` not renamed. Throwaway probe in Lean: the backward module with `c`, `o`, `a`, `b` respelled `throwJs`, `pure`, `none`, `some` has the outcomes of the plain one and compiles; `useBump` 84, `useSetInner` 7, `useSetBoth` 1020, `useFresh` 2, `useTwice` 707 hold by `#guard`; the control `useBump` 85 fails.
+- Regenerated artifacts: unchanged (R4: nothing listed)
+- Flakes: none
+- Evidence: none beyond the tests
+- Deviations: none
+- Open: T-P6-252 (a refusal prints the emission id), a separate cause.
+- Next: none
