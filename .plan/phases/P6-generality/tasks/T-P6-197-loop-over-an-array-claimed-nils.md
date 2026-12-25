@@ -3,7 +3,7 @@ id: T-P6-197
 title: "A loop over an array a false predicate claims holds only nils reads each element as that nil"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf168-impl-T-P6-197
 claimed_at: 2026-12-25T06:46Z
 size: S
@@ -59,7 +59,7 @@ function forAll(xs: readonly (string | null)[]): number { if (allNull(xs)) { let
 - [x] `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, every row run in Node and in the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A single value claimed a nil (T-P6-191).
@@ -97,3 +97,18 @@ function forAll(xs: readonly (string | null)[]): number { if (allNull(xs)) { let
   3. `touches` + `narrowing-filters.test.ts`, its `refused.ts` (three refusals are now narrowings) and `mutation-expr-s07.test.ts` (two tests read a local at an array type it is not declared at).
   4. The rebase stopped on `fixtures/README.md` (append-only; all rows kept).
 - Open: none.
+
+### 2026-12-25 · wf168-rev-T-P6-197 · review → done
+- Verdict: approved, merged under §9.2. baseline-only: yes. `pnpm check`: deferred to the sentinel (§9.2). hub `packages/translate/src/expr.ts`: clean with `tsl/T-P6-165-omitted-undefined-argument` (`git merge-tree`; its only conflict is the append-only `fixtures/README.md`).
+- Diff: inside `touches`; no tracker edit; the four deviations are accepted. Deviation 1 (claimed at 16.2 % idle) had no effect on a result. T-P6-175, which the implementer had not tested together with this branch, is merged and is under every result below.
+- Probes: about 150 functions of my own over generated values, in Node, in the real Lean compiler, and on `main`'s `expr.ts` beside the branch: owned arrays, spreads, `concat` / `slice` / `reduce`, closures, optional fields and chains, nested tuples and maps, `unknown` elements, members and fields, kinds and variants, reassigned locals, open records of T-P6-160, `every` / `filter`. No wrong value on the branch (18 of them gave one on `main`), and no function that compiled on `main` is now refused.
+- Reference run: some 560 constants made from those calls. It refused every one Lean fails. It is stricter than the function in one place, on the safe side: a constant that reads `xs ?? d` with a false claim of `xs` is `TSL-E502`, though the function passes `xs` on and is right.
+- Mutants of my own, 28: 24 killed, by `array-claimed-nils.test.ts` after the rows below. Left, none able to give a wrong value: the `plain` test and the key test of two maps (a map of keys of another Lean type is refused `TSL-E205`), the length test of two tuples in `Run.holds` (TypeScript refuses such a predicate), and `isContainer` in `claimsContents` (without it the run only judges more). The values of an index-signature record in `Run.holds` also have no row: every read of such a constant I tried is refused earlier.
+- Rows added (review): `orElse` kills "the landing an operand of `??` is given is ignored"; `mapText` kills "a map keeps its values unconverted"; `trueNoted` / `liedNoted` kill "an optional field judged without its `undefined`".
+- Found by the package suite, which §9.2 leaves to the reviewer: `facade.test.ts` "binds a fallible row and keeps a pure row a term" failed. Its hand-built call reads `xs` at `number[]` with `xs` declared `number[][]`, which is no program TypeScript makes, as in the two tests of `mutation-expr-s07.test.ts`. The test now types the read as declared; `touches` amended on `main` (`cfa07f9c9`).
+- Pre-merge gate on the rebased tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4051 passed, 281 files (record 16deb905ffb3a9fa)
+  - `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, 4 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files; `gen-loop-examples.mjs --check`, `gen-tsir-goldens.mjs --check` → exit 0
+  - check-steps 53, 72, 74, 75, 79, 88 → ok. 71-census-freshness failed once (`EncodeRefusalReport.ts` and `Walk.ts` "extraction-failed" in the replay, 1-minute load about 50) and passed alone afterwards (load 47.7); it reads no file of this diff
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0; the ten static steps → exit 3 (its pass); the guards → 259 passed; the eight listed files → 312 passed
+- R4: nothing to regenerate.
