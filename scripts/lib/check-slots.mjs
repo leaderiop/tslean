@@ -79,7 +79,10 @@ export const MAX_START_LOAD = 24
 /** The pause between two starts under the load guard: the 1-minute load shows a new run late. */
 export const START_SETTLE_MS = 60_000
 
-/** Processor time since boot, in ticks over all cores: `{ idle, total }`, or null where `file` cannot be read. */
+/**
+ * Processor time since boot, in ticks over all cores: `{ idle, total }`, or null where `file` cannot be read. `idle` is the time a
+ * run of the queue can have: idle time, and the time of niced processes, which the scheduler takes back for a run at the normal priority.
+ */
 export function readCpuTimes(file = "/proc/stat") {
   let text
   try {
@@ -90,7 +93,7 @@ export function readCpuTimes(file = "/proc/stat") {
   // user nice system idle iowait irq softirq steal; the guest times after them are already part of user and nice.
   const ticks = (/^cpu +(.*)$/m.exec(text)?.[1] ?? "").trim().split(/\s+/).slice(0, 8).map(Number)
   if (ticks.length < 8 || !ticks.every(Number.isFinite)) return null
-  return { idle: ticks[3] + ticks[4], total: ticks.reduce((sum, value) => sum + value, 0) }
+  return { idle: ticks[1] + ticks[3] + ticks[4], total: ticks.reduce((sum, value) => sum + value, 0) }
 }
 
 /** The idle share of the processor between two readings, or null when no time passed between them. */

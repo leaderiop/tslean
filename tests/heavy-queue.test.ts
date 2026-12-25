@@ -514,7 +514,7 @@ describe("the idle guard (T-P6-136)", () => {
       writeFileSync(file, text)
       return readCpuTimes(file)
     }
-    expect(read("cpu  1 2 4 8 16 32 64 128 256 512\ncpu0 9 9 9 9 9 9 9 9 9 9\n"), "iowait is idle, guest time is not counted twice").toEqual({ idle: 24, total: 255 })
+    expect(read("cpu  1 2 4 8 16 32 64 128 256 512\ncpu0 9 9 9 9 9 9 9 9 9 9\n"), "iowait and niced time are free for a run, guest time is not counted twice").toEqual({ idle: 26, total: 255 })
     for (const text of ["", "intr 1 2 3 4 5 6 7 8\n", "cpu  1 2 3 4\n", "cpu  1 2 3 x 5 6 7 8\n"]) expect(read(text), text).toBe(null)
     expect(idleShare({ idle: 1, total: 4 }, { idle: 2, total: 8 })).toBe(0.25)
     expect(idleShare({ idle: 1, total: 4 }, { idle: 1, total: 4 })).toBe(null)
