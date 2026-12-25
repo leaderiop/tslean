@@ -1263,8 +1263,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           if (run.length > 0) flush()
           // `[...set]` iterates the set's values in insertion order: the
           // spread contributes a `List` of the set's elements, not the set.
-          const spread = item.value.type.k === "set" ? setValues(arg(e.doc), item.value.type.elem) : arg(e.doc)
-          segments.push(spread)
+          segments.push(item.value.type.k === "set" ? setSpread(arg(e.doc), item.value.type.elem, item.value, expr.type, ctx) : arg(e.doc))
         } else {
           run.push(render(e.doc))
         }
@@ -2856,6 +2855,15 @@ function mapEntries(map: string, key: TsirType): string {
  * `setKey(T)` builds, so the other constructors cannot occur. */
 function setValues(set: string, elem: TsirType): string {
   return `(_root_.List.filterMap (fun k => match k with | ${setKey(elem)} x => some x | _ => none) (TsLean.JsSet.values ${set}))`
+}
+
+/** The set spread `[...set]` as a segment of an array literal of type `literal`: the set's values, converted to the elements
+ * of the literal (`[...s, null]` holds options) as a spread array is (T-P6-153). A pair with no conversion is refused. */
+function setSpread(set: string, elem: TsirType, value: TsirExpr, literal: TsirType, ctx: DeclarationScope): string {
+  const at: ConversionSite = { rule: "element", path: siteOf(ctx.flows, value)?.path ?? "items" }
+  const converted = conversion({ k: "array", elem, readonly: true }, literal, at, ctx)
+  if (converted instanceof TranslatorRefusal) throw converted
+  return arg(applyConversion(pure(raw(setValues(set, elem))), converted, ctx).doc)
 }
 
 /** The built-in `length` row for a receiver type: the array row, or the string

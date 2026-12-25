@@ -277,6 +277,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/literal-keyed-collections.test.ts",
   "packages/translate/test/void-element-reads.test.ts",
   "packages/translate/test/array-of-nils-into-unknown.test.ts",
+  "packages/translate/test/set-spread-beside-a-nil.test.ts",
   "packages/translate/test/unknown-inspection.test.ts",
   "packages/translate/test/unknown-holder-loop.test.ts",
   "packages/translate/test/unknown-constructor-match.test.ts",
