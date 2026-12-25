@@ -60,7 +60,7 @@ The emission appends the `List JsNum` of the set to a `List (Option _)` (`List (
 
 ### 2026-12-25T02:56Z · wf153-impl-T-P6-153 · in-progress → review
 - Did: `setSpread` in `packages/translate/src/expr.ts` (new; called by the `array` case) converts the listed values of a set to the element type of the literal through `conversion`/`applyConversion`; a pair with no conversion is refused `TSL-E512` at the item's flow path. New test and fixture `set-spread-beside-a-nil`; provenance row in `fixtures/README.md`; one `SPAWNING_TESTS` entry in `vitest.config.ts`.
-- Red first: with `expr.ts` of `main` and a first version of the fixture, Lean reports `HAppend (List JsNum) (List (Option _))`, `HAppend (List (Option _)) (List JsNum)` and the two `Nilable` forms (null, undefined and both; spread first and last). The declared and `unknown` slots were not isolated in that run (Lean stopped at 100 errors); the first mutant below leaves the values unconverted on the final fixture and is red.
+- Red first: with `expr.ts` of `main` and the final fixture, the Lean test exits 1 with 27 `HAppend` failures (`List JsNum` against `List (Option _)`, `List (Nilable _)` and the reverse orders, strings, booleans and a union of kinds): the 26 functions that append a set to wider elements, at the literal's own type, a declared and an `unknown` slot, and the constant.
 - Acceptance:
   - `npx vitest run packages/translate/test/set-spread-beside-a-nil.test.ts` → exit 0, 3 passed (28 functions and 2 constants, Node against Lean)
   - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
