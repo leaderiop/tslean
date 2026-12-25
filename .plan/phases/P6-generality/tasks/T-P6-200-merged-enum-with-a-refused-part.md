@@ -12,6 +12,7 @@ depends_on: [T-P6-194]
 human_gate: null
 touches:
   - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/classes.ts"
   - "packages/front/test/merged-enum-refused-part.test.ts"
   - "packages/front/test/fixtures/merged-enum-refused-part/**"
   - "fixtures/README.md"
