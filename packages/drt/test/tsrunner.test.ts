@@ -503,6 +503,23 @@ describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
     expect(runner.faults()[0]).toMatchObject({ afterCall: 2 })
   })
 
+  // The report quotes the text, and the confirmation of a `fault` looks for the same one on a fresh worker that settles (spec 009 section 8.3: "with the same text").
+  it("T-P6-196: every idle death is a fault of its own, with the text of the same death in the final settle", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation: "per-module", settleMs: HANG_BOUND_MS })
+    opened.push(runner)
+    for (const _ of [0, 1]) {
+      expect(await runner.run([call("exitLater", scaled(20))])).toMatchObject([{ k: "returned", value: 1 }])
+      await until("the exit of the idle worker", () => workerGone(runner))
+    }
+    // Queued behind the call, so the third worker dies in the settle and never idle.
+    const running = runner.run([call("exitLater", scaled(20))])
+    await watched(runner.settle(), "the settle the exit ends")
+    expect(await running).toMatchObject([{ k: "returned", value: 1 }])
+    const text = runner.faults()[0]!.message
+    expect(runner.faults()).toEqual([{ message: text, afterCall: 0 }, { message: text, afterCall: 1 }, { message: text, afterCall: 2 }])
+    expect(runner.restarts, "the third death, and only it, was in the settle").toBe(1)
+  })
+
   it("T-P6-196: an idle death respects the bound of the fault log (the first 1000)", async () => {
     const runner = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation: "per-module" })
     opened.push(runner)
