@@ -3,7 +3,7 @@ id: T-P6-222
 title: "A constant that reads a long text (`T.length + 1` with 200 units) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf179-impl-T-P6-222
 claimed_at: 2026-12-25T15:02Z
 size: S
@@ -68,9 +68,9 @@ export const textLength = text.length + 1
 3. A short text loses no emission: `constant-initialiser-17.test.ts` stays green.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows below the limit and a located refusal above it for each form
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows below the limit and a located refusal above it for each form
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -78,3 +78,38 @@ export const textLength = text.length + 1
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T16:23Z · wf179-impl-T-P6-222 · in-progress → review
+- Did:
+  - `funs.ts#emitConstant`: the completion proof of a constant is `(by decide +kernel)`, not `_root_.rfl`. The kernel evaluates it, no axiom is added and the proposition is the same.
+  - `lean/TsLean/String.lean`: `ofString` decodes the UTF-8 bytes in one structural pass, where `String.toList` is a well-founded recursion. `append`, `strictEq` and `DecidableEq JsString` go along the list of units. `ofString_eq` and `append_eq` state the former definitions; no existing statement changes. `Map.lean`: `sameValueZero` of two texts is `==`. Four proof scripts adapted, statements unchanged.
+  - `model-run.ts`: `UNIT_COST` is gone. `Run.read`, `compares`, `test` and `keyed` count the text a run reads, in one place, and a text only passed on costs nothing. `TEXT_LIMIT` is 1200 bytes for one text, `TEXT_BUDGET` 10000 for one constant. `parseInt`, `parseFloat` and `Number` count the same way.
+  - EL-COMP-008 1.121, CCR-EL-398 (`spec/README.md` 1.404).
+- Measured (Lean 4.34.0):
+  - `rfl`: 100 units pass, 200 fail, in every form of the Why section.
+  - `by decide +kernel` with the former definitions: 200 units 8 s, 400 units 43 s, 2000 fail.
+  - With the new ones: 1500 units in 2 to 5 s for the whole Lean run, whatever the form. A literal of 1600 bytes passes and one of 1800 is `(kernel) deep recursion detected`, whatever its characters.
+  - `set_option maxRecDepth` in the emission lets 20000 units pass, but the kernel replay of the audit has the default depth and would reject them. It is not used, which is why a refusal stays above 1200 bytes.
+  - The audit program, run on the compiled `input.ts` fixture (texts at the limit), reports no finding.
+- Acceptance:
+  - `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, 58 tests. Red with `_root_.rfl` put back in `funs.ts`: both Lean rows fail. 26 forms at 200 and at 1196 units and four character widths at 1200 bytes are Node's value; each form at 2000 units is a located refusal, and Lean rejects each when it is emitted unchecked.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` `--check` → exit 0 each
+  - 49 affected test files (every one that names `model-run`, `TSL-E502` or the proof, `mutation-expr-s*`, `tests/vitest-projects.test.ts`) → exit 0, 1483 tests; `constant-initialiser-17.test.ts` is among them
+  - check-steps 10 to 13, 49 to 53, 60, 70, 71 (both), 72 to 86, 88, 89 → all passed (before the rebase over T-P6-154); the static ones again after it → exit 0
+  - 16 guard, `elaboration-depth-spec` and `check-plan` test files → exit 0, 526 tests; `packages/cli/test/verify.test.ts` → exit 0, 22 tests
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `check-lean-axioms TsLean`, `check-lean-axioms TsLeanProofs` → exit 0
+  - `node scripts/check-plan.mjs --touches-diff T-P6-222` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Tree: f1d15233961eee58f1bef0e4ed44503f74a62f08 before this entry; base 6f39b88ad
+- Baseline-only: not run (no full check)
+- Probes: 69 mutants of `model-run.ts`, one per guard, branch and charge. 64 killed at once. Four survivors got a row in `constant-long-text.test.ts` and are killed: the texts of a compared set, those of a compared map, a nil on the left of `===`, the test of a conditional spread. The fifth showed a dead charge in `fromEntriesRow`, always below the one of its seeding, which is deleted. The proof put back to `rfl` → "is Node's value in Lean". Four mutants of `String.lean` (the 3-byte bound, the `0xFFFF` bound, the low surrogate, the order of `append`) → `ofString_eq` or `append_eq` no longer proves.
+- Regenerated artifacts: goldens, Lean corpus and loop examples unchanged. Digest and `.reports/tsl/verify/report.json` regenerated: claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) identical; 341 of 956 theorems lose axioms (`Classical.choice` mostly), none gains one; the replay counts 2852 declarations, 2851 before.
+- Flakes: none.
+- Evidence: the numbers above; probes in the worktree's `.tmp/cal`.
+- Deviations:
+  1. Estimate miss: a second area (Lean library, four proof scripts, spec, digest) beyond the filed touches, by the preference of Instruction 2. Every path was amended on `main`; those under edit were free of active tasks.
+  2. Two assertions of `constant-initialiser-17.test.ts` changed because Lean is now stronger. `LONG_TOTAL` (400 elements) and `SORTED_DEFAULT` (`sort()`) are still refused, though the kernel computes them. `KERNEL_COMPUTES` names both exactly, and the depth family asserts that Lean computes every row. T-P6-227 removes them.
+  3. `TEXT_LIMIT` is applied to the text read, not to the literals it was made of, so a concatenation past 1200 bytes of shorter literals is refused though Lean computes it (measured with 2 × 1500).
+  4. `append` copies its first operand when compiled, where it extended the array in place: `@[csimp]` is forbidden in the audited library. Check-step 80 (27604 DRT cases) showed no divergence; no separate benchmark was made.
+- Open: T-P6-227 (the depth budget, the `sort()` rows and the power threshold still describe the elaborator), T-P6-228 (`text[0]` of a text of a literal type is emitted as an array read).
+- Next: the reviewer runs the whole suites of `packages/translate` and `packages/cli` (§9.2 rule 3), and `--step 76-lake-proofs`.
