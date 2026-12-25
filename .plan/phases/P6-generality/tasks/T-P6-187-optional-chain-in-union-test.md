@@ -16,6 +16,9 @@ touches:
   - "packages/translate/test/fixtures/optional-chain-in-union-test/**"
   - "packages/translate/test/mixed-logical-condition.test.ts"
   - "packages/translate/test/mutation-expr-s06.test.ts"
+  - "packages/translate/test/union-value-binding-type.test.ts"
+  - "packages/translate/test/union-logical-if-decidable.test.ts"
+  - "packages/translate/test/truthiness-of-narrowed-unions.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
