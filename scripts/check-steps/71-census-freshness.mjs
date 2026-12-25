@@ -151,7 +151,7 @@ export function run() {
     }
     let result = replayOnce()
     if (result === undefined) return 1
-    // A census worker that fails (a checker panic or the 120 s worker timeout, seen under heavy machine load)
+    // A census worker that fails (a checker panic or the 300 s worker timeout, seen under heavy machine load)
     // degrades its module to an `extraction-failed` row. When the replay differs from the committed file and
     // has more such rows, it is replayed once more (PROTOCOL §11.10); a difference that persists fails.
     if (result.replayText !== committedText && (result.replay.summary?.panicTotal ?? 0) > (committed.summary?.panicTotal ?? 0)) {

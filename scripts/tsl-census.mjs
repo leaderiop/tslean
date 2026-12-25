@@ -65,7 +65,8 @@ import { abortIfInterrupted, interruptPoint, openQadi } from "./lib/qadi-snapsho
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
 const CENSUS_VERSION = "tsl-census/0"
-const WORKER_TIMEOUT_MS = 120_000
+// One module takes seconds; at a load above 50 a worker passed 120 s (red sentinel of 164b6bb4e, 2026-12-25).
+const WORKER_TIMEOUT_MS = 300_000
 
 const args = process.argv.slice(2)
 
