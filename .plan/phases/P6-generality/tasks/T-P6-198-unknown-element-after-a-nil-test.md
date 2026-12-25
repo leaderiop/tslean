@@ -3,9 +3,9 @@ id: T-P6-198
 title: "An element of `unknown[]` or a tuple member of type `unknown`, passed whole, bound to a name or given to `Array.isArray` after a nil test of it, is refused TSL-E500"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf169-impl-T-P6-198
+claimed_at: 2026-12-25T08:41Z
 size: S
 priority: normal
 depends_on: [T-P6-175]
