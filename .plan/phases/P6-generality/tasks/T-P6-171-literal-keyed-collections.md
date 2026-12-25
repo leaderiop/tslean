@@ -3,7 +3,7 @@ id: T-P6-171
 title: "The elements of a `Set<1>` or `Set<true>` and the keys of a `Map<1, V>` are read as strings, so they are silently missing"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf158-impl-T-P6-171
 claimed_at: 2026-12-25T03:09Z
 size: S
@@ -48,9 +48,9 @@ T-P6-168 refuses the element types no constructor holds; a literal's is held, so
 2. Answer the constructor of the literal's kind in `setKey`. Check `has`, `add` and the constructors on such a set too: `s.has(1)` over a `Set<1>` is an opaque external today.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/literal-keyed-collections.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/literal-keyed-collections.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -58,3 +58,24 @@ T-P6-168 refuses the element types no constructor holds; a literal's is held, so
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T03:14Z · wf158-impl-T-P6-171 · in-progress → review
+- Did: `setKey` (`packages/translate/src/facade.ts`) answers the `JsKey` constructor of a literal's kind. It is the one function behind every read (`setValues`, `mapEntries`), the constructors and the updates of a local builder, so all follow. 24 fixture functions, 34 rows, each run in Node and `#guard`ed.
+- Red first (instruction 1): with the old rule (mutant 5 below) `spreadNum`, `spreadTrue`, `mapNum` and others evaluate to another value than Node, and `new Set<1>(xs)`, `s.add(1)`, `s.delete(1)` and `m.set(2, v)` emitted `JsKey.str` over a number, which Lean rejects (`Application type mismatch`).
+- `has` and `get` (instruction 2): over a literal key they stay an opaque external, and `new Map<1, V>(entries)` stays `TSL-E205`. The catalogue (`packages/tsir`) decides that, not `setKey`; no value is wrong. Filed as T-P6-181.
+- Acceptance:
+  - `npx vitest run packages/translate/test/literal-keyed-collections.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates → exit 0 each: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-171`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`; the ten static steps of §9.2 rule 3 → exit 3, the partial pass.
+- Affected test files, one run with `--maxWorkers=4` → exit 0, 114 passed: `set-has`, `collection-constructors`, `collection-constructors-annotated`, `local-builder-rebinding`, `map-get-interpreted`, `facade`, `record-map-reads`, `tuples`, `narrow-translator-refusals` (translate) and `tests/vitest-projects.test.ts`. Package suite: not run, the reviewer's (§9.2).
+- Tree: 818eb4a8d5c9b4b5af6a70cbd7686535f98dee55 (before this entry); base commit f95f42edb
+- Baseline-only: not judged, no full check (§9.2)
+- Probes: implementer mutations, 5 of 5 killed by the row test: number literal removed; boolean literal removed; the two swapped; a string literal read as a number; the literal ignored (the old rule).
+- hub packages/translate/src/facade.ts: clean (no co-holder at the claim)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commits of this branch
+- Deviations: 1. the assignment spoke of a review to answer and an existing branch; there was neither, so this is a new claim, as its notes say. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 3. an enum with number members is `TSL-E114` and a `bigint` literal element is `TSL-E100`, so neither reaches `setKey`.
+- Open: T-P6-181.
+- Next: the reviewer runs `packages/translate`.
