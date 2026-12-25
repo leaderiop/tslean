@@ -7,7 +7,7 @@ export const ValueRef = Schema.Union([SubjectRef, ActionRef])
 
 export type ValueRef = typeof ValueRef.Type
 
-export type Bad = { readonly a: number } | { readonly b: number } | string
+export type Bad = { readonly a: number } | { readonly a: string } | string
 
 export const tagOf = (ref: ValueRef): string => (ref._tag === "SubjectRef" ? ref.path : "")
 export const badUse = (b: Bad): string => b.a

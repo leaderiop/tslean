@@ -151,7 +151,7 @@ const NUMBER: TsirType = { k: "num" }
 const NUMBERS: TsirType = { k: "array", elem: NUMBER, readonly: false }
 const refTo = (decl: string): TsirType => ({ k: "ref", decl } as never)
 const recordDecl = (id: string, fields: ReadonlyArray<readonly [string, TsirType]>): TsirTypeDecl =>
-  ({ k: "record", id, name: id.split(/[#:]/).pop(), fields: fields.map(([name, type]) => ({ name, type, optional: false })), exact: false }) as never
+  ({ k: "record", id, name: id.split(/[#:]/).pop(), fields: fields.map(([name, type]) => ({ name, type, optional: false })), exact: true }) as never
 
 /** `Rec` (the default parameter type of `syntheticProgram`) and `r` (the record the position builders write fields of). */
 const hostRecords = (slot: TsirType = NUMBER): readonly TsirTypeDecl[] => [

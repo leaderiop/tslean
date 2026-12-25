@@ -152,7 +152,7 @@ const EXPECTED_CONTRACTED: Readonly<Record<string, readonly string[] | null>> = 
 const NON_ES: Readonly<Record<string, readonly string[]>> = {
   nonEsSearchParams: ["TSL-E205"],
   nonEsSearchParamsParam: ["TSL-E118"],
-  nonEsAbort: ["TSL-E103"],
+  nonEsAbort: ["TSL-E230"],
   nonEsStructuredClone: ["TSL-E213"],
   nonEsStructuredCloneTransfer: ["TSL-E118"],
 }

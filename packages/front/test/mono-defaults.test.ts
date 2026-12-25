@@ -58,9 +58,9 @@ describe("type parameter defaults (T-CHK-14)", () => {
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status === "refused").map((o) => o.decl.split("#")[1])
     // w (inference failure), bare (nothing to bind), sp (a spread argument) and cr (the call's context decides T) are the refusals the
     // fixture holds, and the wrappers follow them. au, au2 and tq (a union of records) are instances since T-CHK-43 (the occurrence
-    // rule they guarded is pinned in mono-inference.test.ts by a callback argument the unifier binds nothing from); their wrappers
-    // refuse their own parameter, a union with no tag (TSL-E103).
-    expect(refused.sort()).toEqual(["bare", "cr", "crU", "leak", "sp", "useAu", "useAu2", "useBare", "useCr", "useCrU", "useLeak", "useSp", "useTq", "useW", "w"])
+    // rule they guarded is pinned in mono-inference.test.ts by a callback argument the unifier binds nothing from); their wrappers,
+    // whose parameter is two records with no tag, are extracted since T-P6-160.
+    expect(refused.sort()).toEqual(["bare", "cr", "crU", "leak", "sp", "useBare", "useCr", "useCrU", "useLeak", "useSp", "useW", "w"])
     expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|cr|crU|leak|sp|class Box|Pair) is generic/.test(m))).toEqual([])
   })
 
