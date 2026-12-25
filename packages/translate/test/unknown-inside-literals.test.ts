@@ -62,7 +62,7 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
       '{"k":"option","some":{"k":"str"},"none":"undef"}',
       '{"k":"str"}',
     ])
-    expect(recorded.length).toBe(19)
+    expect(recorded.length).toBe(21)
     const text = moduleText(mod).join("\n")
     // The element, the name and the parameter are written into the record, the pair and the arm as they are held.
     expect(text).toMatch(/def elementBox [^\n]*\n(?: .*\n)*?.*Input\.box \(\{ v := \(\(TsLean\.Array\.getIndex xs \(TsLean\.JsNum\.int 0\)\)\.getD TsLean\.Unknown\.undef\) \}/)
@@ -76,7 +76,7 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
     const undef = "TsLean.Unknown.undef"
     const object = { n: 1, s: "a", z: null, u: undefined, l: ["b"] }
     const carried = `(.obj [(${str("n")}, .num (.int 1)), (${str("s")}, .str ${str("a")}), (${str("z")}, .null), (${str("u")}, .undef), (${str("l")}, .arr [.str ${str("b")}])])`
-    await judge(DIR, 448, [
+    await judge(DIR, 459, [
       ["notNullBox", `notNullBox [${undef}]`, [[undefined]]],
       ["untestedBox", `untestedBox [${undef}]`, [[undefined]]],
       ["shorthand", `shorthand [${undef}]`, [[undefined]]],

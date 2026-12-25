@@ -17,6 +17,8 @@ function isKey(v: unknown): v is string | number { return typeof v === "string" 
 function isList(v: unknown): v is unknown[] { return Array.isArray(v) }
 function isA(v: unknown): v is "a" { return typeof v === "string" }
 function isNumbers(v: unknown): v is number[] { return Array.isArray(v) }
+function isMap(v: unknown): v is Map<string, unknown> { return Array.isArray(v) }
+function isCounts(v: unknown): v is Record<string, number> { return Array.isArray(v) }
 function isRecord(v: unknown): v is Record<string, unknown> { return typeof v === "object" && v !== null && !Array.isArray(v) }
 
 // An element of `unknown[]`.
@@ -587,3 +589,24 @@ export const ARMS_NUL = arms("a", false, true)
 // A property of an object, in place and named: the test calls these with an object.
 export function property(v: unknown, k: string): string { return isRecord(v) && v[k] !== null ? box({ v: v[k] }) : "no" }
 export function propertyName(v: unknown, k: string): string { if (!isRecord(v) || v[k] === undefined) return "no"; const x = v[k]; return pair([x, k]) }
+
+// A `Map` and an object of numbers, which a type predicate claims: no plain object of `unknown` values, so no kind of the carrier.
+function mapElementBox(xs: unknown[]): string { return isMap(xs[0]) ? box({ v: xs[0] }) : "no" }
+export const MAP_ELEMENT_BOX_LIST = mapElementBox([["b"], ["b"]])
+export const MAP_ELEMENT_BOX_STR = mapElementBox(["a", "a"])
+function mapName(xs: unknown[]): string { if (!isMap(xs[0])) return "no"; const x = xs[0]; return box({ v: x }) }
+export const MAP_NAME_LIST = mapName([["b"], ["b"]])
+export const MAP_NAME_STR = mapName(["a", "a"])
+function countsElementBox(xs: unknown[]): string { return isCounts(xs[0]) ? box({ v: xs[0] }) : "no" }
+export const COUNTS_ELEMENT_BOX_LIST = countsElementBox([["b"], ["b"]])
+export const COUNTS_ELEMENT_BOX_STR = countsElementBox(["a", "a"])
+function countsName(xs: unknown[]): string { if (!isCounts(xs[0])) return "no"; const x = xs[0]; return box({ v: x }) }
+export const COUNTS_NAME_LIST = countsName([["b"], ["b"]])
+export const COUNTS_NAME_STR = countsName(["a", "a"])
+
+// A name bound to an element of another type holds that type, which converts to the carrier.
+function numbersName(rs: readonly (readonly number[])[]): string { const r = rs[0]; return r === undefined ? "none" : box({ v: r }) }
+export const NUMBERS_NAME_LIST = numbersName([[1, 2]])
+export const NUMBERS_NAME_ABSENT = numbersName([])
+function nilableName(rs: readonly string[]): string { const r = rs[0]; return box({ v: r }) }
+export const NILABLE_NAME_STR = nilableName(["a"])
