@@ -24,6 +24,7 @@ const product = (...lists: readonly (readonly unknown[])[]): readonly Args[] => 
 const RECORDS = [{ v: undefined }, { v: 1 }, { v: 5 }]
 const TAGGED = ["A", "B", "Q"].flatMap((_tag) => [1, 5].map((v) => ({ _tag, v })))
 const VARIANTS = [undefined, 1, 5].map((v) => ({ _tag: "A", v }))
+const KINDS = [true, false, ...TAGGED]
 const MIXED_VALUES = [...TAGGED, { _tag: "B", v: undefined }]
 const each = (names: string, ...lists: readonly (readonly unknown[])[]): readonly (readonly [string, readonly Args[]])[] => names.split(" ").map((name) => [name, product(...lists)])
 const CASES = new Map<string, readonly Args[]>([
@@ -76,6 +77,28 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("castList", [[], ...TAGGED.map((s) => [s])]),
   ...each("castMaybe castPresent", [undefined, ...TAGGED]),
   ...each("castTrue", VARIANTS),
+  // F4: a union of kinds claimed to be one whose record is a variant.
+  ...each("kaPassed kaPassedOr kaThrough kaField kaOptionalField kaList kaTuple kaMapSet kaLambda kaAssigned kaAnnotated kaNamed kaBranchTest kaBranchReturned kaCast kaCastNamed kaRead kaReturned kaUntagged kaBack", KINDS),
+  ...each("kaMaybe kaMaybeTested", [undefined, ...KINDS]),
+  ...each("kaNilable", [undefined, null, ...KINDS]),
+  ...each("kaBranch kaTested", KINDS, [true, false]),
+  ...each("kaSubset kaFalseKind", ["", ...KINDS]),
+  ...each("kaHeld kaHeldNamed", KINDS.map((q) => ({ q }))),
+  ...each("kaHeldOptional", [{}, ...KINDS.map((q) => ({ q }))]),
+  ...each("kaMember", KINDS.map((x) => [x, 1])),
+  ...each("kaMap", [new Map(), ...KINDS.map((x) => new Map([["k", x]]))]),
+  ...each("kaFilter kaCastList", [[], KINDS, ...KINDS.map((x) => [x])]),
+  ...each("kaDeep", [true, ...TAGGED.map((s) => ({ s }))]),
+  ...each("kaCastRecord", TAGGED),
+  ...each("kaCastTrue", VARIANTS),
+  ...each("kaCastWider", ["", ...TAGGED]),
+  ...each("kaCastBeside", ["", VARIANTS[1]].flatMap((x) => TAGGED.map((s) => [x, s]))),
+  ...each("kaCastNoRecord", ["", true].flatMap((x) => TAGGED.map((s) => [x, s]))),
+  // F5: a function claimed to take more than it does.
+  ...each("takesMore takesRest takesFewer", TAGGED),
+  ...each("takesMaybe", TAGGED, [true, false]),
+  ...each("takesList", [[], TAGGED, ...TAGGED.map((s) => [s])]),
+  ...each("takesKinds givesKinds", KINDS),
 ])
 
 /** The rows where the claim is false of a value that is rebuilt: a model failure, by what the claim says of the arguments. Every
@@ -85,6 +108,7 @@ const claimed = (x: unknown): boolean => typeof x === "object" && x !== null && 
 const wrongTag = (x: unknown): boolean => claimed(x) && (x as Fields)._tag !== "A"
 const noNumber = (x: unknown): boolean => claimed(x) && (x as Fields).v === undefined
 const notA1 = (x: unknown): boolean => wrongTag(x) || noNumber(x)
+const untagged = (x: unknown): boolean => typeof x === "object" && x !== null && (x as Fields)._tag !== "A"
 const some = (test: (x: unknown) => boolean) => ([xs]: Args): boolean => (xs as Args).some(test)
 const FAILS = new Map<string, (args: Args) => boolean>([
   ...["spreadTag", "spreadTagTest", "spreadNamed", "tagPassed", "tagWidened", "literalPassed", "literalNamed", "kindTagPassed", "optionalPassed", "optionalSpread", "sumTagPassed"].map((name) => [name, ([s]: Args) => wrongTag(s)] as const),
@@ -111,7 +135,20 @@ const FAILS = new Map<string, (args: Args) => boolean>([
   ["kindNumber", ([x]) => noNumber(x)],
   ["kindSame", ([x]) => x === true],
   ["kindOption", ([x]) => x === true],
-  ["kindFilter", some((x) => typeof x === "object" && (x as Fields)._tag !== "A")],
+  ["kindFilter", some(untagged)],
+  ...["kaPassed", "kaPassedOr", "kaMaybe", "kaThrough", "kaField", "kaOptionalField", "kaList", "kaTuple", "kaMapSet", "kaLambda", "kaAssigned", "kaAnnotated", "kaNamed", "kaBranchTest", "kaBranchReturned"].map((name) => [name, ([x]: Args) => wrongTag(x)] as const),
+  ["kaBranch", ([x, t]) => t === true && wrongTag(x)],
+  // The claim is true of every value, or the value is cast.
+  ...["kaNilable", "kaCast", "kaCastNamed", "kaCastRecord", "kaCastWider", "takesMore", "takesRest", "takesKinds", "givesKinds", "kaSubset"].map((name) => [name, ([x]: Args) => untagged(x)] as const),
+  ["kaFalseKind", ([x]) => typeof x === "boolean" || untagged(x)],
+  ...["kaHeld", "kaHeldNamed", "kaHeldOptional"].map((name) => [name, ([h]: Args) => untagged((h as { readonly q?: unknown }).q)] as const),
+  ["kaMember", ([p]) => untagged((p as Args)[0])],
+  ...["kaCastBeside", "kaCastNoRecord"].map((name) => [name, ([p]: Args) => untagged((p as Args)[1])] as const),
+  ["kaMap", ([m]) => untagged((m as ReadonlyMap<string, unknown>).get("k"))],
+  ["kaFilter", some(wrongTag)],
+  ...["kaCastList", "takesList"].map((name) => [name, some(untagged)] as const),
+  ["kaDeep", ([x]) => x !== true && untagged((x as { readonly s: unknown }).s)],
+  ["takesMaybe", ([s, t]) => t === true && untagged(s)],
 ])
 
 /** What each refusal says, by what the function reads. */
@@ -136,7 +173,12 @@ const REFUSALS = new Map<string, string>([
   ...said("changedPassed changedNamed resultNamed", "to a type the model has no narrowing to"),
   ...said("eitherLess", "a value that is a `S` in one branch and another record in the other has no emission"),
   ...said("kindField kindNamed kindPassed kindLanded", lacks("z", "B")),
-  ...said("kindsPassed castRecursive", UNCONVERTED),
+  ...said("kindsPassed kindsOptional", lacks("z", "B")),
+  ...said("kaPassed kaNamed kaAnnotated kaAssigned kaBranch kaInField kaHeld kaFilter kaMember kaCast kaCastNamed kaCastRecord fnClaimed", lacks("_tag", "B")),
+  ...said("fnCast fnCastTagged fnNamed fnSecond fnKinds fnMapped fnResult fnRest fnRestInto fnRestFixed", "a function that a type predicate or a cast takes to a type the model has no narrowing to"),
+  ...said("armCast", "which is not the same Lean type as `VS`'s own variant record"),
+  ...said("variantCast effectCast effectClaimed", "to a type the model has no narrowing to"),
+  ...said("castRecursive unionCast", UNCONVERTED),
   ...said("ofText", OF_KIND("str")),
   ...said("ofList", OF_KIND("array")),
   ...said("ofOpen ofOpenBranch", "and that record declares no `z`"),
@@ -161,6 +203,8 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
     case "tuple":
       return `(${(v as Args).map((x, i) => term(x, type.elems[i]!, mod)).join(", ")})`
+    case "map":
+      return `(TsLean.JsMap.mk [${[...(v as ReadonlyMap<string, unknown>)].map(([k, x]) => `(TsLean.JsKey.str ${term(k, type.key, mod)}, ${term(x, type.value, mod)})`).join(", ")}])`
     case "option":
       if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
       return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
@@ -177,7 +221,7 @@ function guard(name: string, args: Args, value: unknown, mod: TsirModule): strin
   const fn = mod.functions.find((f) => f.name === name)!
   const fails = FAILS.get(name)?.(args) === true
   const call = `(${name} (ε := TsLean.TslValue) ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")})`
-  return `#guard (match ${name === "assignedTry" ? call.replace(" (ε := TsLean.TslValue)", "") : call}.run with | ${fails ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == (${term(value, fn.result, mod)} : type_of% v)`} | _ => false)`
+  return `#guard (match ${["assignedTry", "kaMapSet"].includes(name) ? call.replace(" (ε := TsLean.TslValue)", "") : call}.run with | ${fails ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == (${term(value, fn.result, mod)} : type_of% v)`} | _ => false)`
 }
 
 describe("a field that a type predicate adds to a record (T-P6-223)", () => {

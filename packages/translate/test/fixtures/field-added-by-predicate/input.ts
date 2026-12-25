@@ -178,3 +178,68 @@ export function testedMaybe(s: S | undefined, d: S): number { const q = (x: S | 
 // A literal that tells no union apart decides nothing: a false claim of it changes no value.
 export interface Plain { readonly mode: string; readonly v: number | undefined }
 export function plainLiteral(xs: readonly Plain[]): readonly string[] { const q = (x: Plain): x is { readonly mode: "on"; readonly v: number | undefined } => x.v !== 5; return xs.filter(q).map((x) => x.mode) }
+// F4: a union of kinds claimed to be one whose record is a variant. The value stays in the union it is stored at, and its tag is checked
+// wherever it lands at the union claimed.
+type KS = boolean | S
+type KA = boolean | A
+type HeldKinds<T> = { readonly q: T }
+const isKA = (y: KS): y is KA => typeof y === "boolean" || y.v !== 5
+const isMaybeKA = (y: KS | undefined): y is KA | undefined => y === undefined || typeof y === "boolean" || y.v !== 5
+const isNilKA = (y: KS | null | undefined): y is KA | null | undefined => true
+const isHeldKA = (h: HeldKinds<KS>): h is HeldKinds<KA> => true
+const isTextA = (y: string | boolean | S): y is string | A => typeof y !== "boolean"
+const kaTag = (y: KA): string => (typeof y === "boolean" ? "b" : y._tag)
+const kaTagOr = (y: KA | undefined): string => (y === undefined ? "u" : kaTag(y))
+const sameKA = (y: KA): KA => y
+const kindSize = (y: boolean | B): number => (typeof y === "boolean" ? 0 : y.v ?? 1)
+const joined = (xs: readonly string[]): string => { let r = ""; for (const x of xs) r += x; return r }
+export function kaPassed(x: KS): string { return isKA(x) ? kaTag(x) : "none" }
+export function kaPassedOr(x: KS): string { return isKA(x) ? kaTagOr(x) : "none" }
+export function kaMaybe(x: KS | undefined): string { return isMaybeKA(x) ? kaTagOr(x) : "none" }
+export function kaNilable(x: KS | null | undefined): string { if (isNilKA(x)) { const c = x; return c === null ? "n" : kaTagOr(c) } return "none" }
+export function kaThrough(x: KS): string { return isKA(x) ? kaTag(sameKA(x)) : "none" }
+export function kaField(x: KS): string { if (isKA(x)) { const o = { q: x }; return kaTag(o.q) } return "none" }
+export function kaOptionalField(x: KS): string { if (isKA(x)) { const o: { readonly q?: KA } = { q: x }; return kaTagOr(o.q) } return "none" }
+export function kaList(x: KS): string { if (isKA(x)) { const o = [x]; return joined(o.map(kaTag)) } return "none" }
+export function kaTuple(x: KS): string { if (isKA(x)) { const o: readonly [KA, number] = [x, 1]; return kaTag(o[0]) } return "none" }
+export function kaMapSet(x: KS): string { if (isKA(x)) { const m = new Map<string, KA>(); m.set("k", x); return kaTagOr(m.get("k")) } return "none" }
+export function kaLambda(x: KS): string { const g = (): KA => (isKA(x) ? x : false); return kaTag(g()) }
+export function kaAssigned(x: KS): string { let c: KA = true; if (isKA(x)) c = x; return kaTag(c) }
+export function kaAnnotated(x: KS): string { if (isKA(x)) { const c: KA = x; return kaTag(c) } return "none" }
+export function kaNamed(x: KS): string { if (isKA(x)) { const c = x; return kaTag(c) } return "none" }
+export function kaBranch(x: KS, t: boolean): string { const d: KA = true; return isKA(x) ? kaTag(t ? x : d) : "none" }
+export function kaBranchTest(x: KS): boolean { const c = isKA(x) ? x : false; return typeof c === "boolean" ? c : c._tag === "A" }
+export function kaBranchReturned(x: KS): KS { return isKA(x) ? x : false }
+export function kaSubset(x: string | boolean | S): string { const f = (y: string | A): string => (typeof y === "string" ? y : y._tag); return isTextA(x) ? f(x) : "none" }
+export function kaFalseKind(x: string | boolean | S): string { const q = (y: string | boolean | S): y is string | A => true; const f = (y: string | A): string => (typeof y === "string" ? y : y._tag); return q(x) ? f(x) : "none" }
+export function kaHeld(h: HeldKinds<KS>): string { return isHeldKA(h) ? kaTag(h.q) : "none" }
+export function kaHeldNamed(h: HeldKinds<KS>): string { if (isHeldKA(h)) { const c = h; return kaTag(c.q) } return "none" }
+export function kaHeldOptional(h: { readonly q?: KS }): string { const q = (x: { readonly q?: KS }): x is { readonly q?: KA } => true; return q(h) ? kaTagOr(h.q) : "none" }
+export function kaMember(p: readonly [KS, number]): string { const q = (x: readonly [KS, number]): x is readonly [KA, number] => true; return q(p) ? kaTag(p[0]) : "none" }
+export function kaMap(m: ReadonlyMap<string, KS>): string { const q = (x: ReadonlyMap<string, KS>): x is ReadonlyMap<string, KA> => true; return q(m) ? kaTagOr(m.get("k")) : "none" }
+export function kaFilter(xs: readonly KS[]): string { return joined(xs.filter(isKA).map(kaTag)) }
+export function kaDeep(x: boolean | HeldS): string { const q = (y: boolean | HeldS): y is boolean | { readonly s: A } => true; const f = (y: boolean | { readonly s: A }): string => (typeof y === "boolean" ? "b" : y.s._tag); return q(x) ? f(x) : "none" }
+export interface HeldS { readonly s: S }
+export function kaCast(x: KS): string { return kaTag(x as KA) }
+export function kaCastNamed(x: KS): string { const c = x as KA; return kaTag(c) }
+export function kaCastRecord(s: S): string { return kaTag(s as KA) }
+export function kaCastList(xs: readonly KS[]): string { return joined((xs as readonly KA[]).map(kaTag)) }
+export function kaCastTrue(a: A): string { const x: KA = a; return kaTag(x as KA) }
+export function kaCastWider(x: string | S): string { const f = (y: string | boolean | A): string => (typeof y === "string" ? y : kaTag(y)); return f(x as string | boolean | A) }
+export function kaCastBeside(p: readonly [string | A, S]): string { const f = (q: readonly [string | boolean | A, A]): string => q[1]._tag; return f(p as readonly [string | boolean | A, A]) }
+export function kaCastNoRecord(p: readonly [string | boolean, S]): string { const f = (q: readonly [string | boolean | A, A]): string => q[1]._tag; return f(p as readonly [string | boolean | A, A]) }
+// Read where it is stored, whatever its tag is: the value itself, its kind, its truth, and a union that says no tag.
+export function kaRead(x: KS): string { return isKA(x) ? (typeof x === "boolean" ? "b" : x._tag) : "none" }
+export function kaReturned(x: KS): KS { if (isKA(x)) return x; return false }
+export function kaTested(x: KS, t: boolean): number { return isKA(x) ? (x && t ? 1 : 2) : 0 }
+export function kaMaybeTested(x: KS | undefined): number { return isMaybeKA(x) ? (x ? 1 : 2) : 0 }
+export function kaUntagged(x: KS): number { return isKA(x) ? kindSize(x) : 0 }
+export function kaBack(x: KS): string { const f = (y: KS): string => (typeof y === "boolean" ? "b" : y._tag); return isKA(x) ? f(x) : "none" }
+// F5: a function claimed to take more is called at what it takes: the tag its parameter says is checked at the call.
+export function takesMore(s: S): string { const h = (a: A): string => a._tag; const q = (x: (a: A) => string): x is (b: S) => string => true; return q(h) ? h(s) : "none" }
+export function takesMaybe(s: S, t: boolean): string { const g = (a: A): string => a._tag; const h = t ? g : undefined; const q = (x: ((a: A) => string) | undefined): x is ((b: S) => string) | undefined => true; return q(h) ? (h === undefined ? "u" : h(s)) : "none" }
+export function takesList(xs: readonly S[]): string { const h = (ys: readonly A[]): string => joined(ys.map((y) => y._tag)); const q = (x: (ys: readonly A[]) => string): x is (ys: readonly S[]) => string => true; return q(h) ? h(xs) : "none" }
+export function takesRest(s: S): string { const h = (...ys: readonly A[]): string => joined(ys.map((y) => y._tag)); const q = (x: (...ys: readonly A[]) => string): x is (...ys: readonly S[]) => string => true; return q(h) ? h(s) : "none" }
+export function takesKinds(x: KS): string { const h = (y: KA): string => kaTag(y); const q = (z: (y: KA) => string): z is (y: KS) => string => true; return q(h) ? h(x) : "none" }
+export function givesKinds(x: KS): string { const h = (): KS => x; const q = (z: () => KS): z is () => KA => true; return q(h) ? kaTag(h()) : "none" }
+export function takesFewer(s: S): number { const h = (b: B): number => b.v ?? 1; const g = h as (s: S) => number; return g(s) }

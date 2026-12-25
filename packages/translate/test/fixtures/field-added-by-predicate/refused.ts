@@ -1,5 +1,6 @@
 /** T-P6-223: each exported function uses a field that a type predicate adds to a record, and that the record its value is stored as
  * does not declare: refused, whatever reads it. `kept` is emitted beside them. */
+import { Effect } from "effect"
 interface B { readonly v: number | undefined }
 interface Extra { readonly v: number | undefined; readonly z: number }
 const isAdded = (b: B): b is B & { readonly z: number } => b.v !== 5
@@ -125,3 +126,46 @@ export function unionInsideNamed(u: V): string { if (isWholeVA(u) && u._tag === 
 interface Tree { readonly v: number; readonly kids: readonly Tree[] }
 interface Bush { readonly v: number; readonly kids: readonly Bush[] }
 export function castRecursive(t: Tree): Bush { return t as Bush }
+// A union of kinds claimed to be one whose record is a variant, or has another field, where the stored record says no tag.
+type KB = boolean | B
+type KA = boolean | A
+type KS = boolean | S
+const isKA = (y: KB): y is KA => true
+const kindTag = (y: KA): string => (typeof y === "boolean" ? "b" : y._tag)
+export function kaPassed(x: KB): string { return isKA(x) ? kindTag(x) : "" }
+export function kaNamed(x: KB): string { if (isKA(x)) { const c = x; return kindTag(c) } return "" }
+export function kaAnnotated(x: KB): string { if (isKA(x)) { const c: KA = x; return kindTag(c) } return "" }
+export function kaAssigned(x: KB): string { let c: KA = true; if (isKA(x)) c = x; return kindTag(c) }
+export function kaBranch(x: KB): KB { return isKA(x) ? x : false }
+export function kaInField(x: KB): string { if (isKA(x)) { const o = { q: x }; return kindTag(o.q) } return "" }
+export function kaHeld(h: { readonly q: KB }): string { const q = (y: { readonly q: KB }): y is { readonly q: KA } => true; return q(h) ? kindTag(h.q) : "" }
+export function kaFilter(xs: readonly KB[]): readonly string[] { return xs.filter(isKA).map(kindTag) }
+export function kaMember(p: readonly [KB, number]): string { const q = (y: readonly [KB, number]): y is readonly [KA, number] => true; return q(p) ? kindTag(p[0]) : "" }
+export function kaCast(x: KB): string { return kindTag(x as KA) }
+export function kaCastNamed(x: KB): string { const c = x as KA; return kindTag(c) }
+export function kaCastRecord(b: B): string { return kindTag(b as KA) }
+type KZ = boolean | { readonly v: number | undefined; readonly z?: number }
+const zOf = (y: KZ): number => (typeof y === "boolean" ? 0 : y.z ?? 1)
+export function kindsOptional(x: KB): number { const q = (y: KB): y is KZ => true; return q(x) ? zOf(x) : 0 }
+// A function reads its parameter at the type it declares: it is no function of a parameter that does not say the tag.
+const show = (a: A): string => `t:${a._tag}`
+export function fnCast(b: B): string { const g = show as (b: B) => string; return g(b) }
+export function fnCastTagged(s: S): string { const g = show as (s: S) => string; return g(s) }
+export function fnClaimed(b: B): string { const h = (a: A): string => a._tag; const q = (x: (a: A) => string): x is (b: B) => string => true; return q(h) ? h(b) : "" }
+export function fnNamed(s: S): string { const h = (a: A): string => a._tag; const q = (x: (a: A) => string): x is (s: S) => string => true; if (q(h)) { const g = h; return g(s) } return "" }
+export function fnSecond(s: S): string { const h = (n: number, a: A): string => `${n}${a._tag}`; const g = h as (n: number, s: S) => string; return g(1, s) }
+export function fnKinds(x: KS): string { const g = kindTag as (y: KS) => string; return g(x) }
+export function fnMapped(xs: readonly S[]): readonly string[] { return xs.map(show as (s: S) => string) }
+export function fnResult(s: S): string { const h = (): S => s; const g = h as () => A; return g()._tag }
+export function fnRest(s: S): string { const h = (...ys: readonly A[]): number => ys.length; const g = h as (...ys: readonly S[]) => number; return `${g(s)}` }
+export function fnRestInto(s: S): string { const h = (...ys: readonly A[]): number => ys.length; const g = h as (y: S, z: S) => number; return `${g(s, s)}` }
+export function fnRestFixed(s: S): string { const h = (a: A, ...ns: readonly number[]): string => `${a._tag}${ns.length}`; const g = h as (s: S, ...ns: readonly number[]) => string; return g(s, 1) }
+// The variants of a tagged union, and the value of a computation, cast to ones that say another tag inside.
+type VS = { readonly _tag: "X"; readonly b: S } | { readonly _tag: "Y"; readonly n: number }
+type WA = { readonly _tag: "X"; readonly b: A } | { readonly _tag: "Y"; readonly n: number }
+export function armCast(u: VS): string { const c = u as { readonly _tag: "X"; readonly b: A }; return c.b._tag }
+export function variantCast(s: S): string { const x: { readonly _tag: "X"; readonly b: S } = { _tag: "X", b: s }; const c = x as WA; return c._tag === "X" ? c.b._tag : "" }
+const computed = (s: S): Effect.Effect<S> => Effect.succeed(s)
+export function effectCast(s: S): Effect.Effect<string> { return Effect.map(computed(s) as Effect.Effect<A>, (a) => a._tag) }
+export function effectClaimed(s: S): Effect.Effect<string> { const e = computed(s); const q = (x: Effect.Effect<S>): x is Effect.Effect<A> => true; return q(e) ? Effect.map(e, (a) => a._tag) : Effect.succeed("") }
+export function unionCast(s: S): string { return tagOfU(s as U) }

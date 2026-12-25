@@ -681,23 +681,28 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
   const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
   const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to
-  const own = checkHeldRecord(expr, landing, override.named === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
+  const own = checkHeldRecord(expr, landing, override.named === true || override.held === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
   if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
   const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
-  // A cast rebuilds the value as the type it asserts, and a tag it asserts is checked as one a type predicate claims.
-  const cast = own.rebuild === undefined && override.assumed !== undefined && landing !== undefined && claimsTag(own.type, landing, ctx) ? presentType(landing, ctx) : undefined
-  const value = own.rebuild !== undefined ? own.rebuild(held) : cast === undefined ? held : claimedRead({ ...expr, type: ofPresent(own.type, cast, ctx) }, held, presentType(own.type, ctx), ctx)
+  // A tag that only the place says: a cast asserts it, or the parameter of a function a type predicate or a cast claims takes less.
+  // It is checked as one a type predicate claims, where the value has a conversion, which drops the tag.
+  const converts = site === undefined ? undefined : (type: TsirType): ReturnType<typeof conversion> => {
+    // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
+    // A library callee's argument is the exception ({@link emitArgs}).
+    const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
+    return conversion(type, landing ?? site.to, at, ctx)
+  }
+  const drops = converts !== undefined && landing !== undefined && claimsTag(own.type, landing, ctx) && !(converts(own.type) instanceof TranslatorRefusal)
+  const asserted = drops ? assertedType(own.type, landing, ctx) : undefined
+  const value = own.rebuild !== undefined ? own.rebuild(held) : asserted === undefined ? held : claimedRead({ ...expr, type: asserted }, held, presentType(own.type, ctx), ctx)
   const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
-  const from: TsirType = elem === undefined ? (cast === undefined ? own.type : ofPresent(own.type, cast, ctx)) : { k: "array", elem, readonly: true }
+  const from: TsirType = elem === undefined ? (asserted ?? own.type) : { k: "array", elem, readonly: true }
   const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
   const typed = override.read === true ? typedFunctions(expr, emitted, ctx) : emitted
-  if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
-  // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
-  // A library callee's argument is the exception ({@link emitArgs}).
-  const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
+  if (site === undefined || converts === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
   const to = landing ?? site.to
   if (heldNilLands(expr, to, ctx)) return read
-  const converted = conversion(from, to, at, ctx)
+  const converted = converts(from)
   if (converted instanceof TranslatorRefusal) throw converted
   const landed = applyConversion(typed, converted, ctx)
   // A callback of a library call that only throws names no result type, and the row's result has it: it is written at its own
@@ -1832,7 +1837,7 @@ function heldType(expr: TsirExpr, ctx: DeclarationScope): TsirType {
   if (read.k !== "option") return place.type
   const at = types.resolve(stored)
   const payload = at.k === "option" ? at.some : at
-  return typeofNarrowing(payload, read.some, declsOf(ctx), ctx.lean) === undefined ? expr.type : { ...read, some: payload }
+  return typeofNarrowing(payload, read.some, declsOf(ctx), ctx.lean) === undefined ? place.type : { ...read, some: payload }
 }
 
 /** The VALUE of a read held at a wider option than its type (T-P6-97, T-P6-140): `return x` of an
@@ -1892,7 +1897,9 @@ function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly hel
   const at = types.resolve(stored)
   const to = types.resolve(expr.type)
   const claimed = to.k === "option" ? types.resolve(to.some) : to
-  if (!isContainer(at, ctx) || !isContainer(claimed, ctx) || sameHeldType(at, claimed, ctx)) return undefined
+  // A library value of one type (`Effect<S>`) claimed with other type arguments; a guard of the library narrows it to another type.
+  const library = at.k === "lib" && claimed.k === "lib" && at.model === claimed.model
+  if ((!library && (!isContainer(at, ctx) || !isContainer(claimed, ctx))) || sameHeldType(at, claimed, ctx)) return undefined
   if (keepsFields(at, claimed, ctx)) return undefined
   return { held: to.k === "option" ? { ...to, some: stored } : stored, narrow: (read) => claimedRead(expr, read, at, ctx) }
 }
@@ -1947,26 +1954,53 @@ function claimedTags(held: TsirType, claimed: TsirType, ctx: DeclarationScope): 
   return new Map([...recordTags(claimed, ctx)].filter(([name, tag]) => own.get(name) !== tag))
 }
 
-/** Does `claimed` say a tag of a record, at any depth, that `held`, of the same Lean type, does not (T-P6-223)? The Lean type cannot
- * tell the two apart, and a reader of `claimed` answers with the tag: `{ v }[]` claimed to be a list of a variant `{ _tag: "A", v }`.
- * `open` holds the pairs of records being compared: one met again is recursive, and answered where it was first met. */
+/** Does `claimed` say a tag of a record, at any depth, that `held` does not (T-P6-223)? The Lean value cannot tell the two apart, and a
+ * reader of `claimed` answers with the tag: `{ v }[]` claimed to be a list of a variant `{ _tag: "A", v }`. A type stands for the
+ * records its value can be ({@link landingRecords}): the variants of a tagged union, the record member of a union of kinds
+ * (`boolean | { _tag: "A", v }`). A function is given its arguments at the parameters claimed and reads them at its own, so there it is
+ * its own that must say no more. `open` holds the pairs of records being compared: one met again is recursive, and answered where it was
+ * first met. */
 function claimsTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, open: readonly string[] = []): boolean {
   if (held === claimed) return false
-  const decls = declsOf(ctx)
   const [a, b] = [presentType(held, ctx), presentType(claimed, ctx)]
-  const inside = (x: TsirType, y: TsirType): boolean => claimsTag(x, y, ctx, open)
+  const inside = (x: TsirType | undefined, y: TsirType | undefined): boolean => x !== undefined && y !== undefined && claimsTag(x, y, ctx, open)
   if (a.k === "array" && b.k === "array") return inside(a.elem, b.elem)
   if (a.k === "map" && b.k === "map") return inside(a.value, b.value)
-  if (a.k === "tuple" && b.k === "tuple") return a.elems.some((elem, i) => b.elems[i] !== undefined && inside(elem, b.elems[i]))
-  if (a.k === "fn" && b.k === "fn") return inside(a.result, b.result)
-  const [from, into] = [recordOf(a, decls), recordOf(b, decls)]
-  if (from === undefined || into === undefined || from.id === into.id) return false
+  if (a.k === "tuple" && b.k === "tuple") return a.elems.some((elem, i) => inside(elem, b.elems[i]))
+  if (a.k === "lib" && b.k === "lib") return a.args.some((arg, i) => inside(arg, b.args[i]))
+  if (a.k === "fn" && b.k === "fn") return inside(a.result, b.result) || Array.from({ length: Math.max(a.params.length, b.params.length) }).some((_, i) => inside(parameterAt(b, i, ctx), parameterAt(a, i, ctx)))
+  const [from, into] = [landingRecords(a, ctx), landingRecords(b, ctx)]
+  // Two variants of another tag are no pair: a value of the one never lands as the other.
+  const apart = (x: TsirType, y: TsirType): boolean => {
+    const tags = recordTags(y, ctx)
+    return [...recordTags(x, ctx)].some(([name, tag]) => tags.has(name) && tags.get(name) !== tag)
+  }
+  return from.some((x) => into.some((y) => !apart(x, y) && claimsRecordTag(x, y, ctx, open)))
+}
+
+/** {@link claimsTag} of two records: a tag of the record itself, or one inside a field both have. */
+function claimsRecordTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, open: readonly string[]): boolean {
+  const [from, into] = [recordOf(held, declsOf(ctx))!, recordOf(claimed, declsOf(ctx))!]
   const pair = `${from.id} ${into.id}`
-  if (open.includes(pair)) return false
-  return claimedTags(a, b, ctx).size > 0 || into.fields.some((f) => {
+  if (from.id === into.id || open.includes(pair)) return false
+  return claimedTags(held, claimed, ctx).size > 0 || into.fields.some((f) => {
     const own = from.fields.find((g) => g.name === f.name)
     return own !== undefined && claimsTag(fieldValueType(own), fieldValueType(f), ctx, [...open, pair])
   })
+}
+
+/** The type of the argument `i` of a call of the function type `fn`: an element of its rest list from there on. */
+function parameterAt(fn: Extract<TsirType, { readonly k: "fn" }>, i: number, ctx: DeclarationScope): TsirType | undefined {
+  if (fn.rest !== true || i < fn.params.length - 1) return fn.params[i]
+  const list = presentType(fn.params.at(-1)!, ctx)
+  return list.k === "array" ? list.elem : undefined
+}
+
+/** The type a value of `own` is taken to, its tags checked ({@link claimedRead}) before it lands at `landing`, a place that says a tag
+ * `own` does not: what `landing` is, or its record for a value that is one (`s as boolean | A`). */
+function assertedType(own: TsirType, landing: TsirType, ctx: DeclarationScope): TsirType {
+  const [present, at] = [presentType(own, ctx), presentType(landing, ctx)]
+  return ofPresent(own, recordMember(at, present, ctx) ?? at, ctx)
 }
 
 /** `value`, a record stored as `held`, after a check of each tag among `names` that `claimed`, the type it is taken to, says and `held`
@@ -2111,6 +2145,13 @@ function claimsUnion(held: TsirType, claimed: TsirType, ctx: DeclarationScope): 
   return from !== undefined && to !== undefined && from.id !== to.id && typeofNarrowing(held, { k: "ref", decl: to.id }, decls, ctx.lean) === undefined
 }
 
+/** What the present value of `expr`, of a union of kinds, is stored as where a type predicate claims it is another union of kinds
+ * ({@link claimsUnion}); `undefined` for any other value. */
+function heldKinds(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
+  const stored = presentStored(expr, ctx)
+  return stored !== undefined && claimsUnion(stored, expr.type, ctx) ? stored : undefined
+}
+
 /** The record the place `expr` is stored as where a type predicate claims it is another, whatever its fields are: what a read of one of
  * its fields reads ({@link storedReceiver}). */
 function claimedPlace(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
@@ -2129,34 +2170,32 @@ function requireField(obj: TsirExpr, name: string, ctx: DeclarationScope): void 
   if (held !== undefined && !fieldNames(held, ctx).has(name)) refuseField(name, held, ctx)
 }
 
-/** How the value `expr` lands at `to` where a type predicate claims it is more than the record it is stored as ({@link heldRecord}):
- * the type it is converted from, after `rebuild`. Refused at a type with a field that the stored record does not declare. Where a tag
- * that only the claim says decides what lands, the value is rebuilt as the record claimed, the tag checked ({@link elementNarrowing});
- * anywhere else it is the record it is. `kept`: at the type it is read at, the value is only named, or is a branch of a
- * larger expression, whose own landing decides. */
+/** How the value `expr` lands at `to` where a type predicate claims it is more than what it is stored as: a record
+ * ({@link heldRecord}), or a union of kinds with another record member ({@link heldKinds}). It gives the type the value is converted
+ * from, after `rebuild`. Refused at a type with a field that the stored record does not declare. Where a tag that only the claim says
+ * decides what lands, the value is rebuilt as what is claimed, the tag checked ({@link elementNarrowing}); anywhere else it is what
+ * it is stored as. `kept`: at the type it is read at, the value is only named, or a record is a branch of a larger expression, whose own
+ * landing decides. */
 function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: "named" | "operand" | undefined, ctx: DeclarationScope): { readonly type: TsirType; readonly rebuild?: (read: Emission) => Emission } {
   const type = expr.type
   // A node the translator synthesises carries no recorded type.
-  if ((expr as { readonly type?: TsirType }).type === undefined) return { type }
-  const claimed = presentType(type, ctx)
-  const at = to === undefined ? undefined : presentType(to, ctx)
-  if (recordsOf(claimed, declsOf(ctx)).length === 0) return { type: kept === "named" && at !== undefined && sameLeanType(claimed, at, ctx) ? type : heldAs(expr, type, ctx) }
-  if (at !== undefined && kept !== undefined && sameLeanType(claimed, at, ctx)) return { type }
-  const held = heldRecord(expr, ctx)
-  if (held === undefined || at === undefined) return { type }
-  const [own, read] = [fieldNames(held, ctx), fieldNames(claimed, ctx)]
-  const landing = landingRecords(at, ctx)
-  for (const record of landing) {
-    const lacked = [...fieldNames(record, ctx)].find((name) => read.has(name) && !own.has(name))
-    if (lacked !== undefined) refuseField(lacked, held, ctx)
+  if (to === undefined || (expr as { readonly type?: TsirType }).type === undefined) return { type }
+  const [claimed, at] = [presentType(type, ctx), presentType(to, ctx)]
+  const kinds = typeofUnionOf(claimed, declsOf(ctx)) !== undefined
+  if ((kept === "named" || (kept === "operand" && !kinds)) && sameLeanType(claimed, at, ctx)) return { type }
+  const held = kinds ? heldKinds(expr, ctx) : heldRecord(expr, ctx)
+  const [record] = held === undefined ? [] : landingRecords(held, ctx)
+  if (held === undefined || record === undefined) return { type: heldAs(expr, type, ctx) }
+  const own = fieldNames(record, ctx)
+  const read = new Set(landingRecords(claimed, ctx).flatMap((r) => [...fieldNames(r, ctx)]))
+  for (const landing of landingRecords(at, ctx)) {
+    const lacked = [...fieldNames(landing, ctx)].find((name) => read.has(name) && !own.has(name))
+    if (lacked !== undefined) refuseField(lacked, record, ctx)
   }
+  if (!claimsTag(held, at, ctx)) return { type: heldAs(expr, type, ctx) }
   const union = unionOf(claimed, declsOf(ctx))
-  const says = union === undefined ? [...claimedTags(held, claimed, ctx).keys()] : [union.tagField]
-  if (landing.some((record) => says.some((name) => recordTags(record, ctx).has(name)))) {
-    if (union !== undefined) refuse("TSL-E500", `a value stored as a \`${recordOf(held, declsOf(ctx))!.name}\` that a type predicate claims is of the union \`${union.name}\` has no emission as that union`)
-    return { type, rebuild: (value) => claimedRead(expr, value, held, ctx) }
-  }
-  return { type: heldAs(expr, type, ctx) }
+  if (union !== undefined) refuse("TSL-E500", `a value stored as a \`${recordOf(record, declsOf(ctx))!.name}\` that a type predicate claims is of the union \`${union.name}\` has no emission as that union`)
+  return { type, rebuild: (value) => claimedRead(expr, value, held, ctx) }
 }
 
 /** `type`, the type of the value `expr`, with the record the value is in place of the one a type predicate claims ({@link heldRecord});
@@ -2392,6 +2431,8 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope, o
       return steps([bound.binding, rest(bound.name)])
     }
   }
+  const kinds = kindsNarrowing(held, kept, ctx, open)
+  if (kinds !== undefined) return kinds
   const union = unionOf(held, declsOf(ctx))
   if (union !== undefined) {
     const variant = variantNarrowing(union, kept, ctx)
@@ -2407,7 +2448,31 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope, o
     const variants = variantsNarrowing(union, kept, ctx)
     if (variants !== undefined) return (value) => taken(`(${variants} ${value})`)
   }
+  if (held.k === "fn" && kept.k === "fn") return refuse("TSL-E500", "a function that a type predicate or a cast takes to a type the model has no narrowing to has no emission: it reads its parameters, and gives its result, at the types it declares")
   return contentsNarrowing(held, kept, ctx, open) ?? refuseNarrowing()
+}
+
+/** {@link elementNarrowing} of a union of kinds into another one, whose record is not the one `held` holds (T-P6-223): each kind `kept`
+ * has takes its constructor there, the record after its own step, and any other is a model failure. `undefined` for any other pair. */
+function kindsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, open: readonly string[]): NarrowingStep | undefined {
+  const decls = declsOf(ctx)
+  const [from, into] = [typeofUnionOf(held, decls), typeofUnionOf(kept, decls)]
+  if (from === undefined || into === undefined) return undefined
+  const [own, claimed] = [memberTags(from, decls), memberTags(into, decls)]
+  const both = own.filter((tag) => claimed.includes(tag))
+  const [record, target] = [memberOfTag(from, "record", decls), memberOfTag(into, "record", decls)]
+  const step = record === undefined || target === undefined ? undefined : elementNarrowing(record, target, ctx, open)
+  return (value) => {
+    const kind = ctx.names.fresh("kind")
+    const arms = both.flatMap((tag) => {
+      const [test, taken] = [`  | ${typeofCtorName(ctx.lean, from, tag)} ${kind} =>`, typeofCtorName(ctx.lean, into, tag)]
+      if (tag !== "record" || step === undefined) return [`${test} pure (${taken} ${kind})`]
+      const bound = bindMonadic("record", step(kind), ctx)
+      return [`${test} do`, ...indentBlock([bound.binding, `pure (${taken} ${bound.name})`], 4)]
+    })
+    // A wildcard arm only for the kinds `kept` lacks: Lean rejects a redundant alternative.
+    return [`match ${value} with`, ...arms, ...(both.length < own.length ? [`  | _ => ${NARROW_FAIL}`] : [])].join("\n")
+  }
 }
 
 const narrowingSteps = (lines: readonly string[]): string => ["do", ...indentBlock(lines, 4)].join("\n")
