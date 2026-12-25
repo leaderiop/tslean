@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -266,3 +266,31 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Deviations: the front suite was not run (§9.2 rule 1); it is the reviewer's.
 - Open: none new. A read by a string key stays with T-P6-235. The emission of a member the program does claim of a union of literals is T-P6-244's (done).
 - Next: review.
+
+### 2026-12-25T23:52Z · wf184-rev-T-P6-206 · review → in-progress (changes requested)
+- Reviewed 6df95df3f (base 42bab4228, the head of `main`). F6 is fixed as asked, and comparing declarations is better than the parent symbol the last review proposed. One defect of the new function is left; the round before (5ec561e40) did not have it.
+- Findings:
+  - [ ] **F7 (defect, a regression against 5ec561e40).** A member that an installed **package** adds to a type of the library is taken for the library's own. `isAdded` in `memberSources` asks whether the declaration is the program's (`!isForeignPath(ctx, path)`), and every package path passes. With a package `tsl-aug` that writes
+    ```ts
+    declare global {
+      interface PkgBased { readonly pbased: boolean }
+      interface String extends PkgBased { readonly toBool: boolean }
+      interface ReadonlyArray<T> { readonly isEmpty: boolean }
+      interface ReadonlySet<T> { readonly extra: number }
+      interface Object { readonly own: number }
+    }
+    export interface PText extends String { readonly z: number }
+    ```
+    these are extracted, and 5ec561e40 refused the first six TSL-E214: `x.toBool` on `string` and on `"a" | "b"`, `x.pbased` on `string`, `x.isEmpty` on `readonly number[]`, `x.extra` on `ReadonlySet<string>`, `x.own` on a record of the program. Extracted too: `x.toBool` on `Lit & Mine` (`Mine extends String`), on `Lit & Pick<String, "toBool">` and on `Lit & PText`; `x.pbased` on `Lit & PText`. The same between two packages: `x.isSome` on `Option.Option<number>`, where a second package writes `declare module "effect/Option" { interface Some<out A> { isSome: boolean } … }`.
+    The value is the library's whoever writes the declaration, and the model has no such member. The translator refuses these since T-P6-244 (TSL-E500), so no wrong Lean was seen; the extractor counts them as extracted and gives no TSL-E214 at the read.
+    The general rule: a type has one home (the ES library, or the package that declares it; the program has none), and a member written in a type by a declaration from elsewhere is an added one, whoever wrote it. Tried here, then reverted:
+    - `providerOf(path)`: `"es"`, or `declarationPackage(…)?.directory`, or `undefined`. `homeOf(symbol)`: `"es"` for `isLibraryType`; for another foreign type the provider of its first declaration that has one (I took it that the checker puts an augmentation after the declaration it augments; confirm that); `undefined` for the program's.
+    - `isAdded`: for a value of an ES type (a primitive and a tuple included), any provider but `"es"`; else, as now, a program declaration on a type of a package; else, a provider that is not the home of the `owner`.
+    - `baseTypes` is walked for a package's type too, not for the program's alone (`x.pbased` on `PText`).
+    Every form above is then refused TSL-E214; `x._tag` of the option, `x.z` of `PText` and `Mine`, and `x.length` stay extracted; `library-container-names`, `class-member-kinds`, `refused-class-record-row` and `field-added-by-predicate` pass (273).
+    Add rows for each form (the test of `package/` builds an installed package in a temporary directory and can hold them), with the mutants: any foreign path taken for the type's own; the home of a package's type not asked; the base walk for the program's types alone. Correct the comments of `memberSources` and `refuseAddedMember` and the message, which name the program alone as the one that adds.
+- Commands: `library-container-names`, `types`, `lower-panic`, `string-or-date-union`, `string-or-array-unions`, `tsapi`, `field-added-by-predicate` → exit 0, 487 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-206` → exit 0; no tracker in the diff; `rg referenceName packages/front/src` → a local variable of `map-type.ts` alone. The suite and the pre-merge gate were not run (a bounce, §9 step 2).
+- Mutations (reviewer, `library-container-names` without its panic rows), all 10 killed: base walk off (3 rows), added not subtracted (5), mapped type taken by its alias (2), the owner of a copy ignored (1), undeclared not own (1), package types not foreign (5), package paths not foreign (5), target of a reference not taken (1), the key without its index (7), `every` → `some` over a union (2).
+- Deviations: all accepted (the suite left to the reviewer, §9.2 rule 1; declarations compared in place of the parent symbol; types of packages in scope, as the same rule in the same function; the takeover, recorded in the handoff).
+- Baseline-only: no failure seen.
+- Next: fix F7, then review.
