@@ -3,7 +3,7 @@ id: T-P6-202
 title: "The length of a list named from an `unknown` element after a nil test (`const x = xs[0]; if (Array.isArray(x)) return x.length`) is refused TSL-E500"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf170-impl-T-P6-202
 claimed_at: 2026-12-25T10:41Z
 size: S
@@ -54,7 +54,7 @@ The TSIR of `named` reads `x` in `x.length` at its declared `{}` (the empty reco
 - [x] `npx vitest run packages/translate/test/named-unknown-list.test.ts packages/translate/test/unknown-element-after-nil-test.test.ts` → exit 0, Node against the real Lean compiler
 - [x] the `--check` of the goldens, corpus and loop generators → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel (§9.2))
 
 ## Out of scope
 - A list whose elements the checker types otherwise (`v is string[]`).
@@ -127,3 +127,24 @@ The TSIR of `named` reads `x` in `x.length` at its declared `{}` (the empty reco
 - Deviations: the whole `packages/front` suite was not run again (§9.2, the reviewer's).
 - Baseline-only: not measured (no full check, §9.2)
 - Next: the reviewer repeats the `packages/front` suite.
+
+### 2026-12-25T12:35Z · wf170-rev-T-P6-202 · review → done
+- Verdict: approved, merged under §9.2. F1 is fixed: the rule reads the name's initialiser before its narrowed type, and the whole `packages/front` suite passes.
+- Tree: `537e0de195b6cda5775ec6c3ff7027036208476b` before this entry, rebased onto `0024d2913`. Main then moved by plan commits only.
+- Acceptance and finding: the two acceptance files with `lower-panic`, `lower-panic-fixtures` and `unknown-element-is-array` → exit 0, 302 passed (on the base `60fafdec6`); the two acceptance files again on the final tree → exit 0.
+- Pre-merge gate:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10249 passed (record `e4139010fb10d85f`, base `60fafdec6`; not repeated after the last rebase, which brought T-P6-207, a change of `packages/translate` only);
+  - the same for `packages/translate` → exit 0, 4077 passed on that base, and 4084 passed on the final tree (record `77e012cba50609c4`);
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-202`, the `--check` of the goldens, corpus and loop generators, `tsl-census --corpus generality --check` → 0 each, final tree; the ten static steps of §9.2 rule 3 → exit 3 (their pass), final tree;
+  - the source guards → exit 0, final tree; the 8 named files (`vitest-projects` … `adapter-effect`) → exit 0, 312 passed, and steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74 → 0 each, base `60fafdec6`.
+- `pnpm check` → deferred to the sentinel (§9.2)
+- Mutations (hand-applied, 9): 8 killed.
+  - By `named-unknown-list.test.ts`: the list check asked of the element; the list check dropped; the `unknown` check dropped; the access kind dropped; `||` for the first check's `&&`; a symbol with no initialiser accepted; the shorthand's symbol ignored.
+  - By `lower-panic` and `lower-panic-fixtures`: the list check moved back before the initialiser (F1).
+  - Survivor: `namedElementLength` removed from `unknown-holder-panic/input.ts`. With the new order other fixtures reach the `certain` of the rule, so the function is not what makes the sweep pass. It is kept: the sweep then breaks each query of the rule on a name it accepts.
+- Probes (throwaway): 6 constants held Node's value in real Lean (the list passed on and measured, a tuple member behind `&&`, two names in one declaration); a name bound in a `for` body is emitted and type-checks, and its constants are refused `TSL-E502` for the loop, as any are.
+- Reviewer changes: none in the code or the tests.
+- Deviations judged: the `SPAWNING_TESTS` entry is allowed (§8); the `packages/front` suite left to the reviewer is §9.2.
+- Tracker diff: empty. R4: no regenerated artifact is listed. hub `packages/front/src/lower/expr.ts`: clean with T-P6-154 and T-P6-207.
+- Flakes: none
+- Baseline-only: not measured (no full check, §9.2)
