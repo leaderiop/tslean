@@ -939,7 +939,7 @@ class Run {
   claims(v: Value, at_: TsirType, declared: TsirType, held: boolean): boolean {
     const [from, to] = [this.types.resolve(declared), this.types.resolve(at_)]
     if (isNilType(to)) return true
-    if (isNil(v)) return from.k !== "option" || from.none !== "both" || to.k !== "option" || this.holds(v, to)
+    if (isNil(v)) return to.k !== "option" || this.holds(v, to)
     // The option of the whole union is read where it is, its payload as it is held.
     if (held && to.k === "option") return true
     const [stored, read] = [this.present(from), this.present(to)]
@@ -1309,7 +1309,7 @@ class Run {
       this.bind(fr)
       return fail("unsupported", `${what} is out of range, where its type has no \`undefined\``)
     }
-    // An absent element is judged above: `undefined`, whatever the element type.
+    // An absent element is judged above; a `const x = a[i]` keeps it.
     return v === undefined ? v : this.narrowed(v, e.type, this.stored(e, scope), what, held)
   }
 

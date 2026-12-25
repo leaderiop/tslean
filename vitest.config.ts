@@ -189,6 +189,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/name-capture.test.ts",
   "packages/translate/test/name-collision.test.ts",
   "packages/translate/test/narrow-translator-refusals.test.ts",
+  "packages/translate/test/narrowed-constant.test.ts",
   "packages/translate/test/narrowed-nilable-variant.test.ts",
   "packages/translate/test/narrowed-to-nil.test.ts",
   "packages/translate/test/narrowed-to-some-variants.test.ts",

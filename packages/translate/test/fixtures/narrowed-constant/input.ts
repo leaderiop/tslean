@@ -35,6 +35,21 @@ function eachOption(us: readonly (Shape | undefined)[]): number { let t = 0; for
 function mapped(us: readonly Shape[]): number[] { return us.map((u) => (isA(u) ? u.n : 0)) }
 function constant(): number { return isA(b) ? b.n : 0 }
 function constantTrue(): number { return isA(a) ? a.n : 0 }
+function constantTag(): string { return isA(b) ? b.k : "none" }
+/** Narrowed, then tested: the value is read at the type claimed first. */
+function kindTested(x: Text): boolean { return isStrNum(x) ? typeof x === "number" : false }
+function presentCompared(u: Shape): boolean { return isA(u) ? u === undefined : false }
+function eachSet(xs: ReadonlySet<string>): number { let t = 0; for (const x of xs) t += x.length; return t }
+export const trueEachSet = eachSet(new Set(["ab"]))
+const isText = (x: string | undefined): x is string => x !== "z"
+function eachSetOption(xs: ReadonlySet<string | undefined>): number { let t = 0; for (const x of xs) { if (isText(x)) t += x.length } return t }
+export const trueEachSetOption = eachSetOption(new Set(["ab", "z"]))
+export const liedEachSetOption = eachSetOption(new Set(["ab", undefined]))
+export const trueConstantTag = constantTag()
+export const trueKindTested = kindTested(1)
+export const truePresentCompared = presentCompared(a)
+export const liedKindTested = kindTested(false)
+export const liedPresentCompared = presentCompared(b)
 export const trueOne = one(a)
 export const trueOneNone = one(c)
 export const trueOneOf = oneOf(a)
@@ -124,6 +139,12 @@ function elementSome(us: readonly Shape[]): NotB | null { return us[0] !== undef
 function elementKind(xs: readonly Text[]): number { return xs[0] !== undefined && isStr(xs[0]) ? xs[0].length : 0 }
 function elementKinds(xs: readonly Text[]): string | number | null { return xs[0] !== undefined && isStrNum(xs[0]) ? xs[0] : null }
 function elementLet(us: readonly Shape[]): number { if (us[0] === undefined || !isA(us[0])) return 0; const u = us[0]; return u.n }
+/** A claim that the element is there: the local keeps the option the read returns. */
+const isShape = (u: Shape | undefined): u is Shape => u?.k !== "c"
+function elementLetAbsent(us: readonly Shape[]): number { if (!isShape(us[0])) return 0; const u = us[0]; return u === undefined ? 1 : 2 }
+export const trueElementLetAbsent = elementLetAbsent([])
+function elementLetOption(us: readonly (Shape | undefined)[]): number { if (!isShape(us[0])) return 0; const u = us[0]; return u === undefined ? 1 : 2 }
+export const trueElementLetOption = elementLetOption([undefined])
 export const trueElement = element([a])
 export const trueElementNone = element([])
 export const trueElementOf = elementOf([a])
@@ -165,6 +186,31 @@ function optionOr(u: Shape | undefined, w: Shape | undefined): number { if (mayb
 function optionOrSwapped(u: Shape | undefined, w: Shape | undefined): number { if (maybeA(u)) { if (w || u) return 1 } return 0 }
 function optionOrSame(u: Shape | undefined, v: Shape | undefined): number { if (maybeA(u) && maybeA(v)) { if (u || v) return 1 } return 0 }
 function optionOrFlag(u: Shape | undefined, n: boolean): number { if (maybeA(u)) { if (u || n) return 1 } return 0 }
+const maybeText = (x: Text | undefined): x is string | undefined => x !== true
+const held: Text | null = 1 as Text | null
+function optionElement(xs: readonly Text[]): boolean { return maybeText(xs[0]) ? (xs[0] ? true : false) : false }
+function optionMember(t: Pairs): boolean { return maybeStr(t[1]) ? (t[1] ? true : false) : false }
+function optionConstant(): boolean { return maybeStr(held) ? (held ? true : false) : false }
+function optionRight(n: boolean, x: Text | null): boolean { return maybeStr(x) ? (n || x ? true : false) : false }
+function optionNull(x: Text | null): boolean { return x !== null && isStr(x) ? x === null : false }
+function optionCompared(x: Text | null): boolean { return maybeStr(x) ? x === "a" : false }
+function optionValue(x: Text | null, y: Text | null): string | null { return maybeStr(x) && maybeStr(y) ? x || y : null }
+function optionNullish(x: Text | null, y: Text | null): number { if (maybeStr(x) && maybeStr(y)) { if (x ?? y) return 1 } return 0 }
+/** A false claim to a nil, passed on where it lands: the option is the one the place holds. */
+const isNull = (x: Text | null): x is null => x !== "a"
+function nilPassed(x: Text | null): Text | null { if (isNull(x)) return x; return "no" }
+export const trueOptionElement = optionElement([1])
+export const trueOptionMember = optionMember(pairs(a, 1))
+export const trueOptionConstant = optionConstant()
+export const trueOptionRight = optionRight(false, 1)
+export const trueOptionNull = optionNull(1)
+export const trueOptionCompared = optionCompared("a")
+export const trueOptionValue = optionValue("a", null)
+export const trueOptionNullish = optionNullish("a", null)
+export const trueNilPassed = nilPassed(1)
+export const liedOptionCompared = optionCompared(1)
+export const liedOptionValue = optionValue(1, null)
+export const liedOptionNullish = optionNullish(1, null)
 export const trueOption = option(a)
 export const trueOptionNone = option(undefined)
 export const trueOptionKind = optionKind("ab")
