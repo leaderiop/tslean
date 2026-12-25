@@ -17,6 +17,8 @@ touches:
   - "packages/translate/test/array-claimed-nils.test.ts"
   - "packages/translate/test/fixtures/array-claimed-nils/**"
   - "vitest.config.ts"
+  - "packages/translate/test/narrowing-filters.test.ts"
+  - "packages/translate/test/fixtures/narrowing-filters/refused.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
