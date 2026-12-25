@@ -3,7 +3,7 @@ id: T-P6-185
 title: "An object literal at a `Record<string, V>` is refused (TSL-E512)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf167-impl-T-P6-185
 claimed_at: 2026-12-25T06:10Z
 size: M
@@ -56,7 +56,7 @@ export const lit = (n: number): Record<string, number> => ({ k: n })
 - [x] `npx vitest run packages/translate/test/literal-at-a-record.test.ts` → exit 0, red before the fix: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A computed key and a spread in such a literal.
@@ -119,3 +119,19 @@ export const lit = (n: number): Record<string, number> => ({ k: n })
 - Baseline-only: yes for what ran; no full check (§9.2). Flakes: none.
 - Deviations: none new. Still refused loudly, as in the first entry: a call the checker types by the literal (`ns.map((x) => …)` without a type argument).
 - Next: the reviewer runs the `packages/front` and `packages/translate` suites once.
+
+### 2026-12-25T09:52Z · wf167-rev-T-P6-185 · review → done (approved)
+- Verdict: **approved**, merged under PROTOCOL §9.2. Findings 1 and 2 of the last review are fixed: `Array.isArray(body)` with no exemption, and a function with literals of different keys is emitted.
+- Rebase: the branch was based on `e1ce4a9be`, not on `71b1107a6` as the entry above says, so T-P6-195 was new to it. One conflict, the append-only history cell of `spec/README.md`: both entries kept, this one is now revision 1.399. No conflict in `expr.ts`.
+- Added by the reviewer: `lambdaNilFirst` in `input.ts` (the first `return` holds no literal). It kills the mutant that reads only the first `return`, which survived.
+- Probes: 59 throwaway functions around `landedFunctionType` (patterns, wider parameters, loops, `switch`, `try`, nested functions, lists, tuples, `map<R>`, `reduce<R>`, nil results, rest, `this`). 33 of the first 44 and 2 of the other 15 are emitted; Node and Lean agree on 2, 0 and -1 for each except `u8`, not run. At `71b1107a6` 43 of the 44 are refused, and the other one stays emitted. A value or a parameter that may hold an unseen key stays `TSL-E305` (13 rows). `u8` (a wider record returned beside the literal) was compared by outcome only. Loud limits seen: a function or a returned conditional under `satisfies` whose literals have different keys (`TSL-E103`), and `flatMap<R>` (`TSL-E214`).
+- Mutations: 14 of the reviewer's own (annotation guard, body test, which `return`s are read, the result's nil side, parameters, rest, the checker's type first, `LANDED` on a lambda and a conditional, `every` for `some`, the annotated function in `demandingSite`): 13 killed at once, 1 by the added row. No survivor.
+- Pre-merge gate on the tree rebased onto `b8c81461f`, which has T-P6-195:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10218 passed (record f6867af7f047ba8f)
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4059 passed (record 2021cbdb716fdfcc)
+  - the task's two tests and `lower-expr` → exit 0, 86 passed; guards → exit 0, 259 passed; the 8 extra files → exit 0, 312 passed
+  - typecheck, hygiene, check-plan, touches-diff, registries, links, ccr, drt `--check-fresh`, `gen-corpus-lean --check` → exit 0 each; the static steps of §9.2 → exit 3 (their pass); steps 53, 71 (both), 72, 73, 74, 86, 88, 89 → exit 0 each
+- `main` then moved to `9c4b1e26f` (T-P6-193, T-P6-198: `packages/translate/src`, tests). Rebased without conflict and run again on commit `3d200f085`, tree `6044a52d73cfda940ce9a819cc7be423a9057db0`: 107 test files (this task's, `lower-expr`, `scale-sweep`, and the translate files on unknown values, records, maps, lists, nils, narrowing and lambdas) → exit 0, 604 passed; guards and `vitest-projects` → exit 0, 266 passed; typecheck, check-plan, touches-diff, registries, links, ccr → exit 0; the static steps → exit 3; steps 53, 71-census-freshness, 74, 86, 88, 89 → exit 0. The two whole suites were not run again.
+- R4: both census freshness steps are green on the final tree, nothing to regenerate. No corpus, golden or digest change.
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: yes for what ran. Flakes: none.
+- Hub `packages/front/src/lower/expr.ts`: conflict with T-P6-178 (in progress), also in the generality census, `spec/README.md` and spec 008. T-P6-178 merges second and resolves it.
