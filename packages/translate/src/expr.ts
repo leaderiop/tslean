@@ -235,11 +235,11 @@ function typedFunctions(expr: TsirExpr, e: Emission, ctx: DeclarationScope): Emi
   return { bindings: [...e.bindings, `let ${held} : ${tyOf(expr.type, ctx)} := ${render(e.doc)}`], doc: ident(held) }
 }
 
-/** The left operand of a `&&`, a `||` or a `??`. The one of a `&&` lands at its flow site or nowhere: where its falsy value is no flow,
- * it is only tested. The one of a `??`: Lean reads it before the right one: where only the right one's functions have their type, a
- * use of the value could give the left one's another first (T-P6-190). */
+/** The left operand of a `&&`, a `||` or a `??`. It lands at its flow site; one of a `&&` that has none is only tested (`logicLeftFlows`).
+ * Lean reads the one of a `??` before the right one: where only the right one's functions have their type, a use of the value could
+ * give the left one's another first (T-P6-190). */
 function emitLeft(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
-  return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : emitExpr)(expr.l, ctx, expr.op === "and" ? { ...override, lands: false } : override)
+  return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : emitExpr)(expr.l, ctx, { ...override, lands: false })
 }
 
 /** The function type `type` with the result of the function type `to`. */
@@ -688,7 +688,7 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
   const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
   // At no flow site (an argument of a row of the Effect adapter, or of a call the catalogue does not type): its own type.
-  const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to ?? (override.held === true || override.lands === false ? undefined : expr.type)
+  const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to ?? (override.lands === false ? undefined : expr.type)
   const own = checkHeldRecord(expr, landing, override.named === true || override.held === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
   if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
   const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
