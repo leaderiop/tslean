@@ -145,7 +145,7 @@ interface ScaleBounds {
   readonly roundTrips: number
 }
 const SCALE_BOUNDS = {
-  chain: { growth: 8, cpu: Infinity, roundTrips: 21 },
+  chain: { growth: 7, cpu: Infinity, roundTrips: 21 },
   interfaces: { growth: 8, cpu: 7.5, roundTrips: 3 },
   literals: { growth: 7, cpu: 15, roundTrips: 4 },
 } as const satisfies Record<string, ScaleBounds>
