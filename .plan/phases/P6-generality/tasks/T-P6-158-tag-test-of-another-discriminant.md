@@ -97,3 +97,4 @@ With `{ kind: "x", _tag: "q" }` Node answers `true` to both. The front writes `t
 - Hubs: `hub packages/translate/src/expr.ts: clean` with `tsl/T-P6-134-narrowing-filters`; that branch conflicts in `fixtures/README.md` (both append a row): T-P6-134 keeps both rows when it rebases
 - Baseline-only: yes (no failure)
 - Flakes: none
+- After `main` moved to `a637a502f` (T-P6-147, `packages/front/src/types/map-type.ts`): rebased; the test of the task, `object-prototype-field`, `vitest-projects` and the six translate test files with a field of an `Object.prototype` name → exit 0, 146 passed; typecheck, TSIR goldens, corpus and loop examples `--check` → exit 0; static steps → exit 3 (their pass)
