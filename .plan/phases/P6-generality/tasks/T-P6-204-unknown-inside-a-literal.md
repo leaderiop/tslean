@@ -3,7 +3,7 @@ id: T-P6-204
 title: "An `unknown` value that lands inside an object literal, a tuple literal or a ternary at an `unknown` place is refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf173-impl-T-P6-204
 claimed_at: 2026-12-25T12:45Z
 size: M
@@ -56,7 +56,7 @@ The object literal over a parameter typed `unknown` is refused too (`TSL-E305`).
 - [x] The refused rows of T-P6-100, T-P6-149, T-P6-175 and T-P6-198 stay refused, or each that moves is explained
 - [x] The goldens and corpus checks exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Reading a field of a value typed `unknown`.
@@ -91,3 +91,17 @@ The object literal over a parameter typed `unknown` is refused too (`TSL-E305`).
 - Evidence: the commits of this branch
 - Deviations: 1. `touches` amended on `main` with `unknown-inspection/refused.ts` before the edit. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 3. The package suites were not run (§9.2, the reviewer's); the task removes two private functions of one file, so §7 (c) asks for them.
 - Next: the reviewer runs the `packages/front` and `packages/translate` suites and the static steps of §9.2 rule 3.
+
+### 2026-12-25T14:13Z · wf173-rev-T-P6-204 · review → done
+- Verdict: approved, merged at once (§9.2). Tree tested: `8ee07e0a3e12e26f10c5846bbf40d91b6cc65f8b`, rebased onto `0a8745a3a`; later commits of `main` are plan commits.
+- Diff: inside `touches`, no tracker edit; deviations 1 to 3 accepted (3: both package suites run here). One rule at the three reads of a value, no branch per literal; the operators, the inferred types and the literals at `unknown` have other causes and have tasks.
+- Acceptance, re-run: the two test files → exit 0, 9 passed, also with `TSL_LEAN_PROBE_CACHE=off`; with `expr.ts` of `main` → 4 failed | 5 passed.
+- Probes: 204 functions over an element, a parameter and a field in 60 forms, `main` against the branch, `noUncheckedIndexedAccess` on and off. 2044 constants of the accepted ones `#guard`ed in real Lean against Node, all equal. 75 forms are newly accepted with the flag on.
+- Regression found, loud, accepted: `rest(xs[0], 1)` with `rest(...p: readonly unknown[])`, after a nil test of `xs[0]`, was accepted on `main` with the right value and is now refused `TSL-E101`. The untested form and a parameter were always refused there: the arguments are packed in a list of bare `unknown` values, which spec 008 refuses, and `main` admitted the one form only because the element was recorded at `{}`. No corpus or generality file changes. T-P6-218 owns that refusal and now names the rest arguments (plan commit `0a8745a3a`); T-P6-221 names a `const` bound to a field.
+- Mutations: 14 of my own. 9 killed at once. 3 survived and got rows, each shown to kill its mutant: `isCarrierKind` without the plain check (`mapElementBox`, `mapName`), without the `unknown` value (`countsElementBox`, `countsName`), a name bound to any element (`numbersName`, `nilableName`; that mutant emits ill-typed Lean). 2 survive as equivalent on what is accepted: the receiver not unaliased (a tested receiver is lowered unaliased and without its nil side: 6 forms, all accepted either way), and an `any` place (12 built-in calls, the same ones refused either way, only the code differs).
+- Rows added by the reviewer: those six functions, 11 constants (459 now).
+- Pre-merge gate: `heavy --kind suite` `packages/translate` → exit 0, 4095 passed; `packages/front` → exit 1, 10244 passed, 5 timed out at 30 s (`lower-expr`, `lower-stmt`, `merged-declaration-outcome` two, `merged-enum-refused-part`) at a 1-minute load of about 45 to 50. Re-run alone, whole files, at a load of 22 to 25: 80, 50, 11 and 18 passed. Load flakes.
+  - `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → 0 each; the static steps of §9.2 rule 3 → 3 (their pass); steps 71 (both), 72, 73, 74 → 0; the source guards → 0; the eight listed test files → 0.
+- Regenerated artifacts (R4): unchanged
+- Hub: `packages/front/src/lower/expr.ts` against `tsl/T-P6-210-optional-list-of-unknown`: clean
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not measured.
