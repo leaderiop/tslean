@@ -6,7 +6,7 @@
 
 | Epic | Programme | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | R1 | 2 | 0 | 0 | 1 | 0 | 0 | 56 | 0 | 59 | 92 % |
+| [TRK](epics/TRK/README.md) | R1 | 1 | 1 | 0 | 1 | 0 | 0 | 56 | 0 | 59 | 92 % |
 | [BUG](epics/BUG/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 38 | 100 % |
 | [REF](epics/REF/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | R1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | — | 2 | 0 | 0 | 1 | 0 | 0 | 273 | 0 | 276 | 99 % |
+| **all** | — | 1 | 1 | 0 | 1 | 0 | 0 | 273 | 0 | 276 | 99 % |
 
 Sizes: S = 165, M = 88, L = 23 · remaining effort ≈ 3.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,13 +27,11 @@ Sizes: S = 165, M = 88, L = 23 · remaining effort ≈ 3.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-TRK-58](epics/TRK/tasks/T-TRK-58-member-tables-outside-the-catalogue-again.md) | The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names |  | M | front | — |
+_None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 0/2
+- `packages/front/src/lower/expr.ts`: 1/2 (T-TRK-58)
 - `packages/translate/src/expr.ts`: 1/2 (T-P6-164)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
@@ -155,10 +153,10 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
-| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-TRK-51 (`done`), T-TRK-52 (`done`), T-TRK-53 (`done`), T-TRK-54 (`done`), T-TRK-58 (`todo`), T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`done`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-TRK-51 (`done`), T-TRK-52 (`done`), T-TRK-53 (`done`), T-TRK-54 (`done`), T-TRK-58 (`claimed`), T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`done`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`done`), T-BLT-09 (`done`), T-BLT-17 (`done`) | closed |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-TRK-49 (`done`), T-BLT-01 (`done`) | closed |
-| C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-TRK-58 (`todo`), T-BLT-02 (`done`) | open |
+| C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-TRK-58 (`claimed`), T-BLT-02 (`done`) | open |
 | C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`done`) | closed |
 | C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-TRK-54 (`done`), T-BLT-03 (`done`), T-BLT-06 (`done`), T-BLT-07 (`done`), T-BLT-18 (`done`), T-BLT-19 (`done`), T-RUN-05 (`done`) | closed |
 | C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`done`) | closed |
@@ -473,7 +471,7 @@ T-TRK-58 → T-TRK-EXIT
 | [T-TRK-55](epics/TRK/tasks/T-TRK-55-one-owner-of-no-codec.md) | One owner decides 'no tsl-value/0 codec': the oracle, the thrown-value encoder and record fields agree | `done` | wf145-impl-T-TRK-55 | M | soundness | W0 | T-P6-129 | D-04 | C04.2 | — |
 | [T-TRK-56](epics/TRK/tasks/T-TRK-56-drt-carries-no-level-words.md) | DRT returns input-domain counts only; no producer spells ASSUMED, and a guard test keeps D-08's check | `done` | wf143-impl-T-TRK-56 | S | soundness | W0 | — | D-08 | C08.6 | — |
 | [T-TRK-57](epics/TRK/tasks/T-TRK-57-untyped-walks-in-the-translator-again.md) | The three untyped walks over TSIR that the translator grew outside program.ts go through walk.ts, and the walk guard catches their spelling | `todo` | — | S |  | W0 | T-P6-163 | D-05 | C02.1 | — |
-| [T-TRK-58](epics/TRK/tasks/T-TRK-58-member-tables-outside-the-catalogue-again.md) ★ | The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names | `todo` | — | M |  | W0 | T-P6-152 | D-03 | C03.1, C03.4 | — |
+| [T-TRK-58](epics/TRK/tasks/T-TRK-58-member-tables-outside-the-catalogue-again.md) ★ | The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names | `claimed` | wf157-impl-T-TRK-58 | M |  | W0 | T-P6-152 | D-03 | C03.1, C03.4 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `blocked` | wf137-impl-T-TRK-EXIT | M |  | W54 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49, T-TRK-50, T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56, T-TRK-57, T-TRK-58 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)

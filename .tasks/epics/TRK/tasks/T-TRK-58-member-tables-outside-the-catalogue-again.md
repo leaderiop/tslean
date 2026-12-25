@@ -3,9 +3,9 @@ id: T-TRK-58
 title: "The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names"
 phase: TRK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf157-impl-T-TRK-58
+claimed_at: 2026-12-25T01:38:45Z
 size: M
 priority: normal
 depends_on: [T-P6-152]
@@ -16,6 +16,8 @@ touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/translate/src/builders.ts"
+  - "packages/translate/test/local-builder-rebinding.test.ts"
+  - "packages/translate/test/unknown-holder-loop.test.ts"
   - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/test/member-facts.test.ts"
   - "tests/builtin-facts-guard.test.ts"
