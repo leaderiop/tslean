@@ -185,6 +185,6 @@ describe("a filter or find that narrows its elements (T-P6-134)", () => {
     const outcomeOf = (fn: string): unknown => translation.declarations.get(`v:${DIR}/refused.ts#${fn}`)
     const none = expect.stringContaining("narrows the elements to a type the model has no narrowing to")
     expect(outcomeOf("intersection")).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("an intersection of its `a` member with a record the union does not hold") })
-    for (const fn of ["literalField", "member", "memberFound", "otherField", "otherRecord", "recursive"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: none })
+    for (const fn of ["otherField", "otherRecord", "recursive"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: none })
   })
 })

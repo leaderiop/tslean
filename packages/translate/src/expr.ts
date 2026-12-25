@@ -497,7 +497,7 @@ function refuseMemberWhole(m: MemberNarrowing): never {
 function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Emission | undefined {
   const obj = expr.obj
   if (expr.optionalChain) return undefined
-  const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(obj.obj.type, obj.name, ctx) : obj.k === "index" ? presentStored(obj, ctx) : undefined
+  const declared = obj.k === "var" ? localType(String(obj.ref), ctx) : obj.k === "field" ? fieldTypeOf(storedReceiver(obj, ctx).obj.type, obj.name, ctx) : obj.k === "index" ? presentStored(obj, ctx) : undefined
   const union = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const m = union === undefined ? undefined : memberNarrowing(union, obj.type, ctx)
   if (m === undefined) return undefined
@@ -511,7 +511,7 @@ function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, c
   if (obj.k === "index") return emitIndex({ ...obj, type: { k: "ref", decl: m.variantRecord.id } }, ctx, true)
   // A field path (`declared` is defined only for a local, an index or a field receiver).
   if (obj.k !== "field") return undefined
-  const holder = emitExpr(obj.obj, ctx)
+  const holder = emitExpr(storedReceiver(obj, ctx).obj, ctx)
   return narrowedVariant(obj.name, arg(proj(holder.doc, obj.name)), m.narrowing, holder.bindings, ctx)
 }
 
@@ -617,13 +617,17 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
   const read = emitExprInner(expr, ctx)
-  const value = narrowedPayload(expr, read, override.held === true, ctx)
-  const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
-  const from: TsirType = elem === undefined ? expr.type : { k: "array", elem, readonly: true }
-  const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
+  // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
+  const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
   // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
   // builder, emitted from the call itself, is the builder's value and lands nowhere else.
   const site = ctx.rebindings.has(expr) ? undefined : siteOf(ctx.flows, takenReadOf(expr)?.call ?? expr)
+  const landing = override.to ?? site?.to
+  if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
+  const value = claim === undefined ? narrowedPayload(expr, read, override.held === true, ctx) : claim.narrow(read)
+  const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
+  const from: TsirType = elem === undefined ? expr.type : { k: "array", elem, readonly: true }
+  const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
   if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return emitted
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
   // A library callee's argument is the exception ({@link emitArgs}).
@@ -910,6 +914,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: [...t.bindings, ...conditionalBinding(bound, render(t.doc), branch(a), branch(b))], doc: ident(bound.name) }
     }
     case "field": {
+      const receiver = storedReceiver(expr, ctx)
+      if (receiver !== expr) return emitExprInner(receiver, ctx)
       // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
       // on a value declared at a variant it is that variant's literal. A `?.` on
       // either changes nothing: the receiver is present.
@@ -1106,7 +1112,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // Inside a backward function a forward call that can throw carries the function's post-state on its throw.
       const lifted = ctx.backward !== null && callee.startsWith("v:") && ctx.program.throws(callee)
       const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : effectLift !== null ? effectLift(applied) : applied, ctx)
-      return { bindings: [...bindings, ...calleeBindings, bound.binding], doc: ident(bound.name) }
+      const result = claimedResult(calleeDeclared, expr.type, ctx)?.(bound.name)
+      const checked = result === undefined ? undefined : bindMonadic(`${name}_result`, result, ctx)
+      return { bindings: [...bindings, ...calleeBindings, bound.binding, ...(checked === undefined ? [] : [checked.binding])], doc: ident((checked ?? bound).name) }
     }
     case "libCall": {
       // A `Date` setter on an owned local `Date` is that local's rebinding (T-P6-53, `builders.ts#REBINDINGS`).
@@ -1768,6 +1776,79 @@ function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilK
   }
 }
 
+/** A container whose type a written type predicate changed inside (T-P6-197): `xs: readonly (string | null)[]` after
+ * `xs.every(isNull)` or `allNull(xs)` is read at `null[]`, a record at `{ v: null }`, a tuple, a map or a function the same way.
+ * The Lean value keeps the declared contents, and every later read of one (the local of a `for…of`, a destructured member, a
+ * callback's parameter) is decided by the type claimed. So the contents are taken to the claimed type once, where the container
+ * itself is read, as a `filter` by a predicate takes its elements ({@link elementNarrowing}): a false claim is a model failure.
+ * `held` is the type of the Lean value as read. `undefined` when the claim changes no Lean type.
+ *
+ * A record that only gains fields (`b is Box & { extra: string }`, `"extra" in b`) is as it is: no field it holds is claimed to be
+ * another, and Lean rejects a read of one it does not hold. */
+function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly held: TsirType; readonly narrow: (read: Emission) => Emission } | undefined {
+  const stored = presentStored(expr, ctx)
+  if (stored === undefined) return undefined
+  const types = declResolver(declsOf(ctx))
+  const at = types.resolve(stored)
+  const to = types.resolve(expr.type)
+  const claimed = to.k === "option" ? types.resolve(to.some) : to
+  if (!isContainer(at, ctx) || !isContainer(claimed, ctx) || sameLeanType(at, claimed, ctx)) return undefined
+  const [fields, read] = [recordOf(at, declsOf(ctx))?.fields, recordOf(claimed, declsOf(ctx))?.fields]
+  const same = (f: NonNullable<typeof fields>[number]): boolean => {
+    const own = fields?.find((g) => g.name === f.name)
+    return own === undefined || sameLeanType(fieldValueType(own), fieldValueType(f), ctx)
+  }
+  if (fields !== undefined && read !== undefined && read.every(same)) return undefined
+  const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
+  return {
+    held: to.k === "option" ? { ...to, some: stored } : stored,
+    narrow: (read) => {
+      const step = elementNarrowing(at, claimed, ctx)!
+      const narrowed = (present: string): Emission => {
+        const bound = bindMonadic(`${base}_claimed`, step(present), ctx)
+        return { bindings: [bound.binding], doc: ident(bound.name) }
+      }
+      if (to.k === "option") return optionOfNarrowed(read, narrowed, to.none === "both", base, ctx)
+      const whole = narrowed(arg(read.doc))
+      return { bindings: [...read.bindings, ...whole.bindings], doc: whole.doc }
+    },
+  }
+}
+
+/** A type that holds other values: an array, a set, a map, a tuple, a function or a record. */
+function isContainer(type: TsirType, ctx: DeclarationScope): boolean {
+  return ["array", "set", "map", "tuple", "fn"].includes(type.k) || recordOf(type, declsOf(ctx)) !== undefined
+}
+
+function sameLeanType(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
+  const key = leanKey(a, ctx)
+  return key !== undefined && key === leanKey(b, ctx)
+}
+
+/** The step from the result of the local function value declared at `declared` to `type`, the type its call has: another one only
+ * where a type predicate claimed it of the function (`f is () => null`, T-P6-197). */
+function claimedResult(declared: TsirType | undefined, type: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+  const types = declResolver(declsOf(ctx))
+  const at = declared === undefined ? undefined : types.resolve(declared)
+  const fn = at?.k === "option" ? types.resolve(at.some) : at
+  return fn?.k === "fn" ? elementNarrowing(fn.result, type, ctx) : undefined
+}
+
+/** The field read `expr` on the record its receiver is stored as, where a type predicate claims it is another (`b.v` with
+ * `b: Box` claimed `{ v: null }`, T-P6-197): the field is then read, and narrowed, from the type it is declared at, and a false
+ * claim about it is a model failure as for any place. `expr` itself for any other receiver, and for a field the stored record
+ * does not hold. */
+function storedReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Extract<TsirExpr, { readonly k: "field" }> {
+  const stored = presentStored(expr.obj, ctx)
+  if (stored === undefined) return expr
+  const types = declResolver(declsOf(ctx))
+  const at = types.resolve(expr.obj.type)
+  const claimed = at.k === "option" ? at.some : at
+  if (recordOf(claimed, declsOf(ctx)) === undefined) return expr
+  if (recordOf(stored, declsOf(ctx))?.fields.some((f) => f.name === expr.name) !== true || sameLeanType(stored, claimed, ctx)) return expr
+  return { ...expr, obj: { ...expr.obj, type: at.k === "option" ? { ...at, some: stored } : stored } }
+}
+
 /** Does a read narrowed to a nil land at the very option its place holds (`return y` at `number | null`, an operand of
  * `y ?? y ?? 0`)? The value held is then the value that lands: it is passed as it is, with nothing to check (T-P6-133). */
 function heldNilLands(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): boolean {
@@ -1844,7 +1925,10 @@ function presentNarrowed(expr: TsirExpr, read: Emission, ctx: DeclarationScope):
  * too), a tuple member at a literal index, an array element, a string's unit; `undefined` for any other expression. */
 function storedType(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
   if (expr.k === "var") return localType(String(expr.ref), ctx)
-  if (expr.k === "field") return fieldTypeOf(expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type, expr.name, ctx)
+  if (expr.k === "field") {
+    const holder = storedReceiver(expr, ctx).obj.type
+    return fieldTypeOf(holder.k === "option" ? holder.some : holder, expr.name, ctx)
+  }
   if (expr.k !== "index") return undefined
   const tuple = tupleOf(expr.arr.type, ctx)
   if (tuple !== undefined) return expr.index.k === "lit" && typeof expr.index.value === "number" ? tuple.elems[expr.index.value] : undefined
@@ -1890,16 +1974,28 @@ function predicateNarrowing(form: FormId, receiverType: TsirType | null, resultT
 }
 
 /** The step from an element of type `from` to `to`, the type a predicate narrows it to, taken as a read of a narrowed
- * local is (`narrow`): a nil removed, a kind of a union of primitive members, a variant of a tagged union; and the
- * tagged union of some of its variants. `undefined` when the two are one Lean type; any other narrowing is refused. */
+ * local is (`narrow`): a nil removed, a kind of a union of primitive members, a variant of a tagged union; the tagged union of
+ * some of its variants; a kind of an `unknown` value; and a container whose contents are narrowed, each in turn
+ * ({@link contentsNarrowing}). `undefined` when the two are one Lean type; any other narrowing is refused. */
 function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
   const key = leanKey(from, ctx)
   if (key !== undefined && key === leanKey(to, ctx)) return undefined
   const types = declResolver(declsOf(ctx))
   const held = types.resolve(from)
   const kept = types.resolve(to)
-  const steps = (lines: readonly string[]): string => ["do", ...indentBlock(lines, 4)].join("\n")
+  const steps = narrowingSteps
   const taken = (read: string): string => `${read}.getDM (${NARROW_FAIL})`
+  if (isUnknownType(held)) {
+    const list: TsirType = { k: "array", elem: held, readonly: true }
+    const extractor = unknownExtractor(kept) ?? (kept.k === "array" ? unknownExtractor(list) : undefined)
+    if (extractor === undefined) return refuseNarrowing()
+    const rest = kept.k === "array" ? elementNarrowing(list, kept, ctx) : undefined
+    if (rest === undefined) return (value) => taken(`(${extractor} ${value})`)
+    return (value) => {
+      const bound = bindMonadic("kind", taken(`(${extractor} ${value})`), ctx)
+      return steps([bound.binding, rest(bound.name)])
+    }
+  }
   if (held.k === "option") {
     const both = held.none === "both"
     if (isNilType(kept)) return (value) => [`match ${value} with`, `  | ${both ? `TsLean.Nilable.${kept.k}` : "none"} => pure ()`, `  | _ => ${NARROW_FAIL}`].join("\n")
@@ -1940,7 +2036,71 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): 
     const variants = variantsNarrowing(union, kept, ctx)
     if (variants !== undefined) return (value) => taken(`(${variants} ${value})`)
   }
-  return refuse("TSL-E500", "a `filter` or `find` whose type predicate narrows the elements to a type the model has no narrowing to has no emission: a nil, a kind of a union of primitive members and a variant of a tagged union are narrowed")
+  return contentsNarrowing(held, kept, ctx) ?? refuseNarrowing()
+}
+
+const narrowingSteps = (lines: readonly string[]): string => ["do", ...indentBlock(lines, 4)].join("\n")
+
+function refuseNarrowing(): never {
+  return refuse("TSL-E500", "a type predicate that narrows the elements to a type the model has no narrowing to has no emission: a nil, a kind of a union of primitive members, a variant of a tagged union, and an array, a tuple, a map or a record of those are narrowed")
+}
+
+/** {@link elementNarrowing} of a container into one of the same shape (T-P6-197): every element of an array, every member of a
+ * tuple, every value of a map, every field of a record, each taken to the type the predicate claims of it. `undefined` for any
+ * other pair of types: a function, a set, a map of other keys, a tuple of another length, a record with a field the value lacks. */
+function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+  /** The value of each part after its step, the steps' bindings first. */
+  const parts = (reads: readonly (readonly [read: string, step: NarrowingStep | undefined])[]): { readonly bindings: readonly string[]; readonly values: readonly string[] } => {
+    const bindings: string[] = []
+    const values = reads.map(([read, step]) => {
+      if (step === undefined) return read
+      const bound = bindMonadic("part", step(read), ctx)
+      bindings.push(bound.binding)
+      return bound.name
+    })
+    return { bindings, values }
+  }
+  if (held.k === "array" && kept.k === "array") {
+    const element = elementNarrowing(held.elem, kept.elem, ctx)
+    if (element === undefined) return undefined
+    return (list) => {
+      const x = ctx.names.fresh("elem")
+      return `TsLean.Array.mapM (fun ${x} => ${element(x)}) ${list}`
+    }
+  }
+  if (held.k === "map" && kept.k === "map" && held.plain === kept.plain && sameLeanType(held.key, kept.key, ctx)) {
+    const value = elementNarrowing(held.value, kept.value, ctx)
+    if (value === undefined) return undefined
+    return (map) => {
+      const entry = ctx.names.fresh("entry")
+      const { bindings, values } = parts([[`${entry}.2`, value]])
+      const entries = bindMonadic("entries", `TsLean.Array.mapM (fun ${entry} => ${narrowingSteps([...bindings, `pure (${entry}.1, ${values[0]})`])}) (TsLean.JsMap.entriesOf ${map})`, ctx)
+      return narrowingSteps([entries.binding, `pure (TsLean.JsMap.mk ${entries.name})`])
+    }
+  }
+  if (held.k === "tuple" && kept.k === "tuple" && held.elems.length === kept.elems.length) {
+    const members = held.elems.map((elem, i) => elementNarrowing(elem, kept.elems[i]!, ctx))
+    // The one member of a `[T]` is the Lean value itself.
+    if (members.length === 1) return members[0]
+    return (tuple) => {
+      const names = members.map(() => ctx.names.fresh("member"))
+      const { bindings, values } = parts(names.map((name, i) => [name, members[i]]))
+      return narrowingSteps([`let (${names.join(", ")}) := ${tuple}`, ...bindings, `pure (${values.join(", ")})`])
+    }
+  }
+  const from = recordOf(held, declsOf(ctx))
+  const into = recordOf(kept, declsOf(ctx))
+  if (from === undefined || into === undefined) return undefined
+  const fields = into.fields.map((f) => {
+    const own = from.fields.find((g) => g.name === f.name)
+    return own === undefined ? undefined : { name: projName(f.name), step: elementNarrowing(fieldValueType(own), fieldValueType(f), ctx) }
+  })
+  if (!fields.every((f) => f !== undefined)) return undefined
+  return (value) => {
+    const record = ctx.names.fresh("record")
+    const { bindings, values } = parts(fields.map((f) => [`${record}.${f.name}`, f.step]))
+    return narrowingSteps([`let ${record} := ${value}`, ...bindings, `pure ${recordTerm(fields.map((f, i) => ({ name: f.name, value: values[i]! })), tyOf(kept, ctx))}`])
+  }
 }
 
 /** The function from a value of the tagged union `declared` to the option of the union `to` of some of its variants
@@ -2405,7 +2565,9 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   if (!unwrap) {
     // The kept option holds the kinds, or the variant, the checker narrowed the element to (T-P6-104, T-P6-113).
     const narrow = presentNarrowing(expr, "kind", ctx)
-    return narrow === undefined ? { bindings, doc: read } : optionOfNarrowed({ bindings, doc: read }, narrow, false, "elem", ctx)
+    if (narrow !== undefined) return optionOfNarrowed({ bindings, doc: read }, narrow, false, "elem", ctx)
+    const kept = { ...expr, type: { k: "option", some: expr.type, none: "undef" } } as const
+    return claimedContainer(kept, ctx)?.narrow({ bindings, doc: read }) ?? { bindings, doc: read }
   }
   const some = bindMonadic("idx_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
   return presentNarrowed(expr, { bindings: [...bindings, some.binding], doc: ident(some.name) }, ctx)

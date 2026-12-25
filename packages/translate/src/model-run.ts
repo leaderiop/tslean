@@ -960,7 +960,7 @@ class Run {
     if (isNil(v) && declared !== undefined && this.types.resolve(declared).k === "option" && !isOptionType(this.types.resolve(at_)) && !isNilType(this.types.resolve(at_))) {
       return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
     }
-    const claimed = declared === undefined || (isNilType(this.types.resolve(at_)) ? this.claimsNil(v, e, declared, scope, held) : this.claims(v, at_, declared, held))
+    const claimed = declared === undefined || (isNilType(this.types.resolve(at_)) ? this.claimsNil(v, e, declared, scope, held) : this.claims(v, at_, declared, held) && (held || this.claimsContents(v, e, declared, scope)))
     if (!claimed) return fail("unsupported", `${what} (a value narrowed to a type it does not have)`)
     return v
   }
@@ -997,6 +997,33 @@ class Run {
     return to !== undefined && this.leanTypeOf(declared) === this.leanTypeOf(to)
   }
 
+  /** Whether the contents of `v`, a container of a place declared at `declared`, are what the read `e` claims of them
+   * (`expr.ts#claimedContainer`, T-P6-197): not checked where the claim changes no Lean type, and where the value lands at the very
+   * type its place holds. A field the claim adds to a record is not judged: Lean has no such field to read. */
+  claimsContents(v: Value, e: TsirExpr, declared: TsirType, scope: Scope): boolean {
+    const [from, read] = [this.present(declared), this.types.resolve(e.type)]
+    if (isNil(v) || !this.isContainer(from) || this.leanTypeOf(from) === this.leanTypeOf(this.present(read))) return true
+    const to = landingOf(e, scope.home, this.program)
+    if (to !== undefined && this.leanTypeOf(read.k === "option" ? { ...read, some: from } : from) === this.leanTypeOf(to)) return true
+    return this.holds(v, read)
+  }
+
+  /** A type that holds other values (`expr.ts#isContainer`). */
+  isContainer(type: TsirType): boolean {
+    return ["array", "set", "map", "tuple", "fn"].includes(type.k) || recordOf(type, this.program.facts.types) !== undefined
+  }
+
+  /** The receiver of the field read `e`, read at the record its place is stored as when a type predicate claims it is another
+   * (`expr.ts#storedReceiver`, T-P6-197): a claim about another field is not checked. */
+  receiver(e: Extract<TsirExpr, { readonly k: "field" }>, scope: Scope): TsirExpr {
+    const stored = this.stored(e.obj, scope)
+    const from = stored === undefined ? undefined : this.present(stored)
+    const decls = this.program.facts.types
+    if (from === undefined || recordOf(this.present(e.obj.type), decls) === undefined || recordOf(from, decls)?.fields.some((f) => f.name === e.name) !== true) return e.obj
+    const at_ = this.types.resolve(e.obj.type)
+    return { ...e.obj, type: at_.k === "option" ? { ...at_, some: from } : from }
+  }
+
   /** The tag of `union` the record `type` stands for (`expr.ts#variantNarrowing`, `convert.ts#tagOfRecord`): its own as a variant,
    * of a union told apart by the same field, else the one it holds in that field. */
   tagOf(type: TsirType, union: NonNullable<ReturnType<typeof unionOf>>): string | boolean | undefined {
@@ -1022,7 +1049,7 @@ class Run {
     const decls = this.program.facts.types
     if (e.k === "var") return String(e.ref).startsWith("l:") ? scope.find(String(e.ref))?.t : this.program.facts.constants.get(String(e.ref))
     if (e.k === "field") {
-      const field = recordOf(this.present(e.obj.type), decls)?.fields.find((f) => f.name === e.name)
+      const field = recordOf(this.present(this.receiver(e, scope).type), decls)?.fields.find((f) => f.name === e.name)
       return field === undefined ? undefined : fieldValueType(field)
     }
     if (e.k !== "index") return undefined
@@ -1146,7 +1173,10 @@ class Run {
       case "bool": return typeof v === "boolean"
       // The kind only: a literal type has the Lean type of its kind.
       case "lit": return typeof t.value === "number" ? isNum(v) : typeof v === typeof t.value
-      case "array": return isArr(v)
+      // A container by what it holds: a type predicate may claim another type of its contents only (T-P6-197).
+      case "array": return isArr(v) && v.a.every((x) => this.holds(x, t.elem))
+      case "map": return isMap(v) ? v.e.every(([, x]) => this.holds(x, t.value)) : isRec(v) && [...v.f.values()].every((x) => this.holds(x, t.value))
+      case "tuple": return isArr(v) && v.a.length === t.elems.length && t.elems.every((elem, i) => this.holds(v.a[i], elem))
       case "ref": {
         const decl = this.program.facts.types.get(t.decl)
         if (decl?.k === "typeofUnion") return decl.members.some((m) => this.holds(v, m))
@@ -1154,7 +1184,7 @@ class Run {
         if (decl?.k === "enum") return typeof v === "string"
         if (decl?.k !== "record") return !isNil(v)
         const variant = variantOf(t, this.program.facts.types)
-        return isRec(v) && (variant === undefined || v.f.get(variant.union.tagField) === variant.tag)
+        return isRec(v) && (variant === undefined || v.f.get(variant.union.tagField) === variant.tag) && decl.fields.every((f) => !v.f.has(f.name) || this.holds(v.f.get(f.name), fieldValueType(f)))
       }
       default: return !isNil(v)
     }
@@ -1292,7 +1322,7 @@ class Run {
         return v
       }
       case "field": {
-        const obj = this.tagged(e.obj, e.name, scope, fr)
+        const obj = this.tagged(this.receiver(e, scope), e.name, scope, fr)
         if (isNil(obj)) {
           if (e.optionalChain || this.types.resolve(e.obj.type).k === "option") return undefined
           return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)
@@ -1454,7 +1484,12 @@ class Run {
       f = decl.kind === "function" ? this.functionValue(decl.node) : decl.kind === "constant" ? this.constantValue(callee) : undefined
     }
     if (!isFn(f)) throw new Undecided(`a call of \`${callee}\`, which is not a function`)
-    return this.call(f, args, fr)
+    const result = this.call(f, args, fr)
+    // The result a type predicate claims of a local function value (`expr.ts#claimedResult`, T-P6-197).
+    const declared = callee.startsWith("l:") ? scope.find(callee)?.t : undefined
+    const fn = declared === undefined ? undefined : this.present(declared)
+    if (fn?.k === "fn" && this.leanTypeOf(fn.result) !== this.leanTypeOf(e.type) && !this.holds(result, e.type)) return fail("unsupported", `calling \`${idName(callee)}\` at ${at(e)} (a result of a type it does not have)`)
+    return result
   }
 
   libCall(e: Extract<TsirExpr, { readonly k: "libCall" }>, scope: Scope, fr: Frame): Value {

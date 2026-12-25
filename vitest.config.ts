@@ -201,6 +201,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/narrowed-nilable-variant.test.ts",
   "packages/translate/test/narrowed-to-nil.test.ts",
   "packages/translate/test/tested-claimed-nil.test.ts",
+  "packages/translate/test/array-claimed-nils.test.ts",
   "packages/translate/test/narrowed-to-some-variants.test.ts",
   "packages/translate/test/variant-in-map.test.ts",
   "packages/translate/test/variant-in-tuple.test.ts",
