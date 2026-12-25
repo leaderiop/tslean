@@ -3,7 +3,7 @@ id: T-P6-155
 title: "An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf151-impl-T-P6-155
 claimed_at: 2026-12-25T00:10Z
 size: S
@@ -56,7 +56,7 @@ On `[undefined]` Node gives `0`, `1`, `1`; the emitted Lean gives `9`, `9`, `9`.
 - [x] `npx vitest run packages/translate/test/void-element-reads.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - `void | T` for another `T` (refused, `TSL-E103`).
@@ -88,8 +88,8 @@ On `[undefined]` Node gives `0`, `1`, `1`; the emitted Lean gives `9`, `9`, `9`.
 ### 2026-12-25T01:41Z · wf151-rev-T-P6-155 · review → in-progress (changes requested)
 - Verdict: the rule in `mapUnion` is right and stays. On the present `main` the task's own test fails, because T-P6-134 (merged during this review) gave `find` a narrowing step that does not know an element which is itself `undefined`.
 - Findings:
-  - [ ] **F1.** `elementNarrowing` (`packages/translate/src/expr.ts`, the branch `held.k === "option"` with `isNilType(kept)`) emits `match found with | none => pure () | _ => failModel`. Over a `void[]` or an `undefined[]` the row returns `some ()` for a found element, so a program that Node completes fails the model: `found([undefined])`, `found([undefined, undefined])`, `callbackRuns([undefined], 1)`. No wrong value, but the value is lost. On `main` without this branch `undefined[]` fails the same way, so no test there shows it. An option of `undefined` whose payload is `undef` or `void` holds only `undefined`, so each value narrows to `()`. Tried here, not committed: before the `isNilType(kept)` line, when `kept` is `undef`, `held.none` is `undef` and the payload resolves to `undef` or `void`, return `() => "pure ()"`; all 5 tests then pass. Take the hub share of `expr.ts` on `main` first (T-P6-164 holds the other one).
-  - [ ] **F2.** Add the row `foundUndef(ys: undefined[])` (`ys.find((y) => y === undefined)`): it fails on `main` and pins the `undef` half of F1. Show that removing each half of the new condition fails a row.
+  - [x] **F1.** `elementNarrowing` (`packages/translate/src/expr.ts`, the branch `held.k === "option"` with `isNilType(kept)`) emits `match found with | none => pure () | _ => failModel`. Over a `void[]` or an `undefined[]` the row returns `some ()` for a found element, so a program that Node completes fails the model: `found([undefined])`, `found([undefined, undefined])`, `callbackRuns([undefined], 1)`. No wrong value, but the value is lost. On `main` without this branch `undefined[]` fails the same way, so no test there shows it. An option of `undefined` whose payload is `undef` or `void` holds only `undefined`, so each value narrows to `()`. Tried here, not committed: before the `isNilType(kept)` line, when `kept` is `undef`, `held.none` is `undef` and the payload resolves to `undef` or `void`, return `() => "pure ()"`; all 5 tests then pass. Take the hub share of `expr.ts` on `main` first (T-P6-164 holds the other one).
+  - [x] **F2.** Add the row `foundUndef(ys: undefined[])` (`ys.find((y) => y === undefined)`): it fails on `main` and pins the `undef` half of F1. Show that removing each half of the new condition fails a row.
 - Done by the reviewer on this branch (rebased onto b1c3519a5):
   - Rows `optionalField` (an optional field whose alias admits `undefined`), `chainedField` and `genericField`: each shape gave the wrong value without the rule.
   - `packages/translate/test/callee-option-unwrap.test.ts` (touches amended on `main`) pinned `(none : (Option Unit))` for `cb?.()`. The implementer had not run it; the translate suite found it. It now asserts `()` in the absent arm and the callback's own value in the present one. Its Node rows are unchanged and pass.
@@ -121,3 +121,18 @@ On `[undefined]` Node gives `0`, `1`, `1`; the emitted Lean gives `9`, `9`, `9`.
 - Deviations: F1 is fixed one level above the place the reviewer tried. There the condition also needs the tests of `kept` and `held.none`, which no row can kill; here the element type alone decides.
 - Open: none.
 - Next: the reviewer runs the front and translate suites on the final tree (§9.2 rule 3).
+
+### 2026-12-25T02:35Z · wf151-rev-T-P6-155 · review → done
+- Verdict: approved. F1 and F2 are closed. `full-check: deferred to the sentinel (§9.2)`.
+- Diff: inside `touches` on `main`, no tracker edited. The deviation is right: with an element of type `undef` or `void` the result can only be `undefined`, so the element type alone decides, and the callback has already run.
+- Acceptance, re-run here: `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/void-element-reads.test.ts` → exit 0, 5 passed, with the Lean compiler really run; `gen-corpus-lean.mjs --check` → exit 0, no file changed.
+- Mutants, 9 run, 8 killed (probe cache off). `predicateNarrowing`: `undef` half, `void` half, whole line → the row test; an option element taken too → `narrowing-filters.test.ts`. `mapUnion`: `void` half, `undef` half, whole rule, `none !== "null"` → 4, 2, 4 and 1 tests. Survivor: the element type not resolved. It is equivalent on every program the front end extracts, because it inlines aliases and never emits an alias declaration; the call stays for the convention of the file.
+- Probes: 23 further functions, 67 rows over `undefined[]`, `void[]` and one mixed array, in Node and in Lean (`find` with an index, by a written predicate, over an alias, through `o?.ys.find`, as a statement, in a generic body, returned as `void` and as `number | undefined`, with a throwing callback; `filter`): every row that evaluates agrees with Node. Not evidence: `findLast` and a `find` whose callback has no parameter are externals; `find(...) ?? 7` over `undefined[]` has no emission; `null[]` with `find` is refused `TSL-E103`.
+- Rebase: twice; the second time over T-P6-161, T-P6-164 and T-TRK-57. One conflict, the append-only `fixtures/README.md`: all entries kept. Hub `packages/translate/src/expr.ts`: merged with no conflict (T-P6-161 and T-P6-164 are on `main`). The reference run of T-P6-161 gives `undefined` for the same call.
+- Pre-merge gate on the rebased tree 1fdfb8ff79d387a8b062fd737275f4fdebac7090:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 258 files, 3945 passed
+  - the same for `packages/front` → exit 0, 225 files, 10128 passed, on the tree before the second rebase; the commits since then touch no file of `packages/front`, and its tests that name the translator (`field-callee`, `adapter-effect`) were run again → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-155`, `gen-{tsir-goldens,corpus-lean,loop-examples} --check`, `spec/scripts/check-{registries,links,ccr}` → exit 0
+  - the ten static steps of §9.2 rule 3 → exit 3, their pass; steps 71-census-freshness, 74 and 88 → exit 0; steps 53, 71-tsir-determinism, 72 and 73 → exit 0 before the second rebase
+  - the §9.2 test list with `walk-guard` → exit 0, 325 passed
+- baseline-only: no (no failure in the gate). Flakes: none. Regenerated artifacts (R4): none listed, none changed.
