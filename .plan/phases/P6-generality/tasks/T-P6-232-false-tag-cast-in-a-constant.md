@@ -3,7 +3,7 @@ id: T-P6-232
 title: "A cast in a module constant that asserts a false tag is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf182-impl-T-P6-232
 claimed_at: 2026-12-25T23:29Z
 size: S
@@ -57,9 +57,9 @@ T-P6-223 checks the tag where the cast rebuilds the record (`expr.ts#emitExpr`, 
 3. A true cast stays emitted.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/constant-false-tag-cast.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/constant-false-tag-cast.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -67,3 +67,24 @@ T-P6-223 checks the tag where the cast rebuilds the record (`expr.ts#emitExpr`, 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T23:38Z · wf182-impl-T-P6-232 · in-progress → review
+- Did: one answer decides what is checked of a value where it lands. `expr.ts#landingClaims` is the part of `emitExpr` that decided it, taken out unchanged; `emitExpr` emits the checks from it, and `checkedClaims` gives the reference run the types the value must be of. `model-run.ts#judged` asks it for every expression, so the run has no rule of its own for a cast or a claimed container (`claimsContents` and `isContainer` are deleted). `holds` asks the tags of a record of `recordTags`, literal fields included.
+- The cause was wider than the cast. A type predicate that claims a record whose tag is a literal field, a `filter`, a `find` and a spread of such a record had the same gap: emitted, and rejected by Lean. The run also refused constants that Lean computes: a false claim that nothing asks about (`isA(s) ? vOf(s) : 0`, `s._tag === "A"`). Both sides are covered.
+- What the consumer says of a value now reaches the run as it reaches the emission: a name (`named`, and `namedType` for the type the local is held at), an assignment (`local`), a dropped value, the left of a `&&`, the receiver of a read and a spread record (`lands: false`).
+- Commands, all exit 0 on the final tree (branch from main ac4d1c113):
+  - `npx vitest run packages/translate/test/constant-false-tag-cast.test.ts`: 2 passed. With `expr.ts` and `model-run.ts` of ac4d1c113: 1 failed (`liedVariantCast` is emitted). 126 constants: 45 refused, and Lean rejects exactly those with the run switched off; 81 emitted, each Node's value in real Lean.
+  - 135 affected test files (`packages/translate/test`: every file that names constants, predicates, `assumeCast` or `TSL-E502`, all `mutation-expr-s*`, the guards; and `tests/vitest-projects.test.ts`), `--maxWorkers=4`: 2469 passed.
+  - `gen-corpus-lean.mjs --check` (158 files byte-identical), `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-232` (13 paths, all inside), the 17 static steps of §9.2 rule 3.
+- Probes (4 throwaway modules, about 280 constants, each run in Node and in real Lean, the answer of the run compared with Lean's): before, 90 disagreements; after, 1, which is T-P6-243. (A line `gMapCb` is the probe's: it does not print the module of the externals.)
+- Mutants applied by hand, 27, 26 killed, `mutation → killing test` (the rows of `constant-false-tag-cast.test.ts` unless named):
+  - `holds` without the tags; `judged` always true; a cast not judged; `claims` of a container, of a rebuilt record, of an asserted type left out → `liedVariantCast`, `liedVariantClaim`, `liedNestedClaim`
+  - a cast without `assumed` → `liedOptionalDirectCast`; a spread, a `spreadUpdate`, a `spreadMerge` unchecked, their record landing → `liedSpreadClaim`, `liedJoinedClaim`; the result of a claimed function unchecked → `liedResultClaim`
+  - `named`, `local`, `lands: false` (a statement, the left of `&&`, a receiver) left out, `asStored` never, `asStored` judged, the kind as read, no receiver for a tag test → a `kept…` row; `namedType` left out → `liedNamedClaim`; no type of a local → `liedPassedClaim`
+  - `asked` that rethrows a refusal → `mutation-model-run-exprs`; that swallows every error → `mutation-model-run-stmts`
+  - survivor: the memo of `claimsOn` always recomputed. Equivalent: it only saves work.
+- Changed tests: the hand-built records of `mutation-model-run/harness.ts` now have a declared type (`recordT`), since the emission reads it. The row "an assignment to an unknown local is undecided" became the internal error of the flow sites, which is asked first; the unreachable guard in `Run.assign` is gone. `conversion-point-guard.test.ts` pins `landingClaims` as the one caller of `conversion(` in `expr.ts`, and allows the site read of `checkedClaims`, which emits nothing.
+- hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with tsl/T-P6-225-container-of-a-claimed-record, exit 0).
+- Filed: T-P6-243, a **silent wrong value** on main, another cause: `{ _tag: t as "A", v: 1 }` builds the variant whatever the text `t` is, in functions too.
+- Deviations: `pnpm check` deferred to the sentinel (§9.2). Touches grew at the claim by `expr.ts` (the rule had to be shared, not copied) and five test files. The claim waited 2 h 20 min for `model-run.ts` (T-P6-216) and for a slot of the hub.
+- For the reviewer: `landingClaims` is a move; `git diff --color-moved` on `expr.ts` shows it. T-P6-225 changes `checkHeldRecord` and its neighbours: whoever lands second runs both test files again.
