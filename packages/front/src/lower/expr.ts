@@ -1606,14 +1606,14 @@ function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic): ReadonlyMap<st
   return kinds
 }
 
-/** The types whose values are all objects, beside those of {@link memberKindOf}; the carrier is of the form of one. */
+/** The types whose values are all objects, beside a list and a record; the carrier is of the form of one. */
 const OBJECT_TYPES: ReadonlySet<TsirType["k"]> = new Set(["fn", "map", "set", "tuple", "lib", "opaque"])
 
 /** The kind of a type that is no union ({@link kindsOf}). */
 function kindOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly [string, KindMember] | undefined {
   if (type.k === "undef" || type.k === "null") return [type.k, { type }]
   if (type.k === "array") return [type.k, { type, family: type.k }]
-  if (OBJECT_TYPES.has(type.k) && !isDateMember(type)) return isUnknownType(type) ? undefined : [typeKey(type), { type, family: typeKey(type) }]
+  if (OBJECT_TYPES.has(type.k)) return isUnknownType(type) ? undefined : [typeKey(type), { type, family: typeKey(type) }]
   if (type.k === "ref") {
     for (const decl of decls.values()) {
       const variant = decl.k === "union" ? decl.variants.find(({ record }) => record === type.decl) : undefined
@@ -1621,7 +1621,7 @@ function kindOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): reado
     }
   }
   const kind = memberKindOf(type, (id) => decls.get(id)?.k)
-  return kind === undefined ? undefined : [kind, kind === "object" || kind === "record" ? { type, family: kind } : { type }]
+  return kind === undefined ? undefined : [kind, kind === "record" ? { type, family: kind } : { type }]
 }
 
 /** The kind of a variant: its tag, which tells it from the other variants of any union with the same tag field. */
