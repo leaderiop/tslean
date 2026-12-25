@@ -12,13 +12,15 @@ import { describe, expect, it } from "vitest"
  *    occurs only in `convert.ts`;
  *  - R2: the conversion API (`conversion(`, `applyConversion(`, and the deleted `coerceValue` / `coerceTo` /
  *    `rebuildRecord`) is referenced only from `convert.ts`, plus exactly one `conversion(` and one
- *    `applyConversion(` call in `expr.ts`, both inside `emitExpr`, and one `conversion(` in `model-run.ts#converts`: the
+ *    `applyConversion(` call in `expr.ts`, the first inside `landingClaims`, which says how a value lands (T-P6-232), the second
+ *    inside `emitExpr`, which asks it once, and one `conversion(` in `model-run.ts#converts`: the
  *    reference run emits nothing, it asks whether an operand of a tested `||` or `&&` has a conversion, as the emission
  *    then tests each operand where it is held (T-P6-203);
  *  - R3: the flow-site lookup `siteOf(` (the translator's only read of a site's target type) is called only from
  *    `expr.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case), and from
- *    `model-run.ts#landingOf`: the reference run emits nothing, it asks whether the emission checks a read narrowed to a
- *    nil or passes its option on (T-P6-180).
+ *    `expr.ts#checkedClaims` and `model-run.ts#landingOf`. `checkedClaims` emits nothing: it gives the reference run the answer of
+ *    `landingClaims`, by which it judges a value (T-P6-232). `landingOf` asks whether the
+ *    emission checks a read narrowed to a nil or passes its option on (T-P6-180).
  * Counts and enclosing functions are pinned, so renaming a helper cannot make the guard vacuous. */
 
 /** If a regular-expression literal starts at `i` (a `/` after an operator, bracket or the start, not a comment),
@@ -130,11 +132,11 @@ const R1_ALLOWED: readonly string[] = [CONVERT]
 
 /** The expected callers of each conversion API name outside `convert.ts`: `file#function` entries, one per call. */
 const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
-  "conversion(": ["expr.ts#emitExpr", "model-run.ts#converts"],
+  "conversion(": ["expr.ts#landingClaims", "model-run.ts#converts"],
   "applyConversion(": ["expr.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const
-const R3_EXTERNAL: readonly string[] = ["expr.ts#emitExpr", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
+const R3_EXTERNAL: readonly string[] = ["expr.ts#emitExpr", "expr.ts#checkedClaims", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
 
 /** The name of the top-level `function` declaration that encloses `offset` in comment-stripped source. */
 export function enclosingFunction(stripped: string, offset: number): string {
@@ -318,9 +320,9 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
     expect(templateLiterals(stripped).some((t) => /\blet [A-Za-z_]\w* := /.test(t.text) && /\s\}\s*:\s/.test(t.text))).toBe(true)
     expect(occurrences(stripped, "function conversion(").length + occurrences(stripped, "conversion(").length).toBeGreaterThan(0)
     expect(/export function conversion\(/.test(stripped) && /export function applyConversion\(/.test(stripped)).toBe(true)
-    // emitExpr is where the single application lives: the enclosing-function parser finds it.
+    // landingClaims is where the conversion is asked for, and emitExpr where it is applied: the enclosing-function parser finds it.
     const expr = withoutComments(readFileSync(path.join(srcRoot, "expr.ts"), "utf8"))
-    expect(occurrences(expr, "conversion(").map((at) => enclosingFunction(expr, at))).toEqual(["emitExpr"])
+    expect(occurrences(expr, "conversion(").map((at) => enclosingFunction(expr, at))).toEqual(["landingClaims"])
     expect(occurrences(expr, "applyConversion(").map((at) => enclosingFunction(expr, at))).toEqual(["emitExpr"])
   })
 
@@ -336,7 +338,7 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
     expect(found.filter((f) => f.includes("R2") && f.includes("conversion(")).length).toBeGreaterThanOrEqual(2)
     expect(found.some((f) => f.includes("coerceTo"))).toBe(true)
     // a second `conversion(` inside expr.ts itself (right function name, wrong count; or another function) is flagged
-    const inExpr = "export function emitExpr() { conversion(a); applyConversion(a, conversion(b)) }\nfunction other() { conversion(c) }"
+    const inExpr = "function landingClaims() { conversion(a); conversion(b) }\nexport function emitExpr() { applyConversion(a, b) }\nfunction other() { conversion(c) }"
     expect(violationsIn("expr.ts", inExpr).length).toBeGreaterThanOrEqual(2)
     expect(violationsIn("stmt.ts", "function emitStmt() { return siteOf(f, e) }").length).toBeGreaterThanOrEqual(1)
   })

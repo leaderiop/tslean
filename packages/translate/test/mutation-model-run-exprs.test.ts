@@ -4,7 +4,7 @@ import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST, checkConstant } from "
 import { indexProgram } from "../src/program.ts"
 import {
   AT, NULLT, NUM, PATH, STR, UNDEF, add, arrayOf, arrayT, at, big, body, call, cond, constOf, field, fails, fnOf, global, index, lambda, letOf, libCall,
-  lit, local, logic, not, objectOf, one, option, outcome, ret, spreadItems, stmt, typeTest, undef,
+  lit, local, logic, not, objectOf, one, option, outcome, recordT, ret, spreadItems, stmt, typeTest, undef,
 } from "./fixtures/mutation-model-run/harness.ts"
 import { moduleOf } from "./support/translate-one.ts"
 
@@ -105,10 +105,10 @@ describe("index reads", () => {
 
 describe("records, spreads and arrays", () => {
   const props = (fields: Record<string, ReturnType<typeof lit>>) => ({ k: "props", fields: Object.entries(fields).map(([name, value]) => ({ name, value })) })
-  const merge = (...sources: unknown[]) => at({ k: "spreadMerge", sources }, T)
+  const merge = (...sources: unknown[]) => at({ k: "spreadMerge", sources }, recordT({ a: NUM, b: NUM, c: NUM, d: NUM, e: NUM }))
   it("`{...b, f: v}` replaces the field of the base", () => {
-    expect(outcome(at({ k: "spreadUpdate", base: objectOf({ a: lit(1), b: lit(2) }), fields: [{ name: "b", value: lit(3) }] }, T))).toBe("0 {a: 1, b: 3}")
-    expect(outcome(at({ k: "spreadUpdate", base: lit(1), fields: [] }, T))).toBe("undecided: a spread of a value that is not a record")
+    expect(outcome(at({ k: "spreadUpdate", base: objectOf({ a: lit(1), b: lit(2) }), fields: [{ name: "b", value: lit(3) }] }, recordT({ a: NUM, b: NUM })))).toBe("0 {a: 1, b: 3}")
+    expect(outcome(at({ k: "spreadUpdate", base: lit(1), fields: [] }, recordT({})))).toBe("undecided: a spread of a value that is not a record")
   })
   it("a spread merge applies its sources in order, skips an absent spread and follows a conditional source", () => {
     expect(outcome(merge(props({ a: lit(1) }), { k: "spread", value: objectOf({ b: lit(2), a: lit(0) }) }, { k: "spread", value: lit(null) }, { k: "spread", value: undef() }, { k: "cond", test: lit(true), then: [props({ c: lit(3) })], else: [props({ d: lit(4) })] }))).toBe("0 {a: 0, b: 2, c: 3}")

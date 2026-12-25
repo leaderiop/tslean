@@ -10,7 +10,7 @@ import { TEXT_PIECE, jsStringTerm, utf8Length } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import {
-  BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, eqOf as eq, field, fnOf, forOf, global, ifOf, index, lambda, libCall, lit, local, logic, not, objectOf, option, ret,
+  BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, eqOf as eq, field, fnOf, forOf, global, ifOf, index, lambda, libCall, lit, local, logic, not, objectOf, option, recordT, records, ret,
   spreadItems, stmt, undef,
 } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -220,7 +220,7 @@ const b = (bytes: number, steps = 0): number => bytes * BYTE_COST + steps
 /** The steps the run of `value` takes over texts, or why it does not complete. */
 function reads(value: TsirExpr, constants: readonly TsirConst[] = [], functions: readonly ReturnType<typeof fnOf>[] = []): number | string {
   const target = constOf("C", value)
-  const { verdict } = runConstant(target, indexProgram([moduleOf(PATH, { constants: [...constants, target], functions: [...functions] })]))
+  const { verdict } = runConstant(target, indexProgram([moduleOf(PATH, { types: records(), constants: [...constants, target], functions: [...functions] })]))
   return verdict.k === "completes" ? verdict.text : `${verdict.k}: ${verdict.why}`
 }
 
@@ -253,7 +253,7 @@ describe("the text a run goes through", () => {
     ["||", logic("or", x(5), lit(1)), b(5)],
     ["??", logic("nullish", x(5), x(1)), 0],
     ["? :", cond(x(5), lit(1), lit(2)), b(5)],
-    ["...(c ? a : b)", at({ k: "spreadMerge", sources: [{ k: "cond", test: x(5), then: [], else: [] }] }), b(5)],
+    ["...(c ? a : b)", at({ k: "spreadMerge", sources: [{ k: "cond", test: x(5), then: [], else: [] }] }, recordT({})), b(5)],
     ["+", concat(x(5), x(3)), 0],
     ["(a + b).length", field(concat(x(5), x(3)), "length"), b(8, 5)],
     ["split", libCall("String.split", x(5), lit(",")), b(6, 5)],

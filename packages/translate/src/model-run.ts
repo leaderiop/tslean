@@ -4,7 +4,7 @@ import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
 import { conversion, declaredIndexKeepsOption, siteOf } from "./convert.ts"
-import { consumedAt, namesCarrier } from "./expr.ts"
+import { checkedClaims, consumedAt, namedType, namesCarrier, ofHeldKind, recordTags } from "./expr.ts"
 import type { ConversionOverride } from "./expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
@@ -669,10 +669,10 @@ function landingOf(e: TsirExpr, home: TsirFunction | TsirConst, program: Program
   return siteOf(flowsOf(home, program), e)?.to
 }
 
-/** Has a value of type `from`, in the declaration `home`, a conversion to `to` (`convert.ts#conversion`)? A question: no term is
- * made of the answer, so the scope it is asked in holds no local, and the names it hands out are never read. */
-function converts(from: TsirType, to: TsirType, home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames): boolean {
-  const scope: DeclarationScope = {
+/** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr.ts#checkedClaims`): no term is made of the answer,
+ * so the names it hands out are never read. `locals`: the type each local is held at. */
+function questionScope(home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames, locals: Map<string, TsirType>): DeclarationScope {
+  return {
     program,
     lean,
     names: { source: home, local: (id) => id, fresh: (base) => base, invented: new Set() },
@@ -683,11 +683,15 @@ function converts(from: TsirType, to: TsirType, home: TsirFunction | TsirConst, 
     rebindings: new Map(),
     thrownType: null,
     resultType: { k: "void" },
-    locals: new Map(),
+    locals,
     matched: new Map(),
     clock: null,
   }
-  return !(conversion(from, to, { rule: "self", path: "", calling: true }, scope) instanceof TranslatorRefusal)
+}
+
+/** Has a value of type `from`, in the declaration `home`, a conversion to `to` (`convert.ts#conversion`)? */
+function converts(from: TsirType, to: TsirType, home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames): boolean {
+  return !(conversion(from, to, { rule: "self", path: "", calling: true }, questionScope(home, program, lean, new Map())) instanceof TranslatorRefusal)
 }
 
 interface Cell {
@@ -715,6 +719,18 @@ class Scope {
       if (cell !== undefined) return cell
     }
     return undefined
+  }
+}
+
+/** The type each local in `scope` is held at, by its id, as a {@link DeclarationScope} gives it: looked up, never copied. */
+class HeldTypes extends Map<string, TsirType> {
+  readonly scope: Scope
+  constructor(scope: Scope) {
+    super()
+    this.scope = scope
+  }
+  override get(id: string): TsirType | undefined {
+    return this.scope.find(id)?.t
   }
 }
 
@@ -805,6 +821,8 @@ class Run {
   joined = new Map<string, number>()
   /** The constants, and the maps and sets by their keys, whose text the run has counted: the kernel evaluates each once. */
   counted = new Set<unknown>()
+  /** What the emission checks of the value of an expression ({@link claimsOn}). */
+  readonly claimed = new WeakMap<TsirExpr, readonly TsirType[]>()
 
   constructor(program: ProgramIndex, constants: Constants) {
     this.program = program
@@ -988,20 +1006,23 @@ class Run {
         // (`declaredIndexKeepsOption`): an element of `unknown` values (T-P6-100) and a member of a tuple (T-P6-111) keep none.
         // Nor at a declared type that is itself an option: the present element converts to it (T-P6-129, `stmt.ts`).
         const keeps = s.init !== null && declaredIndexKeepsOption(s.init, this.program.facts.types) && !isOptionType(s.type)
-        const v = s.init === null ? undefined : keeps ? this.indexRead(s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : this.ev(s.init, scope, fr)
+        const v = s.init === null ? undefined : keeps ? this.indexRead(s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : this.ev(s.init, scope, fr, { named: true })
         // A name of an `unknown` element a nil test left at `{}` holds the carrier (`expr.ts#namesCarrier`): a read at a kind is checked.
-        scope.cells.set(String(s.id), { v, t: namesCarrier(s, this.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: s.type, none: "undef" } : s.type })
+        // A name of a record a type predicate claims is another holds the record as it is stored (`expr.ts#namedType`).
+        const init = s.init
+        const named = init === null ? s.type : this.asked(scope, (ctx) => namedType(init, s.type, ctx), s.type)
+        scope.cells.set(String(s.id), { v, t: namesCarrier(s, this.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: named, none: "undef" } : named })
         fr.depth += reference.letCost
         return NORMAL
       }
       case "assign": {
-        const v = this.ev(s.value, scope, fr)
+        const v = this.ev(s.value, scope, fr, s.target.k === "local" ? { local: String(s.target.local) } : {})
         this.assign(s.target, v, scope)
         fr.depth += reference.letCost
         return NORMAL
       }
       case "expr":
-        this.ev(s.expr, scope, fr)
+        this.ev(s.expr, scope, fr, { lands: false })
         return NORMAL
       case "if": {
         const test = this.test(this.ev(s.cond, scope, fr, { held: true }))
@@ -1102,11 +1123,8 @@ class Run {
   }
 
   assign(target: Place, v: Value, scope: Scope): void {
-    const cellOf = (id: string): Cell => {
-      const cell = scope.find(id)
-      if (cell === undefined) throw new Undecided(`an assignment to the unknown local \`${id}\``)
-      return cell
-    }
+    // The flow sites of the declaration, read for the value assigned, hold no assignment to a local it does not declare.
+    const cellOf = (id: string): Cell => scope.find(id)!
     if (target.k === "local") {
       cellOf(String(target.local)).v = v
       return
@@ -1136,7 +1154,8 @@ class Run {
 
   /** The value `v` of a place declared at `declared`, read at the type `at_` the checker narrowed it to. An option read at a type
    * without `undefined` is unwrapped with `getDM`, which fails on `none`; a value declared `unknown` is extracted from its carrier;
-   * a nil or a value of a union is taken to what the read claims ({@link claims}). `use`: see {@link ev}. */
+   * a nil or a value of a union is taken to what the read claims ({@link claims}); what it claims of a container or of a record is
+   * {@link judged} where the value lands. `use`: see {@link ev}. */
   narrowed(v: Value, e: TsirExpr, declared: TsirType | undefined, what: string, scope: Scope, use: ConversionOverride): Value {
     const held = use.held === true
     const at_ = e.type
@@ -1144,7 +1163,8 @@ class Run {
     if (isNil(v) && declared !== undefined && this.types.resolve(declared).k === "option" && !isOptionType(this.types.resolve(at_)) && !isNilType(this.types.resolve(at_))) {
       return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
     }
-    const claimed = declared === undefined || (isNilType(this.types.resolve(at_)) ? this.claimsNil(v, e, declared, scope, held) : this.claims(v, at_, declared, held) && (held || this.claimsContents(v, e, declared, scope, use)))
+    const kind = (): TsirType => this.asked(scope, (ctx) => ofHeldKind(e, ctx).type, at_)
+    const claimed = declared === undefined || (isNilType(this.types.resolve(at_)) ? this.claimsNil(v, e, declared, scope, held) : this.claims(v, kind(), declared, held))
     if (!claimed) return fail("unsupported", `${what} (a value narrowed to a type it does not have)`)
     return v
   }
@@ -1181,31 +1201,46 @@ class Run {
     return to !== undefined && this.leanTypeOf(declared) === this.leanTypeOf(to)
   }
 
-  /** Whether the contents of `v`, a container of a place declared at `declared`, are what the read `e` claims of them
-   * (`expr.ts#claimedContainer`, T-P6-197): not checked where the claim changes no Lean type, and where the value lands at the very
-   * type its place holds, at its flow site or at the one its consumer takes it at. A spread item lands nowhere: its elements do. A
-   * field the claim adds to a record is not judged: Lean has no such field to read. */
-  claimsContents(v: Value, e: TsirExpr, declared: TsirType, scope: Scope, use: ConversionOverride): boolean {
-    const [from, read] = [this.present(declared), this.types.resolve(e.type)]
-    if (!this.isContainer(from) || this.leanTypeOf(from) === this.leanTypeOf(this.present(read))) return true
-    const to = use.listed === true ? undefined : (use.to ?? landingOf(e, scope.home, this.program))
-    if (to !== undefined && this.leanTypeOf(read.k === "option" ? { ...read, some: from } : from) === this.leanTypeOf(to)) return true
-    return this.holds(v, read)
+  /** The answer of the emission to `question`, asked at `scope`; `otherwise` where it refuses: the declaration has no emission then. */
+  asked<T>(scope: Scope, question: (ctx: DeclarationScope) => T, otherwise: T): T {
+    try {
+      return question(questionScope(scope.home, this.program, this.leanNames(), new HeldTypes(scope)))
+    } catch (error) {
+      if (error instanceof TranslatorRefusal) return otherwise
+      throw error
+    }
   }
 
-  /** A type that holds other values (`expr.ts#isContainer`). */
-  isContainer(type: TsirType): boolean {
-    return ["array", "set", "map", "tuple", "fn"].includes(type.k) || recordOf(type, this.program.facts.types) !== undefined
+  /** The types the emission checks the value of `e` to be of (`expr.ts#checkedClaims`, T-P6-232): what a type predicate or a cast
+   * claims of it, where it lands. An expression has one consumer, and a local is held at one type wherever it runs, so the
+   * answer is that of the expression. */
+  claimsOn(e: TsirExpr, scope: Scope, use: ConversionOverride): readonly TsirType[] {
+    let claims = this.claimed.get(e)
+    if (claims === undefined) {
+      claims = this.asked(scope, (ctx) => checkedClaims(e, use, ctx), [])
+      this.claimed.set(e, claims)
+    }
+    return claims
   }
 
-  /** The receiver of the field read `e`, read at the record its place is stored as when a type predicate claims it is another
-   * (`expr.ts#storedReceiver`, T-P6-197): a claim about another field is not checked. */
-  receiver(e: Extract<TsirExpr, { readonly k: "field" }>, scope: Scope): TsirExpr {
-    const stored = this.stored(e.obj, scope)
+  /** `v`, the value of `e`, after the checks of the emission; `what` names it. */
+  judged(v: Value, e: TsirExpr, scope: Scope, use: ConversionOverride, what: () => string): Value {
+    return this.claimsOn(e, scope, use).every((type) => this.holds(v, type)) ? v : fail("unsupported", what())
+  }
+
+  /** The record `v` the spread `e` makes, after the check of the tags its type says (`expr.ts#checkedTags`): a spread record may lack one. */
+  spreadOf(v: Rec, e: TsirExpr): Value {
+    return [...recordTags(e.type, this)].every(([name, tag]) => v.f.get(name) === tag) ? v : fail("unsupported", `the spread at ${at(e)} (a record without the tag its type says)`)
+  }
+
+  /** `obj`, the receiver of a read of its field `name`, read at the record its place is stored as when a type predicate claims it is
+   * another (`expr.ts#storedReceiver`, T-P6-197): a claim about another field is not checked. */
+  receiver(obj: TsirExpr, name: string, scope: Scope): TsirExpr {
+    const stored = this.stored(obj, scope)
     const from = stored === undefined ? undefined : this.present(stored)
     const decls = this.program.facts.types
-    if (from === undefined || recordOf(e.obj.type, decls) === undefined || recordOf(from, decls)?.fields.some((f) => f.name === e.name) !== true) return e.obj
-    return { ...e.obj, type: from }
+    if (from === undefined || recordOf(obj.type, decls) === undefined || recordOf(from, decls)?.fields.some((f) => f.name === name) !== true) return obj
+    return { ...obj, type: from }
   }
 
   /** The tag of `union` the record `type` stands for (`expr.ts#variantNarrowing`, `convert.ts#tagOfRecord`): its own as a variant,
@@ -1239,7 +1274,7 @@ class Run {
     const decls = this.program.facts.types
     if (e.k === "var") return String(e.ref).startsWith("l:") ? scope.find(String(e.ref))?.t : this.program.facts.constants.get(String(e.ref))
     if (e.k === "field") {
-      const field = recordOf(this.present(this.receiver(e, scope).type), decls)?.fields.find((f) => f.name === e.name)
+      const field = recordOf(this.present(this.receiver(e.obj, e.name, scope).type), decls)?.fields.find((f) => f.name === e.name)
       return field === undefined ? undefined : fieldValueType(field)
     }
     if (e.k !== "index") return undefined
@@ -1249,12 +1284,13 @@ class Run {
     return list.k === "array" ? list.elem : list.k === "str" ? list : undefined
   }
 
-  /** The value whose tag `name` is read: read at the union its place is declared at where `name` is that union's tag
-   * (`expr.ts#storedUnionTag`), so a false claim does not fail it: the tag is the stored value's. */
-  tagged(e: TsirExpr, name: string, scope: Scope, fr: Frame): Value {
+  /** The value of `obj`, whose field `name` is read ({@link receiver}): read at the union its place is declared at where `name` is that
+   * union's tag (`expr.ts#storedUnionTag`), so a false claim does not fail it: the tag is the stored value's. */
+  tagged(obj: TsirExpr, name: string, scope: Scope, fr: Frame): Value {
+    const e = this.receiver(obj, name, scope)
     const stored = e.type.k === "option" ? undefined : this.stored(e, scope)
     const union = stored === undefined ? undefined : unionOf(this.present(stored), this.program.facts.types)
-    return this.ev(union?.tagField === name ? { ...e, type: this.present(stored!) } : e, scope, fr)
+    return this.ev(union?.tagField === name ? { ...e, type: this.present(stored!) } : e, scope, fr, { lands: false })
   }
 
   /** An operand of `===`. Against a nil (`nil`) it is read where it is held, and a local or a constant declared at an option is the
@@ -1346,8 +1382,9 @@ class Run {
     return v
   }
 
-  /** Whether `v` is a value of the Lean type of `type`: its nil, its kind, its tag. A type that says no more than another of
-   * the same Lean type (`"a"` of `"a" | "b"`) is not told apart from it: Lean holds the same value at both. */
+  /** Whether `v` is a value of the Lean type of `type`: its nil, its kind, and the tags `type` says of a record (`expr.ts#recordTags`). A
+   * type that says no more than another of the same Lean type (`"a"` of `"a" | "b"`) is not told apart from it: Lean holds the same
+   * value at both. */
   holds(v: Value, type: TsirType): boolean {
     const t = this.types.resolve(type)
     switch (t.k) {
@@ -1376,8 +1413,7 @@ class Run {
         if (decl?.k === "union") return isRec(v) && decl.variants.some((variant) => variant.tag === v.f.get(decl.tagField))
         if (decl?.k === "enum") return typeof v === "string"
         if (decl?.k !== "record") return !isNil(v)
-        const variant = variantOf(t, this.program.facts.types)
-        return isRec(v) && (variant === undefined || v.f.get(variant.union.tagField) === variant.tag) && decl.fields.every((f) => !v.f.has(f.name) || this.holds(v.f.get(f.name), fieldValueType(f)))
+        return isRec(v) && [...recordTags(t, this)].every(([name, tag]) => v.f.get(name) === tag) && decl.fields.every((f) => !v.f.has(f.name) || this.holds(v.f.get(f.name), fieldValueType(f)))
       }
       default: return !isNil(v)
     }
@@ -1387,6 +1423,12 @@ class Run {
    * value where it is held (its truthiness, its nils, its `typeof` tag), so an option of a union the checker narrowed stays the
    * option of the declared union. `to`: it takes the value at a type of its own. `listed`: the value is the item of a spread. */
   ev(e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride = {}): Value {
+    const place = e.k === "var" ? `reading \`${idName(String(e.ref))}\`` : e.k === "field" ? `reading \`.${e.name}\`` : e.k === "index" ? "the index read" : "the value"
+    return this.judged(this.value(e, scope, fr, use), e, scope, use, () => `${place} at ${at(e)} (a value narrowed to a type it does not have)`)
+  }
+
+  /** The value of `e` before what is claimed of it is {@link judged}. */
+  value(e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride): Value {
     this.tick()
     switch (e.k) {
       case "lit": {
@@ -1506,7 +1548,7 @@ class Run {
       case "logic": {
         const tested = use.held === true && e.op !== "nullish" && this.testsHeld(e, scope)
         const to = consumedAt(e, this.types)
-        const l = this.ev(e.l, scope, fr, { held: tested, ...(to === undefined ? {} : { to }) })
+        const l = this.ev(e.l, scope, fr, { held: tested, lands: false, ...(to === undefined ? {} : { to }) })
         const evaluateRight = e.op === "and" ? this.test(l) : e.op === "or" ? !this.test(l) : isNil(l)
         if (evaluateRight) return this.branch(e.r, scope, fr, { held: tested })
         // The emission binds the result of the form whenever its right operand binds, whether or not this run reaches it (T-OUT-17
@@ -1522,7 +1564,7 @@ class Run {
         return v
       }
       case "field": {
-        const obj = this.tagged(this.receiver(e, scope), e.name, scope, fr)
+        const obj = this.tagged(e.obj, e.name, scope, fr)
         if (isNil(obj)) {
           if (e.optionalChain || this.types.resolve(e.obj.type).k === "option") return undefined
           return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)
@@ -1553,11 +1595,11 @@ class Run {
         return { k: "rec", f }
       }
       case "spreadUpdate": {
-        const base = this.ev(e.base, scope, fr)
+        const base = this.ev(e.base, scope, fr, { lands: false })
         if (!isRec(base)) throw new Undecided("a spread of a value that is not a record")
         const f = new Map(base.f)
         for (const field of e.fields) f.set(field.name, this.ev(field.value, scope, fr))
-        return { k: "rec", f }
+        return this.spreadOf({ k: "rec", f }, e)
       }
       case "spreadMerge": {
         const f = new Map<string, Value>()
@@ -1565,7 +1607,7 @@ class Run {
           for (const source of sources) {
             if (source.k === "props") for (const field of source.fields) f.set(field.name, this.ev(field.value, scope, fr))
             else if (source.k === "spread") {
-              const v = this.ev(source.value, scope, fr)
+              const v = this.ev(source.value, scope, fr, { lands: false })
               if (isNil(v)) continue
               if (!isRec(v)) throw new Undecided("a spread of a value that is not a record")
               for (const [k, x] of v.f) f.set(k, x)
@@ -1573,7 +1615,7 @@ class Run {
           }
         }
         apply(e.sources)
-        return { k: "rec", f }
+        return this.spreadOf({ k: "rec", f }, e)
       }
       case "array": {
         const items: Value[] = []
@@ -1608,17 +1650,17 @@ class Run {
         return undefined
       }
       case "assumeCast": {
-        const v = this.ev(e.arg, scope, fr)
+        const assumed: ConversionOverride = { assumed: String(e.assumption) }
+        const v = this.value(e.arg, scope, fr, assumed)
         const to = this.types.resolve(e.to)
         if (isNil(v) && !this.takesNil(to)) {
           this.bind(fr)
           return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
         }
-        // A nil at a type with one is converted as an option, or into the carrier (`convert.ts#conversion`): only a present value is judged.
-        if (!isNil(v) && !this.claims(v, to, e.arg.type, false)) {
-          return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is not of the type asserted`)
-        }
-        return v
+        const violated = (): string => `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is not of the type asserted`
+        // A nil at a type with one is converted as an option, or into the carrier (`convert.ts#conversion`): only a present value is a member.
+        if (!isNil(v) && !this.claims(v, to, e.arg.type, false)) return fail("unsupported", violated())
+        return this.judged(v, e.arg, scope, assumed, violated)
       }
       case "yieldStar":
         throw new Undecided("`yield*`")
@@ -1733,7 +1775,7 @@ class Run {
     // The result a type predicate claims of a local function value (`expr.ts#claimedResult`, T-P6-197).
     const declared = callee.startsWith("l:") ? scope.find(callee)?.t : undefined
     const fn = declared === undefined ? undefined : this.present(declared)
-    if (fn?.k === "fn" && this.leanTypeOf(fn.result) !== this.leanTypeOf(e.type) && !this.holds(result, e.type)) return fail("unsupported", `calling \`${idName(callee)}\` at ${at(e)} (a result of a type it does not have)`)
+    if (fn?.k === "fn" && !this.holds(result, e.type)) return fail("unsupported", `calling \`${idName(callee)}\` at ${at(e)} (a result of a type it does not have)`)
     return result
   }
 

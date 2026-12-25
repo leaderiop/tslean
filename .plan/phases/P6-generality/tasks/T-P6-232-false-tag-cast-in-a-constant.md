@@ -3,7 +3,7 @@ id: T-P6-232
 title: "A cast in a module constant that asserts a false tag is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf182-impl-T-P6-232
 claimed_at: 2026-12-25T23:29Z
 size: S

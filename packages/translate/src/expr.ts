@@ -172,7 +172,7 @@ export interface Emission {
 export const tyOf = (type: TsirType, ctx: DeclarationScope): string => leanType(type, { decls: declsOf(ctx), names: ctx.lean, err: ctx.errName })
 
 /** The type declarations of the whole program, by `t:` id. */
-export const declsOf = (ctx: DeclarationScope): TypeDecls => ctx.program.facts.types
+export const declsOf = (ctx: Pick<DeclarationScope, "program">): TypeDecls => ctx.program.facts.types
 
 const pure = (doc: LeanDoc): Emission => ({ bindings: [], doc })
 const render = (doc: LeanDoc): string => print(doc)
@@ -680,25 +680,9 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   // A record claimed of a place that holds a union of kinds is read out of the union first (T-P6-223).
   const place = ofHeldKind(expr, ctx)
   const read = emitExprInner(place, ctx)
-  // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
-  const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
-  // At no flow site (an argument of a row of the Effect adapter, or of a call the catalogue does not type): its own type.
-  const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to ?? (override.lands === false ? undefined : expr.type)
-  const own = checkHeldRecord(expr, landing, override.named === true || override.held === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
-  // A value that is only tested or compared is still one Lean value: its branches are one record.
-  if (override.held === true && valueBranches(expr) !== undefined) heldRecord(expr, ctx)
-  if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
+  const { claim, asStored, landing, own, converts, asserted } = landingClaims(expr, site, override, ctx)
+  if (asStored) return read
   const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
-  // A tag that only the place says: a cast asserts it, or the parameter of a function a type predicate or a cast claims takes less.
-  // It is checked as one a type predicate claims, where the value has a conversion, which drops the tag.
-  const converts = site === undefined ? undefined : (type: TsirType): ReturnType<typeof conversion> => {
-    // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
-    // A library callee's argument is the exception ({@link emitArgs}).
-    const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
-    return conversion(type, landing ?? site.to, at, ctx)
-  }
-  const drops = converts !== undefined && landing !== undefined && claimsTag(own.type, landing, ctx) && !(converts(own.type) instanceof TranslatorRefusal)
-  const asserted = drops ? assertedType(own.type, landing, ctx) : undefined
   const value = own.rebuild !== undefined ? own.rebuild(held) : asserted === undefined ? held : claimedRead({ ...expr, type: asserted }, held, presentType(own.type, ctx), ctx)
   const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
   const from: TsirType = elem === undefined ? (asserted ?? own.type) : { k: "array", elem, readonly: true }
@@ -715,6 +699,51 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   if (override.calling === false && onlyThrows(expr, ctx)) return ascribed(landed, resultOf(expr.type, to, ctx), ctx)
   // The adapter of a function (to the arity of its place) names no type of the place either.
   return typed === emitted || converted.k === "identity" ? landed : ascribed(landed, to, ctx)
+}
+
+/** How the value `expr` lands at its flow site `site`, and what it is claimed to be there that its Lean value does not say: the one
+ * place that is decided. {@link emitExpr} emits the checks, and the reference run of a constant judges the value by the same answer
+ * ({@link checkedClaims}). */
+interface LandingClaims {
+  /** The container a type predicate narrowed inside (T-P6-197). */
+  readonly claim: ReturnType<typeof claimedContainer>
+  /** The container is passed as it is: it lands at the type its place holds. */
+  readonly asStored: boolean
+  readonly landing: TsirType | undefined
+  readonly own: ReturnType<typeof checkHeldRecord>
+  /** The conversion of a value of a type to {@link landing}, at a site. */
+  readonly converts: ((type: TsirType) => ReturnType<typeof conversion>) | undefined
+  /** The type the value is taken to where only the place says a tag of it. */
+  readonly asserted: TsirType | undefined
+}
+
+function landingClaims(expr: TsirExpr, site: ReturnType<typeof siteOf>, override: ConversionOverride, ctx: DeclarationScope): LandingClaims {
+  const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
+  // At no flow site (an argument of a row of the Effect adapter, or of a call the catalogue does not type): its own type.
+  const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to ?? (override.lands === false ? undefined : expr.type)
+  const own = checkHeldRecord(expr, landing, override.named === true || override.held === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
+  // A value that is only tested or compared is still one Lean value: its branches are one record.
+  if (override.held === true && valueBranches(expr) !== undefined) heldRecord(expr, ctx)
+  const asStored = claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)
+  const converts = site === undefined ? undefined : (type: TsirType): ReturnType<typeof conversion> => {
+    // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
+    // A library callee's argument is the exception ({@link emitArgs}).
+    const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
+    return conversion(type, landing ?? site.to, at, ctx)
+  }
+  // A tag that only the place says: a cast asserts it, or the parameter of a function a type predicate or a cast claims takes less.
+  // It is checked as one a type predicate claims, where the value has a conversion, which drops the tag.
+  const drops = converts !== undefined && landing !== undefined && claimsTag(own.type, landing, ctx) && !(converts(own.type) instanceof TranslatorRefusal)
+  return { claim, asStored, landing, own, converts, asserted: drops ? assertedType(own.type, landing, ctx) : undefined }
+}
+
+/** The types the emission checks the value of `expr` to be where it lands ({@link landingClaims}): what a type predicate claims of the
+ * place it reads, and what the place it lands at says, a cast's type included. A value that is not of each of them is a model failure.
+ * The reference run of a constant (`model-run.ts`) judges the value by this answer (T-P6-232). */
+export function checkedClaims(expr: TsirExpr, override: ConversionOverride, ctx: DeclarationScope): readonly TsirType[] {
+  const { claim, asStored, own, asserted } = landingClaims(expr, siteOf(ctx.flows, expr), override, ctx)
+  if (asStored) return []
+  return [...(claim === undefined && own.rebuild === undefined ? [] : [expr.type]), ...(asserted === undefined ? [] : [asserted])]
 }
 
 function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
@@ -1940,7 +1969,7 @@ function sameHeldType(held: TsirType, claimed: TsirType, ctx: DeclarationScope):
 /** The tags the type of a record says and a reader takes from it, not from the Lean value: the one of a variant, which its Lean
  * record leaves out, and a literal field some union is told apart by, which decides the constructor the record takes there
  * (`convert.ts#tagOfRecord`). By field name. */
-function recordTags(type: TsirType, ctx: DeclarationScope): ReadonlyMap<string, TsirTag> {
+export function recordTags(type: TsirType, ctx: Pick<DeclarationScope, "program">): ReadonlyMap<string, TsirTag> {
   const decls = declsOf(ctx)
   const record = recordOf(type, decls)
   const own = record === undefined ? undefined : variantOf({ k: "ref", decl: record.id }, decls)
@@ -2135,7 +2164,7 @@ function recordMember(held: TsirType, claimed: TsirType, ctx: DeclarationScope):
  * record member ({@link recordMember}), which is extracted as after a `typeof` test, and the claim is about it; at the union it holds
  * for a union claimed (`x: string | boolean | B` read at `string | Extra`), each later test of a kind being about the value held.
  * `expr` itself otherwise. */
-function ofHeldKind(expr: TsirExpr, ctx: DeclarationScope): TsirExpr {
+export function ofHeldKind(expr: TsirExpr, ctx: DeclarationScope): TsirExpr {
   const stored = (expr as { readonly type?: TsirType }).type === undefined ? undefined : presentStored(expr, ctx)
   if (stored === undefined) return expr
   const kind = recordMember(stored, expr.type, ctx) ?? (claimsUnion(stored, expr.type, ctx) ? stored : undefined)

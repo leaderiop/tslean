@@ -34,8 +34,22 @@ export const cond = (test: TsirExpr, then: TsirExpr, otherwise: TsirExpr): TsirE
 export const arrayOf = (...items: readonly TsirExpr[]): TsirExpr => at({ k: "array", items: items.map((value) => ({ k: "item", value })) }, arrayT())
 export const spreadItems = (...items: readonly (TsirExpr | { readonly spread: TsirExpr })[]): TsirExpr =>
   at({ k: "array", items: items.map((i) => ("spread" in i ? { k: "spread", value: i.spread } : { k: "item", value: i })) }, arrayT())
-export const objectOf = (fields: Readonly<Record<string, TsirExpr>>): TsirExpr =>
-  at({ k: "object", fields: Object.entries(fields).map(([name, value]) => ({ name, value })) }, { k: "object" } as unknown as TsirType)
+/** The record types the tests of a file build, by their fields: {@link outcome} declares them, since the run asks the emission what is
+ * claimed of a record, which reads its declaration (T-P6-232). */
+const RECORDS = new Map<string, TsirTypeDecl>()
+export const records = (): TsirTypeDecl[] => [...RECORDS.values()]
+export const recordT = (fields: Readonly<Record<string, TsirType>>): TsirType => {
+  const own = Object.entries(fields).map(([name, type]) => ({ name, type, optional: false }))
+  const key = JSON.stringify(own)
+  const name = `Rec${RECORDS.size}`
+  const decl = RECORDS.get(key) ?? ({ k: "record", id: `t:${PATH}#${name}`, name, fields: own, exact: true } as unknown as TsirTypeDecl)
+  RECORDS.set(key, decl)
+  return { k: "ref", decl: decl.id } as TsirType
+}
+export const objectOf = (fields: Readonly<Record<string, TsirExpr>>): TsirExpr => {
+  const type = recordT(Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, value.type]))) as Extract<TsirType, { readonly k: "ref" }>
+  return at({ k: "object", decl: type.decl, fields: Object.entries(fields).map(([name, value]) => ({ name, value })) }, type)
+}
 export const field = (obj: TsirExpr, name: string, type: TsirType = NUM, optionalChain = false): TsirExpr => at({ k: "field", obj, name, optionalChain }, type)
 export const index = (arr: TsirExpr, i: TsirExpr, type: TsirType = NUM): TsirExpr => at({ k: "index", arr, index: i }, type)
 export const local = (name: string, type: TsirType = NUM): TsirExpr => at({ k: "var", ref: `l:${name}` }, type)
@@ -71,7 +85,7 @@ export interface Parts {
  * `fails: <why>` or `undecided: <why>` otherwise. */
 export function outcome(value: TsirExpr, parts: Parts = {}): string {
   const target = constOf("C", value)
-  const mod = moduleOf(PATH, { types: parts.types ?? [], functions: parts.functions ?? [], constants: [...(parts.constants ?? []), target] })
+  const mod = moduleOf(PATH, { types: [...records(), ...(parts.types ?? [])], functions: parts.functions ?? [], constants: [...(parts.constants ?? []), target] })
   const { verdict, value: v } = runConstant(target, indexProgram([mod]))
   return verdict.k === "completes" ? `${verdict.depth} ${show(v)}` : `${verdict.k}: ${verdict.why}`
 }

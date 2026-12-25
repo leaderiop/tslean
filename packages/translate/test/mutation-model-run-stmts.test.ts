@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirStmt } from "@ts-lean/tsir"
 import { BIND_COST, DEPTH_BUDGET, ELEMENT_COST, FRAME_COST, STEP_BUDGET } from "../src/model-run.ts"
 import {
-  AT, NUM, STR, add, arrayOf, at, body, brk, call, cond, cont, exprStmt, fails, fnOf, forOf, ifOf, index, letOf, libCall, lit, local, num, objectOf,
+  AT, NUM, STR, add, arrayOf, at, body, brk, call, cond, cont, exprStmt, fails, fnOf, forOf, ifOf, index, letOf, libCall, lit, local, num, objectOf, recordT,
   one, option, outcome, ret, stmt,
 } from "./fixtures/mutation-model-run/harness.ts"
 
@@ -40,17 +40,19 @@ describe("bindings and assignments", () => {
   it("`o.a.b = v` updates the whole value of the root local", () => {
     const o = objectOf({ a: objectOf({ b: lit(1), c: lit(2) }) })
     expect(body([letOf("o", o), assign(place({ k: "field", base: place({ k: "field", base: L("o"), name: "a" }), name: "b" }), lit(5)), ret(local("o"))])).toBe(`${F} {a: {b: 5, c: 2}}`)
-    expect(body([letOf("o", o), assign(place({ k: "field", base: L("o"), name: "d" }), lit(5)), ret(local("o"))])).toBe(`${F} {a: {b: 1, c: 2}, d: 5}`)
+    expect(body([letOf("o", o, recordT({ a: recordT({ b: NUM, c: NUM }), d: NUM })), assign(place({ k: "field", base: L("o"), name: "d" }), lit(5)), ret(local("o"))])).toBe(`${F} {a: {b: 1, c: 2}, d: 5}`)
   })
   it("assignments the run has no row for are undecided", () => {
-    expect(body([assign(L("y"), lit(1)), ret(lit(0))])).toBe("undecided: an assignment to the unknown local `l:y`")
     expect(body([letOf("a", nums(1)), assign(place({ k: "index", base: L("a"), index: lit(0) }), lit(2)), ret(lit(0))])).toBe("undecided: an assignment to an array element")
     expect(body([letOf("a", nums(1)), assign(place({ k: "field", base: place({ k: "index", base: L("a"), index: lit(0) }), name: "f" }), lit(2)), ret(lit(0))])).toBe("undecided: an assignment through an array element")
     expect(body([letOf("a", nums(1)), assign(place({ k: "field", base: place({ k: "field", base: place({ k: "index", base: L("a"), index: lit(0) }), name: "f" }), name: "g" }), lit(2)), ret(lit(0))])).toBe("undecided: an assignment through an array element")
     expect(body([letOf("o", lit(1)), assign(place({ k: "field", base: L("o"), name: "a" }), lit(2)), ret(lit(0))])).toBe("undecided: a field assignment on a value that is not a record")
     expect(body([letOf("o", lit(1)), assign(place({ k: "field", base: place({ k: "field", base: L("o"), name: "a" }), name: "b" }), lit(2)), ret(lit(0))])).toBe("undecided: a field assignment on a value that is not a record")
     expect(body([letOf("o", objectOf({ a: lit(1) })), assign(place({ k: "field", base: place({ k: "field", base: L("o"), name: "a" }), name: "b" }), lit(2)), ret(lit(0))])).toBe("undecided: a field assignment on a value that is not a record")
-    expect(body([assign(place({ k: "field", base: L("nope"), name: "a" }), lit(2)), ret(lit(0))])).toBe("undecided: an assignment to the unknown local `l:nope`")
+    // No program assigns a local it does not declare: the flow sites the value lands at say so first.
+    for (const place_ of [L("nope"), place({ k: "field", base: L("nope"), name: "a" })]) {
+      expect(() => body([assign(place_, lit(2)), ret(lit(0))])).toThrow("ts-lean internal error: assignment to unknown local l:nope")
+    }
   })
 })
 
