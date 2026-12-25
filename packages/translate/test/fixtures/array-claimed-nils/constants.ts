@@ -26,6 +26,7 @@ function pair(p: readonly [string | null, number]): boolean { return isPair(p) ?
 function entries(b: Slot): number { const m: ReadonlyMap<string, Slot> = new Map<string, Slot>([["k", b]]); if (nullMap(m)) { const e = m.get("k"); return e === undefined ? 1 : e.v === null ? 2 : 3 } return 9 }
 function called(s: string | null): boolean { const f = (): string | null => s; return isFn(f) ? f() === null : false }
 function extra(b: Slot): number { return isExtra(b) ? b.n : 9 }
+function extraWhole(b: Slot): number { if (isExtra(b)) { const c = b; return c.n } return 9 }
 
 export const liedEvery = forEvery(["q"])
 export const trueEvery = forEvery([null])
@@ -50,3 +51,4 @@ export const trueEntries = entries({ v: null, n: 1 })
 export const liedCalled = called("q")
 export const trueCalled = called(null)
 export const trueExtra = extra({ v: "q", n: 1 })
+export const trueExtraWhole = extraWhole({ v: "q", n: 1 })

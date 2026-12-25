@@ -92,7 +92,7 @@ const CASES = new Map<string, Case>([
   ...cases("litArr emptyArr neverArr", product(arrays(["a", "q", ""])), never),
   // A record: only the field read is checked, and the whole record where it is read whole.
   ...cases("recField recIs recAnd recDestr recUpdate wideV", product(SLOTS), slotLie),
-  ...cases("recAndN recN recBack wideN wideBack", product(SLOTS), never),
+  ...cases("recAndN recN recBack wideN wideBack wideWhole", product(SLOTS), never),
   ...cases("recText recTest", product(SLOTS), (b) => (b as { n: number }).n > 0 && (b as { v: unknown }).v === null),
   ...cases("recordOpt", product([null, ...SLOTS]), (b) => b !== null && slotNull(b)),
   ...cases("gen", product([null, "q", ""].map((v) => ({ v }))), (b) => (b as { v: unknown }).v === "q"),
@@ -100,6 +100,7 @@ const CASES = new Map<string, Case>([
   ...cases("boxes", product(arrays(SLOTS.slice(0, 4))), some(slotNull)),
   ...cases("boxElem", product(arrays(SLOTS.slice(0, 4))), some(slotLie)),
   ...cases("findSlot", product(arrays(SLOTS.slice(0, 4))), (xs) => slotNull((xs as Args).find((b) => (b as { n: number }).n > 0) ?? { v: null })),
+  ...cases("memberField", product([{ k: "a", n: 3 }, { k: "b", s: "q" }].flatMap((u) => [null, "q", ""].map((v) => ({ u, v })))), never),
   // A tuple, a map, a function.
   ...cases("pair0 pair1 pairDestr", product(PAIRS), pairLie),
   ...cases("pairBack", product(PAIRS), never),
@@ -187,6 +188,13 @@ describe("a container claimed to hold something else (T-P6-197)", () => {
     const outcome = await lean(probe(REL, mod, moduleText(mod).join("\n"), [guard("forAll", [["q"]], "(TsLean.JsNum.int 1)", mod), guard("forAll", [[null]], undefined, mod)]), { name: "ArrayClaimedNilsControl" })
     expect(outcome.status).not.toBe(0)
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(2)
+  })
+
+  it("a claim the model has no narrowing to is refused where the container is read whole", { timeout: 900000 }, async () => {
+    const { declarations } = translate([await fixture(`${DIR}/refused.ts`)])
+    const refused = [...declarations].filter(([, d]) => d.status !== "emitted")
+    expect(refused.map(([id]) => id.split("#")[1]).sort()).toEqual(["functionPassed", "recursive", "tupleOfArray", "widerRecord"])
+    for (const [id, d] of refused) expect(d, id).toMatchObject({ code: "TSL-E500", detail: expect.stringContaining("to a type the model has no narrowing to") })
   })
 
   it("a constant is refused where such a claim is false, and Lean rejects exactly those without the reference run", { timeout: 900000 }, async () => {

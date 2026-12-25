@@ -1976,8 +1976,9 @@ function predicateNarrowing(form: FormId, receiverType: TsirType | null, resultT
 /** The step from an element of type `from` to `to`, the type a predicate narrows it to, taken as a read of a narrowed
  * local is (`narrow`): a nil removed, a kind of a union of primitive members, a variant of a tagged union; the tagged union of
  * some of its variants; a kind of an `unknown` value; and a container whose contents are narrowed, each in turn
- * ({@link contentsNarrowing}). `undefined` when the two are one Lean type; any other narrowing is refused. */
-function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+ * ({@link contentsNarrowing}). `undefined` when the two are one Lean type; any other narrowing is refused.
+ * `open` holds the pairs of records being narrowed: one met again is recursive, and has no step of finite text. */
+function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope, open: readonly string[] = []): NarrowingStep | undefined {
   const key = leanKey(from, ctx)
   if (key !== undefined && key === leanKey(to, ctx)) return undefined
   const types = declResolver(declsOf(ctx))
@@ -1989,7 +1990,7 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): 
     const list: TsirType = { k: "array", elem: held, readonly: true }
     const extractor = unknownExtractor(kept) ?? (kept.k === "array" ? unknownExtractor(list) : undefined)
     if (extractor === undefined) return refuseNarrowing()
-    const rest = kept.k === "array" ? elementNarrowing(list, kept, ctx) : undefined
+    const rest = kept.k === "array" ? elementNarrowing(list, kept, ctx, open) : undefined
     if (rest === undefined) return (value) => taken(`(${extractor} ${value})`)
     return (value) => {
       const bound = bindMonadic("kind", taken(`(${extractor} ${value})`), ctx)
@@ -2000,7 +2001,7 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): 
     const both = held.none === "both"
     if (isNilType(kept)) return (value) => [`match ${value} with`, `  | ${both ? `TsLean.Nilable.${kept.k}` : "none"} => pure ()`, `  | _ => ${NARROW_FAIL}`].join("\n")
     if (kept.k === "option" && kept.none === held.none) {
-      const payload = elementNarrowing(held.some, kept.some, ctx)
+      const payload = elementNarrowing(held.some, kept.some, ctx, open)
       if (payload === undefined) return undefined
       const [some, nils] = both ? ["TsLean.Nilable.val", ["TsLean.Nilable.undef", "TsLean.Nilable.null"]] : ["some", ["none"]]
       return (value) => {
@@ -2012,7 +2013,7 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): 
     // Every nil removed, or one of `T | null | undefined` (an option of the other).
     const present = kept.k !== "option" ? "val?" : kept.none === "null" ? "notUndef?" : "notNull?"
     const unwrap: NarrowingStep = (value) => taken(both ? `(TsLean.Nilable.${present} ${value})` : value)
-    const rest = elementNarrowing(kept.k === "option" ? { ...held, none: kept.none } : held.some, kept, ctx)
+    const rest = elementNarrowing(kept.k === "option" ? { ...held, none: kept.none } : held.some, kept, ctx, open)
     if (rest === undefined) return unwrap
     return (value) => {
       const bound = bindMonadic("some", unwrap(value), ctx)
@@ -2036,7 +2037,7 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): 
     const variants = variantsNarrowing(union, kept, ctx)
     if (variants !== undefined) return (value) => taken(`(${variants} ${value})`)
   }
-  return contentsNarrowing(held, kept, ctx) ?? refuseNarrowing()
+  return contentsNarrowing(held, kept, ctx, open) ?? refuseNarrowing()
 }
 
 const narrowingSteps = (lines: readonly string[]): string => ["do", ...indentBlock(lines, 4)].join("\n")
@@ -2047,8 +2048,9 @@ function refuseNarrowing(): never {
 
 /** {@link elementNarrowing} of a container into one of the same shape (T-P6-197): every element of an array, every member of a
  * tuple, every value of a map, every field of a record, each taken to the type the predicate claims of it. `undefined` for any
- * other pair of types: a function, a set, a map of other keys, a tuple of another length, a record with a field the value lacks. */
-function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+ * other pair of types: a function, a set, a map of other keys, a tuple of another length, a record with a field the value lacks, a
+ * recursive record. */
+function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope, open: readonly string[]): NarrowingStep | undefined {
   /** The value of each part after its step, the steps' bindings first. */
   const parts = (reads: readonly (readonly [read: string, step: NarrowingStep | undefined])[]): { readonly bindings: readonly string[]; readonly values: readonly string[] } => {
     const bindings: string[] = []
@@ -2061,7 +2063,7 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
     return { bindings, values }
   }
   if (held.k === "array" && kept.k === "array") {
-    const element = elementNarrowing(held.elem, kept.elem, ctx)
+    const element = elementNarrowing(held.elem, kept.elem, ctx, open)
     if (element === undefined) return undefined
     return (list) => {
       const x = ctx.names.fresh("elem")
@@ -2069,7 +2071,7 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
     }
   }
   if (held.k === "map" && kept.k === "map" && held.plain === kept.plain && sameLeanType(held.key, kept.key, ctx)) {
-    const value = elementNarrowing(held.value, kept.value, ctx)
+    const value = elementNarrowing(held.value, kept.value, ctx, open)
     if (value === undefined) return undefined
     return (map) => {
       const entry = ctx.names.fresh("entry")
@@ -2079,7 +2081,7 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
     }
   }
   if (held.k === "tuple" && kept.k === "tuple" && held.elems.length === kept.elems.length) {
-    const members = held.elems.map((elem, i) => elementNarrowing(elem, kept.elems[i]!, ctx))
+    const members = held.elems.map((elem, i) => elementNarrowing(elem, kept.elems[i]!, ctx, open))
     // The one member of a `[T]` is the Lean value itself.
     if (members.length === 1) return members[0]
     return (tuple) => {
@@ -2091,9 +2093,11 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
   const from = recordOf(held, declsOf(ctx))
   const into = recordOf(kept, declsOf(ctx))
   if (from === undefined || into === undefined) return undefined
+  const pair = `${from.id} ${into.id}`
+  if (open.includes(pair)) return undefined
   const fields = into.fields.map((f) => {
     const own = from.fields.find((g) => g.name === f.name)
-    return own === undefined ? undefined : { name: projName(f.name), step: elementNarrowing(fieldValueType(own), fieldValueType(f), ctx) }
+    return own === undefined ? undefined : { name: projName(f.name), step: elementNarrowing(fieldValueType(own), fieldValueType(f), ctx, [...open, pair]) }
   })
   if (!fields.every((f) => f !== undefined)) return undefined
   return (value) => {

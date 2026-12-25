@@ -166,3 +166,10 @@ export function member(us: readonly (readonly [string, string | number])[]): (re
 export function memberFound(us: readonly (readonly [string, string | number])[]): (readonly [string, string]) | undefined { return us.find((u): u is readonly [string, string] => typeof u[1] === "string") }
 export function filterDeep(xs: readonly Texts[]): number { const ys = xs.filter(allNull); let n = 0; for (const y of ys) for (const z of y) { if (z === null) n = n + 1 } return n }
 export function findSlot(xs: readonly Slot[]): number { const y = xs.find(isNullSlot); return y === undefined ? 9 : y.v ? 1 : 2 }
+// The union field of a claimed record, itself narrowed to an intersection; a record that only gains a field, read whole.
+interface Holder { readonly u: U; readonly v: string | null }
+interface NullHolder { readonly u: U; readonly v: null }
+const isNullHolder = (h: Holder): h is NullHolder => h.v !== ""
+const isMoreA = (u: U): u is A & { readonly more: string } => u.k === "a"
+export function memberField(h: Holder): number { return isNullHolder(h) && isMoreA(h.u) ? h.u.n : 9 }
+export function wideWhole(b: Slot): number { if (isWide(b)) { const c = b; return c.n } return 9 }
