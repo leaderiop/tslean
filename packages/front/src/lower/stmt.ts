@@ -319,15 +319,16 @@ function isAnyRefusal(type: TsirType | Diagnostic): type is Diagnostic {
 }
 
 /** What the name at `node`, which the checker types `type`, holds when its value `init` is lowered as an `unknown` value, or as a
- * list of them (T-P6-215): that value, where the checker types the name by its image of the narrowing (`any` for an element of
- * the `any[]` that `Array.isArray` leaves, `{}` after a nil test, a union of kinds), no type of the carrier. A `const` holds it at
- * any type the program proved. A `let` may be assigned another value of its type, which the carrier holds where that is the
- * inferred `any`. A name declared `any` keeps its refusal. */
+ * list of them (T-P6-215): that value, where `type` is the checker's image of the narrowing, no type of the carrier. `undefined`
+ * where the name is what its type says.
+ * - The inferred `any` of an element of the `any[]` that `Array.isArray` leaves, and that `any[]` itself: a `let` may be assigned
+ *   any other value of it, which the carrier holds too. A name declared `any` keeps its refusal.
+ * - Any type the program proved of an `unknown` value (`{}` after a nil test, a union of kinds), inferred or stated: a `const`
+ *   holds the value it was given. A `let` may be assigned another value of that type, which is no carrier. */
 function carriedType(node: Node, type: TsirType, mutable: boolean, init: TsirExpr | null): TsirType | undefined {
   if (init === null || !isCarrierType(init.type)) return undefined
-  const declared = (node.parent as unknown as { readonly type?: Node }).type !== undefined
-  const holds = mutable ? isAnyRefusal(type) && !declared : !(isAnyRefusal(type) && declared)
-  return holds ? init.type : undefined
+  if (isAnyRefusal(type)) return (node.parent as unknown as { readonly type?: Node }).type === undefined ? init.type : undefined
+  return !mutable && isUnknownType(init.type) ? init.type : undefined
 }
 
 /** Does anything in the top-level statement around `name`, closures included, assign the local `id` declared there? */

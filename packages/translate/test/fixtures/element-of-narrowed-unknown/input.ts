@@ -53,6 +53,9 @@ export function patternOfElement(xs: readonly unknown[]): string { if (!Array.is
 export function listName(v: unknown): string { if (!Array.isArray(v)) return "no"; const ys = v; return show(ys[0]) }
 export function listNameMapped(v: unknown): readonly string[] { if (!Array.isArray(v)) return []; const ys = v; return ys.map((x) => show(x)) }
 export function listAssigned(v: unknown): readonly string[] { if (!Array.isArray(v)) return []; let ys = v; if (ys.length > 1) ys = [1]; return ys.map((x) => show(x)) }
+export function listAtUnknown(v: unknown): string { if (!Array.isArray(v)) return "no"; const ys: unknown = v; return Array.isArray(ys) ? show(ys[0]) : show(ys) }
+export function listAtUnknownLet(v: unknown): string { if (!Array.isArray(v)) return "no"; let ys: unknown = v; if (v.length > 1) ys = "long"; return show(ys) }
+export function literalAtUnknown(n: number): string { const v: unknown = n > 0 ? [undefined, null] : [null, undefined]; return Array.isArray(v) ? show(v[0]) : "no" }
 export function inCallback(v: unknown): readonly boolean[] { return Array.isArray(v) ? v.map((x) => { const y = x; return y === null }) : [] }
 
 // A name of a tested value, at every type a test leaves.
@@ -62,6 +65,9 @@ export function reboundParameter(x: unknown): string { if (x === null || x === u
 export function reboundField(b: Box): string { if (b.v === null || b.v === undefined) return "nil"; const y = b.v; return show(y) }
 export function reboundKey(x: unknown): string { if (!isKey(x)) return "no"; const y = x; return typeof y === "string" ? y : "num" }
 export function reboundObject(x: unknown): number { if (typeof x !== "object" || x === null) return -1; const y: object = x; return Object.keys(y).length }
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
+export function reboundRecord(xs: readonly unknown[]): Record<string, unknown> { if (!isRecord(xs[0])) return {}; const r = xs[0]; return r }
+export function reboundRecordKey(xs: readonly unknown[], k: string): string { if (!isRecord(xs[0])) return "no"; const r = xs[0]; return show(r[k]) }
 
 // The elements a call keeps of the list.
 export function kept(v: unknown): readonly string[] { return Array.isArray(v) ? v.filter((x) => x !== null).map((x) => show(x)) : [] }

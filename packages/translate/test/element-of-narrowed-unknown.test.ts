@@ -39,7 +39,7 @@ const ROWS: readonly Rows[] = [
   {
     fns: [
       "ofParameter", "ofEarlyReturn", "isNull", "isUndefined", "text", "presentOnly", "switched", "included", "inner", "innerMapped", "innerEach", "innerSome", "innerCounts",
-      "returned", "held", "arm", "bound", "boundList", "boundTwice", "boundShorthand", "boundArm", "assigned", "pattern", "listName", "listNameMapped", "listAssigned", "inCallback",
+      "returned", "held", "arm", "bound", "boundList", "boundTwice", "boundShorthand", "boundArm", "assigned", "pattern", "listName", "listNameMapped", "listAssigned", "listAtUnknown", "listAtUnknownLet", "inCallback",
       "reboundParameter", "reboundKey", "reboundObject", "kept", "keptTwice", "keptFirst", "keptReturned", "keptName", "keptEach", "valuesOfInner",
     ],
     values: VALUES,
@@ -48,14 +48,16 @@ const ROWS: readonly Rows[] = [
   { fns: ["keysUntested", "valuesUntested", "ownUntested"], values: VALUES, outside: (v) => Array.isArray(v) && !isObject(first(v)) },
   { fns: ["ofField", "ofKey", "ofChain", "kind", "innerOfField", "boundAtUnknown", "reboundField", "keptOfField", "keptOfValues"], values: VALUES.map((v) => ({ v, n: 1 })) },
   {
-    fns: ["ofLocal", "ofElement", "double", "innerOfElement", "boundOfElement", "patternOfElement", "rebound", "keptOfElement", "valuesOfElement", "keysOfElement"],
+    fns: ["ofLocal", "ofElement", "double", "innerOfElement", "boundOfElement", "patternOfElement", "rebound", "keptOfElement", "valuesOfElement", "keysOfElement", "reboundRecord"],
     values: [[], ...VALUES.map((v) => [v])],
   },
+  { fns: ["literalAtUnknown"], values: [0, 1] },
+  { fns: ["reboundRecordKey"], values: VALUES.map((v) => [v]), rest: ["k"], outside: (xs) => isObject(first(xs)) && !Array.isArray(first(xs)) && !Object.hasOwn(first(xs) as object, "k") },
   { fns: ["ofMember", "valuesOfMember"], values: VALUES.map((v) => [v, 1]) },
   { fns: ["readUntested"], values: VALUES, rest: ["k"], outside: (v) => Array.isArray(v) && !(isObject(first(v)) && Object.hasOwn(first(v) as object, "k")) },
 ]
 /** Functions that only show or test a value. */
-const HELPERS = ["show", "isKey"]
+const HELPERS = ["show", "isKey", "isRecord"]
 
 interface Emitted {
   readonly mod: TsirModule
@@ -142,7 +144,9 @@ function guard(e: Emitted, name: string, args: readonly unknown[], node: Outcome
   const fn = e.mod.functions.find((f) => f.name === name)!
   const err = defOf(e, name).includes("{ε : Type}") ? "(ε := Empty) " : ""
   const call = `(${defOf(e, name).split(" ")[1]} ${err}${fn.params.map((p, i) => term(args[i], p.type, e.mod)).join(" ")})`
-  const expected = node === "model failure" ? "| some (.error (.model _)) => true" : node === "throws" ? "| some (.error (.thrown _)) => true" : `| some (.ok v) => v == ${term(node.value, fn.result, e.mod)}`
+  const expected = node === "model failure" ? "| some (.error (.model _)) => true" : node === "throws" ? "| some (.error (.thrown _)) => true" : fn.result.k === "map"
+        ? `| some (.ok v) => TsLean.Unknown.obj (TsLean.JsMap.ownEntries v) == ${carrier(node.value)}`
+        : `| some (.ok v) => v == ${term(node.value, fn.result, e.mod)}`
   return `-- ${name}(${args.map(shown).join(", ")}) ${typeof node === "string" ? node : `Node: ${shown(node.value)}`}\n#guard (match ${call}.run with ${expected} | _ => false)`
 }
 
