@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
-import type { TsirTypeDecl } from "@ts-lean/tsir"
-import { BIND_COST, BUILD_COST, FRAME_COST } from "../src/model-run.ts"
+import type { TsirConst, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST, UNIT_COST, checkConstant } from "../src/model-run.ts"
+import { indexProgram } from "../src/program.ts"
 import {
-  AT, NULLT, NUM, STR, UNDEF, add, arrayOf, arrayT, at, big, body, call, cond, constOf, field, fails, fnOf, global, index, lambda, letOf, libCall,
-  lit, local, logic, not, objectOf, one, option, outcome, ret, spreadItems, typeTest, undef,
+  AT, NULLT, NUM, PATH, STR, UNDEF, add, arrayOf, arrayT, at, big, body, call, cond, constOf, field, fails, fnOf, global, index, lambda, letOf, libCall,
+  lit, local, logic, not, objectOf, one, option, outcome, ret, spreadItems, stmt, typeTest, undef,
 } from "./fixtures/mutation-model-run/harness.ts"
+import { moduleOf } from "./support/translate-one.ts"
 
 /** T-P2-71: the expression forms of the reference run (`src/model-run.ts`) other than the numeric rows: short-circuit
  * forms and the binds they charge whichever branch runs, member and index reads with the narrowing `getDM` makes,
@@ -181,10 +183,22 @@ describe("reads of locals, constants and functions", () => {
     expect(outcome(at({ k: "var", ref: "t:input.ts#T" }), { types: [typeT] })).toBe("undecided: the type `t:input.ts#T` read as a value")
     expect(outcome(add(global("C"), lit(1)))).toBe("undecided: `C` is read while it is being evaluated")
   })
-  it("a constant that fails or is undecided poisons the read: this constant is TSL-E507's, so the run completes", () => {
-    expect(outcome(add(global("K"), lit(1)), { constants: [constOf("K", at({ k: "num", op: "div", args: [lit(1), lit(0)] }))] })).toMatch(/^\d+ undefined$/)
-    expect(outcome(add(global("K"), lit(1)), { constants: [constOf("K", local("x"))] })).toMatch(/^\d+ undefined$/)
-    expect(outcome(add(global("K"), global("J")), { constants: [constOf("K", local("x")), constOf("J", global("K"))] })).toMatch(/^\d+ undefined$/)
+  it("a constant that fails, throws or is undecided blocks the read, with its reason and the constants on the path to it (T-P6-209)", () => {
+    const division = at({ k: "num", op: "div", args: [lit(1), lit(0)] })
+    expect(outcome(add(global("K"), lit(1)), { constants: [constOf("K", division)] })).toBe(outcome(division).replace("fails", "blocked"))
+    const unknown = "blocked: the unknown local `l:x`"
+    expect(outcome(add(global("K"), lit(1)), { constants: [constOf("K", local("x"))] })).toBe(unknown)
+    const thrower = fnOf("g", [stmt({ k: "throw", value: lit("no") })])
+    expect(outcome(add(global("K"), lit(1)), { functions: [thrower], constants: [constOf("K", call("g"))] })).toBe("blocked: its evaluation throws, which fails the load of the module")
+    // The path, whichever constant is run first: each blocked state is kept with its own.
+    const [K, J] = [constOf("K", local("x")), constOf("J", global("K"))]
+    const L = constOf("L", add(global("J"), lit(1)))
+    const program = indexProgram([moduleOf(PATH, { constants: [K, J, L] })])
+    const blocked = (...reads: readonly string[]): unknown => ({ k: "blocked", reads: reads.map((name) => `v:${PATH}#${name}`), why: "the unknown local `l:x`" })
+    expect(checkConstant(L, program)).toEqual(blocked("J", "K"))
+    expect(checkConstant(K, program)).toEqual({ k: "undecided", why: "the unknown local `l:x`" })
+    expect(checkConstant(J, program)).toEqual(blocked("K"))
+    expect(checkConstant(L, program)).toEqual(blocked("J", "K"))
   })
   it("an absent value read at its value type leaves the model; read at its optional type it is `undefined`", () => {
     const K = constOf("K", undef(), option(NUM))
@@ -193,6 +207,56 @@ describe("reads of locals, constants and functions", () => {
     expect(body([letOf("x", undef(), option(NUM)), ret(local("x", NUM))])).toBe(fails(`reading \`x\` at ${AT} (an absent value narrowed to its value type)`, "unsupported", false))
     expect(body([letOf("x", undef(), option(NUM)), ret(local("x", option(NUM)))], option(NUM))).toBe(`${FRAME_COST} undefined`)
     expect(body([letOf("x", undef(), NUM), ret(local("x", NUM))], option(NUM))).toBe(`${FRAME_COST} undefined`)
+  })
+})
+
+/** T-P6-209: `TsLean.JsMap.ownGetM` as `expr.ts#emitPlainObjectRead` emits it. */
+describe("a property of a string-keyed plain object", () => {
+  const plain = (value: TsirType): TsirType => ({ k: "map", key: STR, value, plain: true }) as TsirType
+  const object = (entries: readonly (readonly [string, TsirExpr])[], value: TsirType = NUM): TsirExpr =>
+    ({ ...libCall("Object.fromEntries:record", null, arrayOf(...entries.map(([k, v]) => arrayOf(lit(k), v)))), type: plain(value) }) as TsirExpr
+  const K = constOf("K", object([["q", lit(2)], ["toString", lit(5)], ["u", undef()]]))
+  const k = global("K", plain(NUM))
+  const read = (e: TsirExpr, constants = [K]): string => outcome(e, { constants })
+  const inherited = (key: string): string => fails(`reading \`${key}\`, which the object does not own and \`Object.prototype\` defines, at ${AT}`, "unsupported", false)
+  const absent = (key: string): string => fails(`reading the absent property \`${key}\` at ${AT}, where its type has no \`undefined\``, "unsupported", false)
+  /** The walk of the three entries by keys of at most 8 units, in the run of `K` below the bind of the call that builds it. */
+  const walk = B + 3 * ELEMENT_COST + UNIT_COST * 8
+
+  it.each([["by index", (key: string, type: TsirType) => index(k, lit(key), type)], ["by name", (key: string, type: TsirType) => field(k, key, type)]] as const)("%s: an own key, an absent key, an inherited key", (_name, at_) => {
+    expect(read(at_("q", option(NUM)))).toBe(`${walk} 2`)
+    expect(read(at_("z", option(NUM)))).toBe(`${walk} undefined`)
+    expect(read(at_("toString", option(NUM)))).toBe(`${walk} 5`)
+    expect(read(at_("valueOf", option(NUM)))).toBe(inherited("valueOf"))
+    // At a type without `undefined`: an own `undefined` is absent too.
+    expect(read(at_("q", NUM))).toBe(`${walk} 2`)
+    expect(read(at_("z", NUM))).toBe(absent("z"))
+    expect(read(at_("u", NUM))).toBe(absent("u"))
+    expect(read(at_("valueOf", NUM))).toBe(inherited("valueOf"))
+  })
+  it("a read is one bind of the block, two where the value is taken out of its option", () => {
+    const tail = add(lit(0), lit(1))
+    const E = constOf("E", object([]))
+    const e = global("E", plain(NUM))
+    const pair = (first: TsirExpr): TsirExpr => arrayOf(first, ...Array.from({ length: 3 }, () => tail))
+    expect(outcome(pair(index(e, lit("z"), option(NUM))), { constants: [E] })).toBe(`${4 * B} [undefined, 1, 1, 1]`)
+    const one_ = constOf("E", object([["z", lit(7)]]))
+    expect(outcome(pair(index(e, lit("z"), NUM)), { constants: [one_] })).toBe(`${5 * B} [7, 1, 1, 1]`)
+  })
+  it("`const x = o[k]` keeps the option", () => {
+    const E = constOf("E", object([]))
+    expect(body([letOf("x", index(global("E", plain(NUM)), lit("z")), NUM), ret(at({ k: "eq", l: local("x"), r: undef(), negate: false }, { k: "bool" } as TsirType))], { k: "bool" } as TsirType, { constants: [E] })).toMatch(/^\d+ true$/)
+  })
+  it("the whole object is walked by its longest key, whichever entry answers", () => {
+    const wide = (n: number, key: string): TsirConst => constOf("K", object(Array.from({ length: n }, (_, i) => [i === 0 ? key : `${i}`, lit(i)] as const)))
+    expect(read(index(k, lit("1"), option(NUM)), [wide(2, "k".repeat(70))])).toBe(`${B + 2 * ELEMENT_COST + 70 * UNIT_COST} 1`)
+    expect(read(index(k, lit("k".repeat(80)), option(NUM)), [wide(1, "k")])).toBe(`${ELEMENT_COST + 80 * UNIT_COST} undefined`)
+    expect(read(index(k, lit("k".repeat(81)), option(NUM)), [wide(1, "k")])).toContain("fails: its evaluation nests more than")
+  })
+  it("a receiver that is absent is `undefined`; a key that is not a string is undecided", () => {
+    const none = constOf("K", undef(), option(plain(NUM)))
+    expect(read(index(global("K", option(plain(NUM))), lit("q"), option(NUM)), [none])).toBe("0 undefined")
+    expect(read(index(k, lit(0), option(NUM)))).toBe("undecided: a property read of a plain object by a key that is not a string")
   })
 })
 

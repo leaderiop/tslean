@@ -11,9 +11,6 @@ import { arrayOf, body, fails, lambda, letOf, libCall, lit, local, num, one, out
 const UNDECIDABLE: readonly FormId[] = [
   "Array.includes:unknown",
   "String.includes",
-  "String.trim",
-  "String.trimStart",
-  "String.trimEnd",
   "String.replace:regexp",
   "String.split:regexp",
   "RegExp.literal",
@@ -29,8 +26,6 @@ const UNDECIDABLE: readonly FormId[] = [
   "Object.hasOwn:unknown",
   "Object.keys:unknown",
   "Object.values:unknown",
-  "Object.entries:record",
-  "Object.fromEntries:record",
   "Reflect.has:unknown",
   "Error.new",
   "Date.UTC",
@@ -53,13 +48,13 @@ describe("the reference table", () => {
     expect(Object.keys(REFERENCE)).toEqual([...FORM_IDS])
   })
 
-  it("36 forms are Undecidable, each with its own reason", () => {
+  it("31 forms are Undecidable, each with its own reason", () => {
     const undecidable = FORM_IDS.flatMap((form) => {
       const row = REFERENCE[form]
       return typeof row === "function" ? [] : [[form, row.undecidable]]
     })
     expect(undecidable).toEqual(UNDECIDABLE.map((form) => [form, reason(form)]))
-    expect(undecidable).toHaveLength(36)
+    expect(undecidable).toHaveLength(31)
   })
 
   it.each(UNDECIDABLE)("a constant that calls %s is undecided, with that reason", (form) => {
@@ -73,7 +68,7 @@ describe("the reference table", () => {
   it("the receiver and the arguments of an Undecidable form are evaluated first: a failure there is the verdict", () => {
     const outside = num("mul", lit(0.5), lit(0.5))
     expect(outcome(outside)).toMatch(/^fails: /)
-    expect(outcome(libCall("String.trim", outside))).toBe(outcome(outside))
+    expect(outcome(libCall("RegExp.test", outside))).toBe(outcome(outside))
     expect(outcome(libCall("String.includes", lit("a"), outside))).toBe(outcome(outside))
   })
 

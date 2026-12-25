@@ -30,7 +30,10 @@ import { unknownExtractor } from "./unknown-match.ts"
  *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), a uncaught `throw`, or more nesting than
  *    {@link DEPTH_BUDGET} (an estimate of the depth Lean's evaluator reliably handles, calibrated on `rfl` probes);
  *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted
- *    only when it is PROVEN to complete.
+ *    only when it is PROVEN to complete;
+ *  - `blocked`: the run reads a constant whose own run fails or is undecided (T-P6-209). When that constant is refused, so is
+ *    this one (`TSL-E507`). When it is not, its initialiser is a pure term, emitted unchecked, whose value this evaluation
+ *    cannot tell and Lean may not compute: the caller refuses the reader (`translation.ts#withUnprovenReads`).
  *
  * It decides whether to emit and never what is emitted: the value Lean holds is still the one Lean computes. A divergence
  * between this evaluation and Lean's therefore stays loud, never a different value: when this run says `completes` and Lean
@@ -43,6 +46,8 @@ export type Verdict =
   | { readonly k: "completes"; readonly depth: number }
   | { readonly k: "fails"; readonly why: string }
   | { readonly k: "undecided"; readonly why: string }
+  /** `reads`: the constants on the path to the one that has no value, by id, the one read first; `why`: that one's reason. */
+  | { readonly k: "blocked"; readonly reads: readonly string[]; readonly why: string }
 
 /* ------------------------------------------------------------------ *
  * The depth estimate
@@ -61,6 +66,9 @@ export const BIND_COST = 9
 export const FRAME_COST = 9
 export const ELEMENT_COST = 8
 export const BUILD_COST = 16
+/** Per code unit of a string Lean must unfold to compare or trim: a read of a plain object by a key of 120 units, and a `trim` of
+ * 120 units, are rejected in a block of their own, one of 100 units is computed (T-P6-209). */
+export const UNIT_COST = 3
 export const DEPTH_BUDGET = 250
 /** The most operations one run may perform (a run is shallow, so this only stops a pathological fan-out). */
 export const STEP_BUDGET = 200_000
@@ -68,7 +76,7 @@ export const STEP_BUDGET = 200_000
 /** Test-only: the control of `constant-initialiser-17.test.ts`. With `enabled` false {@link checkConstant} answers
  * `completes` for everything, which is the emission before T-OUT-17: the test elaborates it in real Lean to prove every
  * refusal of the run is a computation Lean does fail, and every emission one it completes. Never set outside tests. */
-export const reference = { enabled: true, budget: DEPTH_BUDGET, letCost: 0, bindCost: BIND_COST, frameCost: FRAME_COST, elementCost: ELEMENT_COST, buildCost: BUILD_COST }
+export const reference = { enabled: true, budget: DEPTH_BUDGET, letCost: 0, bindCost: BIND_COST, frameCost: FRAME_COST, elementCost: ELEMENT_COST, buildCost: BUILD_COST, unitCost: UNIT_COST }
 
 /* ------------------------------------------------------------------ *
  * The numeric model (lean/TsLean/Num.lean, EL-COMP-006)
@@ -127,9 +135,16 @@ class Undecided extends Error {
   }
 }
 
-/** The run reads a constant that itself fails or is undecided: that constant is refused (and so is this one, `TSL-E507`) or
- * is a pure term that no operation of the model can fail. Not this constant's verdict. */
-class Poisoned extends Error {}
+/** The run reads a constant that itself fails or is undecided (a verdict `blocked`): the constants on the path to it, and its reason. */
+class Blocked extends Error {
+  readonly reads: readonly string[]
+  readonly why: string
+  constructor(reads: readonly string[], why: string) {
+    super(why)
+    this.reads = reads
+    this.why = why
+  }
+}
 
 /** A JavaScript `throw` inside the run (caught by a `try` of the run, or a load failure). */
 class Thrown extends Error {
@@ -734,7 +749,17 @@ function bindsStatically(e: TsirExpr): boolean {
   }
 }
 
-type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value } | { readonly state: "blocked" }>
+const THROWS = "its evaluation throws, which fails the load of the module"
+
+/** What a reader of a constant whose run ended with `error` is told: the constants below it on the path, and the reason. */
+function blockedBy(error: unknown): { readonly reads: readonly string[]; readonly why: string } {
+  if (error instanceof Blocked) return { reads: error.reads, why: error.why }
+  if (error instanceof Fail || error instanceof Undecided) return { reads: [], why: error.why }
+  if (error instanceof Thrown) return { reads: [], why: THROWS }
+  throw error
+}
+
+type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
 
 class Run {
   readonly program: ProgramIndex
@@ -774,7 +799,7 @@ class Run {
     const known = this.constants.get(id)
     if (known !== undefined) {
       if (known.state === "done") return known.value
-      throw known.state === "running" ? new Undecided(`\`${idName(id)}\` is read while it is being evaluated`) : new Poisoned()
+      throw known.state === "running" ? new Undecided(`\`${idName(id)}\` is read while it is being evaluated`) : new Blocked([id, ...known.reads], known.why)
     }
     const decl = this.program.declaration(id)
     if (decl === undefined || decl.kind !== "constant") throw new Undecided(`\`${id}\` is not a constant of the program`)
@@ -785,9 +810,9 @@ class Run {
       this.constants.set(id, { state: "done", value })
       return value
     } catch (error) {
-      this.constants.set(id, { state: "blocked" })
-      if (error instanceof Fail || error instanceof Undecided || error instanceof Thrown) throw new Poisoned()
-      throw error
+      const blocked = blockedBy(error)
+      this.constants.set(id, { state: "blocked", ...blocked })
+      throw new Blocked([id, ...blocked.reads], blocked.why)
     }
   }
 
@@ -1366,6 +1391,7 @@ class Run {
           return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)
         }
         if (e.name === "length" && (isArr(obj) || typeof obj === "string")) return int(BigInt(isArr(obj) ? obj.a.length : obj.length))
+        if (isMap(obj)) return this.ownRead(obj, e.name, e, fr, true)
         if (!isRec(obj)) throw new Undecided(`the member \`.${e.name}\` of a value that is not a record`)
         const v = obj.f.get(e.name)
         if (v === undefined && !isOptionType(this.types.resolve(e.type)) && !isNilType(this.types.resolve(e.type))) {
@@ -1467,6 +1493,10 @@ class Run {
     const what = `the index read at ${at(e)}`
     // `v[k]` of an `unknown` value (`TsLean.Unknown.getProp`): no initialiser the translator emits builds a plain object as the carrier.
     if (isUnknownType(e.arr.type)) throw new Undecided("a property read of an `unknown` value")
+    if (isMap(obj)) {
+      if (typeof index !== "string") throw new Undecided("a property read of a plain object by a key that is not a string")
+      return this.ownRead(obj, index, e, fr, unwrap)
+    }
     let v: Value
     if (isArr(obj)) {
       v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.a.length) ? obj.a[Number(index.v)] : undefined
@@ -1490,6 +1520,22 @@ class Run {
     }
     // An absent element is judged above; a `const x = a[i]` keeps it.
     return v === undefined ? v : this.narrowed(v, e, this.stored(e, scope), what, scope, use)
+  }
+
+  /** `o[k]` / `o.k` of a string-keyed plain object (`expr.ts#emitPlainObjectRead`, `TsLean.JsMap.ownGetM`): the own value, else
+   * `undefined`, a model failure for a key the object inherits from `Object.prototype`. Read at a type without `undefined`
+   * (`unwrap`) an absent value fails. */
+  ownRead(o: MapV, key: string, e: TsirExpr, fr: Frame, unwrap: boolean): Value {
+    this.note(fr.depth + keysDepth([...o.e.map(([k]) => k), key], o.e.length))
+    this.bind(fr)
+    const own = o.e.find(([k]) => k === key)
+    if (own === undefined && OBJECT_PROTOTYPE_KEYS.has(key)) {
+      return fail("unsupported", `reading \`${key}\`, which the object does not own and \`Object.prototype\` defines, at ${at(e)}`)
+    }
+    const v = own?.[1]
+    if (!unwrap || isOptionType(this.types.resolve(e.type))) return v
+    this.bind(fr)
+    return isNil(v) ? fail("unsupported", `reading the absent property \`${key}\` at ${at(e)}, where its type has no \`undefined\``) : v
   }
 
   /** A branch this run does not take: the emission still binds the form's result when the branch binds (a `let r ← if c then … else …`),
@@ -1543,6 +1589,19 @@ class Run {
     if (typeof row !== "function") throw new Undecided(row.undecidable)
     return row(new ReferenceCall(this, form, receiver, args, fr, at(e), e.type))
   }
+}
+
+/** The own names of `Object.prototype` (`TsLean.JsMap.objectPrototypeKeys`), compared with the running Node in
+ * `constant-from-plain-object.test.ts`. */
+export const OBJECT_PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
+  "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+  "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+])
+
+/** The depth of a walk over the `entries` entries of a plain object that compares or classifies `keys`: Lean builds the whole
+ * carrier first, whichever entry answers, and unfolds a key unit by unit. */
+function keysDepth(keys: readonly Value[], entries: number): number {
+  return reference.elementCost * entries + reference.unitCost * Math.max(0, ...keys.map((k) => (typeof k === "string" ? k.length : 0)))
 }
 
 /** `JsKey.sameValueZeroM`: numbers by SameValueZero (two `frac` fail), strings and booleans exactly. */
@@ -1833,13 +1892,46 @@ function mapCopyRow(call: ReferenceCall): Value {
   return src
 }
 
-function mapOfEntriesRow(call: ReferenceCall): Value {
+/** `JsMap.ownEntries`: the pairs in the carrier's order, which is [[OwnPropertyKeys]] order. */
+function ownEntriesRow(call: ReferenceCall): Value {
+  const o = call.args[0]
+  if (!isMap(o)) throw new Undecided("`Object.entries` of a value that is not a plain object")
+  call.nest(keysDepth(o.e.map(([k]) => k), o.e.length))
+  return arr(o.e.map(([k, v]) => arr([k, v])))
+}
+
+/** The number an array-index name stands for (ECMA-262 §6.1.7, `JsMap.arrayIndex?`), or `undefined`. */
+function arrayIndex(key: Value): number | undefined {
+  return typeof key === "string" && /^(?:0|[1-9]\d{0,9})$/.test(key) && Number(key) <= 4294967294 ? Number(key) : undefined
+}
+
+/** `JsMap.fromEntries`: the map of the pairs, its array-index names first, ascending. */
+function fromEntriesRow(call: ReferenceCall): Value {
+  const built = mapOfPairs(call, "`Object.fromEntries`")
+  if (built.e.some(([k]) => typeof k !== "string")) throw new Undecided("`Object.fromEntries` of an entry whose key is not a string")
+  call.nest(keysDepth(built.e.map(([k]) => k), built.e.length))
+  const indices = built.e.filter(([k]) => arrayIndex(k) !== undefined).sort(([a], [b]) => arrayIndex(a)! - arrayIndex(b)!)
+  return { k: "map", e: [...indices, ...built.e.filter(([k]) => arrayIndex(k) === undefined)] }
+}
+
+/** `JsString.trim`, `trimStart`, `trimEnd`: the white space of ECMA-262 §22.1.3.32, as `String.prototype.trim` strips it. */
+const trimRow = (member: "trim" | "trimStart" | "trimEnd"): ReferenceRow => (call) => {
+  const s = call.receiver
+  if (typeof s !== "string") throw new Undecided(`\`${member}\` on a value that is not a string`)
+  call.nest(reference.unitCost * s.length)
+  return s[member]()
+}
+
+const mapOfEntriesRow: ReferenceRow = (call) => mapOfPairs(call, "`new Map`")
+
+/** `JsMap.ofEntries(M)`: the pairs of the argument `set` in order into the empty map. `form`: the call, for a message. */
+function mapOfPairs(call: ReferenceCall, form: string): MapV {
   const src = call.args[0]
-  if (!isArr(src)) throw new Undecided("`new Map` of a value that is not an array")
+  if (!isArr(src)) throw new Undecided(`${form} of a value that is not an array`)
   const entries: [Value, Value][] = []
   for (let i = 0; i < src.a.length; i++) {
     const pair = src.a[i]
-    if (!isArr(pair) || pair.a.length !== 2) throw new Undecided("`new Map` of an entry that is not a pair")
+    if (!isArr(pair) || pair.a.length !== 2) throw new Undecided(`${form} of an entry that is not a pair`)
     call.nest(reference.buildCost * (i + 1))
     const known = entries.findIndex(([k]) => keyEq(k, pair.a[0]))
     if (known >= 0) entries[known] = [entries[known]![0], pair.a[1]]
@@ -1946,9 +2038,9 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "String.split": splitRow,
   "String.at": stringAtRow,
   "String.includes": noReference("String.includes"),
-  "String.trim": noReference("String.trim"),
-  "String.trimStart": noReference("String.trimStart"),
-  "String.trimEnd": noReference("String.trimEnd"),
+  "String.trim": trimRow("trim"),
+  "String.trimStart": trimRow("trimStart"),
+  "String.trimEnd": trimRow("trimEnd"),
   "String.replace:regexp": noReference("String.replace:regexp"),
   "String.split:regexp": noReference("String.split:regexp"),
   "RegExp.literal": noReference("RegExp.literal"),
@@ -1986,8 +2078,8 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "Object.hasOwn:unknown": noReference("Object.hasOwn:unknown"),
   "Object.keys:unknown": noReference("Object.keys:unknown"),
   "Object.values:unknown": noReference("Object.values:unknown"),
-  "Object.entries:record": noReference("Object.entries:record"),
-  "Object.fromEntries:record": noReference("Object.fromEntries:record"),
+  "Object.entries:record": ownEntriesRow,
+  "Object.fromEntries:record": fromEntriesRow,
   "Reflect.has:unknown": noReference("Reflect.has:unknown"),
   "globalThis.parseInt": parseIntRow,
   "globalThis.parseFloat": parseFloatRow,
@@ -2038,13 +2130,11 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
     constants.set(id, { state: "done", value })
     return { verdict: { k: "completes", depth: run.peak }, value }
   } catch (error) {
-    constants.set(id, { state: "blocked" })
+    constants.set(id, { state: "blocked", ...blockedBy(error) })
     if (error instanceof Fail) return { verdict: { k: "fails", why: error.why } }
     if (error instanceof Undecided) return { verdict: { k: "undecided", why: error.why } }
-    if (error instanceof Thrown) return { verdict: { k: "fails", why: "its evaluation throws, which fails the load of the module" } }
-    // The constant reads one that fails or cannot be checked: that one is refused, so this one is `TSL-E507`'s.
-    if (error instanceof Poisoned) return { verdict: { k: "completes", depth: run.peak } }
-    throw error
+    if (error instanceof Blocked) return { verdict: { k: "blocked", reads: error.reads, why: error.why } }
+    return { verdict: { k: "fails", why: THROWS } }
   }
 }
 

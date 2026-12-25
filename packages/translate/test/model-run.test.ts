@@ -394,12 +394,12 @@ describe("statements and functions", () => {
 })
 
 describe("constants", () => {
-  it("a constant read is its value; a read of one that fails does not make this one fail (it is TSL-E507's)", () => {
+  it("a constant read is its value; a read of one that fails blocks this one, whose own run did not fail (T-P6-209)", () => {
     const ok = constOf("OK", num("add", lit(1), lit(2)))
     const bad = constOf("BAD", num("add", lit(0.5), lit(1)))
     expect(shown(num("mul", at({ k: "var", ref: `v:${PATH}#OK` }), lit(2)), { constants: [ok] })).toBe("6")
     const reader = run(num("mul", at({ k: "var", ref: `v:${PATH}#BAD` }), lit(2)), { constants: [bad] })
-    expect(reader.verdict.k).toBe("completes")
+    expect(reader.verdict).toMatchObject({ k: "blocked", reads: [`v:${PATH}#BAD`] })
     expect(run(bad.value).verdict.k).toBe("fails")
   })
 

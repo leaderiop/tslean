@@ -7,7 +7,7 @@ import { paren } from "./leandoc.ts"
 import { print } from "./print.ts"
 import { mangleIdent } from "./names.ts"
 import { leanType } from "./types.ts"
-import type { ProgramIndex } from "./program.ts"
+import type { DeclRefusal, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { declarationScope, errorTypeOf, writtenBackOf } from "./scope.ts"
@@ -48,11 +48,19 @@ export interface FunctionEmission {
   readonly invented: readonly string[]
 }
 
+/** A constant that reads one whose value the reference run cannot tell (the verdict `blocked`, T-P6-209): the constants on the
+ * path to that one, and the refusal of this one where none of them is refused. */
+export interface UnprovenRead {
+  readonly reads: readonly string[]
+  readonly refusal: DeclRefusal
+}
+
 export interface ConstantEmission {
   /** The `def` line. */
   readonly lines: readonly string[]
   /** The names the declaration's supply handed out, in order. */
   readonly invented: readonly string[]
+  readonly unproven?: UnprovenRead
 }
 
 /** Emit one function. Recursive functions (self or mutual) carry the
@@ -541,7 +549,12 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   if (verdict.k === "fails") refuse("TSL-E502", `has an initialiser that leaves the verified model when the module loads: ${verdict.why}`)
   if (verdict.k === "undecided") refuse("TSL-E502", `has an initialiser the translator cannot check against the verified model, so it does not emit a value Lean would have to compute: ${verdict.why}`)
   const inner = [...emitted.bindings, `pure ${print(paren(emitted.doc))}`].flatMap((b) => b.split("\n")).map((l) => `      ${l}`)
+  const unproven: UnprovenRead | undefined = verdict.k !== "blocked" ? undefined : {
+    reads: verdict.reads,
+    refusal: { code: "TSL-E502", detail: `has an initialiser that reads \`${idName(verdict.reads.at(-1)!)}\`, which is not proven to have a value Lean computes: ${verdict.why}` },
+  }
   return {
+    ...(unproven === undefined ? {} : { unproven }),
     lines: [[
       `def ${name} : ${type} :=`,
       "  (_root_.Option.get",

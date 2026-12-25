@@ -223,10 +223,20 @@ def entryIndex (p : JsKey × α) : Nat :=
 /-- The order of the array-index entries: ascending by the index. -/
 def indexLe (a b : JsKey × α) : Bool := decide (entryIndex a ≤ entryIndex b)
 
+/-- Insert the entry `p` before the first entry of `es` whose index is not below its own. -/
+def insertByIndex (p : JsKey × α) : List (JsKey × α) → List (JsKey × α)
+  | [] => [p]
+  | q :: rest => if indexLe p q then p :: q :: rest else q :: insertByIndex p rest
+
+/-- The entries ascending by index, entries of one index in their given order. An insertion sort, by structural
+recursion: the module constants of a plain object are evaluated by Lean's elaborator (`rfl`), which does not unfold the
+well-founded recursion of `List.mergeSort` (T-P6-209). Linear on a list that is already in order. -/
+def sortByIndex (es : List (JsKey × α)) : List (JsKey × α) := es.foldr insertByIndex []
+
 /-- [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1) of a plain object's entries: the array-index entries ascending by
 index, then the others in their given (creation) order. -/
 def ownKeyOrder (es : List (JsKey × α)) : List (JsKey × α) :=
-  (es.filter isIndexEntry).mergeSort indexLe ++ es.filter (fun p => !isIndexEntry p)
+  sortByIndex (es.filter isIndexEntry) ++ es.filter (fun p => !isIndexEntry p)
 
 theorem indexLe_trans (a b c : JsKey × α) : indexLe a b → indexLe b c → indexLe a c := by
   simp only [indexLe, decide_eq_true_eq]; omega
@@ -234,22 +244,73 @@ theorem indexLe_trans (a b c : JsKey × α) : indexLe a b → indexLe b c → in
 theorem indexLe_total (a b : JsKey × α) : (indexLe a b || indexLe b a) = true := by
   simp only [indexLe, Bool.or_eq_true, decide_eq_true_eq]; omega
 
+theorem insertByIndex_perm (p : JsKey × α) (es : List (JsKey × α)) : (insertByIndex p es).Perm (p :: es) := by
+  induction es with
+  | nil => exact .refl _
+  | cons q rest ih =>
+    unfold insertByIndex
+    split
+    · exact .refl _
+    · exact (ih.cons q).trans (.swap p q rest)
+
+/-- `sortByIndex` drops, adds and duplicates no entry. -/
+theorem sortByIndex_perm (es : List (JsKey × α)) : (sortByIndex es).Perm es := by
+  induction es with
+  | nil => exact .refl _
+  | cons p rest ih => exact (insertByIndex_perm p _).trans (ih.cons p)
+
+theorem insertByIndex_pairwise (p : JsKey × α) {es : List (JsKey × α)} (h : es.Pairwise (indexLe · ·)) :
+    (insertByIndex p es).Pairwise (indexLe · ·) := by
+  induction es with
+  | nil => simp [insertByIndex]
+  | cons q rest ih =>
+    have hq := List.pairwise_cons.mp h
+    unfold insertByIndex
+    split
+    · rename_i hp
+      refine List.pairwise_cons.mpr ⟨fun x hx => ?_, h⟩
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact hp
+      · exact indexLe_trans _ _ _ hp (hq.1 x hx)
+    · rename_i hp
+      refine List.pairwise_cons.mpr ⟨fun x hx => ?_, ih hq.2⟩
+      rcases List.mem_cons.mp ((insertByIndex_perm p rest).mem_iff.mp hx) with rfl | hx
+      · simpa [hp] using indexLe_total x q
+      · exact hq.1 x hx
+
+/-- `sortByIndex` answers the entries ascending by index. -/
+theorem sortByIndex_pairwise (es : List (JsKey × α)) : (sortByIndex es).Pairwise (indexLe · ·) := by
+  induction es with
+  | nil => exact .nil
+  | cons p rest ih => exact insertByIndex_pairwise p ih
+
+/-- `sortByIndex` leaves entries already in order as they are. -/
+theorem sortByIndex_of_pairwise {es : List (JsKey × α)} (h : es.Pairwise (indexLe · ·)) : sortByIndex es = es := by
+  induction es with
+  | nil => rfl
+  | cons p rest ih =>
+    have hp := List.pairwise_cons.mp h
+    show insertByIndex p (sortByIndex rest) = p :: rest
+    rw [ih hp.2]
+    cases rest with
+    | nil => rfl
+    | cons q rest => simp [insertByIndex, hp.1 q (by simp)]
+
 /-- The order lemma: [[OwnPropertyKeys]] order is a normal form, so a carrier already in it is left as it is. -/
 theorem ownKeyOrder_idem (es : List (JsKey × α)) : ownKeyOrder (ownKeyOrder es) = ownKeyOrder es := by
-  have hS : ∀ p ∈ (es.filter isIndexEntry).mergeSort indexLe, isIndexEntry p = true := by
+  have hS : ∀ p ∈ sortByIndex (es.filter isIndexEntry), isIndexEntry p = true := by
     intro p hp
-    rw [List.mem_mergeSort] at hp
-    exact (List.mem_filter.mp hp).2
+    exact (List.mem_filter.mp ((sortByIndex_perm _).mem_iff.mp hp)).2
   have hR : ∀ p ∈ es.filter (fun p => !isIndexEntry p), isIndexEntry p = false := by
     intro p hp
     simpa using (List.mem_filter.mp hp).2
-  have hSorted : ((es.filter isIndexEntry).mergeSort indexLe).mergeSort indexLe = (es.filter isIndexEntry).mergeSort indexLe :=
-    List.mergeSort_of_pairwise (List.pairwise_mergeSort indexLe_trans indexLe_total _)
-  have h1 : ((es.filter isIndexEntry).mergeSort indexLe).filter isIndexEntry = (es.filter isIndexEntry).mergeSort indexLe :=
+  have hSorted : sortByIndex (sortByIndex (es.filter isIndexEntry)) = sortByIndex (es.filter isIndexEntry) :=
+    sortByIndex_of_pairwise (sortByIndex_pairwise _)
+  have h1 : (sortByIndex (es.filter isIndexEntry)).filter isIndexEntry = sortByIndex (es.filter isIndexEntry) :=
     List.filter_eq_self.mpr hS
   have h2 : (es.filter (fun p => !isIndexEntry p)).filter isIndexEntry = [] :=
     List.filter_eq_nil_iff.mpr (fun p hp => by simp [hR p hp])
-  have h3 : ((es.filter isIndexEntry).mergeSort indexLe).filter (fun p => !isIndexEntry p) = [] :=
+  have h3 : (sortByIndex (es.filter isIndexEntry)).filter (fun p => !isIndexEntry p) = [] :=
     List.filter_eq_nil_iff.mpr (fun p hp => by simp [hS p hp])
   have h4 : (es.filter (fun p => !isIndexEntry p)).filter (fun p => !isIndexEntry p) = es.filter (fun p => !isIndexEntry p) :=
     List.filter_eq_self.mpr (fun p hp => by simp [hR p hp])
@@ -279,7 +340,7 @@ theorem fromEntries_ordered (xs : List (JsString × α)) : ownKeyOrder (fromEntr
 
 /-- `Object.fromEntries([])` is the empty object. -/
 @[simp] theorem fromEntries_nil : (fromEntries ([] : List (JsString × α))) = empty := by
-  simp [fromEntries, ofEntries, ownKeyOrder, empty]
+  simp [fromEntries, ofEntries, ownKeyOrder, sortByIndex, empty]
 
 end JsMap
 end TsLean

@@ -169,6 +169,21 @@ function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, 
   return { module, order, constants, functions }
 }
 
+/** The program linked with its refusals, those of the constants included that read a constant whose value the reference run
+ * cannot tell and that is emitted all the same: a pure term (`funs.ts#UnprovenRead`, T-P6-209). Where a constant on the path is
+ * refused, for whatever reason, the reader is its `TSL-E507`. A path holds the paths of the constants on it, so the
+ * shorter ones are decided first. */
+function withUnprovenReads(program: ProgramIndex, emissions: Iterable<ModuleEmission>, local: Map<string, DeclRefusal>): Linked {
+  const linked = program.link(local)
+  const unproven = [...emissions].flatMap((emission) => [...emission.constants].flatMap(([id, tried]) => ("emitted" in tried && tried.emitted.unproven !== undefined ? [{ id, ...tried.emitted.unproven }] : [])))
+  const refused = unproven.sort((a, b) => a.reads.length - b.reads.length).filter(({ id, reads, refusal }) => {
+    if ([id, ...reads].some((read) => local.has(read) || linked.refusal(read) !== undefined)) return false
+    local.set(id, refusal)
+    return true
+  })
+  return refused.length === 0 ? linked : program.link(local)
+}
+
 /** A module's declaration block: defs callee-first over constants and functions (mutual blocks grouped and ordered by id), a refused
  * declaration being its refusal line. `sites` holds the 0-based line of each declaration within `lines`. */
 function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly lines: readonly string[]; readonly sites: ReadonlyMap<string, number> } {
@@ -236,7 +251,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
       for (const [id, tried] of table) if ("refusal" in tried) local.set(id, tried.refusal)
     }
   }
-  const linked = program.link(local)
+  const linked = withUnprovenReads(program, emissions.values(), local)
   if (linked.typeOnlyCycles.length > 0) {
     return refusedTranslation(root, linked.typeOnlyCycles.flatMap((cycle) => cycle.map((path): ProjectRefusal => ({
       code: "TSL-E511",
