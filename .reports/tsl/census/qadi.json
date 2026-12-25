@@ -2410,7 +2410,7 @@
         {
           "decl": "v:packages/core/src/PortRemote.ts#remotePorts",
           "codes": [
-            "TSL-E117"
+            "TSL-E104"
           ]
         }
       ]
@@ -4154,7 +4154,7 @@
         "count": 1
       },
       {
-        "code": "TSL-E117",
+        "code": "TSL-E104",
         "count": 1
       },
       {
@@ -4603,7 +4603,7 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E102",
-          "TSL-E117",
+          "TSL-E104",
           "TSL-E118",
           "TSL-E122",
           "TSL-E401"
