@@ -3,9 +3,9 @@ id: T-P6-195
 title: "The get-then-push update of a local map keyed by a union of string literals or a string enum is refused TSL-E313"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf169-impl-T-P6-195
+claimed_at: 2026-12-25T08:23Z
 size: S
 priority: normal
 depends_on: [T-P6-186]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-393
 ---
 
 # T-P6-195 — get-then-push over an enum key
