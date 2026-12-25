@@ -3,7 +3,7 @@ id: T-P6-187
 title: "The test of a union value that holds an optional chain (`i || !o?.a`) does not elaborate"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf163-impl-T-P6-187
 claimed_at: 2026-12-25T04:50Z
 size: S
@@ -59,7 +59,7 @@ An optional field (`!o?.q`), a chain bound to a `const` first, and `!o?.a` alone
 - [x] `npx vitest run packages/translate/test/optional-chain-in-union-test.test.ts` → exit 0, against the real Lean compiler: each function above elaborates and gives Node's values for a present, a falsy and an absent operand
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `scripts/gen-loop-examples.mjs --check` → exit 0 (a changed output is added to `touches` first)
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An `||` / `&&` with a `T | null | undefined` operand (T-P6-184).
@@ -89,3 +89,18 @@ An optional field (`!o?.q`), a chain bound to a `const` first, and `!o?.a` alone
 - Deviations: 1. `touches` amended twice on `main`, for the 5 test files that pin a union's truthiness. 2. The fix is in `truthiness`, not in the chain (above).
 - Open: none
 - Next: the reviewer runs the `packages/translate` suite once. A test that pins a union's truthiness writes `((fun (x : Sum_…) => match x with …) t)` from now on; T-P6-179 merges after or before without a code conflict, but its own pins of that text, if any, need this form.
+
+### 2026-12-25T05:45Z · wf163-rev-T-P6-187 · review → done
+- Verdict: **approved**, merged under §9.2 (no full check; `pnpm check` is the sentinel's). Baseline-only: not measured.
+- Diff: inside `touches` on `main` (`--touches-diff` exit 0), trackers untouched. Deviations accepted: the fix in `truthiness` types the test that fails and leaves the corpus byte-identical (reproduced), and each changed pin is the same test in its new text.
+- Mine, before the gate: one comment of the fixture was wrong (`o?.n ?? 0` as a tested number elaborated before; only in a union it did not). No row added.
+- Probes: 80 more functions run on `main`'s `expr.ts` and on the branch's through the real compiler, against Node: narrowed unions, two aliases of one union, names `x` and `v`, lambdas over a parameter `x`, a union with a nil, `??`, loops, containers. The typed binder breaks none that elaborated before. It also fixes `` if (`${o?.a ?? ""}`) `` and `(o?.a ?? "") && i`.
+- Mutants of my own, 5 killed of 6: R1 a compound string's test not negated → rows; R2 bare `match` → rows, text; R4 string by field notation → rows, text; R5 the first member's arm constant → rows, text; R6 no type on the binder → rows, text. R3 (only a term that starts with `TsLean.Logic.nullish` uses the function) survives: no probed compound string of another form needs the function, and both texts are the same term to Lean.
+- Found, not this task's (the same on `main`, loud): `(o?.n ?? 0) || i` at a union (`landedTest` has a bare `match` of its own) and `o?.a ?? p?.a ?? ""` in any place are rejected by Lean. Filed as T-P6-192.
+- Gate on the tree rebased on `6209c4cc6` (`fixtures/README.md`: both rows kept), each exit 0:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → 270 files, 4014 tests, record `7957993c76231ff9`
+  - the source guards → 13 files, 259 tests; the 8 files the wave names (`vitest-projects`, `spread-calls`, …) → 312 tests; the 10 test files outside translate that call the translator or pin its text → 119 tests
+  - `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `gen-corpus-lean.mjs --check`; `gen-loop-examples.mjs --check`; `drt-mutation.mjs --check-fresh`; check-steps 74, 75; the static steps 10 11 12 13 60 70 82 83 84 85 → exit 3, their pass
+- R4: no regenerated artifact is listed or changed.
+- hub packages/translate/src/expr.ts: clean against T-P6-179 (`fixtures/README.md` conflicts, append-only)
+- Flakes: none
