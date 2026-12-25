@@ -297,14 +297,16 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
     case "var":
       return
     case "field": {
-      // `xs.length` of a list of passthrough values, a field of a passthrough record (T-P0-79, T-P0-46) but an optional
-      // `unknown` one; every other property read of an `unknown` value is no inspection.
+      // `xs.length` of a list of passthrough values, `t.length` of a tuple of them (its arity, whatever the members are,
+      // T-P6-216), a field of a passthrough record (T-P0-79, T-P0-46) but an optional `unknown` one; every other property read
+      // of an `unknown` value is no inspection.
       const obj = e.obj.type
       if (holds(obj, w) && optionalUnknownField(obj, e.name, w)) {
         w.out.push({ reason: `a read of the optional \`unknown\` field \`.${e.name}\` (an absent key and a key present with \`undefined\` read alike, which the carrier's option keeps apart; T-P0-46 passes the field through, it does not read it)`, span: e.span })
         return
       }
-      const read = (e.name === "length" && presentType(obj, w).k === "array") || passthroughRecords(obj, w).length > 0
+      const held = presentType(obj, w).k
+      const read = (e.name === "length" && (held === "array" || held === "tuple")) || passthroughRecords(obj, w).length > 0
       const admitted = read && admittedShape(obj, w)
       sub(e.obj, admitted ? ADMITTED : refused(`the object of the property read \`.${e.name}\``))
       return

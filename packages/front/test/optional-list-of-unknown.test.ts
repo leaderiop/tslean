@@ -103,9 +103,6 @@ describe("a read of a value that holds `unknown` values and may be absent (T-P6-
     ["elementText", 17, "TSL-E101", "used as the operand of an implicit ToString"],
     ["fieldUsed", 18, "TSL-E101", "used as a condition (truthiness)"],
     ["orEmpty", 19, "TSL-E101", "used as an operand of `??`"],
-    // The length of a tuple that holds an `unknown` value is refused with no nil, so with one.
-    ["lengthOfPair", 20, "TSL-E101", "used as the object of the property read `.length`"],
-    ["lengthOfPairBoth", 21, "TSL-E101", "used as the object of the property read `.length`"],
   ])("%s stays refused at line %i", async (name, line, code, message) => {
     const result = await extracted()
     expect(outcomes(result, "refused.ts")[name]).toBe(`refused ${code}`)

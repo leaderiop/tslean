@@ -17,7 +17,5 @@ export const elementCompared = (xs: unknown[] | undefined, v: unknown): boolean 
 export const elementText = (xs: unknown[] | undefined): string => `${xs?.[0]}`
 export const fieldUsed = (e: { readonly payload: unknown } | undefined): number => (e?.payload ? 1 : 0)
 export const orEmpty = (xs: unknown[] | undefined): unknown[] => xs ?? []
-export const lengthOfPair = (t: readonly [string, unknown]): number => t.length
-export const lengthOfPairBoth = (t: readonly [string, unknown] | null | undefined): number | undefined => t?.length
 declare function holders(): Bag[] | undefined
 declare function holder(): Bag | undefined

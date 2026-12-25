@@ -1049,11 +1049,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // D-03), and it has no other member the model reads (T-CHK-06 audit rows 3, 7).
       const tupleReceiver = tupleOf(chained?.some ?? expr.obj.type, ctx)
       if (tupleReceiver !== undefined) {
-        if (chained !== undefined) {
-          return refuse("TSL-E500", `\`.${expr.name}\` of an optional tuple (\`t?.${expr.name}\`) has no emission (a tuple is a product, not a list)`)
-        }
         if (expr.name !== "length") return refuse("TSL-E500", `the member \`.${expr.name}\` of a tuple has no emission (a tuple is a product; only \`length\` and literal-index reads are modelled)`)
-        return { bindings: obj.bindings, doc: numLit(tupleReceiver.elems.length) }
+        const arity = numLit(tupleReceiver.elems.length)
+        if (chained === undefined) return { bindings: obj.bindings, doc: arity }
+        // `t?.length`: the arity of a tuple that is there, `undefined` at either nil (T-P6-216).
+        const present = chainOption(obj, expr.obj.type, declResolver(declsOf(ctx)))
+        return { bindings: present.bindings, doc: raw(`(_root_.Option.map (fun _ => ${render(arity)}) ${arg(present.doc)})`) }
       }
       const held = presentType(expr.obj.type, ctx)
       if (!hasProperty(held, expr.name, ctx)) {
@@ -2341,7 +2342,7 @@ function storedType(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined
     return fieldTypeOf(holder.k === "option" ? holder.some : holder, expr.name, ctx)
   }
   if (expr.k !== "index") return undefined
-  const tuple = tupleOf(expr.arr.type, ctx)
+  const tuple = receiverTuple(expr.arr.type, ctx)
   if (tuple !== undefined) return expr.index.k === "lit" && typeof expr.index.value === "number" ? tuple.elems[expr.index.value] : undefined
   const types = declResolver(declsOf(ctx))
   const receiver = types.resolve(expr.arr.type)
@@ -3027,7 +3028,7 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
  * undefined) …` compares the option itself). */
 export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: DeclarationScope, unwrap: boolean): Emission {
   const tuple = receiverTuple(expr.arr.type, ctx)
-  if (tuple !== undefined) return emitTupleRead(expr, tuple, ctx)
+  if (tuple !== undefined) return emitTupleRead(expr, tuple, ctx, unwrap)
   // `o[k]` of a string-keyed plain object (the `map` marked `plain`) is its own-property read (T-P2-158). An ES `Map` (no
   // marker) has no element read (T-P2-143): `getIndex` on a `JsMap` does not elaborate.
   const plainObject = plainObjectOf(expr.arr.type, ctx)
@@ -3084,7 +3085,13 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
     ]
     read = ident(at.name)
   }
-  // An element of `unknown` values (T-P6-100): `undefined` is a value of the carrier, so an element that is not there is
+  return emitAbsentableRead(expr, { bindings, doc: read }, ctx, unwrap)
+}
+
+/** The index read `expr` whose Lean value `read` is an `Option`, `none` where the read is `undefined`: an element out of range,
+ * or an element or a member of a receiver that is absent. It is taken to the type of the node; `unwrap` as in {@link emitIndex}. */
+function emitAbsentableRead(expr: Extract<TsirExpr, { readonly k: "index" }>, { bindings, doc: read }: Emission, ctx: DeclarationScope, unwrap: boolean): Emission {
+  // An `unknown` element or member (T-P6-100): `undefined` is a value of the carrier, so one that is not there is
   // that value, never an option.
   if (readsCarrierElement(expr, declsOf(ctx))) return carrierAt({ bindings, doc: raw(`(${arg(read)}.getD TsLean.Unknown.undef)`) }, expr.type, ctx)
   if (isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
@@ -3239,16 +3246,17 @@ export function tupleProjection(term: string, i: number, n: number): string {
 }
 
 /** `t[k]` on a tuple (T-CHK-06 audit rows 1, 2): the projection of the product, for a literal in-range `k`. A tuple's
- * members have their own types, so a computed index has no single element type, and an optional-chain receiver is an
- * `Option` of a product: both are refused. The read is pure and cannot miss, so it binds only through its receiver. */
-function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: TupleType, ctx: DeclarationScope): Emission {
-  if (chainPayload(expr.arr.type, declResolver(declsOf(ctx))) !== undefined) return refuse("TSL-E500", "a read `t?.[k]` of an optional tuple has no emission (a tuple is a product, not a list)")
+ * members have their own types, so a computed index has no single element type: it is refused. The read is pure and cannot
+ * miss, so it binds only through its receiver; one through an optional chain is absent where the tuple is
+ * ({@link emitChainedTupleRead}). */
+function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: TupleType, ctx: DeclarationScope, unwrap: boolean): Emission {
   const k = expr.index.k === "lit" && typeof expr.index.value === "number" ? expr.index.value : undefined
   if (k === undefined || !Number.isInteger(k)) {
     return refuse("TSL-E500", "a tuple read at a computed index (`t[i]`) has no emission: the members have different types, so the read has no single element type (a literal index reads a member)")
   }
   if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
   const arr = emitOperand(expr.arr, ctx)
+  if (chainPayload(expr.arr.type, declResolver(declsOf(ctx))) !== undefined) return emitChainedTupleRead(expr, arr, tuple, Object.is(k, -0) ? 0 : k, ctx, unwrap)
   const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
   if (readsCarrierMember(expr, declsOf(ctx))) return carrierAt({ bindings: arr.bindings, doc: read }, expr.type, ctx)
   if (!tupleReadNarrows(expr, declsOf(ctx))) return presentNarrowed(expr, { bindings: arr.bindings, doc: read }, ctx)
@@ -3265,6 +3273,22 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   // narrowing is a model failure, never a wrong value). A `T | null | undefined` member's payload is its `val?`.
   const some = bindMonadic("tup_some", `${both ? `(TsLean.Nilable.val? ${arg(read)})` : arg(read)}.getDM (${NARROW_FAIL})`, ctx)
   return presentNarrowed(expr, { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }, ctx)
+}
+
+/** `t?.[k]` (T-P6-216), `arr` the value of a receiver that may be `undefined`, `null` or both: the projection of the payload,
+ * as for a field of a record (`o?.f`), and `undefined` at either nil. The `undefined` of an optional member and the one of an
+ * absent tuple are one value, so such a member is bound. A member that holds `null` would keep it apart from the chain's
+ * `undefined`, which the chain's `Option` cannot: refused, as a field and an element are. */
+function emitChainedTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, arr: Emission, tuple: TupleType, k: number, ctx: DeclarationScope, unwrap: boolean): Emission {
+  const types = declResolver(declsOf(ctx))
+  const member = types.resolve(tuple.elems[k]!)
+  if (member.k === "null" || (member.k === "option" && member.none !== "undef")) {
+    return refuse("TSL-E500", `a read \`t?.[${k}]\` of a member that holds \`null\` has no emission: \`null\` and the \`undefined\` of an absent tuple would become one value`)
+  }
+  const present = chainOption(arr, expr.arr.type, types)
+  const projection = `(fun t => ${tupleProjection("t", k, tuple.elems.length)})`
+  const read = member.k === "option" ? `(_root_.Option.bind ${arg(present.doc)} ${projection})` : `(_root_.Option.map ${projection} ${arg(present.doc)})`
+  return emitAbsentableRead(expr, { bindings: present.bindings, doc: raw(read) }, ctx, unwrap)
 }
 
 /** A tuple literal `[a, b]` whose contextual type is a tuple: the product `(a, b)` (a one-member tuple is the member).

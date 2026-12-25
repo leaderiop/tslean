@@ -243,20 +243,16 @@ describe("an element or a property read through an optional chain on `T | null |
     expect(outcome.status).toBe(0)
   })
 
-  it("a read whose own value holds `null`, and a member of a tuple, are refused, whatever nil the receiver holds", async () => {
+  it("a read whose own value holds `null` is refused, whatever nil the receiver holds", async () => {
     const { program } = await extractTypeValid(`${DIR}/tsconfig.refused.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === file("refused")) as TsirModule
     const { declarations } = translate([mod])
     const refused = (part: string): unknown => expect.objectContaining({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(part) })
     expect(mod.functions.map((f) => [f.name, declarations.get(f.id as string)])).toEqual([
-      ["member", refused("a read `t?.[k]` of an optional tuple has no emission")],
       ["nilElements", refused("an array index read over an array whose elements are `T | null | undefined` has no emission")],
       ["nullElements", refused("an array index read over an array whose elements are `T | null` has no emission")],
       ["nullField", refused("`?.s` whose value is `T | null | undefined`")],
       ["nullValues", refused("a property read of a string-keyed plain object whose values are `V | null` has no emission")],
     ])
-    // The tuple is found through an alias of the option too.
-    const member = mod.functions.find((f) => f.name === "member")!
-    expect(translate([viaAlias(mod, member)]).declarations.get(member.id as string)).toEqual(refused("a read `t?.[k]` of an optional tuple has no emission"))
   })
 })
