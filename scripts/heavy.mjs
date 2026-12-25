@@ -6,7 +6,7 @@
  *   node scripts/heavy.mjs --status
  *
  * `full` is a full check (`TSL_CHECK_PROFILE=ci pnpm check`), `suite` a whole package suite. All worktrees share one
- * queue, the slot directory of scripts/lib/check-slots.mjs: one full check at a time, three suites, one suite beside a
+ * queue, the slot directory of scripts/lib/check-slots.mjs: one full check at a time, three suites, two suites beside a
  * live full check, `--train` first. A run starts when a quarter of the processor was idle over the last 20 s (T-P6-136),
  * and not in the 40 s after another start. Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY); a run waits

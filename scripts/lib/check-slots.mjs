@@ -60,8 +60,11 @@ export function defaultSlotDir(env = process.env) {
 }
 
 export const RUN_KINDS = ["full", "suite"]
-/** Live runs of each kind at one time; `suiteBesideFull` is the suite limit while a full check is live. */
-export const RUN_LIMITS = { full: 1, suite: 3, suiteBesideFull: 1 }
+/**
+ * Live runs of each kind at one time. `suiteBesideFull` is the suite limit while a full check is live, and the most live
+ * suites a full check starts beside. Why 2, and when it goes back to 1: scripts/check-steps/README.md (T-P6-167).
+ */
+export const RUN_LIMITS = { full: 1, suite: 3, suiteBesideFull: 2 }
 /**
  * PROTOCOL §14, the guard of the heavy-run queue (T-P6-136): a run starts when at least this share of the processor was
  * idle over the last IDLE_WINDOW_MS. The load average is no measure of that: many short threads hold it far above the
