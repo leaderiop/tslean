@@ -37,12 +37,21 @@ export function read(v: unknown): string { return Array.isArray(v) ? show(v[0]) 
 ```
 is refused: "`any` reached through another declaration". The same for `e.v[0]` and `xs[0][0]`. The checker narrows to `any[]`, whose element it types `any`; the front takes the narrowed list for a list of `unknown` values (its length, a `for…of` over it and its callbacks are accepted), but not an element read of it: `v[0] === null` is refused too.
 
+Two more reads that hold the checker's `any` in the same way (added 2026-12-25 by wf177-impl-T-P6-214, TSL-E100 at the parameter `x` of the last callback):
+
+```ts
+v.filter((x) => x !== null).map((x) => show(x))          // `v`, `e.v` or `Object.values(e.v)`, a list that `filter` gives back
+typeof xs[0] === "object" && xs[0] !== null ? Object.values(xs[0]).map((x) => show(x)) : []   // accepted for `v` and for `e.v`
+```
+
+In the second the element itself is lowered at the checker's `object`, not as the carrier (`unknownReadType` reads a name and a field, never an element).
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `unknownReadType`, `narrowedUnknownElement`, `carrierFieldDeclared`, `lowerElementAccess`
 - `packages/front/test/fixtures/unknown-element-is-array/refused.ts`: what is refused on purpose (an element declared `any`)
 
 ## Instructions
-1. Red first: a local, a parameter, a field and an element, each narrowed, whose element is passed, bound, returned and tested.
+1. Red first: a local, a parameter, a field and an element, each narrowed, whose element is passed, bound, returned and tested. The two reads added to the Why too.
 2. Type the element by the receiver, a list of `unknown` values. An element declared `any` keeps its refusal.
 
 ## Acceptance criteria
