@@ -3,7 +3,7 @@ id: T-P6-209
 title: "A constant read from a string-keyed plain object (`const B = A[\"q\"]`) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf176-impl-T-P6-209
 claimed_at: 2026-12-25T12:26Z
 size: S
@@ -136,3 +136,17 @@ export const B = A["q"]
 - Deviations: none new; no `touches` amendment.
 - Open: `Map#get` and `Set#has` by a long key still charge no units; that is T-P6-222, already filed.
 - Next: the reviewer runs the whole `packages/translate` suite once.
+
+### 2026-12-25T14:12Z · wf176-rev-T-P6-209 · review → in-progress (changes requested)
+- Verdict: changes requested, one small defect in the code, found by the pre-merge gate (PROTOCOL §9.2 rule 2: code goes back). F1 is confirmed fixed. Everything else is green on the tree rebased onto 0a8745a3a.
+- [ ] **F2. `keysDepth` spreads an input-sized array into a call** (`packages/translate/src/model-run.ts`: `Math.max(0, ...keys.map(…))`). The source guard `packages/tsir/test/spread-calls.test.ts` (T-CHK-16) is red on the branch and green on `main` alone, so a merge turns `main` red. The keys follow the user's program, so a `BOUNDED` entry is not the fix. Wanted: `maxOf([0, ...keys.map(…)])` with `maxOf` of `@ts-lean/tsir` (`maxOf([])` is `-Infinity`, so the 0 stays). Tried and reverted by the reviewer: the guard, `mutation-model-run-*` and `constant-from-plain-object` pass with it.
+- F1: `plainObject` reads the marker the emission reads, in both cases; `.size` of a `Map` and a `Set` is the count. Boundary probes: maps and sets of 1 to 14 keys of 35 to 74 units, `.size` read directly, two and three calls deep, below 1 to 6 binds: every constant the run emits elaborates in Lean, with Node's value. 28 other constants (a map in a record, in a map, in a plain object under `"size"`; an optional receiver; both carriers in one function): right or refused.
+- Mutations: 14 of the new diff, 13 killed. Survivor: `sizeRead` without `fr.depth`; row added by the reviewer in `mutation-model-run-exprs` ("Below two binds of the block that reads"), which kills it.
+- Commands:
+  - `TSL_LEAN_PROBE_CACHE=off npx vitest run` of the task's file, `model-run*`, `mutation-model-run*` → exit 0, 690 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4110 passed (and one probe of the reviewer, removed), before the added row and the rebase over a plan-only commit
+  - static steps of §9.2 rule 3 → exit 3 (their pass); source guards `*guard*` → exit 0; `gen-corpus-lean`, `gen-loop-examples`, `gen-lean-tokens`, `gen-lean-grids` `--check` → exit 0; `check-lean-axioms.mjs TsLean`, `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff` → exit 0
+  - check-steps 49 to 53, 71-census-freshness, 74, 75, 76, 80-lake-oracle, 81, 86, 88, 89 → exit 0 each
+  - the eight listed files (`vitest-projects`, `spread-calls`, …) → exit 1: 311 passed, 1 failed (F2)
+- Baseline-only: no (F2). Regenerated artifacts: unchanged.
+- Next: fix F2, run `spread-calls.test.ts` and the task's tests. The next review checks that diff and repeats the gate.
