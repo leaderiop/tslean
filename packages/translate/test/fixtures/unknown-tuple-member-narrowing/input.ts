@@ -74,6 +74,32 @@ function bound(m: Maybe): number { return m.pair !== undefined && typeof m.pair[
 export const BOUND = bound({ pair: ["abcde", "a"] })
 export const BOUND_ABSENT = bound({ pair: undefined })
 
+// Narrowed by `Array.isArray` (T-P6-173): a list of `unknown` values, of a tuple member and of an element of `unknown[]`.
+function arrMember(t: [unknown, string]): number { return Array.isArray(t[0]) ? t[0].length : -1 }
+export const ARR_MEMBER = arrMember([["a", "b", null], "a"])
+export const ARR_MEMBER_EMPTY = arrMember([[], "a"])
+export const ARR_MEMBER_STR = arrMember(["abc", "a"])
+export const ARR_MEMBER_UND = arrMember([undefined, "a"])
+function arrElement(xs: unknown[]): number { return Array.isArray(xs[0]) ? xs[0].length : -1 }
+export const ARR_ELEMENT = arrElement([["a", "b"], ["c"]])
+export const ARR_ELEMENT_NUM = arrElement([1, 2])
+export const ARR_ELEMENT_ABSENT = arrElement([])
+function arrAt(xs: readonly unknown[], i: number): number { if (Array.isArray(xs[i])) return xs[i].length; return -1 }
+export const ARR_AT = arrAt([["a", "b"], ["c"]], 1)
+export const ARR_AT_OUT = arrAt([["a", "b"], ["c"]], 2)
+function arrLoop(xs: unknown[]): number { let n = 0; if (Array.isArray(xs[0])) { for (const x of xs[0]) { if (typeof x === "string") n += x.length } } return n }
+export const ARR_LOOP = arrLoop([["ab", "c"], ["defg"]])
+export const ARR_LOOP_NUM = arrLoop([[1, 2]])
+function arrSome(t: [unknown, string]): boolean { return Array.isArray(t[0]) && t[0].some((x) => x === null) }
+export const ARR_SOME = arrSome([["a", null], "a"])
+export const ARR_SOME_UND = arrSome([["a", undefined], "a"])
+export const ARR_SOME_NUL = arrSome([null, "a"])
+function arrReturned(t: [unknown, string]): unknown[] { return Array.isArray(t[0]) ? t[0] : [t[1]] }
+export const ARR_RETURNED = arrReturned([["a", "b"], "a"]).length
+export const ARR_RETURNED_NOT = arrReturned(["ab", "a"]).length
+function arrPassed(xs: unknown[]): boolean { return Array.isArray(xs[0]) ? isList(xs[0]) : false }
+export const ARR_PASSED = arrPassed([["a"]])
+
 // Not narrowed: the member is the carrier itself.
 function show(v: unknown): string { return v === undefined ? "undefined" : v === null ? "null" : "other" }
 function whole(t: [unknown, string]): string { return show(t[0]) }
@@ -93,3 +119,9 @@ export const LIE_NUM = lieNum(["a", 7])
 export const LIE_NUM_STR = lieNum(["a", "7"])
 function lieNul(t: [unknown, string]): null | string { return t[0] === null ? t[0] : "no" }
 export const LIE_NUL_UND = lieNul([undefined, "a"]) === null
+function lieArr(t: [unknown, string]): number { return Array.isArray(t[0]) ? t[0].length : -1 }
+export const LIE_ARR = lieArr([["a"], "a"])
+export const LIE_ARR_STR = lieArr(["ab", "a"])
+function lieElement(xs: unknown[]): number { return Array.isArray(xs[0]) ? xs[0].length : -1 }
+export const LIE_ELEMENT = lieElement([["a", "b"]])
+export const LIE_ELEMENT_ABSENT = lieElement([])

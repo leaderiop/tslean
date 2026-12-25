@@ -730,10 +730,37 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(index)) return index
   const plainKey = refusePlainObjectKey(ctx, arr, view.argumentExpression, index)
   if (plainKey !== undefined) return plainKey
-  const checked = deferredType(typeAt(ctx, node))
+  // An element of type `unknown` narrowed by `Array.isArray` to `any[]` (T-P6-173): a list of `unknown` values.
+  const checked = narrowedUnknownElement(ctx, node) ? UNKNOWN_LIST_TYPE : deferredType(typeAt(ctx, node))
   const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
   if (type !== checked && "code" in type) return type
   return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+}
+
+/** A list of `unknown` values: the carrier's own `arr` payload. */
+const UNKNOWN_LIST_TYPE: TsirType = { k: "array", elem: UNKNOWN_TYPE, readonly: false }
+
+/** Is `node` (`xs[i]`, `t[0]`) a read of an element DECLARED `unknown` that the checker narrowed to `any[]`
+ * (`Array.isArray(xs[0]) ? xs[0].length : 0`, T-P6-173)? The element of an array, or the member of a tuple at a literal
+ * index, by the checker's type of the receiver: an element declared `any` (the elements of an `any[]` included) is not
+ * one, and keeps its refusal. */
+function narrowedUnknownElement(ctx: LowerContext, node: Node): boolean {
+  const view = node as unknown as { expression: Node; argumentExpression: Node }
+  return certain(() => {
+    const narrowed = ctx.adapter.typeAt(node)
+    if (narrowed === undefined || !ctx.adapter.typeFacts(narrowed).has("array")) return false
+    const [item] = ctx.adapter.typeArguments(narrowed) ?? []
+    if (item === undefined || !ctx.adapter.typeFacts(item).has("any")) return false
+    const receiver = ctx.adapter.typeAt(view.expression)
+    if (receiver === undefined) return false
+    const key = view.argumentExpression
+    const element = ctx.adapter.typeFacts(receiver).has("array")
+      ? ctx.adapter.typeArguments(receiver)?.[0]
+      : key.kind === SyntaxKind.NumericLiteral
+        ? ctx.adapter.tupleElements(receiver)?.[Number((key as unknown as { text: string }).text)]?.type
+        : undefined
+    return element !== undefined && ctx.adapter.typeFacts(element).has("unknown")
+  }) === true
 }
 
 // --- reads shared by the members of a union of a string and an array (T-P6-22) --------------------------
@@ -1816,6 +1843,8 @@ function yieldsUnknownElements(ctx: LowerContext, receiver: Node): boolean {
     const checker = certain(() => ctx.adapter.typeAt(receiver))
     return carrierFieldDeclared(ctx, receiver) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
   }
+  // An element declared `unknown` narrowed to an array (`xs[0]` after `Array.isArray(xs[0])`, T-P6-173).
+  if (receiver.kind === SyntaxKind.ElementAccessExpression) return narrowedUnknownElement(ctx, receiver)
   if (receiver.kind !== SyntaxKind.CallExpression) return false
   const call = receiver as unknown as { expression: Node; arguments: readonly Node[] }
   const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)

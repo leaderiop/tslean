@@ -11,13 +11,13 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-149: a member of type `unknown` of a tuple, read in place where the checker narrowed it (`typeof t[0] === "string" ?
  * t[0].length : 0`), extracts the kind from the carrier, as an element of `unknown[]` does; a member that does not hold the kind
- * is a model failure. Every constant of the fixture is judged against real Lean and Node. */
+ * is a model failure. T-P6-173: so does a read narrowed by `Array.isArray`, of a member and of an element of `unknown[]`. Every constant of the fixture is judged against real Lean and Node. */
 
 const DIR = "packages/translate/test/fixtures/unknown-tuple-member-narrowing"
 const REL = `${DIR}/input.ts`
 
 /** The constants whose value is a model failure: the reference run refuses them, and Lean rejects them without it. */
-const FAILING = ["LIE_STR_NUM", "LIE_STR_UND", "LIE_NUM_STR", "LIE_NUL_UND"]
+const FAILING = ["LIE_STR_NUM", "LIE_STR_UND", "LIE_NUM_STR", "LIE_NUL_UND", "LIE_ARR_STR", "LIE_ELEMENT_ABSENT"]
 
 const always = (test: TsirExpr): TsirExpr => ({ k: "lit", value: true, type: test.type, span: test.span })
 
@@ -71,8 +71,9 @@ describe("a tuple member of type `unknown` narrowed where it is read (T-P6-149)"
     const mod = await fixture()
     const exports = await nodeValues()
     expect([exports["STR"], exports["STR_UND"], exports["NUL"], exports["LAMBDA"], exports["WHOLE_ALIAS"]]).toEqual([3, -1, true, ["a", "c"], ["null", "other"]])
+    expect([exports["ARR_MEMBER"], exports["ARR_MEMBER_STR"], exports["ARR_ELEMENT"], exports["ARR_LOOP"], exports["ARR_SOME"]]).toEqual([3, -1, 2, 3, true])
     const guards = mod.constants.filter(({ name }) => !FAILING.includes(name)).map(({ name }) => `#guard decide (${name} = ${term(exports[name])})`)
-    expect(guards.length).toBe(42)
+    expect(guards.length).toBe(61)
     const outcome = await lean(probe(mod, moduleText(mod), guards), { name: "UnknownTupleMember" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
