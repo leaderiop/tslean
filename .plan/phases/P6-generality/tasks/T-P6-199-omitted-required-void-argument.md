@@ -3,7 +3,7 @@ id: T-P6-199
 title: "A call that omits a required parameter of type `void` is refused"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf169-impl-T-P6-199
 claimed_at: 2026-12-25T08:23Z
 size: S
@@ -44,9 +44,9 @@ export function omittedVoid(): number { return required(4) }
 2. Pass the value of `undefined` where the omitted parameter's resolved type is `void`. Keep a refused row for a parameter that is neither an option nor holds only `undefined` (hand-built TSIR, as in `omitted-optional-argument.test.ts`).
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/omitted-undefined-argument.test.ts` → exit 0: Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/omitted-undefined-argument.test.ts` → exit 0: Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -54,3 +54,29 @@ export function omittedVoid(): number { return required(4) }
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T08:30Z · wf169-impl-T-P6-199 · in-progress → review
+- Did: `omittedArguments` (`packages/translate/src/expr.ts`) passes `()` where the omitted parameter resolves to `void`, as it did for `undefined`. The fixture's `refused.ts` is gone: `omittedVoid` moved to `input.ts`, beside rows for an alias of `void`, two of them, one before optional parameters, a local, a function parameter, recursion and a throwing callee. The refusal is now pinned by two calls whose `null` or number argument the test cuts from the TSIR. The provenance row in `fixtures/README.md` is updated in place.
+- Red first: with `expr.ts` as on main, `npx vitest run packages/translate/test/omitted-undefined-argument.test.ts` → exit 1, 3 failed (11 declarations refused).
+- Acceptance (on the rebased tree unless said otherwise):
+  - `npx vitest run packages/translate/test/omitted-undefined-argument.test.ts packages/translate/test/omitted-optional-argument.test.ts packages/translate/test/array-claimed-nils.test.ts` → exit 0, 14 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0 (before the rebase); `node scripts/check-plan.mjs --touches-diff T-P6-199` → exit 0, 7 paths inside
+  - `node scripts/run-check.mjs --step 12-fixture-types 13-idiom-freeze 60-typecheck-packages 71-census-freshness 82-lean-seam 83-builtin-ids 84-translate-imports 85-extract-callers` → exit 3 (its pass)
+  - `pnpm check` exits 0: not run, deferred to the sentinel (§9.2)
+- Tree: aa0cc70ddcc3b9104b2e814ef356bd54a8ba8216; base f5cb9f6dcabf4c08e7d11343dbbcf76d169c7639
+- Baseline-only: not measured (no full check, no package suite, §9.2)
+- Probes (before the rebase, which did not change the function), 5 run, 5 killed, 0 survivors, all in `omitted-undefined-argument.test.ts`:
+  - `void` test dropped → "every declaration … emitted", "every row agrees with Node", "control"
+  - `undef` test dropped → the same three
+  - `void` passes `none` → "every row agrees with Node"
+  - `null` accepted too → "… is refused: givenNull"
+  - number accepted too → "… is refused: givenNumber"
+- hub packages/translate/src/expr.ts: clean (T-P6-197, the other holder, merged first; the rebase merged the file without a conflict; no other active holder)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1. rebase conflict in `fixtures/README.md` (append-only) with T-P6-197: both rows kept.
+- Open: none. TypeScript also lets a call omit `x: number | void`; the front end refuses the callee itself (TSL-E103), so it never reaches this rule. `f<void>()` for a required `x: T` is a TypeScript error (TS2554).
+- Next: the reviewer runs the pre-merge gate of §9.2 rule 3.
