@@ -3,7 +3,7 @@ id: T-P6-172
 title: "A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf158-impl-T-P6-172
 claimed_at: 2026-12-25T02:27Z
 size: S
@@ -85,13 +85,35 @@ T-P6-161 added `Run.holds` for the elements of a `filter` and a `find`; a local,
 
 ### 2026-12-25T03:26Z · wf158-rev-T-P6-172 · review → in-progress (changes requested)
 - Verdict: changes requested. One defect in `Run.testsHeld`; the rest of the change held under every probe.
-- [ ] **F1, constants `main` emits correctly are now refused.** `testsHeld` takes every left operand that is not a `ref` for one whose `&&` / `||` value has an emission (`from.k !== "ref"`). It has none (`expr.ts`, form `logic`, and `valueLogic`) when a string, number, bigint or array is the left of an `&&` with another result, when both the left and the result are options of different types, or when a union of primitive members is the left and lands in a wider one. The emission then tests each operand where it is held and narrows nothing, but the run refuses the constant (`TSL-E502`). With `u: Shape | undefined` claimed `A | undefined` and holding `b`, in `if (maybeA(u)) { if (…) return 1 }`: `m && u`, `!(m && u)` (`m: number`), `t && u` (`t: string`), `d && u` (`d: readonly number[]`), `p && u`, `p || u`, `u || p` (`p: number | undefined`; also `string | null`, `boolean | undefined`), `i || u` (`i: string | number | boolean`). Measured: `main` emits each and Lean accepts it; on this branch each is refused.
+- [x] **F1, constants `main` emits correctly are now refused.** `testsHeld` takes every left operand that is not a `ref` for one whose `&&` / `||` value has an emission (`from.k !== "ref"`). It has none (`expr.ts`, form `logic`, and `valueLogic`) when a string, number, bigint or array is the left of an `&&` with another result, when both the left and the result are options of different types, or when a union of primitive members is the left and lands in a wider one. The emission then tests each operand where it is held and narrows nothing, but the run refuses the constant (`TSL-E502`). With `u: Shape | undefined` claimed `A | undefined` and holding `b`, in `if (maybeA(u)) { if (…) return 1 }`: `m && u`, `!(m && u)` (`m: number`), `t && u` (`t: string`), `d && u` (`d: readonly number[]`), `p && u`, `p || u`, `u || p` (`p: number | undefined`; also `string | null`, `boolean | undefined`), `i || u` (`i: string | number | boolean`). Measured: `main` emits each and Lean accepts it; on this branch each is refused.
   A rule that agreed with Lean on every pair and triple of 23 operand types swept (`and`: the left is a non-option boolean, or has the kind or declaration and the optionness of the result; `or`: the same kind or declaration, or the result is a union of primitive members, the left is none, and the two are not both options) is in this worktree's `.tmp/rev-probe/candidate.diff`, with the generators `gen.py`, `gen2.py` and the probe test. Judge it yourself against `valueLogic`.
-- [ ] **F2, rows.** Add to the fixture a `true…` row for each shape of F1, and a `lied…` row beside each that narrows (`flag && u`, `m || u` exist or are near).
-- [ ] **F3, a surviving mutant.** `testsHeld` without `this.types.resolve(e.type).k === "option"` survives. Killed by: `function f(z: Text, u: Shape | undefined): number { if (isStr(z) && maybeA(u)) { if (z || u) return 1 } return 0 }` with `lied… = f("", b)` (measured: under the mutant it is emitted and Lean rejects it).
+- [x] **F2, rows.** Add to the fixture a `true…` row for each shape of F1, and a `lied…` row beside each that narrows (`flag && u`, `m || u` exist or are near).
+- [x] **F3, a surviving mutant.** `testsHeld` without `this.types.resolve(e.type).k === "option"` survives. Killed by: `function f(z: Text, u: Shape | undefined): number { if (isStr(z) && maybeA(u)) { if (z || u) return 1 } return 0 }` with `lied… = f("", b)` (measured: under the mutant it is emitted and Lean rejects it).
 - Acceptance: `npx vitest run packages/translate/test/narrowed-constant.test.ts` → 2 passed; `gen-corpus-lean.mjs --check` → exit 0
 - Gates: `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `--touches-diff T-P6-172` 0; no tracker edit
 - Mutations: 11 of my own, 10 killed, 1 survivor (F3)
 - Probes: 62 constants over other forms (`let`, destructuring, `?.`, a computed index, closures, `reduce`, `filter`, `some`, templates, `===`, both nils, `??`, arguments, record and array literals): the run and Lean agree on each. The `&&` / `||` sweep found F1, and an emission failure that is not this task's (`(s || i) || !b`), filed as T-P6-182.
 - Deviations: 1 and 2 (T-P6-180) and T-P6-179 accepted; 3 accepted, the control test holds the tuple members.
 - Not run: the package suite and the pre-merge gate (§9 step 5 is for an approval).
+
+### 2026-12-25T04:50Z · wf158-impl-T-P6-172 · in-progress → review
+- Did (F1): `Run.testsHeld` (`packages/translate/src/model-run.ts`) is split into `readsHeldUnion` (as `expr.ts#testsHeldUnion`), `hasValue`, `logicLands` and `mergedMember`. `logicLands` transcribes the rules of `valueLogic`, `landedTest`, `logicLeftFlows` and `nilableLogic` on Lean types (`leanType`), in place of a rule on type kinds.
+- The reviewer's candidate was not taken. Judged against `valueLogic`, it does not separate `T | undefined` from `T | null | undefined` (one kind, both options, two Lean types). It also does not cover two shapes that a wider sweep measured as mismatches of my own first versions, both now fixed: an operand narrowed to an intersection has no emission as a value, so the emission falls back to the held tests (`u || v`, `v` claimed `(A & { mark }) | undefined`); and a `??` operand has a value whether or not its left lands.
+- Did (F2): 39 rows added, now 57 constants refused and 123 emitted. Each shape of F1 has its `true…` row, with a `lied…` row beside the ones that narrow (`m || u`, `t || u`, `v || u`, `u && v`, `w || u` with `w` both nils, …). The bigint shape has no row: the front refuses `i && u` with `i: bigint` (`TSL-E103`), so it never reaches the run.
+- Did (F3): `claimedOrTested` is the row the finding names; the mutant is killed.
+- Rebased onto `main` 8eb48b49e; one conflict, `fixtures/README.md` (append-only, both kept).
+- Acceptance:
+  - `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0, 2 passed, real Lean compiler
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - hand-applied mutants → all killed, see Mutations
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Gates (rebased tree): `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `--touches-diff T-P6-172` 0; `gen-loop-examples --check` 0; the ten static steps of §9.2 rule 3 → exit 3 (their pass); 40 test files (the task's, `model-run*`, `mutation-model-run-*`, `constant-*`, `narrow*`, the other narrowing and constant files, `vitest-projects`, every `*guard*`) → exit 0, 1129 passed.
+- Tree: 0043981cdedc (before this entry); base 8eb48b49e
+- Baseline-only: yes for what was run (no failure). Before the rebase `tests/declaration-lens-guard.test.ts` failed on `convert.ts:443`, a line of the old base that `main` had already fixed (c3dc10e8f); it passes now. No package suite was run, it is the reviewer's.
+- Mutations: 32 over the four functions, each guard removed or inverted; 31 killed by the fixture, 1 survivor (`readsHeldUnion` without its left operand) killed by the added `trueOrHeldTextTested`. Two earlier survivors were redundant guards and were removed from the code.
+- Probes: the reviewer's sweep, widened to 35 operand types (both nils, `| null`, an alias, string literals, arrays, an intersection claim), every pair with a narrowed operand and random triples with `!` and `??`, in chunks small enough for Lean's limit of 100 errors a file: 10118 constants, no disagreement between the run and Lean. 354 of them are not judged: their function itself is rejected by Lean, whatever the constant. The scripts are in this worktree's `.tmp/rev-probe/` (`gen3.py`, `run.sh`, `all.sh`, `mis.py`) and `.tmp/sweep/`.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none beyond the accepted ones
+- Open: T-P6-184 (filed, not caused here): `s || q` with `q: T | null | undefined` is emitted and Lean rejects the function.
+- Next: a change of the rules in `valueLogic` / `landedTest` / `nilableLogic` must be made in `Run.logicLands` too; the control test shows a difference.
