@@ -155,7 +155,7 @@ describe("the element a find narrowed (T-P6-161)", () => {
     const names = Object.keys(node)
     const declarations = translate([mod]).declarations
     const lied = names.filter((n) => n.startsWith("claimed"))
-    expect(lied).toHaveLength(32)
+    expect(lied).toHaveLength(33)
     for (const n of names) {
       expect(declarations.get(`v:${rel}#${n}`), n).toMatchObject(lied.includes(n) ? { status: "refused", detail: expect.stringContaining("narrowed to a type it does not have") } : { status: "emitted" })
     }
@@ -184,5 +184,7 @@ describe("the element a find narrowed (T-P6-161)", () => {
     const bigint = { k: "bigint" } as TsirType
     expect(firstAt(bigint, big("1"))).toMatch(/^\d+ /)
     for (const [type, item] of [[NUM, undef()], [VOID, lit(1)], [NUM, big("1")], [bigint, lit(1)]] as const) expect(firstAt(type, item)).toContain("narrowed to a type it does not have")
+    // A `filter` typed at no list (the value of the chain is discarded) has no element type to check against.
+    expect(runOf(at({ k: "libCall", model: "x", form: "Array.filter", receiver: arrayOf(lit(1)), args: [lambda(["x"], lit(true, BOOL), BOOL)] }, VOID))).toMatch(/^\d+ /)
   })
 })

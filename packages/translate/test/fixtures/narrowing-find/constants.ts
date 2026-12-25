@@ -64,6 +64,8 @@ export const claimed = xs.find((x): x is A => x !== undefined)?._tag
 export const claimedAt = xs.find((x, i): x is A => i === 0)?._tag
 export const claimedOf = tagOf({ xs })
 export const claimedList = xs.filter((x): x is A => x !== undefined).length
+/** True of the first element kept, false of the second. */
+export const claimedLater = ms.filter((x): x is string => x !== 1).length
 export const claimedSome = ts.find((x): x is PQ => x !== undefined)?._tag
 export const claimedPresent = us.filter((x): x is S => x === undefined).length
 export const claimedText = ks.find((x): x is string => x === 1)
