@@ -17,10 +17,13 @@ touches:
   - "packages/translate/test/port-operation-argument.test.ts"
   - "packages/translate/test/fixtures/port-operation-argument/**"
   - "fixtures/README.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-399
 ---
 
 # T-P6-240 — argument of a port operation
