@@ -3,7 +3,7 @@ id: T-P6-244
 title: "A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool`"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf183-impl-T-P6-244
 claimed_at: 2026-12-25T21:50:46Z
 size: S
@@ -50,7 +50,7 @@ T-P6-223 refuses this for the kinds `str`, `num`, `bool`, `bigint`, `lit` and `a
 - [x] `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the new rows red before the fix
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A member the program adds to a type of the library (T-P6-206, refused by the front end).
@@ -82,3 +82,13 @@ T-P6-223 refuses this for the kinds `str`, `num`, `bool`, `bigint`, `lit` and `a
 - Deviations: 1. The key reads are beyond the letter of instruction 2: the same claimed field in its other spelling. 2. A read the front end still emits for T-P6-235 (`xs["length"]`, `set["size"]`) and T-P6-228 (`x[0]` of a literal text) is now a located refusal in place of a module Lean rejects; both tasks stay open for the emission itself.
 - Open: T-P6-251, a record that a predicate claims is a text (`{ length: number }` tested by `x is string`): every use of the value, not a field of it, has the wrong type. Loud in Lean.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-25T22:35Z · wf183-rev-T-P6-244 · review → done · approved
+- Diff against Deliverables, Out of scope and touches: clean (`check-plan.mjs --touches-diff` → 0, no tracker edit). Deviation 1 (key reads) accepted: the same claim in its other spelling, and the guard admits exactly the two receivers `getIndex` and `JsString.get` take. Deviation 2 accepted: a located refusal in place of a module Lean rejects.
+- Acceptance re-run: `field-added-by-predicate.test.ts` → 0, 5 passed; with the `expr.ts` of `main` → 2 of 5 fail; `gen-corpus-lean.mjs --check` → 0, 158 files byte-identical.
+- Probes at the public interface, about 100 functions emitted by the branch and by `main`: no read that `main` emits and Lean accepts is refused (index by a literal, a claimed, an optional, a union-typed and a computed number; `length` and `size` through a field, a chain, a callback, a loop). A claimed member that is destructured, called, tested by `in`, written or spread is refused by the front end.
+- Mutants of the reviewer: 14, 13 killed. 11 by the tests as handed off; 2 survived them (`length` of any declared type, the index type not resolved) and are killed by the two rows added here, in the TSIR test: `.length` of a union of kinds, an index of an alias of a number. 1 equivalent: "a record has every field", since `storedReceiver` refuses a field the record lacks before.
+- Filed: T-P6-253, another cause and older: a place `T | undefined` claimed `string & { … }` keeps its option.
+- Pre-merge gate on the rebased tree: `typecheck:packages`, `check-front-hygiene`, `check-plan`, the `--check` of goldens, corpus and loop examples, `tsl-census --corpus generality --check` → 0; the 17 static steps of §9.2 → 3 (pass); the source guards → 0; the eight named files → 0; the corpus digest test → 0; `heavy.mjs --kind suite -- npx vitest run packages/translate` → 0, 4221 passed, record 2a17ec124942101f. Later commits of `main` are plan documents only.
+- hub packages/translate/src/expr.ts: clean (T-P6-216)
+- Baseline-only: no full check (§9.2). Regenerated artifacts (R4): unchanged. Flakes: none.
