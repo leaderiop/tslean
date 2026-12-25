@@ -3,7 +3,7 @@ id: T-P6-176
 title: "A `Map` built from entries of one variant is refused at a map of the union (TSL-E512)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf161-impl-T-P6-176
 claimed_at: 2026-12-25T04:02Z
 size: S
@@ -51,9 +51,9 @@ export const one = (n: number): ReadonlyMap<string, U> => new Map([["k", { _tag:
 3. A mutable `Map` is a shared object: check that the front end refuses or models a write through either name before converting one.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/variant-in-map.test.ts` → exit 0, red before the fix: Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/variant-in-map.test.ts` → exit 0, red before the fix: Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -61,3 +61,23 @@ export const one = (n: number): ReadonlyMap<string, U> => new Map([["k", { _tag:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T04:21Z · wf161-impl-T-P6-176 · in-progress → review
+- Did: `convert.ts#mapIntoMap` lands a map in a map of the same keys and the same kind (ES `Map`, or string-keyed plain object) value by value; the entry list is mapped, so keys and order are kept and no key is compared again. A value conversion that would fill a field with `none` is refused. The typing of a tuple whose terms leave their type open is now the shared `typedAs`. Spec 008 (`TSL-E512`), CCR-EL-388. New test and fixture, rows in `convert.test.ts`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/variant-in-map.test.ts` → exit 0, 3 passed. Red before the fix: exit 1, 2 of 3 failed (the third pins refusals, which hold on both sides); a probe through extract and translate showed each function that needs the conversion refused `TSL-E512`
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+  - 94 test files, `--maxWorkers=4`, on the rebased tree → exit 0, 2015 passed: those of `packages/translate/test` that name a map or whose fixture does, with `convert`, `typed-walks`, `walk-guard` and `vitest-projects`
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 10 11 12 13 53 60 70 74 82 83 84 85 86 88 (full names) → exit 0, all ok
+  - `node spec/scripts/check-{registries,links,ccr}.mjs` → exit 0 each; `node scripts/check-plan.mjs --touches-diff T-P6-176` → exit 0
+- Tree: `441477ef5346c38a556902a7b0804aa40fa5c1a8` (commit `b0062c181ee3b4338180b8b85efd9b7db25580d9`, before this entry); base `1e2bf7c7a49400087c6f45d77a5f55745154a360`
+- Baseline-only: yes for what ran; no full check (§9.2)
+- Probes: 11 hand-applied mutants, all killed by `convert.test.ts`: the rule removed → 5 rows of the maps; the plain test removed → `an ES map into a plain object`; the key test removed → `a map into a map of other keys` and `… whose keys need a conversion`; only an unconvertible key refused → the latter; a value with no conversion kept → `a map whose values have no conversion`; an identity value refused → `a map whose value type is a function of fewer parameters`; the `absent` test removed → `… would gain a field` and `… below them`; the map read untyped, the map built untyped → `a map of options`; the value not converted → 4 rows; `typedAs` inverted → 15 rows.
+- Instruction 3 (a mutable `Map`): the front end refuses `TSL-E313` a map converted under a second name and written through the source, through the wider name, in a record field or as a parameter; pinned in `refused.ts`. A map written under one name only, before or after it lands, is emitted and agrees with Node (`writtenBefore`, `writtenAfter`).
+- Regenerated artifacts: unchanged; `drt-mutation --check-fresh` fresh.
+- Flakes: none.
+- Evidence: this branch.
+- Deviations: 1. Instruction 1 names a `Record<string, U>`: one built by `Object.fromEntries` or passed on is converted. An object LITERAL at a `Record<string, V>` stays `TSL-E512` for every `V`, `number` included, because it is lowered as a record: another defect, filed as T-P6-185. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry.
+- Open: `new Map([["k", { _tag: "N", n }]])` at a union whose variant `N` has an optional field the literal lacks stays `TSL-E512`, though the literal is exact: it needs `missingField` in `packages/front/src/ownership/exact.ts` (held by T-P6-160) to read a map's values.
+- Next: the reviewer runs the `packages/translate` suite once.
