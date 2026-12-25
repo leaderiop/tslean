@@ -3,7 +3,7 @@ id: T-P6-178
 title: "The `in` operator on records with no tag (tempo's `styleParts`)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf169-impl-T-P6-178
 claimed_at: 2026-12-25T08:24Z
 size: M
@@ -103,14 +103,36 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
 ### 2026-12-25T09:29Z · wf169-rev-T-P6-178 · review → in-progress (changes requested)
 - Reviewed: 40e965f1b, base b8c81461f (main had not moved). Full check: not run (§9.2). Pre-merge gate and cheap gates: not run, the outcome is no approval.
 - Findings:
-  - [ ] **F1 (soundness, code).** `wholeAtOpenRecord` (`packages/front/src/lower/expr.ts`) also widens the operand of an object spread: the checker gives `x` in `{ ...x }` the contextual type of the literal, so the read is lowered at the open record, while the `spreadUpdate` keeps the narrowed type. No reader refuses the pair, and main refused it. Two results, both run in Node and in Lean:
+  - [x] **F1 (soundness, code).** `wholeAtOpenRecord` (`packages/front/src/lower/expr.ts`) also widens the operand of an object spread: the checker gives `x` in `{ ...x }` the contextual type of the literal, so the read is lowered at the open record, while the `spreadUpdate` keeps the narrowed type. No reader refuses the pair, and main refused it. Two results, both run in Node and in Lean:
     1. **A wrong value, silently.** With `type U = { a: number; t: number } | { b: number } | { c: number }`, `const isBC = (x: U): x is { b: number } | { c: number } => true`, `function make(): U { return { a: 1, t: 2 } }` and `const hasA = (x: U): boolean => "a" in x`: `function s1(): boolean { const x: U = make(); if (isBC(x)) { return hasA({ ...x }) } return false }` is `true` in Node and `false` in Lean. The emitted `({ x with } : Untagged B C)` drops `a` and `t`, and the conversion back writes `a := none`. The same for `{ ...(x) }`, `{ ...{ ...x } }` and `return { ...x }`. EL-COMP-007 §6 says that a wrong narrowing is a model failure, never a value.
     2. **Lean that does not typecheck, with a correct narrowing.** `function s7(): U { const x: U = { b: 1 }; return { ...x } }`, and `"date" in x ? { ...x } : x` returned at `StyleObj` for a local, an absent-or-not parameter and a field `h.f`: `Option JsNum` where `JsNum` is expected. With main's source `{ ...x }` after an assignment is `TSL-E305`; now the front end extracts it.
     - Fix that I tried: `wholeAtOpenRecord` returns `type` when the parent of `node`, past parentheses and conditionals, is a SpreadAssignment (kind 305 at run time). Then `s1`, `s2`, `{ ...(k ? x : x) }`, `{ ...{ ...x } }` and `s7` are `TSL-E305`, `{ ...(x as U) }` and `{ ...x }` of a value not narrowed stay extracted and agree with Node, and the four presence-test and record-union files pass (45 tests). Typing the merge at the open record as well is the other way, if it covers `{ ...x, w: 3 }`.
-  - [ ] **F2 (rows).** Rows for F1: the wrong predicate with a spread; `{ ...x }` after an assignment and after `in`; under parentheses, a conditional and a nested spread; and the value not narrowed, which stays admitted. Each kills the mutant that removes the new condition.
-  - [ ] **F3 (spec).** EL-COMP-007 §6, *Where the context asks for the union itself*, names the spread as the exception (or as what is modelled).
+  - [x] **F2 (rows).** Rows for F1: the wrong predicate with a spread; `{ ...x }` after an assignment and after `in`; under parentheses, a conditional and a nested spread; and the value not narrowed, which stays admitted. Each kills the mutant that removes the new condition.
+  - [x] **F3 (spec).** EL-COMP-007 §6, *Where the context asks for the union itself*, names the spread as the exception (or as what is modelled).
 - Accepted: the five deviations. Diff against Deliverables and Out of scope, touches (`--touches-diff` from the worktree: 20 paths, all inside) and the empty tracker diff are as they should be. The object-prototype names stay `TSL-E310`, so `"valueOf" in x` is no hole.
 - Acceptance re-run: the two test files and `untagged-record-union` (front) → exit 0, 43 passed; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
 - Mutants: 14 of my own on `lowerInOfUntagged`, `atOpenRecord`, `wholeAtOpenRecord`, `undeclaredRead`, `presenceTested`, `openRecordOf` and the reliance, 14 killed.
 - Probes: about 80 functions against Node. Apart from F1 every one agrees or is refused, among them `as`, `satisfies`, conditionals, `??`, `!`, lambdas, fields, lists, rest, reassignment and aliases of a wrongly narrowed value.
 - Next: the implementer fixes F1 to F3; the next review repeats §9 steps 1 to 4 for the new diff and runs the §9.2 gate.
+
+### 2026-12-25T09:44Z · wf169-impl-T-P6-178 · in-progress → review (F1 to F3)
+- Did (e09426070):
+  - **F1.** `wholeAtOpenRecord` keeps the narrowed type where the value is what an object spread takes: new `isSpread` (`packages/front/src/lower/expr.ts`). It looks through parentheses, `satisfies`, `!`, a conditional and a binary operator (`??`); an `as` ends it. Every form of F1 is `TSL-E305` again, as on main. The other way, the merge typed at the open record, was not taken: the literal's type is the checker's, which `{ ...x, w: 3 }` and the widening rules read too.
+  - **F2.** Front: `spreadByPredicate`, `spreadAfterTest`, `spreadAssigned`, `spreadField`, `spreadBeside`, `spreadInParens`, `spreadConditional`, `spreadNested`, `spreadSatisfies`, `spreadNonNull`, `spreadOperand` refused, with the message of the narrowed read; `spreadWhole`, `spreadCast` extracted. Node against Lean: `spreadWhole`, `spreadPassed`, and `spreadCast` under a wrong predicate.
+  - **F3.** EL-COMP-007 §6 names the object spread as the exception (still revision 1.44, CCR-EL-394, not merged yet).
+- Mutants, by hand, against the front test file, 10 of 10 killed (mutation → first row that fails): the call to `isSpread` removed → `spreadByPredicate`; `SpreadAssignment` answers false → `spreadByPredicate`; always a spread → `passedOn`, `spreadCast`; parentheses not skipped → `spreadInParens`; no wrapper → `spreadConditional`; `as` as a wrapper → `spreadCast`; without `satisfies` → `spreadSatisfies`; without `!` → `spreadNonNull`; without the conditional → `spreadConditional`; without the binary operator → `spreadOperand`.
+- Each row under the first mutant: nine of the eleven refused rows are extracted. `spreadNonNull` and `spreadOperand` stay `TSL-E305` there, by another rule (R-Exact, the widening of the literal), and only their message fails. Seven more forms of `!` and `??` were tried and none was extracted wrongly without the two cases: they keep the rule whole, they close no known hole.
+- Probe (28 functions at the reviewer's `U`, extraction only): also refused are `id(x)` passed and returned, `x ?? y` and `k ? x : { ...x }` as arguments, `[...[x]]`, `y = { ...x }` and `{ f: { ...x } }`.
+- Acceptance, final tree:
+  - `npx vitest run packages/front/test/untagged-presence-test.test.ts packages/translate/test/untagged-presence-test.test.ts` → exit 0, within the 67-file run below.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, no change of the census: TSL-C3 stays 124/525.
+  - Mutants: above.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Affected tests: the 65 front and translate files that name `TSL-E201`, `TSL-E305`, `untagged`, `spreadUpdate` or `spreadMerge` (the `*panic*` files left out), `tests/vitest-projects`, `tests/check-plan` → exit 0, 67 files, 5141 passed.
+- Cheap gates and steps, each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-178`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `drt-mutation --check-fresh`; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`, `88-census-generality-fresh`.
+- Tree: d9a422993fbaa95e4912000ba5c454c595c7fd3d (base b8c81461f, main has not moved); since then only this entry.
+- Baseline-only: n/a (no full check, §9.2).
+- Flakes: none.
+- Deviations: `{ ...(y ?? x) }` with `y` at the whole union and `x` narrowed is refused, though its literal is typed as the union. Main refuses it too.
+- Open: none.
+- Next: review of the new diff (§9 steps 1 to 4), then the §9.2 gate.
