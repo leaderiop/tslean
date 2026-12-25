@@ -25,6 +25,8 @@ class Pt {
   readonly x: number
   constructor(x: number) { this.x = x }
   get doubled(): number { return this.x * 2 }
+  get quadrupled(): number { return this.doubled * 2 }
+  get added(): number { return this.own }
 }
 
 export function readonlySetSize(x: ReadonlySet<string>): boolean { return x.size >= 0 }

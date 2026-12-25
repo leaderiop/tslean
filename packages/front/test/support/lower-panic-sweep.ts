@@ -605,7 +605,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "default-parameter-values": ["parameterType"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
-  "class-member-kinds": ["parentOf", "symbolAt", "primaryDeclaration", "sourceFileOf", "resolveAll"],
+  "class-member-kinds": ["parentOf", "symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "?", "libraryTypeName", "properties", "primaryDeclaration", "sourceFileOf", "resolveAll"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "type-parameters-in-bodies": ["substitutionBase"],
   "branded-string-intersection": ["typeAt"],

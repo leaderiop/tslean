@@ -131,6 +131,11 @@ describe("a type the program merges with the library's stays the library's, with
     expect(read.outcome("module.ts", "accessorOption")).toBe("refused TSL-E310")
   })
 
+  it("`this` in a class has the members of the class, and none the program adds", () => {
+    expect(read.outcome("module.ts", "Pt.quadrupled")).toBe("extracted")
+    expect(read.outcome("module.ts", "Pt.added")).toBe("refused TSL-E214")
+  })
+
   it("a regular expression and a match array are modelled where the library alone declares them", () => {
     for (const name of ["pattern", "matchCount", "dateUnion"]) expect(read.outcome("module.ts", name), name).toMatch(/^refused /)
   })
@@ -156,7 +161,7 @@ describe("a type the program merges with the library's stays the library's, with
     expect(read.outcome(file, name)).toBe("refused TSL-E214")
   })
 
-  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "has", "libraryTypeName", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
+  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "has", "libraryTypeName", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
     const asked = new RegExp(`at (?:Object\\.|FactSet\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
