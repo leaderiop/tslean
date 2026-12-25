@@ -33,6 +33,8 @@ touches:
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "packages/translate/test/es-global-functions.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
