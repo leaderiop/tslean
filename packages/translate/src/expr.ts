@@ -2076,20 +2076,19 @@ function claimedRecord(stored: TsirType | undefined, claimed: TsirType, ctx: Dec
 }
 
 /** The declared type of the present value of the place `expr` reads ({@link presentStored}): of a place that holds a union of kinds
- * (`x: boolean | B`) and is read at a record that is none of its kinds (`typeof x !== "boolean" && isExtra(x)`), the record member,
+ * (`x: boolean | B`) and is read at a record (`typeof x !== "boolean" && isExtra(x)`), the record member,
  * which is what the claim is made of (T-P6-223). */
 function storedValue(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
   const stored = presentStored(expr, ctx)
   return stored === undefined ? undefined : recordMember(stored, expr.type, ctx) ?? stored
 }
 
-/** The record member of the union of kinds `held` where `claimed` is a record, or a tagged union of records, that `held` has no
- * narrowing to; `undefined` for any other pair. */
+/** The record member of the union of kinds `held` where `claimed` is a record or a tagged union of records: that member itself, or
+ * what a type predicate claims of it. `undefined` for any other pair. */
 function recordMember(held: TsirType, claimed: TsirType, ctx: DeclarationScope): TsirType | undefined {
   const decls = declsOf(ctx)
   const union = typeofUnionOf(held, decls)
-  const to = presentType(claimed, ctx)
-  if (union === undefined || recordsOf(to, decls).length === 0 || typeofNarrowing(held, to, decls, ctx.lean) !== undefined) return undefined
+  if (union === undefined || recordsOf(presentType(claimed, ctx), decls).length === 0) return undefined
   return memberOfTag(union, "record", decls)
 }
 
