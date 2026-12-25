@@ -162,6 +162,24 @@ None. This is a process task; its interface is the report.
 - Evidence: `.tasks/reports/FINAL.md` on branch `tsl/T-TRK-EXIT-programme-exit`, with every command and its output.
 - Next: after both merge, rebase, re-run the proofs, write the HTML report and hand off for review.
 
+### 2026-12-25T01:57Z · wf154-impl-T-TRK-EXIT · blocked (evidence of the entry above)
+- Did: FINAL.md rewritten from the re-run: §1 to §6 complete, §7 filled with today's numbers, the D-11 justifications read and listed.
+- Correction: the entry above says that the six findings reopened before are closed. Eight had been reopened (C03.1, C03.3, C03.6, C04.2, C05.3, C08.6, C11.3, C11.5). Seven are closed; C03.1 is open again through its lists keyed by member name.
+- Acceptance:
+  - every id of FINDINGS.md has a row in FINAL §2: 274 of 274, none missing or extra → met
+  - `node scripts/check-plan.mjs --check-trackers` on `main` → exit 0, but T-TRK-57 and T-TRK-58 are `todo` → not met
+  - `grep -cE '^status: done$'` over the eight fulfilled tasks → 8
+  - D-10: `function (resolveDecl|unaliased)` only in `decls.ts`, `ALLOWED_AXIOMS` 1 → met; `tsir/0.[4-9]` 48 lines and `smt-analyze/[4-9]` 31 lines → cannot be empty any more, FINAL §4 says what holds instead
+  - §6(a) empty → not met: T-TRK-57, T-TRK-58
+  - D-11: 134 commits, each names a task; 48 changes of the claims part, all explained in a handoff → met
+  - `TSL_CHECK_PROFILE=ci pnpm check` → not run: the reviewer's, on the final tree (§9.2 rule 6)
+- Runs: 430 proof commands and the decision checks → exit codes and counts in FINAL.md; `ts-lean verify --gate` → exit 0, digest byte-identical; `ts-lean drt --profile pr` → exit 0, 27604 cases, 0 divergences; `--profile nightly` → exit 0, 1 000 090 cases, 0 divergences; `pnpm typecheck:packages`, `gen-tsir-goldens --check`, `gen-corpus-lean --check` (twice), `lean-scenarios --check` → exit 0.
+- Implementer mutations: n/a, the diff is a report. The two type-level probes of D-02 and D-03 were red and are reverted.
+- Baseline-only: n/a (no full check). The suite on `87316129` (for §7) had 3 failures, the known `evaluate-decision.differential` tests.
+- Regenerated artifacts: none. Flakes: none.
+- Deviations: no HTML report, because the task stops at §6(a). The closing run writes it to `/home/yopu/.local/state/tslean-reports/`.
+- For whoever resumes: `.tmp/proofs.py` runs every command of FINAL §2 and `.tmp/render.py -w` writes the results back. `.tmp/proofs.done` is a directory on purpose: a `chain.sh` of 2026-12-23 (pid 1644432) still waits for a file of that name, and it would then edit `packages/` in this worktree. I did not start it, so I left it.
+
 ### 2026-12-25T04:02Z · wf160-impl-T-TRK-EXIT · blocked → in-progress
 - Did: takeover of the claim of `wf137-impl-T-TRK-EXIT` (the `owner` value, the branch and the worktree stay). The unblocking condition holds: T-TRK-57 and T-TRK-58 are `done` on `main`.
 - Next: rebase the branch, re-run every proof command of FINAL.md on the new `main`, write the HTML report, hand off for review.
