@@ -3,15 +3,16 @@ id: T-P6-224
 title: "`T[k]` with `k: \"a\" | \"b\"` on a `const` object literal whose fields are `unknown` is refused TSL-E101"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf179-impl-T-P6-224
+claimed_at: 2026-12-25T22:20Z
 size: S
 priority: normal
 depends_on: [T-P6-214]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/literal-union-keyed-record-access.test.ts"
   - "packages/front/test/unknown-field-by-union-key.test.ts"
   - "packages/front/test/fixtures/unknown-field-by-union-key/**"
   - "packages/translate/test/unknown-field-by-union-key.test.ts"
