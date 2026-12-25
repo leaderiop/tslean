@@ -3067,7 +3067,7 @@ function calleeParams(id: string, ctx: DeclarationScope): readonly TsirType[] | 
 }
 
 /** The arguments a program call omits (T-FLOW-27, C01.21; D-02 Decision 6: padded from the callee's declared
- * signature, nothing left to Lean's unification). TypeScript lets a call omit only trailing optional parameters, whose
+ * signature, nothing left to Lean's unification). TypeScript lets a call omit trailing optional parameters, whose
  * value is `undefined`: each is the absent value `none` of its `Option` type, or the one value of a type that holds only
  * `undefined` (`x?: undefined`, `x?: void`: no option, T-P6-155, T-P6-165). A rest parameter is never omitted (the
  * front packs the trailing arguments into its list, possibly empty). An omitted parameter of any other type is refused
