@@ -97,6 +97,13 @@ parentPort.on("message", (call) => { if (call.kind === "settle") setTimeout(() =
 export const leakyExit = () => 9
 `
 
+/** The oracle named by the argument, each of its answers 1 s late. */
+const LATE_ORACLE = `
+const write = process.stdout.write.bind(process.stdout)
+process.stdout.write = (chunk) => { setTimeout(() => write(chunk), 1000); return true }
+await import(process.argv[2])
+`
+
 let dir: string
 const scopeModules = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
 /** What `ts-lean drt` records (T-CLAIM-04): every module of the `apps/` scope with its `moduleHash`. */
@@ -463,8 +470,7 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
 
   // T-RUN-03 review round 3 F9: the same death in a shared worker's single final settle is the same fault.
   // The exit is in-settle by construction (T-P6-193). The 10 ms timer of `drt/settle.ts` was a race: the gate settles a module once the oracle has
-  // answered too, and when that takes longer than the timer the worker dies IDLE, which the runner does not record, so the gate passes. That is a
-  // defect of the gate and not of this test: T-P6-196 has it, with the row for a timer the call armed.
+  // answered too, and when that takes longer than the timer the worker dies IDLE. That death is the same fault (T-P6-196) and has its own row below.
   for (const [name, cases, extra] of [["leakyExit", 3, () => ({ modulePath: join(dir, "exit-in-settle.mjs") })], ["leakySpin", 2, () => ({})]] as const) {
     it(`${name} (shared worker, ${cases} cases): the death or block of the final settle is a \`fault\` divergence too, the cases agree`, async () => {
       const report = await run([settleFn(name, extra())], cases)
@@ -478,6 +484,20 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
       expect(report.verdict).toBe("fail")
     }, 120000)
   }
+
+  // T-P6-196: the gate settles a module once the oracle has answered too, so with a slow oracle the timer of `leakyExit` (10 ms) ends the worker while it
+  // is idle. The runner dropped that death and the gate passed. One case: in a longer row the timer of one call may exit during the next one, which is
+  // `runner: died` for that call by design (D-06 A1). An exit that comes later than the oracle's answer is the settle's fault, with the same text, so
+  // the row does not depend on the load.
+  it("leakyExit (shared worker, an oracle that answers 1 s late): the exit of the idle worker is one `fault` divergence, the case agrees", async () => {
+    const late = join(dir, "late-oracle.mjs")
+    writeFileSync(late, LATE_ORACLE)
+    const report = await run([settleFn("leakyExit")], 1, { oracle: { command: ENV.execPath, args: [late, pathToFileURL(join(FIX, "fake-oracle.mjs")).href], cwd: FIX }, timeoutMs: 60000 })
+    expect(report.totals).toMatchObject({ cases: 1, agree: 1, divergences: 0, harness: 0 })
+    expect(report.divergences.map((d) => d.kind)).toEqual(["fault"])
+    expect(report.divergences[0]!.detail).toMatch(/killed the worker .*exited with code 3/)
+    expect(report.verdict).toBe("fail")
+  }, 180000)
 
   // Gap A: a module that still holds a timer or request at the settle bound gets one deterministic warning; the verdict does not move.
   it("a module that holds an interval gets a `pending` warning (once per module, whatever its isolation); an unref()ed interval is not seen; the verdict and counts are those of a clean run", async () => {

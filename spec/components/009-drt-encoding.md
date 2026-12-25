@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.33 |
+> | Revision | 1.34 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.34 (2026-12-25): CCR-EL-395 — T-P6-196 (ADR-EL-014, D-06 A1): §8.3 *What is observed*: the death of a shared worker while it is idle, between its last reply and the final settle, is the same runner fault as a death in the settle. The gate asks for the settle once the oracle has answered, so an exit that came earlier was dropped and the gate passed. No verdict, bucket or encoding changes. |
 > | Change History | 1.33 (2026-12-24): CCR-EL-380 — T-P6-135 (§7.3, §8.2, §8.7): a union of primitive members with a record member (`string \| Options`, `tsir/0.18`) has a `tsl-value/0` form, so the DRT runs the functions that take, hold or return one. Its value has no wire form of its own (§1 is unchanged): it is its member's own encoding, a record the record's `{rec}`, the member chosen by the value's kind. The record may hold the union. A union with a `bigint` or a `Date` member keeps its refusal, and a refusal of the record refuses the union. This replaces the refusal of revision 1.32 |
 > | Change History | 1.32 (2026-12-24): CCR-EL-376 — T-P6-108 (EL-COMP-005 revision 1.40, `tsir/0.18`): a union of primitive members with a record member (`string \| Options`) has no `tsl-value/0` form, so the DRT runs no function that takes or returns one. No encoding changes |
 > | Change History | 1.31 (2026-12-23): CCR-EL-371 — T-P6-91 (EL-COMP-013 revision 1.25 §3): §8.6 names one more blind spot of a report, a given function or a port operation that answers two equal calls differently: no case holds one. No encoding, bucket or report key changes. |
@@ -763,7 +764,10 @@ holds it, so a timer of the module that exits the worker or blocks it during
 the settle leaves the case as `returned` (or `threw`) exactly as without the
 settle, and the death or the block (the runner stops waiting a bounded time
 after the settle bound) is a runner fault, placed like every fault raised
-while that call's worker settles; the same death or block during the one final settle of a shared worker is the same runner fault (placed on the last case), so a module that exits or spins from a timer after its last case fails the gate in both isolations. The settle waits for what the event loop still holds, so it does not
+while that call's worker settles; the same death or block during the one final settle of a shared worker is the same runner fault (placed on the last case), so a module that exits or spins from a timer after its last case fails the gate in both isolations. The gate asks for that final settle once
+the oracle has answered too, so a shared worker can die **idle**, between its last reply and the settle: that death is the same runner fault
+with the same text, placed on the last case before it, whatever the time the oracle took. A worker the runner stops itself (the end of the
+run, a fresh worker per call, a timeout) leaves no fault. The settle waits for what the event loop still holds, so it does not
 depend on scheduling unless a timer's delay is within a few milliseconds of the
 bound. What is **not** observable, and therefore not a failure of the gate: a
 timer or request that completes later than the settle bound (for example

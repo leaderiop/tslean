@@ -484,7 +484,47 @@ describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
     // Wait for the exit itself (the idle worker's death, seen by the runner), not for a guess of how long a 20 ms timer takes.
     await until("the exit of the idle worker", () => workerGone(runner))
     expect(await runner.run([call("add", 1, 2)])).toMatchObject([{ k: "returned", value: 3 }])
-    expect(runner.faults()).toEqual([])
+    // T-P6-196: this said `faults()` is empty. An idle death was dropped, so the DRT gate passed a module that exits after its last case whenever
+    // the exit came before the gate asked for the settle. It is a fault, placed after the last reply before it; the next run adds none.
+    expect(runner.faults()).toHaveLength(1)
+    expect(runner.faults()[0]!.message).toMatch(/killed the worker .*exited with code 5.* after a call returned/)
+    expect(runner.faults()[0]).toMatchObject({ afterCall: 0 })
+    // `restarts` counts the workers replaced while something was queued; an idle one is replaced by the next run, as before.
+    expect(runner.restarts).toBe(0)
+  })
+
+  it("T-P6-196: the settle after an idle death resolves at once, and the death is one fault after the last of the calls", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation: "per-module", settleMs: HANG_BOUND_MS })
+    opened.push(runner)
+    expect(await runner.run([call("add", 1, 2), call("add", 3, 4), call("exitLater", scaled(20))])).toMatchObject([{ value: 3 }, { value: 7 }, { value: 1 }])
+    await until("the exit of the idle worker", () => workerGone(runner))
+    await watched(runner.settle(), "the settle after an idle death")
+    expect(runner.faults()).toHaveLength(1)
+    expect(runner.faults()[0]).toMatchObject({ afterCall: 2 })
+  })
+
+  it("T-P6-196: an idle death respects the bound of the fault log (the first 1000)", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation: "per-module" })
+    opened.push(runner)
+    const log = (runner as unknown as { faultLog: { message: string; afterCall: number }[] }).faultLog
+    for (let i = 0; i < 1000; i += 1) log.push({ message: "earlier", afterCall: -1 })
+    expect(await runner.run([call("exitLater", scaled(20))])).toMatchObject([{ k: "returned", value: 1 }])
+    await until("the exit of the idle worker", () => workerGone(runner))
+    expect(runner.faults()).toHaveLength(1000)
+    expect(runner.faults().every((f) => f.message === "earlier")).toBe(true)
+  })
+
+  it("T-P6-196: a worker the runner stops itself (close, a recycle, a timeout) leaves no fault when its exit arrives", async () => {
+    const closed = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation: "per-module" })
+    const recycled = openTsRunner(BEHAVIOURS, { timeoutMs: HANG_BOUND_MS, isolation: "per-call" })
+    const timedOut = openTsRunner(BEHAVIOURS, { timeoutMs: scaled(500), isolation: "per-module" })
+    opened.push(closed, recycled, timedOut)
+    expect(await closed.run([call("add", 1, 2)])).toMatchObject([{ k: "returned" }])
+    closed.close()
+    expect(await recycled.run([call("add", 1, 2)])).toMatchObject([{ k: "returned" }])
+    expect(await timedOut.run([asyncCall("neverResolves")])).toMatchObject([{ k: "timeout" }])
+    await terminationsDelivered() // each worker's exit has been delivered to its runner
+    expect([closed.faults(), recycled.faults(), timedOut.faults()]).toEqual([[], [], []])
   })
 
   it("a sparse array of 3 million holes yields at most nine erased facts, not three million", async () => {
@@ -787,7 +827,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       it("F9: per-module, a timer that exits the worker during the final settle is a fault and changes no outcome", async () => {
         const runner = fresh("per-module")
         // The settle is queued before the calls have run: the worker then has the settle to answer from its last reply on. Asked for after
-        // `run` resolved, the settle could come after the exit on a stalled host, and the death of an IDLE worker is no fault (T-P6-196).
+        // `run` resolved, the settle could come after the exit on a stalled host, and that is the idle death of T-P6-196, which has its own tests.
         const running = runner.run([call("countCall"), call("exitT", scaled(10))])
         const settled = runner.settle()
         const outs = await watched(running, "F9 exit")

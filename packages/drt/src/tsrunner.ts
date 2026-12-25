@@ -126,7 +126,9 @@ export interface TsRunner {
    * resolves to the held outcome (what it returned or threw) and the death or block is a fault here, placed after the
    * previous call like every fault raised while this call's worker settles. A `per-module` worker's single final settle
    * (`settle()`) is the runner's own call and has no outcome to keep: the same death or block there is the same fault
-   * (F9), so a module that exits or spins from a timer after its last case fails the DRT gate in both isolations. */
+   * (F9), so a module that exits or spins from a timer after its last case fails the DRT gate in both isolations. A `per-module`
+   * worker that dies while it is idle (after a reply, before the next call or `settle()`) is the same fault, placed after the last
+   * reply (T-P6-196): the caller may wait for something else, the oracle, before it settles. */
   faults(): readonly TsFault[]
   /** Resolves when the module holds no pending timer or request, or `settleMs` after it was called: the faults it raised
    * by then are in `faults()`. A no-op for `per-call` (every call settled before its reply) and after `close`. Never rejects. */
@@ -531,11 +533,14 @@ class Runner implements TsRunner {
 
   /** A worker death: during the load nothing can run, so every queued call gets it; later, the head call gets it and the rest re-run on a fresh worker. */
   private died(message: string): void {
+    const outcome: AnyOutcome = { k: "runner", cause: "died", message }
     if (this.queue.length === 0) {
-      this.stop() // an idle worker that died is replaced by the next run()
+      // No call was running, so the module's own timer or request ended the worker after the last reply (T-P6-196). A worker the runner stops
+      // itself (`close`, a recycle, a timeout) is of an older generation when its exit arrives, and never comes here.
+      this.recordSettleFault(outcome)
+      this.stop() // the next run() starts a fresh worker
       return
     }
-    const outcome: AnyOutcome = { k: "runner", cause: "died", message }
     if (!this.ready) {
       this.restarts += 1
       this.failAll(outcome)
@@ -594,6 +599,14 @@ class Runner implements TsRunner {
     if (this.queue.length > 0) this.start()
   }
 
+  /** Record that the module's own timer or request killed or blocked the worker after the last reply. The text is the same for an idle worker
+   * and for one that settles: which of the two it was depends on when the oracle answered, and a DRT report must not. */
+  private recordSettleFault(outcome: AnyOutcome): void {
+    if (this.faultLog.length >= MAX_FAULT_LOG) return
+    const what = outcome.k === "timeout" ? `blocked the worker for more than ${outcome.ms} ms` : outcome.k === "runner" ? `killed the worker (${outcome.message})` : "stopped the worker"
+    this.faultLog.push({ message: `the module's own pending timer or request ${what} while the runner waited for it after a call returned`, afterCall: this.lastReplied })
+  }
+
   /** The head call gets `outcome`; the worker is replaced and the rest re-sent. */
   private fault(outcome: AnyOutcome): void {
     if (this.queue.length === 0) {
@@ -604,10 +617,7 @@ class Runner implements TsRunner {
     // A death or a timeout while the head call's worker settles (its reply is held): the call keeps its outcome, the fault is recorded.
     const kept = this.held
     // The same holds for a per-module worker's own settle call (id < 0): it is the runner's, it settles no call, and its death or block is the module's own timer.
-    if ((kept !== null || (head !== undefined && head.id < 0)) && this.faultLog.length < MAX_FAULT_LOG) {
-      const what = outcome.k === "timeout" ? `blocked the worker for more than ${outcome.ms} ms` : outcome.k === "runner" ? `killed the worker (${outcome.message})` : "stopped the worker"
-      this.faultLog.push({ message: `the module's own pending timer or request ${what} while the runner waited for it after a call returned`, afterCall: this.lastReplied })
-    }
+    if (kept !== null || (head !== undefined && head.id < 0)) this.recordSettleFault(outcome)
     if (head !== undefined && head.id >= 0) this.lastReplied = head.id
     this.restarts += 1
     this.stop()
