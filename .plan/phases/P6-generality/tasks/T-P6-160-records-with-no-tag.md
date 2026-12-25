@@ -3,7 +3,7 @@ id: T-P6-160
 title: "Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf159-impl-T-P6-160
 claimed_at: 2026-12-25T02:41Z
 size: M
@@ -193,3 +193,19 @@ Four more type declarations map and no function more is extracted: the six funct
 - Deviations 1 to 4 of the last entry: accepted. Deviation 5 (the killed run of T-P6-177): T-P6-177 is merged and its line in `stmt.ts` is there.
 - Baseline-only: no (F5).
 - Next: the implementer, F5 only.
+
+### 2026-12-25T07:16Z · wf159-impl-T-P6-160 · in-progress → review (F5)
+- Did: **F5** `packages/front/src/ownership/exact.ts`, `checkBody` (68609890f): an id is looked up in the locals of the body, then in `constantTypes`; the program's constants are no longer copied per declaration. `narrowedOpenRecord` takes only the `get` of its `locals`. No refusal, golden, census or spec text changes.
+- Rebased onto main d58bf6b18, no conflict; `git range-diff`: every commit unchanged.
+- Commands, on that tree (ed42d238c2d35b4baca5ab73d8e69481c4ca8ce5; since then only this entry):
+  - `npx vitest run packages/front/test/scale-sweep.test.ts` → exit 0, 32 passed (whole file, load 62 to 84). Growth, bound 7: `literals` 5.94 (n: 25.3 s of thread CPU; it was 8.64 to 9.08, 54.6 s), `interfaces` 4.76.
+  - `npx vitest run` over the 123 files: those of front and translate that name `TSL-E305`, `TSL-E103`, `TSL-E214`, `spreadMerge` or `analyzeExactness`, plus `mono-defaults`, `tests/vitest-projects`, `tests/check-plan` → exit 0, 5997 passed. The two test files of the acceptance line are among them.
+  - each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-160`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `tsl-census --corpus generality --check`; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Baseline-only: n/a (no full check, §9.2).
+- Mutants (`TSL_LEAN_PROBE=skip`), 2 of 2 killed: no lookup in the constants → `untagged-record-union` (front), *a read the checker narrowed to a member*; no lookup in the body → that row and *narrowed at what holds the union*. The copy itself → `scale-sweep` (the reviewer's run). The order of the two lookups is not a guard: `l:` and `v:` ids are disjoint.
+- Regenerated artifacts: none.
+- Hubs: hub `packages/front/src/lower/expr.ts`: conflict with T-P6-185 (`git merge-tree --write-tree --name-only tsl/T-P6-185-literal-at-a-record HEAD` → exit 1; also `spec/README.md` and EL-COMP-008). Whichever lands second resolves it (§8.1 rule 4).
+- Flakes: none.
+- Deviations: none.
+- Next: review under §9.2.
