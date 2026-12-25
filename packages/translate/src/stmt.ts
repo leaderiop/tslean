@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { pushAll, stmtParts, unaliased } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
@@ -431,9 +431,52 @@ const targetMap = (flow: Flow): ReadonlyMap<number, Target> => new Map(flow.targ
  * Statements
  * ------------------------------------------------------------------ */
 
-/** The terms of an absent value whose Lean type is left to unification: the `none` of an `Option`, each nil of the carrier of
- * `T | null | undefined`. */
-const BARE_NILS: ReadonlySet<string> = new Set(["none", "TsLean.Nilable.undef", "TsLean.Nilable.null"])
+/** Whether a value of type `from`, landed at `to` by its conversion (`convert.ts`), leaves a payload type of `to` to
+ * unification: a nil becomes a bare `none` (or a nil of `TsLean.Nilable`), which names no payload, also inside an option,
+ * an array or the result of a function. A record or a union names its own fields' types. (The front-end refuses an alias
+ * that is recursive through these types alone, so the walk ends.) */
+function opensPayload(from: TsirType, to: TsirType, ctx: DeclarationScope): boolean {
+  const src = unaliased(from, declsOf(ctx))
+  const dst = unaliased(to, declsOf(ctx))
+  if (dst.k === "option") return isNilType(src) || opensPayload(src.k === "option" ? src.some : src, dst.some, ctx)
+  if (src.k === "array" && dst.k === "array") return opensPayload(src.elem, dst.elem, ctx)
+  return src.k === "fn" && dst.k === "fn" && opensPayload(src.result, dst.result, ctx)
+}
+
+/** The `return` statements of a body, those of the lambdas it holds left out. */
+function returnsOf(body: readonly TsirStmt[]): readonly Extract<TsirStmt, { readonly k: "return" }>[] {
+  return body.flatMap((s) => (s.k === "return" ? [s] : stmtParts(s).flatMap((part) => (Array.isArray(part) ? returnsOf(part as readonly TsirStmt[]) : []))))
+}
+
+/** Whether the emitted value of `expr`, landed at `to`, holds only nils where `to` has a payload type, so that nothing in it
+ * names that type (T-P6-156, T-P6-163): a nil, an array whose every item is such a value, a conditional whose two branches
+ * are, a function that returns nothing else. One value of a known type fixes them all. */
+function holdsOnlyNils(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): boolean {
+  if (opensPayload(expr.type, to, ctx)) return true
+  const type = unaliased(expr.type, declsOf(ctx))
+  switch (expr.k) {
+    case "array":
+      // The members of a tuple each have a type of their own: one that is open leaves the tuple open.
+      if (type.k === "tuple") return expr.items.some((item, i) => holdsOnlyNils(item.value, type.elems[i]!, ctx))
+      // An empty literal carries its own type (T-BLT-35).
+      return type.k === "array" && expr.items.length > 0 && expr.items.every((item) => holdsOnlyNils(item.value, item.k === "spread" ? type : type.elem, ctx))
+    case "cond":
+      return holdsOnlyNils(expr.then, type, ctx) && holdsOnlyNils(expr.else, type, ctx)
+    case "assumeCast":
+      return holdsOnlyNils(expr.arg, expr.to, ctx)
+    case "lambda": {
+      if (type.k !== "fn") return false
+      const result = type.result
+      if (!Array.isArray(expr.body)) return holdsOnlyNils(expr.body as TsirExpr, result, ctx)
+      const body = expr.body as readonly TsirStmt[]
+      // The end of a body gives the `()` of a `void` result, a bare nil or a failure at any other ({@link unreachableEnd}).
+      if (isNilType(result) && completesNormally(body)) return false
+      return returnsOf(body).every((s) => (s.value === null ? isOptionType(result) : holdsOnlyNils(s.value, result, ctx)))
+    }
+    default:
+      return false
+  }
+}
 
 /** `rest` is what follows `stmt` in its block (a `let` without an initialiser reads it, {@link definitelyAssigned}). */
 function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: readonly TsirStmt[]): readonly string[] {
@@ -466,11 +509,12 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // converts at its flow site like any other: the kept option would be an option of an option (T-P6-129).
       const keepsOption = declaredIndexKeepsOption(stmt.init, declsOf(ctx)) && !isOptionType(stmt.type)
       const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(stmt.init, ctx)
-      ctx.locals.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
+      const local: TsirType = keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type
+      ctx.locals.set(String(stmt.id), local)
       const value = renderDoc(e.doc)
-      // A bare nil names no payload type, and a read of the local need not fix it (`x === undefined` is decided
-      // statically): the local is ascribed its declared type, like a `let` without an initialiser (T-P6-156).
-      const ascription = BARE_NILS.has(value) ? ` : ${tyOf(stmt.type, ctx)}` : ""
+      // A value that holds only nils names no payload type, and a read of the local need not fix it (`x === undefined` is
+      // decided statically): the local is ascribed its type, like a `let` without an initialiser (T-P6-156, T-P6-163).
+      const ascription = holdsOnlyNils(stmt.init, stmt.type, ctx) ? ` : ${tyOf(local, ctx)}` : ""
       return [...e.bindings, `${keyword} ${lean}${ascription} := ${value}`]
     }
     case "assign": {
