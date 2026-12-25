@@ -16,6 +16,8 @@ touches:
   - "packages/front/test/fixtures/unknown-element-is-array/**"
   - "packages/translate/test/unknown-tuple-member-narrowing.test.ts"
   - "packages/translate/test/fixtures/unknown-tuple-member-narrowing/**"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/unknown-holder-panic/input.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
