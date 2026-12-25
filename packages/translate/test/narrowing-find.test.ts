@@ -178,7 +178,7 @@ describe("the element a find narrowed (T-P6-161)", () => {
 
   it("the reference run finds an undefined element held at `unknown` or `void`, and fails one claimed a number", () => {
     const unknown = { k: "opaque", origin: { k: "lib", name: "unknown" } } as unknown as TsirType
-    const firstAt = (type: TsirType, ...items: Parameters<typeof arrayOf>): string => runOf(at({ k: "libCall", model: "x", form: "Array.find", receiver: arrayOf(...items), args: [lambda(["x"], lit(true, BOOL), BOOL)] }, type))
+    const firstAt = (type: TsirType, ...items: readonly ReturnType<typeof lit>[]): string => runOf(at({ k: "libCall", model: "x", form: "Array.find", receiver: arrayOf(...items), args: [lambda(["x"], lit(true, BOOL), BOOL)] }, type))
     for (const type of [unknown, option(unknown), VOID, option(VOID)]) expect(firstAt(type, undef())).toMatch(/^\d+ undefined$/)
     for (const [type, item] of [[NUM, undef()], [VOID, lit(1)]] as const) expect(firstAt(type, item)).toContain("narrowed to a type it does not have")
   })
