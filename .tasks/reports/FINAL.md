@@ -993,7 +993,7 @@ The panel record `.tasks/reports/AR2-filing-plan.md` already takes six candidate
    - Solution: correct both sentences.
 8. **One scan of module state still compares member names** · Speculative
    - Files: `front/src/lower/module-init.ts:663-664`.
-   - Problem: the scan knows by name that `set` stores its second argument and `push` and `unshift` all of theirs. The catalogue row says the same in `facts.valueArgs`, and also that a `Map` stores its key, which the scan leaves out. Five programs that write through such a key were tried: four write it and are refused, one only reads and is extracted. So no wrong output is known. Any other member is refused, and it is no table, so it does not reopen C03.1.
+   - Problem: the scan knows by name that `set` stores its second argument and `push` and `unshift` all of theirs. The catalogue row says the same in `facts.valueArgs`, and also that a `Map` stores its key, which the scan leaves out. Five programs that store a constant as such a key were tried: the four that then write through it are refused, and the one that does not is extracted. So no wrong output is known. Any other member is refused, and it is no table, so it does not reopen C03.1.
    - Solution: read `valueArgs` there.
 
 Dropped from the first draft: the three type relations that gave up past a nesting limit. T-P6-82 (`6ac5e6df9`) replaced the limits by `RelatedPairs` (`ownership/exact.ts:637`).

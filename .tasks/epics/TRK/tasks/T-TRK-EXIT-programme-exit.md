@@ -3,7 +3,7 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf137-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
@@ -97,16 +97,16 @@ None. This is a process task; its interface is the report.
 - **Kept unchanged:** everything. This task changes no code.
 
 ## Acceptance criteria
-- [ ] `.tasks/reports/FINAL.md` exists with sections 1–7. Every finding id of `.tasks/FINDINGS.md` has a row with a proof command and its output. Check with `node -e` over the file: every id from FINDINGS appears in FINAL §2.
-- [ ] `node scripts/check-plan.mjs --check-trackers` → exit 0, and every `.tasks` task is `done` or `dropped` with its findings covered.
-- [ ] `grep -cE '^status: done$'` over the eight fulfilled `.plan` task files → 8.
+- [x] `.tasks/reports/FINAL.md` exists with sections 1–7. Every finding id of `.tasks/FINDINGS.md` has a row with a proof command and its output. Check with `node -e` over the file: every id from FINDINGS appears in FINAL §2.
+- [x] `node scripts/check-plan.mjs --check-trackers` → exit 0, and every `.tasks` task is `done` or `dropped` with its findings covered.
+- [x] `grep -cE '^status: done$'` over the eight fulfilled `.plan` task files → 8.
 - [ ] Every D-10 "one X" invariant holds:
   - `rg -n 'tsir/0\.[4-9]' packages/tsir/src` → none;
   - `rg -ln 'function (resolveDecl|unaliased)\b' packages` → only `packages/tsir/src/decls.ts`;
   - `rg -n 'ALLOWED_AXIOMS\s*[:=]' packages` → 1;
   - `rg -n 'smt-analyze/[4-9]' packages` → none.
-- [ ] §6(a) is empty; otherwise this task is `blocked` with the filed tasks named.
-- [ ] Regenerated artifacts (D-11 Verification): `git log --format='%h %s' -- packages/cli/test/golden/corpus.report.digest.json fixtures/golden/tsir lean/TsLeanCorpus` since the programme's first merge shows every change inside a `.tasks`/`.plan` task's own commits or its `<id>: regenerate <artifact> after rebase` commit, never a stand-alone edit; and every change to the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) across the programme is justified in some task's handoff (list them in `reports/FINAL.md`).
+- [x] §6(a) is empty; otherwise this task is `blocked` with the filed tasks named.
+- [x] Regenerated artifacts (D-11 Verification): `git log --format='%h %s' -- packages/cli/test/golden/corpus.report.digest.json fixtures/golden/tsir lean/TsLeanCorpus` since the programme's first merge shows every change inside a `.tasks`/`.plan` task's own commits or its `<id>: regenerate <artifact> after rebase` commit, never a stand-alone edit; and every change to the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) across the programme is justified in some task's handoff (list them in `reports/FINAL.md`).
 - [ ] `pnpm check` exits 0.
 
 ## Pitfalls
@@ -183,3 +183,27 @@ None. This is a process task; its interface is the report.
 ### 2026-12-25T04:02Z · wf160-impl-T-TRK-EXIT · blocked → in-progress
 - Did: takeover of the claim of `wf137-impl-T-TRK-EXIT` (the `owner` value, the branch and the worktree stay). The unblocking condition holds: T-TRK-57 and T-TRK-58 are `done` on `main`.
 - Next: rebase the branch, re-run every proof command of FINAL.md on the new `main`, write the HTML report, hand off for review.
+
+### 2026-12-25T04:38Z · wf160-impl-T-TRK-EXIT · in-progress → review
+- Did: rebased onto `main` `5ac3d2a69`, ran every proof command of FINAL §2 and the decision checks of §4 again, and rewrote FINAL.md as the closing report. All 274 findings are closed and §6(a) is empty. The HTML report is `/home/yopu/.local/state/tslean-reports/architecture-review-20261225-050654.html`, not committed.
+- C02.1, C03.1 and C03.4 were also checked by reading the code:
+  - C02.1: every `Object.keys` / `values` / `entries` left in `packages/translate/src` is over the translator's own tables or files, or in `program.ts`. No untyped walk over TSIR is left.
+  - C03.1, C03.4: the name sets left in the front end are computed from `catalogueRows()`, and their uses ask `isBuiltin`. One group of comparisons (`module-init.ts:663-664`: `set`, `push`, `unshift`) repeats `facts.valueArgs`. **For the reviewer to judge:** I read it as no table and listed it in §6(b)8, not §6(a). It leaves out the key a `Map` stores; four programs that write through such a key were extracted, and all four are refused (`TSL-E244`).
+- Acceptance:
+  - every id of FINDINGS.md has a row in FINAL §2 → 274 of 274, none missing or extra; 446 proof lines, no test failed
+  - `node scripts/check-plan.mjs --check-trackers` on `main` → exit 0, 885 tasks; every `.tasks` task but this one is `done` or `dropped`
+  - `grep -cE '^status: done$'` over the eight fulfilled tasks → 8
+  - D-10: `function (resolveDecl|unaliased)` → only `decls.ts`; `ALLOWED_AXIOMS` → 1. The other two searches are not empty (deviation 1), so that box stays unticked
+  - §6(a) empty → met
+  - D-11: 134 commits, each names a task; 48 change the claims part, all explained in a handoff and listed in FINAL §4 → met; unchanged since `025382c6a`
+  - `pnpm check` exits 0 → not run; it is the reviewer's, on the final tree (§9.2 rule 6)
+- Runs on `5ac3d2a69`: `ts-lean verify --gate` → exit 0, digest byte-identical; `ts-lean drt --profile pr` → exit 0, 27604 cases, 0 divergences; `gen-tsir-goldens --check`, `gen-corpus-lean --check` (twice), `lean-scenarios --check`, `check-report-claims`, `check-lean-seam`, `check-builtin-ids` with its self-test → exit 0.
+- After the rebase onto `27f59ce81` (T-P6-153 is the only new code): the text searches of §2 again → only line numbers differ, and one count of `expect(` (7907, was 7899); 18 test files (all `*guard*`, the conversion tests, `typed-walks`, `set-spread-beside-a-nil`) → exit 0, 532 passed; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-TRK-EXIT`, `gen-corpus-lean --check`, `gen-tsir-goldens --check` → exit 0. FINAL keeps the line numbers of `5ac3d2a69`.
+- Implementer mutations: n/a, the diff is a report. The type probe of D-03 (`Array.some:idx` renamed in `facade.ts`) gave the expected TS2353 and is reverted.
+- Baseline-only: n/a (no full check).
+- Regenerated artifacts: none. Flakes: none.
+- Deviations:
+  1. `rg 'tsir/0\.[4-9]'` and `rg 'smt-analyze/[4-9]'` print lines, because later tasks raised both versions with their own CCRs. FINAL §4 gives what holds instead: only `version.ts` spells a TSIR version, and there is one `smt-analyze` version.
+  2. Not repeated, because their inputs have not changed since `025382c6a`: the nightly DRT run (1 000 090 cases, 0 divergences), the timed run of the `packages/smt` suite (I stopped a queued one before it started), and the type probe of D-02. FINAL §4 marks all three.
+  3. §7 takes the test counts from the sentinel's green run on `6fcffe236`, the newest green one, and the wall time from `a637a502f`. The two later sentinel runs, on `164b6bb4e` and `62bd1a1b7`, were red; their fixes are on `main`, and the run on `481447e2e` had not ended. The reviewer's full check is therefore the first on this tree.
+- Next: the reviewer re-runs every §2 command and the full check, `node scripts/heavy.mjs --kind full -- env TSL_CHECK_TRACKERS=1 TSL_CHECK_PROFILE=ci pnpm check`. The trackers are stale on a branch, so with `=1` check-step 10 may fail before the merge (§9 step 5).
