@@ -260,6 +260,13 @@ async function runFixturePass(fixture, directory) {
   }
 }
 
+/**
+ * The diagnostic of a refusal without the line `context canceled`, which the TypeScript 7 server process writes to the shared
+ * stderr when it is stopped at an unlucky moment: 1 of 160 runs of volume-quote.ts at a load of 90, the diagnostic itself the
+ * same in all of them (red sentinel of 5c89d7143). Only a whole line of exactly that text is left out.
+ */
+const diagnosticOf = (stderr) => Buffer.from(stderr.toString("latin1").replace(/^context canceled\r?\n/gm, ""), "latin1")
+
 /** Returns the log line for the fixture; throws on a difference or an infrastructure failure. */
 async function checkFixture(fixture, firstDirectory, secondDirectory) {
   // Each pass invokes the CLI in a fresh process. This is essential: EV-03's
@@ -276,7 +283,7 @@ async function checkFixture(fixture, firstDirectory, secondDirectory) {
   }
 
   if (first.status !== 0) {
-    assertSame(`${fixture} extraction diagnostic`, first.stderr, second.stderr)
+    assertSame(`${fixture} extraction diagnostic`, diagnosticOf(first.stderr), diagnosticOf(second.stderr))
     return `${fixture}: deterministic refusal (exit ${first.status})`
   }
 
