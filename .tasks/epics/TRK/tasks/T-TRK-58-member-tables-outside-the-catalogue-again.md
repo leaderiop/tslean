@@ -21,6 +21,13 @@ touches:
   - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/test/member-facts.test.ts"
   - "tests/builtin-facts-guard.test.ts"
+  - "packages/tsir/src/builtins/es/date-regexp.ts"
+  - "packages/front/test/builtins-lib.test.ts"
+  - "packages/front/test/member-facts-lowering.test.ts"
+  - "packages/front/test/fixtures/member-facts-lowering/**"
+  - "packages/translate/test/container-reads.test.ts"
+  - "packages/translate/test/fixtures/container-reads/**"
+  - "fixtures/README.md"
 kpis: []
 adrs: []
 evidence: []
