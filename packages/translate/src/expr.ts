@@ -2056,6 +2056,10 @@ function tagCheck(record: string, held: TsirType, name: string, tag: TsirTag, ct
   return [bound.binding, `if ${bound.name} != ${tagTerm(tag)} then ${NARROW_FAIL}`]
 }
 
+/** Does the emission check that the result of `call` is of the type the call has ({@link claimedResult})? The reference run of a constant
+ * (`model-run.ts`) judges the result there, and nowhere else (T-P6-232). */
+export const checksResult = (call: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): boolean => claimedResult(call, ctx) !== undefined
+
 /** The step from the result of the function value `call` applies to the type the call has: another one only where a type predicate
  * claimed it of the function (`f is () => null`, T-P6-197). `undefined` where the result is taken as it is, whatever it is: a function
  * value of a declared result `void` may give one. */
@@ -2064,10 +2068,6 @@ function claimedResult(call: Extract<TsirExpr, { readonly k: "call" }>, ctx: Dec
   const fn = declared === undefined ? undefined : presentType(declared, ctx)
   return fn?.k === "fn" ? elementNarrowing(fn.result, call.type, ctx) : undefined
 }
-
-/** Does the emission check that the result of `call` is of the type the call has ({@link claimedResult})? The reference run of a constant
- * (`model-run.ts`) judges the result there, and nowhere else (T-P6-232). */
-export const checksResult = (call: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): boolean => claimedResult(call, ctx) !== undefined
 
 /** Is each field of the record `at` that the record `claimed` has too the same Lean type in both? */
 function keepsFields(at: TsirType, claimed: TsirType, ctx: DeclarationScope): boolean {
