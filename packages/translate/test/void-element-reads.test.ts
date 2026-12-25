@@ -27,8 +27,8 @@ const over = (fns: readonly string[], values: readonly unknown[]): Row[] => fns.
 const VOIDS = [[], [undefined], [undefined, undefined]]
 
 const ROWS: readonly Row[] = [
-  ...over(["popped", "indexed", "found", "shifted", "inPlace", "differs", "destructured", "printed", "stored", "reassigned", "result", "ofResult"], VOIDS),
-  ...over(["chained"], [undefined, ...VOIDS]),
+  ...over(["popped", "indexed", "found", "foundUndef", "foundDiscarded", "shifted", "inPlace", "differs", "destructured", "printed", "stored", "reassigned", "result", "ofResult"], VOIDS),
+  ...over(["chained", "foundChained", "foundChainedUndef"], [undefined, ...VOIDS]),
   ...over(["elements", "aliased", "passed", "passedOptional", "field", "optionalField", "chainedField", "genericField"], VOIDS),
   ...over(["firstOfVoids", "firstOfUndefs", "absentOfVoids", "absentOfUndefs"], VOIDS),
   // the callee absent, run, and run to its throw

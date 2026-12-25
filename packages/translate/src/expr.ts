@@ -1822,7 +1822,12 @@ type NarrowingStep = (value: string) => string
  * over elements that are options themselves ({@link elementOptionOf}). */
 function predicateNarrowing(form: FormId, receiverType: TsirType | null, resultType: TsirType, found: TsirType | undefined, ctx: DeclarationScope): NarrowingStep | undefined {
   if (FACADE[form].predicateNarrows !== true || receiverType?.k !== "array") return undefined
-  if (FACADE[form].elementResult === true) return elementNarrowing(found ?? { k: "option", some: receiverType.elem, none: "undef" }, resultType, ctx)
+  if (FACADE[form].elementResult === true) {
+    // An element `undefined` found and none found are one value (T-P6-155): there is nothing to read out of the row's option.
+    const element = declResolver(declsOf(ctx)).resolve(receiverType.elem)
+    if (element.k === "undef" || element.k === "void") return () => "pure ()"
+    return elementNarrowing(found ?? { k: "option", some: receiverType.elem, none: "undef" }, resultType, ctx)
+  }
   // A discarded value (`o?.xs.filter(p)` as a statement) is no list.
   if (resultType.k !== "array") return undefined
   const element = elementNarrowing(receiverType.elem, resultType.elem, ctx)

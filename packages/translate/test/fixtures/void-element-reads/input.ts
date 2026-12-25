@@ -5,6 +5,10 @@
 export function popped(ys: void[]): number { const xs = [...ys]; const x = xs.pop(); return x === undefined ? xs.length : 9 }
 export function indexed(ys: void[]): number { const x = ys[0]; return x === undefined ? 1 : 9 }
 export function found(ys: void[]): number { const x = ys.find((y) => y === undefined); return x === undefined ? 1 : 9 }
+export function foundUndef(ys: undefined[]): number { const x = ys.find((y) => y === undefined); return x === undefined ? 1 : 9 }
+export function foundChained(ys: void[] | undefined): number { const x = ys?.find((y) => y === undefined); return x === undefined ? 1 : 9 }
+export function foundChainedUndef(ys: undefined[] | undefined): number { const x = ys?.find((y) => y === undefined); return x === undefined ? 1 : 9 }
+export function foundDiscarded(ys: undefined[]): number { ys.find((y) => y === undefined); return ys.length }
 
 // The other reads of an element.
 export function shifted(ys: void[]): number { const xs = [...ys]; const x = xs.shift(); return x === undefined ? xs.length : 9 }
