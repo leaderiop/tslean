@@ -3,8 +3,8 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import { REBINDABLE_MEMBERS } from "../../front/src/lower/receiver-mutation.ts"
-import { REBINDING_NAMES, REBINDINGS } from "../src/builders.ts"
+import { catalogueRows } from "@ts-lean/tsir/builtins"
+import { REBINDING_NAMES, REBINDINGS, TAKEN_ELEMENTS } from "../src/builders.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -92,13 +92,13 @@ describe("local builders are rebindings (T-P2-31)", () => {
     expect(body).toMatch(/let getM_\d+ ← TsLean\.JsMap\.getM groups \(TsLean\.JsKey\.num key\)/)
   })
 
-  it("the front end's rebindable members are exactly the translator's rebinding rows", () => {
-    const members = (table: { readonly [owner: string]: Iterable<string> | object }): string[] =>
-      Object.entries(table).flatMap(([owner, ms]) => (Array.isArray(ms) ? ms : Object.keys(ms)).map((m) => `${owner}.${m}`)).sort()
-    expect(members(REBINDABLE_MEMBERS)).toEqual(members(REBINDINGS))
-    // 11 container updates (T-P2-31, T-P2-139), the 8 `Date` setters `setTime`, `setUTC*` (T-P6-53) and the 7 local-time
-    // setters `setFullYear` … `setMilliseconds` (realm.8, T-P6-54)
-    expect(members(REBINDINGS)).toHaveLength(26)
+  // The translator's two tables hold one Lean term for each member the front end lets rebind a local. `tsc` checks the literal
+  // rows against the catalogue's table; the `Date` rows are computed from the setter forms, so they are compared here.
+  it("the translator has a rebinding term for each member with the `rebinds` fact, and no other", () => {
+    const named = (table: object): string[] => Object.entries(table).flatMap(([owner, members]) => Object.keys(members as object).map((member) => `${owner}.${member}`)).sort()
+    const rows = catalogueRows().filter((row) => row.facts.rebinds !== null)
+    expect(named(REBINDINGS)).toEqual(rows.map((row) => `${row.ref.owner}.${row.ref.member}`).sort())
+    expect(named(TAKEN_ELEMENTS)).toEqual(rows.filter((row) => row.facts.rebinds === "take").map((row) => `${row.ref.owner}.${row.ref.member}`).sort())
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {

@@ -111,6 +111,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/record-plain-map-reads.test.ts",
   "packages/translate/test/object-entries-records.test.ts",
   "packages/translate/test/constant-alias-name.test.ts",
+  "packages/translate/test/container-reads.test.ts",
   "packages/translate/test/callback-recursion.test.ts",
   "packages/translate/test/capture-read.test.ts",
   "packages/translate/test/callee-option-unwrap.test.ts",

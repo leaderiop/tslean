@@ -4,9 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import { TAKING_MEMBERS } from "../../front/src/lower/receiver-mutation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { REBINDINGS, TAKEN_ELEMENTS } from "../src/builders.ts"
 import { derivable } from "../src/shapes.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -121,14 +119,6 @@ describe("explicit stacks of holder records and taking calls (T-P0-79)", () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [ok(`takeEnds [${[1, 2, 3, 4].map(n).join(", ")}]`, n(142))]))
     expect(result.status).not.toBe(0)
-  })
-
-  it("the front end's taking members are exactly the translator's taken elements, each a rebindable member", () => {
-    const members = (table: { readonly [owner: string]: Iterable<string> | object }): string[] =>
-      Object.entries(table).flatMap(([owner, ms]) => (Array.isArray(ms) ? ms : Object.keys(ms)).map((m) => `${owner}.${m}`)).sort()
-    expect(members(TAKING_MEMBERS)).toEqual(members(TAKEN_ELEMENTS))
-    expect(members(TAKEN_ELEMENTS)).toEqual(["Array.pop", "Array.shift"])
-    for (const m of members(TAKEN_ELEMENTS)) expect(members(REBINDINGS)).toContain(m)
   })
 })
 

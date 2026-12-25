@@ -1183,22 +1183,18 @@ function isArgument(parent: Node | undefined, site: Node): boolean {
   return !sameNode((parent as unknown as { expression: Node }).expression, site)
 }
 
-/** The ES members that observe which keys an object has (static members of `Object` read their arguments, the instance
- * members of `Object.prototype` their receiver): the observations clause (e) names for `exactOptionalPropertyTypes`. */
-const KEY_PRESENCE_STATIC: ReadonlySet<string> = new Set(["keys", "values", "entries", "hasOwn", "getOwnPropertyNames", "getOwnPropertyDescriptor", "getOwnPropertyDescriptors", "assign"])
-const KEY_PRESENCE_INSTANCE: ReadonlySet<string> = new Set(["hasOwnProperty", "propertyIsEnumerable"])
-
 /** ADR-EL-006 clause (e) with `exactOptionalPropertyTypes` off (T-P6-27): an optional property `k?: T` may then be
  * present with the value `undefined`, and the model has one absent value (an `Option` field, EL-COMP-005), so an
- * observation of key presence (`Object.keys`/`values`/`entries`, `Object.hasOwn`, `Object.assign`, `hasOwnProperty`, …)
- * on a value whose type declares an optional property has no meaning in the model: refused `TSL-E246` at the call.
+ * observation of key presence (`Object.keys`/`values`/`entries`, `Object.hasOwn`, `Object.assign`, `hasOwnProperty`, …:
+ * the `Object` rows with the `reflects` fact; a static reads its arguments, an instance member its receiver) on a value
+ * whose type declares an optional property has no meaning in the model: refused `TSL-E246` at the call.
  * A value read (`o.k === undefined`) keeps its meaning. `undefined` when the call is not such an observation. */
 function keyPresenceRefusal(ctx: LowerContext, node: Node, ref: BuiltinRef | undefined, callee: Node, args: readonly Node[]): Diagnostic | undefined {
-  if (ref === undefined || ref.owner !== "Object") return undefined
+  if (ref === undefined || ref.owner !== "Object" || builtinRow(ref).facts.reflects === null) return undefined
   const observed =
-    ref.placement === "static" && KEY_PRESENCE_STATIC.has(ref.member)
+    ref.placement === "static"
       ? args
-      : ref.placement === "instance" && KEY_PRESENCE_INSTANCE.has(ref.member) && callee.kind === SyntaxKind.PropertyAccessExpression
+      : callee.kind === SyntaxKind.PropertyAccessExpression
         ? [(callee as unknown as { expression: Node }).expression]
         : []
   for (const operand of observed) {
@@ -1872,21 +1868,19 @@ function unknownCallbackParam(ctx: LowerContext, lambda: Node, parameter: { read
   return yieldsUnknownElements(ctx, (view.expression as unknown as { expression: Node }).expression) ? UNKNOWN_TYPE : undefined
 }
 
-/** The `Date` instance members that read the host time zone (LocalTime, ECMA-262 §21.4.1.25) and have no form: Annex B's
- * two-digit-year pair (§B.2.3.1-2). The other local-time members are the forms `Date.getLocal` / `Date.setLocal` over the
- * parametric zone (realm.8, T-P6-54); a call of one that its form does not accept is refused with the form's reason. */
-const DATE_LOCAL_TIME_MEMBERS: ReadonlySet<string> = new Set(["getYear", "setYear"])
-
 /** Why a `Date` call that selects no form is refused (T-P6-52), by what the call would read: the host time zone,
- * a string parse, an implementation-defined string, or an operand the form does not take. */
+ * a string parse, an implementation-defined string, or an operand the form does not take. The local-time members without a
+ * form that build no string are Annex B's two-digit-year pair; the others are the forms `Date.getLocal` / `Date.setLocal`
+ * over the parametric zone, refused with the form's reason. */
 function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], reason: string): string {
   if (ref.placement === "constructor") {
     if (arity >= 2) return "`new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8, T-P6-54)"
     return `\`new Date(v)\`: ${reason}`
   }
   if (ref.placement === "static") return `\`Date.${ref.member}(v)\`: ${reason}`
-  if (DATE_LOCAL_TIME_MEMBERS.has(ref.member)) return `\`Date#${ref.member}\` reads the host time zone and has no model (Annex B §B.2.3; realm.8, T-P6-54)`
+  const row = builtinRow(ref)
   if (ref.member.startsWith("to")) return `\`Date#${ref.member}\` builds a string whose format (and, for the local forms, time-zone name) the model does not have`
+  if (row.facts.readsLocalTime && row.forms.length === 0) return `\`Date#${ref.member}\` reads the host time zone and has no model (Annex B §B.2.3; realm.8, T-P6-54)`
   return `\`Date#${ref.member}\`: ${reason}`
 }
 

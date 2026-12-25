@@ -124,7 +124,9 @@ describe("every lib member of every catalogued owner is classified (a)", () => {
 /** Members the TypeScript lib does not declare (ECMA-262 Annex B), kept as writer rows: code reaches them through `any`, and
  * the syntactic module-state scan (`lower/module-init.ts`) matches member NAMES from the rows. */
 const NOT_DECLARED = ["x:es/Date#prototype.setYear", "x:es/Object#prototype.__defineGetter__", "x:es/Object#prototype.__defineSetter__"]
-const NOT_DECLARED_ROWS: ReadonlySet<string> = new Set(NOT_DECLARED.map((id) => id.replace(/^x:es\//, "")))
+/** One more, which writes nothing: it is listed for its `readsLocalTime` fact, beside `setYear` (T-TRK-58). */
+const NOT_DECLARED_READ = "x:es/Date#prototype.getYear"
+const NOT_DECLARED_ROWS: ReadonlySet<string> = new Set([...NOT_DECLARED, NOT_DECLARED_READ].map((id) => id.replace(/^x:es\//, "")))
 
 describe("every catalogued member exists in the lib (b)", () => {
   // member -> spelled owners that do not declare it, recorded, never a failure
@@ -153,10 +155,10 @@ describe("every catalogued member exists in the lib (b)", () => {
     expect(typos).toEqual([])
   })
 
-  it("lists an Annex B member the lib does not declare only as a writer row of the explicit list", () => {
+  it("lists an Annex B member the lib does not declare only as a row of the explicit lists, a writer but for `getYear`", () => {
     const rows = catalogueRows().filter((row) => row.ref.family !== "Iterator" && declaredBy(row).length === 0)
     expect(rows.map(rowName).sort()).toEqual([...NOT_DECLARED_ROWS].sort())
-    for (const row of rows) expect(row.facts.writes, rowName(row)).not.toBeNull()
+    for (const row of rows) expect(row.facts.writes === null, rowName(row)).toBe(row.ref.member === "getYear")
   })
 
   it("lists no constant the lib does not declare", () => {
@@ -457,6 +459,7 @@ describe("pinned: the old mutating-member table still writes, with the same oper
 
   it("keeps the Annex B members the lib does not declare as writers", () => {
     for (const id of NOT_DECLARED) expect(builtinRow(builtinRef(id)!).facts.writes, id).not.toBeNull()
+    expect(builtinRow(builtinRef(NOT_DECLARED_READ)!).facts.writes).toBeNull()
   })
 
   it("keeps the indirect invocations indirect (`f.call(…)`, `Reflect.apply`: the callee is a value the IR does not carry)", () => {

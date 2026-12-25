@@ -1,12 +1,15 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { FORM_IDS } from "../packages/tsir/src/builtins/index.ts"
+import { catalogueOwners, catalogueRows, FORM_IDS } from "../packages/tsir/src/builtins/index.ts"
 
-/* T-TRK-51, T-TRK-52 (C03.1, D-03): a fact about a call form lives on its row in `packages/tsir/src/builtins/`, and a consumer reads
+/* T-TRK-51, T-TRK-52, T-TRK-58 (C03.1, D-03): a fact about a call form lives on its row in `packages/tsir/src/builtins/`, and a consumer reads
  * it through the row. A set of form ids, or a branch on one id, is such a fact kept elsewhere: every new form of its kind
  * would edit the consumer too. This is a text scan of `packages/<pkg>/src`: line by line, comments included, and, for the
- * lists of form ids whatever their type says (`new Set<string>([…])`), over the literals of each `Set` or `Map` list. */
+ * lists of form ids whatever their type says (`new Set<string>([…])`), over the literals of each `Set` or `Map` list.
+ * A list of built-in members, or of their owners, is such a fact too: every array literal of two or more string literals (or
+ * of pairs that start with one) is judged by its entries. Not seen: a list of one, the keys of an object literal, names in
+ * one string (`"pop shift".split(" ")`), and a list built from another (`[...XS, "pop"]`). */
 
 const REPO = resolve(import.meta.dirname, "..")
 
@@ -19,7 +22,9 @@ const LINE_PATTERNS = {
   "a form compared with a literal": /\bform\s*[!=]==?\s*["'`]|["'`]\s*[!=]==?\s*(?:\w+\??\.)*form\b(?!\??\.)/,
 } as const satisfies Record<string, RegExp>
 const KEY_LIST = "a key list of form ids"
-type Pattern = keyof typeof LINE_PATTERNS | typeof KEY_LIST
+const MEMBER_LIST = "a list of built-in members"
+const OWNER_LIST = "a list of built-in owners"
+type Pattern = keyof typeof LINE_PATTERNS | typeof KEY_LIST | typeof MEMBER_LIST | typeof OWNER_LIST
 
 /** The packages a line pattern scans, where it is not every one: the translator's rows and its reference run have their own
  * guard (`translate-form-guard.test.ts`, T-TRK-54). */
@@ -31,6 +36,11 @@ const EXEMPT: readonly { readonly file: string; readonly text: string; readonly 
   { file: "packages/front/src/adapters/effect.ts", text: 'if (port.form === "class" && ', reason: 'the form of an Effect service port ("const" | "class"), not a FormId' },
   { file: "packages/front/src/lower/receiver-mutation.ts", text: 's.init.form === "Map.new" && s.init.args.length === 0', reason: "the rewrite matches one construction, `const m = new Map()`: the shape of an owned local builder, not a fact of the form" },
   { file: "packages/front/src/lower/visited-set.ts", text: 'seenLet.init.form !== "Set.new" || seenLet.init.args.length > 0', reason: "the idiom matches one construction, `const seen = new Set()`: the shape of a visited set, not a fact of the form" },
+  { file: "packages/front/src/ownership/exact.ts", text: '["message", "cause", "stack"]', reason: "the own properties an `Error` value has beyond its declared type: names of properties, not of members to call" },
+  { file: "packages/translate/src/facade.ts", text: "const DATE_GETTERS: ", reason: "Lean terms: each member is a function `TsLean.JsDate.<member>`, which stays in the translator (D-03)" },
+  { file: "packages/translate/src/facade.ts", text: "const DATE_SETTER_OPTIONALS: ", reason: "Lean terms, as DATE_GETTERS, with the arity of each Lean function" },
+  { file: "packages/translate/src/facade.ts", text: "const DATE_LOCAL_GETTERS: ", reason: "Lean terms, as DATE_GETTERS" },
+  { file: "packages/translate/src/facade.ts", text: "const DATE_LOCAL_SETTER_OPTIONALS: ", reason: "Lean terms, as DATE_SETTER_OPTIONALS" },
 ]
 
 interface Hit {
@@ -41,6 +51,39 @@ interface Hit {
 }
 
 const FORMS: ReadonlySet<string> = new Set(FORM_IDS)
+/** Every member of every catalogue owner: a list that mixes owners (`["get", "at"]`, of `Map` and `Array`) is a fact kept by name. */
+const MEMBERS: ReadonlySet<string> = new Set(catalogueRows().filter((row) => row.ref.placement !== "constructor").map((row) => row.ref.member))
+const OWNERS: ReadonlySet<string> = new Set(catalogueOwners().map(({ owner }) => owner))
+
+/** The entries of the array literal that opens at `at` (just inside its `[`), when they are all string literals, or all pairs
+ * that start with one (then those); `undefined` for any other array. Comments are skipped. */
+function entriesOf(source: string, at: number): readonly string[] | undefined {
+  const strings: string[] = []
+  const pairs: string[] = []
+  const token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|[[\](){},]|[^\s,[\](){}"'`/]+|\//g
+  token.lastIndex = at
+  let depth = 1
+  let first = false // just inside a pair's `[`
+  for (let m = token.exec(source); m !== null; m = token.exec(source)) {
+    const t = m[0]
+    if (t.startsWith("//") || t.startsWith("/*")) continue
+    const literal = /^["'`]/.test(t)
+    if ("])}".includes(t)) {
+      depth -= 1
+      if (depth === 0) return pairs.length === 0 ? strings : strings.length === 0 ? pairs : undefined
+    } else if (depth === 1) {
+      if (literal) strings.push(t.slice(1, -1))
+      else if (t === "[") first = true
+      else if (t !== ",") return undefined
+    } else if (depth === 2 && first) {
+      if (!literal) return undefined
+      pairs.push(t.slice(1, -1))
+      first = false
+    }
+    if ("[({".includes(t)) depth += 1
+  }
+  return undefined
+}
 
 /** The keys of the literal list that opens at `at` (just inside its `[`): the string literals of a `Set` list, the first
  * literal of each pair of a `Map` list. Comments are skipped; a list that never closes ends with the source. */
@@ -77,7 +120,14 @@ function hitsOf(file: string, source: string): readonly Hit[] {
     const line = source.slice(0, m.index).split("\n").length
     return [{ file, line, pattern: KEY_LIST, text: lines[line - 1]!.trim() }]
   })
-  return [...byLine, ...lists]
+  const members = [...source.matchAll(/\[/g)].flatMap((m): readonly Hit[] => {
+    const entries = entriesOf(source, m.index + 1)
+    if (entries === undefined || entries.length < 2) return []
+    const pattern = entries.every((e) => MEMBERS.has(e)) ? MEMBER_LIST : entries.every((e) => OWNERS.has(e)) ? OWNER_LIST : undefined
+    const line = source.slice(0, m.index).split("\n").length
+    return pattern === undefined ? [] : [{ file, line, pattern, text: lines[line - 1]!.trim() }]
+  })
+  return [...byLine, ...lists, ...members]
 }
 
 const exempt = (hit: Hit): boolean => EXEMPT.some((e) => e.file === hit.file && hit.text.includes(e.text))
@@ -94,7 +144,7 @@ function sources(): readonly string[] {
   }).sort()
 }
 
-describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52)", () => {
+describe("the facts of a call form and of a built-in member live on its catalogue row (T-TRK-51, T-TRK-52, T-TRK-58)", () => {
   const files = sources()
   const hits = files.flatMap((file) => hitsOf(file, readFileSync(join(REPO, file), "utf8")))
 
@@ -104,7 +154,7 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
     }
   })
 
-  it("no source outside the catalogue keeps a set of form ids or branches on one", () => {
+  it("no source outside the catalogue keeps a set of form ids or branches on one, or lists built-in members", () => {
     expect(hits.filter((h) => !exempt(h)).map((h) => `${h.file}:${h.line}: ${h.pattern}: ${h.text}`)).toEqual([])
   })
 
@@ -112,7 +162,7 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
     for (const e of EXEMPT) expect(hits.filter((h) => h.file === e.file && h.text.includes(e.text)).length, `${e.file}: ${e.text} (${e.reason})`).toBe(1)
   })
 
-  // Planted lines: what the two tasks removed, and the spellings next to them.
+  // Planted lines: what the three tasks removed, and the spellings next to them.
   const planted: readonly (readonly [Pattern, string])[] = [
     ["a set of form ids", "const RECORD_OBJECT_FORMS: ReadonlySet<FormId> = RECORDS"],
     ["a set of form ids", 'const RECORD_OBJECT_FORMS = new Set<FormId>(RECORD_IDS)'],
@@ -133,6 +183,22 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
     ["a key list of form ids", 'const NAMES = new Map<string, { readonly n: number }>([["Date.now", { n: 1 }]])'],
     ["a key list of form ids", 'const RULES = new Map<string, () => void>([["Date.now", rule]])'],
     ["a key list of form ids", 'const RULES = new Map<string, (n: number) => string>([["Array.map", (n) => "a"], ["Array.filter", rule]])'],
+    // The seven tables of T-TRK-58.
+    ["a list of built-in members", 'const KEY_PRESENCE_STATIC: ReadonlySet<string> = new Set(["keys", "values", "entries", "hasOwn", "getOwnPropertyNames", "getOwnPropertyDescriptor", "getOwnPropertyDescriptors", "assign"])'],
+    ["a list of built-in members", 'const KEY_PRESENCE_INSTANCE: ReadonlySet<string> = new Set(["hasOwnProperty", "propertyIsEnumerable"])'],
+    ["a list of built-in members", 'const ELEMENT_READS: ReadonlySet<string> = new Set(["get", "at", "find", "findLast"])'],
+    ["a list of built-in members", 'const CONTAINER_READS = new Set(["get", "has", "at", "find", "findLast", "findIndex", "findLastIndex", "indexOf", "lastIndexOf", "includes", "keys", "values", "entries", "forEach", "map", "filter", "flatMap", "some", "every", "reduce", "reduceRight", "slice", "concat", "join", "toSorted", "toReversed", "toSpliced", "with"])'],
+    ["a list of built-in owners", 'const STATIC_OWNERS: ReadonlySet<string> = new Set(["Object", "Reflect", "Atomics"])'],
+    ["a list of built-in members", 'export const REBINDABLE_MEMBERS = { Array: ["push", "unshift", "pop", "shift", "splice"] }'],
+    ["a list of built-in members", '  Map: ["set", "delete", "clear"],'],
+    ["a list of built-in members", '  Date: ["setTime", "setUTCFullYear", "setFullYear"],'],
+    ["a list of built-in members", 'export const TAKING_MEMBERS = { Array: ["pop", "shift"] }'],
+    ["a list of built-in members", 'const HOLDER_LIST_MEMBERS: ReadonlySet<string> = new Set(["push", "unshift", "pop", "shift"])'],
+    ["a list of built-in members", 'const DATE_LOCAL_TIME_MEMBERS: ReadonlySet<string> = new Set(["getYear", "setYear"])'],
+    ["a list of built-in members", 'const MEMBERS = new Set(["now", "parse"])'],
+    ["a list of built-in members", "const TERMS = new Map([['pop', 'List.dropLast'], ['shift', 'List.tail']])"],
+    ["a list of built-in members", 'const ARITY = new Map([["pop", { n: [0] }], ["shift", { n: [0] }]])'],
+    ["a list of built-in members", 'if (["pop", "shift"].includes(member)) return true'],
   ]
   it.each(planted)("%s is red: %s", (pattern, line) => {
     const found = hitsOf("packages/front/src/lower/planted.ts", `const before = 1\n${line}\n`)
@@ -141,7 +207,7 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
   })
 
   it("plants a line for every pattern", () => {
-    expect([...new Set(planted.map(([p]) => p))].sort()).toEqual([...Object.keys(LINE_PATTERNS), KEY_LIST].sort())
+    expect([...new Set(planted.map(([p]) => p))].sort()).toEqual([...Object.keys(LINE_PATTERNS), KEY_LIST, MEMBER_LIST, OWNER_LIST].sort())
   })
 
   it("reads a key list over several lines, with comments, at the line of its `new`", () => {
@@ -159,6 +225,11 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
     expect(hitsOf("packages/translate/src/planted.ts", 'if (form === "Date.now") return')).toEqual([])
   })
 
+  it("reads a member list over several lines, with comments, at the line of its `[`", () => {
+    const source = 'const A = 1\nconst B = [\n  // takes "an element"\n  "pop", /* the "first" */\n  "shift",\n]\n'
+    expect(hitsOf("packages/smt/src/planted.ts", source)).toEqual([{ file: "packages/smt/src/planted.ts", line: 2, pattern: MEMBER_LIST, text: "const B = [" }])
+  })
+
   it("an exemption holds in its own file only, and the catalogue is not scanned", () => {
     const line = 'if (s.init.form === "Map.new" && s.init.args.length === 0) maps.add(s.id)'
     expect(hitsOf("packages/front/src/lower/receiver-mutation.ts", line).map(exempt)).toEqual([true])
@@ -167,7 +238,8 @@ describe("the facts of a call form live on its catalogue row (T-TRK-51, T-TRK-52
   })
 
   it("leaves a read through the row alone", () => {
-    for (const line of ["if (selected.form.typeTest !== undefined) {", "arms.push({ member, form: selected.form.id })", "const position = formById(form.id as FormId).callback?.arg", "const ids = new Set<string>()", 'if (outcome.form.k === "raw") return e', 'if (formById(e.form).unknownOperands === "inspected") return e', 'const MEMBERS = new Set(["now", "parse"])', 'const MIXED = new Set(["Date.now", "now"])', 'const TERMS = new Map([["now", "Date.now"]])', 'const NESTED = new Set([idOf("Date.now")])']) {
+    for (const line of ["if (selected.form.typeTest !== undefined) {", "arms.push({ member, form: selected.form.id })", "const position = formById(form.id as FormId).callback?.arg", "const ids = new Set<string>()", 'if (outcome.form.k === "raw") return e', 'if (formById(e.form).unknownOperands === "inspected") return e', 'const MIXED = new Set(["Date.now", "now"])', 'const TERMS = new Map([["now", "Date.now"]])', 'const NESTED = new Set([idOf("Date.now")])',
+      'const ONE = ["pop"]', 'const NAMES = ["pop", "mine"]', 'const MIXED_KINDS = ["Reflect", "push"]', 'const OPEN = ["pop", "shift", other]', 'const COMPUTED = ["pop", shift()]', 'const HALF = ["pop", ["shift", 1]]', 'const PAIRS = new Map([[pop, "pop"], ["shift", 1]])', 'const VALUES = new Map([["a", "pop"], ["b", "shift"]])', 'const at = xs["at"]', 'const CUT = ["pop", "shift"']) {
       expect(hitsOf("packages/front/src/lower/planted.ts", line)).toEqual([])
     }
   })

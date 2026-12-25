@@ -1,5 +1,5 @@
 import { exprParts, isPrimitiveType, placeExprs, stmtParts, walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
-import { builtinCallOf, builtinRef } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
@@ -331,22 +331,18 @@ export function refuseInPlaceMutation(
 
 // --- local builders (T-P2-31) ------------------------------------------------------
 
-/** The receiver-mutating members a local builder may be updated by (T-P2-31), by the catalogue's canonical owner. The translator emits each as a functional update of the local it rebinds
- * (`packages/translate/src/builders.ts`, `REBINDINGS`; `local-builder-rebinding.test.ts` pins that the two tables
- * agree). `splice` is here since T-P2-139 (`TsLean.Array.splice` models its relative-index clamping), for the argument
- * shapes {@link rebindableArgs} admits; the sorts and the slot writers (`sort`, `reverse`, `fill`, `copyWithin`) are not,
- * and keep their refusal. */
-export const REBINDABLE_MEMBERS: { readonly [owner: string]: readonly string[] } = {
-  Array: ["push", "unshift", "pop", "shift", "splice"],
-  Map: ["set", "delete", "clear"],
-  Set: ["add", "delete", "clear"],
-  // T-P6-53 (spec 007 §4a, CCR-EL-313, D-17): the `Date` writers the value model has, `setTime` and the `setUTC*` setters
-  // (T-P6-52's `Date.setUTC` form). A `Date` is a one-slot record (its [[DateValue]]); a setter on an owned, non-escaping
-  // local `Date` is admitted exactly where a write to a local builder is, and rebinds the local to the cell of the new time
-  // value (`d := new Date(d.setUTCDate(n))`). The local-time setters (`setDate`, `setMonth`, …; T-P6-54, realm.8, the
-  // `Date.setLocal` form over the parametric zone) are rows on the same terms: `d := new Date(d.setDate(n))`.
-  Date: ["setTime", "setUTCFullYear", "setUTCMonth", "setUTCDate", "setUTCHours", "setUTCMinutes", "setUTCSeconds", "setUTCMilliseconds", "setFullYear", "setMonth", "setDate", "setHours", "setMinutes", "setSeconds", "setMilliseconds"],
+/** The rows a local builder may be updated by whose `rebinds` fact `admits`, as members by canonical owner. */
+function rebindingMembers(admits: (rebinds: "update" | "take") => boolean): { readonly [owner: string]: readonly string[] } {
+  const members: Record<string, string[]> = {}
+  for (const { ref, facts } of catalogueRows()) if (facts.rebinds !== null && admits(facts.rebinds)) (members[ref.owner] ??= []).push(ref.member)
+  return members
 }
+
+/** The receiver-mutating members a local builder may be updated by (T-P2-31), by the catalogue's canonical owner: the rows
+ * with the `rebinds` fact (`LOCAL_BUILDER_MEMBERS`, which says why each member is one). The translator emits each as a
+ * functional update of the local it rebinds (`packages/translate/src/builders.ts`, `REBINDINGS`, typed by the same table).
+ * `splice` is admitted for the argument shapes {@link rebindableArgs} takes. */
+export const REBINDABLE_MEMBERS: { readonly [owner: string]: readonly string[] } = rebindingMembers(() => true)
 
 const isRebindable = (owner: string, member: string): boolean => Object.hasOwn(REBINDABLE_MEMBERS, owner) && REBINDABLE_MEMBERS[owner]!.includes(member)
 
@@ -379,12 +375,10 @@ function rebindableStatement(s: TsirStmt): { readonly call: CallNode; readonly l
   return { call: s.expr as CallNode, local }
 }
 
-/** The members whose RESULT a local builder may keep (T-P0-79): `const x = xs.pop()` / `xs.shift()` takes the removed
+/** The members whose RESULT a local builder may keep (T-P0-79, `rebinds: "take"`): `const x = xs.pop()` / `xs.shift()` takes the removed
  * element (or `undefined`) out of the builder; the translator emits it as the element read followed by the rebinding
  * (`packages/translate/src/builders.ts`, `TAKEN_ELEMENTS`). */
-export const TAKING_MEMBERS: { readonly [owner: string]: readonly string[] } = {
-  Array: ["pop", "shift"],
-}
+export const TAKING_MEMBERS: { readonly [owner: string]: readonly string[] } = rebindingMembers((rebinds) => rebinds === "take")
 
 /** A rebindable taking call that initialises a `let`/`const`: `const frame = stack.pop()`, and the local it writes. */
 function takingInitialiser(s: TsirStmt): { readonly call: CallNode; readonly local: string } | undefined {

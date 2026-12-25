@@ -45,6 +45,12 @@ export interface BuiltinFacts {
   readonly valueArgs: readonly ValueArgFlow[]
   readonly callbacksRunSynchronously: boolean
   readonly realm: "refused" | null
+  /** The member's update of an owned local builder is a rebinding of the local (T-P2-31, spec 007 §4a; {@link LOCAL_BUILDER_MEMBERS}).
+   * `take`: its result, the element it removes, may be kept too (`const x = xs.pop()`, T-P0-79). `null`: it updates no local. */
+  readonly rebinds: "update" | "take" | null
+  /** The member reads the host time zone whatever its arguments are (LocalTime, ECMA-262 §21.4.1.25; {@link LOCAL_TIME_MEMBERS}):
+   * the member twin of `CallForm.readsLocalTime`, which has a value too for the calls whose argument decides (`new Date(s)`). */
+  readonly readsLocalTime: boolean
 }
 export interface BuiltinRow {
   readonly ref: Pick<BuiltinRef, "owner" | "member" | "placement" | "family">
@@ -80,6 +86,8 @@ const DEFAULT_FACTS: BuiltinFacts = {
   valueArgs: [],
   callbacksRunSynchronously: true,
   realm: null,
+  rebinds: null,
+  readsLocalTime: false,
 }
 
 // ---------------------------------------------------------------------------
@@ -280,6 +288,38 @@ const REFLECTS: ReadonlyMap<string, { readonly operand: "receiverOrArg0" | "arg0
   ["Reflect#ownKeys", { operand: "arg0", deep: false }],
   ["Reflect#getOwnPropertyDescriptor", { operand: "arg0", deep: false }],
   ["JSON#stringify", { operand: "receiverOrArg0", deep: true }],
+])
+
+/** The members a local builder may be updated by (the `rebinds` fact, T-P2-31), by canonical owner. The receiver-mutation pass
+ * admits exactly these on an owned, non-escaping local, and the translator has one Lean term for each: `builders.ts` types
+ * its two tables by this one, so a member without a term, or a term without a member, fails `tsc` (for `Date`, whose terms
+ * come from the setter forms, `local-builder-rebinding.test.ts`).
+ *
+ * - `splice` is here since T-P2-139 (`TsLean.Array.splice` models its relative-index clamping), for the argument shapes the
+ *   pass admits; the sorts and the slot writers (`sort`, `reverse`, `fill`, `copyWithin`) are not, and keep their refusal.
+ * - The `Date` writers are the setters the value model has (T-P6-53, T-P6-54, realm.8; spec 007 §4a): a `Date` is a one-slot
+ *   record, and a setter rebinds the local to the cell of the new time value. Annex B's `setYear` has no model. */
+export const LOCAL_BUILDER_MEMBERS = {
+  Array: { push: "update", unshift: "update", pop: "take", shift: "take", splice: "update" },
+  Map: { set: "update", delete: "update", clear: "update" },
+  Set: { add: "update", delete: "update", clear: "update" },
+  Date: {
+    setTime: "update",
+    setUTCFullYear: "update", setUTCMonth: "update", setUTCDate: "update", setUTCHours: "update", setUTCMinutes: "update", setUTCSeconds: "update", setUTCMilliseconds: "update",
+    setFullYear: "update", setMonth: "update", setDate: "update", setHours: "update", setMinutes: "update", setSeconds: "update", setMilliseconds: "update",
+  },
+} as const satisfies { readonly [owner: string]: { readonly [member: string]: "update" | "take" } }
+const REBINDS: ReadonlyMap<string, "update" | "take"> = new Map(
+  Object.entries(LOCAL_BUILDER_MEMBERS).flatMap(([owner, members]) => Object.entries(members).map(([member, how]) => [`${owner}#prototype.${member}`, how] as const)),
+)
+
+/** The `Date` instance members that read the host time zone whatever their arguments are (the `readsLocalTime` fact): the
+ * local-time fields and setters (§21.4.4.2-9, §21.4.4.20-26), `getTimezoneOffset` (§21.4.4.11), Annex B's two-digit-year pair
+ * (§B.2.3.1-2) and the strings in local time (§21.4.4.35, §21.4.4.38-42). */
+const LOCAL_TIME_MEMBERS: ReadonlySet<string> = new Set([
+  ...["FullYear", "Month", "Date", "Hours", "Minutes", "Seconds", "Milliseconds", "Year"].flatMap((field) => [`get${field}`, `set${field}`]),
+  "getDay", "getTimezoneOffset",
+  "toString", "toDateString", "toTimeString", "toLocaleString", "toLocaleDateString", "toLocaleTimeString",
 ])
 
 /** The realm-refused rows (Proxy, Reflect writers, `Object.define*`/`setPrototypeOf`) the realm pass reads from the catalogue, keyed canonical owner#member (never callee text). */
@@ -490,7 +530,9 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const callbacks = CALLBACKS.get(ref.owner)?.get(ref.member) ?? []
   const valueArgs = VALUE_ARGS.get(ref.owner)?.get(ref.member) ?? []
   const realm = REFUSED_REALM_ROWS.has(`${ref.owner}#${ref.member}`) ? "refused" : null
-  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, callbacksRunSynchronously: true, realm }
+  const rebinds = REBINDS.get(rowKey(ref.owner, ref.placement, ref.member)) ?? null
+  const readsLocalTime = ref.owner === "Date" && ref.placement === "instance" && LOCAL_TIME_MEMBERS.has(ref.member)
+  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, callbacksRunSynchronously: true, realm, rebinds, readsLocalTime }
 }
 
 /** Total: an unknown owner or an unlisted member gets the conservative row

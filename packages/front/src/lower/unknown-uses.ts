@@ -1,5 +1,6 @@
 import { isUnknownType, mentionsUnknown, recordOf, recordsOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
+import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
 import type { DeclTable } from "@ts-lean/tsir"
 
 import { typeCodeText } from "../types.ts"
@@ -49,8 +50,10 @@ export interface UnknownUseRefusal {
   readonly span: SourceSpan
 }
 
-/** The `Array` members that keep a holder record in a local list or take one out of it (T-P0-79). */
-const HOLDER_LIST_MEMBERS: ReadonlySet<string> = new Set(["push", "unshift", "pop", "shift"])
+/** Does a local builder's update keep only elements, or take one out: its first argument, if it has any, is stored as an
+ * element (`push`, `unshift`; not `splice`, whose first is an index), or its result is the element removed (`pop`, `shift`)? */
+const updatesElements = (facts: BuiltinFacts): boolean =>
+  facts.rebinds === "take" || (facts.rebinds === "update" && facts.valueArgs.some((flow) => flow.arg === 0 && flow.into === "element"))
 
 /** One walk: the module's declarations (for the judgements that follow references), the caught locals, the refusals. */
 interface Walk {
@@ -259,7 +262,7 @@ function isNil(e: TsirExpr): boolean {
  * then admitted; the receiver-mutation pass decides whether the update itself is (TSL-E313). */
 function holderListUpdate(e: TsirExpr, w: Walk): boolean {
   const call = builtinCallOf(e)
-  if (call === undefined || call.ref.owner !== "Array" || !HOLDER_LIST_MEMBERS.has(call.ref.member)) return false
+  if (call === undefined || call.ref.owner !== "Array" || !updatesElements(call.row.facts)) return false
   const receiver = (e as { readonly receiver?: TsirExpr | null }).receiver
   return receiver !== null && receiver !== undefined && isHolderList(receiver.type, w)
 }

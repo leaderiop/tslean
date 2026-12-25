@@ -109,20 +109,25 @@ export const MUTATING_NAMES: ReadonlySet<string> = new Set([
  * (the catalogue's `result: fresh`, by name). */
 export const FRESH_NAMES: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.facts.result.k === "fresh" && row.ref.placement !== "constructor").map((row) => row.ref.member))
 
-/** Built-in members that read an element of their receiver. */
-const ELEMENT_READS: ReadonlySet<string> = new Set(["get", "at", "find", "findLast"])
+/** Built-in members that read an element of their receiver (`result: part` of the receiver) and write nothing. */
+export const ELEMENT_READS: ReadonlySet<string> = new Set(
+  CATALOGUE_ROWS.filter((row) => row.facts.writes === null && row.facts.result.k === "part" && row.facts.result.operand === "receiver").map((row) => row.ref.member),
+)
 
-/** Built-in members that only read their receiver (a fresh container stays
- * fresh under them; a callback they call sees elements, whose own writes are
- * counted where they are). */
-const CONTAINER_READS: ReadonlySet<string> = new Set([
-  "get", "has", "at", "find", "findLast", "findIndex", "findLastIndex", "indexOf", "lastIndexOf", "includes",
-  "keys", "values", "entries", "forEach", "map", "filter", "flatMap", "some", "every", "reduce", "reduceRight",
-  "slice", "concat", "join", "toSorted", "toReversed", "toSpliced", "with",
-])
+/** The built-in containers: the owners with a member that returns a live iterator over the receiver (`result: view`). */
+const CONTAINER_OWNERS: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.facts.result.k === "view").map((row) => row.ref.owner))
+
+/** Members of a built-in container that only read their receiver (a fresh container stays fresh under them; a callback they
+ * call sees elements, whose own writes are counted where they are, and so does an element's `toString`). `writes: null` is
+ * not enough: a member that returns the receiver itself (`valueOf`) gives the container a second name. An iterator over it
+ * (`values`) or a new container (`flat`, `union`) gives out elements, and no write through one of those is taken as fresh
+ * (`freshOwned`). */
+export const CONTAINER_READS: ReadonlySet<string> = new Set(
+  CATALOGUE_ROWS.filter((row) => CONTAINER_OWNERS.has(row.ref.owner) && row.ref.placement === "instance" && row.facts.writes === null && row.facts.result.k !== "operand").map((row) => row.ref.member),
+)
 
 /** The receivers whose static members write their first argument. */
-const STATIC_OWNERS: ReadonlySet<string> = new Set(["Object", "Reflect", "Atomics"])
+export const STATIC_OWNERS: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.ref.placement === "static" && row.facts.writes?.operand === "arg0").map((row) => row.ref.owner))
 
 const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
 
@@ -652,7 +657,8 @@ class ModuleInitAnalysis {
         const call = parent.parent
         if (call === undefined || call.kind !== SyntaxKind.CallExpression || !same(strip((call as unknown as { readonly expression: Node }).expression), parent)) return false
         const args = (call as unknown as { readonly arguments: readonly Node[] }).arguments
-        if (CONTAINER_READS.has(member)) return true
+        // A program class's own `get()` or `union()` is none of the catalogue's members, whatever its name.
+        if (CONTAINER_READS.has(member) && this.isBuiltin(parent)) return true
         if (member === "set") return args[1] !== undefined && this.freshOwned(args[1], visiting)
         if (member === "push" || member === "unshift") return args.every((a) => this.freshOwned(a, visiting))
         return false

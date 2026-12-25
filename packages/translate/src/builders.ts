@@ -1,4 +1,5 @@
 import { builtinCallOf, DATE_FORM_MEMBERS } from "@ts-lean/tsir/builtins"
+import type { LOCAL_BUILDER_MEMBERS } from "@ts-lean/tsir/builtins"
 import { exprParts, FIELD_ROLES, stmtParts, type TsirExpr, type TsirFunction, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import type { FacadeEmission } from "./facade.ts"
 import { FACADE, setKey } from "./facade.ts"
@@ -64,8 +65,15 @@ const dateSetter = (member: string): RebindingRow => (call) => {
   return { fn: `TsLean.JsDate.ofTime =<< TsLean.JsDate.${member}`, monadic: true, args: [call.receiver, call.args[0]!, ...rest] }
 }
 
-/** The update term of each rebindable member, by the catalogue's canonical owner and member (the same table as the
- * front end's `REBINDABLE_MEMBERS`; `local-builder-rebinding.test.ts` pins that the two agree). Each is the
+/** The catalogue's rebindable members (the `rebinds` fact, which the front end's receiver-mutation pass reads too). */
+type BuilderMembers = typeof LOCAL_BUILDER_MEMBERS
+/** One term for each rebindable member: a missing one and one the catalogue does not list are type errors. */
+type RebindingRows = { readonly [O in keyof BuilderMembers]: { readonly [M in keyof BuilderMembers[O]]: RebindingRow } }
+/** The members of `T` whose result, the element taken out, may be kept. */
+type Taking<T> = { [M in keyof T]: T[M] extends "take" ? M : never }[keyof T]
+type TakenRows = { readonly [O in keyof BuilderMembers as Taking<BuilderMembers[O]> extends never ? never : O]: { readonly [M in Taking<BuilderMembers[O]>]: string } }
+
+/** The update term of each rebindable member, by the catalogue's canonical owner and member. Each is the
  * ECMA-262 effect of the member on its receiver, as a function of the receiver's value:
  *
  * - `push(…items)` appends the items in order (§23.1.3.23), `unshift(…items)` prepends them in order (§23.1.3.37);
@@ -78,8 +86,9 @@ const dateSetter = (member: string): RebindingRow => (call) => {
  *   `JsMap` / `JsSet` functional updates (`lean/TsLean/Map.lean`, `Set.lean`): an existing key keeps its position, a new
  *   one is appended, so insertion order is JavaScript's;
  * - `Date#setTime(t)` and `setUTC<Field>(…)` (§21.4.4.27-36, T-P6-53), and the local `set<Field>(…)` (§21.4.4.20-26,
- *   T-P6-54) store the new time value in the cell ({@link dateSetter}). */
-export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]: RebindingRow } } = {
+ *   T-P6-54) store the new time value in the cell ({@link dateSetter}); their members are those of the setter forms, which
+ *   `local-builder-rebinding.test.ts` compares with the catalogue's (a computed table has no keys for `tsc` to check). */
+export const REBINDINGS: RebindingRows = {
   Array: {
     push: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [call.receiver, listOf(call.bareArgs)] }),
     unshift: (call) => ({ fn: "TsLean.Array.concat", monadic: false, args: [listOf(call.bareArgs), call.receiver] }),
@@ -101,24 +110,29 @@ export const REBINDINGS: { readonly [owner: string]: { readonly [member: string]
     delete: keyed("TsLean.JsSet.delete", "TsLean.JsSet.deleteM", 0),
     clear: () => ({ fn: "TsLean.JsSet.empty", monadic: false, args: [] }),
   },
-  Date: Object.fromEntries(DATE_SETTERS.map((member) => [member, dateSetter(member)])),
+  Date: Object.fromEntries(DATE_SETTERS.map((member) => [member, dateSetter(member)])) as RebindingRows["Date"],
 }
 
 /** The element a TAKING call hands out (T-P0-79): `const x = xs.pop()` keeps the removed element, the last one or
  * `undefined` on an empty array (ECMA-262 §23.1.3.22), `xs.shift()` the first one (§23.1.3.27). Each is the Lean
- * `Option` of the element, read from the builder's value BEFORE its update (the rebinding follows it). The same table as
- * the front end's `TAKING_MEMBERS` (`receiver-mutation.ts`). */
-export const TAKEN_ELEMENTS: { readonly [owner: string]: { readonly [member: string]: string } } = {
+ * `Option` of the element, read from the builder's value BEFORE its update (the rebinding follows it). The
+ * members are the catalogue's `rebinds: "take"`. */
+export const TAKEN_ELEMENTS: TakenRows = {
   Array: {
     pop: "_root_.List.getLast?",
     shift: "_root_.List.head?",
   },
 }
 
+/** The row of `owner`'s `member` in a table by owner and member, own properties only. */
+function ownRow<Row>(table: { readonly [owner: string]: { readonly [member: string]: Row } }, owner: string, member: string): Row | undefined {
+  const rows = Object.hasOwn(table, owner) ? table[owner] : undefined
+  return rows !== undefined && Object.hasOwn(rows, member) ? rows[member] : undefined
+}
+
 /** The Lean function giving the element `owner`'s `member` takes out, own properties only. */
 export function takenElementFn(owner: string, member: string): string | undefined {
-  const rows = Object.hasOwn(TAKEN_ELEMENTS, owner) ? TAKEN_ELEMENTS[owner] : undefined
-  return rows !== undefined && Object.hasOwn(rows, member) ? rows[member] : undefined
+  return ownRow<string>(TAKEN_ELEMENTS, owner, member)
 }
 
 /** The element reads {@link rebindStatements} put before a taking call's rebinding: a copy of the call node, keyed to the
@@ -139,8 +153,7 @@ export function takenReadOf(expr: TsirExpr): TakenRead | undefined {
 
 /** The row of `owner`'s `member`, own properties only (a member named like an `Object.prototype` property is no row). */
 export function rebindingRow(owner: string, member: string): RebindingRow | undefined {
-  const rows = Object.hasOwn(REBINDINGS, owner) ? REBINDINGS[owner] : undefined
-  return rows !== undefined && Object.hasOwn(rows, member) ? rows[member] : undefined
+  return ownRow<RebindingRow>(REBINDINGS, owner, member)
 }
 
 /** Every Lean name a row may emit (`local-builder-rebinding.test.ts` elaborates each one in real Lean). */
