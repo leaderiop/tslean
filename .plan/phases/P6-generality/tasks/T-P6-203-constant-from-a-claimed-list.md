@@ -3,9 +3,9 @@ id: T-P6-203
 title: "A module constant that reads `xs ?? d` where a false predicate claims `xs` is refused TSL-E502, although the emitted function is right"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf172-impl-T-P6-203
+claimed_at: 2026-12-25T10:12Z
 size: S
 priority: normal
 depends_on: [T-P6-197]
