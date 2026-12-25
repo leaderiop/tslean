@@ -93,12 +93,12 @@ const probe = ({ mod, text }: Fixture, guards: readonly string[]): string =>
 describe("a function value that no `let` types (T-P6-190)", () => {
   it("every row agrees with Node in the real Lean compiler, for every function and constant of the fixture", { timeout: 900000 }, async () => {
     const f = await fixture()
-    expect(f.names.length).toBeGreaterThan(160)
+    expect(f.names.length).toBeGreaterThan(180)
     const rows = f.names.flatMap((name) => NUMBERS.map((n) => ({ name, n, node: observed(f, name, n) })))
     // Both outcomes occur, so neither arm of the guard is idle.
     expect(new Set(rows.map((row) => "thrown" in row.node))).toEqual(new Set([true, false]))
     const constants = Object.entries(f.js).filter(([, value]) => typeof value === "number" || typeof value === "boolean")
-    expect(constants).toHaveLength(7)
+    expect(constants).toHaveLength(8)
     const guards = [
       ...rows.map((row) => guardFor(f, row.name, row.n, row.node)),
       ...constants.map(([name, value]) => `#guard ${name} == ${typeof value === "number" ? num(value) : String(value)}`),
@@ -123,6 +123,10 @@ describe("a function value that no `let` types (T-P6-190)", () => {
     const LIST = `(TsLean.List.ofArray [${INCREMENT}])`
     expect(declaration(text, "incInPlace")).toContain(`return (TsLean.Array.length (${LIST} : ${FNS}))`)
     expect(declaration(text, "slicedDropped").replaceAll(/_\d+/g, "_N")).toContain(`let slice_N ← TsLean.Array.slice (${LIST} : ${FNS}) (TsLean.JsNum.int 0) (TsLean.Array.length (${LIST} : ${FNS}))\n    let _ : ${FNS} := slice_N\n`)
+    // Only what the row writes is a copy of its receiver: the text of an argument stands as it is.
+    const NAMES = namespacePrefix(REL, DEFAULT_LEAN_ROOT)
+    for (const [name, argument] of [["fixedPrefixConcat", "steps2"], ["fixedSelfConcat", "steps"]]) expect(declaration(text, name!), name).toContain(`(TsLean.Array.concat ${NAMES}.steps ${NAMES}.${argument})`)
+    expect(declaration(text, "prefixSlice")).toContain(`← TsLean.Array.slice (${NAMES}.steps : ${FNS}) (TsLean.Array.length (${NAMES}.steps2 : ${FNS})) (TsLean.Array.length (${NAMES}.steps : ${FNS}))\n`)
     // A name holds the value of a binding: the comparison with `undefined` is decided from the type and drops the value.
     expect(declaration(text, "assertedIdx")).toMatch(/let held_\d+ : \(TsLean\.JsNum → TsLean\.JsResult ε TsLean\.JsNum\) := nonNull_\d+\n/)
     // A constant that holds no function has no error type to bind.

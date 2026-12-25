@@ -78,6 +78,9 @@ export const cParam: number = [(h: Unary): number => h(1)].length
 export const cIdx: boolean = [increment][0] === undefined
 export const cIte: number = [increment][0] === undefined ? 1 : 2
 export const fixedCPassed: number = apply(increment, 2)
+export const steps = [increment]
+export const steps2 = [increment, increment]
+export const cJoined: number = steps.concat(steps2).length
 
 // Rejected by Lean before the task.
 export function inPlace(v: number): number {
@@ -724,7 +727,98 @@ export function droppedSlicedPassed(v: number): number {
   return applyAll([(): number => 1].slice(0), v)
 }
 
+// A receiver whose name begins another name of the call, or that its own argument names: a row writes its receiver where it
+// writes it, whatever the arguments say.
+export function prefixConcatLen(v: number): number {
+  return steps.concat(steps2).length
+}
+
+export function prefixSlice(v: number): number {
+  return steps.slice(steps2.length).length
+}
+
+export function prefixSliceEnd(v: number): number {
+  return steps2.slice(0, steps.length).length
+}
+
+export function prefixSliceCallee(v: number): number {
+  return steps.slice(lengthOf(steps2) - v).length
+}
+
+export function prefixFilter(v: number): number {
+  return applyAll(steps.filter((g) => steps2.length > 1), v)
+}
+
+export function prefixFilterIndexed(v: number): number {
+  return steps.filter((g, i) => i < steps2.length).length
+}
+
+export function prefixMap(v: number): number {
+  return steps.map((g) => g(steps2.length)).length
+}
+
+export function prefixMapToFns(v: number): number {
+  return applyAll(steps.map((g) => steps2[v] ?? g), v)
+}
+
+export function prefixFind(v: number): number {
+  const g = steps.find((h) => steps2.length > v)
+  return g === undefined ? 0 : g(v)
+}
+
+export function prefixSome(v: number): number {
+  return steps.some((g) => steps2.length > v) && steps.every((g) => steps2.length > 1) ? 1 : 0
+}
+
+export function prefixReduce(v: number): number {
+  return steps.reduce((a, g) => g(a) + steps2.length, v)
+}
+
+// A literal with control characters, which mark the receiver's place in the text of a row.
+export function controlCharacters(v: number): number {
+  return steps.map((g) => "\u0000receiver\u0000".length).length + steps.reduce((a, g) => a + "\u0000receiver\u0000".length, v)
+}
+
+export function selfConcatLen(v: number): number {
+  return steps.concat(steps).length
+}
+
+export function selfSlice(v: number): number {
+  return steps.slice(steps.length - 1).length
+}
+
+export function selfSliceEnd(v: number): number {
+  return steps.slice(0, steps.length).length
+}
+
+export function selfFilter(v: number): number {
+  return steps.filter((g) => steps.length > v).length
+}
+
+export function selfMap(v: number): number {
+  return steps.map((g) => g(steps.length)).length
+}
+
+export function prefixInTry(v: number): number {
+  let r = 0
+  try { r = 1; r = applyAll(steps.concat(steps2), pos(v)) + steps.slice(steps2.length - v).length } catch { return r }
+  return r
+}
+
 // Controls: accepted before it.
+export function fixedPrefixConcat(v: number): number {
+  return applyAll(steps.concat(steps2), v)
+}
+
+export function fixedPrefixConcatLet(v: number): number {
+  const xs: readonly Unary[] = steps.concat(steps2)
+  return applyAll(xs, v)
+}
+
+export function fixedSelfConcat(v: number): number {
+  return applyAll(steps.concat(steps), v)
+}
+
 export function fixedReturnedLocal(v: number): Unary {
   let r = 0
   const f = (n: number): number => n

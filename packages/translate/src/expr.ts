@@ -187,6 +187,10 @@ const render = (doc: LeanDoc): string => print(doc)
 /** A term as an application argument. */
 const arg = (doc: LeanDoc): string => render(paren(doc))
 
+/** What a facade row is given for its receiver, so that the places it writes it are known (T-P6-190). No Lean text holds a
+ * NUL: `print.ts` escapes it in a string literal, and no name has one. */
+const ROW_RECEIVER = "\u0000receiver\u0000"
+
 /** A record term `({ f := v, … } : T)` (or `({ base with f := v, … } : T)`), from the field assignments in order.
  * Lean reads the fields of a structure instance with `sepByIndent`: every field after the first must start at a
  * column at least the first field's. A multi-line value (a lambda's `do` block) ends on a line indented by its
@@ -1244,16 +1248,16 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const narrowing = predicateNarrowing(form, receiverType, memberResult, elementOption, ctx)
         return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args, run: (applied) => atDeclaredError(expr, applied, ctx) }, payload, relation, ctx, elementOption !== undefined, narrowing)
       }
-      const receiverTerm = receiver === null ? null : arg(receiver.doc)
-      const { fn: rowFn, monadic, args: written } = rowCall(receiverTerm)
-      // A row that writes its receiver twice (the absent end of `slice` is its length) has two terms, and the type of one is not
-      // that of the other: each carries it.
-      const copied = receiverTerm !== null && opensErrorType(expr.receiver!, ctx) && written.filter((a) => a.includes(receiverTerm)).length > 1
-      const all = copied ? written.map((a) => a.replaceAll(receiverTerm, () => arg(ascribed(receiver!, expr.receiver!.type, ctx).doc))) : written
+      // The row writes `ROW_RECEIVER` where its receiver goes, and the receiver is put there: only what the row wrote counts
+      // as a copy, whatever its arguments name. A row that writes it twice (the absent end of `slice` is its length) has two
+      // terms, and the type of one is not that of the other: each carries it.
+      const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : ROW_RECEIVER)
       const fn = FACADE[form].annotateResult === true ? `(${rowFn} : ${tyOf(rowResult, ctx)})` : rowFn
-      const applied = [fn, ...all].join(" ")
+      const written = [fn, ...all].join(" ").split(ROW_RECEIVER)
+      const typed = written.length > 2 && opensErrorType(expr.receiver!, ctx)
+      const applied = receiver === null ? written.join("") : written.join(arg((typed ? ascribed(receiver, expr.receiver!.type, ctx) : receiver).doc))
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
-      if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? fn : `(${applied})`), elementOption) }
+      if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? applied : `(${applied})`), elementOption) }
       const bound = bindMonadic(fn.split(".").pop() ?? "lib", atDeclaredError(expr, applied, ctx), ctx)
       const value = flattenOption(ident(bound.name), elementOption)
       const narrowing = predicateNarrowing(form, receiverType, resultType, elementOption, ctx)
