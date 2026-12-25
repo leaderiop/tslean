@@ -3,7 +3,7 @@ id: T-TRK-58
 title: "The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names"
 phase: TRK
 lane: front
-status: in-progress
+status: review
 owner: wf157-impl-T-TRK-58
 claimed_at: 2026-12-25T01:38:45Z
 size: M
@@ -234,3 +234,25 @@ The lists have already drifted from the rows. Both differences found so far are 
 - Deviations: accepted, also the plan commit ebd44cfe7 (T-P6-170 dropped, T-P6-174 and T-P6-EXIT follow).
 - Open: T-P6-174, unchanged.
 - Next: F3, then the reviewer checks the new diff and runs the pre-merge gate.
+
+### 2026-12-25T03:13Z · wf157-impl-T-TRK-58 · in-progress → review
+- Did: F3 fixed. `builtinAllocator` (`module-init.ts`) answers false when a program file declares the symbol as anything but an interface, as the reviewer proposed. The program-class condition of `freshContainer` was redundant after that and is dropped.
+  - The new read of the program's declarations and the one in `classDeclarationOf` are one helper, `programDeclarations`. With a second copy of the read, `lower-panic.test.ts` failed ("every contained read … is reached by the fixtures"): no fixture of that sweep constructs a built-in name that a program file also declares. In the helper, the fixtures reach the read through program classes.
+  - Rows in `container-reads/script.ts`: the three programs, under other names (`PropertyDescriptorMap`, `ThisType`, `ArrayLike`), Node 90 each, refused. They are in the existing script, not in new ones. A fourth: a program `interface Map<K, V>` merges with the lib's, and the constant beside `new Map()` stays extracted (Node 26; no Lean run for this row).
+  - `fixtures/README.md`: the row names the new cases.
+- Acceptance (this round):
+  - `npx vitest run --maxWorkers=4` on the 50 files of `packages/*/test` that name `module-init` or `TSL-E217`, every `lower-panic*` file and `tests/builtin-facts-guard.test.ts` → exit 0, 53 files, 1903 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158), `gen-loop-examples --check`, `check-plan`, `check-plan --touches-diff T-TRK-58`, and the static steps of §9.2 item 3 → results in the last line of this entry
+  - the whole-package `vitest` line stays unticked: the pre-merge gate runs it. `TSL_CHECK_PROFILE=ci pnpm check` → deferred to the sentinel (§9.2)
+- Mutations (each on the final code, `container-reads`, `module-statements`, `member-facts-lowering`):
+  - the new condition removed → `container-reads` red: all four merged names (the class and the three variables) are extracted
+  - the interface exemption removed (any program declaration refuses) → `container-reads` red, 2 tests
+  - `builtinAllocator` dropped from `freshContainer` → `container-reads` red, 2 tests
+  - **survivor:** `isEsDeclaration` dropped from `builtinAllocator`. The new condition now covers every program declaration, so only a class declared in a declaration file (a package) still needs it, and no test has one: the same 50 files without `lower-panic` pass (1454). The condition is older than this task and stays; not shown to be equivalent.
+- Regenerated artifacts: unchanged
+- hub packages/front/src/lower/expr.ts: not edited in this round
+- Flakes: none
+- Deviations: none; no `touches` amendment was needed. The branch is not rebased onto the newest `main`.
+- Open: T-P6-174, unchanged.
+- Next: the reviewer checks the new diff and runs the pre-merge gate.
+- Cheap gates, on the final code: the six commands above → exit 0 each; `run-check --step` with the ten static steps → exit 3, its pass; `--touches-diff` → exit 0, 23 paths
