@@ -82,7 +82,7 @@ function forAll(xs: readonly (string | null)[]): number { if (allNull(xs)) { let
   - mutants: 33 of 34 killed, below
   - `pnpm check` → deferred to the sentinel (§9.2)
 - Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `gen-loop-examples.mjs --check` → exit 0; `check-plan.mjs` valid, `--touches-diff T-P6-197` all inside; the ten static steps of §9.2 rule 3 → exit 3 (its pass); check-step `88-census-generality-fresh` → ok.
-- hub `packages/translate/src/expr.ts`: clean with `tsl/T-P6-175-unknown-element-nil-test` (`git merge-tree`; that branch had no commit of its own yet).
+- hub `packages/translate/src/expr.ts`: clean with `tsl/T-P6-175-unknown-element-nil-test` at `69d8ee89c`, in review (`git merge-tree` → exit 0; the two were not tested together).
 - Affected tests: 160 files (148 of translate, the guards of every package, `tests/vitest-projects`) → 2098 passed, 1 failed: rule (d) named my untracked probe file. Without it `tests/vitest-projects.test.ts` → 7 passed. The package suite was not run (§9.2 rule 1).
 - Mutants, all killed by `array-claimed-nils.test.ts`:
   - emission: the claim never made; checked when held; no pass-through at the landing; the receiver, the stored type and the member's holder as claimed; the result not checked, also of an optional function; the kept element not checked; a gained field refused, or hiding a claim; an option read as present; the held type of an option; functions, maps, records no container; `unknown` array without extractor, or its contents as they are; recursion not stopped; a missing field dropped; a chain reading the stored record
