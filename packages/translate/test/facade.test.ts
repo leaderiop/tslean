@@ -353,7 +353,8 @@ describe("emitExpr reads the recorded form", () => {
   })
 
   it("binds a fallible row and keeps a pure row a term", () => {
-    expect(translateOne({ expr: libCall("lib:es/Array#prototype.flat", "Array.flat", { args: [], type: arrayOf(NUM) }) }, { params: { xs: arrayOf(arrayOf(NUM)) } }).bodyLines).toEqual(["return (TsLean.Array.flat xs)"])
+    const nested = arrayOf(arrayOf(NUM))
+    expect(translateOne({ expr: libCall("lib:es/Array#prototype.flat", "Array.flat", { receiver: { ...xs, type: nested }, args: [], type: arrayOf(NUM) }) }, { params: { xs: nested } }).bodyLines).toEqual(["return (TsLean.Array.flat xs)"])
     const bound = translateOne({ expr: libCall("lib:es/Array#prototype.map", "Array.map") }, { params })
     expect(bound.bodyLines[0]).toMatch(/^let mapM(_\d+)? ← TsLean\.Array\.mapM /)
   })
