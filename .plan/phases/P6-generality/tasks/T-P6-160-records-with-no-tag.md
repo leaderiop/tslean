@@ -3,9 +3,9 @@ id: T-P6-160
 title: "Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf159-impl-T-P6-160
+claimed_at: 2026-12-25T02:41Z
 size: M
 priority: normal
 depends_on: [T-P6-109]
@@ -25,7 +25,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-387
 ---
 
 # T-P6-160 — records with no tag
