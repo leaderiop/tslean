@@ -3,9 +3,9 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf178-impl-T-P6-223
+claimed_at: 2026-12-25T14:14Z
 size: M
 priority: normal
 depends_on: []
