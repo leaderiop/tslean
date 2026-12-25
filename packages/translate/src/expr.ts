@@ -1088,8 +1088,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A local callee is a function VALUE (a lambda, a parameter): with no
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
-      // A trailing optional parameter the call omits is passed as `none` (T-FLOW-27): the Lean function takes every
-      // declared parameter, and a short application is a partial one Lean rejects.
+      // A trailing optional parameter the call omits is passed as its absent value (T-FLOW-27, `omittedArguments`): the
+      // Lean function takes every declared parameter, and a short application is a partial one Lean rejects.
       const omitted = omittedArguments(callee, expr.args.length, ctx)
       // Inside an Effect computation a JavaScript exception is a defect (EL-COMP-011 §2): the call is lifted, or refused
       // when its exception could not be routed there (`effect.ts`, T-P5-03b).
