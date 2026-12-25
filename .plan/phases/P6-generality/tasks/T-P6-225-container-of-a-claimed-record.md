@@ -18,6 +18,9 @@ touches:
   - "packages/translate/test/fixtures/container-of-a-claimed-record/**"
   - "packages/translate/test/fixtures/field-added-by-predicate/**"
   - "packages/translate/test/field-added-by-predicate.test.ts"
+  - "packages/translate/test/array-claimed-nils.test.ts"
+  - "packages/translate/test/fixtures/array-claimed-nils/input.ts"
+  - "packages/translate/test/fixtures/array-claimed-nils/refused.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
