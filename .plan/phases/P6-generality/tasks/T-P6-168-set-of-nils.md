@@ -3,7 +3,7 @@ id: T-P6-168
 title: "The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf157-impl-T-P6-168
 claimed_at: 2026-12-25T01:45Z
 size: S
@@ -104,3 +104,30 @@ export function iter(s: Set<undefined>): number { let n = 0; for (const x of s) 
 - Deviations: 1 (load guard) recorded, no effect on the result. 2, 3 and 4 accepted. T-P6-171 covers the literal-keyed sets.
 - Baseline-only: not judged, no full check (§9.2)
 - Next: the implementer fixes 1 to 3; main has moved (T-P6-164), rebase before the next handoff.
+
+### 2026-12-25T02:27Z · wf157-impl-T-P6-168 · in-progress → review
+- Did: the three findings of the review, on the branch rebased onto b493dfb67 (one append-only conflict in `fixtures/README.md`, both rows kept).
+  - **1.** `isKeylessPrimitive` (`packages/front/src/types/naming.ts`) refuses an option only when R-Identity's own predicate (`isPrimitiveIdentityType`, with the mapper's declarations as its enum resolver) calls what it holds primitive. An option of anything else keeps main's outcome: its type is mapped and a use of the set is `TSL-E304`.
+  - **2.** Rows in `set-of-nils.test.ts`: `walk` with `Set<Node | undefined>` extracted and its set dropped; `unreadField` over `Holder` extracted; `optionalObjects` `TSL-E304`; `spreadEnumOption`, `spreadLiteralsOption`, `spreadBigintOption` `TSL-E113`, each run in Node.
+  - **3.** Spec 008 (1.113 row and the `TSL-E113` row) says "an option of a primitive" and that a set of an option of an object is `TSL-E304`; `spec/README.md` 1.390 and the provenance row say the same.
+- Probe, main against branch, 28 declarations: the only changes are `TSL-E113` for sets of an option of an enum (also imported, through a field, an alias and a generic alias), literal, literal union (also imported), template literal or boolean, all extracted on main. Options of a record, array, tuple, `Date`, function, tagged union and `number | string` are `TSL-E304` on both. `names`, `keys` and `twoResults` of `explicit-stack-walk` with `Set<Node | undefined>` and `Set<Role | undefined>` are extracted on both.
+- Acceptance:
+  - `npx vitest run packages/front/test/set-of-nils.test.ts` → exit 0, 20 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates → exit 0 each: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-168`, `gen-corpus-lean --check` (158 byte-identical), `gen-loop-examples --check`, `check-registries`, `check-links`, `check-ccr`, `tsl-census.mjs --corpus generality --check`, and `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` with `71-census-freshness` and the ten static steps of §9.2 rule 3.
+- Affected test files, 18 in one run (the list of the first handoff, with nil-container-local for drt arbitrary) → exit 0, 1623 passed. Package suite: not run, the reviewer's (§9.2).
+- Tree: 325535a2e0e147d596cf8f83201de620d5d0481f (before this entry); base commit b493dfb67
+- Baseline-only: not judged, no full check (§9.2)
+- Probes: implementer mutations of the new rule, 10 of 10 killed by `set-of-nils.test.ts`:
+  - every option refused (the old code) → `a set of an option of an object is left to R-Identity ...`, `the visited set of a walk is dropped ...`
+  - every `ref` taken for an enum → the same two
+  - `isMapKey(t.some)` in its place → `spreadEnumOption`, `spreadLiteralsOption`, `spreadBigintOption`; no enum resolver → the first two
+  - no option refused → `loopOption` and others; option test inverted, enum test inverted → rows of both kinds
+  - `undef` removed → `spreadUndefined` and others; `null` removed → `loopNull`; `bigint` removed → `spreadBigint`
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commits of this branch
+- Deviations: none new
+- Open: none new (T-P6-171 stays for the literal-keyed sets)
+- Next: the reviewer runs `packages/front` and the pre-merge gate; main has moved past the base by plan commits and 62bd1a1b7 (census worker timeout).
