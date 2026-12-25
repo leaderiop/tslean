@@ -278,15 +278,15 @@ describe("o.f on a tuple", () => {
     expect(body(field(v("t", tuple(NUM, STR)), "length", NUM))).toBe("return (TsLean.JsNum.int 2)")
   })
 
-  it("refuses any other member, and any member of an optional tuple", () => {
+  it("refuses any other member, and maps the arity over an optional tuple (T-P6-216)", () => {
     expect(body(field(v("t", tuple(NUM, STR)), "foo", NUM))).toBe(
       "refused TSL-E500: the member `.foo` of a tuple has no emission (a tuple is a product; only `length` and literal-index reads are modelled)",
     )
-    const optional = "refused TSL-E500: `.length` of an optional tuple (`t?.length`) has no emission (a tuple is a product, not a list)"
-    expect(body(field(v("mt", ref("MT")), "length", opt(NUM), true))).toBe(optional)
+    expect(body(field(v("ot", opt(tuple(NUM, STR))), "foo", opt(NUM), true))).toContain("refused TSL-E500: the member `.foo` of a tuple has no emission")
+    expect(body(field(v("mt", ref("MT")), "length", opt(NUM), true))).toBe("return (_root_.Option.map (fun _ => (TsLean.JsNum.int 2)) mt)")
     // A `?.` on a tuple that is present is the plain read (T-P6-145).
     expect(body(field(v("t", tuple(NUM, STR)), "length", NUM, true))).toBe("return (TsLean.JsNum.int 2)")
-    expect(body(field(v("ot", opt(tuple(NUM, STR))), "length", opt(NUM)))).toBe(optional)
+    expect(body(field(v("ot", opt(tuple(NUM, STR))), "length", opt(NUM)))).toBe("return (_root_.Option.map (fun _ => (TsLean.JsNum.int 2)) ot)")
   })
 })
 

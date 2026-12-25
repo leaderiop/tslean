@@ -590,8 +590,10 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   let called = false
   let carriedOpen = false
   const isCopy = (e: TsirExpr): boolean => assertedBranchesOf(e).some((v) => v.k === "var" && copies.has(String(v.ref)))
+  // The tuple may be absent (`t?.[0]`, T-P6-216).
   const oneFunction = (type: TsirType): boolean => {
-    const t = unaliased(type, declsOf(ctx))
+    const held = unaliased(type, declsOf(ctx))
+    const t = held.k === "option" ? unaliased(held.some, declsOf(ctx)) : held
     return t.k !== "tuple" || t.elems.filter((elem) => holdsFunction(elem, ctx)).length === 1
   }
   const isPart = (e: TsirExpr): boolean => holdsFunction(e.type, ctx) && assertedBranchesOf(e).some((v) =>
