@@ -25,7 +25,8 @@ export const tuVal = (n: number): number => {
 export const tuMake = (s: string): TU => ({ _tag: "B", m: s })
 export const tuMade = (s: string): number => (tuMake(s)._tag === "B" ? tuVal(1) : tuVal(0))
 
-// Outside the subset: refused at the alias, located (never silent).
+// Outside the subset of the declaration text. The checker resolves the type of
+// NU, SU and CU; the others stay refused at the alias, located (never silent).
 const Tag = "X"
 const NA = Schema.TaggedStruct(Tag, { n: Schema.Number })
 const NB = Schema.TaggedStruct("Y", { m: Schema.Number })
@@ -49,7 +50,7 @@ const MA = Schema.TaggedStruct("M" + "1", { n: Schema.Number })
 const MU = Schema.Union([MA, NB])
 export type MU = typeof MU.Type
 
-// A TaggedStruct whose fields carry their own `_tag`: ambiguous, refused.
+// A TaggedStruct whose fields carry their own `_tag`: its type is `never`, refused.
 const XA = Schema.TaggedStruct("X", { _tag: Schema.Literal("Z"), n: Schema.Number })
 const XU = Schema.Union([XA, NB])
 export type XU = typeof XU.Type
@@ -68,4 +69,23 @@ export const wuOf = (n: number): WU => {
 export const wuVal = (n: number): number => {
   const w = wuOf(n)
   return w._tag === "W" ? w.inner.m.length + w.v : w.m
+}
+
+// T-P6-154: the three aliases above whose type the checker resolves map by its
+// members: a tag that is a constant, a spread and a computed key. Each is built
+// and read here.
+export const nuOf = (n: number): NU => (n > 0 ? { _tag: "X", n } : { _tag: "Y", m: 9 })
+export const nuVal = (n: number): number => {
+  const v = nuOf(n)
+  return v._tag === "X" ? v.n + 100 : v.m
+}
+export const suOf = (n: number): SU => (n > 0 ? { _tag: "S", q: n } : { _tag: "Y", m: 9 })
+export const suVal = (n: number): number => {
+  const v = suOf(n)
+  return v._tag === "S" ? v.q + 100 : v.m
+}
+export const cuOf = (n: number): CU => (n > 0 ? { _tag: "C", c: n } : { _tag: "Y", m: 9 })
+export const cuVal = (n: number): number => {
+  const v = cuOf(n)
+  return v._tag === "C" ? v.c + 100 : v.m
 }

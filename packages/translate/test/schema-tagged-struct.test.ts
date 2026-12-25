@@ -13,8 +13,10 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * maps from its declaration TEXT: the tag argument is read as ONE whole quoted
  * literal and cooked (a lone surrogate, a BOM, an escaped quote), so the alias
  * is no longer refused TSL-E103 and its uses ref the alias's own union. Every
- * row runs in the real Lean compiler against FRESH Node; a non-literal tag, a
- * spread or computed field and a non-struct member stay refused, located. */
+ * row runs in the real Lean compiler against FRESH Node. A constant tag, a
+ * spread and a computed field map by the members the checker gives the type
+ * (T-P6-154); a computed tag, a second `_tag` and a non-struct member stay refused,
+ * located. */
 
 const DIR = "packages/translate/test/fixtures/schema-tagged-struct"
 const INPUT = `${DIR}/input.ts`
@@ -36,6 +38,7 @@ const ROWS: readonly Row[] = [
   // The reviewer's probe: TB is a member of the text-mapped TU AND the field
   // `inner` of WU's member TW; `wuVal` narrows WU (text-mapped since T-P2-62).
   ...[0, 1, 7, -3].map((i): Row => ({ fn: "wuVal", args: [i], slots: ["n"], result: "n" })),
+  ...["nuVal", "suVal", "cuVal"].flatMap((fn) => [0, 7].map((i): Row => ({ fn, args: [i], slots: ["n"], result: "n" }))),
 ]
 
 describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => {
@@ -60,7 +63,7 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     // unions; the FULL tag set is the alias's union only.
     const full = unions.filter((u) => u.k === "union" && u.variants.length === 4)
     expect(full.map((u) => [u.id, u.k === "union" ? u.variants.map((v) => v.tag) : []])).toEqual([[`t:${INPUT}#TU`, ["\uD800", "B", "\uFEFFc", "a\"b,c"]]])
-    for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade", "wuOf", "wuVal"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
+    for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade", "wuOf", "wuVal", "nuOf", "nuVal", "suOf", "suVal", "cuOf", "cuVal"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     const index = indexProgram([mod])
     const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
     const exports = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, (...xs: unknown[]) => unknown>
@@ -70,23 +73,24 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
       const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
       return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
     })
-    expect(guards.length).toBe(4 + 4 * PROBES.length + 4 + 3 + 4)
+    expect(guards.length).toBe(4 + 4 * PROBES.length + 4 + 3 + 4 + 6)
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
     const result = await lean(`${HEADER([mod])}\n${emitted}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    // Outside the subset stays refused at the alias, located: a non-literal
-    // tag (identifier, concatenation), a spread or computed field object, a
-    // member that is neither Struct nor TaggedStruct, a TaggedStruct whose
-    // fields carry their own `_tag`. (WU, whose member has a TaggedStruct
-    // FIELD, maps since T-P2-62.)
+    // Refused at the alias, located: a tag the checker has no literal for (a
+    // concatenation), a member that is neither Struct nor TaggedStruct, and a
+    // second `_tag` among the fields, whose type is `never`.
     const refusedTypes = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("t:")).map((o) => [o.decl.split("#")[1], o.codes])
-    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]], ["XU", ["TSL-E103"]]])
+    expect(refusedTypes.sort()).toEqual([["MU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["XU", ["TSL-E116"]]])
     const located = (program.diagnostics as readonly { code: string; message: string; span: { file: string; line: number } }[])
-      .filter((d) => d.span.file === INPUT && d.code === "TSL-E103").map((d) => [d.span.line, d.message] as const)
+      .filter((d) => d.span.file === INPUT && (d.code === "TSL-E103" || d.code === "TSL-E116")).map((d) => [d.span.line, d.message] as const)
       .sort((a, b) => a[0] - b[0])
-    const noTag = expect.stringContaining("Schema.Union without literal _tag members")
-    expect(located).toEqual([[33, noTag], [38, noTag], [42, noTag], [46, noTag], [50, noTag], [55, noTag]])
+    expect(located).toEqual([
+      [47, expect.stringContaining("`readonly number[]` is no record")],
+      [51, expect.stringContaining("`_tag` is not a literal type in every member")],
+      [56, expect.stringContaining("`never` is unresolvable in v0")],
+    ])
   })
 })

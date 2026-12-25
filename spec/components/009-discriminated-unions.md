@@ -28,7 +28,7 @@ boolean discriminant has at most two members (`tsir/0.8`, EL-COMP-005 §3):
 | `type Issue = { code: "too_small"; minimum: number } \| { code: "custom"; message: string }` | maps; `tagField` is `code` |
 | `type SafeParse = { success: true; data: number } \| { success: false; error: string }` | maps; `tagField` is `success`, the variant tags the booleans `true` and `false` |
 | `type M = { _tag: "Eq"; … } \| { _tag: "SomeMatch"; matcher: M }` | maps; the self-referencing member fields become the union's own ref (the alias name is pre-registered before member fields map, so recursion terminates) |
-| `type V = typeof Schema.Union([Schema.Struct({ _tag: Schema.Literal("A"), … })]).Type` | maps from the initializer's SYNTAX (the schema wrapper hides the carried type from every checker relation); members must be `Schema.Struct` calls with literal `_tag`s |
+| `type V = typeof Schema.Union([Schema.Struct({ _tag: Schema.Literal("A"), … })]).Type` | maps by the members the checker gives the type, under the alias's name (revision 1.11, T-P6-154), as a value of the type does; a tag that is a constant, a spread and a computed field are read as the checker resolves them. The initializer's syntax is read only when the checker gives no union of object types |
 | `Schema.Struct` consts (`const R = Schema.Struct({ … })`, `type R2 = typeof R.Type`) | map to a single record ref |
 | string-literal unions | map to an enum decl (member-derived name, T-P0-05) |
 | `true \| false` | maps to `bool` |
@@ -158,7 +158,7 @@ with its members, with the same code.
 | --- | --- |
 | non-discriminated unions (no common literal tag) that are not the records above: the detail names the condition they break, or names each property every member declares with a literal in some member that fails the rule — optional in a member, not a literal in every member, a number literal, a string literal in one member and a boolean in another, or a value repeated in two members | `TSL-E103` |
 | unions mixing literal and object members, except string and number literals beside one record, or records with no tag, with or without a `Date` | `TSL-E117` |
-| `Schema.Union` members without a literal `_tag`, or with properties outside the schema subset (`Schema.String`/`Finite`/`Number`/`Boolean`/`Literal`/`Array`/`Struct`) | `TSL-E103` (sharp detail) |
+| a `Schema.Union` type whose members have no common literal tag, or with a field that does not map | the code of the union or of the field, as for a union written out (revision 1.11; `TSL-E103` before) |
 | structurally recursive types beyond the unifier's depth bound during monomorphization | `TSL-E122` |
 
 ## Evidence

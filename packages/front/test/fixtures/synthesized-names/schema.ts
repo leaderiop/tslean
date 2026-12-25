@@ -1,4 +1,4 @@
-// T-P2-51: a Schema.Union alias mapped from its declaration TEXT whose member
+// T-P2-51: a Schema.Union alias whose member
 // tags differ only by case: both variant records would spell `SUA`.
 import * as Schema from "effect/Schema"
 import * as Data from "effect/Data"
@@ -17,9 +17,7 @@ export const suRow = (n: number): number => suVal(n) + 1
 // A Schema.Union refused after its first member chose its variant name (`BadUP`): the refusal releases the name, so the
 // union `Bad`, whose variant `UP` spells it too and is mapped later, keeps the readable name.
 const BP = Schema.Struct({ _tag: Schema.Literal("p"), a: Schema.Number })
-const Tag = "N"
-const TN = Schema.TaggedStruct(Tag, { n: Schema.Number })
-const BQ = Schema.TaggedStruct("q", { inner: TN })
+const BQ = Schema.TaggedStruct("q", { inner: Schema.Symbol })
 const BadU = Schema.Union([BP, BQ])
 export type BadU = typeof BadU.Type
 export type Bad = { readonly kind: "UP"; readonly z: number } | { readonly kind: "y"; readonly w: number }

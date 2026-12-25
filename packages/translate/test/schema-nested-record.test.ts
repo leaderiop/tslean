@@ -38,6 +38,7 @@ const ROWS: readonly Row[] = [
   ...NS.map((i): Row => ({ fn: "vuInnerTag", args: [i], slots: ["n"], result: "s" })),
   ...NS.map((i): Row => ({ fn: "vuExtra", args: [i], slots: ["n"], result: "n" })),
   ...["", "x", "\uD800"].map((s): Row => ({ fn: "vuMade", args: [s], slots: ["s"], result: "n" })),
+  ...NS.map((i): Row => ({ fn: "quVal", args: [i], slots: ["n"], result: "n" })),
 ]
 
 describe("nested schema records share one identity across the text and checker paths (T-P2-62)", () => {
@@ -45,8 +46,9 @@ describe("nested schema records share one identity across the text and checker p
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const status = new Map(outcomes.map((o) => [o.decl, o]))
-    // Both aliases map by text (a type declaration that maps is `typeOnly`).
-    const aliases = ["BU", "CU", "VU", "WU"]
+    // Each alias maps (a type declaration that maps is `typeOnly`): QU, whose member has a field with a constant for a
+    // tag, by the members the checker gives it (T-P6-154).
+    const aliases = ["BU", "CU", "QU", "VU", "WU"]
     expect(aliases.map((a) => [a, status.get(`t:${INPUT}#${a}`)?.status])).toEqual(aliases.map((a) => [a, "typeOnly"]))
     // The unions are the aliases' own only: no synthesized same-shape
     // `Union<tags>` for the narrowing readers.
@@ -70,7 +72,7 @@ describe("nested schema records share one identity across the text and checker p
       ["_tag", { k: "lit", value: "E" }],
       ["e", { k: "num" }],
     ])
-    for (const fn of ["buOf", "buVal", "cuOf", "cuVal", "wuOf", "wuVal", "wuInnerTag", "wuIsW", "vuOf", "vuVal", "vuInnerTag", "vuExtra", "vuInner", "vuMade"]) {
+    for (const fn of ["buOf", "buVal", "cuOf", "cuVal", "wuOf", "wuVal", "wuInnerTag", "wuIsW", "vuOf", "vuVal", "vuInnerTag", "vuExtra", "vuInner", "vuMade", "quOf", "quVal"]) {
       expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     }
     const index = indexProgram([mod])
@@ -82,17 +84,12 @@ describe("nested schema records share one identity across the text and checker p
       const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
       return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
     })
-    expect(guards.length).toBe(8 * NS.length + 3)
+    expect(guards.length).toBe(9 * NS.length + 3)
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
     const result = await lean(`${HEADER([mod])}\n${emitted}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    // Only QU is refused (its member's TaggedStruct field has no literal
-    // tag), TSL-E103 located at the alias.
-    expect(outcomes.filter((o) => o.status === "refused" && o.decl.includes(INPUT)).map((o) => [o.decl, o.codes])).toEqual([[`t:${INPUT}#QU`, ["TSL-E103"]]])
-    const located = (program.diagnostics as readonly { code: string; message: string; span: { file: string; line: number } }[])
-      .filter((d) => d.span.file === INPUT && d.code === "TSL-E103").map((d) => [d.span.line, d.message] as const)
-    expect(located).toEqual([[83, expect.stringContaining("Schema.Union member Q has a property outside the schema subset")]])
+    expect(outcomes.filter((o) => o.status === "refused" && o.decl.includes(INPUT))).toEqual([])
   })
 })

@@ -74,10 +74,15 @@ export const vuMade = (s: string): number => {
   return w._tag === "V" ? w.inner.m.length : -1
 }
 
-// Outside the subset: a TaggedStruct FIELD whose tag is no literal leaves
-// the alias refused, located (never silent).
+// Outside the subset of the declaration text: a TaggedStruct FIELD whose tag
+// is a constant. The checker resolves it, so the alias maps (T-P6-154).
 const Tag = "N"
 const TN = Schema.TaggedStruct(Tag, { n: Schema.Number })
 const TQ = Schema.TaggedStruct("Q", { inner: TN })
 const QU = Schema.Union([TQ, TD])
 export type QU = typeof QU.Type
+export const quOf = (n: number): QU => (n > 0 ? { _tag: "Q", inner: { _tag: "N", n } } : { _tag: "D", d: "dd" })
+export const quVal = (n: number): number => {
+  const v = quOf(n)
+  return v._tag === "Q" ? v.inner.n + 100 : v.d.length
+}

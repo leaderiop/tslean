@@ -63,7 +63,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
     expect(refused).toEqual([
       [`t:${INPUT}#Rf2`, ["TSL-E118"]],
       [`v:${INPUT}#rf2`, ["TSL-E118"]],
-      [`t:${SCHEMA}#BadU`, ["TSL-E103"]],
+      [`t:${SCHEMA}#BadU`, ["TSL-E102"]],
     ])
     for (const mod of [input, schema]) {
       const ids = mod.types.map((t) => t.id)
@@ -134,7 +134,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
       ["a", "SUA", [["v", NUM]]],
       ["A", structural("SUA", JSON.stringify({ tag: "A", union: "SU" })), [["w", STR]]],
     ])
-    // A Schema.Union refused (TSL-E103) after its first member chose `BadUP` releases the name: the later union `Bad`,
+    // A Schema.Union refused (TSL-E102) after its first member chose `BadUP` releases the name: the later union `Bad`,
     // whose variant `UP` spells it too, keeps the readable name.
     expect(variantsOf(schema, "bad")).toEqual([
       ["UP", "BadUP", [["z", NUM]]],

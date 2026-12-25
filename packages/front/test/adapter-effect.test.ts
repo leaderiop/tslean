@@ -398,14 +398,12 @@ const EFFECT_FIXTURES = [
 const DOCUMENTED: Readonly<Record<string, readonly string[]>> = {
   "t:apps/cross-module-tagged-error.ts#AccessFailure": ["TSL-E101"],
   "v:apps/cross-module-tagged-error.ts#failureSubjectId": ["TSL-E101"],
-  "t:apps/matcher-union.ts#ValueRef": ["TSL-E103"],
   // T-P0-46: `Matcher` (its `LiteralRef` member's `value: Schema.Unknown`) and its twelve functions pass the `unknown` value
   // through and extract; `valueRefKind` meets its next refusal, the `void` of its exhaustiveness check.
   "v:apps/matcher-union.ts#valueRefKind": ["TSL-E203"],
   "v:apps/schema-alias-widening.ts#segmentBrand": ["TSL-E401"],
   "v:apps/schema-alias-widening.ts#RoleName": ["TSL-E107"],
   "v:apps/schema-struct-widening.ts#segmentBrand": ["TSL-E401"],
-  "t:apps/schema-union-widening.ts#ValueRef": ["TSL-E103"],
   "v:apps/signature-history.ts#SignatureHistoryNone": ["TSL-E402"],
   "v:apps/signature-history.ts#signatureHistoryFromSignatures": ["TSL-E402"],
 }
