@@ -1,5 +1,5 @@
 // Module constants with no value Lean computes, and their readers.
-import { sorted } from "./sorted.ts"
+import { sorted, sortedCount } from "./sorted.ts"
 type Bag = Record<string, number>
 
 export function readAt(o: Bag, k: string): number | undefined { return o[k] }
@@ -22,9 +22,11 @@ export const again = sorted
 export const againLength = again.length + 1
 export const pureReader = sorted.length
 export const readerOfReader = sortedLength + 1
+export const readerElsewhere = sortedCount + 1
 
 export const outside = 0.1 + 0.2
 export const pair = [outside, 1]
 export const pairLength = pair.length + 1
+export const both = sorted.length + outside
 export const longText = "                                                                                    ".trim()
 export const longTextLength = longText.length + 1

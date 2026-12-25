@@ -250,6 +250,8 @@ describe("a property of a string-keyed plain object", () => {
   it("the whole object is walked by its longest key, whichever entry answers", () => {
     const wide = (n: number, key: string): TsirConst => constOf("K", object(Array.from({ length: n }, (_, i) => [i === 0 ? key : `${i}`, lit(i)] as const)))
     expect(read(index(k, lit("1"), option(NUM)), [wide(2, "k".repeat(70))])).toBe(`${B + 2 * ELEMENT_COST + 70 * UNIT_COST} 1`)
+    // Below two binds of the block that reads: the object's own run is less deep.
+    expect(read(arrayOf(one(), one(), index(k, lit("1"), option(NUM))), [wide(2, "k".repeat(60))])).toBe(`${2 * B + 2 * ELEMENT_COST + 60 * UNIT_COST} [1, 1, 1]`)
     expect(read(index(k, lit("k".repeat(80)), option(NUM)), [wide(1, "k")])).toBe(`${ELEMENT_COST + 80 * UNIT_COST} undefined`)
     expect(read(index(k, lit("k".repeat(81)), option(NUM)), [wide(1, "k")])).toContain("fails: its evaluation nests more than")
   })

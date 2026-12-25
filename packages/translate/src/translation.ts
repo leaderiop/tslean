@@ -170,14 +170,14 @@ function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, 
 }
 
 /** The program linked with its refusals, those of the constants included that read a constant whose value the reference run
- * cannot tell and that is emitted all the same: a pure term (`funs.ts#UnprovenRead`, T-P6-209). Where a constant on the path is
- * refused, for whatever reason, the reader is its `TSL-E507`. A path holds the paths of the constants on it, so the
+ * cannot tell and that is emitted all the same: a pure term (`funs.ts#UnprovenRead`, T-P6-209). A reader the link refuses already
+ * is left as it is, and one of a reader refused here is its `TSL-E507`: a path holds the paths of the constants on it, so the
  * shorter ones are decided first. */
 function withUnprovenReads(program: ProgramIndex, emissions: Iterable<ModuleEmission>, local: Map<string, DeclRefusal>): Linked {
   const linked = program.link(local)
   const unproven = [...emissions].flatMap((emission) => [...emission.constants].flatMap(([id, tried]) => ("emitted" in tried && tried.emitted.unproven !== undefined ? [{ id, ...tried.emitted.unproven }] : [])))
   const refused = unproven.sort((a, b) => a.reads.length - b.reads.length).filter(({ id, reads, refusal }) => {
-    if ([id, ...reads].some((read) => local.has(read) || linked.refusal(read) !== undefined)) return false
+    if (linked.refusal(id) !== undefined || reads.some((read) => local.has(read))) return false
     local.set(id, refusal)
     return true
   })

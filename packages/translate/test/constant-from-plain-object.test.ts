@@ -103,6 +103,11 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
       sortedLength: `${reads("sorted")}${sort}`,
       againLength: `${reads("sorted")}${sort}`,
       readerOfReader: "TSL-E507: uses sortedLength, which the translator refused (TSL-E502)",
+      sortedCount: `${reads("sorted")}${sort}`,
+      // Its module comes before the one of `sortedCount`.
+      readerElsewhere: `TSL-E507: uses sortedCount of ${file("sorted")}, which the translator refused (TSL-E502)`,
+      // Reads a constant with no proven value and a refused one.
+      both: "TSL-E507: uses outside, which the translator refused (TSL-E502)",
       outside: expect.stringContaining("TSL-E502: has an initialiser that leaves the verified model"),
       pair: "TSL-E507: uses outside, which the translator refused (TSL-E502)",
       pairLength: "TSL-E507: uses pair, which the translator refused (TSL-E507)",
@@ -121,7 +126,7 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     reference.enabled = false
     try {
       // One module: the constants of both, `sorted` first.
-      const only = { ...mod, functions: [], constants: [...other.constants, ...mod.constants.filter((c) => kept.includes(c.name))].map((c) => JSON.parse(JSON.stringify(c).replaceAll(file("sorted"), file("refused"))) as typeof c) }
+      const only = { ...mod, functions: [], constants: [other.constants[0]!, ...mod.constants.filter((c) => kept.includes(c.name))].map((c) => JSON.parse(JSON.stringify(c).replaceAll(file("sorted"), file("refused"))) as typeof c) }
       const outcome = await lean(text(only), { name: "ConstantFromSortedUnchecked" })
       expect(outcome.output.match(/error: Application type mismatch/g)).toHaveLength(2)
     } finally {
