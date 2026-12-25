@@ -3,7 +3,7 @@ id: T-P6-214
 title: "`e[\"v\"]` of a field declared `unknown` is refused after a test where `e.v` is accepted"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf177-impl-T-P6-214
 claimed_at: 2026-12-25T14:14:12Z
 size: S
@@ -51,7 +51,7 @@ is refused (`read`: TSL-E500 "the `unknown` field `.v` read at `option` has no n
 - [x] `npx vitest run packages/front/test/unknown-field-by-key.test.ts packages/translate/test/unknown-field-by-key.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The reads of a list and of a record field through `?.` (T-P6-210).
@@ -84,3 +84,17 @@ is refused (`read`: TSL-E500 "the `unknown` field `.v` read at `option` has no n
 - Deviations: 1. `touches` +`packages/front/test/fixtures/panic/keys.ts` (plan commit on main): the contained-panic sweep must reach the new checker read. 2. The commits were first made on top of T-P6-210's unmerged branch, then rebased onto `main` after it merged.
 - Open: T-P6-224 filed (`t[k]` with a union of literal keys over `unknown` fields). T-P6-215 extended (the list `filter` gives back; `Object.values(xs[0])`). `const y = e["v"]` after a nil test stays refused, as `const y = e.v`: T-P6-221. A field read on a tagged union before its tag is tested stays TSL-E500 in both spellings, for any type (T-P6-14).
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-25T18:16Z · wf177-rev-T-P6-214 · review → done
+- Verdict: approved. The diff is one rule for both spellings, inside `touches` on main; no tracker edit. Both deviations accepted: the sweep fixture is an amendment on main, and the branch is a plain rebase on main.
+- Acceptance, re-run: the two task test files → exit 0, 16 passed (18 with the reviewer's rows); `gen-tsir-goldens.mjs --check` (53) and `gen-corpus-lean.mjs --check` (158) → exit 0, byte-identical. `pnpm check`: deferred to the sentinel (§9.2). "Red before the fix" was not run on the base source; the mutants below that undo parts of the fix fail the same tests.
+- Probes: about 60 functions extracted in both spellings (a field `__v`, intersections, tagged and untagged unions, class members, user predicates, spreads, `switch`, loops, optional records with no tag, records with an index signature with `noUncheckedIndexedAccess` off, numeric and empty keys): same outcome and same TSIR for each.
+- Mutations (independent, 10), run on 13 test files: 7 killed at once. Two survivors were missing rows, added by the reviewer in `refused.ts` and `unknown-field-by-key.test.ts`:
+  - `optionalValues` kills "`Object.values` of any element access holds `unknown` values";
+  - `optionalMapped` and `optionalValues` kill "an optional field counts as the carrier" (`carrierFieldDeclared`).
+  - Left: `nonNullable` in `memberSymbol`; equivalent on every input found, for the implementer's reason (a test of `e?.["v"]` narrows `e` too).
+- Pre-merge gate, on base 6b6d58027: `heavy.mjs --kind suite` of `packages/front` → exit 0, 10302 passed (record a406edf16bad5480); of `packages/translate` → exit 0, 4128 passed (record 377f846bd9717336).
+- main moved (T-P6-205, `packages/front/src/types/**`). Rebased onto 9e522757b; one conflict, in the append-only `fixtures/README.md`, both entries kept. Run again on that tree (b3a232bc712a38b37e5bd30bcf07626d6842138a): typecheck, `check-plan`, `--touches-diff`, goldens, corpus and loop examples → exit 0; the static steps of §9.2 → exit 3, their pass; steps 71 (both), 73, 88 → exit 0; the front files `{unknown,untagged,refused-enum,types,lower-panic,lower-expr,tuple,optional}*` with `tests/vitest-projects.test.ts` → 968 passed; guards → 259 passed; the report digest of `verify.test.ts` → exit 0. The whole front suite was not repeated after T-P6-205. The eight files the wave names (`spread-calls`, `mutation-scope`, …) → exit 0 before that rebase. Later commits on main are plan files only.
+- R4: no regenerated artifact listed; none changed.
+- Hub `packages/front/src/lower/expr.ts`: no conflict in the rebase.
+- Baseline-only: no full check (§9.2). No failure and no flake in the gate.
