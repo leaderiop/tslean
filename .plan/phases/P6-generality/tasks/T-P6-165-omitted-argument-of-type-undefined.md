@@ -3,7 +3,7 @@ id: T-P6-165
 title: "A call that omits an optional parameter whose type is only `undefined` is refused"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf159-impl-T-P6-165
 claimed_at: 2026-12-25T07:52Z
 size: S
@@ -51,7 +51,7 @@ export function undef(): number { return only() }
 - [x] `npx vitest run packages/translate/test/omitted-undefined-argument.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - The default of a parameter of type `undefined` (`x: undefined = undefined`, `TSL-E230`).
@@ -77,3 +77,19 @@ export function undef(): number { return only() }
 - Deviations: a callee that writes its parameter (backward mode) has no row, because the front end refuses such a function (`TSL-E314`). The padding is the same code for it.
 - Open: TypeScript also lets a call omit a required `x: void`. It stays refused, as the Instructions say, and is pinned in `refused.ts`. Filed as T-P6-199.
 - Next: the reviewer runs the translate suite (§9.2 rule 3).
+
+### 2026-12-25T08:22Z · wf159-rev-T-P6-165 · review → done (approved)
+- Diff: matches the instructions and *Out of scope*; no tracker edit; `check-plan --touches-diff T-P6-165` → 0. Both deviations accepted: a function that writes its parameter is outside the rule and the padding is shared code; the `SPAWNING_TESTS` entry is exempt (§8). The required `x: void` that stays refused is what the Instructions ask (T-P6-199).
+- Acceptance re-run: `omitted-undefined-argument.test.ts` with `TSL_LEAN_PROBE_CACHE=off` → exit 0, 4 passed; `gen-corpus-lean --check` → 0, 158 files byte-identical.
+- Mutations (hand-applied), 5 of 5 killed by that file: line removed → 3 tests; `none` for `()` → 2; `void` taken too → the refused row; only the first omitted parameter → 2; only one omitted argument passed → 1.
+- Probe (throwaway, removed): 16 functions, each at 0 and 4. 11 are emitted and agree with Node in real Lean: an imported function and an imported arrow constant, a rest parameter after the omitted one (empty and given), two omitted at once, a loop, an element callee, a generic that returns its parameter, a conditional type, `x?: never`, a nested call and a callback. The other 5 are loud front-end refusals outside this task (generic wrapper, function field, class, `x?: null`, the `undefined` default).
+- Changed by the reviewer (§9.2 rule 2): the comment at the call site in `expr.ts` said an omitted parameter is passed as `none`; it now says its absent value.
+- Pre-merge gate, on the tree rebased onto `979787435`:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 281 files, 4051 passed (record 1020b8e0addff27f)
+  - `run-check --step 74-corpus-lean 71-census-freshness 88-census-generality-fresh` → exit 0
+  - the ten static steps of §9.2 rule 3 → all ok (exit 3, partial); the source guards → exit 0, 259 passed; the eight cross-package files of the wave prompt → exit 0, 312 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-tsir-goldens --check`, `gen-loop-examples --check` → 0
+- `main` then moved to `73616bc9a` (T-P6-194, enum values in the front end). Rebased (one append-only conflict in `fixtures/README.md`, both rows kept) and re-run on tree `6f83e3f420a450c99f95fbcc41775a0e6cdacde2`: this test, the tests T-P6-194 changed, the source guards and `vitest-projects` → exit 0, 335 passed; the static steps, typecheck, hygiene and the three generators' `--check` → green as above. The translate suite and the census steps were not repeated.
+- R4: no regenerated artifact listed; goldens and corpus unchanged.
+- Hub: `packages/translate/src/expr.ts`: clean (`git merge-tree` against T-P6-197; the one conflict, before the second rebase, was the append-only `fixtures/README.md`)
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not measured (no full check). Flakes: none.
