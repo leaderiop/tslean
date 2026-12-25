@@ -3,7 +3,7 @@ id: T-P6-178
 title: "The `in` operator on records with no tag (tempo's `styleParts`)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: wf169-impl-T-P6-178
 claimed_at: 2026-12-25T08:24Z
 size: M
@@ -52,9 +52,9 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
 4. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/untagged-presence-test.test.ts packages/translate/test/untagged-presence-test.test.ts` → exit 0: Node-vs-Lean rows for the test and the narrowed read in both branches, and a use that stays refused
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/untagged-presence-test.test.ts packages/translate/test/untagged-presence-test.test.ts` → exit 0: Node-vs-Lean rows for the test and the narrowed read in both branches, and a use that stays refused
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -62,3 +62,40 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T09:16Z · wf169-impl-T-P6-178 · in-progress → review
+- Did:
+  - `packages/front/src/lower/expr.ts`: `lowerInOfUntagged` lowers `"f" in x`, for a constant `f` that some members require, some leave out and none declares optional, to `x.f !== undefined` on the open record. `atOpenRecord` gives the receiver of a narrowed read `x.f` / `x["f"]` the open record its place is declared at, so the read is the present field, which the translator already unwraps (`getDM`, a model failure when absent). `wholeAtOpenRecord` does the same for the whole value where the context asks for the union itself (`f(x)`).
+  - `packages/front/src/ownership/exact.ts`: `undeclaredRead` refuses only a read typed absent-or-present that is no comparison with `undefined`. The test and the present read each record a located `a:realm.6` reliance, unless the receiver is exact.
+  - No translator source, TSIR format, golden or corpus change.
+  - Spec (CCR-EL-394): EL-COMP-007 1.44 §6 *The presence test*, EL-COMP-018 1.10, EL-COMP-008 1.118, EL-COMP-016 1.31, README 1.399.
+- Instruction 1: a located reliance at the test and at each read: a value typed as a member that does not declare the field holds no property of that name, own or inherited. Verified code makes no such value (its flows into the union must be exact, rows `wide`, `wider`). An exact receiver needs no reliance (`builtHere`).
+- Instruction 2: both branches (`either`, `numbers`, `inElse`). `either({})` is a model failure in Lean, a row of its own.
+- Instruction 3: `x.d` and `f(x)` after an assignment (`assigned`, `passed`, `returned`, `constantPassed`).
+- Measured: tempo's `getOffsetFormat` is extracted, translated and typechecked. `styleParts` now stops at `TSL-E205`, `new Intl.DateTimeFormat`. TSL-C3 123/525 (23.43 %) → 124/525 (23.62 %). The task expected no function.
+- Acceptance:
+  - `npx vitest run packages/front/test/untagged-presence-test.test.ts packages/translate/test/untagged-presence-test.test.ts` → exit 0, within the 51-file run below.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+  - Mutants: below.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Affected tests, final tree, base b8c81461f: the 48 front and translate files that name `TSL-E201`, `TSL-E305` or `untagged` (the other `*panic*` files left out), `lower-panic`, `tests/vitest-projects`, `tests/check-plan` → exit 0, 51 files, 3031 passed. Before the rebase over T-P6-195 and T-P6-199, on the same source but for one comment: 59 files with every `lower-panic*` file and `scale-sweep` → exit 0, 3794 passed.
+- Cheap gates and steps, final tree, each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-178`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`, `88-census-generality-fresh`, `89-generality-proofs`.
+- Tree: 99e3f9be878126548dac9daed5e0418c669a5f78 (base b8c81461f); since then only this entry.
+- Baseline-only: n/a (no full check, §9.2).
+- Probes: hand-applied mutants against the two test files and `untagged-record-union` (front), with `TSL_LEAN_PROBE=skip`, so a kill is the extraction's or the row list's, before Lean. First pass 43: 32 killed, 11 survived. Then:
+  - four guards were redundant or too strict and are gone: the receiver kinds of `atOpenRecord` and the three `?.` conditions (a `?.` on a present receiver is now read: `chainOfPresent`, `chained`);
+  - five got rows and are killed: parentheses → `inParens`; an option receiver → `chainOfAbsent`; the payload of a required field → `nilRead`; no declaring member → `genericIn`; any library constant taken for `undefined` → `compared`;
+  - two are equivalent: `open.id === record.id` in `wholeAtOpenRecord` (the type returned is the same) and `typeof name !== "string"` in `lowerInOfUntagged` (a number or a reason equals no field name; the test is for the type checker).
+  - The first pass ran before the four removals; the seven mutants of the second pass (the five, the `?.` place, the type of the read) after them, 7 of 7 killed.
+- Regenerated artifacts: the generality census only.
+- Hubs: hub `packages/front/src/lower/expr.ts`: conflict with T-P6-185 (`git merge-tree --write-tree --name-only tsl/T-P6-185-literal-at-a-record HEAD`; also the generality census, `spec/README.md`, EL-COMP-008). Whichever lands second resolves it (§8.1 rule 4). `packages/translate/src/expr.ts` is not touched.
+- Flakes: none.
+- Evidence: this branch.
+- Deviations:
+  1. The assignment named reviewer findings and an existing worktree. The task was `todo` with neither, so it was a new claim (9f41329a8).
+  2. **The claim broke §3 rule 4 for about a minute.** T-P6-195 (spec 007) and T-P6-199 (`packages/translate/src/expr.ts`, then a third holder) were claimed between the overlap check and the claim, and the script did not check again under the lock. f5cb9f6dc dropped both paths before any edit. Spec 007 was taken back (b8c81461f) after T-P6-195 merged; the translator file was never needed.
+  3. Ten rows of `untagged-record-union.test.ts` (T-P6-160) that were `TSL-E305` or `TSL-E201` are now extracted, and the test says so.
+  4. A generic body's `t.f !== undefined`, and a present read of `t.f` in it, are admitted too, with the same reliances: TSIR does not tell them from the `in` form. `t.f ?? d` stays `TSL-E305`.
+  5. Still refused: `in` at a type parameter (`TSL-E201`); a narrowed element (`xs[0].date`), a destructuring of a narrowed value, and the narrowed value at a member's own type (`TSL-E305`).
+- Open: none.
+- Next: review under §9.2: the whole suites of `packages/front` and `packages/translate`.
