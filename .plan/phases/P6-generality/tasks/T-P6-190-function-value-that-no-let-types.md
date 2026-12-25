@@ -45,7 +45,7 @@ export function mapped(h: (n: number) => number, v: number): number { let r = 0;
 export function passedLocal(v: number): number { let r = 0; const f = (n: number): number => n; try { r = 1; r = apply(f, pos(v)) } catch { return r } return f(r) }
 ```
 
-The review of T-P6-177 found three more, each about a local whose type T-P6-177 leaves to a use that comes too late, the same on main (added 2026-12-25 by `wf161-rev-T-P6-177`):
+The review of T-P6-177 found four more, the same on main (added 2026-12-25 by `wf161-rev-T-P6-177`):
 
 ```ts
 type Unary = (n: number) => number
@@ -53,7 +53,9 @@ function increment(n: number): number { return n + 1 }
 // The `try` carries the function itself: "The type of pattern variable contains metavariables" (accepted when the handler does not call `f`):
 export function carriedFunction(v: number): number { let r = 0; let f: Unary = (n) => n; try { r = 1; f = increment; r = f(pos(v)) } catch { return f(r) } return r }
 // The left operand of `??` is matched before `g(v)` fixes `o` (the same error):
-export function optionBeforeUse(v: number): number { const o: Unary | undefined = v > 1 ? increment : undefined; const g = o ?? [(n: number): number => n][0]; return g === undefined ? 0 : g(v) }
+export function optionBeforeUse(v: number): number { const fs = [(n: number): number => n]; const o: Unary | undefined = v > 1 ? increment : undefined; const g = o ?? fs[0]; return g === undefined ? 0 : g(v) }
+// The same with the array in place of `fs` is no Lean syntax ("unexpected token '('; expected ')'"):
+export function indexedInPlace(v: number): number { const o: Unary | undefined = v > 1 ? increment : undefined; const g = o ?? [(n: number): number => n][0]; return g === undefined ? 0 : g(v) }
 // The text of `f` has the declared error type through its own parameter, which `hasDeclaredError` does not read ("Type mismatch"):
 export function ownParameter(v: number): number { let r = 0; const f = (h: Unary): number => h(1); try { r = 1; r = f(increment) + pos(v) } catch { return r } return r }
 ```
