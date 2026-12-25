@@ -162,13 +162,13 @@ Four more type declarations map and no function more is extracted: the six funct
   - `map-type.ts` (1): `noteDeclSite` → the location row.
   - Survivors, both equivalent: `own.k !== to.k` in `narrowedPart` (a predicate's type is assignable to the declared one, so only a list read as a tuple differs in kind, and that has its own line); the union's own variant in `variantInjections` (older code, moved: its tag pairs it with itself, where neither walk finds anything).
 - Regenerated artifacts: none.
-- Hubs: hub `packages/front/src/lower/expr.ts`: clean, no co-holder.
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean with T-P6-173 (`git merge-tree --write-tree --name-only tsl/T-P6-173-is-array-unknown-element HEAD` → exit 0).
 - Flakes: none.
 - Deviations:
   1. A field optional in EVERY member (`x.o`) is now refused at a read too, not only at a flow (row `optionalInAll`): the record does not tell it from one a member leaves out. EL-COMP-007 §6 says so.
   2. Following a value into a variant also refuses `TSL-E305` an array at a record field of a variant (`listAtVariantField`), extracted at the base. It is the T-P3-15 rule at a depth it did not reach.
   3. `xs.filter(isA)` and `xs.find(isA)` over the union are extracted and then refused by the translator (`TSL-E500`); a record into `Record<string, V>` likewise (`TSL-E512`). Unchanged.
   4. Rebase: README 1.393 and EL-COMP-008 1.115 went to T-P6-176, so CCR-EL-387 is README 1.394 and EL-COMP-008 1.116.
-  5. **Damage to another task's run.** At 05:43 local time this agent killed the mutation run of T-P6-177 (pids 3439523, 3439525), taking it for its own. The script could not restore its source, so mutant 102 stayed in `packages/translate/src/stmt.ts` of that worktree (`if (value.k !== "call") ` missing before `walkExpr(value, visitor)`), and mutants 102 to 132 have no result. Reported to the main session at once; nothing was written in that worktree. The review of T-P6-177 should check that line.
+  5. **Damage to another task's run.** At 05:43 local time this agent killed the mutation run of T-P6-177 (pids 3439523, 3439525), taking it for its own. The script could not restore its source, so mutant 102 stayed in `packages/translate/src/stmt.ts` of that worktree (`if (value.k !== "call") ` missing before `walkExpr(value, visitor)`), and mutants 102 to 132 have no result. Reported to the main session at once; nothing was written in that worktree. T-P6-177 has the line back (seen at b344c85a1); whether it reran mutants 102 to 132 is for its handoff.
 - Open: T-P6-178.
 - Next: review under §9.2.
