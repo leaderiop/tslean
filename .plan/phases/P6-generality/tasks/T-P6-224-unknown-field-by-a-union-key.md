@@ -3,7 +3,7 @@ id: T-P6-224
 title: "`T[k]` with `k: \"a\" | \"b\"` on a `const` object literal whose fields are `unknown` is refused TSL-E101"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf179-impl-T-P6-224
 claimed_at: 2026-12-25T22:20Z
 size: S
@@ -101,3 +101,28 @@ is refused: "an `unknown` value used as the operand of a cast". `literalUnionKey
 - Deviations: 1, 2, 3 and 5 accepted. 4 (a field with no conversion into the carrier stays TSL-E512) accepted: it is refused wherever such a value is passed at `unknown`.
 - Baseline-only: not judged (no full check, §9.2).
 - Next: the implementer closes F1 to F3; the next review repeats steps 1 to 4 for the new diff, then runs the pre-merge gate.
+
+### 2026-12-25T23:19Z · wf179-impl-T-P6-224 · in-progress → review
+- Did: `packages/front/src/lower/expr.ts`, the two task fixtures and tests, the provenance row.
+  - F1: `memberReadTypes` (was `memberReadType`) reads an arm at the kinds its field holds that the test left, of any number. All: the declared type. None: no arm. One: that member. Several: the union of the field's own members of them. A nil beside them: an option. Both nils alone have no type: two reads behind `t.a === undefined`.
+  - Decision on a strict subset of several kinds (`{ a: string | number | boolean; b: bigint }` after `typeof t[k] !== "boolean"`): the union is NAMED. `keptUnion` gives the checker's parts of the field to the type mapper (`declaredUnionOf` / `mapNamedUnion` / `mapUnion`), so it is the declaration `t.a` has after the same test. No refusal, no second naming rule. The rule "every kind of the read: the read's type" is this case too: the field's own members are used, not the read's.
+  - Same cause, found by the probe and covered: objects had no kind, so `{ a: X | undefined; b: X }` after `!== undefined` was TSL-E512 for a tagged union, a map, a set, a tuple, a function, an `Effect` and a `RegExp`; and a test of the tag (`t[k].kind === "circle"`, `switch`) was TSL-E512 for every tagged union. A variant is now a kind, by its tag; any other object is a kind by its type. An object of another family than the read's is never dropped: it keeps its arm, and the translator refuses it as before.
+  - A function field after `typeof t[k] === "string"` or `=== undefined` no longer keeps an arm (rows `undecided`, `undecidedMember` changed): it is no such value.
+  - F2: rows `left*`, `object*`, `tag*`, `lieLeft` (translate, against Node) and `left*`, `object*`, `tag*`, `claimed*` (front, arm types). Doc comments of `memberReadTypes` and `literalUnionKeyedRead` rewritten.
+  - F3: the call is removed. No code of `packages/front/src` declares an `alias`, the mapper gives an alias as its target; a type that named one would say no kinds, and its arm would stay as declared (loud).
+- Acceptance:
+  - the two task test files with both `literal-union-keyed-record-access` files → exit 0, 55 passed
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-224` → exit 0. `run-check.mjs --step` 10 11 12 13 60 70 71 (both) 72 73 74 77 79 82 83 84 85 86 88 → exit 0 each. Hygiene and step 70 failed first on `kind === "record"`; the variable was renamed and both pass. The runs below and the other steps are from before that rename; typecheck, hygiene, step 70, the mutants and the four files above are from after it.
+  - `unknown*`, `untagged*`, `literal-union*`, `math*`, `lower-expr*` of front, `unknown*`, `named-unknown*`, `literal-union*`, `math*` of translate, `tests/vitest-projects.test.ts` → exit 0, 532 passed; `packages/front/test/lower-panic*` → exit 0, 406 passed; `packages/translate/test/mutation-expr-s*` → exit 0, 281 passed; the source guards → exit 0, 267 passed; `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+- Tree: c5cda7309e2eaf52fe664ef3b930bea7197a46e4 (before this entry); base 52408dd5f
+- Baseline-only: not judged (no full check, §9.2)
+- Mutations of the new rule (hand-applied, 44): 39 killed by a test, 2 by `tsc` (each `"code" in …` return dropped), 3 survive.
+  - Every case of the intersection is killed by `unknown-field-by-union-key.test.ts` (front): no narrowing, none kept, first of several, always the union, union of all parts, the read's type for several, no declared name, each nil lost, both nils as one, the split read (second lost, negated, swapped, reversed), an arm of no kind kept, undecided dropped or always kept, each object type, a variant without its tag. `map` is killed by the translate file.
+  - Survivors, equivalent: (1) the early return where every kind is kept: rebuilding gives the same declaration; it spares checker queries. (2) the tag field left out of a variant's kind: its family already keeps a variant told by another field (row `tagOther`). (3) a union member that says no kind skipped instead of ending the search: the mapper builds no union with one.
+- Regenerated artifacts: unchanged. Hub `packages/front/src/lower/expr.ts`: clean, from `git merge-tree` with T-P6-206 and with `main`.
+- Flakes: none.
+- Deviations: none.
+- Open: still refused, for reasons outside the arms: `typeof` and `=== "x"` on a value that may be both nils (TSL-E500, for a parameter too); `t?.[k]` whose value may be both nils (TSL-E500); a call `t[k]()` (TSL-E213; `t.a()` is refused too, TSL-E214); two function fields whose types are written out twice instead of by one alias (TSL-E103, also with no test); a sub-union told by another tag field (row `tagOther`; `t.a` is refused too).
+- Next: the reviewer runs the pre-merge gate of §9.2 on the rebased tree.
