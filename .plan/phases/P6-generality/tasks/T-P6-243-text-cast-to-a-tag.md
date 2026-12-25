@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-P6-232]
+depends_on: [T-P6-232, T-P6-228]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"

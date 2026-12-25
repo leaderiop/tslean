@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-222, T-P6-223]
+depends_on: [T-P6-222, T-P6-223, T-P6-227]
 human_gate: null
 touches:
   - "packages/tsir/src/decls.ts"
