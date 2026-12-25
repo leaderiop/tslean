@@ -52,8 +52,17 @@ export function inAndAfterTry(v: number): number { let r = 0; const f = (n: numb
 - `destructured`: the array of functions again, read by a pattern.
 - `inAndAfterTry` ("Type mismatch"): in a `try` that carries locals the block's error type is a pair, and the first call gives it to `f`, which the later call needs at the function's own error type. A `let` of Lean has one error type. An ascribed `f` is accepted (the block's lift carries its errors: `throwsIntoTry` of T-P6-169's fixture). A function called only inside such a `try` needs nothing.
 
+The last review of T-P6-169 found one more, the same on main (added 2026-12-25 by `wf157-rev-T-P6-169`): a comparison with a nil is emitted as `false` or `true` without its operand, so a use inside that operand names no type, though `usesFixResult` counts it. Any result type that fixes the operator is affected:
+
+```ts
+export function notUnderNil(v: number): number { const f = (n: number): number => { throw new Error("x") }; return !f(v) === undefined ? 1 : 2 }
+export function concatUnderNil(v: number): number { const f = (n: number): string => { throw new Error("x") }; return "a" + f(v) === null ? 1 : 2 }
+```
+
+An arithmetic or relational operand (`f(v) + 1 === undefined`, `f(v) < 3 === null`) is bound before the comparison and is accepted.
+
 ## Read first
-- `leavesFunctionOpen`, `usesFixErrorType` and `holdsOnlyNils` in `packages/translate/src/stmt.ts` (T-P6-163, T-P6-169)
+- `leavesFunctionOpen`, `usesFixErrorType`, `usesFixResult` and `holdsOnlyNils` in `packages/translate/src/stmt.ts` (T-P6-163, T-P6-169)
 
 ## Instructions
 1. Record the failures red through the real compiler (every function above), with a tuple and a nested array of functions, and with an argument that is a nil.
