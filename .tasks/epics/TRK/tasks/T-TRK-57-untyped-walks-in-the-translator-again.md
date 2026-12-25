@@ -3,7 +3,7 @@ id: T-TRK-57
 title: "The three untyped walks over TSIR that the translator grew outside program.ts go through walk.ts, and the walk guard catches their spelling"
 phase: TRK
 lane: translate
-status: review
+status: done
 owner: wf157-impl-T-TRK-57
 claimed_at: 2026-12-25T01:45Z
 size: S
@@ -72,10 +72,10 @@ These walks ask about locals, not about declarations, and no wrong output is kno
 
 ## Acceptance criteria
 - [x] `rg -n 'Object\.(keys|values|entries)\((node|o|value|view)\b' packages/translate/src -g '!program.ts'` → only the comment at `facade.ts:455`
-- [ ] `npx vitest run packages/tsir/test/walk-guard.test.ts packages/translate/test/typed-walks.test.ts packages/translate` → exit 0; the guard is shown red on the three removed lines (handoff)
+- [x] `npx vitest run packages/tsir/test/walk-guard.test.ts packages/translate/test/typed-walks.test.ts packages/translate` → exit 0; the guard is shown red on the three removed lines (handoff)
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 (byte-identical)
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0: deferred to the sentinel (§9.2)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -116,3 +116,28 @@ These walks ask about locals, not about declarations, and no wrong output is kno
   3. The assignment called this a fix of reviewer findings on an existing branch; there was neither, so it was a new claim, after T-P6-163 was done.
 - Open: none
 - Next: run the two package suites.
+
+### 2026-12-25T02:12Z · wf157-rev-T-TRK-57 · review → done
+- Did: reviewed the diff against the deliverables and the schema: the ids of a local in a body stand in `let.id`, a place's `local`, `forOf.binding`, `try.catchBinding`, `var.ref`, `call.callee`, a lambda's `params[].id` and `captures`, and `mentionsLocal` reads all of them; no type holds one. A function holds statements and expressions only in `body` and `specs`, a constant in `value`: `assignsLocal` walks all of them. Verdict: approved, merged under §9.2. Added one test row (below).
+- Acceptance:
+  - `rg -n 'Object\.(keys|values|entries)\(' packages/translate/src` → outside `program.ts` only tables, files and the comment at `facade.ts:455`
+  - `npx vitest run packages/tsir/test/walk-guard.test.ts packages/translate/test/typed-walks.test.ts` → exit 0, 128 tests before the added row
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/tsir` → exit 0, 43 files, 2178 tests; the same with `packages/translate` → exit 0, 255 files, 3931 tests (tree on main f42345fd3)
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check` → exit 0; check-steps 53 and 74 → exit 0
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-TRK-57` → exit 0
+  - the static steps of §9.2 rule 3 → exit 0; the 8 fixed test files of the wave's gate → exit 0, 312 tests
+  - main moved (T-P6-161, T-P6-164, in `packages/translate`): rebased onto b7f3a24d9 and ran again the static steps with 53 and 74 → exit 0, and the two new test files with `walk-guard`, `typed-walks`, `mutation-stmt*`, `unknown-*`, `stmt`, `local-*`, `sourcemap`, `spread-calls`, `vitest-projects`, `t-p5-08-adapter-boundary` → exit 0, 26 files, 434 tests. The whole suites were not run a second time (§9.2 rule 3).
+  - `TSL_CHECK_PROFILE=ci pnpm check`: deferred to the sentinel (§9.2)
+- Tree: 122654931fae3c83b0fe74075c2bc6575874c251 (before this entry); base b7f3a24d9
+- Baseline-only: yes for the two package suites (no failure); no full check was run
+- Probes: 30 hand mutants, 25 killed at first, 5 survivors closed.
+  - 12 in `stmt.ts` / `unknown-match.ts` (target root, lambda parameters, captures, the root expression, the root list, a flag that the last node overwrites, the two mentions `written` asks for, the assignment test of `matchable`, the extractor, the root expression of `readsNarrowed`): all killed, by `typed-walks`, `mutation-stmt-pure` or `unknown-constructor-match`
+  - 8 in the guard: 3 killed; 5 survived (names dropped from the rule, two letters made one, the `!`). New row "the translator's rule flags each usual name of a node, a name of one or two letters, and a non-null assertion" kills the 5, and 7 more that each drop one name
+  - each of the three removed lines put back in its file → the scan is red
+  - throwaway probe: `Object.entries(o)` inserted after each of 601 closing lines of `packages/translate/src` (without `program.ts`) is reported every time, so the comment stripper hides no code there
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: none
+- Deviations: 1 (a string that spells the id is no mention) accepted: the old "yes" was only conservative, no such string reads the local, and the corpus is byte-identical. 2 (the claim at 15.6 % idle) noted: a breach of §14 with no effect on the result. 3 accepted. 4, from the implementer's report and not in its entry: it did not run the whole suites that §7 (c) may ask for; both ran here, green.
+- Open: `exprNames` has a default, so a new kind of expression that holds a local's id compiles in `stmt.ts`; the sample table of `typed-walks.test.ts` is what stops it (it does not type-check without the new kind).
+- Next: none
