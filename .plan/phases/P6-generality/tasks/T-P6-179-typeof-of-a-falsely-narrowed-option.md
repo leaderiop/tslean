@@ -3,7 +3,7 @@ id: T-P6-179
 title: "typeof of an option a false predicate narrowed answers by the claimed type, not by the value"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf164-impl-T-P6-179
 claimed_at: 2026-12-25T05:12Z
 size: S

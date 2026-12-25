@@ -1349,7 +1349,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // A test of a value whose union the checker narrowed (`typeof x` after an earlier `typeof` test) reads the constructor
       // the value has in the union that holds it: the declared one while it may still be absent (`heldType`, T-P6-97).
-      const a = emitExpr(expr.arg, ctx, { held: true })
+      // A read narrowed to a nil is taken as its value (`narrowedNil`): the type decides the test, so a present value a type
+      // predicate falsely claimed to be the nil is a model failure, not the nil's answer (T-P6-179).
+      const a = emitExpr(expr.arg, ctx, { held: !isNilType(expr.arg.type) })
       const held = heldType(expr.arg, ctx)
       // A test of an `unknown` value (T-P0-45) inspects the carrier `TsLean.Unknown` at run time: `typeof x` is its
       // `typeOf` (ECMA-262 §13.5.3, total over the carrier), the others its constructor predicates.
@@ -1367,7 +1369,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (expr.op === "typeof") {
         const tag = typeofTerm(held, arg(a.doc), ctx)
         if (tag !== undefined && expr.value === null) return { bindings: a.bindings, doc: raw(tag) }
-        if (tag !== undefined && typeofUnionOperand(expr.arg.type, ctx)) {
+        // Of the type the operand is held at: narrowed to one kind (`x: string | null`), a type predicate may have claimed it
+        // falsely, and the value still has its own constructor (T-P6-179).
+        if (tag !== undefined && typeofUnionOperand(held, ctx)) {
           return { bindings: a.bindings, doc: paren(binop("==", raw(tag), raw(jsStringTerm(String(expr.value))))) }
         }
       }
