@@ -3,7 +3,7 @@ id: T-P6-246
 title: "A written parameter named by an emitter word (`some`) is refused as not uniquely owned: the renaming for emission leaves the ownership facts at the old id"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf183-impl-T-P6-246
 claimed_at: 2026-12-25T22:21Z
 size: S

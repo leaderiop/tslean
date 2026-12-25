@@ -1,4 +1,4 @@
-import type { ExprField, LocalId, ObjectSource, Place, TsirExpr, TsirFunction, TsirParam, TsirStmt } from "@ts-lean/tsir"
+import type { ExprField, LocalId, ObjectSource, OwnershipFacts, Place, TsirExpr, TsirFunction, TsirParam, TsirStmt } from "@ts-lean/tsir"
 import { assertNever } from "./refusal.ts"
 import { idName } from "@ts-lean/tsir"
 
@@ -57,12 +57,20 @@ interface Env {
 
 /** The binding table of one walk: the visible bindings, how many of them
  * hold each emitted name (a multiset: the hidden-outer entries repeat a
- * name), the undo log, and the path of live handles. */
+ * name), the undo log, and the path of live handles. `bindings` is every
+ * binding the walk has made, in order; leaving a scope does not take from it. */
 interface Table {
   readonly bound: Map<string, string>
   readonly taken: Map<string, number>
   readonly log: { readonly key: string; readonly before: string | undefined }[]
   readonly path: Scope[]
+  readonly bindings: Binding[]
+}
+
+/** One binding of a function: its id and the id it is emitted under. */
+interface Binding {
+  readonly id: LocalId
+  readonly emitted: LocalId
 }
 
 class Scope implements Env {
@@ -80,7 +88,7 @@ class Scope implements Env {
 
   /** The empty environment of a new walk. */
   static root(): Scope {
-    const table: Table = { bound: new Map(), taken: new Map(), log: [], path: [] }
+    const table: Table = { bound: new Map(), taken: new Map(), log: [], path: [], bindings: [] }
     const scope = new Scope(table, 0, 0)
     table.path.push(scope)
     return scope
@@ -123,9 +131,11 @@ function put(t: Table, key: string, value: string | undefined): void {
  * (`LeanNames.isVocabulary`: the root namespace is part of it)? */
 export type IsVocabulary = (name: string) => boolean
 
-/** A function whose local ids are its emitted names. */
+/** A function whose local ids are its emitted names: in its parameters, its
+ * body, its effect summary and its ownership facts. */
 export function withEmissionNames(fn: TsirFunction, isVocabulary: IsVocabulary): TsirFunction {
-  let env: Env = Scope.root()
+  const root = Scope.root()
+  let env: Env = root
   const params: TsirParam[] = []
   for (const p of fn.params) {
     const [next, id] = bind(env, p.id, isVocabulary)
@@ -133,15 +143,37 @@ export function withEmissionNames(fn: TsirFunction, isVocabulary: IsVocabulary):
     params.push({ ...p, id })
   }
   const renamed = (id: LocalId): LocalId => (env.get(id) ?? id) as LocalId
+  const body = walks(isVocabulary).stmts(fn.body, env)[0]
   return {
     ...fn,
     params,
-    body: walks(isVocabulary).stmts(fn.body, env)[0],
-    // The effect summary and the ownership facts name parameters (and, for
-    // ownership, top-level locals); a parameter keeps its id (it is bound
-    // first), and the other ids are not read by the emission.
+    body,
+    // The effect summary names parameters; the ownership facts name any binding
+    // of the function, so they are read off the whole walk (T-P6-246).
     effects: { ...fn.effects, mutatesParams: fn.effects.mutatesParams.map(renamed) },
+    ownership: fn.ownership === null ? null : factsUnderEmissionNames(fn.ownership, root.table.bindings),
   }
+}
+
+/** The ownership facts of a function whose `bindings` were named for emission.
+ *
+ * Several bindings can be emitted under one name (`l:x` and `l:x#2` in sibling
+ * scopes), and their facts can differ. A fact of the name must hold for
+ * whichever of them it means: the name is owned (borrowed) when every binding
+ * of it is, and escapes when one of them does. So the lists stay disjoint
+ * (spec 007 §2), and none allows more than the facts it came from. A repeated
+ * id (an earlier spelling) says its fact of each of its bindings. */
+function factsUnderEmissionNames(facts: OwnershipFacts, bindings: readonly Binding[]): OwnershipFacts {
+  const some = (list: readonly LocalId[]): LocalId[] => {
+    const listed = new Set(list)
+    return [...new Set(bindings.filter((b) => listed.has(b.id)).map((b) => b.emitted))]
+  }
+  const every = (list: readonly LocalId[]): LocalId[] => {
+    const listed = new Set(list)
+    const denied = new Set(bindings.filter((b) => !listed.has(b.id)).map((b) => b.emitted))
+    return some(list).filter((name) => !denied.has(name))
+  }
+  return { ownedLocals: every(facts.ownedLocals), borrowedLocals: every(facts.borrowedLocals), escapingLocals: some(facts.escapingLocals) }
 }
 
 /** A constant initialiser whose lambda parameters are named for emission. */
@@ -179,6 +211,7 @@ function bind(env: Env, id: string, isVocabulary: IsVocabulary): [Env, LocalId] 
   const hidden = t.bound.get(id)
   if (hidden !== undefined) set(`\u0000${hidden}`, hidden)
   set(id, emitted)
+  t.bindings.push({ id: id as LocalId, emitted: emitted as LocalId })
   const next = new Scope(t, scope.depth + 1, t.log.length)
   t.path.push(next)
   return [next, emitted as LocalId]
