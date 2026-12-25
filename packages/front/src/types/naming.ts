@@ -63,18 +63,19 @@ const identifierOf = (declaration: Node | undefined): string | undefined => {
 
 /** The names a top-level declaration goes by in its module (T-P6-148): its identifier, which its id, its outcome row and a
  * source reference spell, and for `export default class C` (or `interface I`) also `default`, the name of its symbol. Two
- * declarations of one file merge when they share one: two default exports are one symbol, whatever each is called. */
+ * declarations of one file merge when they share one: two default exports are one symbol, whatever each is called, and a class without a name
+ * (`export default class { … }`) too. */
 export function declarationNames(statement: Node): readonly string[] {
   const name = identifierOf(statement)
-  if (name === undefined) return []
   const modifiers = (statement as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []
-  return modifiers.some((modifier) => modifier.kind === SyntaxKind.DefaultKeyword) ? [name, DEFAULT_EXPORT] : [name]
+  const isDefault = modifiers.some((modifier) => modifier.kind === SyntaxKind.DefaultKeyword)
+  return [...(name === undefined ? [] : [name]), ...(isDefault ? [DEFAULT_EXPORT] : [])]
 }
 
-/** The name the program and a refusal give `declaration`, whose symbol is named `symbolName` (T-P6-148): its identifier for a
- * default export (`default` when it has none: `export default 1`), else the symbol's name. */
+/** The name the program and a refusal give `declaration` (T-P6-148): its identifier, never the `default` a default export's
+ * symbol is named; `symbolName`, the name of its symbol, when it has no identifier (`export default 1`). */
 export function declaredName(symbolName: string, declaration: Node | undefined): string {
-  return symbolName === DEFAULT_EXPORT ? (identifierOf(declaration) ?? symbolName) : symbolName
+  return identifierOf(declaration) ?? symbolName
 }
 
 /** The id of the declaration `name` of `sourceFile`: a file outside the repository

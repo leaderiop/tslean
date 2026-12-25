@@ -151,6 +151,16 @@ describe("a named class that is the default export (T-P6-148)", () => {
     expect(messages).toContainEqual(expect.stringMatching(/^src\/b\.ts:2 TSL-E218 .*w: it depends on `default`, which spells `1e999`/))
   })
 
+  it.each(["class", "class C"])("a class that extends a merged default export (`export default %s`) is refused for the member its record would not hold", async (declaration) => {
+    const e = await project({
+      "a.ts": [`export default ${declaration} { readonly v: number = 1 }`, "export default interface J { readonly w?: number }"],
+      "b.ts": ['import B from "./a.ts"', "export class D extends B {}", "export const f = (d: D): number => d.v"],
+    })
+    expect(rows(e)).toEqual(expect.arrayContaining(["t:b.ts#D refused TSL-E121", "v:b.ts#f refused TSL-E107"]))
+    expect(diagnosticsOf(e)).toContainEqual(expect.stringContaining("class D has the member w that its class body does not define"))
+    expect(recordsOf(e)).toEqual(["t:a.ts#J"])
+  })
+
   it("a default export whose collection a checker panic interrupts is refused at every reference", async () => {
     const e = await projectUnderPanic({ "a.ts": ["export default interface I { readonly v: number }", "export const f = (i: I): number => i.v"] }, "I")
     expect(rows(e)).toEqual(["t:a.ts#I refused TSL-E241", "v:a.ts#f refused TSL-E241"])
