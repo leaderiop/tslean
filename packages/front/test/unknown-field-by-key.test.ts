@@ -51,6 +51,12 @@ describe("a field declared `unknown` read by a literal key (T-P6-214)", () => {
     for (const spelling of SPELLINGS) expect(fieldTypes(fn(e, `${form}${spelling}`), "v"), `${form}${spelling}`).toEqual(types)
   })
 
+  it("a read under `?.` keeps its chain, and no other read has one", async () => {
+    const e = await extracted()
+    const chained = SPELLINGS.map((spelling) => (/"optionalChain":(true|false)/.exec(JSON.stringify(fn(e, `notUndefined${spelling}`).body)) ?? [])[1])
+    expect(chained).toEqual(SPELLINGS.map((spelling) => String(spelling.startsWith("Chain"))))
+  })
+
   it("a field declared at records with no tag is read at their open record in either spelling", async () => {
     const e = await extracted()
     const open = fieldTypes(fn(e, "styleByKey"), "style")[0]
