@@ -60,13 +60,22 @@ describe("a read of a fresh container that the catalogue classifies keeps it fre
     expect(REFUSED_CLASS.map((name) => [name, statusOf(name), js[name]!(0)])).toEqual(REFUSED_CLASS.map((name) => [name, { status: "refused", codes: ["TSL-E217"] }, 90]))
   })
 
-  it("a program class that merges with a lib interface is no built-in constructor", async () => {
+  it("a program class or variable that merges with a lib interface is no built-in constructor; a merged program interface changes nothing", async () => {
     const { statusOf } = await fixture()
     const rel = `${DIR}/script.ts`
-    expect(statusOf("scriptedRead", rel)).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    const refused = { status: "refused", codes: ["TSL-E217"] }
+    const rows: readonly (readonly [string, unknown, number])[] = [
+      ["scriptedRead", refused, 90],
+      ["scriptedVariableRead", refused, 90],
+      ["scriptedPrintedRead", refused, 90],
+      ["scriptedReturnedRead", refused, 90],
+      ["scriptedDictRead", { status: "extracted", codes: [] }, 26],
+    ]
     // A script exports nothing: Node runs its text with one more line.
-    const source = `${readFileSync(join(REPO, rel), "utf8")}\nconsole.log(scriptedRead(0))`
+    const source = `${readFileSync(join(REPO, rel), "utf8")}\nconsole.log(JSON.stringify([${rows.map(([name]) => `${name}(0)`).join(", ")}]))`
     const run = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module-typescript", "-e", source], { encoding: "utf8" })
-    expect(run.stdout.trim(), run.stderr).toBe("90")
+    expect(run.stderr).toBe("")
+    const js = JSON.parse(run.stdout) as readonly number[]
+    expect(rows.map(([name], i) => [name, statusOf(name, rel), js[i]])).toEqual(rows)
   })
 })

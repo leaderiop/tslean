@@ -690,7 +690,7 @@ class ModuleInitAnalysis {
         const args = (bare as unknown as { readonly arguments?: readonly Node[] }).arguments ?? []
         const callee = strip((bare as unknown as { readonly expression: Node }).expression)
         // A program class fills its objects itself (a field initializer, its constructor), here perhaps with module state (T-P6-170).
-        return args.length === 0 && callee.kind === SyntaxKind.Identifier && this.classDeclarationOf(callee) === undefined && this.builtinAllocator(callee)
+        return args.length === 0 && callee.kind === SyntaxKind.Identifier && this.builtinAllocator(callee)
       }
       case SyntaxKind.ConditionalExpression: {
         const view = bare as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
@@ -715,12 +715,21 @@ class ModuleInitAnalysis {
     return this.builtinAllocator(callee)
   }
 
-  /** A built-in constructor whose `new` (or `super()`) allocates. */
+  /** A built-in constructor whose `new` (or `super()`) allocates. A lib declaration of the name is not enough: in a script a
+   * program's class or variable merges with a lib interface of its name (`WeakKeyTypes`, `ArrayLike`), and `new` runs the
+   * program's value. A program interface that merges (an augmented `Map`) adds no value. */
   private builtinAllocator(identifier: Node): boolean {
     const name = textOf(identifier) ?? ""
     if (name === "Proxy" || name === "Object" || name === "Function") return false
     const symbol = certain(() => this.adapter.symbolAt(identifier))
-    return symbol !== undefined && isEsDeclaration(this.adapter, certain(() => this.adapter.canonicalSymbol(symbol)))
+    if (symbol === undefined) return false
+    const target = certain(() => this.adapter.canonicalSymbol(symbol))
+    return this.programDeclarations(target).every((declaration) => declaration.kind === SyntaxKind.InterfaceDeclaration) && isEsDeclaration(this.adapter, target)
+  }
+
+  /** The declarations of a symbol in the program's own files (no lib, no declaration file). */
+  private programDeclarations(target: SymbolRef): readonly Node[] {
+    return certain(() => this.adapter.declarationsOf(target, (path) => this.files.has(path.toLowerCase())))
   }
 
   /** The program class declaration an identifier names, if any. */
@@ -728,7 +737,7 @@ class ModuleInitAnalysis {
     const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol === undefined) return undefined
     const target = certain(() => this.adapter.canonicalSymbol(symbol))
-    for (const declaration of certain(() => this.adapter.declarationsOf(target, (path) => this.files.has(path.toLowerCase())))) {
+    for (const declaration of this.programDeclarations(target)) {
       if ((declaration.kind === SyntaxKind.ClassDeclaration || declaration.kind === SyntaxKind.ClassExpression)) return declaration
     }
     return undefined
