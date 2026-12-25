@@ -33,6 +33,8 @@ const ROWS: readonly Row[] = [
   ...each(["absent"], [undefined, ...STYLES]),
   ...each(["held", "passedField"], STYLES.map((f) => ({ f }))),
   ...each(["each", "looped"], [[], STYLES]),
+  ...each(["chained", "chainedElse"], [{}, ...STYLES.map((f) => ({ f }))]),
+  ...each(["nilRead"], [{ n: undefined, a: "full" }, { n: "long", a: "full" }, { n: undefined, b: "full" }, { n: "long", b: "full" }]),
   ...each(["ofCall"], [0, 1, 2]),
   ...each(["record"], [{ on: { n: 1 } }, { off: { n: 2 } }]),
   ...each(["reassigned"], [true, false]),

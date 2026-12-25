@@ -62,6 +62,12 @@ describe("`in` on records with no tag (T-P6-178)", () => {
     expect(reliances(e, "builtHere")).toEqual([])
   })
 
+  it("reads the field under parentheses, through a chain whose receiver is present, and beside a field that admits `undefined`", async () => {
+    const e = await extracted()
+    for (const name of ["inParens", "chainOfPresent", "chained", "nilRead"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
+    expect(reliances(e, "nilRead")).toEqual(["its presence"])
+  })
+
   it("a generic body whose instance is the union tests the field by a comparison with `undefined`", async () => {
     const e = await extracted()
     expect(outcome(e, "genericAt")).toMatchObject({ status: "extracted" })
@@ -84,9 +90,17 @@ describe("what stays refused (T-P6-178)", () => {
     refused(await extracted(), ["closed", "tagged"], "TSL-E201")
   })
 
+  it("a type parameter whose instance is the union: `in` is TSL-E201, a comparison of the field with another constant TSL-E305", async () => {
+    const e = await extracted()
+    const instance = (name: string) => e.outcomes.filter((o) => o.decl.includes(`:${INPUT}#${name}__`))
+    expect(instance("genericIn")).toMatchObject([{ status: "refused", codes: ["TSL-E201"] }])
+    expect(instance("compared")).toMatchObject([{ status: "refused", codes: ["TSL-E305"] }])
+    refused(e, ["genericInAt", "comparedAt"], "TSL-E217")
+  })
+
   it("the narrowed value where a member, or another union, is asked for: TSL-E305", async () => {
     const e = await extracted()
-    const reads = ["passed", "returned", "destructured", "indexed", "intoOther", "chained"]
+    const reads = ["passed", "returned", "destructured", "indexed", "intoOther", "chainOfAbsent"]
     refused(e, reads, "TSL-E305")
     for (const name of reads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
   })

@@ -52,6 +52,16 @@ export function absent(x?: StyleObj): string {
 export function held(h: { readonly f: StyleObj }): string {
   return "date" in h.f ? h.f.date : h.f.time
 }
+export function chained(h: { readonly f?: StyleObj }): string {
+  return h?.f !== undefined && "date" in h?.f ? h?.f?.date : "none"
+}
+export function chainedElse(h: { readonly f?: StyleObj }): string {
+  return h.f !== undefined && "date" in h.f ? (h?.f?.date ?? "nil") : "none"
+}
+export type Nil = { n: Style | undefined; a: Style } | { n: Style | undefined; b: Style }
+export function nilRead(x: Nil): string {
+  return "a" in x ? `a ${x.n === undefined}` : `b ${x.n === undefined}`
+}
 export function byKey(x: StyleObj): string {
   return "date" in x ? x["date"] : x["time"]
 }

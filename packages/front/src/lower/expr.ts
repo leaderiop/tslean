@@ -572,17 +572,15 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
     if (read !== type && "code" in read) return read
     return { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
-  if (optionalChain) return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
   return { k: "field", obj: atOpenRecord(ctx, view.expression, obj, name, type), name, optionalChain, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
 }
 
-/** The node whose symbol declares the place `node` reads (parentheses skipped): a name, or the property of `o.f`. */
+/** The node whose symbol declares the place `node` reads (parentheses skipped): a name, or the property of `o.f` and `o?.f`. */
 function placeName(node: Node): Node | undefined {
   const place = stripParens(node)
   if (place.kind === SyntaxKind.Identifier) return place
   if (place.kind !== SyntaxKind.PropertyAccessExpression) return undefined
-  const view = place as unknown as { readonly name: Node; readonly questionDotToken?: unknown }
-  return view.questionDotToken === undefined ? view.name : undefined
+  return (place as unknown as { readonly name: Node }).name
 }
 
 /** The open record the place `node` reads is declared at, absent or not, alone or beside primitives (T-P6-160). */
@@ -607,10 +605,9 @@ function wholeAtOpenRecord(ctx: LowerContext, node: Node, type: TsirType): TsirT
 /** The receiver `obj` of a read `node.name` typed `read`, at the open record the place is declared at (records with no tag,
  * T-P6-160) where the checker narrowed it: `x.date` after `"date" in x`, after `const x: StyleObj = { date }` or after a type
  * predicate (T-P6-178). The narrowed member has no value of its own in the model, so the field is read from the record, as
- * the present field: the translator unwraps it, and a wrong narrowing is a model failure. Any other receiver, and a read at
- * another type than the field's, is returned as it is (`narrowedOpenRecord`, `ownership/exact.ts`, refuses it). */
+ * the present field: the translator unwraps it, and a wrong narrowing is a model failure. Any other receiver, one
+ * that may be absent (`x?.f`), and a read at another type than the field's, is returned as it is (`narrowedOpenRecord`, `ownership/exact.ts`, refuses it). */
 function atOpenRecord(ctx: LowerContext, node: Node, obj: TsirExpr, name: string, read: TsirType): TsirExpr {
-  if (obj.k !== "var" && obj.k !== "field") return obj
   if (isTypeDiagnostic(obj.type) || isTypeDiagnostic(read) || obj.type.k === "option") return obj
   const open = declaredOpenRecord(ctx, node)
   const slot = open?.fields.find((field) => field.name === name)
@@ -769,7 +766,7 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
     if (typeof name !== "string") return name
     const optionalChain = view.questionDotToken !== undefined
     const type = deferredType(typeAt(ctx, node))
-    return { k: "field", obj: optionalChain ? arr : atOpenRecord(ctx, view.expression, arr, name, type), name, optionalChain, type, span: ctxSpan(ctx, node) }
+    return { k: "field", obj: atOpenRecord(ctx, view.expression, arr, name, type), name, optionalChain, type, span: ctxSpan(ctx, node) }
   }
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index

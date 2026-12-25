@@ -15,6 +15,13 @@ export function builtHere(): string {
   const x: StyleObj = { date: "full" }
   return "time" in x ? "" : x.date
 }
+export const inParens = (x: StyleObj): string => ("date" in x && "time" in (x) ? (x).time : "")
+/** A chain whose receiver the test proves present. */
+export const chainOfPresent = (h: { f?: StyleObj }): string => (h?.f !== undefined && "date" in h?.f ? h?.f?.date : "")
+export const chained = (h: { f?: StyleObj }): string => (h.f !== undefined && "date" in h.f ? (h?.f?.date ?? "") : "")
+/** A field every member requires at `S | undefined`, read at that type in a branch. */
+export type Nil = { n: S | undefined; a: S } | { n: S | undefined; b: S }
+export const nilRead = (x: Nil): boolean => ("a" in x ? x.n === undefined : false)
 const isDate = (x: StyleObj): x is { date: S } => true
 export const byPredicate = (x: StyleObj): string => (isDate(x) ? x.date : "")
 export const element = (xs: readonly StyleObj[]): string => {
@@ -26,11 +33,22 @@ export function generic<T extends { v: string; min?: number }>(t: T): number {
   return t.min !== undefined ? t.min : undefined === t.min ? 1 : 2
 }
 export const genericAt = (b: Bound): number => generic(b)
+/** `in` at a type parameter: the parameter names no members, so TSL-E201 at the instance. */
+export function genericIn<T extends Bound>(t: T): boolean {
+  return "min" in t
+}
+export const genericInAt = (b: Bound): boolean => genericIn(b)
 /** The whole value where the union itself is asked for, absent or not, alone or beside a string. */
 const lengthOf = (x: string | StyleObj | undefined): number => (typeof x === "string" ? x.length : 0)
 export const passedOn = (x: StyleObj): string => ("date" in x ? branches(x) : "")
 export const passedBeside = (x: StyleObj): number => ("date" in x ? lengthOf(x) : 1)
 export const passedFrom = (x?: string | StyleObj): number => (typeof x === "object" && "date" in x ? lengthOf(x) : 1)
+
+/** A generic body that compares the field with another constant reads its value. */
+export function compared<T extends { v: string; min?: number }>(t: T): boolean {
+  return t.min === Infinity
+}
+export const comparedAt = (b: Bound): boolean => compared(b)
 
 // Another key: TSL-E201.
 export const requiredByAll = (b: Bound): boolean => "v" in b
@@ -67,8 +85,9 @@ export const indexed = (xs: readonly StyleObj[]): string => (xs[0] !== undefined
 export type Zoned = { date: S } | { zone: S }
 const zoneOf = (x: Zoned): boolean => "zone" in x
 export const intoOther = (x: StyleObj): boolean => ("time" in x ? false : zoneOf(x))
-/** A field of an optional chain is not present because its receiver may be absent. */
-export const chained = (h: { f?: StyleObj }): string => (h.f !== undefined && "date" in h.f ? (h?.f?.date ?? "") : "")
+/** The receiver may be absent, so the field's own `undefined` is not the only one. */
+const isAOrNone = (x: Nil | undefined): x is { n: S | undefined; a: S } | undefined => true
+export const chainOfAbsent = (x?: Nil): boolean => (isAOrNone(x) ? x?.n === undefined : false)
 /** A wider value at a member: the test would answer for a field the value has and its type does not. */
 export const wide = (y: { date: S; other: number }): boolean => tested(y)
 export const wider = (y: { time: S }): boolean => tested(y)
