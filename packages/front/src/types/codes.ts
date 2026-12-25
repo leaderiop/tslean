@@ -64,8 +64,8 @@ export const TYPE_CODES = {
     hint: "Use one of the supported generic types (Array, Map, Set, Record) or register the library model.",
   },
   "TSL-E113": {
-    title: "A map key must be a primitive type",
-    hint: "Use `string`, `number`, `boolean` or a string-literal union as the key type.",
+    title: "A map key or set element must be a string, a number or a boolean",
+    hint: "Use `string`, `number`, `boolean` or a string-literal union as the key or element type.",
   },
   "TSL-E114": {
     title: "Enums with non-string members are outside the verified subset",

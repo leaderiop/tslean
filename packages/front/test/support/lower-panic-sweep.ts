@@ -512,6 +512,7 @@ export function sites(): Site[] {
 const MESSAGE_ONLY = "the read only formats the message of a refusal the surrounding code raises either way"
 export const BARE: Readonly<Record<string, string>> = {
   "src/types/naming.ts|return typeDiagnostic(ctx, \"TSL-E113\", at, `${refName} key type ${ctx.adapter.typeText(members[0]!)}`)": MESSAGE_ONLY,
+  "src/types/naming.ts|if (isKeylessPrimitive(mapped)) return typeDiagnostic(ctx, \"TSL-E113\", at, `set element type ${ctx.adapter.typeText(elem)}`)": MESSAGE_ONLY,
   "src/types/map-type.ts|? typeDiagnostic(ctx, \"TSL-E100\", at, adapter.stringLiteralText(type) !== undefined ? \"unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, and no literal of the source spells this type, so its exact UTF-16 code units are unknown\" : \"unknown literal value\")": MESSAGE_ONLY,
   "src/types/map-type.ts|`${parts.map((p) => ctx.adapter.typeText(p)).join(\" | \")}: \\`${ctx.adapter.typeText(rest[0]!)}\\` itself admits ${[...inside].map((k) => (k === \"undef\" ? \"undefined\" : \"null\")).join(\" and \")} beneath the \\`${none === \"undef\" ? \"undefined\" : none === \"null\" ? \"null\" : \"null | undefined\"}\\` absent value (an instantiated type parameter or \\`void\\`)`,": MESSAGE_ONLY,
   "src/types/map-type.ts|rest.map((p) => ctx.adapter.typeText(p)).join(\" | \"),": MESSAGE_ONLY,

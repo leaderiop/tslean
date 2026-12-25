@@ -3,7 +3,7 @@ id: T-P6-168
 title: "The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf157-impl-T-P6-168
 claimed_at: 2026-12-25T01:45Z
 size: S

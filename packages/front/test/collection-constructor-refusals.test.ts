@@ -43,8 +43,8 @@ describe("constructor forms refuse by kind (T-BLT-24)", () => {
   const byKind: readonly (readonly [string, string])[] = [
     // C03.22: the argument is a Map of the right kind, so the element type is what does not fit.
     ["mapWiderKeyCopy", "new Map: a mismatched element type"],
-    // C03.23
-    ["setOptionalFromNums", "new Set: a mismatched element type: the array's element type differs from the constructed Set's"],
+    // C03.23; since T-P6-168 a set of an option has no type at all.
+    ["setOptionalFromNums", "new Set: a mismatched element type: the constructed Set's element type is not one the model represents"],
     // C03.26
     ["mapFromNull", "new Map: an undefined or null argument"],
     ["mapFromUndefined", "new Map: an undefined or null argument"],
