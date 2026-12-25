@@ -39,6 +39,7 @@ const CASES: readonly (readonly [string, Args])[] = [
   ["namedAX", [a, x]], ["flags", [true, false]], ["flags", [true, true]],
   ["maybeFirst", [[]]], ["maybeFirst", [[6, 7]]],
   ["trailingOmitted", [6]], ["trailingGiven", [6]], ["emptyOmitted", []],
+  ["inOrder", [1, 2]], ["inOrder", [0, 1]], ["inOrder", [1, 0]], ["inOrder", [0, 0]],
 ]
 
 /** The arguments a function value is applied to on both sides. */

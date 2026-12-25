@@ -247,3 +247,19 @@ export function emptyOmitted(): Effect.Effect<string, never, Port> {
     return yield* p.empty()
   })
 }
+function positive(n: number, name: string): Effect.Effect<number, string> {
+  return Effect.gen(function* () {
+    if (n > 0) return n
+    return yield* Effect.fail(name)
+  })
+}
+/** The arguments run in their order: where both fail, the failure is the first one's. */
+export function inOrder(m: number, n: number): Effect.Effect<string, never, Port> {
+  return Effect.catch(
+    Effect.gen(function* () {
+      const p = yield* PortTag
+      return yield* p.after({ v: yield* positive(m, "first") }, yield* positive(n, "second"))
+    }),
+    (e) => Effect.succeed(e),
+  )
+}

@@ -71,6 +71,10 @@ describe("the arguments of a port operation (T-P6-240)", () => {
   it("is asked of the operation alone: any other library or external call with a function receiver keeps its facts", () => {
     const facts: LibraryFlowFacts = { parameterTypes: () => [STR] }
     expect(landed(flowsOf(fnType([REC]), 1, facts))).toEqual([REC])
+    // A fact never stands in for the operation's own type.
+    expect(landed(flowsOf(fnType([]), 1, facts))).toEqual(["opaque"])
+    expect(landed(flowsOf(REC, 1, facts))).toEqual(["opaque"])
+    expect(landed(flowsOf(null, 1, facts))).toEqual(["opaque"])
     for (const call of [{ k: "libCall", model: "pkg:effect/Effect#succeed" }, { k: "extCall", ext: OP }] as const) {
       expect(landed(flowsOf(fnType([REC]), 1, facts, call))).toEqual([STR])
       expect(landed(flowsOf(fnType([REC]), 1, NO_LIBRARY_FACTS, call))).toEqual(["opaque"])
