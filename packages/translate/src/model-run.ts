@@ -4,7 +4,7 @@ import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
 import { conversion, declaredIndexKeepsOption, siteOf } from "./convert.ts"
-import { checkedClaims, consumedAt, namedType, namesCarrier, ofHeldKind, recordTags } from "./expr.ts"
+import { checkedClaims, checksResult, consumedAt, namedType, namesCarrier, ofHeldKind, recordTags } from "./expr.ts"
 import type { ConversionOverride } from "./expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
@@ -669,7 +669,7 @@ function landingOf(e: TsirExpr, home: TsirFunction | TsirConst, program: Program
   return siteOf(flowsOf(home, program), e)?.to
 }
 
-/** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr.ts#checkedClaims`): no term is made of the answer,
+/** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr.ts#checkedClaims`, `expr.ts#checksResult`): no term is made of the answer,
  * so the names it hands out are never read. `locals`: the type each local is held at. */
 function questionScope(home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames, locals: Map<string, TsirType>): DeclarationScope {
   return {
@@ -1772,10 +1772,8 @@ class Run {
     }
     if (!isFn(f)) throw new Undecided(`a call of \`${callee}\`, which is not a function`)
     const result = this.call(f, args, fr)
-    // The result a type predicate claims of a local function value (`expr.ts#claimedResult`, T-P6-197).
-    const declared = callee.startsWith("l:") ? scope.find(callee)?.t : undefined
-    const fn = declared === undefined ? undefined : this.present(declared)
-    if (fn?.k === "fn" && !this.holds(result, e.type)) return fail("unsupported", `calling \`${idName(callee)}\` at ${at(e)} (a result of a type it does not have)`)
+    // Judged only where the emission checks it, a type predicate having claimed another result: one given at `() => void` is dropped.
+    if (this.asked(scope, (ctx) => checksResult(e, ctx), false) && !this.holds(result, e.type)) return fail("unsupported", `calling \`${idName(callee)}\` at ${at(e)} (a result of a type it does not have)`)
     return result
   }
 

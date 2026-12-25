@@ -29,6 +29,7 @@ const isBoxR = (b: Box): b is BoxR => b.n === 1
 const isPairR = (p: readonly [W, number]): p is readonly [R, number] => p[1] === 1
 const isKindR = (x: string | W): x is string | R => typeof x === "string" || x.v === 1
 const makesR = (f: () => W): f is () => R => true
+const makesOneR = (f: (n: number) => W): f is (n: number) => R => true
 
 const tagOfA = (a: A): string => a._tag
 const tagOfU = (u: U): string => u._tag
@@ -178,6 +179,10 @@ function resultClaim(s: W): string {
   const f = (): W => s
   return makesR(f) ? tagOfR(f()) + "." : "no"
 }
+function maybeResultClaim(s: W): string {
+  const f: (() => W) | undefined = s.w === 2 ? () => s : undefined
+  return f !== undefined && makesR(f) ? tagOfR(f()) + "." : "no"
+}
 function filterClaim(s: W): number {
   return [s].filter(isR).length + 1
 }
@@ -277,6 +282,11 @@ const sQ: S = { _tag: "Q", v: 1 }
 const sA: S = { _tag: "A", v: 1 }
 const wQ: W = { _tag: "Q", v: 1, w: 2 }
 const wA: W = { _tag: "A", v: 1, w: 2 }
+const ofQ = (n: number): W => ({ ...wQ, v: n })
+const ofA = (n: number): W => ({ ...wA, v: n })
+/** Module constants that hold a function, not module functions. */
+const heldQ: (n: number) => W = ofQ
+const heldA: (n: number) => W = ofA
 const bQ: Box = { s: wQ, n: 1 }
 const bA: Box = { s: wA, n: 1 }
 const nQ: Nil = { _tag: "Q", v: null }
@@ -367,6 +377,10 @@ export const liedChangedFieldClaim: string = changedFieldClaim(nQ)
 export const trueChangedFieldClaim: string = changedFieldClaim(nA)
 export const liedResultClaim: string = resultClaim(wQ)
 export const trueResultClaim: string = resultClaim(wA)
+export const liedMaybeResultClaim: string = maybeResultClaim(wQ)
+export const trueMaybeResultClaim: string = maybeResultClaim(wA)
+export const liedConstantResultClaim: string = makesOneR(heldQ) ? tagOfR(heldQ(1)) + "." : "no"
+export const trueConstantResultClaim: string = makesOneR(heldA) ? tagOfR(heldA(1)) + "." : "no"
 export const liedFilterClaim: number = filterClaim(wQ)
 export const trueFilterClaim: number = filterClaim(wA)
 export const liedFindClaim: number = findClaim(wQ)

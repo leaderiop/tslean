@@ -1234,7 +1234,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A function held by a local, or whose error type is fixed, runs at an error type of its own already.
       const own = callee.startsWith("l:") || ctx.program.fixedError(callee)
       const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : effectLift !== null ? effectLift(applied) : own ? applied : atDeclaredError(expr, applied, ctx), ctx)
-      const result = claimedResult(calleeDeclared, expr.type, ctx)?.(bound.name)
+      const result = claimedResult(expr, ctx)?.(bound.name)
       const checked = result === undefined ? undefined : bindMonadic(`${name}_result`, result, ctx)
       return { bindings: [...bindings, ...calleeBindings, bound.binding, ...(checked === undefined ? [] : [checked.binding])], doc: ident((checked ?? bound).name) }
     }
@@ -2056,14 +2056,18 @@ function tagCheck(record: string, held: TsirType, name: string, tag: TsirTag, ct
   return [bound.binding, `if ${bound.name} != ${tagTerm(tag)} then ${NARROW_FAIL}`]
 }
 
-/** The step from the result of the local function value declared at `declared` to `type`, the type its call has: another one only
- * where a type predicate claimed it of the function (`f is () => null`, T-P6-197). */
-function claimedResult(declared: TsirType | undefined, type: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
-  const types = declResolver(declsOf(ctx))
-  const at = declared === undefined ? undefined : types.resolve(declared)
-  const fn = at?.k === "option" ? types.resolve(at.some) : at
-  return fn?.k === "fn" ? elementNarrowing(fn.result, type, ctx) : undefined
+/** The step from the result of the function value `call` applies to the type the call has: another one only where a type predicate
+ * claimed it of the function (`f is () => null`, T-P6-197). `undefined` where the result is taken as it is, whatever it is: a function
+ * value of a declared result `void` may give one. */
+function claimedResult(call: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): NarrowingStep | undefined {
+  const declared = localType(String(call.callee), ctx)
+  const fn = declared === undefined ? undefined : presentType(declared, ctx)
+  return fn?.k === "fn" ? elementNarrowing(fn.result, call.type, ctx) : undefined
 }
+
+/** Does the emission check that the result of `call` is of the type the call has ({@link claimedResult})? The reference run of a constant
+ * (`model-run.ts`) judges the result there, and nowhere else (T-P6-232). */
+export const checksResult = (call: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): boolean => claimedResult(call, ctx) !== undefined
 
 /** Is each field of the record `at` that the record `claimed` has too the same Lean type in both? */
 function keepsFields(at: TsirType, claimed: TsirType, ctx: DeclarationScope): boolean {

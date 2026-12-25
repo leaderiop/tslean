@@ -16,24 +16,26 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 const DIR = "packages/translate/test/fixtures/constant-false-tag-cast"
 const REL = `${DIR}/input.ts`
+const DROPPED = `${DIR}/dropped.ts`
 
 /** The refusal of each kind of form, by the end of the constant's name. */
 const REASONS: readonly (readonly [end: RegExp, reason: RegExp])[] = [
   [/Cast$/, /the assumed cast at \d+:\d+ \(`a:cast\.\d+`\) is violated: the value is not of the type asserted/],
   [/(Filter|Find)Claim$/, /an element kept by the type predicate of `Array\.(filter|find)` at \d+:\d+ \(narrowed to a type it does not have\)/],
   [/(Spread|Merged|Joined)Claim$/, /the spread at \d+:\d+ \(a record without the tag its type says\)/],
+  [/ConstantResultClaim$/, /calling `held[QA]` at \d+:\d+ \(a result of a type it does not have\)/],
   [/ResultClaim$/, /calling `f` at \d+:\d+ \(a result of a type it does not have\)/],
   [/(Conditional|Returned)Claim$/, /the value at \d+:\d+ \(a value narrowed to a type it does not have\)/],
   [/Claim$/, /reading `[^`]+` at \d+:\d+ \(a value narrowed to a type it does not have\)/],
 ]
 
-const fixture = async (): Promise<TsirModule> => {
+const fixture = async (path = REL): Promise<TsirModule> => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
-  return program.modules.find((m) => m.path === REL) as TsirModule
+  return program.modules.find((m) => m.path === path) as TsirModule
 }
 
-const nodeValues = async (): Promise<Readonly<Record<string, unknown>>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
+const nodeValues = async (path = REL): Promise<Readonly<Record<string, unknown>>> => (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, unknown>
 
 const declarationsOf = (mod: TsirModule): ReadonlyMap<string, DeclarationOutcome> => translate([mod]).declarations
 
@@ -41,7 +43,7 @@ const term = (v: unknown): string => (typeof v === "string" ? `(TsLean.JsString.
 
 /** The lines of the module as emitted, with a guard per constant of `guarded`: it is Node's value. */
 const linesOf = (mod: TsirModule, node: Readonly<Record<string, unknown>>, guarded: readonly string[]): readonly string[] =>
-  [HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guarded.map((n) => `#guard ${n} == ${term(node[n])}`)].join("\n").split("\n")
+  [HEADER([mod]), ...moduleText(mod), `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guarded.map((n) => `#guard ${n} == ${term(node[n])}`)].join("\n").split("\n")
 
 describe("a constant that takes a record to a type that says a tag (T-P6-232)", () => {
   afterEach(() => {
@@ -53,7 +55,7 @@ describe("a constant that takes a record to a type that says a tag (T-P6-232)", 
     const node = await nodeValues()
     const names = Object.keys(node)
     const lied = names.filter((n) => n.startsWith("lied"))
-    expect([lied.length, names.filter((n) => n.startsWith("true")).length, names.filter((n) => n.startsWith("kept")).length, names.length]).toEqual([45, 63, 18, 126])
+    expect([lied.length, names.filter((n) => n.startsWith("true")).length, names.filter((n) => n.startsWith("kept")).length, names.length]).toEqual([47, 65, 18, 130])
     const declarations = declarationsOf(mod)
     for (const n of lied) {
       const reason = REASONS.find(([end]) => end.test(n))![1]
@@ -80,5 +82,24 @@ describe("a constant that takes a record to a type that says a tag (T-P6-232)", 
       return def?.split(" ")[1]
     }))
     expect([...rejected].sort()).toEqual(Object.keys(node).filter((n) => n.startsWith("lied")).sort())
+  })
+
+  it("judges no result that nothing claims: a function that gives a value at `() => void` is refused for that, not for its result", { timeout: 900000 }, async () => {
+    const mod = await fixture(DROPPED)
+    const node = await nodeValues(DROPPED)
+    const names = Object.keys(node)
+    const none = names.filter((n) => n.startsWith("void"))
+    expect([names.length, none.length]).toEqual([10, 2])
+    const declarations = declarationsOf(mod)
+    for (const n of names.filter((name) => !none.includes(name))) {
+      const user = n.replace(/^[a-z]+/, "of")
+      const code = n.startsWith("unread") ? "TSL-E500" : "TSL-E512"
+      expect(declarations.get(`v:${DROPPED}#${user}`), user).toMatchObject({ status: "refused", code })
+      expect(declarations.get(`v:${DROPPED}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E507", detail: expect.stringMatching(new RegExp(`\\b${user}\\b.*${code}`)) })
+    }
+    for (const n of none) expect(declarations.get(`v:${DROPPED}#${n}`), n).toMatchObject({ status: "emitted" })
+    const outcome = await lean(linesOf(mod, node, none).join("\n") + "\n", { name: "ConstantDroppedResult" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
   })
 })
