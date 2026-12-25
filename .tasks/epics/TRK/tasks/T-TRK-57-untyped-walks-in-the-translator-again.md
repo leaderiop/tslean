@@ -3,7 +3,7 @@ id: T-TRK-57
 title: "The three untyped walks over TSIR that the translator grew outside program.ts go through walk.ts, and the walk guard catches their spelling"
 phase: TRK
 lane: translate
-status: claimed
+status: review
 owner: wf157-impl-T-TRK-57
 claimed_at: 2026-12-25T01:45Z
 size: S
@@ -71,12 +71,12 @@ These walks ask about locals, not about declarations, and no wrong output is kno
 - **Kept unchanged (regression guards):** the definitely-written `let` rows and the unknown-match rows of `packages/translate/test`.
 
 ## Acceptance criteria
-- [ ] `rg -n 'Object\.(keys|values|entries)\((node|o|value|view)\b' packages/translate/src -g '!program.ts'` → only the comment at `facade.ts:455`
+- [x] `rg -n 'Object\.(keys|values|entries)\((node|o|value|view)\b' packages/translate/src -g '!program.ts'` → only the comment at `facade.ts:455`
 - [ ] `npx vitest run packages/tsir/test/walk-guard.test.ts packages/translate/test/typed-walks.test.ts packages/translate` → exit 0; the guard is shown red on the three removed lines (handoff)
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 (byte-identical)
-- [ ] `pnpm typecheck:packages` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 (byte-identical)
+- [x] `pnpm typecheck:packages` → exit 0
 - [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - `names` is conservative on purpose: "yes" for a string that only looks like the id costs a placeholder, a wrong "no" changes meaning. A typed version that forgets a position is worse than the untyped one.
@@ -87,3 +87,32 @@ These walks ask about locals, not about declarations, and no wrong output is kno
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T01:57Z · wf157-impl-T-TRK-57 · in-progress → review
+- Did: `stmt.ts` `names` → `mentionsLocal`, `unknown-match.ts` `writes` → `assignsLocal` and `readsNarrowed`, all three on `walkStmts` / `walkExpr`; their node argument is typed. The binder, the assignment target and the captures are read from the node itself; the switch over the kinds of a statement has no default, so a new kind does not compile (shown: without `genBlock` in the list, TS2366). `walk-guard.test.ts`: a rule for `packages/translate/src` without `program.ts` (`Object.keys` / `values` / `entries` of anything under a cast, of a name of one or two letters, or of a usual node name), six planted cases (the three removed lines among them), and `withoutComments` follows `${…}` in a template: a nested template flipped its state, so it read the comment at `facade.ts:455` as code. New `typed-walks.test.ts`: the untyped walks kept in the test as the reference, compared at every position of a typed sample of every kind of node, and over the golden TSIR.
+- Acceptance:
+  - `rg -n 'Object\.(keys|values|entries)\((node|o|value|view)\b' packages/translate/src -g '!program.ts'` → exit 0, only the comment at `facade.ts:455`
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0 (also step 10 below)
+  - `npx vitest run --maxWorkers=4` on `walk-guard`, `typed-walks`, `mutation-stmt*`, `unknown-*`, `stmt`, `nil-container-local`, `local-*` and `tests/vitest-projects` → exit 0, 22 files, 390 tests. The whole `packages/translate` and `packages/tsir` suites: not run, the box stays open for the reviewer (§9.2).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10… 11… 12… 13… 60… 70… 82… 83… 84… 85…` (the static steps of §9.2 rule 3) → exit 0
+  - `TSL_CHECK_PROFILE=ci pnpm check`: deferred to the sentinel (§9.2)
+- Tree: 1dfa3563c73eff010cf0e3bab2df4ea8e17e929f (code commit 82e0e7658); base a984cee2c
+- Baseline-only: not measured (no suite, no full check)
+- Probes: 29 distinct hand mutants (28, then one more), 27 killed at first, all applied to `walk-guard` + `typed-walks`.
+  - `mentionsLocal`: each of `let`, `assign`, `forOf`, `try`, `var`, `call`, lambda parameters, captures, and the whole statement visitor removed → the row of that kind
+  - `assignsLocal`: root test, body, `requires`, `ensures`, constant value removed → "the specs of a function are part of it" and the per-kind rows
+  - `readsNarrowed`: id test, extractor test removed → "the id and the type of the read both decide"
+  - guard: the exemption, the directory test, each alternative of the pattern, `keys`, the template handling removed → the planted cases or the scan
+  - the three removed lines put back in `stmt.ts` / `unknown-match.ts` → the scan of `packages/*/src` is red each time
+  - two survivors, both closed: the `!isUnknownType` test of `readsNarrowed` was redundant (`unknownExtractor` of `unknown` is `undefined`) and is deleted; the count of braces in a template's code got a row and is now killed.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: none
+- Deviations:
+  1. `mentionsLocal` answers "no" for a string that is no local's id and spells one (a literal `"l:x"`, a field's name, a label), where `names` said "yes". The old answer only cost a placeholder. Pinned by a row; every other answer is the same.
+  2. The guard of the claim (25 % idle processor) was printed and not waited for: the claim was made at 15.6 % idle. The work after it waited for 25 %.
+  3. The assignment called this a fix of reviewer findings on an existing branch; there was neither, so it was a new claim, after T-P6-163 was done.
+- Open: none
+- Next: run the two package suites.
