@@ -25,6 +25,11 @@ touches:
   - "proof/TsLeanProofs/PermissionKey.lean"
   - "proof/TsLeanProofs/SecurityLabel.lean"
   - "proof/TsLeanProofs/FieldPathProject.lean"
+  - "packages/translate/test/mutation-model-run-exprs.test.ts"
+  - "packages/translate/test/mutation-model-run-library.test.ts"
+  - "packages/translate/test/mutation-model-run-stmts.test.ts"
+  - "packages/translate/test/model-run.test.ts"
+  - "packages/translate/test/fixtures/constant-from-plain-object/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
