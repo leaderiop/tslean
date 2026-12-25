@@ -538,8 +538,8 @@ describe("the option shapes Lean rejected translate with the JavaScript semantic
     expect(emitted).not.toMatch(/Option \(Option/)
     expect(guards.length).toBe(GAP_ROWS.length)
     // `??` with an option right operand is one `match`, the right operand only in the `none` arm
-    expect(defOf(emitted, "nullishUndef")).toContain("return (match TsLean.Array.getIndex xs i with | some present_N => some present_N | none => d)")
-    expect(defOf(emitted, "nullishOpt")).toContain("return (match _root_.Option.join (TsLean.Array.getIndex ys i) with | some present_N => some present_N | none => d)")
+    expect(defOf(emitted, "nullishUndef")).toContain("return (match TsLean.Array.getIndex xs i with | some present_N => some present_N | none => d : (Option TsLean.JsNum))")
+    expect(defOf(emitted, "nullishOpt")).toContain("return (match _root_.Option.join (TsLean.Array.getIndex ys i) with | some present_N => some present_N | none => d : (Option TsLean.JsNum))")
     expect(defOf(emitted, "nullishLazy")).toMatch(/let nullish_N ← match TsLean\.Array\.getIndex xs i with\n\s+\| some present_N => pure \(some present_N\)\n\s+\| none => do\n\s+let add_N ← /)
     // the `none` arm returns the right operand's value, its bindings first
     expect(defOf(emitted, "nullishBound")).toMatch(/let nullish_N ← match TsLean\.Array\.getIndex xs i with\n\s+\| some present_N => pure \(some present_N\)\n\s+\| none => do\n\s+let gt_N ← TsLean\.JsNum\.gt x \(TsLean\.JsNum\.int 1\)\n\s+pure \(if gt_N then \(some x\) else none\)\n/)

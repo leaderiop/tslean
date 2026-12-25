@@ -1965,7 +1965,7 @@ function someVariants(stored: TsirType, to: TsirType, base: string, ctx: Declara
  * element read `xs[i]` over `(W | undefined)[]` is already `Option W`, T-BLT-15): an absent `a` and an absent `b` are
  * one `none`, never `some none`. `b`'s bindings run inside the `none` arm only. */
 function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission {
-  return nullishOf(emitExpr(expr.l, ctx), emitExpr(expr.r, ctx), bothOption(expr.type, ctx) !== undefined, ctx)
+  return nullishOf(emitExpr(expr.l, ctx), emitExpr(expr.r, ctx), expr.type, ctx)
 }
 
 /** The resolved type when `type` is `T | null | undefined` (the option whose `none` is `both`, T-P6-56). */
@@ -1988,7 +1988,7 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Dec
   const lOption: Emission = { bindings: l.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(l.doc)})`) }
   const asUndef: TsirType = { k: "option", some: payload, none: "undef" }
   if (expr.op === "nullish") {
-    if (expr.type.k === "option") return nullishOf(lOption, emitExpr(expr.r, ctx), false, ctx)
+    if (expr.type.k === "option") return nullishOf(lOption, emitExpr(expr.r, ctx), expr.type, ctx)
     const r = emitExpr(expr.r, ctx)
     const bound = bindMonadic("nullish", "", ctx)
     const present = ctx.names.fresh("present")
@@ -2039,12 +2039,18 @@ function memberTest(term: string, union: NonNullable<ReturnType<typeof typeofUni
 }
 
 /** `a ?? b` over option operands at an option result, from the operands' emissions. At a `T | null | undefined` result
- * (`both`) the operands are `TsLean.Nilable`s, and either nil of `a` selects `b` (T-P6-133). */
-function nullishOf(l: Emission, r: Emission, both: boolean, ctx: DeclarationScope): Emission {
+ * the operands are `TsLean.Nilable`s, and either nil of `a` selects `b` (T-P6-133).
+ *
+ * The `match` carries its type when an operand is a compound term (T-P6-192): a chain (`_root_.Option.map (fun o => o.a) p`)
+ * is an untyped projection, and inside another term (`o?.a ?? p?.a ?? ""`, `(o?.a ?? null) === null`) nothing else gave Lean
+ * the type to look `a` up in. Two names or constants need none, and keep their text. */
+function nullishOf(l: Emission, r: Emission, type: TsirType, ctx: DeclarationScope): Emission {
   const v = ctx.names.fresh("present")
-  const [some, nil] = both ? ["TsLean.Nilable.val", "_"] : ["some", "none"]
+  const [some, nil] = bothOption(type, ctx) !== undefined ? ["TsLean.Nilable.val", "_"] : ["some", "none"]
   if (r.bindings.length === 0) {
-    return { bindings: l.bindings, doc: raw(`(match ${render(l.doc)} with | ${some} ${v} => ${some} ${v} | ${nil} => ${render(r.doc)})`) }
+    const [left, right] = [render(l.doc), render(r.doc)]
+    const typed = /\s/.test(`${left}${right}`) ? ` : ${tyOf(type, ctx)}` : ""
+    return { bindings: l.bindings, doc: raw(`(match ${left} with | ${some} ${v} => ${some} ${v} | ${nil} => ${right}${typed})`) }
   }
   const bound = bindMonadic("nullish", "", ctx)
   return {
@@ -2144,7 +2150,7 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
   const rest = emitted.slice(1)
   const op = expr.op
   if (rest.some((e) => writesLocal(e.bindings))) {
-    return rest.reduce((acc, r) => (op === "nullish" ? nullishOf(acc, r, false, ctx) : boolLogic(op, acc, r, ctx)), emitted[0]!)
+    return rest.reduce((acc, r) => (op === "nullish" ? nullishOf(acc, r, expr.type, ctx) : boolLogic(op, acc, r, ctx)), emitted[0]!)
   }
   if (rest.every((e) => e.bindings.length === 0)) {
     const items = emitted.map((e) => render(e.doc)).join(", ")
@@ -2256,7 +2262,14 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
     return inner === undefined ? undefined : inOption(expr.type, inner)
   }
   const direct = asHeld(expr.l.type, landed)
-  if (direct !== undefined) return direct
+  if (direct !== undefined) {
+    // A value of a union is tested through `Option.any` of `some` of it (T-P6-192). The binding is a `let` whose value Lean may
+    // not have finished (`.number (n ?? 0)`): it reduced a `match` on the name, bare or applied, into that value to decide the
+    // `Prop` of the `if`, and was stuck. `Option.any` is not reduced there.
+    if (typeofUnionOf(landed, decls) === undefined) return direct
+    const test = inOption(landed, direct)
+    return (term) => test(`(some ${term})`)
+  }
   const at = resolve(landed)
   if (at.k !== "option") return undefined
   const inner = asHeld(expr.l.type, at.some)
