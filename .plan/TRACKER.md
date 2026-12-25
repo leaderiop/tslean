@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 28 |
-| `claimed` | 10 |
+| `todo` | 27 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -653,7 +653,7 @@ Sizes: S = 269, M = 259, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-177](phases/P6-generality/tasks/T-P6-177-function-types-a-container-or-an-omitted-argument-leaves-open.md) | An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean | translate | S |  | T-P6-169 |  | `claimed` | wf161-impl-T-P6-177 |
 | [T-P6-178](phases/P6-generality/tasks/T-P6-178-in-operator-on-records-with-no-tag.md) | The `in` operator on records with no tag (tempo's `styleParts`) | front | M |  | T-P6-160 |  | `todo` | — |
 | [T-P6-179](phases/P6-generality/tasks/T-P6-179-typeof-of-a-falsely-narrowed-option.md) | typeof of an option a false predicate narrowed answers by the claimed type, not by the value | translate | S | ★ | T-P6-172 |  | `claimed` | wf164-impl-T-P6-179 |
-| [T-P6-180](phases/P6-generality/tasks/T-P6-180-false-nil-claim-or-cast-in-a-constant.md) | A constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is emitted and Lean rejects the module | translate | S |  | T-P6-172 |  | `todo` | — |
+| [T-P6-180](phases/P6-generality/tasks/T-P6-180-false-nil-claim-or-cast-in-a-constant.md) | A constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is emitted and Lean rejects the module | translate | S |  | T-P6-172 |  | `claimed` | wf164-impl-T-P6-180 |
 | [T-P6-181](phases/P6-generality/tasks/T-P6-181-literal-keyed-lookups.md) | `has` on a set, `get` on a map and `new Map(entries)` keyed by a literal or a literal union have no form | translate | S |  | T-P6-171 |  | `claimed` | wf161-impl-T-P6-181 |
 | [T-P6-182](phases/P6-generality/tasks/T-P6-182-negated-option-in-union-test.md) | A tested `\|\|` chain over a union of primitive members whose right operand negates an option does not elaborate | translate | S |  | — |  | `done` | wf162-impl-T-P6-182 |
 | [T-P6-183](phases/P6-generality/tasks/T-P6-183-nil-comparison-and-negation-at-types-that-have-none.md) | A function or a Date compared with undefined or null, and `-x` of a value that is no number, are emitted and rejected by Lean | translate | S |  | — |  | `todo` | — |
