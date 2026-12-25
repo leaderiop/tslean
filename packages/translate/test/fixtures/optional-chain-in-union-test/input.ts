@@ -41,10 +41,12 @@ export function twice(o: O | null, i: Text): number { if (i || !o?.a || !o?.n) r
 // A chain's payload that is itself a value of the union.
 export function textField(o: { readonly t: Text } | null, i: Text): number { if (i || !o?.t) return 1; return 0 }
 
-// `o?.a ?? d` as a tested string or number, in no union: it did not elaborate either.
+// `o?.a ?? d` as a tested string, in no union: it did not elaborate either.
 export function nullishString(o: O | null): number { if (!(o?.a ?? "")) return 1; return 0 }
 export function nullishBound(o: O | null): boolean {
   const c = !(o?.a ?? "")
   return c
 }
+
+// `o?.n ?? d`, a number, in the union.
 export function nullishNumber(o: O | null, i: Text): number { if (i || (o?.n ?? 0)) return 1; return 0 }
