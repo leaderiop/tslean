@@ -48,6 +48,8 @@ describe("a nil test and a `typeof` of an `unknown` element or member after an e
       expect(body(mod, name), name).toContain("TsLean.Unknown.")
       expect(body(mod, name), name).not.toMatch(/←|getDM/)
     }
+    // A read at a kind is extracted from the carrier: the nil's answer is not given to a value falsely claimed to be one.
+    for (const name of ["claimedNull", "claimedNullTested"]) expect(body(mod, name), name).toMatch(/\(TsLean\.Unknown\.asNull .*\)\.getDM/)
   })
 
   it("the `isNull` / `isUndef` forms of TSIR read the carrier as `===` does", async () => {
@@ -72,7 +74,7 @@ describe("a nil test and a `typeof` of an `unknown` element or member after an e
     expect([node["MEMBER"], node["MEMBER_NUL"], node["MEMBER_UND"], node["ELEMENT"], node["ELEMENT_ABSENT"]]).toEqual(["some", "nil", "nil", "some", "nil"])
     expect([node["TAGGED"], node["TAGGED_NUL"], node["ELEMENT_TAGGED"], node["COUNTED"], node["CLAIMED_NUL"]]).toEqual(["num", "no", 5, 2, "no"])
     const guards = mod.constants.filter(({ name }) => !FAILING.includes(name)).map(({ name }) => `#guard decide (${name} = ${term(node[name])})`)
-    expect(guards.length).toBe(59)
+    expect(guards.length).toBe(61)
     // The two functions of a property, called with an object: no constant of the model builds one.
     const call = node as Record<string, (v: unknown, k: string) => string>
     const object = { n: 1, s: "a", z: null, u: undefined }

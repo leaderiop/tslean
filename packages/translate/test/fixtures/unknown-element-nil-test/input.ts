@@ -98,6 +98,11 @@ function claimedNullTested(xs: unknown[]): string { return claimsNull(xs[0]) && 
 export const CLAIMED_NULL_TESTED = claimedNullTested([null, 1])
 export const CLAIMED_NULL_TESTED_FALSE = claimedNullTested([1])
 
+// An element that is no `unknown` value is not the carrier.
+function typed(xs: readonly Named[]): string { return xs[0] !== undefined && typeof xs[0] === "object" ? xs[0].name : "none" }
+export const TYPED = typed([{ name: "a" }])
+export const TYPED_ABSENT = typed([])
+
 // A property of an `unknown` value: the test calls these two with an object.
 function isRecord(v: unknown): v is Record<string, unknown> { return typeof v === "object" && v !== null && !Array.isArray(v) }
 export function property(v: unknown, k: string): string { if (!isRecord(v)) return "no"; if (v[k] !== null && v[k] !== undefined) return "some"; return "nil" }
