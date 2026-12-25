@@ -3,7 +3,7 @@ id: T-P6-182
 title: "A tested `||` chain over a union of primitive members whose right operand negates an option does not elaborate"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf162-impl-T-P6-182
 claimed_at: 2026-12-25T04:04Z
 size: S
@@ -50,9 +50,9 @@ With `b: boolean` as the last operand, or with `&&` in place of the last `||`, t
 - `conditionOf`, `testDoc` and `valueLogic` in `packages/translate/src/expr.ts`; T-P6-50, T-P6-61, T-P6-64
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/negated-option-in-union-test.test.ts` → exit 0, against the real Lean compiler: the function above and its `&&`, `!(…)`, `? :` and `undefined` variants elaborate and give Node's values
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/negated-option-in-union-test.test.ts` → exit 0, against the real Lean compiler: the function above and its `&&`, `!(…)`, `? :` and `undefined` variants elaborate and give Node's values
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -60,3 +60,25 @@ With `b: boolean` as the last operand, or with `&&` in place of the last `||`, t
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T04:27Z · wf162-impl-T-P6-182 · in-progress → review
+- Did: `packages/translate/src/expr.ts` `optionTest`: the binder of an option's truthiness test carries its type (`fun (present_N : T) => …`) when the test reads it. Cause: with an untyped binder Lean postpones the body (`present_N.units`, `match present_N`) and every term around it, so the `match` testing the whole value met the `Prop` of its `if` first. The cause is not the `||`: `if (i ? j : !b)` and `const c = s || i || !b; if (c)` failed the same way, and an ascription in `conditionOf` or on the `||` value leaves some of them broken (tried). A constant test (`=> true`, a record) keeps its untyped binder: it is also read over a value Lean holds at a wider type (mutant M2 breaks it). New test, fixture, provenance row, `SPAWNING_TESTS` entry; pinned text updated in 7 test files; `lean/TsLean/Examples/EmittedLoops.lean` regenerated (only that binder changes, 4 functions' tests).
+- Acceptance:
+  - `npx vitest run packages/translate/test/negated-option-in-union-test.test.ts` → exit 0, 4 tests: 22 functions with Node-checked `#guard` rows (`f`, `&&`, `!(…)`, `? :`, `undefined`, `null | undefined`, number, loop, `else if`, `const`, conditional), 2 more elaborated only (record, `Date`), and a control
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2), box left open
+- Cheap gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-182` (15 paths, all inside); `gen-loop-examples.mjs --check`; `gen-lean-tokens.mjs --check`; `node scripts/check-lean-axioms.mjs TsLean`; `node scripts/drt-mutation.mjs --check-fresh`; `run-check.mjs --step` (with `TSL_PARTIAL_OK=1`) 52, 53, 74, 75, 76 and the static steps 10 11 12 13 60 70 82 83 84 85
+- Tests: 10 affected files on the rebased tree → exit 0, 169 tests; before the rebase, 45 option/union/nil/truthiness/logic/date files of `packages/translate/test` → exit 0, 206 tests. No whole package suite (§9.2: the reviewer's).
+- Tree: `78b8f199bda7e111d9ec219f4d81d3c41ff4af54` before this entry; base `0f489ca1e`
+- Baseline-only: not measured (no full check, §9.2)
+- Probes: 7 mutants, 7 killed, by the new test file ("binder" = its text test, "rows" = its Node/Lean test):
+  - M1 binder never typed → binder, rows, control; M2 always typed → binder, rows
+  - M3 optional left operand typed at its own payload, not the result → rows; M4 landed option typed as the option, not its payload → binder (it survived the first version of the test, because Lean coerces the pattern; the assertion was added; `mutation-expr-s03` and `truthiness` kill it too)
+  - M5 one-nil option typed as itself → binder, rows, control; M6 the same for both nils → binder, rows; M7 `instanceof Date` typed as the option → rows
+- Regenerated artifacts: corpus and digest inputs unchanged; the loop examples changed as above
+- Hub: `packages/translate/src/expr.ts` shared 1/2 at the claim; no other branch changes it, `git merge-tree` with `tsl/T-P6-172-narrowed-constant` run
+- Flakes: none (1-minute load 60 to 82)
+- Evidence: the commits of `tsl/T-P6-182-negated-option`
+- Deviations: 1. `touches` amended twice on `main` (7 test files; `EmittedLoops.lean`). The generator wrote `EmittedLoops.lean` once before its amendment, to see the drift; it was restored, then regenerated after it. 2. The task blamed `conditionOf`; the fix is in `optionTest`, the cause.
+- Open: none
+- Next: the reviewer runs the `packages/translate` suite once. A task that emits an option's truthiness test pins `(present_N : T)` from now on (T-P6-184 is next to it).
