@@ -1,11 +1,13 @@
-import { fieldValueType, idName, isDateMember, isUnknownType, recordOf } from "@ts-lean/tsir"
+import { fieldValueType, idName, isDateMember, isUnknownType, logicLeftFlows, recordOf } from "@ts-lean/tsir"
 import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
 import { declaredIndexKeepsOption } from "./convert.ts"
-import { isNilType, isOptionType, readsCarrierElement, tupleOfType } from "./types.ts"
-import { typeofUnionOf } from "./typeof-unions.ts"
+import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
+import type { LeanNames } from "./lean-names.ts"
+import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
+import { memberTagOf, typeofUnionOf } from "./typeof-unions.ts"
 import { unionOf, variantOf } from "./unions.ts"
 import { unknownExtractor } from "./unknown-match.ts"
 
@@ -680,6 +682,8 @@ class Run {
   readonly program: ProgramIndex
   readonly types: TypeResolver
   readonly constants: Constants
+  /** Made on first use: few constants need the Lean type of a value. */
+  names: LeanNames | undefined
   steps = 0
   peak = 0
 
@@ -997,18 +1001,73 @@ class Run {
   }
 
   /** Is each operand of the tested `&&` / `||` `e` tested where it is held (`expr.ts#conditionOf`)? So it is when one is an option
-   * of a union of primitive members the checker narrowed (`expr.ts#testsHeldUnion`), and when the value of the form has no
-   * emission (`expr.ts#valueLogic`): its left operand is an object of another declaration than the result's, unless it is the left
-   * of an `||` that lands in the member of a union of primitive members. */
+   * of a union of primitive members the checker narrowed (`expr.ts#testsHeldUnion`), and when the value of `e` has no emission. */
   testsHeld(e: TsirExpr, scope: Scope): boolean {
-    const decls = this.program.facts.types
-    if (e.k === "logic") {
-      const [from, to] = [this.present(e.l.type), this.present(e.type)]
-      const lands = from.k !== "ref" || (to.k === "ref" && to.decl === from.decl) || (e.op === "or" && typeofUnionOf(to, decls) !== undefined)
-      return !lands || this.testsHeld(e.l, scope) || this.testsHeld(e.r, scope)
-    }
+    return this.readsHeldUnion(e, scope) || !this.hasValue(e, scope)
+  }
+
+  /** Is an operand of `e`, at any depth, an option of a union of primitive members? */
+  readsHeldUnion(e: TsirExpr, scope: Scope): boolean {
+    if (e.k === "logic") return this.readsHeldUnion(e.l, scope) || this.readsHeldUnion(e.r, scope)
     const stored = this.stored(e, scope)
-    return stored !== undefined && this.types.resolve(e.type).k === "option" && typeofUnionOf(this.present(stored), decls) !== undefined
+    return stored !== undefined && this.types.resolve(e.type).k === "option" && typeofUnionOf(this.present(stored), this.program.facts.types) !== undefined
+  }
+
+  /** Has the VALUE of the operand `e` an emission? An `&&` / `||` has none where its left operand does not land
+   * ({@link logicLands}), and a read none where it is narrowed to a {@link mergedMember}. */
+  hasValue(e: TsirExpr, scope: Scope): boolean {
+    if (e.k !== "logic") {
+      const stored = this.stored(e, scope)
+      return stored === undefined || !this.mergedMember(this.present(stored), this.present(e.type))
+    }
+    // A `??` with no value has no emission in a test either (`expr.ts#conditionOf`): the function is refused before it is run.
+    return e.op === "nullish" || (this.logicLands(e) && this.hasValue(e.l, scope) && this.hasValue(e.r, scope))
+  }
+
+  /** Is `read` an intersection of a variant of the tagged union `from` with a record the union does not hold? Its value whole has
+   * no emission (`expr.ts#memberNarrowing`). A record that only spells the variant's tag out has one (`expr.ts#classNarrowing`). */
+  mergedMember(from: TsirType, read: TsirType): boolean {
+    const decls = this.program.facts.types
+    const union = unionOf(from, decls)
+    if (union === undefined) return false
+    const tag = this.tagHeld(read, union.tagField)
+    const variant = union.variants.find((v) => v.tag === tag)
+    if (variant === undefined) return false
+    const fields = (type: TsirType): string[] =>
+      recordOf(type, decls)!.fields.filter((f) => f.name !== union.tagField).map((f) => `${f.name} ${f.optional} ${this.leanTypeOf(f.type)}`).sort()
+    return fields(read).join() !== fields({ k: "ref", decl: variant.record }).join()
+  }
+
+  /** Has the VALUE of the `&&` / `||` `e` an emission? The left operand must be held in the result's Lean type: the rules are
+   * those of `expr.ts#valueLogic`, `#landedTest` and `#nilableLogic`, read on the types alone. */
+  logicLands(e: Extract<TsirExpr, { readonly k: "logic" }>): boolean {
+    const decls = this.program.facts.types
+    const [from, to] = [e.l.type, e.type]
+    const both = (t: TsirType): boolean => {
+      const resolved = this.types.resolve(t)
+      return resolved.k === "option" && resolved.none === "both"
+    }
+    // Either nil of a `T | null | undefined` selects the right of an `||`; an `&&` yields it, so its result holds both.
+    if (both(from)) return !both(to)
+    const same = (a: TsirType, b: TsirType): boolean => this.leanTypeOf(a) === this.leanTypeOf(b)
+    // The left of an `&&` is converted to the result only where it is a boolean and the result is not.
+    if (!logicLeftFlows(e)) return same(from, to)
+    // Held as itself, or as the member of its kind of a union of primitive members.
+    const heldAt = (own: TsirType, carrier: TsirType): boolean => {
+      if (same(own, carrier)) return true
+      const [union, tag] = [typeofUnionOf(carrier, decls), memberTagOf(own, decls)]
+      return union !== undefined && tag !== undefined
+    }
+    // An option on the left of an `||` whose result is none: its present value is the result.
+    if (from.k === "option" && to.k !== "option") return heldAt(from.some, to)
+    const at = this.types.resolve(to)
+    return heldAt(from, to) || (at.k === "option" && heldAt(from, at.some))
+  }
+
+  /** The Lean type of `type`, as `expr.ts#tyOf` compares it. */
+  leanTypeOf(type: TsirType): string {
+    this.names ??= leanNames(this.program, DEFAULT_LEAN_ROOT)
+    return leanType(type, { decls: this.program.facts.types, names: this.names })
   }
 
   /** A value of the `unknown` carrier read at the type `at_`: every value at the carrier itself, at a kind only a value the kind's

@@ -236,6 +236,95 @@ export const liedOption = option(b)
 export const liedOptionKind = optionKind(1)
 export const liedOptionNils = optionNils(null)
 
+/** The left operand of an `&&` / `||` whose value has an emission is held in the Lean type of the result, or is converted to it;
+ * then the value narrows its operands. Any other pair is tested operand by operand, where each is held. */
+const maybeNilsA = (u: Shape | null | undefined): u is A | null | undefined => u?.k !== "c"
+/** An intersection with a record the union does not hold has no emission as a value. */
+const maybeMarked = (u: Shape | undefined): u is (A & { readonly mark: number }) | undefined => u?.k !== "c"
+/** Nor has a record of the variant's tag with another field type or optionality; one of the variant's own fields has one. */
+export type Wide = { readonly k: "a"; readonly n: number; readonly x: string | number; readonly m?: number } | { readonly k: "b"; readonly s: string } | { readonly k: "c" }
+interface Spelled { readonly x: string | number; readonly m?: number; readonly n: 1; readonly k: "a" }
+interface Typed { readonly k: "a"; readonly n: 1; readonly x: string; readonly m?: number }
+interface Present { readonly k: "a"; readonly n: 1; readonly x: string | number; readonly m: number }
+const isSpelled = (u: Wide | undefined): u is Spelled | undefined => u?.k !== "c"
+const isTyped = (u: Wide | undefined): u is Typed | undefined => u?.k !== "c"
+const isPresent = (u: Wide | undefined): u is Present | undefined => u?.k !== "c"
+const wideA: Wide = { k: "a", n: 1, x: 2 }
+const wideB: Wide = { k: "b", s: "x" }
+function andNumberTested(m: number, u: Shape | undefined): number { if (maybeA(u)) { if (m && u) return 1 } return 0 }
+function notAndNumberTested(m: number, u: Shape | undefined): number { if (maybeA(u)) { if (!(m && u)) return 1 } return 0 }
+function orNumberTested(m: number, u: Shape | undefined): number { if (maybeA(u)) { if (m || u) return 1 } return 0 }
+function andStringTested(t: string, u: Shape | undefined): number { if (maybeA(u)) { if (t && u) return 1 } return 0 }
+function orStringTested(t: string, u: Shape | undefined): number { if (maybeA(u)) { if (t || u) return 1 } return 0 }
+function andListTested(d: readonly number[], u: Shape | undefined): number { if (maybeA(u)) { if (d && u) return 1 } return 0 }
+function andOptionTested(p: number | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (p && u) return 1 } return 0 }
+function orOptionTested(p: number | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (p || u) return 1 } return 0 }
+function optionOrTested(p: number | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (u || p) return 1 } return 0 }
+function orNullTested(p: string | null, u: Shape | undefined): number { if (maybeA(u)) { if (p || u) return 1 } return 0 }
+function orFlagOptionTested(p: boolean | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (p || u) return 1 } return 0 }
+function orSameOptionTested(v: A | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (v || u) return 1 } return 0 }
+function andSameOptionTested(v: A | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (u && v) return 1 } return 0 }
+function orTextTested(x: Text, u: Shape | undefined): number { if (maybeA(u)) { if (x || u) return 1 } return 0 }
+function andTextTested(x: Text, u: Shape | undefined): number { if (maybeA(u)) { if (x && u) return 1 } return 0 }
+function orWholeTested(w: Shape, u: Shape | undefined): number { if (maybeA(u)) { if (u || w) return 1 } return 0 }
+function claimedOrTested(x: Text, u: Shape | undefined): number { if (isStr(x) && maybeA(u)) { if (x || u) return 1 } return 0 }
+function claimedAndTested(x: Text, u: Shape | undefined): number { if (isStr(x) && maybeA(u)) { if (x && u) return 1 } return 0 }
+function orNilsTested(w: Shape | null | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (w || u) return 1 } return 0 }
+function nilsOrTested(w: Shape | null | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (u || w) return 1 } return 0 }
+function andNilsTested(w: Shape | null | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (w && u) return 1 } return 0 }
+function nilsAndTested(v: A | null | undefined, u: Shape | undefined): number { if (maybeA(u)) { if (u && v) return 1 } return 0 }
+function nilsOrNilsTested(w: Shape | null | undefined, u: Shape | null | undefined): number { if (maybeNilsA(u)) { if (w || u) return 1 } return 0 }
+function nestedTested(m: number, n: boolean, u: Shape | undefined): number { if (maybeA(u)) { if (n && (m && u)) return 1 } return 0 }
+function nestedOrTested(m: number, n: boolean, u: Shape | undefined): number { if (maybeA(u)) { if (n && (m || u)) return 1 } return 0 }
+function nullishOrTested(v: A | undefined, w: Shape | undefined, u: Shape | undefined): number { if (maybeA(u)) { if ((v ?? w) || u) return 1 } return 0 }
+function nullishDeadTested(o: Shape | undefined, m: number, u: Shape | undefined): number { if (maybeA(o) && maybeMarked(u)) { if (o || (m ?? u)) return 1 } return 0 }
+function nullishTextTested(o: Shape | undefined, m: number, x: Text | null): number { if (maybeA(o) && maybeStr(x)) { if (o || (m ?? x)) return 1 } return 0 }
+function orHeldTextTested(x: Text | null, s: string | null): number { if (maybeStr(x)) { if (x || s) return 1 } return 0 }
+function mergedMemberTested(v: Shape | undefined, u: Shape | undefined): number { if (maybeMarked(v) && maybeMarked(u)) { if (v || u) return 1 } return 0 }
+function mergedMemberLeftTested(v: Shape | undefined, u: Shape | undefined): number { if (maybeA(v) && maybeMarked(u)) { if (v || u) return 1 } return 0 }
+function spelledMemberTested(v: Wide | undefined, u: Wide | undefined): number { if (isSpelled(v) && isSpelled(u)) { if (v || u) return 1 } return 0 }
+function typedMemberTested(v: Wide | undefined, u: Wide | undefined): number { if (isTyped(v) && isTyped(u)) { if (v || u) return 1 } return 0 }
+function presentMemberTested(v: Wide | undefined, u: Wide | undefined): number { if (isPresent(v) && isPresent(u)) { if (v || u) return 1 } return 0 }
+export const trueAndNumberTested = andNumberTested(1, b)
+export const trueNotAndNumberTested = notAndNumberTested(1, b)
+export const liedOrNumberTested = orNumberTested(0, b)
+export const trueOrNumberTested = orNumberTested(1, b)
+export const trueAndStringTested = andStringTested("x", b)
+export const liedOrStringTested = orStringTested("", b)
+export const trueAndListTested = andListTested([1], b)
+export const trueAndOptionTested = andOptionTested(1, b)
+export const trueOrOptionTested = orOptionTested(0, b)
+export const trueOptionOrTested = optionOrTested(0, b)
+export const trueOrNullTested = orNullTested("", b)
+export const trueOrFlagOptionTested = orFlagOptionTested(false, b)
+export const liedOrSameOptionTested = orSameOptionTested(undefined, b)
+export const liedAndSameOptionTested = andSameOptionTested(a, b)
+export const trueOrTextTested = orTextTested(0, b)
+export const trueAndTextTested = andTextTested(1, b)
+export const trueOrWholeTested = orWholeTested(a, b)
+export const liedClaimedOrTested = claimedOrTested("", b)
+export const trueClaimedOrTested = claimedOrTested("", a)
+export const trueClaimedAndTested = claimedAndTested("y", b)
+export const liedOrNilsTested = orNilsTested(null, b)
+export const trueNilsOrTested = nilsOrTested(null, b)
+export const trueAndNilsTested = andNilsTested(a, b)
+export const trueNilsAndTested = nilsAndTested(a, b)
+export const trueNilsOrNilsTested = nilsOrNilsTested(null, b)
+export const trueNestedTested = nestedTested(1, true, b)
+export const liedNestedOrTested = nestedOrTested(0, true, b)
+export const liedNullishOrTested = nullishOrTested(undefined, undefined, b)
+export const trueNullishOrTested = nullishOrTested(undefined, b, b)
+export const liedNullishDeadTested = nullishDeadTested(b, 0, b)
+export const trueNullishDeadTested = nullishDeadTested(a, 0, b)
+export const trueNullishTextTested = nullishTextTested(b, 0, null)
+export const trueOrHeldTextTested = orHeldTextTested(1, null)
+export const trueMergedMemberTested = mergedMemberTested(undefined, b)
+export const trueMergedMemberLeftTested = mergedMemberLeftTested(b, b)
+export const liedSpelledMemberTested = spelledMemberTested(undefined, wideB)
+export const trueSpelledMemberTested = spelledMemberTested(undefined, wideA)
+export const trueTypedMemberTested = typedMemberTested(undefined, wideB)
+export const truePresentMemberTested = presentMemberTested(undefined, wideB)
+
 // The tag of a narrowed value is the one it has: the claim is not checked (T-P6-145).
 export type Tree = { readonly _tag: "Leaf"; readonly n: number } | { readonly _tag: "Node"; readonly d: number } | { readonly _tag: "Nil" }
 type Leaf = Extract<Tree, { _tag: "Leaf" }>
