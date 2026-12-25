@@ -3,7 +3,7 @@ id: T-P6-203
 title: "A module constant that reads `xs ?? d` where a false predicate claims `xs` is refused TSL-E502, although the emitted function is right"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf172-impl-T-P6-203
 claimed_at: 2026-12-25T10:12Z
 size: S
@@ -47,7 +47,7 @@ T-P6-197 made the emitted code and the reference run (`packages/translate/src/mo
 - [x] A row for each form of instruction 2, or a line in the handoff that says why it does not differ
 - [x] The refused rows of T-P6-191 and T-P6-197 are unchanged
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - What the emitted functions do (T-P6-191, T-P6-197).
@@ -84,3 +84,18 @@ T-P6-197 made the emitted code and the reference run (`packages/translate/src/mo
 - Regenerated artifacts: unchanged. Baseline-only: yes. Flakes: none.
 - Deviations: `touches` + `expr.ts` (hub, shared 2/2), so that the rule is not written twice, and + `conversion-point-guard.test.ts`; both amended on `main` before the edit.
 - Open: filed T-P6-207 (`x?.[0]` at both nils is ill-typed Lean) and T-P6-208 (a result annotated with a variant alias is another record), both in plain code with no predicate, both loud.
+
+### 2026-12-25 · wf172-rev-T-P6-203 · review → done
+- Verdict: approved; merged under §9.2. No finding, no row added.
+- Diff: against Deliverables, Out of scope and touches → clean (`--touches-diff` exit 0, no tracker edit). `consumedAt` compared with every way `expr.ts` takes the left of a logic form (one nil, both nils, `optionNullish`, `neverNullish`, `flatChain`): the emission is unchanged and the run follows it. Both added touches are justified.
+- Acceptance: `npx vitest run packages/translate/test/array-claimed-nils.test.ts packages/translate/test/conversion-point-guard.test.ts` → exit 0. Red with `main`'s `model-run.ts`: 20 `true…` constants refused, `liedSpreadItem` accepted, as the log says.
+- Own probe (not committed; 8 container types, 3 sets of nils, some 45 forms: `??`, `||`, tests, locals, lambdas, `??=`, `try`, `switch`, casts, spreads): 2592 constants judged by the run and by Lean without it, 235 refused by both, no disagreement, and Node's value for each of the others that has a term. With `main`'s `model-run.ts` the first type alone refuses 152 where Lean rejects 56.
+- Mutants: 18 of my own (each branch of `consumedAt`; `to`, `listed` ignored, dropped or in the other order; `converts` always, never, reversed; the use dropped at a field, a tuple member, an element; the right operand given `to`) → 18 killed by the two files `array-claimed-nils` and `claimed-nil-constant`.
+- Pre-merge gate, rebased onto `478881d03`:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4074 passed, 287 files (record ea944c80ba86cee1)
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → exit 0
+  - the ten static steps → exit 3 (its pass); steps 53, 74, 88 with `TSL_PARTIAL_OK=1` → exit 0
+  - source guards → 259 passed; the eight extra files of the wave prompt → 312 passed
+  - full check: deferred to the sentinel (§9.2)
+- R4: no regenerated artifact changed. Baseline-only: yes. Flakes: none.
+- hub `packages/translate/src/expr.ts`: conflict with T-P6-190, one file. T-P6-190 lands second and applies the resolution written above.
