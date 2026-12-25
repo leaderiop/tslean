@@ -3,7 +3,7 @@ id: T-P6-185
 title: "An object literal at a `Record<string, V>` is refused (TSL-E512)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf167-impl-T-P6-185
 claimed_at: 2026-12-25T06:10Z
 size: M
@@ -99,3 +99,23 @@ export const lit = (n: number): Record<string, number> => ({ k: n })
 - Mutations: 30 of the reviewer's own, 25 killed at once, 1 by the added row. 4 survivors, none with a reachable input found: a doubly nested option, a demanded type with an embedded diagnostic, any index signature instead of a string one, a refused `Object.fromEntries` call.
 - Pre-merge gate on the tree rebased onto `979787435` (code tree of commit `f33572e60`): `packages/front` → exit 0, 10210 passed (record 184e73d873f916c0); `packages/translate` → exit 0, 4050 passed (record 4634a5aecf2d19c1); the static steps of §9.2 → exit 0; steps 53, 71 (both), 72, 73, 74, 86, 88, 89 → exit 0; typecheck, hygiene, check-plan, touches-diff, registries, links, ccr, drt `--check-fresh` → exit 0; the 8 extra test files → exit 0, 312 passed; the guards → exit 1 (finding 1). R4: both censuses are fresh, nothing to regenerate.
 - Next: the implementer fixes 1 and 2; the next review runs the guards, the task's tests, the mutants of `landedFunctionType` and the two suites again.
+
+### 2026-12-25T09:00Z · wf167-impl-T-P6-185 · in-progress → review
+- Did, by finding:
+  - [x] **1.** `landedFunctionType` tells the two bodies apart by `Array.isArray(body)`; no exemption. `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 259 passed.
+  - [x] **2.** Fixed, not listed as a limit. The function's type is made of its lowered parameters (those of its signature, the `rest` flag kept) and the result its position demands; the checker's own type of the function is no longer asked. 13 new functions in `input.ts` were tried before the fix: 12 were `TSL-E103`, `lambdaBeside` was already emitted. All 13 now agree in Node and in Lean: different keys, `{}`, three `return`s, a function expression, a nil result, a value beside the literals, a default, a rest and an omitted parameter, a holder, an argument, a record field, a function that returns one. In `refused.ts`: `functionExcess` (`TSL-E305`), `functionValue` (`TSL-E512`).
+  - Found on the way: a function with a written result annotation took the wider result of its position. It now keeps its own (row `lambdaAnnotated`, and its type in the front test).
+  - Spec 008 and CCR-EL-391 name the case. After the rebase `spec/README.md` is revision 1.398 (T-P6-194 took 1.397).
+- Acceptance, on commit `a6a653e19ad7613e111bacfa6baad57b3906365d`, tree `d2f6a7b5cd78ae010794baa524ba2b6d4dca456e`, base `71b1107a616a915a7bff1c7af3f4a0593863680b`:
+  - `npx vitest run` on the two `literal-at-a-record` files, `omitted-undefined-argument` and `tests/vitest-projects` → exit 0, 18 passed; the guards as above
+  - `typecheck:packages`, `check-front-hygiene`, `check-ccr`, `gen-corpus-lean --check` → exit 0 each
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Before the last rebase (it brought T-P6-199, in `packages/translate` only), same task sources:
+  - 26 test files, front and translate (lambdas, captures, defaults, rest, destructuring, callbacks, `lower-expr`, untagged records) with `--maxWorkers=4` → exit 0, 363 passed
+  - `check-plan`, `--touches-diff T-P6-185`, `check-registries`, `check-links`, `drt-mutation --check-fresh` → exit 0 each
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`, one at a time: 10 11 12 13 53 60 70 71 (both) 72 73 74 82 83 84 85 86 88 89 → exit 0 each. Both censuses are fresh, nothing regenerated.
+- Mutations of `landedFunctionType` and its use, 11, 10 killed by the two `literal-at-a-record` tests: annotation guard removed; body test inverted; expression body not held; demanded result dropped; demanded parameters instead of the function's own; `rest` dropped; `rest` always; landed type ignored; function not noted as landed; `return`s below a statement not read. Survivor: the `present.k !== "fn"` test removed. It narrows the type for the compiler; no reachable input found: a function's position that maps to no function type is a union, refused `TSL-E103` before, or `unknown`, which gives the literal no map to land at.
+- Hub `packages/front/src/lower/expr.ts`: **conflict with T-P6-178** (`git merge-tree` against `tsl/T-P6-178-in-operator`, in progress). Whichever merges second resolves it.
+- Baseline-only: yes for what ran; no full check (§9.2). Flakes: none.
+- Deviations: none new. Still refused loudly, as in the first entry: a call the checker types by the literal (`ns.map((x) => …)` without a type argument).
+- Next: the reviewer runs the `packages/front` and `packages/translate` suites once.
