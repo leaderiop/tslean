@@ -335,14 +335,20 @@ describe("a type-predicate filter keeps the present payloads", () => {
     expect(run(filter("Array.filter:idx", arr(OPT_NUM), arr(NUM), cb), arr(OPT_NUM))).toContain(`${UNWRAP("filterIdxM_1")}\nreturn present_3`)
   })
 
-  it.each([
-    ["keeps the element type (no predicate)", arr(OPT_NUM), arr(OPT_NUM)],
-    ["narrows to undefined", arr(OPT_NUM), arr(UNDEF)],
-    ["narrows to another payload", arr(OPT_NUM), arr(STR)],
-  ] as const)("a filter that %s is not unwrapped", (_name, receiver, result) => {
-    const out = run(filter("Array.filter", receiver, result), receiver)
+  it("a filter that keeps the element type (no predicate) is not unwrapped", () => {
+    const out = run(filter("Array.filter", arr(OPT_NUM), arr(OPT_NUM)), arr(OPT_NUM))
     expect(out).not.toContain("present_")
     expect(out).toMatch(/\nreturn filterM_1$/)
+  })
+
+  it("a filter that narrows to undefined keeps that nil, failing the model on a present element (T-P6-134)", () => {
+    expect(run(filter("Array.filter", arr(OPT_NUM), arr(UNDEF)), arr(OPT_NUM))).toContain(
+      "let present_3 ← TsLean.Array.mapM (fun kept_2 => match kept_2 with\n  | none => pure ()\n  | _ => TsLean.failModel TsLean.ModelError.unsupported) filterM_1\nreturn present_3",
+    )
+  })
+
+  it("a filter that narrows to a payload the elements do not hold is refused (T-P6-134)", () => {
+    expect(translated(filter("Array.filter", arr(OPT_NUM), arr(STR)), { ...PARAMS, ys: arr(OPT_NUM) }).outcome).toMatchObject({ status: "refused", code: "TSL-E500" })
   })
 
   it("a filter over non-optional elements is not unwrapped", () => {
