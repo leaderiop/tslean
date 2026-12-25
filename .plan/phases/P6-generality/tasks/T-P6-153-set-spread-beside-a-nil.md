@@ -3,9 +3,9 @@ id: T-P6-153
 title: "A `Set` spread beside a `null` or `undefined` item emits Lean that does not build"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf153-impl-T-P6-153
+claimed_at: 2026-12-25T02:46Z
 size: S
 priority: normal
 depends_on: [T-P6-112]
