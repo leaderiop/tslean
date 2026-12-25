@@ -1583,8 +1583,8 @@ function undecidedAgainst(member: KindMember, left: ReadonlyMap<string, KindMemb
 
 /** The members of a type, by the kind of value each holds, as the tests of the language tell them apart: a nil, a primitive, an
  * array, a `Date` or a record, or the variant of a tagged union, by its tag. An object of another type (a function, a map, a
- * tuple) is a kind of its own, named by its type. `undefined` where the type does not say whether it holds a nil or a primitive
- * (the carrier, a refused type). The type mapper gives an alias as what it stands for, so no alias is looked through here; a type
+ * tuple, a library's) is a kind of its own, named by its type. `undefined` where the type does not say what it holds (the
+ * carrier, a refused type). The type mapper gives an alias as what it stands for, so no alias is looked through here; a type
  * that named one would say no kinds. */
 function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic): ReadonlyMap<string, KindMember> | undefined {
   if (isTypeDiagnostic(type)) return undefined
@@ -1606,11 +1606,14 @@ function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic): ReadonlyMap<st
   return kinds
 }
 
+/** The types whose values are all objects, beside those of {@link memberKindOf}; the carrier is of the form of one. */
+const OBJECT_TYPES: ReadonlySet<TsirType["k"]> = new Set(["fn", "map", "set", "tuple", "lib", "opaque"])
+
 /** The kind of a type that is no union ({@link kindsOf}). */
 function kindOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly [string, KindMember] | undefined {
   if (type.k === "undef" || type.k === "null") return [type.k, { type }]
   if (type.k === "array") return [type.k, { type, family: type.k }]
-  if (type.k === "fn" || type.k === "map" || type.k === "set" || type.k === "tuple") return [typeKey(type), { type, family: typeKey(type) }]
+  if (OBJECT_TYPES.has(type.k) && !isDateMember(type)) return isUnknownType(type) ? undefined : [typeKey(type), { type, family: typeKey(type) }]
   if (type.k === "ref") {
     for (const decl of decls.values()) {
       const variant = decl.k === "union" ? decl.variants.find(({ record }) => record === type.decl) : undefined

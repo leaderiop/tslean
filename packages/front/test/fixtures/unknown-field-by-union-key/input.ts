@@ -1,4 +1,5 @@
 // T-P6-224: the type each arm of a read by a union key reads its field at, not narrowed and after each test.
+import type { Effect } from "effect"
 export type K = "a" | "b"
 interface H { readonly a: unknown; readonly b: unknown }
 /** One field is no `unknown` value, and it may be absent. */
@@ -61,7 +62,17 @@ export function tagOne(k: K, s: Shapes | undefined, d: Shapes): number { const t
 export function tagTwo(k: K, s: Shapes, d: Circle): Shape { const t: { readonly a: Shapes; readonly b: Circle } = { a: s, b: d }; if (t[k].kind === "line") return d; return t[k] }
 export function tagNone(k: K, s: Shapes, d: Circle): number { const t: { readonly a: Shapes; readonly b: Circle } = { a: s, b: d }; return t[k].kind === "square" ? t[k].w : 0 }
 /** The two variants left are told by another tag field, `kind`: which of them the field holds is not decided, so it is read whole. */
-type One = { readonly kind: "p"; readonly code: "1" }
-type Two = { readonly kind: "q"; readonly code: "2" }
-type Codes = One | Two | { readonly kind: "q"; readonly code: "3" }
+type One = { readonly kind: "2"; readonly code: "1" }
+type Two = { readonly kind: "1"; readonly code: "2" }
+type Codes = One | Two | { readonly kind: "1"; readonly code: "3" }
 export function tagOther(k: K, s: Codes, d: Codes): string { const t: { readonly a: Codes; readonly b: Codes } = { a: s, b: d }; if (t[k].code === "3") return ""; const x = t[k]; return x.code }
+export function objectLibrary(k: K, s: Effect.Effect<number> | undefined, d: Effect.Effect<number>): Effect.Effect<number> { const t: { readonly a: Effect.Effect<number> | undefined; readonly b: Effect.Effect<number> } = { a: s, b: d }; return t[k] !== undefined ? t[k] : d }
+export function objectExpression(k: K, s: RegExp | undefined, d: RegExp): RegExp { const t: { readonly a: RegExp | undefined; readonly b: RegExp } = { a: s, b: d }; return t[k] !== undefined ? t[k] : d }
+/** A predicate that types the field's object as one of another form: a record as a tagged union, a list as a tuple. */
+interface Named { readonly kind: string }
+const isShape = (v: Named | undefined): v is Shape => v !== undefined && (v.kind === "circle" || v.kind === "square")
+export function claimedUnion(k: K, s: Named | undefined, d: Named, z: Shape): Shape { const t: { readonly a: Named | undefined; readonly b: Named } = { a: s, b: d }; return isShape(t[k]) ? t[k] : z }
+const isPair = (v: readonly string[] | undefined): v is readonly [string, string] => v !== undefined && v.length === 2
+export function claimedTuple(k: K, s: readonly string[] | undefined, d: readonly string[]): readonly string[] { const t: { readonly a: readonly string[] | undefined; readonly b: readonly string[] } = { a: s, b: d }; return isPair(t[k]) ? t[k] : [] }
+/** Both nils beside several kinds. */
+export function leftBesideNils(k: K, s: Kinds | null | undefined, d: bigint): string | number | bigint | null | undefined { const t: { readonly a: Kinds | null | undefined; readonly b: bigint } = { a: s, b: d }; return typeof t[k] !== "boolean" ? t[k] : "" }

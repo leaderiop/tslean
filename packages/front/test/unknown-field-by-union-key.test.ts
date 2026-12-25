@@ -100,13 +100,14 @@ describe("a field declared `unknown` read by a key of a union of literals (T-P6-
     ["leftBeside", "string or number", BIG],
     ["leftBesideNil", "string or number, or undefined", BIG],
     ["leftBesideNull", "string or number, or null", BIG],
+    ["leftBesideNils", "string or number, or both", BIG],
   ] as const)("%s: an arm reads the members of its field of the kinds the test left", async (name, a, b) => {
     const e = await extracted()
     const [test, read] = matches(e, name)
     // `string | number`, by the declaration that the read `t.a` names after the same test.
     const pair = e.program.modules.flatMap((m) => m.functions).find((f) => f.name === "leftByName")!.result
     expect(e.program.modules.flatMap((m) => m.types).find((d) => pair.k === "ref" && d.id === pair.decl)).toMatchObject({ k: "typeofUnion", name: "StringOrNumber", members: [STR, NUM] })
-    const named = (type: TsirType | string): TsirType => (typeof type !== "string" ? type : type === "string or number" ? pair : { k: "option", some: pair, none: type.endsWith("null") ? "null" : "undef" })
+    const named = (type: TsirType | string): TsirType => (typeof type !== "string" ? type : type === "string or number" ? pair : { k: "option", some: pair, none: type.endsWith("both") ? "both" : type.endsWith("null") ? "null" : "undef" })
     expect(read!.arms).toEqual([["a", named(a)], ["b", b]])
     expect(test!.arms).toHaveLength(2)
   })
@@ -119,9 +120,9 @@ describe("a field declared `unknown` read by a key of a union of literals (T-P6-
     expect(read!.first).toMatchObject({ k: "cond", test: { k: "eq", strict: true, negate: false, l: field({ k: "option", some: STR, none: "both" }), r: { k: "libConst" } }, then: field(UNDEF), else: field({ k: "null" }) })
   })
 
-  it("an object that a test leaves is read as the field's own member, also a variant of the union the read is of", async () => {
+  it("an object that a test leaves is read as the field's own member, also where a predicate claims another form of it", async () => {
     const e = await extracted()
-    for (const name of ["objectUnion", "objectVariant", "objectTuple", "objectSet"]) {
+    for (const name of ["objectUnion", "objectVariant", "objectTuple", "objectSet", "objectLibrary", "objectExpression", "claimedUnion", "claimedTuple"]) {
       const [test, read] = matches(e, name)
       const present = (test!.arms[0]![1] as Extract<TsirType, { readonly k: "option" }>).some
       expect(read!.arms, name).toEqual([["a", present], ["b", test!.arms[1]![1]]])
