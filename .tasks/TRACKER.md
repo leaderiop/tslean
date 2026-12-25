@@ -31,7 +31,7 @@ _None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 2/2 (T-P6-160, T-TRK-58)
+- `packages/front/src/lower/expr.ts`: 1/2 (T-TRK-58)
 - `packages/translate/src/expr.ts`: 1/2 (T-P6-149)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
@@ -751,7 +751,7 @@ T-TRK-58 → T-TRK-EXIT
 
 ## 9. Warnings
 
-- active overlap: T-TRK-58 and T-P6-160: packages/front/src/lower/expr.ts
+_None._
 
 ## 10. Regenerated artifacts
 

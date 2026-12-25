@@ -12,7 +12,8 @@ depends_on: [T-P6-109]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
-  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "spec/components/007-ownership-tier1.md"
   - "packages/front/test/untagged-record-union.test.ts"
   - "packages/front/test/fixtures/untagged-record-union/**"
   - "packages/translate/test/untagged-record-union.test.ts"
