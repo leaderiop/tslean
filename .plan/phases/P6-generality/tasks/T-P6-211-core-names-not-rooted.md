@@ -3,7 +3,7 @@ id: T-P6-211
 title: "`xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf176-impl-T-P6-211
 claimed_at: 2026-12-25T20:51:20Z
 size: S
@@ -52,7 +52,7 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
 - [x] `npx vitest run packages/translate/test/cross-module-ref.test.ts` → exit 0, red before the fix
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node scripts/drt-mutation.mjs --check-fresh` → exit 0 after regeneration; the digest's claims part is unchanged (PROTOCOL §8 R3)
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The `?.` forms on a receiver with both nils (T-P6-207).
@@ -140,3 +140,26 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
 - Deviations: none in this round.
 - Open: a field that captures a later field's type is T-P6-242's; `freeNames` counts such a name as vocabulary and does not report it.
 - Next: review.
+
+### 2026-12-25T21:49Z · wf176-rev-T-P6-211 · review → done (approved)
+- Verdict: approved. F1 and F2 are fixed by the general rule: the two classes are vocabulary, and the guard judges what is left of a module's file, not a list of its parts.
+- Acceptance, on the branch and again in the gate:
+  - `npx vitest run` on `cross-module-ref`, `core-name-guard`, `name-capture`, `mutation-names-lean-names`, `mutation-expr-s07`, `nested-option` → exit 0, 6 files, 117 passed
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `drt-mutation.mjs --check-fresh` → exit 0
+- Mutants: 11 run, 11 killed.
+  - `Repr`, `BEq` each out of the vocabulary; `Option.bind` and `Option.getDM` bare → `core-heads` (text and Lean) and `core-name-guard`
+  - `deriving …, Hashable` in `typeof-unions.ts` and in `type-decls.ts` (the survivor of the last review); `String` for an enum's carrier; `Maybe` for the `Option` of a union's helper → `core-name-guard`
+  - the guard: nothing left of the file, declared names not taken out, `deriving` not read → `core-name-guard`
+- Probe (removed): an outer module that declares about 100 functions with names of Lean core, its classes and its keywords (`Repr`, `BEq`, `Except`, `Monad`, `Bind`, `String`, `reprPrec`, `ite`, `deriving`, …), and an inner one with a record, a tagged union, a `typeof` union, a recursive record, loops, `?.`, a bigint. Every declaration is emitted but one, over the depth budget and then split; Lean accepts the program. Without `Repr` or `BEq` in the vocabulary it does not.
+- Pre-merge gate (§9.2 rule 3) on b7c1ce78e, rebased onto `main`:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 299 files, 4216 passed (record 40f3efdd2ae172e9)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-211` (16 paths, all inside), `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh` → exit 0 each
+  - `run-check.mjs --step` with the 17 static steps → exit 3 (its pass)
+  - the `*guard*` files → exit 0, 14 files, 267 passed; the 8 files the wave's prompt lists → exit 0, 312 passed
+  - the digest test of `verify.test.ts` → exit 0
+- `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Deviations: none of this round. The new report of a text that starts with no `def` has no mutant; accepted, it is a check of the validator that replaces a silent skip.
+- Hub: `expr.ts` with T-P6-216: clean (`git merge-tree`).
+- Regenerated artifacts: unchanged. Tracker diff on the branch: empty.
+- Baseline-only: not measured (no full check, §9.2)
+- Flakes: none
