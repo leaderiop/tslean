@@ -3,9 +3,9 @@ id: T-P6-194
 title: "The TSIR of a string enum holds its member names, not its values: the codec rejects every real value of `enum Color { Red = \"red\" }`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf168-impl-T-P6-194
+claimed_at: 2026-12-25T06:58Z
 size: S
 priority: critical-path
 depends_on: [T-P6-186]
@@ -15,13 +15,13 @@ touches:
   - "packages/front/test/string-enum-values.test.ts"
   - "packages/front/test/fixtures/string-enum-values/**"
   - "packages/front/test/types.test.ts"
-  - "spec/components/005-tsir-v0.md"
+  - "packages/translate/test/literal-node-text.test.ts"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-392
 ---
 
 # T-P6-194 — a string enum's declaration holds its values
