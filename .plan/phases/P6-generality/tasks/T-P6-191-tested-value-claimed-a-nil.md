@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/model-run.ts"
   - "packages/translate/test/tested-claimed-nil.test.ts"
+  - "packages/translate/test/narrowed-to-nil.test.ts"
   - "packages/translate/test/fixtures/tested-claimed-nil/**"
   - "packages/translate/test/claimed-nil-constant.test.ts"
   - "packages/translate/test/fixtures/claimed-nil-constant/**"
@@ -50,6 +51,7 @@ The emission reads such an operand where it is held (`{ held: true }`), so `narr
 
 ## Instructions
 1. Record the failure red: `x ? …`, `!x`, `x === null`, `x === y`, `typeof x` and an operand of a tested `||`, of a local, a field and a tuple member.
+   Include the cases of T-P6-189, dropped as a duplicate of this task: a union (`type Text = string | number | boolean`) claimed `null` where it is `Text | null` or `Text | null | undefined`, `!==` with either nil, `&&`, and an array element. The `typeof` cases above are closed by T-P6-179: keep them as rows. The text test of `packages/translate/test/narrowed-to-nil.test.ts` (function `tested`) pins that such a comparison is not checked.
 2. Test the value the place holds, or check the claim as `narrowedNil` does. Make `Run.claimsNil` follow the choice: where the emission gives Node's answer, the constant is emitted again.
 
 ## Acceptance criteria

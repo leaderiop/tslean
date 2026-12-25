@@ -3,7 +3,7 @@ id: T-P6-189
 title: "`=== null` and the truthiness of a value a false predicate claimed to be a nil answer by the claim"
 phase: P6
 lane: translate
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: S
@@ -61,3 +61,6 @@ The same holds with `x: Text | null | undefined` claimed `null`. The `eq` form d
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T06:00Z · orchestrator · todo → dropped (duplicate of T-P6-191)
+- T-P6-191 describes the same defect, with more shapes (`x === y`, a tested `||`, the reference run). It takes over this task's union, tuple-member and array-element cases and the row of `narrowed-to-nil.test.ts`. T-P6-EXIT waits on T-P6-191.
