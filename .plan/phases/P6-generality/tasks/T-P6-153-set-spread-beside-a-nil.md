@@ -3,7 +3,7 @@ id: T-P6-153
 title: "A `Set` spread beside a `null` or `undefined` item emits Lean that does not build"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf153-impl-T-P6-153
 claimed_at: 2026-12-25T02:46Z
 size: S
@@ -97,3 +97,33 @@ The emission appends the `List JsNum` of the set to a `List (Option _)` (`List (
 - Hub packages/translate/src/expr.ts: clean against T-P6-172 (`git merge-tree`)
 - Baseline-only: no full check run (§9.2)
 - Next: `main` moved during the review (T-P6-166 changed `convert.ts`): rebase first.
+
+### 2026-12-25T03:40Z · wf153-impl-T-P6-153 · in-progress → review
+- Findings:
+  - [x] **F1.** `setSpread` and the override of `to` are deleted. `ConversionOverride` has the field `listed`, which the `array` case sets for a spread item; `emitExpr` then takes the values of a set as the emission and `{ k: "array", elem, readonly: true }` as the source type of its one `conversion` call, at the site's own target. The guard's lists are unchanged. The fallback label "items" is gone.
+  - [x] **F2.** Rebased onto `main` (2d8da529d), no conflict; the guards are green on that tree and the mutations were repeated (below).
+- Acceptance:
+  - `npx vitest run packages/translate/test/set-spread-beside-a-nil.test.ts` → exit 0, 3 passed (30 functions and 2 constants, Node against Lean)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Guards: `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → in one run with the task's test, before the last rebase: exit 0, 246 passed (14 files, `conversion-point-guard` 8 of 8 among them); again in the affected run below, on the final tree.
+- Affected tests: 177 files (every `mutation-expr-s*`, the translate tests that mention a spread in a literal, `JsSet` or a conversion, the guards, `tests/vitest-projects.test.ts`), `--maxWorkers=6` → exit 0, 3008 passed
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-153`, `gen-tsir-goldens --check`, `gen-loop-examples --check` → exit 0 each; the static steps of §9.2 → exit 3 (its pass); 74-corpus-lean → exit 0
+- Tree: code and tests at 2c348ca61, base 2d8da529d. The mutations ran on this tree.
+- Baseline-only: no full check run (§9.2)
+- Probes (implementer mutations, 10 run, 10 killed by the task's test; "Lean" is "each one holds Node's value in the real Lean compiler", "refusal" is "a pair with no conversion is a located refusal"):
+  - the `listed` branch of `emitExpr` dropped → all three tests
+  - `listed` never set by the `array` case → all three tests
+  - `listed` set for every item → all three tests (survived at first; killed by the new function `setItems`)
+  - every set listed, whatever the override → all three tests
+  - the test for the kind `set` dropped → Lean (survived at first; killed by the new function `besideArray`)
+  - the source type stays the set → all three tests
+  - the set itself in place of its values → Lean
+  - the bindings of the set dropped → Lean
+  - the conversion not applied to a listed set → Lean
+  - the refusal swallowed for a listed set → refusal
+- Regenerated artifacts: unchanged
+- Hub packages/translate/src/expr.ts: clean against T-P6-172 (`git merge-tree`; its only conflict is the append-only `fixtures/README.md`)
+- Flakes: none
+- Deviations: the refusal is tested on an edited TSIR document (accepted by the reviewer).
+- Open: none
