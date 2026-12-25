@@ -74,7 +74,7 @@ private def unitsOfUtf8 : List UInt8 → (need acc : Nat) → (out : List UInt16
 /-- `JsString.ofString "…"`: the encoding the translator lowers ordinary
 string literals to (§1).
 
-It reads the bytes of the `String` in one structural pass: a proof that
+It decodes the bytes of the `String` in one structural pass: a proof that
 evaluates a text (the completion proof of a module constant) is checked by the
 kernel, for which `String.toList`, a well-founded recursion over a byte index,
 costs seconds from some 200 units on. `ofString_eq` states it over the scalar
@@ -122,31 +122,58 @@ private theorem unitsOfUtf8_encodeChar (c : Char) (bs : List UInt8) (out : List 
         rw [hs, ite_eq_right (by omega)]
         rfl
 
-/-- `ofString` over the scalar values of its argument (§1): each one encoded
-by `encodeChar`, in order. -/
-theorem ofString_eq (s : String) : ofString s = ⟨(s.toList.flatMap encodeChar).toArray⟩ := by
+private theorem unitsOfUtf8_string (s : String) (out : List UInt16) :
+    unitsOfUtf8 s.toByteArray.data.toList 0 0 out = (s.toList.flatMap encodeChar).reverse ++ out := by
   have go (cs : List Char) (out : List UInt16) :
       unitsOfUtf8 (cs.flatMap String.utf8EncodeChar) 0 0 out = (cs.flatMap encodeChar).reverse ++ out := by
     induction cs generalizing out with
     | nil => rfl
     | cons c cs ih =>
       rw [List.flatMap_cons, unitsOfUtf8_encodeChar, ih, List.flatMap_cons, List.reverse_append, List.append_assoc]
-  have bytes : s.toByteArray.data.toList = s.toList.flatMap String.utf8EncodeChar := by
-    rw [← String.utf8Encode_toList (b := s), List.utf8Encode, List.toList_data_toByteArray]
-  rw [ofString, bytes, go, List.append_nil, List.reverse_reverse]
+  rw [← String.utf8Encode_toList (b := s), List.utf8Encode, List.toList_data_toByteArray, go]
 
-/-- Sources `ofUtf16` accepts: the source text of a literal (`String`) or an
-already-modeled `JsString`. -/
+/-- `ofString` over the scalar values of its argument (§1): each one encoded
+by `encodeChar`, in order. -/
+theorem ofString_eq (s : String) : ofString s = ⟨(s.toList.flatMap encodeChar).toArray⟩ := by
+  rw [ofString, unitsOfUtf8_string, List.append_nil, List.reverse_reverse]
+
+/-- The code units of consecutive pieces of a text, the last unit first and before `out`. -/
+private def unitsOfPieces : List String → (out : List UInt16) → List UInt16
+  | [], out => out
+  | piece :: rest, out => unitsOfPieces rest (unitsOfUtf8 piece.toByteArray.data.toList 0 0 out)
+
+/-- `ofString` of a text given in consecutive pieces (§1), which is how the
+translator writes a long literal.
+
+The bytes of a `String` literal are, for the kernel, the array each byte is
+pushed to: its last byte is copied once per byte before it, so evaluating a
+literal takes the square of its length. Pieces of a bounded length take a time
+that grows with the text. `ofStrings_eq` states it over the joined text. -/
+def ofStrings (pieces : List String) : JsString := ⟨(unitsOfPieces pieces []).reverse.toArray⟩
+
+/-- `ofStrings` is `ofString` of the pieces joined (§1). -/
+theorem ofStrings_eq (pieces : List String) : ofStrings pieces = ofString (String.join pieces) := by
+  have go (ps : List String) (out : List UInt16) :
+      unitsOfPieces ps out = ((ps.flatMap String.toList).flatMap encodeChar).reverse ++ out := by
+    induction ps generalizing out with
+    | nil => rfl
+    | cons p ps ih =>
+      rw [unitsOfPieces, ih, unitsOfUtf8_string, List.flatMap_cons, List.flatMap_append, List.reverse_append, List.append_assoc]
+  rw [ofStrings, go, List.append_nil, List.reverse_reverse, ofString_eq, String.toList_join]
+
+/-- Sources `ofUtf16` accepts: the source text of a literal (`String`, or its
+consecutive pieces when it is long) or an already-modeled `JsString`. -/
 class ToUtf16 (α : Type) where
   toJsString : α → JsString
 
 instance : ToUtf16 String := ⟨ofString⟩
+instance : ToUtf16 (List String) := ⟨ofStrings⟩
 instance : ToUtf16 JsString := ⟨id⟩
 
 /-- `JsString.ofUtf16 "text"`: source text to the UTF-16-unit `JsString`
 (ECMA-262 §6.1.4, §11.8.4) — the form the translator emits for string
-literals and template-literal parts. On a `String` it is `ofString`; on a
-`JsString` (a template part that is already a string) it is the identity. -/
+literals and template-literal parts. On a `String` it is `ofString`, on a list
+of pieces `ofStrings`; on a `JsString` (a template part that is already a string) it is the identity. -/
 def ofUtf16 [ToUtf16 α] (source : α) : JsString := ToUtf16.toJsString source
 
 /-- Decode a single unit, or a valid surrogate pair, into a scalar value. -/

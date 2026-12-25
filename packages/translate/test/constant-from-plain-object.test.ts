@@ -98,7 +98,7 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     const erased = " leaves the verified model: a non-integral number, whose value the model erases (at "
     const reads = (name: string): string => `TSL-E502: has an initialiser that reads \`${name}\`, which is not proven to have a value Lean computes: `
     const deep = "its evaluation nests more than 250 steps deep, the most the translator leaves to Lean's evaluator"
-    const long = (bytes: number): string => `it reads a text of ${bytes} bytes, where Lean's kernel evaluates a text of at most 1200 bytes`
+    const long = (bytes: number): string => `it reads a text of ${bytes} bytes, where the translator leaves a text of at most 1200 bytes to Lean's kernel`
     const sort = `\`sort()\` at 1:23 (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)${unsupported}`
     const expected = {
       inherited: `TSL-E502: ${model}reading \`toString\`, which the object does not own and \`Object.prototype\` defines, at 8:26${unsupported}`,

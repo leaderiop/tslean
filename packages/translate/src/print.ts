@@ -131,13 +131,53 @@ export function isWellFormedUtf16(s: string): boolean {
  * scalar values, so astral characters become their surrogate pair); a string
  * holding a lone surrogate cannot be a Lean `String` (Lean writes U+FFFD in
  * its place), so its units are spelled out with `JsString.ofUnits`. The
- * split keeps every ordinary literal's emitted text unchanged. */
+ * split keeps every ordinary literal's emitted text unchanged.
+ *
+ * A text past {@link TEXT_PIECE} bytes is the list of its pieces, which
+ * `ofUtf16` decodes one after the other (`JsString.ofStrings`, T-P6-222). */
 export function jsStringTerm(s: string): string {
-  if (isWellFormedUtf16(s)) return `(TsLean.JsString.ofUtf16 ${escapeString(s)})`
+  if (isWellFormedUtf16(s)) {
+    const pieces = textPieces(s)
+    return `(TsLean.JsString.ofUtf16 ${pieces.length > 1 ? `[${pieces.map(escapeString).join(", ")}]` : escapeString(s)})`
+  }
   // Decimal units: a numeral is one token for every reader of the text (the
   // name-capture validator reads `0xD800` as `0` and a name `xD800`).
   const units = Array.from({ length: s.length }, (_, i) => String(s.charCodeAt(i)))
   return `(TsLean.JsString.ofUnits #[${units.join(", ")}])`
+}
+
+/** The bytes of the UTF-8 encoding of a text, which is what a Lean literal holds. */
+export function utf8Length(text: string): number {
+  let bytes = 0
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i)
+    // Half of a surrogate pair: two of the four bytes.
+    bytes += unit < 0x80 ? 1 : unit < 0x800 || (unit >= 0xd800 && unit <= 0xdfff) ? 2 : 3
+  }
+  return bytes
+}
+
+/** The longest `String` literal of a text, in bytes of its UTF-8 encoding. Lean's kernel takes the square of a literal's length to
+ * evaluate it (`lean/TsLean/String.lean`, `ofStrings`): 0.13 thousand heartbeats times the square, of the 200 thousand a declaration
+ * has, so a literal of 1200 bytes alone would take nearly all of them, and 19 pieces of 64 take a twentieth of that. */
+export const TEXT_PIECE = 64
+
+/** `s`, well-formed, in consecutive pieces of at most {@link TEXT_PIECE} bytes, each a sequence of whole scalar values. */
+function textPieces(s: string): readonly string[] {
+  const pieces: string[] = []
+  let piece = ""
+  let bytes = 0
+  for (const char of s) {
+    const size = utf8Length(char)
+    if (bytes + size > TEXT_PIECE) {
+      pieces.push(piece)
+      piece = ""
+      bytes = 0
+    }
+    piece += char
+    bytes += size
+  }
+  return [...pieces, piece]
 }
 
 /** A Lean `String` literal holding `s` exactly. `s` must be well-formed

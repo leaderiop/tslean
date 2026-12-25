@@ -8,6 +8,7 @@ import { consumedAt, namesCarrier } from "./expr.ts"
 import type { ConversionOverride } from "./expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
+import { utf8Length } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
@@ -20,7 +21,7 @@ import { unknownExtractor } from "./unknown-match.ts"
  * A constant whose initialiser needs bindings is emitted as `(Option.get (run) (by decide +kernel))` (T-OUT-15, T-P6-222):
  * Lean's kernel evaluates the `JsResult Empty` computation and the proof exists only when it completes with a value. A
  * computation that leaves the verified model (`1 - 0.2`: a non-integral operand; `2 ** 60` through a product: an unsafe
- * integer; `x / 0`), or that the kernel cannot finish (a text of 2000 bytes), makes the WHOLE module fail to elaborate, where
+ * integer; `x / 0`), or that the kernel cannot finish (two equal texts of 5000 bytes compared), makes the WHOLE module fail to elaborate, where
  * every other uncoverable constant is a located refusal. This module is the translator's own reference evaluation of the
  * initialiser, over the TSIR, with the numeric rows of `lean/TsLean/Num.lean` (EL-COMP-006) and the library rows of
  * `TsLean.Array` / `JsString` / `JsSet` / `JsMap` that the facade forms emit (`facade.ts`); it answers with a {@link Verdict}:
@@ -28,7 +29,7 @@ import { unknownExtractor } from "./unknown-match.ts"
  *  - `completes`: every operation it ran is inside the model and the run is shallow enough for Lean to finish it;
  *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`, `signOfZero`,
  *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), a uncaught `throw`, or more nesting than
- *    {@link DEPTH_BUDGET}, or it reads a text past {@link TEXT_LIMIT} or more text than {@link TEXT_BUDGET};
+ *    {@link DEPTH_BUDGET}, or it reads a text past {@link TEXT_LIMIT} or takes more steps over texts than {@link TEXT_BUDGET};
  *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted
  *    only when it is PROVEN to complete;
  *  - `blocked`: the run reads a constant whose own run fails or is undecided (T-P6-209). When that constant is refused, so is
@@ -43,7 +44,7 @@ import { unknownExtractor } from "./unknown-match.ts"
  * claims (`expr.ts`, `stmt.ts`). */
 
 export type Verdict =
-  /** `text`: what the run read of texts, as {@link TEXT_BUDGET} counts it. */
+  /** `text`: the steps the run takes over texts, as {@link TEXT_BUDGET} counts them. */
   | { readonly k: "completes"; readonly depth: number; readonly text: number }
   | { readonly k: "fails"; readonly why: string }
   | { readonly k: "undecided"; readonly why: string }
@@ -70,14 +71,20 @@ export const FRAME_COST = 9
 export const ELEMENT_COST = 8
 export const BUILD_COST = 16
 export const DEPTH_BUDGET = 250
-/** The longest text a run may read, in bytes of its UTF-8 encoding: the kernel unfolds a literal byte by byte. In a block of its own
- * a literal of 1600 bytes is computed and one of 1800 is `(kernel) deep recursion detected`, in every form that reads one and
- * whatever its characters are (T-P6-222). No `maxRecDepth` is raised in the emission: the kernel replay of the audit
+/** The longest text a run may read, in bytes of its UTF-8 encoding. The kernel compares two texts one level deeper per unit, and
+ * each other form that reads one is flat: an equality of 4000 units is computed and one of 4900 is `(kernel) deep recursion
+ * detected`, in a block of its own (T-P6-222). No `maxRecDepth` is raised in the emission: the kernel replay of the audit
  * (`packages/cli/src/lean/kernel-audit.ts`) has the default one. */
 export const TEXT_LIMIT = 1200
-/** The most text one run may read: the bytes of each text, and the code units two keys share from their start wherever they are
- * compared. It bounds the time: about a third of a millisecond each on an idle machine, whatever the form (T-P6-222). */
-export const TEXT_BUDGET = 10_000
+/** What the kernel's work on the texts of a run is counted in: steps along a list of code units, 0.26 thousand heartbeats each
+ * (Lean 4.34.0, texts of varied characters: a repeated one is cheaper, since the kernel evaluates equal terms once, T-P6-222). A copy
+ * of a unit, or its comparison in a search, is one step; a byte of a text read, decoded from a literal of up to `TEXT_PIECE` bytes
+ * (`print.ts`) and gone through by the form that reads it, is {@link BYTE_COST}; a unit two keys share is {@link KEY_COST}. */
+export const BYTE_COST = 40
+export const KEY_COST = 4
+/** The most steps one run may take over texts: those of 10000 bytes read. It is about 105 thousand heartbeats, half of the
+ * `maxHeartbeats` (200000) Lean gives a declaration, past which it rejects it. */
+export const TEXT_BUDGET = 10_000 * BYTE_COST
 /** The most operations one run may perform (a run is shallow, so this only stops a pathological fan-out). */
 export const STEP_BUDGET = 200_000
 
@@ -582,21 +589,11 @@ const EXTRACTS: Readonly<Record<string, (v: Value) => boolean>> = {
   "TsLean.Unknown.asUndef": (v) => v === undefined,
 }
 
-/** The bytes of the UTF-8 encoding of a text, which is what a Lean literal holds. */
-function utf8Length(text: string): number {
-  let bytes = 0
-  for (let i = 0; i < text.length; i++) {
-    const unit = text.charCodeAt(i)
-    // Half of a surrogate pair: two of the four bytes.
-    bytes += unit < 0x80 ? 1 : unit < 0x800 || (unit >= 0xd800 && unit <= 0xdfff) ? 2 : 3
-  }
-  return bytes
-}
-
-/** How many code units two texts share from their start: what a comparison of the two reads before it answers. */
-function sharedPrefix(a: string, b: string): number {
+/** How many code units `a`, from the position `from`, and `b` share from their start: what a comparison of the two goes through
+ * before it answers. */
+function sharedPrefix(a: string, b: string, from = 0): number {
   let i = 0
-  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  while (from + i < a.length && i < b.length && a[from + i] === b[i]) i++
   return i
 }
 
@@ -793,7 +790,7 @@ function blockedBy(error: unknown): { readonly reads: readonly string[]; readonl
   throw error
 }
 
-type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value; readonly text: number } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
+type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value; readonly text: number; readonly joined: ReadonlyMap<string, number> } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
 
 class Run {
   readonly program: ProgramIndex
@@ -804,6 +801,8 @@ class Run {
   steps = 0
   peak = 0
   text = 0
+  /** What reading a text the run has concatenated takes beside its bytes, by the text: the units each concatenation copies. */
+  joined = new Map<string, number>()
   /** The constants, and the maps and sets by their keys, whose text the run has counted: the kernel evaluates each once. */
   counted = new Set<unknown>()
 
@@ -831,13 +830,39 @@ class Run {
   read(v: Value): void {
     if (typeof v !== "string") return
     const bytes = utf8Length(v)
-    if (bytes > reference.textLimit) throw new Fail(`it reads a text of ${bytes} bytes, where Lean's kernel evaluates a text of at most ${reference.textLimit} bytes`)
-    this.spend(bytes)
+    if (bytes > reference.textLimit) throw new Fail(`it reads a text of ${bytes} bytes, where the translator leaves a text of at most ${reference.textLimit} bytes to Lean's kernel`)
+    this.spend(bytes * BYTE_COST + (this.joined.get(v) ?? 0))
   }
 
-  spend(text: number): void {
-    this.text += text
-    if (this.text > reference.textBudget) throw new Fail(`it reads more text than the translator leaves to Lean's kernel in one constant (${reference.textBudget} bytes)`)
+  spend(steps: number): void {
+    this.text += steps
+    if (this.text > reference.textBudget) throw new Fail(`its evaluation goes through more text than the translator leaves to Lean's kernel in one constant (the work of reading ${reference.textBudget / BYTE_COST} bytes)`)
+  }
+
+  /** `left + right`: `JsString.append` copies the units of `left`, once each time the result is read. */
+  join(left: string, right: string): string {
+    const text = left + right
+    this.copies(text, (this.joined.get(left) ?? 0) + (this.joined.get(right) ?? 0) + left.length)
+    return text
+  }
+
+  /** Reading `text` takes `steps` more than its bytes. One text built in two ways takes the longer. */
+  copies(text: string, steps: number): void {
+    this.joined.set(text, Math.max(steps, this.joined.get(text) ?? 0))
+  }
+
+  /** `JsString.splitGo`: the search of `sep`, which is not empty, for at most `limit` pieces of `text`. It is compared at each
+   * position up to the last match wanted, and goes on after a match. */
+  searches(text: string, sep: string, limit: number): void {
+    let left = limit
+    for (let at = 0; at < text.length && left > 0;) {
+      const shared = sharedPrefix(text, sep, at)
+      this.spend(shared + 1)
+      if (shared === sep.length) {
+        at += shared
+        left--
+      } else at++
+    }
   }
 
   /** The run tests the truth of `v`: of a text, its length. */
@@ -862,12 +887,12 @@ class Run {
       this.counted.add(held)
       texts.forEach((text, i) => {
         this.read(text)
-        for (let j = 0; j < i; j++) this.spend(sharedPrefix(texts[j]!, text))
+        for (let j = 0; j < i; j++) this.spend(KEY_COST * sharedPrefix(texts[j]!, text))
       })
     }
     if (typeof sought !== "string") return
     this.read(sought)
-    for (const text of texts) this.spend(sharedPrefix(text, sought))
+    for (const text of texts) this.spend(KEY_COST * sharedPrefix(text, sought))
   }
 
   /** One monadic bind in the chain of `fr`: everything after it is nested one level deeper. */
@@ -884,6 +909,7 @@ class Run {
       if (known.state === "done") {
         if (!this.counted.has(id)) this.spend(known.text)
         this.counted.add(id)
+        for (const [text, steps] of known.joined) this.copies(text, steps)
         return known.value
       }
       throw known.state === "running" ? new Undecided(`\`${idName(id)}\` is read while it is being evaluated`) : new Blocked([id, ...known.reads], known.why)
@@ -893,12 +919,13 @@ class Run {
     this.constants.set(id, { state: "running" })
     // A constant is its own run: its depth is not this run's (it was evaluated, to completion, when the module loaded), and the text
     // it reads is counted from none, so that whether it completes does not depend on its reader. The reader's proof evaluates it again.
-    const [text, counted] = [this.text, this.counted]
+    const [text, counted, joined] = [this.text, this.counted, this.joined]
     this.text = 0
+    this.joined = new Map()
     this.counted = new Set()
     try {
       const value = this.ev(decl.node.value, new Scope(null, decl.node), { depth: 0 })
-      this.constants.set(id, { state: "done", value, text: this.text })
+      this.constants.set(id, { state: "done", value, text: this.text, joined: this.joined })
     } catch (error) {
       const blocked = blockedBy(error)
       this.constants.set(id, { state: "blocked", ...blocked })
@@ -906,6 +933,7 @@ class Run {
     } finally {
       this.text = text
       this.counted = counted
+      this.joined = joined
     }
     return this.constantValue(id)
   }
@@ -1417,18 +1445,21 @@ class Run {
         return undefined
       }
       case "strConcat": {
+        // The emission's own order (`expr.ts`): the parts are appended from the left, each to all of those before it.
         let out = ""
         for (const part of e.parts) {
           const v = this.ev(part, scope, fr)
-          if (typeof v === "string") out += v
+          let text: string
+          if (typeof v === "string") text = v
           else if (isNum(v)) {
             this.bind(fr)
-            out += toJsString(v, `converting ${showNum(v)} to a string at ${at(part)}`)
-          } else if (typeof v === "boolean") out += v ? "true" : "false"
-          else if (v === undefined) out += "undefined"
-          else if (v === null) out += "null"
-          else if (typeof v === "object" && v.k === "big") out += v.v.toString()
+            text = toJsString(v, `converting ${showNum(v)} to a string at ${at(part)}`)
+          } else if (typeof v === "boolean") text = v ? "true" : "false"
+          else if (v === undefined) text = "undefined"
+          else if (v === null) text = "null"
+          else if (typeof v === "object" && v.k === "big") text = v.v.toString()
           else throw new Undecided("a string concatenation of an object")
+          out = this.join(out, text)
         }
         return out
       }
@@ -1946,6 +1977,7 @@ function splitRow(call: ReferenceCall): Value {
   call.run.read(s)
   call.run.read(sep)
   if (typeof sep !== "string") throw new Undecided("a `split` separator that is not a string")
+  if (sep !== "") call.run.searches(s, sep, Number(limit))
   return arr(s.split(sep, Number(limit)))
 }
 
@@ -2260,7 +2292,7 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
   constants.set(id, { state: "running" })
   try {
     const value = run.ev(constant.value, new Scope(null, constant), { depth: 0 })
-    constants.set(id, { state: "done", value, text: run.text })
+    constants.set(id, { state: "done", value, text: run.text, joined: run.joined })
     return { verdict: { k: "completes", depth: run.peak, text: run.text }, value }
   } catch (error) {
     constants.set(id, { state: "blocked", ...blockedBy(error) })
