@@ -23,6 +23,8 @@ touches:
   - "packages/front/test/tsapi.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/fixtures/panic-survivors/input.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/adapters/async.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
