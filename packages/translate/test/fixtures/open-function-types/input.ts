@@ -33,6 +33,10 @@ interface Operation {
   readonly run: Unary
 }
 
+function chosen(v: number): Unary | undefined {
+  return v > 1 ? increment : undefined
+}
+
 function one(): number {
   return 1
 }
@@ -154,6 +158,11 @@ export function arrayCurried(v: number): number {
 
 export function arrayMapped(v: number): number {
   const f = [1, 2].map((k) => (n: number): number => n + k)
+  return f.length
+}
+
+export function arrayMappedBlock(v: number): number {
+  const f = [1, 2].map((k) => { return (n: number): number => n + k })
   return f.length
 }
 
@@ -688,6 +697,12 @@ export function fixedArrayNullish(v: number): number {
   const f = [(n: number): number => n]
   const g = f[0] ?? increment
   return g(v)
+}
+
+export function fixedArrayNullishRight(v: number): number {
+  const f = [(n: number): number => n]
+  const g = chosen(v) ?? f[0]
+  return g === undefined ? 0 : g(v)
 }
 
 export function fixedArrayArgument(v: number): number {
