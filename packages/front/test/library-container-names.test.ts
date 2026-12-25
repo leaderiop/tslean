@@ -127,6 +127,10 @@ describe("a type the program merges with the library's stays the library's, with
     expect(read.outcome("module.ts", name)).toBe("extracted")
   })
 
+  it("a member of the program's own class keeps the refusal of its own, also through an option", () => {
+    expect(read.outcome("module.ts", "accessorOption")).toBe("refused TSL-E310")
+  })
+
   it("a regular expression and a match array are modelled where the library alone declares them", () => {
     for (const name of ["pattern", "matchCount", "dateUnion"]) expect(read.outcome("module.ts", name), name).toMatch(/^refused /)
   })

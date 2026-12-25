@@ -46,6 +46,7 @@ export function libraryRecordOption(x: QueuingStrategyInit | undefined): number 
 // A member the program's or a package's type declares, which is no field of a record: a get accessor, the tag of a union.
 export function accessor(): number { return new Pt(1).doubled }
 export function packageTag(x: Option.Option<number>): string { return x._tag }
+export function accessorOption(x: Pt | undefined): number | undefined { return x?.doubled }
 
 export function plainField(x: Record<string, number>): number | undefined { return x.a }
 
