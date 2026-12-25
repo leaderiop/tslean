@@ -8,13 +8,28 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-204]
+depends_on: [T-P6-204, T-P6-215]
 human_gate: null
 touches:
+  - "packages/front/src/lower/carried.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/test/inferred-from-unknown.test.ts"
+  - "packages/front/test/fixtures/inferred-from-unknown/**"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/element-of-narrowed-unknown.test.ts"
+  - "packages/front/test/fixtures/element-of-narrowed-unknown/**"
+  - "packages/front/test/unknown-field-by-key.test.ts"
+  - "packages/front/test/unknown-record-entries.test.ts"
   - "packages/translate/test/inferred-from-unknown.test.ts"
   - "packages/translate/test/fixtures/inferred-from-unknown/**"
+  - "packages/translate/test/unknown-element-after-nil-test.test.ts"
+  - "packages/translate/test/fixtures/unknown-element-after-nil-test/**"
+  - "packages/translate/test/unknown-inside-literals.test.ts"
+  - "packages/translate/test/fixtures/unknown-inside-literals/**"
+  - ".reports/tsl/census/generality/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
@@ -46,6 +61,8 @@ T-P6-204 records a value at the type of the place it lands at. Here the place is
 const o = { x: v[0] }; return show(o.x)           // TSL-E214: the literal has no mapped record type
 return v.map((x) => x)                            // TSL-E100, at `readonly unknown[]`: `U` is `any`
 ```
+
+**Draft** (wf177-impl-T-P6-221, 2026-12-26, not claimed): branch `tsl/T-P6-221-inferred-from-unknown`, on top of the unmerged branch of T-P6-215, whose rule (`carriedType` of `stmt.ts`, `bindCarrierName`) it extends to every inferred type. One new module, `packages/front/src/lower/carried.ts`, types a literal, a conditional, a pattern, a spread, a list, a `let`, a function and its result, a library call and the parameters of its callbacks by what their parts hold; the syntactic search of T-P6-215 (`yieldsUnknownElements`, `unknownCallbackParam`) is gone. 90 functions agree with Node in Lean. Left: rebase after T-P6-215 (which waits on T-P6-206), then the gates. What crosses a declaration is T-P6-260; `ns.map(() => …)`, with no parameter, is T-P6-261.
 
 ## Read first
 - `packages/front/src/lower/expr.ts`: `atUnknownPlace`, `LANDED`, `namesCarrierRead` (T-P6-204)
