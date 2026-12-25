@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/void-element-reads.test.ts"
   - "packages/translate/test/fixtures/void-element-reads/**"
   - "packages/translate/test/void-discards-option-void.test.ts"
+  - "packages/translate/test/callee-option-unwrap.test.ts"
   - "fixtures/README.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
