@@ -3,7 +3,7 @@ id: T-P6-160
 title: "Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf159-impl-T-P6-160
 claimed_at: 2026-12-25T02:41Z
 size: M
@@ -73,7 +73,7 @@ Four more type declarations map and no function more is extracted: the six funct
 - [x] `npx vitest run packages/front/test/untagged-record-union.test.ts packages/translate/test/untagged-record-union.test.ts` → exit 0: Node-vs-Lean rows, a wider value at each member, and a union that stays refused
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census; `Format` is not refused
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The refusals behind `Format`: `TSL-E215`, `TSL-E205`.
@@ -209,3 +209,19 @@ Four more type declarations map and no function more is extracted: the six funct
 - Flakes: none.
 - Deviations: none.
 - Next: review under §9.2.
+
+### 2026-12-25T07:35Z · wf159-rev-T-P6-160 · review → done (approved, third review)
+- Read: 68609890f (F5) and the whole diff again; no tracker in it. F5 is fixed: two lookups, no copy of the constants, and `scale-sweep.test.ts` passes in the suite below.
+- Rebased onto main c51988586. Two append-only conflicts: CCR-EL-390 (T-P6-186) took README 1.395 and EL-COMP-008 1.116, so CCR-EL-387 is README 1.396 and EL-COMP-008 1.117. `git range-diff`: nothing else changed. Main then moved by plan commits only; rebased onto them too.
+- Acceptance: the two test files → exit 0, 30 passed; `tsl-census --corpus generality --check` → exit 0.
+- Mutants (own): 15, 15 killed by those two files: `exact.ts` 10 (no lookup in the body, none in the constants, no parameters (two), no `let`, no lambda parameter, no `for…of` binding, the open target (two), the read rule on an exact record), `map-type.ts` 4 (an optional field as telling, a nil field, always optional, a record judged against its sibling), `expr.ts` 1 (the merge's key test).
+- Probes on the rebased tree, with what T-P6-186 and T-P6-192 brought: 23 functions, the union as the value of a map keyed by string literals, at `??` and `||`, and read in a generic body by `t.a`, `t["a"]`, a destructured local, a destructured parameter and a map's `get`. Every read of a left-out field is refused, and so is every flow into the loose record; the emitted module of the others compiles in Lean.
+- Pre-merge gate (§9.2), each on the rebased tree:
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10207 passed (record a81e2ba73277b900); `packages/translate` → exit 0, 4042 passed (record 2a2ebcc9dedc2c63).
+  - each → exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `check-registries`, `check-links`, `check-ccr`, the goldens, corpus and loop-example `--check`, `drt-mutation --check-fresh`; steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh`, `89-generality-proofs`. The static steps → exit 3 (their pass). The guards and the eight named files → exit 0.
+- R4: the generality and qadi censuses are fresh on the rebased tree; nothing to regenerate.
+- `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2).
+- Baseline-only: n/a (no full check, §9.2).
+- Hubs: hub `packages/front/src/lower/expr.ts`: conflict with T-P6-185, which lands second and resolves it (§8.1 rule 4).
+- Flakes: none.
+- Open: T-P6-178.
