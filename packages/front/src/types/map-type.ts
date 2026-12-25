@@ -168,13 +168,6 @@ export function mapType(
     // map.
     const union = declaredUnionOf(ctx, parts)
     if (union !== undefined) return mapNamedUnion(ctx, parts, at, depth, union)
-    // Any other union that carries an alias of the module maps under its name. Only the module's top-level alias is keyed by its
-    // name: an alias of a namespace that shares it is another union (T-P6-66).
-    const aliasSymbol = certain(() => adapter.aliasSymbol(type))
-    const aliasName = aliasSymbol === undefined ? undefined : adapter.symbolName(aliasSymbol)
-    if (aliasName !== undefined && ownsNameKey(ctx, aliasName, aliasSymbol!) && (caches(ctx).ids.has(aliasName) || caches(ctx).namedAliases.has(aliasName))) {
-      return mapNamedUnion(ctx, parts, at, depth, aliasName)
-    }
     return mapUnion(ctx, parts, at, depth, nameHint)
   }
   if (facts.has("intersection")) {
@@ -298,21 +291,16 @@ interface UnionAlias {
 }
 
 /** The union aliases of a module by the key of their members ({@link membersKey}), in source order: a function of the source
- * alone, so no rollback concerns it. */
+ * alone, so no rollback concerns it. An alias set aside later stays, and a use of its union is refused with it
+ * ({@link mapNamedUnion}). */
 const unionAliasesOf = new WeakMap<TypeMapContext, ReadonlyMap<string, readonly UnionAlias[]>>()
 
 /** The identity of a union's members without the nils: their checker type ids, in no order. `undefined` unless there are two or
- * more and each is an object type: no other union has a declaration under its alias's name. */
+ * more and each is an object type: no other union has a declaration that an alias names. */
 function membersKey(ctx: TypeMapContext, parts: readonly CheckerType[]): { readonly key: string; readonly nilable: boolean } | undefined {
   const { rest, none } = splitNils(ctx, parts)
   if (rest.length < 2 || !rest.every((part) => ctx.adapter.typeFacts(part).has("object"))) return undefined
   return { key: rest.map((part) => ctx.adapter.typeId(part)).sort((a, b) => a - b).join(), nilable: none !== undefined }
-}
-
-/** Whether the collection holds the module's alias `name`: no generic one, which has no one union (T-P6-13), none that a
- * contained panic set aside, and none before the collection or after its rollback. */
-function collectedAlias(ctx: TypeMapContext, name: string): boolean {
-  return caches(ctx).namedAliases.has(name) && !caches(ctx).unreadable.has(name)
 }
 
 /** The union aliases of the module by their members, read once. A panic refuses the declaration being mapped (`certain`), as a
@@ -325,7 +313,8 @@ function unionAliases(ctx: TypeMapContext): ReadonlyMap<string, readonly UnionAl
     if (statement.kind !== SyntaxKind.TypeAliasDeclaration) continue
     const { name: nameNode, type: target } = statement as unknown as TypeAliasDeclaration
     const name = propertyNameOf(ctx.adapter, nameNode)
-    if (!collectedAlias(ctx, name)) continue
+    // A generic alias has no one union (T-P6-13), and one a contained panic set aside is not collected.
+    if (!caches(ctx).namedAliases.has(name)) continue
     const type = certain(() => ctx.adapter.typeAt(target))
     const members = type === undefined ? undefined : membersKey(ctx, certain(() => ctx.adapter.unionParts(type)))
     if (members !== undefined) table.set(members.key, [...(table.get(members.key) ?? []), { name, target, nilable: members.nilable }])
@@ -354,10 +343,11 @@ function spellsMembers(ctx: TypeMapContext, target: Node, key: string): boolean 
  * one that adds no nil. The answer is read from the declarations, so it is the same whichever alias is mapped first, and while
  * one of them is in flight. `undefined` when no alias of the module has these members. */
 export function declaredUnionOf(ctx: TypeMapContext, parts: readonly CheckerType[]): string | undefined {
+  // Before the collection, and after its rollback, no alias declares anything.
   if (caches(ctx).namedAliases.size === 0) return undefined
   const members = membersKey(ctx, parts)
   if (members === undefined) return undefined
-  const aliases = (unionAliases(ctx).get(members.key) ?? []).filter((alias) => collectedAlias(ctx, alias.name))
+  const aliases = unionAliases(ctx).get(members.key) ?? []
   if (aliases.length < 2) return aliases[0]?.name
   const spelled = aliases.filter((alias) => spellsMembers(ctx, alias.target, members.key))
   const named = spelled.length > 0 ? spelled : aliases
@@ -369,8 +359,8 @@ export function declaredUnionOf(ctx: TypeMapContext, parts: readonly CheckerType
 export function mapNamedUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number, union: string): TsirType | Diagnostic {
   const declared = caches(ctx).ids.get(union)
   if (declared === undefined) {
-    // A declaration the collection refused (a cycle through a `Map`, `TSL-E109`) has left `ids`: it is refused, never declared
-    // again.
+    // A declaration the collection refused (a cycle through a `Map`, `TSL-E109`) or set aside is not in `ids`: its union is refused
+    // with it, never declared again.
     const refused = caches(ctx).aliases.get(union)
     return refused !== undefined && isDiagnostic(refused) ? refused : mapUnion(ctx, parts, at, depth, union)
   }

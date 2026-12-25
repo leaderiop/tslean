@@ -732,12 +732,12 @@ export function mapAliasTargetNode(
     const members = typeArgumentsOfNodes(ctx, (targetNode as UnionTypeNode | IntersectionTypeNode).types)
     if (members === undefined) return undefined
     // `U | undefined` is an option of `U`, as the same type written in place is, not of a second union under this alias's name
-    // (T-P6-139, T-P6-154); so is an intersection that leaves such a union (`Maybe<U> & {}` is `U`). The alias that declares the
-    // union is mapped below, from its member nodes.
+    // (T-P6-139, T-P6-154); so is an intersection that leaves such a union (`Maybe<U> & {}` is `U`). A union type node that
+    // declares the union is mapped below, from its member nodes.
     const whole = certain(() => ctx.adapter.typeAt(targetNode))
     const parts = whole === undefined ? [] : certain(() => ctx.adapter.unionParts(whole))
     const union = declaredUnionOf(ctx, parts)
-    const declares = at.kind === SyntaxKind.TypeAliasDeclaration && (at as unknown as TypeAliasDeclaration).type === targetNode && union === nameHint
+    const declares = targetNode.kind === SyntaxKind.UnionType && at.kind === SyntaxKind.TypeAliasDeclaration && (at as unknown as TypeAliasDeclaration).type === targetNode && union === nameHint
     if (union !== undefined && !declares) return mapNamedUnion(ctx, parts, at, depth, union)
     if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => ctx.adapter.typeFacts(member).has("union"))) {
       // A member naming another union alias (`QadiError = EvaluationError |

@@ -3,6 +3,9 @@ import { join, resolve } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { withProject } from "../src/project.ts"
+import type { TypeAliasDeclaration } from "../src/tsapi.ts"
+import { collectTypeDecls, createTypeMapContext, mapType } from "../src/types.ts"
 
 /** T-P6-154: `type M = Maybe<U>` (`type Maybe<T> = T | undefined`) declared the members of `U` a second time, and so did
  * `NonNullable<M>`, `Exclude<M, undefined>` and an alias of any of them, so a value of one was refused where the other was
@@ -43,7 +46,8 @@ describe("a union is at the declaration of its members, however it is written (T
 
   it("with the nils taken away by `NonNullable`, `Exclude`, a conditional of the module or `& {}`: the union", () => {
     expect(parameters("bare")).toEqual(["U", "U", "U", "U"])
-    expect(codes("t:Crossed")).toEqual([])
+    expect(parameters("alone")).toEqual(["Alone", "Opt<Alone, undef>"])
+    expect([codes("t:Crossed"), codes("t:Alone")]).toEqual([[], []])
   })
 
   it("through an alias declared before the union", () => {
@@ -58,6 +62,8 @@ describe("a union is at the declaration of its members, however it is written (T
 
   it("the alias that spells the members declares them, also beside a nil", () => {
     expect(parameters("own")).toEqual(["Opt<Own, undef>", "Own", "Opt<Own, both>"])
+    // In parentheses, and after an alias that adds no nil but takes the members from it.
+    expect(parameters("group")).toEqual(["Opt<Group, null>", "Group"])
   })
 
   it("of an instance no alias spells, the alias with no nil declares it, else the first", () => {
@@ -66,7 +72,8 @@ describe("a union is at the declaration of its members, however it is written (T
   })
 
   it("unions of the same interfaces are one, and a wider one is another", () => {
-    expect(parameters("same")).toEqual(["R", "R", "Opt<R, undef>", "Opt<R, null>", "Opt<R, undef>", "Opt<R, null>", "Wide"])
+    expect(parameters("same")).toEqual(["R", "R", "Opt<R, undef>", "Opt<R, null>", "Opt<R, undef>", "Opt<R, null>", "Wide", "Wide", "R"])
+    expect(fields("RecordR")).toEqual({ R: "R" })
   })
 
   it("unions of other type literals of one shape stay two, and each option is of its own", () => {
@@ -85,7 +92,7 @@ describe("a union is at the declaration of its members, however it is written (T
 
   it("declares each union once", () => {
     const unions = module.types.filter((t) => t.k === "union").map((t) => bareName(t.name))
-    expect([...unions].sort()).toEqual(["MaybeFlag", "NumRes", "Own", "P", "Q", "R", "Tree", "U", "U2", "UnionQR", "Wide"])
+    expect([...unions].sort()).toEqual(["Alone", "Group", "MaybeFlag", "NumRes", "Own", "P", "Q", "R", "Tree", "U", "U2", "UnionQR", "Wide"])
   })
 
   it("the statement of the alias that declares a union is its site, and the member nodes are its variants'", () => {
@@ -95,7 +102,22 @@ describe("a union is at the declaration of its members, however it is written (T
     }
     expect(source("U")).toMatch(/^export type U = /)
     expect(source("UY")).toBe('{ readonly k: "y" }')
+    expect(module.types.find((t) => t.name === "R1")!.span!.start).toBeGreaterThan(SOURCE.indexOf("export type R = "))
     expect(source("NumRes")).toBe("export type NumRes = Res<number>")
+  })
+
+  it("a context that mapped the union before its collection finds the alias once it is collected", () => {
+    withProject({ repoRoot: REPO, tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, sourceFiles }) => {
+      const sourceFile = sourceFiles.find((file) => file.fileName.endsWith(INPUT))!
+      const ctx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: REPO })
+      const alias = sourceFile.statements.find((s) => adapter.nodeText(s).startsWith("export type U = ")) as unknown as TypeAliasDeclaration
+      const union = () => mapType(ctx, adapter.typeAt(alias.type)!, sourceFile)
+      expect(union()).not.toEqual({ k: "ref", decl: `t:${INPUT}#U` })
+      collectTypeDecls(ctx, [sourceFile])
+      expect(union()).toEqual({ k: "ref", decl: `t:${INPUT}#U` })
+      const place = sourceFile.statements.find((s) => adapter.nodeText(s).startsWith("export type EarlyStrip")) as unknown as TypeAliasDeclaration
+      expect(mapType(ctx, adapter.typeAt(place.type)!, sourceFile)).toEqual({ k: "ref", decl: `t:${INPUT}#U` })
+    })
   })
 
   it("is refused in every spelling when the union is, for a cycle or for a member", () => {
