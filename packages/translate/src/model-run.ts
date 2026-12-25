@@ -988,8 +988,9 @@ class Run {
 
   /** Whether `v`, the value of a place declared at `declared`, passes the check of the read `e` narrowed to a nil (T-P6-180). There
    * is none where the value lands at the very option the place holds: it is passed on as it is (`expr.ts#heldNilLands`). Where
-   * it is `held`, the emission answers for the nil claimed without reading the value (`x ? …`, `x === null`, `typeof x`): a false
-   * claim would give the constant another value than JavaScript's. Anywhere else it must be the nil claimed (`expr.ts#narrowedNil`). */
+   * it is `held`, the emission answers for the nil claimed without reading the value (`x ? …`, `x === null`), and a false claim
+   * would give the constant another value than JavaScript's, or checks the claim (`typeof x`, T-P6-179). Anywhere else it must be the
+   * nil claimed (`expr.ts#narrowedNil`). */
   claimsNil(v: Value, e: TsirExpr, declared: TsirType, scope: Scope, held: boolean): boolean {
     if (this.holds(v, e.type)) return true
     if (held) return false

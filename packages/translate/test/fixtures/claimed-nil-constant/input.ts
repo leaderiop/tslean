@@ -124,9 +124,11 @@ export const trueLandHere: string | null = isNull(text) ? text : "none"
 export const liedHere: null = isNull(text) ? text : null
 
 // Read where it is held, a value claimed a nil is not read at all: Lean accepts the constant, with the value of the nil.
+// Its `typeof` checks the claim (T-P6-179).
 function heldTest(x: string | null): number { if (isNull(x)) { return x ? 1 : 2 } return 0 }
 function heldNot(x: string | null): boolean { return isNull(x) ? !x : false }
 function heldIs(x: string | null): boolean { return isNull(x) ? x === null : false }
+function heldIsUndef(x: string | undefined): boolean { return isUndef(x) ? x === undefined : false }
 function heldTypeof(x: string | null): boolean { return isNull(x) ? typeof x === "string" : false }
 const isNullPair = (x: string | number | null): x is null => x !== ""
 const maybePair = (x: Text | null): x is string | number | null => x !== true
@@ -140,7 +142,9 @@ export const wrongHeldNot = heldNot("q")
 export const trueHeldNot = heldNot(null)
 export const wrongHeldIs = heldIs("q")
 export const trueHeldIs = heldIs(null)
-export const wrongHeldTypeof = heldTypeof("q")
+export const wrongHeldIsUndef = heldIsUndef("q")
+export const trueHeldIsUndef = heldIsUndef(undefined)
+export const liedHeldTypeof = heldTypeof("q")
 export const trueHeldTypeof = heldTypeof(null)
 function shown(x: string | null): string { return isNull(x) ? `${x}!` : "none" }
 export const liedShown = shown("q")
@@ -191,6 +195,6 @@ export const wrongSameNil = sameNil("q", "r")
 export const trueSameNil = sameNil(null, null)
 export const liedStatement = statement("q")
 export const trueStatement = statement(null)
-export const wrongKindOf = kindOf("q")
+export const liedKindOf = kindOf("q")
 export const trueKindOf = kindOf(null)
 export const trueAssigned = assigned("q")

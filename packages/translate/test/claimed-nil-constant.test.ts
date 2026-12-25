@@ -91,7 +91,7 @@ describe("a constant that casts a union or claims a nil (T-P6-180)", () => {
     const mod = await fixture()
     const node = await nodeValues()
     const [lied, wrong, kept] = ["lied", "wrong", "true"].map((prefix) => Object.keys(node).filter((n) => n.startsWith(prefix))) as [string[], string[], string[]]
-    expect([lied.length, wrong.length, kept.length, Object.keys(node).length]).toEqual([33, 8, 56, 97])
+    expect([lied.length, wrong.length, kept.length, Object.keys(node).length]).toEqual([35, 7, 57, 99])
     const declarations = declarationsOf(mod)
     const refused = [...lied, ...wrong]
     for (const n of refused) expect(declarations.get(`v:${REL}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E502", detail: expect.stringMatching(n.includes("Cast") ? CAST : CLAIM) })
