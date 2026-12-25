@@ -4,7 +4,7 @@ import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { emitExpr, indentBlock, tyOf } from "./expr.ts"
 import { emitStmts, renderDoc, unreachableEnd } from "./stmt.ts"
-import { applyConversion, conversion, leanKey } from "./convert.ts"
+import { leanKey } from "./convert.ts"
 import { rebindStatements } from "./builders.ts"
 import { ident, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
@@ -279,6 +279,14 @@ function operand(expr: TsirExpr | undefined, what: string, ctx: DeclarationScope
 
 const ascribed = (term: string, type: TsirType, ctx: DeclarationScope): string => `(${term} : ${tyOf(type, ctx)})`
 
+/** The absent value of a parameter of type `type` that the call of a port operation omits, by the rule of a call of the program
+ * (`expr.ts#omittedArguments`): it is at no flow site, so it is no conversion. `undefined` for a type that has none. */
+function absentArgument(type: TsirType, ctx: DeclarationScope): string | undefined {
+  const at = unaliased(type, ctx.program.facts.types)
+  if (at.k === "undef" || at.k === "void") return "()"
+  return at.k !== "option" ? undefined : at.none === "both" ? "TsLean.Nilable.undef" : "none"
+}
+
 /** The arguments of a port operation of type `type`, as its Lean function takes them (T-P6-240). Each argument of the call is
  * converted at its flow site (`flows.ts#parameter`). JavaScript passes the arguments one by one, and TSIR keeps them so; the Lean
  * function takes every parameter it declares: an omitted one is `undefined` at the parameter's type, and the arguments from a rest
@@ -289,14 +297,10 @@ function operationArguments(args: readonly TsirExpr[], type: TsirType, ctx: Decl
   const { fixed, elem } = restSplit(fn)
   if (elem === undefined && args.length > fixed.length) return refuse("TSL-E500", `a port operation of ${fixed.length} parameters called with ${args.length} arguments has no emission (EL-COMP-011 §10)`)
   const given = args.map((a) => emitExpr(a, ctx))
-  const omitted = fixed.slice(args.length).map((to, k): Emission => {
-    const converted = conversion({ k: "undef" }, to, { rule: "parameter", path: `the omitted argument ${args.length + k + 1} of the port operation`, calling: true }, ctx)
-    if (converted instanceof TranslatorRefusal) throw converted
-    return applyConversion({ bindings: [], doc: raw("()") }, converted, ctx)
-  })
-  const passed = [...given.slice(0, fixed.length), ...omitted].map((e) => print(paren(e.doc)))
+  const omitted = fixed.slice(args.length).map((to, k) => absentArgument(to, ctx) ?? refuse("TSL-E500", `a port operation called without its parameter ${args.length + k + 1} of ${fixed.length}, which is not optional, has no emission (a non-optional parameter has no absent value to pass)`))
+  const passed = given.slice(0, fixed.length).map((e) => print(paren(e.doc)))
   const list = elem === undefined ? [] : [`[${given.slice(fixed.length).map((e) => print(e.doc)).join(", ")}]`]
-  const terms = [...passed, ...list]
+  const terms = [...passed, ...omitted, ...list]
   return { bindings: given.flatMap((e) => e.bindings), terms: terms.length === 0 ? ["()"] : terms }
 }
 

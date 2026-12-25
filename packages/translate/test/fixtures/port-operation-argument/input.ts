@@ -28,6 +28,8 @@ export interface Port {
   readonly after: (b: B, ...ns: readonly (number | undefined)[]) => Effect.Effect<string>
   readonly between: (u: U, n?: number, ...bs: readonly B[]) => Effect.Effect<string>
   readonly later: (e: Effect.Effect<number, string>) => Effect.Effect<string>
+  readonly trailing: (n: number, o?: number | null, u?: undefined, ...ns: readonly number[]) => Effect.Effect<string>
+  readonly empty: (u: void) => Effect.Effect<string>
   readonly none: () => Effect.Effect<string>
   readonly absentOp?: (u: U) => Effect.Effect<string>
   readonly maybeOp?: (u: U) => Effect.Effect<string>
@@ -225,5 +227,23 @@ export function maybeFirst(ns: readonly number[]): Effect.Effect<string, never, 
   return Effect.gen(function* () {
     const p = yield* PortTag
     return yield* p.maybe(ns[0])
+  })
+}
+export function trailingOmitted(n: number): Effect.Effect<string, never, Port> {
+  return Effect.gen(function* () {
+    const p = yield* PortTag
+    return yield* p.trailing(n)
+  })
+}
+export function trailingGiven(n: number): Effect.Effect<string, never, Port> {
+  return Effect.gen(function* () {
+    const p = yield* PortTag
+    return yield* p.trailing(n, null)
+  })
+}
+export function emptyOmitted(): Effect.Effect<string, never, Port> {
+  return Effect.gen(function* () {
+    const p = yield* PortTag
+    return yield* p.empty()
   })
 }

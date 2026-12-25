@@ -38,6 +38,7 @@ const CASES: readonly (readonly [string, Args])[] = [
   ["optionalOperation", [a]], ["absentOperation", [a]], ["voidedN", [6]],
   ["namedAX", [a, x]], ["flags", [true, false]], ["flags", [true, true]],
   ["maybeFirst", [[]]], ["maybeFirst", [[6, 7]]],
+  ["trailingOmitted", [6]], ["trailingGiven", [6]], ["emptyOmitted", []],
 ]
 
 /** The arguments a function value is applied to on both sides. */
@@ -82,6 +83,7 @@ function same(lean: string, v: unknown, type: TsirType, mod: TsirModule): string
   switch (type.k) {
     case "num": return `(decide (${lean} = ${num(v)}))`
     case "bool": return `(${lean} == ${String(v)})`
+    case "void":
     case "undef": return `(decide (${lean} = ()))`
     case "array": {
       const names = (v as Args).map((_, i) => `e${i}`)
@@ -186,12 +188,13 @@ describe("the argument of a port operation (T-P6-240)", () => {
       const type: TsirType = alias ? ({ k: "ref", decl: "t:input.ts#Op" } as TsirType) : own
       const call = { k: "libCall", model: "pkg:effect/Context#Service.op", form: null, receiver: { k: "var", ref: "l:op", type, span }, args: Array.from({ length: given }, () => ({ k: "lit", value: 1, type: n, span })), type: effect, span }
       const lambda = { k: "lambda", params: [], captures: [], body: [{ k: "genBlock", lib: "pkg:effect/Effect#gen", body: [{ k: "return", value: { k: "yieldStar", arg: call, type: n, span } }] }], type: { k: "fn", params: [], result: effect, throws: null }, span }
-      const { outcome } = translateOne({ expr: { k: "libCall", model: "pkg:effect/Effect#gen", form: null, receiver: null, args: [lambda], type: effect, span } as unknown as TsirExpr }, { params: { op: type }, types: [{ k: "alias", id: "t:input.ts#Op", name: "Op", target: own } as unknown as TsirTypeDecl] })
+      const { outcome } = translateOne({ expr: { k: "libCall", model: "pkg:effect/Effect#gen", form: null, receiver: null, args: [lambda], type: effect, span } as unknown as TsirExpr }, { params: { op: type }, types: [{ k: "alias", id: "t:input.ts#Op", name: "Op", target: own }, { k: "alias", id: "t:input.ts#Maybe", name: "Maybe", target: { k: "option", some: n, none: "undef" } }] as unknown as TsirTypeDecl[] })
       return outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : outcome.status
     }
     expect(refusal([n], 1)).toBe("emitted")
     expect(refusal([n], 1, true)).toBe("emitted")
-    expect(refusal([n, n], 1)).toBe("TSL-E512: parameter at the omitted argument 2 of the port operation: undef → num has no conversion")
+    expect(refusal([n, n], 1)).toBe("TSL-E500: a port operation called without its parameter 2 of 2, which is not optional, has no emission (a non-optional parameter has no absent value to pass)")
+    expect(refusal([n, { k: "ref", decl: "t:input.ts#Maybe" } as TsirType], 1)).toBe("emitted")
     expect(refusal([n], 2)).toBe("TSL-E500: a port operation of 1 parameters called with 2 arguments has no emission (EL-COMP-011 §10)")
     expect(refusal(undefined, 1)).toBe("TSL-E500: a port operation whose value is no function has no emission (EL-COMP-011 §10)")
   })
