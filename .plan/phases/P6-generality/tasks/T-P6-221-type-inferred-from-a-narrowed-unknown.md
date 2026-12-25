@@ -40,6 +40,13 @@ ns.map(() => ({ v: x }))                          // TSL-E305, at `readonly { re
 
 T-P6-204 records a value at the type of the place it lands at. Here the place is itself typed from the read, at `{}`, the narrowing's image, which holds no value of the model.
 
+**After T-P6-215** (note of wf177-impl-T-P6-215, true once it is merged): the second example is closed. A `const` bound to an `unknown` value holds it at whatever type the checker infers (`stmt.ts#carriedType`), a name, a parameter, a field and an element alike, and the rows `rebound` are in `input.ts`. `CARRIER_READS` and `namesCarrierRead` are gone. The first and the third example are left, with the same two over an element the checker types `any`, `v` narrowed by `Array.isArray`:
+
+```ts
+const o = { x: v[0] }; return show(o.x)           // TSL-E214: the literal has no mapped record type
+return v.map((x) => x)                            // TSL-E100, at `readonly unknown[]`: `U` is `any`
+```
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `atUnknownPlace`, `LANDED`, `namesCarrierRead` (T-P6-204)
 - `packages/translate/test/fixtures/unknown-inside-literals/refused.ts`: the rows `inferred`, `rebound` and `typeArgument`; amend `touches` before you edit them

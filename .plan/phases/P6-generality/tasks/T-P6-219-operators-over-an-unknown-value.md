@@ -41,6 +41,8 @@ xs[0] !== null ? show(xs[0]!) : ""                                  // TSL-E500:
 
 The operand is read by the operator at the type the checker narrowed it to, which is no kind of the carrier.
 
+**After T-P6-215** (note of wf177-impl-T-P6-215, true once it is merged): an element is read at the carrier, so the first and the third example are refused `TSL-E101` by `unknown-uses.ts` alone. `v[0] ?? "d"` and `v[0]!` after `Array.isArray(v)` are refused `TSL-E100` (the checker types them `any`): add them to the rows.
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `takesTheValue`, `atUnknownPlace` (T-P6-204), `lowerBinary`, `lowerNonNull`
 - `packages/translate/src/expr.ts`: `testedCarrier`, the `logic` and `assumeCast` cases
