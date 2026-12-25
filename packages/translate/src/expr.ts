@@ -1586,8 +1586,8 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
       if (some === undefined) return undefined
       // `T | null | undefined` (`TsLean.Nilable`, T-P6-56): both nils are falsy, a present value as itself.
       // Either nil is falsy (ECMA-262 §7.1.2): the payload test of `val?`, an `Option.any` like the one-nil option's (T-P2-117).
-      if (type.none === "both") return optionTest(`(TsLean.Nilable.val? ${term})`, payload, some)
-      return optionTest(term, payload, some)
+      if (type.none === "both") return optionTest(`(TsLean.Nilable.val? ${term})`, payload, type.some, some, ctx)
+      return optionTest(term, payload, type.some, some, ctx)
     }
     case "ref": {
       const decl = declsOf(ctx).get(type.decl)
@@ -1617,9 +1617,16 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
  * fresh `payload`, T-P2-116). It is `_root_.Option.any`, an application whose `Bool` type comes from its head, never a
  * `match` (T-P2-117): a payload test that is a `match` itself (a number's) nested in the `some` arm of an outer `match`
  * was rejected by Lean as an `if` condition after a reassignment of the option (`q := some …` in a `do` block): the
- * `match` came back a `Bool` where the `if` expects a `Prop`, with no coercion inserted (`Application type mismatch`). */
-function optionTest(term: string, payload: string, some: string): string {
-  return `(_root_.Option.any (fun ${payload} => ${some}) ${term})`
+ * `match` came back a `Bool` where the `if` expects a `Prop`, with no coercion inserted (`Application type mismatch`).
+ *
+ * The binder carries its type, `held`, when `some` reads it (T-P6-182). Untyped, Lean postpones a body that needs the
+ * type (`payload.units`, a `match payload`) until it has seen `term`, and with it every term around: the `match` that
+ * tests a value holding this one (`if ((s || i) || !b)`, `if (i ? j : !b)`, or either read back from a `const`) was then
+ * elaborated against the `Prop` of its `if` and failed `Decidable (match …)`. A test that is a constant (an object is
+ * always truthy) needs no type, and gets none: it also holds of a value Lean keeps at a wider type than the read's. */
+function optionTest(term: string, payload: string, held: TsirType, some: string, ctx: DeclarationScope): string {
+  const binder = some.includes(payload) ? `(${payload} : ${tyOf(held, ctx)})` : payload
+  return `(_root_.Option.any (fun ${binder} => ${some}) ${term})`
 }
 
 /** A tested value (`if`, `? :`, a loop test, `!`) as a Lean `Bool`: itself
@@ -2172,10 +2179,10 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
   const resolve = (t: TsirType): TsirType => declResolver(decls).resolve(t)
   // The left operand's absent value is `none` here: a `T | null | undefined` left operand (`TsLean.Nilable`, T-P6-56) is
   // read through `val?` before (`nilableLogic`), both nils `none`.
-  const inOption = (inner: (term: string) => string | undefined) => (term: string): string | undefined => {
+  const inOption = (held: TsirType, inner: (term: string) => string | undefined) => (term: string): string | undefined => {
     const payload = ctx.names.fresh("present")
     const some = inner(payload)
-    return some === undefined ? undefined : optionTest(term, payload, some)
+    return some === undefined ? undefined : optionTest(term, payload, held, some, ctx)
   }
   // The value `own` (of TSIR type `ownType`) held as `carrier`: itself, or the variant of its `typeof` tag of a union.
   const asHeld = (ownType: TsirType, carrier: TsirType): ((term: string) => string | undefined) | undefined => {
@@ -2199,14 +2206,14 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
     // `optionL` holds only for an `option` left operand (the `k` test narrows it for the compiler).
     if (expr.l.type.k !== "option") return undefined
     const inner = asHeld(expr.l.type.some, expr.type)
-    return inner === undefined ? undefined : inOption(inner)
+    return inner === undefined ? undefined : inOption(expr.type, inner)
   }
   const direct = asHeld(expr.l.type, landed)
   if (direct !== undefined) return direct
   const at = resolve(landed)
   if (at.k !== "option") return undefined
   const inner = asHeld(expr.l.type, at.some)
-  return inner === undefined ? undefined : inOption(inner)
+  return inner === undefined ? undefined : inOption(at.some, inner)
 }
 
 /** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17
@@ -2650,7 +2657,7 @@ function instanceofDateTerm(type: TsirType, term: string, ctx: DeclarationScope)
   if (resolved.k !== "option") return test(term)
   const option = resolved.none === "both" ? `(TsLean.Nilable.val? ${term})` : term
   const present = union === undefined ? "_" : ctx.names.fresh("present")
-  return optionTest(option, present, test(present))
+  return optionTest(option, present, resolved.some, test(present), ctx)
 }
 
 /** `typeof x === wanted` decided by the static type of `x`: a boolean when the

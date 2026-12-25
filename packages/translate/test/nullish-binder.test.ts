@@ -135,7 +135,7 @@ describe("every `match … | some <binder>` arm binds a fresh name: a source loc
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/\|\s*some v\b/)
     expect(emitted).not.toMatch(/\bfun v =>/)
-    for (const name of Object.keys(PROBES)) expect(body(emitted, name), name).toMatch(/\| some present_\d+ =>|_root_\.Option\.any \(fun present_\d+ =>/)
+    for (const name of Object.keys(PROBES)) expect(body(emitted, name), name).toMatch(/\| some present_\d+ =>|_root_\.Option\.any \(fun \(present_\d+ : [^\n]+?\) =>/)
   })
 
   it("every probe elaborates and agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {

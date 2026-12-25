@@ -217,16 +217,16 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
   })
 
   it("an option is falsy when absent, else as its payload", () => {
-    expect(negation(OPT_NUM)).toBe(`(!(_root_.Option.any (fun present_1 => ${NUM_TRUTH("present_1")}) x))`)
+    expect(negation(OPT_NUM)).toBe(`(!(_root_.Option.any (fun (present_1 : TsLean.JsNum) => ${NUM_TRUTH("present_1")}) x))`)
   })
 
   it.each([false, true])("an option of the boolean literal %s is falsy when absent, else its payload itself", (value) => {
-    expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(_root_.Option.any (fun present_1 => present_1) x))")
+    expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(_root_.Option.any (fun (present_1 : Bool) => present_1) x))")
   })
 
   it("an option whose absent value is both `null` and `undefined` is falsy at either nil, else its payload's test (T-P6-56)", () => {
     const both = { k: "option", some: NUM, none: "both" } as TsirType
-    expect(negation(both)).toBe(`(!(_root_.Option.any (fun present_1 => ${NUM_TRUTH("present_1")}) (TsLean.Nilable.val? x)))`)
+    expect(negation(both)).toBe(`(!(_root_.Option.any (fun (present_1 : TsLean.JsNum) => ${NUM_TRUTH("present_1")}) (TsLean.Nilable.val? x)))`)
   })
 
   it("a reference to a type the program does not declare has no ToBoolean: refused TSL-E500, never a guessed answer", () => {
