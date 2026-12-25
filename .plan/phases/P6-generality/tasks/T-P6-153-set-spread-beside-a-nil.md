@@ -3,7 +3,7 @@ id: T-P6-153
 title: "A `Set` spread beside a `null` or `undefined` item emits Lean that does not build"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf153-impl-T-P6-153
 claimed_at: 2026-12-25T02:46Z
 size: S
@@ -81,3 +81,19 @@ The emission appends the `List JsNum` of the set to a `List (Option _)` (`List (
 - Deviations: 1. The refusal is tested on a TSIR document whose element type the test replaces (`bigint`): I did not look for a source program that reaches it.
 - Open: none
 - Next: a set of nils (`Set<undefined>`) stays with T-P6-168.
+
+### 2026-12-25T03:31Z · wf153-rev-T-P6-153 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (code).** `setSpread` is a second conversion point: it calls `conversion(`, `applyConversion(` and `siteOf(` outside `emitExpr`, against D-02 (one conversion point) and Instruction 2 of this task. `packages/translate/test/conversion-point-guard.test.ts` fails 2 of its 8 tests on the branch (R2 at `conversion(` and `applyConversion(`, R3 at `siteOf(`, each "called from expr.ts#setSpread") and passes 8 of 8 alone on `main`. Do not add `setSpread` to the guard's lists (§11 rule 4): convert in `emitExpr`. The site of the spread item already has the type of the literal as its target, and the `array` case hides it with `{ to: item.value.type }`. A way tried by the reviewer and not committed: a `ConversionOverride` field `listed` for a spread item; when it is set and the operand is a set, `emitExpr` takes `setValues(...)` as the value and `{ k: "array", elem, readonly: true }` as the source type of its one `conversion` call; `setSpread` and the override of `to` go away. With it the guard and the task's test pass (11 tests), `tsc` is clean and the 158 corpus files are byte-identical. It also removes the untested fallback label "items".
+  - [ ] **F2 (gate).** Before the hand-off run `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` on the tree rebased onto `main` (§9.2 rule 3, amended 2026-12-25). Repeat the implementer mutations on the new code, one of them the `listed` branch, or its equivalent, dropped.
+- Reviewed tree: branch rebased onto 12806280d, no conflict. Diff inside touches, tracker diff empty.
+- Acceptance, re-run: the task's test → exit 0, 3 passed; `gen-corpus-lean --check` → exit 0, 158 files byte-identical.
+- Mutations (reviewer, 6 of the implementation, 6 killed): the conversion not applied; the refusal swallowed; the set itself in place of its values; the literal as the source type; the rule label changed; the path always the fallback. One of the test (each expected value altered): killed. A missing flow site made to throw: not reached by the task's test or by the probe below.
+- Probe (throwaway, real Lean against Node): 10 functions hold Node's value, among them an alias of the slot and of the element, an optional slot, a nested literal, a field, `?:`, an array and a set in one literal, a set of literals into a wider union and into strings, a `filter` after the literal. No wrong value found.
+- Gates: `pnpm typecheck:packages`, front hygiene, check-plan, `--touches-diff`, `gen-tsir-goldens --check`, `gen-loop-examples --check` ended without a finding; static steps of §9.2 → exit 3 (pass); 74-corpus-lean → exit 0; the 8 named test files → exit 0, 312 passed.
+- `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → **exit 1**: 2 failed, 3951 passed; both failures are F1.
+- Guards on this tree: 3 failed, 240 passed: the two of F1, and `tests/declaration-lens-guard.test.ts`, which is of the base and is fixed on `main` by c3dc10e8f.
+- Deviations: 1 (the refusal is tested on an edited TSIR document) accepted: the refusal is loud and located. 2 (the fallback label) falls with F1. 3 (treated as a new claim) correct.
+- Hub packages/translate/src/expr.ts: clean against T-P6-172 (`git merge-tree`)
+- Baseline-only: no full check run (§9.2)
+- Next: `main` moved during the review (T-P6-166 changed `convert.ts`): rebase first.
