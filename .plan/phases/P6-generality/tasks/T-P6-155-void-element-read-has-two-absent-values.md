@@ -12,6 +12,7 @@ depends_on: [T-P6-138]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/translate/test/void-element-reads.test.ts"
   - "packages/translate/test/fixtures/void-element-reads/**"
   - "packages/translate/test/void-discards-option-void.test.ts"
