@@ -3,7 +3,7 @@ id: T-P6-162
 title: "The collection pass still looks for the union of a refused `Object.prototype` field, which no longer reaches it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf153-impl-T-P6-162
 claimed_at: 2026-12-25T00:31Z
 size: S
@@ -37,8 +37,8 @@ Since T-P6-147 `mapDiscriminatedUnion` and `mapIntersection` refuse such a field
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, unchanged
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Asking in the interface loop and in `mapAliasTargetNode` instead of in a pass.
@@ -67,3 +67,21 @@ Since T-P6-147 `mapDiscriminatedUnion` and `mapIntersection` refuse such a field
 - Deviations: none
 - Open: none.
 - Next: the reviewer runs the front suite and the static steps (§9.2 rule 3), then merges.
+
+### 2026-12-25T01:20Z · wf153-rev-T-P6-162 · review → done
+- Verdict: approved, merged under §9.2.
+- Diff: `collect.ts` only, as instruction 1 asks; no tracker change; `check-plan.mjs --touches-diff T-P6-162` → exit 0.
+- Unreached, checked by reading: `inheritedFieldRefusal` depends on the field alone. Union variants are declared only by `mapDiscriminatedUnion`, which asks it of every field first, and by `mapSchemaUnionMembers`, whose fields are `optional: false` with types that never admit `undefined`.
+- Differential probe (throwaway, removed): 10 sources (interfaces shared by several unions, records of the same shape as a variant, generic, recursive, self-referring, class, schema and nested unions) extracted with `collect.ts` of `main` and of the branch → identical diagnostics and outcomes. The schema source stops at TSL-E100, so that path rests on the reading above.
+- Acceptance: `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, 21 passed, file unchanged; `gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical.
+- Mutations against that file, 5 run, 5 killed: label from `decl.id` → 4 fail; span left at `refusal.span` → 2; no skip of a refused record → 1; first field only → 1; refusal not recorded in `refused` → 5.
+- Pre-merge gate, rebased onto 125b19b6b:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 225 files, 10128 passed, record 77f2657cf9d173a4
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0
+  - R4: `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, each `--check` → exit 0, nothing to regenerate
+  - `TSL_PARTIAL_OK=1 run-check.mjs --step 71-census-freshness 71-tsir-determinism 72-tsir-goldens 73-assumptions` → exit 0
+  - the static steps of §9.2 rule 3 → exit 3, its pass
+  - the 8 cross-package test files of the wave prompt → exit 0, 312 passed
+- Main moved during the gate by plan commits only (no path outside `.plan/` and `.tasks/`): rebased again, no code test re-run.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Baseline-only: not applicable, no full check run.
+- Flakes: none. Deviations: none. Open: none.
