@@ -3,7 +3,7 @@ id: T-P6-183
 title: "A function or a Date compared with undefined or null, and `-x` of a value that is no number, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf167-impl-T-P6-183
 claimed_at: 2026-12-25T09:53Z
 size: S
@@ -59,7 +59,7 @@ A local function that only throws hid both (`-f(v)`, `f(v) === undefined`): Lean
 - [x] `npx vitest run packages/translate/test/never-nil-comparison.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean, or refused with its code
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - The type a local function carries (T-P6-169, T-P6-177).
@@ -82,3 +82,14 @@ A local function that only throws hid both (`-f(v)`, `f(v) === undefined`): Lean
 - hub `packages/front/src/lower/expr.ts`: clean with T-P6-178 (`git merge-tree`; only the append-only `spec/README.md` and `008` cells conflict). hub `packages/translate/src/expr.ts`: no co-holder.
 - baseline-only: not run (§9.2). Whole package suites: the reviewer's.
 - Open: none.
+
+### 2026-12-25T11:10Z · wf167-rev-T-P6-183 · review → done (approved)
+- Reviewed: the whole diff against the task; `--touches-diff` inside; no tracker edit on the branch.
+- Deviations, judged: `RegExp`, error values, `{}` and `??` are the same decision of `neverNullish`, accepted. `-b` on a bigint refused: accepted, the model's `neg` takes a `JsNum`; before, only the call of a function that always throws elaborated, so the removed row `fixedThrowsNegatedBigint` covered no value.
+- Probes, throwaway, base against branch in the real compiler, about 75 functions, no wrong value found: an `undefined` behind a type the checker calls present (`hs[i]!`, `m.get(k)!`, `h as Fn`, a false type predicate) is a model failure before the decided comparison; with `noUncheckedIndexedAccess` off, `r[k]`, `[h] = hs`, `h = hs[i]` and a name narrowed by an earlier test keep their run-time test; `-x` in callbacks, comparators, conditionals, after `typeof` and in module constants. After the rebase: `"date" in x` / `"fn" in x` of T-P6-178, whose lowering is a nil comparison of a `Date` or a function field, still tests the field.
+- Mutants of mine, 14 of 14 killed (`never-nil-comparison`, `unknown-element-nil-test` and the front tests that name the unary operators): `fn`, `lib`, `Date`, `RegExp`, error value removed; every `opaque` never a nil; the decided answer inverted; the `-` lowered as `+` and the `+` as `-`; the operand negated unconverted; no negation; the bigint refusal, the `TSL-E212` guard and the number short cut removed.
+- Acceptance: `npx vitest run packages/translate/test/never-nil-comparison.test.ts` → exit 0, 5 passed; `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158) → exit 0, byte-identical (R4: nothing to regenerate); `pnpm check` exits 0: deferred to the sentinel (§9.2), not run.
+- Pre-merge gate (§9.2), on the tree over T-P6-196: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 231 files, 10218 passed; `packages/translate` → exit 0, 285 files, 4068 passed. Steps 71-census-freshness, 71-tsir-determinism, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 79-source-maps, 88-census-generality-fresh → exit 0. The source guards (13 files) and the wave's fixed list (8 files) → exit 0.
+- `main` then moved (T-P6-200, T-P6-178, T-P6-201). Again on the final tree, each → exit 0: `pnpm typecheck:packages`, goldens, corpus and loop examples `--check`, registries, links, ccr, `--touches-diff`, step 88; the ten static steps → exit 3 (their pass); 236 test files (enums, unions, nils, narrowing, `in`, map write-backs, exactness, the source guards, `tests/vitest-projects`), 8621 passed. The whole suites were not repeated.
+- Conflicts resolved in the rebases, append-only files only: `fixtures/README.md` (both rows kept), `spec/README.md` (this row is now 1.402), EL-COMP-008 (now 1.120). Hub `packages/front/src/lower/expr.ts`: merged clean over T-P6-178. Hub `packages/translate/src/expr.ts`: T-P6-203 holds it too and rebases over this.
+- Flakes: none. Baseline-only: n/a (no full check, §9.2).
