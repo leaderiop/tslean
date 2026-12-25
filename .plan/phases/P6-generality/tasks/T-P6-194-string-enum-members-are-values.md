@@ -17,6 +17,7 @@ touches:
   - "packages/front/test/types.test.ts"
   - "packages/translate/test/literal-node-text.test.ts"
   - "packages/translate/test/union-keyed-maps.test.ts"
+  - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
