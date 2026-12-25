@@ -70,7 +70,7 @@ export function grouped(xs: readonly AB[]): Map<AB, AB[]> {
   - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-195`, `check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs`: exit 0 each
   - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`: exit 0 each
   - `npx vitest run --maxWorkers=4` over the `receiver-mutation`, `map-get-ownership`, `ownership-integration`, `t-trk-49-map-read`, `external-and-callback-mutation` (front) and `local-builder-rebinding`, `lambda-builders`, `fresh-shapes` (translate) tests: exit 0, 323 passed
-  - these runs were made before the last rebase, which brought in plan commits only
+  - run again after the last rebase, which brought in T-P6-197 (`packages/translate/src`): those 9 test files together (333 passed), `typecheck:packages` and the three generators' `--check`, exit 0 each. The spec checks, the hygiene check, the check-steps and the mutations were run before that rebase only
 - Tree: 61280261b8b98ef3bd912fb719dfc00084819915 (before this entry); base dd523b230317e8d275bafea1752497d8d5f9fef3
 - Baseline-only: not measured, no full check under §9.2
 - Probes: 5 mutations, 5 killed, each alone:
