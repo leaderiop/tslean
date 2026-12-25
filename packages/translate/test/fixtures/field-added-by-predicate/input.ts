@@ -292,6 +292,7 @@ export function andLackedKind(x: string | boolean | S, d: string | A): string { 
 export function andAfter(s: S | undefined): string { if (isMaybeA(s)) { const c = s && given; return c?._tag ?? "u" } return "none" }
 export function andBefore(d: A | undefined, s: S): string { if (isA(s)) { const c = d && s; return c?._tag ?? "u" } return "none" }
 export function andBeforeAdded(d: Extra | undefined, b: B): number { if (isExtra(b)) { const c = d && b; return c?.v ?? 0 } return 9 }
+export function andLeftFallible(s: S | undefined, n: number): string { if (isMaybeA(s)) { const c = (positive(n) ? s : undefined) && given; return c?._tag ?? "u" } return "none" }
 export function andAlways(s: S): string { if (isA(s)) { const c = s && given; return c._tag } return "none" }
 // F9: a dropped value of two records is no Lean value where neither arm is bound.
 export function droppedPure(s: S, n: number): number { if (isA(s)) { n > 0 ? s : given; positive(n) ? s : given; return 1 } return 0 }

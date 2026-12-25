@@ -117,6 +117,7 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("andFalseKind", ["", "ab", false, ...TAGGED]),
   ...each("andLackedKind", ["", "ab", false, ...TAGGED], ["cd", ...VARIANTS]),
   ...each("andAfter", [undefined, ...TAGGED]),
+  ...each("andLeftFallible", [undefined, ...TAGGED], [0, 1]),
   ...each("andBefore", [undefined, ...VARIANTS], TAGGED),
   ...each("andBeforeAdded", [undefined, { v: 1, z: 2 }], RECORDS),
   ...each("andAlways", TAGGED),
