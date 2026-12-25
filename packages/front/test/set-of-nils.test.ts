@@ -65,6 +65,7 @@ describe("a set whose elements no JsKey holds (T-P6-168)", () => {
     expect(kept.filter((o) => o.status !== "extracted")).toEqual([])
     expect(outcome(`v:${FILE}#objects`)).toMatchObject({ status: "refused", codes: ["TSL-E304"] })
   })
+
   it("an element type that is refused itself keeps its own code", () => {
     for (const decl of [`t:${FILE}#Symbols`, `v:${FILE}#symbols`]) expect(outcome(decl)).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
   })
