@@ -19,6 +19,7 @@ touches:
   - "packages/translate/test/facade.test.ts"
   - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/test/mutation-expr-s06.test.ts"
+  - "packages/translate/test/recursive.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
