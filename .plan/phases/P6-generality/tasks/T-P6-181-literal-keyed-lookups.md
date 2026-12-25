@@ -85,5 +85,5 @@ No value is wrong: an opaque external says nothing of its result. `Set.has` comp
 - Flakes: none
 - Evidence: commits of this branch
 - Deviations: 1. the assignment spoke of a review to answer and an existing branch; there was neither, so this is a new claim, as its notes say. 2. `touches` amended on `main` with `map-get-form.test.ts` and `mutation-forms.test.ts` (tsir), whose rows pinned the refusal; those rows now expect the form, and the refusals are pinned with a `bigint` and a record. 3. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 4. by instruction 1 the keys of the entries are compared by kind, so `new Map<number, V>(xs)` over entries keyed by `1` is modelled too; it was `TSL-E205`.
-- Open: a map keyed by a union of string literals or by a string enum is still refused by the type mapper (`TSL-E113`; `new Map<"a" | "b", V>(xs)` is `TSL-E205`), so for a map only a single literal gains here; the union case of the goal holds for sets. Not filed: the reviewer may ask for a task.
+- Open: a map keyed by a union of string literals or by a string enum is still refused by the type mapper (`TSL-E113`; `new Map<"a" | "b", V>(xs)` is `TSL-E205`), so for a map only a single literal gains here; the union case of the goal holds for sets. Filed as T-P6-186; T-P6-EXIT waits on it.
 - Next: the reviewer runs the `packages/tsir` and `packages/translate` suites.
