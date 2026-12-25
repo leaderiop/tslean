@@ -3,7 +3,7 @@ id: T-P6-194
 title: "The TSIR of a string enum holds its member names, not its values: the codec rejects every real value of `enum Color { Red = \"red\" }`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf168-impl-T-P6-194
 claimed_at: 2026-12-25T06:58Z
 size: S
@@ -52,7 +52,7 @@ export function size(s: ReadonlySet<Color>): number { return s.size }
 - [x] `npx vitest run packages/front/test/string-enum-values.test.ts` → exit 0: values that differ from their names round-trip through `valueCodec`, alone, in a set and as a map's key, and a name that is no value is rejected
 - [x] the `--check` of the goldens, corpus and loop generators → exit 0 (a changed output is added to `touches` first)
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An enum member as an expression (`Color.Red`, `TSL-E213`).
@@ -105,3 +105,14 @@ export function size(s: ReadonlySet<Color>): number { return s.size }
 - Deviations: none
 - Open: T-P6-200 (filed): a merged enum of which one part holds `1e999` is extracted at its uses with the values of the other part alone, on `main` too; and a merged enum refused `TSL-E114` leaves a declaration of its string part, which no use reaches.
 - Next: none
+
+### 2026-12-25T08:17Z · wf168-rev-T-P6-194 · review → done
+- Verdict: approved (§9.2). Both findings are closed: `members` holds the values of every part of a merged enum, in source order, each once, and the 4 new tests pin it.
+- Acceptance re-run: `npx vitest run` of the four changed test files → exit 0, 60 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → 0 each; `pnpm check` → deferred to the sentinel (§9.2).
+- Mutations (reviewer), run on `string-enum-values.test.ts`: the parts read under another key than they are stored; the values added after the first part not kept for the next; the first value of an earlier part dropped; only the last two values kept; a repeated value moved to its last place; an enum with at least one string declared in spite of a number → 6 of 6 killed. The values kept by name instead of by id: survives, equivalent, because `collectTypeDecls` runs once per file and gathers top-level statements only, where a name has one id.
+- Probes that hold: three parts of a `const enum` with other declarations between them; an empty first part; a part whose value is a member of another enum; a namespace's merged enum (a synthesized enum of both values); two files with an enum of the same name.
+- Found: an enum whose parts are in two files (scripts) holds the values of one file's part. `main` does the same, and it is outside this task's findings: added to T-P6-200, which already completes the merged enums (plan commit on `main`).
+- Pre-merge gate, at base 979787435, load about 50: `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0 and `packages/translate` → exit 0 (10215 passed (10215) and 4047 passed (4047)); the ten static steps → exit 3, their pass; check-steps 71-census-freshness, 71-tsir-determinism, 72, 73 → 0; every `*guard*` test file → 0; the eight extra test files of the wave's prompt → 0.
+- Cheap gates: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-194`, `check-registries`, `check-links`, `check-ccr` → 0 each. Tracker diff empty.
+- Rebase after the gate: only plan commits (task files and trackers); `check-plan` and the touches diff run again → 0.
+- Regenerated artifacts (R4): none listed, none changed. Baseline-only: yes (no failure at all in the two suites).
