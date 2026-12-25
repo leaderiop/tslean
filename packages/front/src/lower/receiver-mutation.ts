@@ -668,13 +668,15 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], decls: DeclTable
     // else is a second holder of the stored array.
     const initialisers = new Set([...gets.values()].filter((g) => g!.map === map && usesOk(g!.e)).map((g) => g!.call as TsirExpr))
     let sets = 0
-    /** The occurrences of `m` that read no stored value: the receivers of its classified calls and `return m`. */
+    /** The occurrences of `m` that hand out no stored value: the receivers of its classified calls, `m.size` and `return m`. */
     const allowed = new Set<TsirExpr>()
     walkStmts(body, {
       stmt: (s) => {
         if (s.k === "return" && s.value !== null && localOf(s.value) === map) allowed.add(s.value)
       },
       expr: (e) => {
+        // `m.size` is a field read in the IR, not a call: a number, never a stored array.
+        if (e.k === "field" && e.name === "size" && localOf(e.obj) === map) allowed.add(e.obj)
         if (!ok || (e.k !== "libCall" && e.k !== "extCall") || localOf(e.receiver) !== map) return
         allowed.add(e.receiver as TsirExpr)
         const call = builtinCallOf(e)

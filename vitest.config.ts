@@ -189,6 +189,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/loops.test.ts",
   "packages/translate/test/loud-emission-failures.test.ts",
   "packages/translate/test/map-get-interpreted.test.ts",
+  "packages/translate/test/map-size-write-back.test.ts",
   "packages/translate/test/mixed-logical-condition.test.ts",
   "packages/translate/test/module-statements.test.ts",
   "packages/translate/test/mono-defaults.test.ts",

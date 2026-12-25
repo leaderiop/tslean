@@ -3,7 +3,7 @@ id: T-P6-201
 title: "A read of the size of a local map refuses its get-then-push update TSL-E313"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf170-impl-T-P6-201
 claimed_at: 2026-12-25T09:57Z
 size: S
