@@ -34,7 +34,7 @@ const at = INDEXES.map((i) => [VALUES, i])
 
 const ROWS: readonly Row[] = [
   ...each(["str", "num", "bool", "isNull", "isUndef", "notUndef", "typeofUndef", "nullOf", "undefOf", "tag", "array", "negated", "both", "ternary", "kinds"], at),
-  ...each(["whole", "annotated", "argument", "readonly", "direct", "directArgument", "directString", "aliased", "letName", "eitherNil", "lambda"], at),
+  ...each(["whole", "annotated", "argument", "readonly", "direct", "directArgument", "directString", "undefThenTag", "aliased", "letName", "eitherNil", "lambda"], at),
   // `i + 1` of a non-integral `i` is outside the number model (a model failure), so that index is not a row.
   ...each(["fallible"], at.filter(([, i]) => i !== 1.5)),
   ...each(["first", "pattern", "loop", "literal", "literalName", "literalNull", "directNumbers", "directUndef"], LISTS.map((xs) => [xs])),
@@ -47,8 +47,8 @@ const ROWS: readonly Row[] = [
   ...each(["property", "directProperty"], [["ab", "k"], [null, "k"], [["a"], "0"]]),
 ]
 
-/** The functions whose element is read at a type that is no kind of the carrier. */
-const REFUSED = ["refusedTypeof", "refusedName"]
+/** The function whose element is read whole at a type that is no kind of the carrier. */
+const REFUSED = ["refusedName"]
 
 const UNCHECKED_ROWS: readonly Row[] = [
   ...each(["argument", "lambda", "optionalParameter", "readonly", "aliased", "generic"], at),

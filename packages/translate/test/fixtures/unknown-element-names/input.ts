@@ -49,7 +49,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export function property(v: unknown, k: string): number { if (!isObject(v)) return -2; const x = v[k]; if (typeof x === "string") return x.length; return x === undefined ? 0 : -1 }
 export function directProperty(v: unknown, k: string): number { if (!isObject(v)) return -2; if (typeof v[k] === "string") return v[k].length; return -1 }
 
-// The checker narrows the element to a type that is no kind of the carrier (`{} | null`, `string | null`): refused. Read
-// from an option of the element, the first answered "object" for a string and the second "string" for `null`.
-export function refusedTypeof(xs: unknown[], i: number): string { return xs[i] === undefined ? "undefined" : typeof xs[i] }
+// Tested again where the checker left a type that is no kind of the carrier (`{} | null`): the test reads the carrier (T-P6-175).
+export function undefThenTag(xs: unknown[], i: number): string { return xs[i] === undefined ? "undefined" : typeof xs[i] }
+
+// Read whole at such a type (`string | null`): refused. Read from an option of the element, it answered "string" for `null`.
 export function refusedName(xs: unknown[], i: number): string { if (xs[i] === null || typeof xs[i] === "string") { const x = xs[i]; return x === null ? "null" : "string" } return "other" }
