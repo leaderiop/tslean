@@ -272,7 +272,7 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
   - The digest of the corpus report → exit 0; every `*guard*` file → exit 0, 259 passed; the eight fixed files → exit 0, 312 passed.
   - `pnpm check` exits 0: deferred to the sentinel (§9.2).
 - R4: no regenerated artifact is listed, and none changed.
-- Probes: two new modules (118 functions: unions of kinds with an absent value, three kinds, chains of `&&`, `||` and `??`, `&&=`, loops, lambdas, dropped, tested and compared values), 1518 rows run in Node and in real Lean: no wrong value, no module rejected. The three modules of the last round again: the forms of F8 are emitted now, `ternStmt` (F9) is refused, no other row changed.
+- Probes: two new modules (98 functions, some refused: unions of kinds with an absent value, three kinds, chains of `&&`, `||` and `??`, `&&=`, loops, lambdas, dropped, tested and compared values), 1596 rows run in Node and in real Lean: no wrong value, no module rejected. The three modules of the last round again: the forms of F8 are emitted now, `ternStmt` (F9) is refused, no other row changed.
 - Reviewer mutants: 11 applied, 11 killed (one after the added row).
 - Seen, loud and another cause: `Array.of<S>(s)` with an `s` claimed an `A` leaves the element type of the external's result open, because the type argument is not the argument's type. The `&&` with two operand types stays refused with or without a claim. Not filed.
 - Baseline-only: n/a (no full check, §9.2). Flakes: none.
