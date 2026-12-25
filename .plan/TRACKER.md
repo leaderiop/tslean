@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 32 |
-| `claimed` | 8 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 549 |
+| `done` | 550 |
 | `dropped` | 19 |
 | **total** | **616** |
 
@@ -660,7 +660,7 @@ Sizes: S = 274, M = 259, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-184](phases/P6-generality/tasks/T-P6-184-nilable-operand-of-or.md) | `a \|\| b` with a `T \| null \| undefined` operand is emitted, and Lean rejects the function | translate | S |  | T-P6-182 |  | `todo` | — |
 | [T-P6-185](phases/P6-generality/tasks/T-P6-185-literal-at-a-record.md) | An object literal at a `Record<string, V>` is refused (TSL-E512) | front | M |  | T-P6-176 |  | `todo` | — |
 | [T-P6-186](phases/P6-generality/tasks/T-P6-186-union-keyed-maps.md) | A map keyed by a union of string literals or a string enum is refused TSL-E113 | front | S |  | T-P6-181 |  | `todo` | — |
-| [T-P6-187](phases/P6-generality/tasks/T-P6-187-optional-chain-in-union-test.md) | The test of a union value that holds an optional chain (`i \|\| !o?.a`) does not elaborate | translate | S |  | T-P6-182 |  | `claimed` | wf163-impl-T-P6-187 |
+| [T-P6-187](phases/P6-generality/tasks/T-P6-187-optional-chain-in-union-test.md) | The test of a union value that holds an optional chain (`i \|\| !o?.a`) does not elaborate | translate | S |  | T-P6-182 |  | `done` | wf163-impl-T-P6-187 |
 | [T-P6-188](phases/P6-generality/tasks/T-P6-188-shadowed-unknown-narrowing.md) | An `unknown` parameter that shadows another local and is narrowed by a `match` is emitted under a name Lean does not parse (`x#2_kind_N`) | translate | S |  | — |  | `todo` | — |
 | [T-P6-189](phases/P6-generality/tasks/T-P6-189-tests-of-a-false-nil-claim.md) | `=== null` and the truthiness of a value a false predicate claimed to be a nil answer by the claim | translate | S | ★ | T-P6-179 |  | `todo` | — |
 | [T-P6-190](phases/P6-generality/tasks/T-P6-190-function-value-that-no-let-types.md) | A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean | translate | S |  | T-P6-177 |  | `todo` | — |
