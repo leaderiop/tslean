@@ -230,7 +230,7 @@ describe("an element or a property read through an optional chain on `T | null |
     }
   })
 
-  it("an element of `unknown` values is the carrier's own `undefined` for either nil (the front end refuses such a receiver today)", { timeout: 900000 }, async () => {
+  it("an element of `unknown` values is the carrier's own `undefined` for either nil (from TypeScript: `optional-list-of-unknown.test.ts`, T-P6-210)", { timeout: 900000 }, async () => {
     const { mod } = await fixture("input")
     const fn = mod.functions.find((f) => f.name === "list")!
     const unknown = { k: "opaque", origin: { k: "lib", name: "unknown" } }
