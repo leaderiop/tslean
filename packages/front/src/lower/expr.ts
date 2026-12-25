@@ -883,8 +883,7 @@ function memberSources(ctx: LowerContext, type: CheckerType, name: string): Memb
   const parts = certain(() => adapter.unionParts(type))
   if (parts.length > 1) {
     const all = parts.map((part) => memberSources(ctx, part, name))
-    const merged = mergedSources(all)
-    return all.every(hasOwn) ? merged : { own: new Set(), added: merged.added }
+    return mergedSources(all.every(hasOwn) ? all : [])
   }
   const facts = adapter.typeFacts(type)
   if (facts.has("typeParameter")) {
@@ -892,7 +891,8 @@ function memberSources(ctx: LowerContext, type: CheckerType, name: string): Memb
     return constraint === undefined ? mergedSources([]) : memberSources(ctx, constraint, name)
   }
   if (facts.has("intersection")) return mergedSources(certain(() => adapter.intersectionParts(type)).map((part) => memberSources(ctx, part, name)))
-  const symbol = !facts.has("object") || certain(() => facts.has("tuple")) ? undefined : certain(() => adapter.typeSymbol(type))
+  // A tuple has no symbol, and that of an enum member names the member, not a type its value is of.
+  const symbol = facts.has("object") ? certain(() => adapter.typeSymbol(type)) : undefined
   // A mapped type is what its members are, whichever file writes the alias (`Pick` and `Record` are the library's).
   const ofProgram = symbol !== undefined && (facts.has("mapped") || !isForeignType(ctx, symbol))
   const listed = ofProgram ? certain(() => adapter.properties(type)).find((property) => adapter.symbolName(property) === name) : undefined

@@ -3,13 +3,14 @@
 import type * as Option from "effect/Option"
 
 declare global {
-  interface ReadonlySet<T> { readonly extra: number }
+  interface ReadonlySet<T> { readonly extra: number; readonly size: number }
   interface ReadonlyMap<K, V> { readonly extra: number }
   interface Array<T> { isEmpty: boolean; second(): T }
-  interface ReadonlyArray<T> { readonly isEmpty: boolean }
+  interface ListBased { readonly listed: boolean }
+  interface ReadonlyArray<T> extends ListBased { readonly isEmpty: boolean }
   interface Based { readonly based: boolean }
   interface String extends Based { readonly isEmpty: boolean; readonly toBool: boolean }
-  interface Number { readonly twice: number }
+  interface Number { readonly twice: number; readonly length: number }
   interface Boolean { readonly flipped: boolean }
   interface BigInt { readonly half: number }
   interface Object { readonly own: number }
@@ -106,6 +107,9 @@ export function templateExtra(x: `a${string}`): boolean { return x.toBool }
 // The same of a member that another interface of the program gives `String`, and of one of `Object`.
 export function inheritedExtra(x: Lit): boolean { return x.based }
 export function inheritedTextExtra(x: string): boolean { return x.based }
+export function inheritedEnumExtra(x: Color): boolean { return x.based }
+// One member of the union has the library's own `length`, the other the one the program adds.
+export function mixedExtra(x: string | number): number { return x.length }
 export function unionObjectExtra(x: Lit): number { return x.own }
 
 // One member of the union has the member of its own, the other has the one of `Object`.
@@ -252,6 +256,7 @@ export function heirBasedExtra(x: Lit): boolean { return isBasedZ(x) ? x.based :
 export function heirEitherExtra(x: Lit): boolean { return isEitherZ(x) ? x.toBool : false }
 export function heirListExtra(x: readonly number[]): boolean { return isMyList(x) ? x.isEmpty : false }
 export function heirListDeepExtra(x: readonly number[]): boolean { return isMyListDeep(x) ? x.isEmpty : false }
+export function heirListBased(x: readonly number[]): boolean { return isMyList(x) ? x.listed : false }
 export function heirPairExtra(x: readonly [number, string]): boolean { return isMyPair(x) ? x.isEmpty : false }
 export function heirGroupExtra(x: ReadonlySet<string>): number { return isMyGroup(x) ? x.extra : 0 }
 export function heirObjectExtra(x: Lit): number { return isMyObject(x) ? x.own : 0 }

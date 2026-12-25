@@ -145,7 +145,7 @@ describe("a type the program merges with the library's stays the library's, with
     ...["readonlySetExtra", "readonlyMapExtra", "arrayExtra", "arrayOptionExtra", "tupleExtra", "textExtra", "literalExtra", "numberExtra", "booleanExtra", "bigintExtra", "recordExtra", "recordOptionExtra", "taggedExtra", "instanceExtra", "halfExtra", "plainExtra"].map((name) => ["module.ts", name] as const),
   ]
   const PRIMITIVE = [
-    "unionExtra", "unionOptionExtra", "unionNullExtra", "unionAssertedExtra", "enumExtra", "enumOptionExtra", "enumMemberExtra", "singleEnumExtra", "heldExtra", "elementExtra", "loopExtra", "tagExtra", "keyExtra", "castExtra", "chosenExtra", "templateExtra", "inheritedExtra", "inheritedTextExtra", "unionObjectExtra",
+    "unionExtra", "unionOptionExtra", "unionNullExtra", "unionAssertedExtra", "enumExtra", "enumOptionExtra", "enumMemberExtra", "singleEnumExtra", "heldExtra", "elementExtra", "loopExtra", "tagExtra", "keyExtra", "castExtra", "chosenExtra", "templateExtra", "inheritedExtra", "inheritedTextExtra", "inheritedEnumExtra", "mixedExtra", "unionObjectExtra",
   ]
   it.each(PRIMITIVE)("%s, a read of a member the program adds to what holds a primitive, is refused TSL-E214", (name) => {
     expect(read.outcome("module.ts", name)).toBe("refused TSL-E214")
@@ -179,13 +179,13 @@ describe("a type the program merges with the library's stays the library's, with
   })
 
   const HEIRS = [
-    "heirTextExtra", "heirTextOption", "heirLitExtra", "heirLitBased", "heirDeepExtra", "heirOwnBased", "heirMergedExtra", "heirInnerExtra", "heirViaAliasExtra", "heirViaPickExtra", "heirPickedExtra", "heirPickedOtherExtra", "heirCopiedExtra", "heirWhenExtra", "heirBasedExtra", "heirEitherExtra", "heirListExtra", "heirListDeepExtra", "heirPairExtra", "heirGroupExtra", "heirObjectExtra", "heirPtExtra", "optionExtra", "optionBasedExtra", "optionClaimExtra", "optionHeirExtra", "optionHeirBased",
+    "heirTextExtra", "heirTextOption", "heirLitExtra", "heirLitBased", "heirDeepExtra", "heirOwnBased", "heirMergedExtra", "heirInnerExtra", "heirViaAliasExtra", "heirViaPickExtra", "heirPickedExtra", "heirPickedOtherExtra", "heirCopiedExtra", "heirWhenExtra", "heirBasedExtra", "heirEitherExtra", "heirListExtra", "heirListDeepExtra", "heirListBased", "heirPairExtra", "heirGroupExtra", "heirObjectExtra", "heirPtExtra", "optionExtra", "optionBasedExtra", "optionClaimExtra", "optionHeirExtra", "optionHeirBased",
   ]
   it.each(HEIRS)("%s, a read of an added member that a type of the program inherits, copies or claims, is refused TSL-E214", (name) => {
     expect(read.outcome("module.ts", name)).toBe("refused TSL-E214")
   })
 
-  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "intersectionParts", "baseConstraint", "has", "typeSymbol", "properties", "propertyNamed", "memberDeclarations", "baseTypes"])("a panic at every `%s` of the check admits none", async (query) => {
+  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "intersectionParts", "baseConstraint", "typeSymbol", "properties", "propertyNamed", "memberDeclarations", "baseTypes"])("a panic at every `%s` of the check admits none", async (query) => {
     const asked = new RegExp(`at (?:Object\\.|FactSet\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
@@ -214,6 +214,10 @@ describe("a class of a script that merges with an interface of the library makes
     ["SetAlias", "TSL-E118"], ["MapAlias", "TSL-E118"], ["setSize", "TSL-E118"], ["mapSize", "TSL-E118"], ["setAlias", "TSL-E118"], ["mapAlias", "TSL-E118"], ["arrayLength", "TSL-E104"], ["readonlyLength", "TSL-E104"],
   ])("%s is refused %s", (name, code) => {
     expect(read.outcome("input.ts", name)).toBe(`refused ${code}`)
+  })
+
+  it("a member the class declares is its own", () => {
+    expect(read.outcome("input.ts", "claimedOwn")).toBe("extracted")
   })
 
   it("a type of the library that no class merges with stays the library's", () => {
