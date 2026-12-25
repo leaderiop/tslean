@@ -3,7 +3,7 @@ id: T-P6-209
 title: "A constant read from a string-keyed plain object (`const B = A[\"q\"]`) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf176-impl-T-P6-209
 claimed_at: 2026-12-25T12:26Z
 size: S
@@ -139,7 +139,7 @@ export const B = A["q"]
 
 ### 2026-12-25T14:12Z · wf176-rev-T-P6-209 · review → in-progress (changes requested)
 - Verdict: changes requested, one small defect in the code, found by the pre-merge gate (PROTOCOL §9.2 rule 2: code goes back). F1 is confirmed fixed. Everything else is green on the tree rebased onto 0a8745a3a.
-- [ ] **F2. `keysDepth` spreads an input-sized array into a call** (`packages/translate/src/model-run.ts`: `Math.max(0, ...keys.map(…))`). The source guard `packages/tsir/test/spread-calls.test.ts` (T-CHK-16) is red on the branch and green on `main` alone, so a merge turns `main` red. The keys follow the user's program, so a `BOUNDED` entry is not the fix. Wanted: `maxOf([0, ...keys.map(…)])` with `maxOf` of `@ts-lean/tsir` (`maxOf([])` is `-Infinity`, so the 0 stays). Tried and reverted by the reviewer: the guard, `mutation-model-run-*` and `constant-from-plain-object` pass with it.
+- [x] **F2. `keysDepth` spreads an input-sized array into a call** (`packages/translate/src/model-run.ts`: `Math.max(0, ...keys.map(…))`). The source guard `packages/tsir/test/spread-calls.test.ts` (T-CHK-16) is red on the branch and green on `main` alone, so a merge turns `main` red. The keys follow the user's program, so a `BOUNDED` entry is not the fix. Wanted: `maxOf([0, ...keys.map(…)])` with `maxOf` of `@ts-lean/tsir` (`maxOf([])` is `-Infinity`, so the 0 stays). Tried and reverted by the reviewer: the guard, `mutation-model-run-*` and `constant-from-plain-object` pass with it.
 - F1: `plainObject` reads the marker the emission reads, in both cases; `.size` of a `Map` and a `Set` is the count. Boundary probes: maps and sets of 1 to 14 keys of 35 to 74 units, `.size` read directly, two and three calls deep, below 1 to 6 binds: every constant the run emits elaborates in Lean, with Node's value. 28 other constants (a map in a record, in a map, in a plain object under `"size"`; an optional receiver; both carriers in one function): right or refused.
 - Mutations: 14 of the new diff, 13 killed. Survivor: `sizeRead` without `fr.depth`; row added by the reviewer in `mutation-model-run-exprs` ("Below two binds of the block that reads"), which kills it.
 - Commands:
@@ -150,3 +150,19 @@ export const B = A["q"]
   - the eight listed files (`vitest-projects`, `spread-calls`, …) → exit 1: 311 passed, 1 failed (F2)
 - Baseline-only: no (F2). Regenerated artifacts: unchanged.
 - Next: fix F2, run `spread-calls.test.ts` and the task's tests. The next review checks that diff and repeats the gate.
+
+### 2026-12-25T14:17Z · wf176-impl-T-P6-209 · in-progress → review (F2 fixed)
+- Did (F2): `keysDepth` in `packages/translate/src/model-run.ts` takes the longest key with `maxOf([0, ...keys.map(…)])` of `@ts-lean/tsir`. No `BOUNDED` entry. It was the only input-sized call spread of the file (the guard lists no other).
+- Acceptance:
+  - `npx vitest run` of `packages/tsir/test/spread-calls.test.ts`, `constant-from-plain-object`, `model-run`, `model-run-forms` and `mutation-model-run*` → exit 0, 8 files, 699 passed
+  - `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/constant-from-plain-object.test.ts` → exit 0, 6 passed
+  - `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-209` → exit 0 each; the static steps of §9.2 rule 3 → exit 3 (their pass); the source guards `*guard*` and `tests/vitest-projects.test.ts` → exit 0.
+- Check-steps 71-census-freshness, 74, 75, 88, 89 → exit 0 each. 76, 80, 81 and 86 not run again: the diff changes no Lean file and no emitted text.
+- Tree: 7a484097b5e676b6e202f3570b58fbe248620cbf (93b259f3b, the code commit); base 0a8745a3a. Not rebased onto the current `main`, which has T-P6-204 since; `git merge-tree` against it reports no conflict.
+- Baseline-only: yes (no failure seen). Regenerated artifacts: unchanged. Flakes: none.
+- Probes: 4 mutations, 3 killed. The spread put back → `spread-calls`; the longest key dropped, and the shortest key taken → `mutation-model-run-exprs`, `mutation-model-run-library` and `constant-from-plain-object`. Survivor: without the `0`, equivalent. It differs only for an empty carrier, where the result is `-Infinity` and `note` records nothing, against `note(fr.depth)`; and `fr.depth` is already noted wherever a frame starts or grows (`bind`, `call`, `nested`, `branch`, `each`; a constant starts at 0). The `0` stays, so that `keysDepth` is a depth.
+- Deviations: none new; no `touches` amendment.
+- Open: none.
+- Next: the reviewer rebases, checks this diff and repeats the gate.
