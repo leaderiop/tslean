@@ -25,6 +25,7 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/009-discriminated-unions.md"
+  - "fixtures/README.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
