@@ -239,7 +239,7 @@ describe("long chains are flat (T-OUT-23)", () => {
         ...settle("bumpOpt", "    "),
         "    pure bumpOpt_3",
       ])
-      expect(all[13]).toMatch(/^return \(match \(match .* \| none => o7\)$/)
+      expect(all[13]).toMatch(/^return \(match \(match .* \| none => o7 : \(Option TsLean\.JsNum\)\)$/)
       expect(all.join("\n")).not.toContain("_root_.List")
     })
   })
@@ -287,18 +287,18 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
     const arms = `| .string v => (!v.units.isEmpty) | .number v => ${TRUTHY_NUM("v")} | .boolean v => v`
     expect(lines(logic("or", v("c", BOOL), v("n", NUM), ref("Prim")))).toEqual([
       "let or_l_1 := (TsLeanCorpus.Input.Sum_Prim.boolean c)",
-      `return (if (match or_l_1 with ${arms}) then or_l_1 else (TsLeanCorpus.Input.Sum_Prim.number n))`,
+      `return (if (_root_.Option.any (fun (present_2 : TsLeanCorpus.Input.Sum_Prim) => (match present_2 with ${arms})) (some or_l_1)) then or_l_1 else (TsLeanCorpus.Input.Sum_Prim.number n))`,
     ])
   })
 
   it("the left operand's own arm tests its own type, not the result's member: `s || n` at `\"a\" | number` tests `s` for emptiness", () => {
     const all = lines(logic("or", v("s", STR), v("n", NUM), ref("LitPrim")))
-    expect(all[1]).toContain(`(match or_l_1 with | .string v => (!v.units.isEmpty) | .number v => ${TRUTHY_NUM("v")})`)
+    expect(all[1]).toContain(`(match present_2 with | .string v => (!v.units.isEmpty) | .number v => ${TRUTHY_NUM("v")})`)
   })
 
   it("an arm whose test does not read the payload binds `_`", () => {
     const all = lines(logic("or", v("n", NUM), v("xs", { k: "array", elem: STR, readonly: true } as TsirType), ref("ListPrim")))
-    expect(all[1]).toContain(`(match or_l_1 with | .number v => ${TRUTHY_NUM("v")} | .object _ => true)`)
+    expect(all[1]).toContain(`(match present_2 with | .number v => ${TRUTHY_NUM("v")} | .object _ => true)`)
   })
 
   it("an optional `a` held as a union variant is tested by its own tag inside the option", () => {
