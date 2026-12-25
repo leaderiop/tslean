@@ -3,7 +3,7 @@ id: T-P6-216
 title: "Reads of a tuple that are refused: `t?.[1]`, `t?.length`, and `t.length` where a member is `unknown`"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf177-impl-T-P6-216
 claimed_at: 2026-12-25T16:59:36Z
 size: S
@@ -99,3 +99,16 @@ is refused: `member` TSL-E500 "a read `t?.[k]` of an optional tuple has no emiss
   2. The work waited for T-P6-210 (before the claim), T-P6-222 (`model-run.ts`) and T-P6-223 (`stmt.ts`, `mutation-expr-s03.test.ts`).
   3. The wave prompt spoke of a reviewer's change request; there was none, this is the first implementation.
 - Open: still refused, located: a member that holds `null` (as a field of a record is: its `null` and the `undefined` of the absent tuple would be one value), a computed index, a method. A member read by a string key (`t["1"]`, `t["length"]`, under `?.` or not) is refused TSL-E500 as a computed index: T-P6-235 covers it.
+
+### 2026-12-25T21:34Z · wf177-rev-T-P6-216 · review → in-progress (changes requested)
+- Verdict: changes requested. One failing file in the pre-merge gate, caused by this task (it is no load flake and does not involve another task's change): `packages/translate/test/name-capture.test.ts > validator: invented names never meet source names (T-P2-40) > over every translator fixture`, 16 problems, all of `reads-of-an-absent-tuple/input.ts`. The implementer's affected-test list left this file out; it walks every translator fixture, so a new fixture always affects it.
+- Findings:
+  - [ ] **F1, `packages/translate/src/expr.ts`, `emitChainedTupleRead`.** The projection is written `(fun t => t.1)`, and `t` is no closed binder of the emitter (`x`, `o`, `k`, `v`, `_`), nor an invented name. Write it with `o`, the binder of the projection of a field (`fun o => o.f`): ``(fun o => ${tupleProjection("o", k, …)})``. Do not add `t` to `CLOSED_BINDERS`: that widens the check, and T-P6-211 holds the file. The texts `fun t => t.…` pinned by "by its type: …" in `reads-of-an-absent-tuple.test.ts` change with it.
+  - [ ] **F2, `packages/translate/test/fixtures/reads-of-an-absent-tuple/input.ts`, `functions(some: boolean)`.** The validator reports ``local `some` is emitter vocabulary``. The emitted Lean is right (`«some#0»`): `withEmissionNames` renames the parameter and its uses and leaves the id in `ownership.borrowedLocals`, which the validator's scan of the JSON finds. Name the parameter otherwise (`there`).
+  - [ ] Then `npx vitest run packages/translate/test/name-capture.test.ts packages/translate/test/reads-of-an-absent-tuple.test.ts`. The reviewer tried F1 and F2 together: exit 0, 13 passed; the trial is not committed.
+- Everything else is accepted: the diff is inside the deliverables, no tracker edit, touches-diff exit 0 (28 paths), the deviations are justified.
+- Added by the reviewer (committed): the rows `second`, `TRUE_SECOND`, `LIE_SECOND` in `lies.ts` and their expectations. Before them the mutant "`model-run.ts#stored` takes member 0 of the tuple" survived the two task files; now it and the same mutant of `expr.ts#storedType` are killed by "a false claim about a member…".
+- Mutations (independent, 15): 15 killed, one of them (R11, above) only after the added rows. The absent carrier `null` for `undef`; projection of member 0; bindings of the receiver dropped (member, length); the chained read taken as the plain one; the `null` member clause; the range check off by one; `unwrap` false; the carrier rule not through the option, or for any member; the declared type of member 0 (`model-run.ts`, `expr.ts`); `stmt.ts` not through the option; `unknown-uses.ts` not through the option, or without the shape.
+- Probes: about 60 throwaway functions at each nil against Node in Lean (chains of two links, narrowing by `typeof`, a tag, `length` and truthiness, `for…of`, `some` / `every`, closures, functions in tuples, optional parameters, generics, mutation through a member): every emitted one that was run agrees with Node, the others are refused with a location; a false claim about a `null` tuple is TSL-E502 at the constant.
+- Pre-merge gate on the rebased tree (base 55b09d472): `typecheck:packages`, `check-front-hygiene`, `check-plan`, goldens (53), corpus (158), loop examples, `drt-mutation --check-fresh` → exit 0; the static steps of §9.2 rule 3 and 53, 71 (two), 72, 73, 75, 88 → all passed; source guards 13 files, 259 passed; the wave's extra files 8 files, 312 passed; `verify.test.ts` digest → passed; `packages/front` → 238 files, 10357 passed (record d24063e7ef2a2d9c); `packages/translate` → **exit 1**, 298 of 299 files, 4213 of 4214 tests.
+- Not merged.
