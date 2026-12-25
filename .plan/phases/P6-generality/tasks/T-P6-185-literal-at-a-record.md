@@ -3,7 +3,7 @@ id: T-P6-185
 title: "An object literal at a `Record<string, V>` is refused (TSL-E512)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf167-impl-T-P6-185
 claimed_at: 2026-12-25T06:10Z
 size: M
@@ -53,9 +53,9 @@ export const lit = (n: number): Record<string, number> => ({ k: n })
 3. If a record VALUE that is not a literal is converted too, its excess own keys are entries of the map in JavaScript: refuse it unless it is exact.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/literal-at-a-record.test.ts` → exit 0, red before the fix: Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/literal-at-a-record.test.ts` → exit 0, red before the fix: Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -63,3 +63,28 @@ export const lit = (n: number): Record<string, number> => ({ k: n })
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T07:50Z · wf167-impl-T-P6-185 · in-progress → review
+- Did: the literal becomes the map in the lowering, not in a conversion: a record type does not hold the order of its literal's keys, nor its excess keys.
+  - `lower/expr.ts#stringKeyedLiteral`: a literal whose position demands a string-keyed plain object is the existing `Object.fromEntries:record` form over its `[key, value]` pairs in source order. No new TSIR form, no change in the translator or in Lean.
+  - `demandingSite`: a literal below a `satisfies` or an `as const` keeps its own type and stays a record.
+  - `landed*`: the literal, list, tuple, conditional, function or record spread that holds such a literal takes the type its position demands.
+  - Spec 008 (`TSL-E512`, `TSL-E214`), CCR-EL-391; fixture, a front test and a translate test.
+- Acceptance:
+  - `npx vitest run packages/translate/test/literal-at-a-record.test.ts` → exit 0, 3 passed. Red before the fix, by a probe through extract and translate on an earlier form of the fixture: of the functions that build a literal, only the seven whose literal stays a record were emitted
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (step 74), byte-identical; goldens and loop examples too (steps 72, 53)
+  - `pnpm check`: deferred to the sentinel (§9.2)
+  - 32 test files on the final tree, `--maxWorkers=4` → exit 0, 938 passed: this task's, `lower-expr`, `untagged-record-union` (both packages), and the translate and drt files whose sources name a string-keyed object
+  - 206 of the front test files, before the rebase onto T-P6-160 → exit 1, 9379 passed, 2 failed, both fixed since and green in the run above: `lower-expr` pinned `constKeyed` as a record (now the map), and `record-class-literal-extra-members` showed that mapping every demanded type names its declarations too early (the checker is now asked first)
+  - `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-185`, `check-registries`, `check-links`, `check-ccr`, `drt-mutation --check-fresh` → exit 0 each
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 10 11 12 13 53 60 70 71 (both) 72 73 74 82 83 84 85 86 88 89 (full names) → exit 0, all ok
+- Tree: `9d8c2c5faf60d37f7bb0f2c07dd82624fa54746d` (commit `718c38d923c0aa5df45e4e3a3089fa3a8c43926c`, before this entry); base `519fc67853a9b63ae12d5ba9ba6250c4e919ffcf`
+- Baseline-only: yes for what ran; no full check (§9.2)
+- Probes: 42 hand-applied mutants, 37 killed at the first run. Of the 5 survivors, four (a list, a conditional, a function, a spread not noted as landed) are killed by the new rows `listInRecord`, `branchInRecord`, `functionInRecord`, `spreadInList`; the fifth, the `SpreadElement` case of `isPartOfValue`, had no effect and is removed. The 11 on the functions the rebase onto T-P6-160 touched were run again on the final tree: 11 killed. Killing tests: `packages/front/test/literal-at-a-record.test.ts` (the holder's type, the kept records, the order of the pairs), else the Node and Lean rows of the translate test; `record-class-literal-extra-members` for the checker asked first. Not mutated, no reachable input tells them apart: the two fallbacks of `stringKeyedLiteral` when no form is selected or the call is refused, `held.plain !== true`, `info.key === "string"`, the length test of a tuple.
+- Hub `packages/front/src/lower/expr.ts`: no co-holder now. T-P6-160 merged first; hub conflict resolved: `plainObject`, `lowerArrayLiteral` (textual), `lowerConditional` (merged by git).
+- Regenerated artifacts: the generality census (`tsl-census --corpus generality`) and `qadi.json` (`tsl-census`). No declaration is newly extracted, and TSL-C3 does not move (120/525). Three refusals of an object literal at an index signature, `TSL-E214`, move to their next cause: tempo `common.ts#zeros` (`TSL-E244`), qadi `FieldPath.ts#project` (`TSL-E217`) and `Obligation.ts#obligation` (`TSL-E101`).
+- Flakes: none.
+- Evidence: this branch.
+- Deviations: 1. `convert.ts` left the touches at the claim. 2. Added by §6.3 amendments: `packages/front/test/lower-expr.test.ts`, the generality census, `qadi.json` (after T-P6-160, which held it, was done). 3. `vitest.config.ts`: one `SPAWNING_TESTS` entry. 4. Instruction 2 asks for the last value of a repeated key: TypeScript refuses a repeated key (TS1117), so no row can hold one; `Object.fromEntries` keeps the last value at the first place.
+- Open, each refused loudly: a call the checker types by the literal (`ns.map((x) => ({ k: x }))` at `Record<string, number>[]`, `new Map([["k", { a: n }]])` at a map of records), `{ k: n } as const`, and a spread of a literal in such a literal, `TSL-E512`. Not filed.
+- Next: the reviewer runs the `packages/front` and `packages/translate` suites once.
