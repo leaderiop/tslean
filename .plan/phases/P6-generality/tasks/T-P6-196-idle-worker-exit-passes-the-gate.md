@@ -3,9 +3,9 @@ id: T-P6-196
 title: "The DRT gate passes a module that exits its idle worker"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf168-impl-T-P6-196
+claimed_at: 2026-12-25T09:34Z
 size: S
 priority: critical-path
 depends_on: [T-P6-193]
@@ -19,7 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-395
 ---
 
 # T-P6-196 — The DRT gate passes a module that exits its idle worker

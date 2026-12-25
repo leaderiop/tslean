@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 25 |
-| `claimed` | 8 |
+| `todo` | 24 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -669,7 +669,7 @@ Sizes: S = 283, M = 260, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-193](phases/P6-generality/tasks/T-P6-193-load-flaky-test-files.md) | Four test files fail again and again under load | process | M |  | — |  | `done` | wf166-impl-T-P6-193 |
 | [T-P6-194](phases/P6-generality/tasks/T-P6-194-string-enum-members-are-values.md) | The TSIR of a string enum holds its member names, not its values: the codec rejects every real value of `enum Color { Red = "red" }` | front | S | ★ | T-P6-186 |  | `done` | wf168-impl-T-P6-194 |
 | [T-P6-195](phases/P6-generality/tasks/T-P6-195-get-then-push-over-an-enum-key.md) | The get-then-push update of a local map keyed by a union of string literals or a string enum is refused TSL-E313 | front | S |  | T-P6-186 |  | `done` | wf169-impl-T-P6-195 |
-| [T-P6-196](phases/P6-generality/tasks/T-P6-196-idle-worker-exit-passes-the-gate.md) | The DRT gate passes a module that exits its idle worker | drt | S | ★ | T-P6-193 |  | `todo` | — |
+| [T-P6-196](phases/P6-generality/tasks/T-P6-196-idle-worker-exit-passes-the-gate.md) | The DRT gate passes a module that exits its idle worker | drt | S | ★ | T-P6-193 |  | `claimed` | wf168-impl-T-P6-196 |
 | [T-P6-197](phases/P6-generality/tasks/T-P6-197-loop-over-an-array-claimed-nils.md) | A loop over an array a false predicate claims holds only nils reads each element as that nil | translate | S | ★ | T-P6-191 |  | `done` | wf168-impl-T-P6-197 |
 | [T-P6-198](phases/P6-generality/tasks/T-P6-198-unknown-element-after-a-nil-test.md) | An element of `unknown[]` or a tuple member of type `unknown`, passed whole, bound to a name or given to `Array.isArray` after a nil test of it, is refused TSL-E500 | translate | S |  | T-P6-175 |  | `claimed` | wf169-impl-T-P6-198 |
 | [T-P6-199](phases/P6-generality/tasks/T-P6-199-omitted-required-void-argument.md) | A call that omits a required parameter of type `void` is refused | translate | S |  | T-P6-165 |  | `done` | wf169-impl-T-P6-199 |
