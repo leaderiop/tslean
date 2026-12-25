@@ -3,15 +3,15 @@ id: T-P6-152
 title: "A conditional whose arms are a variant of a tagged union, `null` and `undefined` is refused at `U | null | undefined` (TSL-E512)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf152-impl-T-P6-152
+claimed_at: 2026-12-25T00:38Z
 size: S
 priority: normal
 depends_on: [T-P6-139, T-P6-140]
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
+  - "packages/front/src/lower/expr.ts"
   - "packages/translate/test/nilable-union-conditional.test.ts"
   - "packages/translate/test/fixtures/nilable-union-conditional/**"
   - "fixtures/README.md"
