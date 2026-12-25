@@ -3,7 +3,7 @@ id: T-P6-160
 title: "Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf159-impl-T-P6-160
 claimed_at: 2026-12-25T02:41Z
 size: M
@@ -172,3 +172,24 @@ Four more type declarations map and no function more is extracted: the six funct
   5. **Damage to another task's run.** At 05:43 local time this agent killed the mutation run of T-P6-177 (pids 3439523, 3439525), taking it for its own. The script could not restore its source, so mutant 102 stayed in `packages/translate/src/stmt.ts` of that worktree (`if (value.k !== "call") ` missing before `walkExpr(value, visitor)`), and mutants 102 to 132 have no result. Reported to the main session at once; nothing was written in that worktree. T-P6-177 has the line back (seen at b344c85a1); whether it reran mutants 102 to 132 is for its handoff.
 - Open: T-P6-178.
 - Next: review under §9.2.
+
+### 2026-12-25T06:55Z · wf159-rev-T-P6-160 · review → in-progress (changes requested, second review)
+- Read at 45e4f6734, then rebased onto main 853bf7828. One conflict, `spec/README.md`: CCR-EL-389 took 1.394, so CCR-EL-387 is now 1.395. `git range-diff`: every other commit unchanged.
+- F1 to F4 and the internal error: fixed.
+- Finding, a defect in the code:
+  - [ ] **F5: `analyzeExactness` is quadratic in the constants of the program, and `scale-sweep.test.ts` fails.** `checkBody` (`packages/front/src/ownership/exact.ts:1232`) builds `new Map([...constantTypes, ...localTypes(params, visit, decls)])`, so every constant of the program is copied once per declaration. Test: `size: a wide module is a result (T-CHK-16) > 20,000 interfaces, each with an object literal of its record, …`, whose bound for the growth is 7.
+    - This branch: growth 8.73, repeated 9.08 in the suite; alone 8.64, repeated 8.81 (n: 54.6 s of thread CPU, load 49 to 66). Not a load flake.
+    - `packages/front/src` of 853bf7828 in the same worktree: 5.69 (n: 27.1 s, load 70), passed.
+    - Profile of the extraction: `checkBody` 31.1 s of 70.3 s.
+    - Fix tried and reverted, not committed: look an id up in the locals of the body, then in `constantTypes`, with no copy. Then 6.06 (n: 29.7 s), passed, and `scale-sweep`, `untagged-record-union` and `ownership-exact` (front) → exit 0, 631 passed. No other cause is left on this source.
+    - The test that failed is the row; it needs no new one. Run the whole `scale-sweep.test.ts` before the next review.
+- Rows added by the reviewer (§9.2), 4a9c93f38: `castMissing` and `castExtra`, a literal cast to a record it lacks a field of, or has one more than. They kill the two mutants of `recordTaking` that survived (the required-field test off, the extra-field test off).
+- Acceptance: the two test files → exit 0, 29 passed; `tsl-census --corpus generality --check` → exit 0.
+- Mutants (own): 24; 22 killed, the 2 above killed after the rows. `narrowedPart` (6), `undeclaredRead` (1), the variant walk and its tag (2), `undeclaredField` (1), `partsOf` (4), `declaresKeys` (2), `recordTaking` (2), `plainObject` (2), `map-type.ts` (4).
+- Probes against the base cbb2aa035 (front only): 81 shapes around an inferred open record, none extracted at the base is refused here; 13 of the newly or still extracted ones agree with Node in Lean. 32 generic bodies and 27 narrowed holders: no read of a left-out field is extracted. `holdsOpenRecord` over one family of 3,000 recursive records: 21.3 s against 20.7 s at the base.
+- Pre-merge gate on the rebased tree:
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1, 10206 passed, 1 failed (F5); `packages/translate` → exit 0, 4021 passed.
+  - each → exit 0: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `check-registries`, `check-links`, `check-ccr`, the goldens, corpus and loop-example `--check`, `drt-mutation --check-fresh`; steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh`, `89-generality-proofs`. The static steps → exit 3 (their pass). The guards and the eight named files → exit 0, 571 passed.
+- Deviations 1 to 4 of the last entry: accepted. Deviation 5 (the killed run of T-P6-177): T-P6-177 is merged and its line in `stmt.ts` is there.
+- Baseline-only: no (F5).
+- Next: the implementer, F5 only.
