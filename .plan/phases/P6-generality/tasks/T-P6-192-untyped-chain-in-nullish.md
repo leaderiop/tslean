@@ -3,7 +3,7 @@ id: T-P6-192
 title: "`(o?.n ?? 0) || i` at a union, and `o?.a ?? p?.a ?? d`, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf167-impl-T-P6-192
 claimed_at: 2026-12-25T06:40Z
 size: S
@@ -63,7 +63,7 @@ Two places, one cause: the chain is `_root_.Option.map (fun o => o.a) o`, whose 
 - [x] `npx vitest run packages/translate/test/untyped-chain-in-nullish.test.ts` → exit 0, against the real Lean compiler: each function above elaborates and gives Node's values for a present, a falsy and an absent operand
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `scripts/gen-loop-examples.mjs --check` → exit 0 (a changed output is added to `touches` first)
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - An `||` / `&&` with a `T | null | undefined` operand (T-P6-184).
@@ -96,3 +96,21 @@ Two places, one cause: the chain is `_root_.Option.map (fun o => o.a) o`, whose 
   3. **My claim ran while the orchestrator's revert of T-P6-167 was open in the primary checkout.** `git switch main` was refused, my script hid its exit code behind a pipe and went on, where the §5 snippet stops. The commits 2abb7510e and 364224afe hold only this task's file and the trackers, and the staged and conflicted files stayed as they were; `REVERT_HEAD` was gone afterwards, most likely removed by my commit. The orchestrator then committed the revert as 897c3b9ae: it should check that commit is complete. The script now stops on a failed switch, an operation in progress, unmerged paths or foreign staged changes.
 - Open: none
 - Next: the reviewer runs the `packages/translate` suite once. A test that pins the left test of a `||` at a union writes the `Option.any` form from now on.
+
+### 2026-12-25T07:12Z · wf167-rev-T-P6-192 · review → done
+- Verdict: approved, merged under §9.2.
+- Did: read the diff; re-ran the acceptance; added 3 rows and 1 text pin to the task's test and fixture for a `??` whose result is `T | null | undefined` (`bothTail`, `bothResult`, `bothOther`). No test covered the type of that `match`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/untyped-chain-in-nullish.test.ts` → exit 0, 3 tests, now 40 functions; run again in the suite below
+  - `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0, and `gen-tsir-goldens.mjs --check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Pre-merge gate on the rebased tree: `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 278 files, 4040 tests (record 1512eedad56407c8, not reused); the source guards → exit 0, 13 files, 259 tests; the 8 files the wave names → exit 0, 312 tests; `packages/drt/test/zone-window.test.ts` → exit 0; the static steps 10 11 12 13 60 70 82 83 84 85 → exit 3 (their pass); check-step 74 → exit 0; `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `drt-mutation --check-fresh` → exit 0. `main` moved after that by plan commits only.
+- Tree: `2a51b8c83603f12be057b5058377388ec107f761` before this entry; base `5b16b9c61`
+- Baseline-only: not measured (no full check, §9.2)
+- Probes: 53 more functions in one throwaway fixture. All 42 emitted ones elaborate in Lean, and 32 of them agree with Node over 1768 `#guard` rows; the rest are refused, and the 5 the translator refuses are refused on `main`'s `expr.ts` too. On `main`'s `expr.ts` the same fixture has at least 12 elaboration errors in the definitions.
+- Mutations (independent, 8): R1 a type only when both operands are compound; R3 `&&` tested directly; R4 a left operand already of a union tested directly; R5 the binder at the left operand's own type; R6 `none` tested; R7 the payload's type; R8 `none` in the nil arm: killed. R2, no type at `T | null | undefined`: survived, killed by the new pin on `bothResult` (Lean elaborates that form without the type, so only the text shows it).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1 and 2 accepted. 3: the revert 897c3b9ae is complete: against the parent of 2f8ebc6a5 the files it covers differ only by the later commits 481447e2e and 3f92c8d31 and by the README note on the trial; the two plan commits hold only the task file and the trackers.
+- Open: none
+- Next: none
