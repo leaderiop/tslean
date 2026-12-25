@@ -38,6 +38,8 @@ export function read(d: Record<string, unknown>, k: string): string { return sho
 ```
 is refused: "an `unknown` value used as the object of an element read" (`d.q`: "of the property read `.q`"). The same read of a `Record<string, number>` is modelled (`TsLean.JsMap.ownGetM`, T-P2-158). `admittedShape` passes the bag through and no read of it is admitted, and the emission gives an option where the carrier holds `undefined` itself.
 
+A constant that does the read is judged by `packages/translate/src/model-run.ts#ownRead`. Since T-P6-220 an own key that holds `undefined` or `null` is a value of `unknown` there; a key the object does not own still fails, as `getDM` does in the emission of today. If this task emits `undefined` for it, that row changes with it (a constant would be refused without need, never wrong).
+
 ## Read first
 - `packages/front/src/lower/unknown-uses.ts`: the `index` and `field` cases, `presentType`
 - `packages/translate/src/expr.ts`: `emitPlainObjectRead`, `carrierAt`, the `unknown` arm of the chained field (T-P6-210)
