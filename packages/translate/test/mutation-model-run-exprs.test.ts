@@ -282,6 +282,8 @@ describe("a property of a string-keyed plain object", () => {
     const s = constOf("K", { ...libCall("Set.new:array", null, arrayOf(lit("a"), lit(long), lit("a"))), type: setT } as TsirExpr)
     expect(read(field(global("K", mapT), "size"), [m])).toBe(`${2 * ELEMENT_COST + 60 * UNIT_COST} 2`)
     expect(read(field(global("K", setT), "size"), [s])).toBe(`${2 * ELEMENT_COST + 60 * UNIT_COST} 2`)
+    // Below two binds of the block that reads: the walk is on top of them.
+    expect(read(arrayOf(one(), one(), field(global("K", setT), "size")), [s])).toBe(`${2 * B + 2 * ELEMENT_COST + 60 * UNIT_COST} [1, 1, 2]`)
     expect(read(field(global("K", setT), "length"), [s])).toBe("undecided: the member `.length` of a value that is not a record")
   })
 })
