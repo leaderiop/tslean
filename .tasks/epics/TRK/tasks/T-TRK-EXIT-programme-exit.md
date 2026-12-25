@@ -3,7 +3,7 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: blocked
+status: in-progress
 owner: wf137-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
@@ -161,3 +161,7 @@ None. This is a process task; its interface is the report.
 - Blocker: T-TRK-57, T-TRK-58. Unblocking condition: both `done`.
 - Evidence: `.tasks/reports/FINAL.md` on branch `tsl/T-TRK-EXIT-programme-exit`, with every command and its output.
 - Next: after both merge, rebase, re-run the proofs, write the HTML report and hand off for review.
+
+### 2026-12-25T04:02Z · wf160-impl-T-TRK-EXIT · blocked → in-progress
+- Did: takeover of the claim of `wf137-impl-T-TRK-EXIT` (the `owner` value, the branch and the worktree stay). The unblocking condition holds: T-TRK-57 and T-TRK-58 are `done` on `main`.
+- Next: rebase the branch, re-run every proof command of FINAL.md on the new `main`, write the HTML report, hand off for review.
