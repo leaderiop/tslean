@@ -14,6 +14,9 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/untyped-chain-in-nullish.test.ts"
   - "packages/translate/test/fixtures/untyped-chain-in-nullish/**"
+  - "packages/translate/test/nested-option.test.ts"
+  - "packages/translate/test/union-logical-if-decidable.test.ts"
+  - "packages/translate/test/union-value-binding-type.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
