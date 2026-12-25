@@ -15,6 +15,8 @@ export interface R {
 
 function pos(i: number): number { if (i < 0) throw new Error("negative"); return i }
 function key(k: string): string { if (k === "") throw new Error("empty"); return k }
+function lists(x: N<readonly string[]>, i: number): N<readonly string[]> { if (i < 0) throw new Error("negative"); return x }
+function bags(x: N<Bag>, k: string): N<Bag> { if (k === "") throw new Error("empty"); return x }
 
 // The value returned: an array, a string, elements that may be `undefined`, and elements of other types.
 export function list(x: N<readonly string[]>): string | undefined { return x?.[0] }
@@ -62,10 +64,12 @@ export function walked(x: N<readonly (readonly string[])[]>): number { let n = 0
 export function ofField(x: N<R>): string | undefined { return x?.xs[0] }
 export function ofOptionalField(x: N<R>): string | undefined { return x?.ys?.[0] }
 
-// The receiver: a field, a conditional, an element of a callback, and one with one nil narrowed away.
+// The receiver: a field, a conditional, an element of a callback, a call that can throw, and one with one nil narrowed away.
 export function field(x: R): string | undefined { return x.both?.[0] }
 export function conditional(x: N<readonly string[]>, c: boolean): string | undefined { return (c ? x : null)?.[0] }
 export function each(xs: readonly N<readonly string[]>[]): (string | undefined)[] { return xs.map((x) => x?.[0]) }
+export function ofLists(x: N<readonly string[]>, i: number): string | undefined { return lists(x, i)?.[0] }
+export function ofBags(x: N<Bag>, k: string): number | undefined { return bags(x, k)?.[k] }
 export function noUndefined(x: N<readonly string[]>): string | undefined { return x === undefined ? "u" : x?.[0] }
 export function noNull(x: N<readonly string[]>): string | undefined { return x === null ? "n" : x?.[0] }
 

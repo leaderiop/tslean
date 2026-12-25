@@ -53,6 +53,8 @@ const ROWS: readonly Row[] = [
   ...over(["ofField", "ofOptionalField"], [...NILS, r({}), r({ xs: [], ys: ["y"] }), r({ ys: [] })]),
   ...over(["field"], [...NILS, ...LISTS].map((both) => r({ both }))),
   ...[true, false].flatMap((c) => over(["conditional"], [...NILS, ...LISTS], c)),
+  ...[-1, 0].flatMap((i) => over(["ofLists"], [...NILS, ...LISTS], i)),
+  ...["", "q"].flatMap((k) => over(["ofBags"], [...NILS, {}, { q: 2 }], k)),
   ...over(["each"], [[], [null, undefined, [], ["a", "b"]]]),
   ...["q", "z"].flatMap((k) => over(["bag", "bagOr", "bagIsUndefined", "bagBound", "bagThrown"], [...NILS, {}, { q: 2 }], k)),
   // The key throws on "" in both runs, only when the receiver is present.
@@ -68,8 +70,8 @@ const ROWS: readonly Row[] = [
   ...over(["noNil"], TEXTS),
   ...over(["onlyUndefined"], [undefined, {}, { q: 2 }], "q"),
 ]
-/** Functions that only give another its index or key. */
-const HELPERS = ["pos", "key"]
+/** Functions that only give another its index, its key or its receiver. */
+const HELPERS = ["pos", "key", "lists", "bags"]
 
 const UNCHECKED_ROWS: readonly Row[] = [
   ...over(["list", "isUndefined", "bound"], [...NILS, ...LISTS]),
@@ -162,14 +164,17 @@ function nodeRun(exports: Record<string, unknown>, row: Row): { readonly value: 
   }
 }
 
-/** `mod` with the function `fn` alone (and the helpers), its parameter's type spelled through an alias at every use. */
-function viaAlias(mod: TsirModule, fn: TsirModule["functions"][number]): TsirModule {
+/** `mod` with the function `fn` alone (and the helpers), its parameter's type, or that type without its nils, spelled through
+ * an alias at every use. */
+function viaAlias(mod: TsirModule, fn: TsirModule["functions"][number], part: "whole" | "payload" = "whole"): TsirModule {
   const id = `t:${mod.path}#Absent`
-  const alias = { k: "alias", id, name: "Absent", target: fn.params[0]!.type, span: fn.span } as unknown as TsirTypeDecl
-  const declared = JSON.stringify(fn.params[0]!.type)
+  const whole = fn.params[0]!.type
+  const target = part === "payload" && whole.k === "option" ? whole.some : whole
+  const alias = { k: "alias", id, name: "Absent", target, span: fn.span } as unknown as TsirTypeDecl
+  const declared = JSON.stringify(target)
   // The result keeps its type: it may be spelled like the parameter's.
   const spelled = JSON.parse(JSON.stringify({ ...fn, result: null }), (_, v) => (JSON.stringify(v) === declared ? { k: "ref", decl: id } : v)) as typeof fn
-  expect(spelled.params[0]!.type).toEqual({ k: "ref", decl: id })
+  expect(spelled.params[0]!.type).toEqual(target === whole ? { k: "ref", decl: id } : { ...whole, some: { k: "ref", decl: id } })
   return { ...mod, types: [...mod.types, alias], functions: [{ ...spelled, result: fn.result }, ...mod.functions.filter((f) => HELPERS.includes(f.name))], constants: [] }
 }
 
@@ -213,13 +218,15 @@ describe("an element or a property read through an optional chain on `T | null |
     for (const name of ["noUndefined", "noNull"]) expect(body(name)).not.toContain("val?")
   })
 
-  it("a receiver declared at an alias of the option is the same read (the front end inlines such an alias today)", async () => {
+  it("a receiver declared at an alias of the option, or of its payload, is the same read (the front end inlines such an alias today)", async () => {
     const { mod, text } = await fixture("input")
     for (const name of ["list", "text", "thrown", "bag", "onlyNull", "onlyUndefined", "noNil"]) {
       const fn = mod.functions.find((f) => f.name === name)!
-      const aliased = moduleText(viaAlias(mod, fn)).join("\n")
       const lines = (s: string): string => s.split("\n").slice(1).join("\n").replace(/_\d+\b/g, "_#")
-      expect(lines(defOf(aliased, name)), name).toBe(lines(defOf(text, name)))
+      for (const part of ["whole", "payload"] as const) {
+        const aliased = moduleText(viaAlias(mod, fn, part)).join("\n")
+        expect(lines(defOf(aliased, name)), `${name}, ${part}`).toBe(lines(defOf(text, name)))
+      }
     }
   })
 
