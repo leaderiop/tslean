@@ -3,9 +3,9 @@ id: T-P6-210
 title: "`xs?.[0]` on `unknown[] | undefined` is refused TSL-E101 where `xs[0]` on `unknown[]` is accepted"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf176-impl-T-P6-210
+claimed_at: 2026-12-25T12:26:55Z
 size: S
 priority: normal
 depends_on: []
