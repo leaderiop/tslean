@@ -56,6 +56,9 @@ export function call(o: O | null, p: O | null): string { return o?.a.trim() ?? p
 export function undef(o: O | undefined, p: O | undefined): string { return o?.a ?? p?.a ?? "" }
 export function bothNils(o: O | null | undefined, p: O | null | undefined): string { return o?.a ?? p?.a ?? "" }
 export function bothHead(o: string | null | undefined, p: O | null): string { return o ?? p?.a ?? "" }
+export function bothTail(o: O | null, d: string | null | undefined): string { return o?.a ?? d ?? "e" }
+export function bothResult(o: O | null, d: string | null | undefined): string | null | undefined { return o?.a ?? d }
+export function bothOther(d: string | null | undefined, o: O | null | undefined): boolean { return (d ?? o?.a ?? null) === null }
 export function fallible(o: O | null, p: O | null, xs: readonly string[]): string { return o?.a ?? p?.a ?? xs[0]! }
 export function widened(o: O | null, p: O | null): Text { return o?.a ?? p?.n ?? true }
 export function loop(o: O | null, p: O | null): number {

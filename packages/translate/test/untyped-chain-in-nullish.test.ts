@@ -90,6 +90,9 @@ const FUNCTIONS: Readonly<Record<string, { readonly args: readonly Axis[]; reado
   undef: { args: [undefObj, undefObj], result: "scalar" },
   bothNils: { args: [bothObj, bothObj], result: "scalar" },
   bothHead: { args: [{ held: "nilableScalar", values: [null, undefined, "", "h"] }, obj], result: "scalar" },
+  bothTail: { args: [obj, { held: "nilableScalar", values: [null, undefined, "", "h"] }], result: "scalar" },
+  bothResult: { args: [obj, { held: "nilableScalar", values: [null, undefined, "", "h"] }], result: "nilableScalar" },
+  bothOther: { args: [{ held: "nilableScalar", values: [null, undefined, "", "h"] }, bothObj], result: "scalar" },
   fallible: { args: [obj, obj, { held: "scalars", values: [["e"], [""]] }], result: "scalar" },
   widened: { args: [obj, obj], result: "text" },
   loop: { args: [obj, obj], result: "scalar" },
@@ -124,6 +127,8 @@ describe("an optional chain under `??`, and a left operand of `||` at a union, b
     const body = (fn: string): string => text.slice(text.indexOf(`def ${fn} `), text.indexOf("\ndef ", text.indexOf(`def ${fn} `) + 1))
     expect(body("nested")).toContain("| none => (_root_.Option.map (fun o => o.a) p) : (Option TsLean.JsString))")
     expect(body("oneNull")).toContain("| none => none : (Option TsLean.JsString))")
+    // At `T | null | undefined` the type is the `Nilable`'s.
+    expect(body("bothResult")).toContain("| _ => d : (TsLean.Nilable TsLean.JsString))")
     expect(body("plain")).toMatch(/\(_root_\.Option\.any \(fun \(present_\d+ : [\w.]*\.Sum_\w+\) => \(match present_\d+ with .*\)\) \(some or_l_\d+\)\)/)
   })
 
