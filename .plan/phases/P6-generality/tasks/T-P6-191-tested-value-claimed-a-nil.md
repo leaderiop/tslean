@@ -71,7 +71,7 @@ The emission reads such an operand where it is held (`{ held: true }`), so `narr
 ### 2026-12-25T06:26Z · wf165-impl-T-P6-191 · in-progress → review
 - Did:
   - `expr.ts#narrowedPayload` checks a read narrowed to a nil whatever reads it: `held` now only keeps the payload of an option from being narrowed. One rule for truthiness, `===` / `!==`, `typeof`, an operand of a tested `&&` / `||`, a loop test and a `switch`, for a local, a field, a tuple member, an array element and a unit of a string. A false claim is a model failure where it is read; the exception of T-P6-179 in `typeTest` is gone. The `eq` form no longer reads a local claimed a nil as the raw option.
-  - Chosen: check the claim, not test the stored value. `x === y` with a claimed `x` has no emission at the declared type for a record or a `T | null | undefined`, so testing the value would have needed the check there anyway.
+  - Chosen: check the claim, not test the stored value. `x === y` with a claimed `x` has no emission at a declared type `T | null | undefined` (`TSL-E500`), so testing the value would have needed the check there anyway.
   - Same defect, second cause: `truthiness` folded a string or number literal type to a constant, so `isEmpty(x) ? (x ? 1 : 2) : 0` with `(x: string): x is ""` gave 2 for `"q"` (Node 1); the same for `x is 0`, an option, a local and a `filter` at the literal, `x || y` and `x as ""`. A literal is now tested by its value, as its kind is.
   - `Run.claimsNil` needed no change of behaviour (comment only): a constant with a false claim stays `TSL-E502`, and Lean now rejects each of them. The 7 `wrong…` constants are renamed `lied…`.
 - Red first: before the change a probe over every function of the fixture gave 134 wrong values in 532 calls; after it, none.
