@@ -1,4 +1,4 @@
-import { idName, isUnknownType } from "@ts-lean/tsir"
+import { idName, isDateMember, isUnknownType } from "@ts-lean/tsir"
 import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -946,16 +946,20 @@ class Run {
       case "undef":
       case "void": return v === undefined
       case "null": return v === null
-      // The `unknown` carrier holds every value; no other opaque type has an emission.
-      case "opaque": return true
+      // The `unknown` carrier holds every value; no value of this run is a `Date`; no other opaque type has an emission.
+      case "opaque": return !isDateMember(t)
       case "str": return typeof v === "string"
       case "num": return isNum(v)
+      case "bigint": return typeof v === "object" && v !== null && v.k === "big"
       case "bool": return typeof v === "boolean"
+      // The kind only: a literal type has the Lean type of its kind.
+      case "lit": return typeof t.value === "number" ? isNum(v) : typeof v === typeof t.value
       case "array": return isArr(v)
       case "ref": {
         const decl = this.program.facts.types.get(t.decl)
         if (decl?.k === "typeofUnion") return decl.members.some((m) => this.holds(v, m))
         if (decl?.k === "union") return isRec(v) && decl.variants.some((variant) => variant.tag === v.f.get(decl.tagField))
+        if (decl?.k === "enum") return typeof v === "string"
         if (decl?.k !== "record") return !isNil(v)
         const variant = variantOf(t, this.program.facts.types)
         return isRec(v) && (variant === undefined || v.f.get(variant.union.tagField) === variant.tag)

@@ -5,7 +5,7 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
-import { at, arrayOf, lambda, lit, option, outcome as runOf, undef, BOOL, NUM, VOID } from "./fixtures/mutation-model-run/harness.ts"
+import { at, arrayOf, big, lambda, lit, option, outcome as runOf, undef, BOOL, NUM, VOID } from "./fixtures/mutation-model-run/harness.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-161: `xs.find(claims)` with a type predicate, typed at the claimed variant while the row gives the receiver's
@@ -74,8 +74,9 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
       return `(TsLean.JsNum.int (${v as number}))`
     case "bool":
       return String(v)
-    case "str":
     case "lit":
+      return term(v, { k: typeof v === "string" ? "str" : typeof v === "boolean" ? "bool" : "num" } as TsirType, e)
+    case "str":
       return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
     case "undef":
       return "()"
@@ -154,7 +155,7 @@ describe("the element a find narrowed (T-P6-161)", () => {
     const names = Object.keys(node)
     const declarations = translate([mod]).declarations
     const lied = names.filter((n) => n.startsWith("claimed"))
-    expect(lied).toHaveLength(19)
+    expect(lied).toHaveLength(32)
     for (const n of names) {
       expect(declarations.get(`v:${rel}#${n}`), n).toMatchObject(lied.includes(n) ? { status: "refused", detail: expect.stringContaining("narrowed to a type it does not have") } : { status: "emitted" })
     }
@@ -176,10 +177,12 @@ describe("the element a find narrowed (T-P6-161)", () => {
     }
   })
 
-  it("the reference run finds an undefined element held at `unknown` or `void`, and fails one claimed a number", () => {
+  it("the reference run finds an undefined element held at `unknown` or `void` and a bigint held at `bigint`, and fails one claimed another kind", () => {
     const unknown = { k: "opaque", origin: { k: "lib", name: "unknown" } } as unknown as TsirType
     const firstAt = (type: TsirType, ...items: readonly ReturnType<typeof lit>[]): string => runOf(at({ k: "libCall", model: "x", form: "Array.find", receiver: arrayOf(...items), args: [lambda(["x"], lit(true, BOOL), BOOL)] }, type))
     for (const type of [unknown, option(unknown), VOID, option(VOID)]) expect(firstAt(type, undef())).toMatch(/^\d+ undefined$/)
-    for (const [type, item] of [[NUM, undef()], [VOID, lit(1)]] as const) expect(firstAt(type, item)).toContain("narrowed to a type it does not have")
+    const bigint = { k: "bigint" } as TsirType
+    expect(firstAt(bigint, big("1"))).toMatch(/^\d+ /)
+    for (const [type, item] of [[NUM, undef()], [VOID, lit(1)], [NUM, big("1")], [bigint, lit(1)]] as const) expect(firstAt(type, item)).toContain("narrowed to a type it does not have")
   })
 })

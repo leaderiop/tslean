@@ -8,6 +8,12 @@ const xs: readonly S[] = [{ _tag: "B", b: 1 }, { _tag: "A", a: "x" }]
 const ts: readonly T[] = [{ _tag: "R" }, { _tag: "Q", q: 1 }]
 const us: readonly (S | undefined)[] = [undefined, { _tag: "B", b: 1 }]
 const ks: readonly (string | number | boolean)[] = [1, true, "ab"]
+/** Claims to a literal, whose Lean type is that of its kind, and to a union of strings. */
+type E = "e1" | "e2"
+const ms: readonly (string | number | boolean)[] = [1, "e1", true]
+const os: readonly (string | number | undefined)[] = [1, "e1", undefined]
+const bs: readonly (string | bigint)[] = ["a"]
+const ds: readonly (string | Date)[] = ["a"]
 const ls: readonly ("a" | "b")[] = ["b", "a"]
 const ns: readonly (number | null | undefined)[] = [undefined, null, 5]
 const as: readonly (string | readonly string[])[] = ["a", ["b"]]
@@ -39,6 +45,14 @@ export const letters = es.filter((x) => x !== undefined)
 export const sets = ss.filter((x) => x !== undefined).length
 /** One Lean type on both sides: the false claim changes nothing. */
 export const literal = ls.find((x): x is "a" => x === "b")
+export const literalText = ms.find((x): x is "e1" => x === "e1")
+export const literalNumber = ms.find((x): x is 1 => x === 1)
+export const literalBoolean = ms.find((x): x is true => x === true)
+export const literalEnum = ms.find((x): x is E => x === "e1")
+export const literalMixed = ms.find((x): x is "e1" | 1 => x === "e1")
+export const literalKept = ms.filter((x): x is "e1" => x === "e1").length
+export const enumKept = ms.filter((x): x is E => x === "e1").length
+export const literalOption = os.filter((x): x is "e1" | undefined => x !== 1).length
 /** Lists close to the depth budget of the run: the narrowing adds steps to what Lean evaluates. */
 const deep: readonly (string | number)[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, "z"]
 const wide: readonly (string | number)[] = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"]
@@ -65,3 +79,16 @@ export const claimedArray = as.find((x): x is readonly string[] => typeof x === 
 export const claimedRecord = rs.find((x): x is { readonly x: number } => typeof x === "string")?.x
 export const claimedLetters = es.filter((x): x is "a" | "b" => x !== "a")
 export const claimedSets = ss.filter((x): x is ReadonlySet<string> => x === undefined).length
+export const claimedLiteralText = ms.find((x): x is "e1" => x === 1)
+export const claimedLiteralNumber = ms.find((x): x is 1 => x === "e1")
+export const claimedLiteralBoolean = ms.find((x): x is true => x === "e1")
+export const claimedEnum = ms.find((x): x is E => x === 1)
+export const claimedLiteralMixed = ms.find((x): x is "e1" | 1 => x === true)
+export const claimedLiteralKept = ms.filter((x): x is "e1" => x === 1).length
+export const claimedEnumKept = ms.filter((x): x is E => x === 1).length
+export const claimedLiteralPresent = os.filter((x): x is "e1" => x === 1).length
+export const claimedLiteralOption = os.filter((x): x is "e1" | undefined => x === 1).length
+export const claimedBig = bs.find((x): x is bigint => x === "a")
+export const claimedBigKept = bs.filter((x): x is bigint => x === "a").length
+export const claimedDate = ds.find((x): x is Date => typeof x === "string")
+export const claimedDateKept = ds.filter((x): x is Date => typeof x === "string").length
