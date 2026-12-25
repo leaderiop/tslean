@@ -56,7 +56,7 @@ describe("a merged enum with a refused part is refused as a whole (T-P6-200)", (
   })
 
   it.each([
-    ["TSL-E114", "global-a.ts", "GlobNum", ["globNumA", "globNumMemberA"]],
+    ["TSL-E114", "global-a.ts", "GlobNum", ["globNumA", "globNumMemberA", "globNumOtherA"]],
     ["TSL-E114", "global-b.ts", "GlobNum", ["globNumB"]],
     ["TSL-E218", "global-a.ts", "GlobInf", ["globInfA"]],
     ["TSL-E218", "global-b.ts", "GlobInf", ["globInfB"]],

@@ -7,4 +7,5 @@ enum GlobInf { A = "a" }
 function globA(x: Glob): boolean { return x === "g1" }
 function globNumA(x: GlobNum): boolean { return x === "a" }
 function globNumMemberA(x: GlobNum.A | "z"): boolean { return x === "z" }
+function globNumOtherA(x: GlobNum.C | "z"): boolean { return x === "z" }
 function globInfA(x: GlobInf): boolean { return x === "a" }

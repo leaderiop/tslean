@@ -1,6 +1,6 @@
 import type { Diagnostic } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
+import type { CheckerAdapter, EnumDeclaration, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { staticPropertyKey } from "../lower/literal-text.ts"
 import { dataClassOf, serviceTable } from "../adapters/effect.ts"
@@ -357,7 +357,14 @@ export function isOwnTopLevel(ctx: TypeMapContext, symbol: SymbolRef): boolean {
   let statements = topLevelStatementsOf.get(ctx.sourceFile)
   if (statements === undefined) topLevelStatementsOf.set(ctx.sourceFile, (statements = new Set(ctx.sourceFile.statements ?? [])))
   const own = statements
-  return certain(() => adapter.declarationsOf(owner)).some((declaration) => own.has(declaration))
+  const declarations = certain(() => adapter.declarationsOf(owner))
+  if (declarations.some((declaration) => own.has(declaration))) return true
+  if (!adapter.symbolFacts(owner).has("enum")) return false
+  // The parent of an enum member is the enum of the file that declares the member, with that file's parts alone (T-P6-200):
+  // the enum merged from the parts of every file is the symbol at a part's name.
+  const name = (declarations[0] as EnumDeclaration | undefined)?.name
+  const merged = name === undefined ? undefined : certain(() => adapter.symbolAt(name))
+  return merged !== undefined && certain(() => adapter.declarationsOf(merged)).some((declaration) => own.has(declaration))
 }
 
 /** Whether a name-cache entry for `name` is the declaration of `symbol` (T-P6-66): the name is cached, and the symbol is the
