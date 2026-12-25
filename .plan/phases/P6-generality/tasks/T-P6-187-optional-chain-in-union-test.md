@@ -3,7 +3,7 @@ id: T-P6-187
 title: "The test of a union value that holds an optional chain (`i || !o?.a`) does not elaborate"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf163-impl-T-P6-187
 claimed_at: 2026-12-25T04:50Z
 size: S
@@ -56,9 +56,9 @@ An optional field (`!o?.q`), a chain bound to a `const` first, and `!o?.a` alone
 - A typed binder breaks where Lean keeps the value at a wider type than the read's (T-P6-182, mutant M2): run the narrowed-union tests
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/optional-chain-in-union-test.test.ts` → exit 0, against the real Lean compiler: each function above elaborates and gives Node's values for a present, a falsy and an absent operand
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `scripts/gen-loop-examples.mjs --check` → exit 0 (a changed output is added to `touches` first)
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/optional-chain-in-union-test.test.ts` → exit 0, against the real Lean compiler: each function above elaborates and gives Node's values for a present, a falsy and an absent operand
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `scripts/gen-loop-examples.mjs --check` → exit 0 (a changed output is added to `touches` first)
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -66,3 +66,26 @@ An optional field (`!o?.q`), a chain bound to a `const` first, and `!o?.a` alone
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T05:26Z · wf163-impl-T-P6-187 · in-progress → review
+- Did: `packages/translate/src/expr.ts` `truthiness`, two forms. (1) The test of a union of primitive members is an applied `match`, `((fun (x : Sum) => match x with …) t)`: its `Bool` comes from the head of the term (the rule of T-P2-117), so Lean no longer elaborates it against the `Prop` of its `if` while a projection in `t` is postponed. It is applied for a name too: `const c = i || !o?.a; if (c)` fails otherwise. (2) The test of a compound string is `(TsLean.JsString.units t).isEmpty`, not `t.units.isEmpty`: that was `d1`, and `if (!(o?.a ?? ""))` failed the same way with no union. A plain name keeps its text. New test, fixture, provenance row, `SPAWNING_TESTS` entry; pinned text updated in 5 test files.
+- Why not a typed binder on the chain (`fun (o : O) => o.a`), as the task suggests: it was tried and fixes the functions of *Why* too, but it changes the corpus file `InlineObjectParam.lean`, so D-22 asks for a complete DRT mutation run. The form chosen fixes the test that fails and leaves the corpus byte-identical.
+- Acceptance:
+  - `npx vitest run packages/translate/test/optional-chain-in-union-test.test.ts` → exit 0, 3 tests: 23 functions (the 7 of *Why*, and `&&`, `!(…)`, `? :`, loop, `undefined`, both nils, nested and optional fields, an element, `const`, two chains, a union field, `??`) with Node-checked `#guard` rows over absent, falsy and present objects, and a control
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `scripts/gen-loop-examples.mjs --check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2), box left open
+- Cheap gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-187` (12 paths, all inside); `node scripts/drt-mutation.mjs --check-fresh`; `run-check.mjs --step` (with `TSL_PARTIAL_OK=1`) 10 12 74 75 82 83 84. Before the binder was renamed, the static steps 10 11 12 13 60 70 82 83 84 85 → exit 3 (their pass)
+- Tests: before the last rebase, 187 files that pin or build union, option, logic or `match` text (translate, cli, drt, smt, `tests/`) → exit 0, 2053 tests. On the rebased tree (main moved: `model-run.ts`, `module-init.ts`), 11 affected files → exit 0, 101 tests, and typecheck, touches, corpus, loop examples and `--check-fresh` again → exit 0. No whole package suite (§9.2: the reviewer's).
+- Tree: `eab04a0b34cfe183b1e8d73bb5a6e415a3084d3b` before this entry; base `2e7a008fc`
+- Baseline-only: not measured (no full check, §9.2)
+- Probes: 6 mutants, 6 killed ("rows" = the Node/Lean test of the new file, "text" = its text test, "s06" = `mutation-expr-s06`):
+  - M1 bare `match` → rows, text, s06; M2 applied only for a compound term → rows, text, s06; M3 applied only for a name → rows, text; M4 binder with no type → rows, text, s06
+  - M5 string by field notation always → rows, text; M6 string by the function always → text, s06
+- Exploration: about 95 functions elaborated with the fix (chains over fields, elements, calls, narrowed and tagged unions, classes, generics' instances, `??`, bindings). None fails in Lean but those that call an external the probe lacks (`includes`, `slice`, …), which proves nothing about them; 3 are refused before Lean (a type parameter, a `bigint`, `o?.a && i`).
+- Regenerated artifacts: unchanged
+- hub packages/translate/src/expr.ts: clean (shared 2/2 with T-P6-179; `git merge-tree` against its branch auto-merges it). It conflicts only in the append-only `fixtures/README.md` (keep both rows); the same conflict with T-P6-172 and T-P6-174 was resolved that way in the rebase.
+- Flakes: none (1-minute load 60 to 73). One real failure found and fixed: `name-capture.test.ts` refused the first binder name, `held`; it is now `x`, in that test's closed list.
+- Evidence: the commits of `tsl/T-P6-187-optional-chain-union-test`
+- Deviations: 1. `touches` amended twice on `main`, for the 5 test files that pin a union's truthiness. 2. The fix is in `truthiness`, not in the chain (above).
+- Open: none
+- Next: the reviewer runs the `packages/translate` suite once. A test that pins a union's truthiness writes `((fun (x : Sum_…) => match x with …) t)` from now on; T-P6-179 merges after or before without a code conflict, but its own pins of that text, if any, need this form.
