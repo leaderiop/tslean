@@ -604,6 +604,10 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
   }
   const primitive = (type: TsirType): boolean => ["num", "bigint", "str", "bool"].includes(unaliased(type, declsOf(ctx)).k)
   const operand = (value: TsirExpr): void => fix(value, primitive)
+  // The truth of a string is read off a field (`s.units`), which Lean cannot look up before it knows the type.
+  const tested = (value: TsirExpr): void => fix(value, (type) => primitive(type) && unaliased(type, declsOf(ctx)).k !== "str")
+  // A comparison with a nil is decided from the declared type, and its text need not name the value.
+  const isPresentLit = (e: TsirExpr): boolean => e.k === "lit" && !isNilType(e.type)
   walkStmts(rest, {
     stmt: (s) => {
       switch (s.k) {
@@ -622,7 +626,7 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
           return
         case "loop":
           // The test of a `while` or a `for` is emitted under a `!`, that of a `do … while` is not.
-          if (s.cond !== null && s.kind !== "doWhile") operand(s.cond)
+          if (s.cond !== null && s.kind !== "doWhile") tested(s.cond)
           return
         case "try":
           if (outerWrites([s], ctx).length > 0 && [...functions].some((f) => mentionsLocal([s], f))) carried = true
@@ -634,19 +638,20 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
         case "num":
           return e.args.forEach(operand)
         case "strConcat":
-          // A boolean part is the test of an `if`.
-          return e.parts.forEach((part) => fix(part, (type) => primitive(type) && unaliased(type, declsOf(ctx)).k !== "bool"))
+          // A part alone is emitted as the value itself. A boolean part is the test of an `if`.
+          if (e.parts.length > 1) e.parts.forEach((part) => fix(part, (type) => primitive(type) && unaliased(type, declsOf(ctx)).k !== "bool"))
+          return
         case "rel":
           operand(e.l)
           return operand(e.r)
         case "not":
-          return operand(e.arg)
+          return tested(e.arg)
         case "logic":
           // The left operand is the test of an `if`.
           return operand(e.r)
         case "eq":
-          if (e.r.k === "lit") operand(e.l)
-          if (e.l.k === "lit") operand(e.r)
+          if (isPresentLit(e.r)) operand(e.l)
+          if (isPresentLit(e.l)) operand(e.r)
           return
         case "call": {
           const callee = ctx.program.declaration(String(e.callee))

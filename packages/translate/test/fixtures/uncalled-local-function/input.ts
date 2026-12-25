@@ -493,6 +493,96 @@ export function throwsEqualToLocal(v: number): boolean {
   return b === f(v)
 }
 
+export function throwsNotString(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  return !f(v) ? 1 : 2
+}
+
+export function throwsNotStringLocal(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  const r = f(v)
+  return !r ? 1 : 2
+}
+
+export function throwsNotNotString(v: number): boolean {
+  const f = (n: number): string => { throw new Error("x") }
+  return !!f(v)
+}
+
+export function throwsAndNotString(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  if (v > 1 && !f(v)) return 1
+  return 2
+}
+
+type Name = string
+
+export function throwsNotAliasedString(v: number): number {
+  const f = (n: number): Name => { throw new Error("x") }
+  return !f(v) ? 1 : 2
+}
+
+export function throwsWhileString(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  while (f(v)) { return 1 }
+  return 2
+}
+
+export function throwsWhileNotString(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  while (!f(v)) { return 1 }
+  return 2
+}
+
+export function throwsForString(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  for (; f(v);) { return 1 }
+  return 2
+}
+
+export function throwsDoWhileNotString(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  let i = 0
+  do { i = i + 1 } while (!f(v))
+  return i
+}
+
+export function throwsNumberIsNull(v: number): boolean {
+  const f = (n: number): number => { throw new Error("x") }
+  return f(v) === null
+}
+
+export function throwsStringIsNull(v: number): boolean {
+  const f = (n: number): string => { throw new Error("x") }
+  return f(v) === null
+}
+
+export function throwsBooleanIsNull(v: number): boolean {
+  const f = (n: number): boolean => { throw new Error("x") }
+  return null === f(v)
+}
+
+export function throwsBigintIsUndefined(v: number): boolean {
+  const f = (n: number): bigint => { throw new Error("x") }
+  return f(v) === undefined
+}
+
+export function throwsNotUndefined(v: number): boolean {
+  const f = (n: number): number => { throw new Error("x") }
+  return undefined !== f(v)
+}
+
+export function throwsLiteralIsNull(v: number): boolean {
+  const f = (n: number): 1 | 2 => { throw new Error("x") }
+  return f(v) === null
+}
+
+export function throwsTemplateAlone(v: number): number {
+  const f = (n: number): string => { throw new Error("x") }
+  const r = `${f(v)}`
+  return v
+}
+
 // A use gives the type: the text has no ascription.
 export function fixedCalled(v: number): number {
   const f = (n: number): number => n + 1
@@ -769,4 +859,38 @@ export function fixedThrowsBigintConcatenated(v: number): string {
 export function fixedThrowsNumberConcatenated(v: number): string {
   const f = (n: number): number => { throw new Error("x") }
   return "a" + f(v)
+}
+
+export function fixedThrowsNotNumber(v: number): boolean {
+  const f = (n: number): number => { throw new Error("x") }
+  return !f(v)
+}
+
+export function fixedThrowsNotBigint(v: number): boolean {
+  const f = (n: number): bigint => { throw new Error("x") }
+  return !f(v)
+}
+
+export function fixedThrowsWhileNumber(v: number): number {
+  const f = (n: number): number => { throw new Error("x") }
+  while (f(v)) { return 1 }
+  return 2
+}
+
+export function fixedThrowsStringParts(v: number): string {
+  const f = (n: number): string => { throw new Error("x") }
+  return `${f(v)}${v}`
+}
+
+export function fixedThrowsVoidDefault(v: number): number {
+  const f = (n: number): void => {
+    switch (n) {
+      case 1:
+        throw new Error("x")
+      default:
+        break
+    }
+  }
+  f(v)
+  return v
 }
