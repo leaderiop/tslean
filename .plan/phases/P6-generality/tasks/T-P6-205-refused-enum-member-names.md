@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/refused-enum-member-names.test.ts"
   - "packages/front/test/fixtures/refused-enum-member-names/**"
   - "fixtures/README.md"
+  - "stryker.config.skip.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
