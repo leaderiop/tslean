@@ -72,7 +72,7 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 - **Left, loud, in T-P6-254** (extended, and it now waits on this task): one record with a field named like the root, one named like its own Lean type and one named `_root_` that mentions the record. No order and no spelling of the type covers all such records; it needs a field spelled apart.
 - **Not measured in the task, now measured:** `Unit` before an `undefined`, and the root namespace alone: both are rows. A name the emission does not write in a type (`Empty`, `Nat`, `JsNum`, `String`) captures nothing: a row.
 - Acceptance:
-  - `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, 7 passed (19 functions, 35 calls in Node and in Lean). Red on the sources of `main`: the translator throws on the quoted name; without that row's cause, the first and seventeenth mutants below are the old text, and Lean rejects it
+  - `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, 7 passed (19 functions, 34 calls in Node and in Lean). Red on the sources of `main`: the translator throws on the quoted name (exit 1); with only that cause repaired in them, Lean rejects the text (exit 1, 100 errors)
   - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical (D-22 M1 to M5 do not apply; `86-drt-mutation-fresh` ok)
   - `pnpm check`: deferred to the sentinel (§9.2)
 - Mutants, 37 by hand, all killed by `field-name-capture.test.ts` (4 survived the first run, and got rows):
