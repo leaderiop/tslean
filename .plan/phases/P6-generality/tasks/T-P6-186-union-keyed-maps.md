@@ -3,9 +3,9 @@ id: T-P6-186
 title: "A map keyed by a union of string literals or a string enum is refused TSL-E113"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf165-impl-T-P6-186
+claimed_at: 2026-12-25T06:00Z
 size: S
 priority: normal
 depends_on: [T-P6-181]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-390
 ---
 
 # T-P6-186 — maps keyed by a union of string literals
