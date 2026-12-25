@@ -3,7 +3,7 @@ id: T-P6-198
 title: "An element of `unknown[]` or a tuple member of type `unknown`, passed whole, bound to a name or given to `Array.isArray` after a nil test of it, is refused TSL-E500"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf169-impl-T-P6-198
 claimed_at: 2026-12-25T08:41Z
 size: S
@@ -60,8 +60,8 @@ The refusal is loud.
 - [x] `npx vitest run packages/translate/test/unknown-element-after-nil-test.test.ts packages/translate/test/unknown-element-nil-test.test.ts packages/translate/test/unknown-element-names.test.ts` → exit 0, Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A read whose record type the front end refuses (`return xs[0]` at `unknown` after a nil test, `TSL-E305`).
@@ -95,3 +95,19 @@ The refusal is loud.
 - Deviations: 1. touches amended on `main` with `stmt.ts`, `model-run.ts` (the declaration of the name) and `unknown-element-names/unchecked/input.ts` (a pin of the old refusal). 2. `packages/translate` suite not run and unticked (§9.2).
 - Open: T-P6-202 filed: `const x = xs[0]; if (Array.isArray(x)) return x.length` stays refused, because the front end records the last read at `{}`; `listed` of the new `refused.ts` pins it.
 - Next: the reviewer runs the `packages/translate` suite and the static steps of §9.2 rule 3.
+
+### 2026-12-25T09:40Z · wf169-rev-T-P6-198 · review → done
+- Verdict: **approved**, merged under §9.2.
+- Diff: inside `touches` on `main` (`check-plan --touches-diff T-P6-198` → 0); no tracker edit. The three deviations are accepted: `stmt.ts` and `model-run.ts` hold the declaration of the name, and the mutants below show both are needed.
+- Acceptance, re-run:
+  - the three named test files → exit 0, 16 passed
+  - `gen-corpus-lean --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 283 files, 4060 passed (record 5d997111fcd33240), on base `b8c81461f`
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Mutations (own, 18): 18 killed. Model run at the recorded type; initialiser as recorded; local as declared; mutable `let` too; a name taken at a kind too; names dropped; an undeclared name is the carrier; override dropped; landing at any type; no landing; call guard off; `instanceof` included; `isArray` excluded; left and right operand of a nil test as recorded; no tuple member; and the site look-up of a taken element (two mutants, killed by `taken-nilable-elements`).
+- Probes (throwaway fixture, about 70 functions: names in closures, loops, `switch (typeof)`, `try`, shadowing, generic, rest and optional parameters, aliases of `unknown`, false type predicates over `T | null` and `T | undefined`): 64 constants `#guard`ed in real Lean against Node, no difference; a false claim is `TSL-E502`, every other shape is a loud refusal, and no accepted function was ill-typed.
+- Still refused, loud, not a finding: a read that lands inside an object literal, a tuple literal or a ternary (`box({ v: xs[0] })`, `pair([xs[0], x])`, `show(b ? xs[0] : x)`), `TSL-E500`: the place has the literal's recorded type, not `unknown`. The object literal over a parameter typed `unknown` is refused too (`TSL-E305`).
+- Gate: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `tsl-census --corpus generality --check` → 0; steps `71-census-freshness`, `74-corpus-lean`, `75-lake-corpus` → 0; the static steps of §9.2 rule 3 → 3 (their pass); source guards → 0, 259 passed; the eight named cross-package files → 0, 312 passed.
+- Rebase: `main` moved during the suite (T-P6-193: four test files, none in `packages/translate`). After it: typecheck, hygiene, corpus `--check`, census, static steps, the task's tests, `vitest-projects` and `heavy-queue` → 0. R4: no regenerated artifact listed or changed.
+- Hub: `packages/translate/src/expr.ts`: no conflict on the rebase
+- Baseline-only: not measured (no full check, §9.2). Flakes: none.
