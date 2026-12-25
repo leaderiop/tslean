@@ -14,6 +14,8 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/optional-chain-in-union-test.test.ts"
   - "packages/translate/test/fixtures/optional-chain-in-union-test/**"
+  - "packages/translate/test/mixed-logical-condition.test.ts"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
