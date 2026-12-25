@@ -3,7 +3,7 @@ id: T-P6-164
 title: "A value narrowed to some of its union's variants is emitted at the whole union (`u.k !== \"b\"` read as the declared rest)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf156-impl-T-P6-164
 claimed_at: 2026-12-25T01:33Z
 size: M
@@ -53,9 +53,9 @@ T-P6-134 takes the elements of a `filter` and a `find` through `variantsNarrowin
 3. Convert a union to one that holds all its variants, each of the same Lean record, constructor by constructor, as `plan` does for a union of primitive members.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/narrowed-to-some-variants.test.ts` → exit 0: Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/narrowed-to-some-variants.test.ts` → exit 0: Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -63,3 +63,36 @@ T-P6-134 takes the elements of a `filter` and a `find` through `variantsNarrowin
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T01:57Z · wf156-impl-T-P6-164 · in-progress → review
+- Did:
+  - `packages/translate/src/expr.ts`: `someVariants` (new) takes a read narrowed to another tagged union through `variantsNarrowing`, a wrong narrowing a model failure; a narrowing the model does not have is `TSL-E500`. Used by a local and an option local (`narrow`), a field and an optional field, and every index, tuple and still-absent read (`presentNarrowing`). The tag of a value narrowed to some variants is the stored value's (`storedUnionTag` is now asked before the narrowed union's `tsTag`, in `x.k` and in `x._tag === "A"`), so it needs no narrowing and a false predicate reads Node's tag.
+  - `packages/translate/src/convert.ts`: `unionIntoUnion` (new), a union into one that holds all its variants, each of one Lean record, constructor by constructor; under options, lists, fields and parameters by the existing rules.
+- Acceptance, on the tree rebased onto e0315dfcc:
+  - `npx vitest run packages/translate/test/narrowed-to-some-variants.test.ts` → exit 0, 3 passed. Every fixture function has rows, run in Node and `#guard`ed in the real Lean compiler; two controls; seven refusals.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+  - Mutants: below.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Red first, on `main`'s translator with the first draft of the fixture: 18 Lean errors (a local, a field, a tuple member, an element, an option), and 25 functions refused with TSL-E512, also the plain `(u: NotB): Shape => u`.
+- Affected tests, before the rebase: 66 files, 959 passed, exit 0 (`mutation-expr-*`, `mutation-convert*`, `convert`, `conversion-point-guard`, the narrowing, union, tag, variant, nilable and optional-chain files, `tests/translate-form-guard`, `tests/vitest-projects`, `tests/check-fixture-types`). After it: ten files with the new tests of T-P6-152 and T-P6-163, 158 passed, exit 0.
+- Cheap gates after the rebase, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-164`, `gen-loop-examples.mjs --check`. Check-steps (exit 3, the partial pass): 10, 11, 12, 13, 60, 70, 74, 82, 83, 84, 85, 86, 89.
+- Tree: b790d2b1e16ac26154bee2a436b74891f87d0c03 before this entry; base e0315dfcc.
+- Baseline-only: no full check run.
+- Probes: 16 hand-applied mutants, 16 killed by `narrowed-to-some-variants`, run before the rebase. "rows" is its first test, "refused" its third:
+  - `someVariants` step removed from the local → rows; from the option local → rows, refused; from the field → rows; from `presentNarrowing` → rows, refused.
+  - The option local's narrowing bindings dropped; the optional field narrowed without its unwrap → rows, each.
+  - The same-union test removed → rows, refused; the refusal replaced by `undefined` → refused.
+  - The narrowed union's tag read before the stored one, in the field and in the `_tag` test; the `_tag` test's option guard removed → rows, each.
+  - `unionIntoUnion` not used → rows; a missing variant skipped, the record comparison weakened to "has a conversion", or removed → refused; the first constructor for every arm → rows.
+  - Two of these (the `_tag` test) and the missing variant survived the first draft; the fixture gained `NotLeaf`, `tagOption` and `missingVariant`.
+- Regenerated artifacts: unchanged.
+- Hubs: hub `packages/translate/src/expr.ts`: clean with T-P6-155 (`git merge-tree`; only `fixtures/README.md` conflicts, append-only).
+- Flakes: none.
+- Evidence: this branch.
+- Deviations:
+  1. The assignment names reviewer findings and an existing worktree; the task was `todo` with neither, so it was a new claim (b2c6867e6).
+  2. The claim commit says the hub is shared 2/2; T-P6-161 had released its share just before (de7485d89), so it was 1/2 then, and is 2/2 now with T-P6-155.
+  3. The rebase conflicted in `fixtures/README.md` only; both rows kept.
+  4. `main`'s T-P6-155 amendment names a defect of the `find` narrowing of T-P6-134; it is that task's and not touched here.
+- Open: a variant that holds its own union (`Tree`) has no canonical shape, so a read narrowed to several such variants (TSL-E500; ill-typed Lean before) and the landing at the whole (TSL-E512) stay refused when the rest is declared. No task filed. Its tag tests are emitted.
+- Next: the reviewer's gate: `packages/translate` whole, steps 74 and 89, the static steps.
