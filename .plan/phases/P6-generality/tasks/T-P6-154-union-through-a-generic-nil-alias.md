@@ -134,3 +134,6 @@ export const orElse = (v: A10, d: A10): A10 => (v.k === "x" ? v.n ?? d : d)
 - Deviations: 1 accepted. 2 accepted: nobody held the files, and the result is what the generators write. 3 accepted: the four tests pinned a refusal of types whose values were already mapped, and the aliases now admitted are compared with Node in Lean. 4 accepted: the two entries went with their lines, and the sweep test passes. 5 not reproduced: step 71 passes here.
 - Open: T-P6-226 filed. A union written in place in a field of an alias is declared under the field's name, and replaces the declaration of an alias of that name. It is older than this task, loud in every probe, and has another cause (the name hint of a field).
 - Next: T-P6-212 and T-P6-226 both touch `mapAliasTargetNode`.
+
+### 2026-12-25T16:14Z · wf171-rev-T-P6-154 · done (correction of the probes line above)
+- "40 functions" was an estimate, not a count. The closed calls compared with Node by `#guard` are those of the probe files over one module. The unions imported from another module were translated as a whole program with no refusal, and not run in Lean. The two probes of a field that has the name of an alias do not elaborate, here and on `main` (T-P6-226).
