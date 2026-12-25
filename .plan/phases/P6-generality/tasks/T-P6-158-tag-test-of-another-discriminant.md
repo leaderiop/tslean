@@ -3,7 +3,7 @@ id: T-P6-158
 title: "`k._tag === \"q\"` on a union discriminated by another field (`kind`) compares the `kind`, a wrong value"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf152-impl-T-P6-158
 claimed_at: 2026-12-24T23:45Z
 size: S
@@ -53,8 +53,8 @@ With `{ kind: "x", _tag: "q" }` Node answers `true` to both. The front writes `t
 - [x] `npx vitest run packages/translate/test/tag-test-of-another-discriminant.test.ts` → exit 0: Node-vs-Lean rows for the narrowed value, a refusal or Node's value for the whole union and for the option
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - The tag of a value a predicate narrowed wrongly (T-P6-145).
@@ -85,3 +85,15 @@ With `{ kind: "x", _tag: "q" }` Node answers `true` to both. The front writes `t
 - Deviations: 1. `model-run.ts` was added to `touches` in the claim commit (Instructions, step 3).
 - Open: `isMore(k) && k._tag === "q"`, where the predicate narrows to an intersection with a record the union does not hold, stays refused (row `merged`), although the plain read `k._tag` there is emitted. No wrong value; no task filed.
 - Next: the reviewer runs the translate suite once.
+
+### 2026-12-25T00:04Z · wf152-rev-T-P6-158 · review → done (approved, §9.2)
+- Diff against Goal, Instructions and Out of scope: conforms; tracker diff empty; `node scripts/check-plan.mjs --touches-diff T-P6-158` → exit 0. Deviation 1 (`model-run.ts`, step 3 of the instructions) accepted. The open point (`isMore(k) && k._tag === "q"`) is a refusal and gives no wrong value: accepted.
+- Added by the reviewer: two rows of the reference run in `constants.ts`, `absent` and `held` (`k?._tag === "q"` on an absent and a present option). `absent` kills "`isRec(v) &&` dropped in `tagEq` of `model-run.ts`", which survived the test before it.
+- Acceptance: the test of the task → exit 0, 4 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 250 files, 3801 passed (record 0134eaaed26bc44f); `pnpm check` → deferred to the sentinel (§9.2)
+- Mutations of the reviewer (killed by the test of the task, with its new rows): the comparison skipped for a whole union; skipped for an option; `union.tagField` read in place of `_tag`; the read compared with itself; `model-run.ts` reading `kind`; `!==` there; `isRec` dropped there. Survivors, both equivalent: `strict: false` (the translator never reads `strict`), and `none: "null"` in place of `"undef"` (both are carried by `Option`, and the other operand is a string).
+- Probes (throwaway, emitted text read and compiled in Lean): aliases of the union and of a variant, interfaces, a generic record, `!`, a cast, `let`, an early return, `some`, a chain of two `?.`, unions where both `kind` and `_tag` discriminate (`_tag` is taken, unchanged), members shared by a union on `kind` and one on `_tag` in both name orders with their options (guarded against Node). No wrong value. A whole-union `switch (k._tag)` and `filter((k) => k._tag === "q")` are refused.
+- Pre-merge gate on the tree rebased onto `7896d46ce` (tree `346e7bfd3f09806afd9c39e4d27dbdd1ec974994` before this entry): the translate suite above; check-steps 53, 74, 75 → exit 0; the static steps of §9.2 rule 3 → exit 3 (their pass); the eight cross-package test files named by the wave → exit 0, 312 passed; `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` → exit 0 each
+- R4: no regenerated artifact listed, none changed
+- Hubs: `hub packages/translate/src/expr.ts: clean` with `tsl/T-P6-134-narrowing-filters`; that branch conflicts in `fixtures/README.md` (both append a row): T-P6-134 keeps both rows when it rebases
+- Baseline-only: yes (no failure)
+- Flakes: none
