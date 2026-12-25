@@ -23,6 +23,8 @@ touches:
   - "lean/TsLean/Map.lean"
   - "proof/TsLeanProofs/PredicateAgreement.lean"
   - "proof/TsLeanProofs/PermissionKey.lean"
+  - "proof/TsLeanProofs/SecurityLabel.lean"
+  - "proof/TsLeanProofs/FieldPathProject.lean"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
