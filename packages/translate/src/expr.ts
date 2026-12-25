@@ -105,7 +105,7 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       // operands, or through the narrowing of the member (`getDM`): an optional one read at its value type, or one of type
       // `unknown` read at a kind.
       if (tupleOfType(expr.arr.type, decls) !== undefined) {
-        return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls) || (readsCarrierMember(expr, decls) && unknownExtractor(expr.type) !== undefined)
+        return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls) || (readsCarrierElement(expr, decls) && unknownExtractor(expr.type) !== undefined)
       }
       // A property read of an `unknown` value is the fallible `getProp` (T-P0-45).
       if (isUnknownType(expr.arr.type)) return true
@@ -125,18 +125,10 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
   }
 }
 
-/** Is `t[k]` a read of a tuple's member of type `unknown` (T-P6-149)? The member always exists, so the read is the carrier
- * itself; the node's type may be a kind the checker narrowed the read to. Aliases are followed. */
-function readsCarrierMember(expr: Extract<TsirExpr, { readonly k: "index" }>, decls: TypeDecls): boolean {
-  if (expr.index.k !== "lit" || typeof expr.index.value !== "number") return false
-  const member = tupleOfType(expr.arr.type, decls)?.elems[expr.index.value]
-  return member !== undefined && isUnknownType(unaliased(member, decls))
-}
-
 /** Does `expr` read an `unknown` value in place (an element, a tuple member, a property) at a type that is no kind of the carrier
  * (`{}`, `{} | null` or `{} | undefined`: what an earlier test of the same read leaves)? */
 function readsCarrierOffKind(expr: TsirExpr, decls: TypeDecls): boolean {
-  return expr.k === "index" && (readsCarrierElement(expr, decls) || readsCarrierMember(expr, decls)) && unknownExtractor(expr.type) === undefined
+  return expr.k === "index" && readsCarrierElement(expr, decls) && unknownExtractor(expr.type) === undefined
 }
 
 /** Does `const x = xs[0]` name the carrier (T-P6-198)? Its initialiser reads the carrier at a type that is no kind of it. The name
@@ -3256,9 +3248,9 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   }
   if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
   const arr = emitOperand(expr.arr, ctx)
-  if (chainPayload(expr.arr.type, declResolver(declsOf(ctx))) !== undefined) return emitChainedTupleRead(expr, arr, tuple, Object.is(k, -0) ? 0 : k, ctx, unwrap)
+  if (chainPayload(expr.arr.type, declResolver(declsOf(ctx))) !== undefined) return emitChainedTupleRead(expr, arr, tuple, k, ctx, unwrap)
   const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
-  if (readsCarrierMember(expr, declsOf(ctx))) return carrierAt({ bindings: arr.bindings, doc: read }, expr.type, ctx)
+  if (readsCarrierElement(expr, declsOf(ctx))) return carrierAt({ bindings: arr.bindings, doc: read }, expr.type, ctx)
   if (!tupleReadNarrows(expr, declsOf(ctx))) return presentNarrowed(expr, { bindings: arr.bindings, doc: read }, ctx)
   // A `T | null | undefined` member (`TsLean.Nilable`, T-P6-56, review F1) read where the checker narrowed away one nil:
   // the option of the other, as for a local (`narrow`) or a record field.

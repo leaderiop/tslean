@@ -192,16 +192,16 @@ export function tupleReadNarrows(expr: TsirExpr, decls: TypeDecls): boolean {
   return isOptionType(member) && !isOptionType(read) && !isNilType(read)
 }
 
-/** Does the index read `expr` yield the `unknown` carrier (T-P6-100): an element of an array of `unknown` values, or a
- * property of an `unknown` value narrowed to an object, or a member typed `unknown` of a tuple that may be absent (`t?.[k]`,
- * T-P6-216)? `undefined` is one of the carrier's own values, so the absent element is that value and the read has no `Option`
- * to keep or to unwrap; the node's type may be a kind the checker narrowed the read to. Aliases are followed, and an
- * optional-chain receiver is looked through. A member of a tuple that is there is no such read: it always exists (`expr.ts#readsCarrierMember`). */
+/** Does the index read `expr` yield the `unknown` carrier (T-P6-100): an element of an array of `unknown` values, a property of
+ * an `unknown` value narrowed to an object, or a member typed `unknown` of a tuple (T-P6-149)? `undefined` is one of the
+ * carrier's own values, so an element that is not there is that value, and so is the read of a receiver that is absent (an
+ * optional chain, looked through; T-P6-216): the read has no `Option` to keep or to unwrap. The node's type may be a kind the
+ * checker narrowed the read to. Aliases are followed. */
 export function readsCarrierElement(expr: Extract<TsirExpr, { readonly k: "index" }>, decls: TypeDecls): boolean {
   const resolved = unaliased(expr.arr.type, decls)
   const receiver = resolved.k === "option" ? unaliased(resolved.some, decls) : resolved
   if (receiver.k === "tuple") {
-    const member = resolved.k === "option" && expr.index.k === "lit" && typeof expr.index.value === "number" ? receiver.elems[expr.index.value] : undefined
+    const member = expr.index.k === "lit" && typeof expr.index.value === "number" ? receiver.elems[expr.index.value] : undefined
     return member !== undefined && isUnknownType(unaliased(member, decls))
   }
   return isUnknownType(receiver) || (receiver.k === "array" && isUnknownType(unaliased(receiver.elem, decls)))
