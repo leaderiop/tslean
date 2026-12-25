@@ -47,8 +47,7 @@ namespace TsLeanProofs.MatcherUnion
 open TsLean TsLean.Spec TsLeanCorpus.Apps.MatcherUnion
 
 /-- The `ValueRef` union, under a readable name. -/
-abbrev ValueRef :=
-  Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19
+abbrev ValueRef := Union_ValueRef
 
 /-! ## Tag facts -/
 

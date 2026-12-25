@@ -3,7 +3,7 @@ id: T-P6-154
 title: "A union reached through a generic alias of a nil (`type M = Maybe<U>`) is a second declaration, and `v.n ?? d` at it is refused (TSL-E512)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf171-impl-T-P6-154
 claimed_at: 2026-12-25T10:10Z
 size: S

@@ -9,10 +9,8 @@ refText, isPathRef}` (INV-PILOT-018, CCR-EL-068, SUB-R-176/177/178; fixtures/app
 
 ## What is emitted (read first)
 
-* The `Schema.Union` of five `Schema.TaggedStruct` variants (`ValueRef`) is the TSIR tagged union
-  `UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728` (tag `_tag`), Lean
-  `Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728`, one constructor per variant
-  (T-P0-29), each holding the canonical record shape of its fields (`Shape_path_447c30cb`, `Shape_empty_e3b0c442`,
+* The `Schema.Union` of five `Schema.TaggedStruct` variants (`ValueRef`) is the TSIR tagged union `ValueRef`
+  (tag `_tag`), Lean `Union_ValueRef`, one constructor per variant (T-P0-29), each holding the canonical record shape of its fields (`Shape_path_447c30cb`, `Shape_empty_e3b0c442`,
   `Shape_value_b0489c83` whose `value` is the `unknown` carrier `TsLean.Unknown`, H-14).
 * The five constructors are nullary or unary `JsResult ε` programs that return one variant; `refText` is the source's
   if/else-if chain over `tsTag ref == "…"` (each narrowed branch reads the variant through `tsAs_<Tag>`, whose `none`
@@ -36,7 +34,7 @@ namespace TsLeanProofs.SchemaUnionWidening
 open TsLean TsLeanCorpus.Apps.SchemaUnionWidening
 
 /-- The emitted `ValueRef` union (local abbreviation for readability only). -/
-abbrev ValueRef := Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728
+abbrev ValueRef := Union_ValueRef
 
 /-! ## Constructor equations -/
 
@@ -62,22 +60,22 @@ theorem literal_eq {ε : Type} (v : Unknown) :
 
 /-! ## `refText`: one equation per variant (the dispatch is exhaustive and never faults) -/
 
-theorem refText_SubjectRef {ε : Type} (r : Record_RecordSubjectRefᵤ002D376040968c75) :
+theorem refText_SubjectRef {ε : Type} (r : Record_ValueRefSubjectRef) :
     (refText (.SubjectRef r) : JsResult ε JsString) =
       pure (JsString.append (JsString.ofUtf16 "subject.") r.path) := rfl
 
-theorem refText_SubjectIdRef {ε : Type} (r : Record_RecordSubjectIdRefᵤ002D2d9b305be449) :
+theorem refText_SubjectIdRef {ε : Type} (r : Record_ValueRefSubjectIdRef) :
     (refText (.SubjectIdRef r) : JsResult ε JsString) = pure (JsString.ofUtf16 "subject.id") := rfl
 
-theorem refText_ResourceRef {ε : Type} (r : Record_RecordResourceRefᵤ002D376040968c75) :
+theorem refText_ResourceRef {ε : Type} (r : Record_ValueRefResourceRef) :
     (refText (.ResourceRef r) : JsResult ε JsString) =
       pure (JsString.append (JsString.ofUtf16 "resource.") r.path) := rfl
 
-theorem refText_ActionRef {ε : Type} (r : Record_RecordActionRefᵤ002D2d9b305be449) :
+theorem refText_ActionRef {ε : Type} (r : Record_ValueRefActionRef) :
     (refText (.ActionRef r) : JsResult ε JsString) = pure (JsString.ofUtf16 "action") := rfl
 
 /-- The `LiteralRef` payload never affects `refText`: the dispatch is on `_tag` alone. -/
-theorem refText_LiteralRef {ε : Type} (r : Record_RecordLiteralRefᵤ002Daf1ad33ac32d) :
+theorem refText_LiteralRef {ε : Type} (r : Record_ValueRefLiteralRef) :
     (refText (.LiteralRef r) : JsResult ε JsString) = pure (JsString.ofUtf16 "literal") := rfl
 
 /-! ## The legacy theorems, restated (D1–D3) -/
