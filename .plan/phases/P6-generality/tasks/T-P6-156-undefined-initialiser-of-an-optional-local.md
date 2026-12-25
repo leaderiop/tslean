@@ -11,7 +11,7 @@ priority: normal
 depends_on: [T-P6-138]
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/stmt.ts"
   - "packages/translate/test/undefined-initialised-local.test.ts"
   - "packages/translate/test/fixtures/undefined-initialised-local/**"
   - "fixtures/README.md"
