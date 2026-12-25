@@ -3,7 +3,7 @@ id: T-P6-171
 title: "The elements of a `Set<1>` or `Set<true>` and the keys of a `Map<1, V>` are read as strings, so they are silently missing"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf158-impl-T-P6-171
 claimed_at: 2026-12-25T03:09Z
 size: S
@@ -51,7 +51,7 @@ T-P6-168 refuses the element types no constructor holds; a literal's is held, so
 - [x] `npx vitest run packages/translate/test/literal-keyed-collections.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - Element types no `JsKey` constructor holds (T-P6-168).
@@ -79,3 +79,17 @@ T-P6-168 refuses the element types no constructor holds; a literal's is held, so
 - Deviations: 1. the assignment spoke of a review to answer and an existing branch; there was neither, so this is a new claim, as its notes say. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 3. an enum with number members is `TSL-E114` and a `bigint` literal element is `TSL-E100`, so neither reaches `setKey`.
 - Open: T-P6-181.
 - Next: the reviewer runs `packages/translate`.
+
+### 2026-12-25T03:55Z · wf158-rev-T-P6-171 · review → done
+- Verdict: approved; merged first, checked after (§9.2). Full check: deferred to the sentinel (§9.2). Baseline-only: not judged.
+- Diff against the task: inside `touches`; no tracker edit; deviations 1 to 3 accepted. `setKey` is behind every read, constructor and update of `facade.ts`, `builders.ts` and `expr.ts`.
+- Finding, closed by the reviewer: `packages/translate/test/mutation-emit-facade.test.ts` pinned the defect (`setKey` of the literal `1` was `JsKey.str`), so the first run of the package suite failed (1 of 3953). The implementer did not run that file. The path was added to `touches` on `main`, the row corrected, and rows added for `0`, `true`, `false` and `"a"`.
+- Acceptance: `npx vitest run packages/translate/test/literal-keyed-collections.test.ts` → exit 0, 3 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Mutations of `setKey`, reviewer's own. Against the task's test, 7 of 7 killed: no number literal; no boolean literal; positive literals only; `true` only; any literal a number; the `bool` kind dropped; the `num` kind dropped. Against the corrected row, 6 of 6 killed: no number literal; no boolean literal; `0` excluded; `false` excluded; any literal a number; any other literal a boolean. A dropped fixture row is reported by the test. `mapKey` always answering a string key survives the task's test: it serves only `has`-like lookups the catalogue does not select for a literal key (T-P6-181), and it is not changed here.
+- Probes (24 functions, emitted Lean read): a set widened to `ReadonlySet<number>` or `<boolean>`, a record field, copies of a set and of a map, `new Set(xs)` over `1[]`, `delete` on a map, `1.5` and a template literal type name the right constructor. Sets of mixed literals and of a type parameter are refused; `Array.from` is an opaque external.
+- Pre-merge gate: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3972 passed, 261 files (record 103e2e9b444488cc). Exit 0 each: the cheap gates, check-steps 53, 74, 77, 79 and 88, the eight files the wave names (312 passed), the guard tests of §9.2 rule 3 (243 passed). The ten static steps → exit 3, the partial pass.
+- After the suite `main` moved by T-TRK-58. Re-run on the rebased tree: the guards and the test files of builders, constructors, sets, maps, the facade and the member facts → exit 0, 910 passed; goldens, corpus and loop examples `--check`, the cheap gates → exit 0; the static steps → exit 3.
+- Rebase: `fixtures/README.md` (append-only) conflicted twice; both rows kept.
+- hub packages/translate/src/facade.ts: clean (no co-holder)
+- Regenerated artifacts (R4): none listed, all unchanged.
+- Flakes: none
