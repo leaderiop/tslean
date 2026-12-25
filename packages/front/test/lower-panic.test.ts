@@ -266,9 +266,12 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/types/map-type.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types/map-type.ts|const checkerProps = certain(() => ctx.adapter.properties(member))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types/map-type.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))", target: "panic-survivors", read: 0, sticky: false },
-  // T-P6-139: the parts of an alias with a nil, at a parameter (`linkGone`) and at a field of the alias itself (`LinkNil.near`): lost, the nil is gone and the type is the bare union.
+  // T-P6-139: the parts of an alias with a nil, at a parameter (`linkGone`): lost, the nil is gone and the type is the bare union.
   { site: "src/types/map-type.ts|const parts = certain(() => adapter.unionParts(type))", target: "panic-survivors", read: 49, sticky: false },
-  { site: "src/types/map-type.ts|return splitNils(ctx, certain(() => ctx.adapter.unionParts(type))).none !== undefined", target: "panic-survivors", read: 1, sticky: false },
+  // T-P6-154: the members of an alias's target, of the module's union aliases and of a node of a target: lost, the alias is no longer at the union whose members it has.
+  { site: "src/types/naming.ts|const parts = whole === undefined ? [] : certain(() => ctx.adapter.unionParts(whole))", target: "panic-survivors", read: 0, sticky: true },
+  { site: "src/types/map-type.ts|const members = type === undefined ? undefined : membersKey(ctx, certain(() => ctx.adapter.unionParts(type)))", target: "panic-survivors", read: 0, sticky: true },
+  { site: "src/types/map-type.ts|return leaf !== undefined && membersKey(ctx, certain(() => ctx.adapter.unionParts(leaf)))?.key === key", target: "panic-survivors", read: 0, sticky: true },
   // The parts of a union alias flattened into another union (`AnyFailure = AppError | Missing`).
   { site: "src/types/naming.ts|const flat = members.flatMap((member) => certain(() => ctx.adapter.unionParts(member)))", target: "effect-adapter", read: 0, sticky: true },
   // The parameter symbols and the return type of a signature (`String#replace`'s callback parameter, `replaceCallback`).
@@ -643,7 +646,7 @@ const CENSUS_KEYS = [
   "expr.ts:1490", "expr.ts:1530", "expr.ts:1840",
   "module.ts:823", "module.ts:824", "module.ts:976", "module.ts:1503", "module.ts:1642", "module.ts:1665", "module.ts:1668", "module.ts:1669",
   "types.ts:554", "types.ts:605", "types.ts:610", "types.ts:611", "types.ts:652", "types.ts:691", "types.ts:798", "types.ts:882", "types.ts:923", "types.ts:1037",
-  "types.ts:1098", "types.ts:1208", "types.ts:1210", "types.ts:1334", "types.ts:1412", "types.ts:1602", "types.ts:1672", "types.ts:1863", "types.ts:1870",
+  "types.ts:1208", "types.ts:1210", "types.ts:1334", "types.ts:1602", "types.ts:1672", "types.ts:1863", "types.ts:1870",
   "types.ts:2138", "types.ts:2436",
 ] as const
 /** The argument shared by the relation's reads of an ARGUMENT's checker type (`Site.source`). */
@@ -927,11 +930,6 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
     text: "the alias-name lookup for a node whose `text` is not served (`propertyNameOf` answered `\"\"`): a miss is `\"\"`, the lookup in `aliases` is skipped and the type maps by its checker handle (the rest of `mapType`). The cache holds what pass 5 of the collection mapped from the alias's declaration node: a union alias is reached again through its alias symbol (`ids` or `namedAliases`, the same `ref` or the same named union), a type literal as the same anonymous record (types.ts:882), an intersection or a tuple by the same member mapping; a schema alias (`typeof X.Type`) has a wrapper handle that hides its members, which refuses. Argued, with the census (mode A, 10 positions over `module-statements` and `mono`) and the probes over `module-statements` and `mono` with the wrap removed, every read one-shot and recurring: no violation",
   },
   {
-    key: "types.ts:1098", site: "src/types/map-type.ts|const aliasSymbol = certain(() => adapter.aliasSymbol(type))", wrap: 1, query: "adapter.aliasSymbol(type)", how: "proof",
-    reached: { target: "panic-survivors", decl: "panic-survivors/input.ts#pickBoth", outcome: "extracted:" },
-    text: "a union's alias symbol in `mapType`: a miss leaves no alias name, so the collected-alias `ref` and the named-union branch are skipped and the union is mapped by its parts (`mapUnion` with the caller's name hint). Not shown equivalent by an argument for every input (an unnamed tagged union takes a structural id); no input built reaches the branch with a collected alias that the alias-name lookup of `mapType` had not already resolved: the reads the fixtures make are of unnamed unions (`boolean`, an option, a literal union of a parameter) or of a union whose name the lookup resolved. Attempts (`panic-survivors`): `pickBoth` and `firstBoth` (the tagged alias `Both` met through an inferred result), `passColor` and `pickColor` (a literal union alias the same way), with the wrap removed and every read one-shot and recurring: no violation. Census: mode C, 340 positions over 16 fixtures: no violation",
-  },
-  {
     key: "types.ts:1208", site: "src/types/map-type.ts|const partSymbol = certain(() => ctx.adapter.typeSymbol(part))", wrap: 1, query: "ctx.adapter.typeSymbol(part)", how: "kill",
     reached: { target: "panic-survivors", decl: "input.ts#idMixed", outcome: "refused:TSL-E114" },
     text: REFUSED_ENUM,
@@ -945,11 +943,6 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
     key: "types.ts:1334", site: "src/types/map-type.ts|const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()", wrap: 1, query: "ctx.adapter.nodeText(memberNode)", how: "proof",
     reached: { target: "checker-string-fidelity", decl: "checker-string-fidelity/input.ts#shapeOf", outcome: "extracted:" },
     text: "the schema-text tag read of a union member (pass 1 of `mapDiscriminatedUnion`), asked when the member's property table has no string-literal tag for the attempt: a miss is `\"\"`, `schemaMemberShape` finds no `const` of that name and the attempt fails, as it does whenever the member's text names no schema const (every plain TypeScript member: its text is a type literal or a type name with no `Schema.Struct` const). It differs only for a member whose text names a schema const that tags it, with a second tag candidate in the same struct (the next attempt would then re-read the text and tag by that candidate). Argued: no input built reaches that case unfaulted: `panic-packages` `Wrapped` (`SA | SB`, schema consts) is refused TSL-E103 unfaulted, and a variant with a second candidate (`Schema.Struct({ _tag, kind, ... })`, tried during this task) is refused the same way. Census: mode A, 54 positions over `panic`, `panic-survivors`, `checker-string-fidelity`: no violation",
-  },
-  {
-    key: "types.ts:1412", site: "src/types/map-type.ts|if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint && !isNilableUnion(ctx, propType)) {", wrap: 1, query: "ctx.adapter.typeText(propType)", how: "proof",
-    reached: { target: "panic-survivors", decl: "panic-survivors/input.ts#bothTag", outcome: "extracted:" },
-    text: "the self-reference shortcut of pass 2 (a field whose type prints as the union's own name maps to the pre-registered `ref`): a miss is `\"\"`, never the name, so the field is mapped by `mapPropertyField` instead; a field whose type IS the named union reaches it again by that name (pre-registered in `ids` before pass 2: the alias-name lookup or the alias symbol answers the same `ref`), and any other field never took the shortcut (a field of an alias with a nil never takes it, T-P6-139). Census: mode A, 96 positions over 6 fixtures (`panic` `LoneTag` and `Shape`, `panic-collect`, `panic-survivors` `Both` and `Inner`): no violation",
   },
   {
     key: "types.ts:1602", site: "src/types/structural.ts|const refName = certain(() => ctx.adapter.referenceName(type))", wrap: 1, query: "ctx.adapter.referenceName(type)", how: "proof",

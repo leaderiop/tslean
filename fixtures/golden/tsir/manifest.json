@@ -85,19 +85,6 @@
       }
     },
     {
-      "decl": "t:apps/matcher-union.ts#ValueRef",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2611,
-        "end": 2654,
-        "line": 45,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/matcher-union.ts#valueRefKind",
       "codes": [
         "TSL-E203"
@@ -146,19 +133,6 @@
         "start": 1506,
         "end": 1617,
         "line": 32,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/schema-union-widening.ts#ValueRef",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1514,
-        "end": 1557,
-        "line": 28,
         "column": 1
       }
     },
@@ -557,6 +531,16 @@
         "start": 2517,
         "end": 2610,
         "line": 44,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/matcher-union.ts#ValueRef",
+      "span": {
+        "file": "apps/matcher-union.ts",
+        "start": 2611,
+        "end": 2654,
+        "line": 45,
         "column": 1
       }
     },
@@ -1121,6 +1105,16 @@
       }
     },
     {
+      "decl": "t:apps/schema-union-widening.ts#ValueRef",
+      "span": {
+        "file": "apps/schema-union-widening.ts",
+        "start": 1514,
+        "end": 1557,
+        "line": 28,
+        "column": 1
+      }
+    },
+    {
       "decl": "t:apps/security-label.ts#SecurityLabel",
       "span": {
         "file": "apps/security-label.ts",
@@ -1483,16 +1477,6 @@
       }
     },
     {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2611,
-        "end": 2654,
-        "line": 45,
-        "column": 1
-      }
-    },
-    {
       "code": "TSL-E401",
       "span": {
         "file": "apps/schema-alias-widening.ts",
@@ -1520,16 +1504,6 @@
         "end": 1557,
         "line": 32,
         "column": 39
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1514,
-        "end": 1557,
-        "line": 28,
-        "column": 1
       }
     },
     {

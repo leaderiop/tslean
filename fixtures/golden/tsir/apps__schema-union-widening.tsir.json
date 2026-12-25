@@ -1050,11 +1050,11 @@
       "k": "record",
       "name": "ValueRefSubjectIdRef",
       "span": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       }
     },
     {
@@ -1064,11 +1064,11 @@
       "k": "record",
       "name": "ValueRefActionRef",
       "span": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       }
     },
     {
@@ -1086,11 +1086,11 @@
       "k": "record",
       "name": "ValueRefSubjectRef",
       "span": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       }
     },
     {
@@ -1108,11 +1108,11 @@
       "k": "record",
       "name": "ValueRefResourceRef",
       "span": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       }
     },
     {
@@ -1134,11 +1134,11 @@
       "k": "record",
       "name": "ValueRefLiteralRef",
       "span": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       }
     },
     {
@@ -1146,11 +1146,11 @@
       "k": "union",
       "name": "ValueRef",
       "span": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       },
       "tagField": "_tag",
       "variants": [

@@ -175,10 +175,10 @@
       "spanSource": "tsir",
       "ts": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       },
       "tsirId": "t:apps/matcher-union.ts#ValueRefActionRef"
     },
@@ -189,10 +189,10 @@
       "spanSource": "tsir",
       "ts": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       },
       "tsirId": "t:apps/matcher-union.ts#ValueRefLiteralRef"
     },
@@ -203,10 +203,10 @@
       "spanSource": "tsir",
       "ts": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       },
       "tsirId": "t:apps/matcher-union.ts#ValueRefResourceRef"
     },
@@ -217,10 +217,10 @@
       "spanSource": "tsir",
       "ts": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       },
       "tsirId": "t:apps/matcher-union.ts#ValueRefSubjectIdRef"
     },
@@ -231,10 +231,10 @@
       "spanSource": "tsir",
       "ts": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       },
       "tsirId": "t:apps/matcher-union.ts#ValueRefSubjectRef"
     },
@@ -259,10 +259,10 @@
       "spanSource": "tsir",
       "ts": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       },
       "tsirId": "t:apps/matcher-union.ts#ValueRef"
     },
@@ -437,20 +437,6 @@
   ],
   "module": "apps/matcher-union.ts",
   "refused": [
-    {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2654,
-        "file": "apps/matcher-union.ts",
-        "line": 45,
-        "start": 2611
-      },
-      "tsirId": "t:apps/matcher-union.ts#ValueRef"
-    },
     {
       "codes": [
         "TSL-E203"

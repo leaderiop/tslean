@@ -12,7 +12,7 @@ import { isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { caches, declarations, noteDeclSite } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { declaredUnionOf, isNilableUnion, mapIntersection, mapNamedUnion, mapType, mapUnion } from "./map-type.ts"
+import { declaredUnionOf, mapIntersection, mapNamedUnion, mapType, mapUnion } from "./map-type.ts"
 import { isOwnTopLevel } from "./classes.ts"
 import { mapSchemaTypeText, mapSchemaUnionMembers, qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
 
@@ -727,18 +727,18 @@ export function mapAliasTargetNode(
   nameHint?: string,
   sourceId?: number,
 ): TsirType | Diagnostic | undefined {
+  // A union of object types is at the declaration of its members, whatever node names it (T-P6-154): `U | undefined`, `Maybe<U>`,
+  // `M & {}` and the type of an Effect `Schema.Union` constant. A union type node that declares the union is mapped below, from its
+  // member nodes.
+  const whole = certain(() => ctx.adapter.typeAt(targetNode))
+  const parts = whole === undefined ? [] : certain(() => ctx.adapter.unionParts(whole))
+  const union = declaredUnionOf(ctx, parts)
+  const declares = targetNode.kind === SyntaxKind.UnionType && at.kind === SyntaxKind.TypeAliasDeclaration && (at as unknown as TypeAliasDeclaration).type === targetNode && union === nameHint
+  if (union !== undefined && !declares) return mapNamedUnion(ctx, parts, at, depth, union)
   if (targetNode.kind === SyntaxKind.UnionType || targetNode.kind === SyntaxKind.IntersectionType) {
     const unionNode = targetNode as UnionTypeNode
     const members = typeArgumentsOfNodes(ctx, (targetNode as UnionTypeNode | IntersectionTypeNode).types)
     if (members === undefined) return undefined
-    // `U | undefined` is an option of `U`, as the same type written in place is, not of a second union under this alias's name
-    // (T-P6-139, T-P6-154); so is an intersection that leaves such a union (`Maybe<U> & {}` is `U`). A union type node that
-    // declares the union is mapped below, from its member nodes.
-    const whole = certain(() => ctx.adapter.typeAt(targetNode))
-    const parts = whole === undefined ? [] : certain(() => ctx.adapter.unionParts(whole))
-    const union = declaredUnionOf(ctx, parts)
-    const declares = targetNode.kind === SyntaxKind.UnionType && at.kind === SyntaxKind.TypeAliasDeclaration && (at as unknown as TypeAliasDeclaration).type === targetNode && union === nameHint
-    if (union !== undefined && !declares) return mapNamedUnion(ctx, parts, at, depth, union)
     if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => ctx.adapter.typeFacts(member).has("union"))) {
       // A member naming another union alias (`QadiError = EvaluationError |
       // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member
@@ -834,9 +834,6 @@ export function mapAliasTargetNode(
     // The name keys declared types only: an enum member (`Kind.Point`) shares its name with no declaration (T-P6-05).
     // Only a top-level declaration of the module is keyed by its name (T-P6-66): `NS.Point` is not the module's `Point`.
     if (refName !== undefined && caches(ctx).ids.has(refName) && !ctx.adapter.symbolFacts(refSymbol!).has("enumMember") && isOwnTopLevel(ctx, refSymbol!)) {
-      // The declaration of a union alias with a nil holds the members only: such an alias is an option of it (T-P6-139).
-      const named = certain(() => ctx.adapter.typeAt(targetNode))
-      if (named !== undefined && isNilableUnion(ctx, named)) return mapType(ctx, named, at, depth)
       return { k: "ref", decl: caches(ctx).ids.get(refName)! }
     }
     if (

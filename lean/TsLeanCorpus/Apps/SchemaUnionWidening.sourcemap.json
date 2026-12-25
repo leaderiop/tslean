@@ -62,11 +62,11 @@
       "leanLine": 13,
       "spanSource": "tsir",
       "ts": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       },
       "tsirId": "t:apps/schema-union-widening.ts#ValueRefActionRef"
     },
@@ -76,11 +76,11 @@
       "leanLine": 19,
       "spanSource": "tsir",
       "ts": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       },
       "tsirId": "t:apps/schema-union-widening.ts#ValueRefLiteralRef"
     },
@@ -90,11 +90,11 @@
       "leanLine": 17,
       "spanSource": "tsir",
       "ts": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       },
       "tsirId": "t:apps/schema-union-widening.ts#ValueRefResourceRef"
     },
@@ -104,11 +104,11 @@
       "leanLine": 11,
       "spanSource": "tsir",
       "ts": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       },
       "tsirId": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef"
     },
@@ -118,11 +118,11 @@
       "leanLine": 15,
       "spanSource": "tsir",
       "ts": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       },
       "tsirId": "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
     },
@@ -132,11 +132,11 @@
       "leanLine": 21,
       "spanSource": "tsir",
       "ts": {
-        "column": 14,
-        "end": 1646,
+        "column": 1,
+        "end": 1557,
         "file": "apps/schema-union-widening.ts",
-        "line": 31,
-        "start": 1639
+        "line": 28,
+        "start": 1514
       },
       "tsirId": "t:apps/schema-union-widening.ts#ValueRef"
     },
@@ -240,21 +240,6 @@
     }
   ],
   "module": "apps/schema-union-widening.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1557,
-        "file": "apps/schema-union-widening.ts",
-        "line": 28,
-        "start": 1514
-      },
-      "tsirId": "t:apps/schema-union-widening.ts#ValueRef"
-    }
-  ],
+  "refused": [],
   "version": "tsl-map/1"
 }

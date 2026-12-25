@@ -2044,10 +2044,10 @@
       "name": "ValueRefSubjectRef",
       "span": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       }
     },
     {
@@ -2058,10 +2058,10 @@
       "name": "ValueRefSubjectIdRef",
       "span": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       }
     },
     {
@@ -2080,10 +2080,10 @@
       "name": "ValueRefResourceRef",
       "span": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       }
     },
     {
@@ -2094,10 +2094,10 @@
       "name": "ValueRefActionRef",
       "span": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       }
     },
     {
@@ -2120,10 +2120,10 @@
       "name": "ValueRefLiteralRef",
       "span": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       }
     },
     {
@@ -2132,10 +2132,10 @@
       "name": "ValueRef",
       "span": {
         "column": 1,
-        "end": 3131,
+        "end": 2654,
         "file": "apps/matcher-union.ts",
-        "line": 47,
-        "start": 2656
+        "line": 45,
+        "start": 2611
       },
       "tagField": "_tag",
       "variants": [

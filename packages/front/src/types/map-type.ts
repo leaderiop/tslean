@@ -275,13 +275,6 @@ function splitNils(ctx: TypeMapContext, given: readonly CheckerType[]): { readon
   return { rest, none }
 }
 
-/** Whether a type admits a nil beside another member (T-P6-139): a union alias of it names a declaration that holds the
- * members only, so a reference to the alias is an option of that declaration, never the declaration itself. */
-export function isNilableUnion(ctx: TypeMapContext, type: CheckerType): boolean {
-  if (!ctx.adapter.typeFacts(type).has("union")) return false
-  return splitNils(ctx, certain(() => ctx.adapter.unionParts(type))).none !== undefined
-}
-
 /** A type alias of the module whose type is a union of object types, beside nils or not (T-P6-154). */
 interface UnionAlias {
   readonly name: string
@@ -853,11 +846,8 @@ function mapDiscriminatedUnion(
     // one kind (all strings or all booleans, T-P6-14). Knowing the union is discriminable BEFORE mapping fields
     // lets the union's own name pre-register, so a member field that
     // references the union itself (Matcher.matcher, Predicate.predicates)
-    // maps to the self ref instead of re-expanding (T-P1-15). The checker
-    // prints the alias name for such a field's type
-    // (typeToString(matcher) === "Matcher"), which is the discriminator;
-    // the equality drives the ref, so nothing type-derived reaches the
-    // output.
+    // maps to the self ref instead of re-expanding (T-P1-15): its members are
+    // the union's (`declaredUnionOf`).
     const tagValues: TsirTag[] = []
     for (const member of members) {
       const props = certain(() => ctx.adapter.properties(member))
@@ -952,11 +942,6 @@ function mapDiscriminatedUnion(
           if (propType === undefined) {
             usable = false
             break
-          }
-          // A field of an alias with a nil (`type T = … | undefined`) is an option of the union: `mapType` maps it (T-P6-139).
-          if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint && !isNilableUnion(ctx, propType)) {
-            fields.push({ name: fieldName, type: { k: "ref", decl: namedId }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
-            continue
           }
           const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
           if (isDiagnostic(mapped)) {
