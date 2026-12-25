@@ -3,9 +3,9 @@ id: T-P6-167
 title: "The heavy-run queue admits two suites beside a live full check"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf155-impl-T-P6-167
+claimed_at: 2026-12-25T00:57Z
 size: S
 priority: critical-path
 depends_on: [T-P6-157]
