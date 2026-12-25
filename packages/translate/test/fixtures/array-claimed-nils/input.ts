@@ -176,3 +176,6 @@ export function wideWhole(b: Slot): number { if (isWide(b)) { const c = b; retur
 export function recordChain(b: Slot | undefined): number { const p = (q: Slot | undefined): q is NullSlot | undefined => q !== undefined; return p(b) ? b?.n ?? 8 : 9 }
 export function recordChainIs(b: Slot | undefined): boolean { const p = (q: Slot | undefined): q is TextSlot | undefined => q !== undefined; return p(b) ? b?.v === undefined : false }
 export function recordChainText(b: Slot | undefined): number { const p = (q: Slot | undefined): q is TextSlot | undefined => q !== undefined; return p(b) ? (b?.v ? 1 : 2) : 9 }
+// The left operand of `??` lands at the declared type of the result: passed on as it is. A map's values, each one taken to the claim.
+export function orElse(xs: Texts | undefined, d: Texts): number { const p = (q: Texts | undefined): q is readonly null[] | undefined => true; if (p(xs)) { const ys = xs ?? d; let n = 0; for (const y of ys) { if (y === null) n = n + 1 } return n } return 9 }
+export function mapText(a: string | null): number { const m: ReadonlyMap<string, string | null> = new Map<string, string | null>([["k", a]]); const p = (q: ReadonlyMap<string, string | null>): q is ReadonlyMap<string, string> => q.size > 0; if (p(m)) { let n = 0; for (const e of m) { n = n + e[0].length + e[1].length } return n } return 9 }

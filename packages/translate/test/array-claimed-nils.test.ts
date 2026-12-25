@@ -84,6 +84,7 @@ const CASES = new Map<string, Case>([
   ...cases("forElement elementLocal", product(NESTED), (xs) => nullText((xs as Args)[0])),
   // The value lands at the type its place is declared at: it is passed on as it is.
   ...cases("back backText passedBack countAll", product(TEXTS), never),
+  ...cases("orElse", product([undefined, [], ["q"], [null, ""]], [[], [null], ["q"]]), never),
   ...cases("countNull", product([[], [null], [null, null]]), never),
   ...cases("unknownDeep unkLoop", product([null, "q", ""]), notNull),
   ...cases("unkTest", product([null, "q", ""]), (v) => v === null),
@@ -109,6 +110,7 @@ const CASES = new Map<string, Case>([
   ...cases("pairsOf", product(arrays(SLOTS.slice(1, 4).map((b) => [b, 2]))), some((p) => slotNull((p as Args)[0]))),
   ...cases("single", product([[null], ["q"], [""]]), (p) => notNull((p as Args)[0])),
   ...cases("mapLoopE mapSize", product([null, "q", ""]), notNull),
+  ...cases("mapText", product([null, "q", ""]), (a) => a === null),
   // The predicate calls the function: it answers `false` for the empty text.
   ...cases("fnRes", product([null, "q", ""]), (s) => s === "q"),
   ...cases("fnOption", product([null, "q", ""], [true, false]), (s, c) => c === true && s === "q"),
