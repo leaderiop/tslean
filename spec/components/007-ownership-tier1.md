@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.43 |
+> | Revision | 1.44 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.44 (2026-12-25): CCR-EL-394 — T-P6-178 (TSL-C3; EL-COMP-018 revision 1.10) admits in §6 *Records with no tag* the presence test `"date" in x` and the read of the field it, an assignment or a type predicate narrows, each with a located `a:realm.6` reliance unless the value is exact. The narrowed value itself stays `TSL-E305`. |
 > | Change History | 1.43 (2026-12-25): CCR-EL-393 — T-P6-195 (TSL-C3) admits in §4a, *The write-back of a map entry*, a key of a string enum or of a union of string literals beside a key of a primitive type. |
 > | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; EL-COMP-005 revision 1.42 §3, EL-COMP-018 revision 1.9) adds §6 *Records with no tag*: a field that a member of such a union leaves out is never read at the type another member gives it, `TSL-E305`. |
 > | Change History | 1.41 (2026-12-25): CCR-EL-383 — T-P6-147 (TSL-C1; ADR-EL-005) states in §10 the rule of T-P6-144 and T-P6-147: a record field with the name of an `Object.prototype` member that is optional or admits `undefined` is refused `TSL-E310`, whatever type spells it. |
@@ -738,20 +739,34 @@ another member is a model failure.
 *Records with no tag (T-P6-160).* `{ date: S; time: S } | { date: S } | { time: S }` maps to one open record of every member's
 fields (EL-COMP-018), here `date` and `time`, both optional. A value typed `{ date: S }` may hold a `time` of any type:
 TypeScript accepts `const y = { date: s, time: 5 }; f(y)`, and no member's type is broken. The record's own `time` says `S`.
-So its optional fields are not read, and what would read one is refused `TSL-E305`:
+So its optional fields are read only as the presence test below says, and what else would read one is refused `TSL-E305`:
 
 * a flow, at every flow site and opaque site above and at any depth, of the open record into a type that declares one of its
   optional fields: an interface with the same fields, a variant of a tagged union, a member of the union (`x as { date: S }`).
   Below a value the walk follows a record into the variant its tag names, as the variant injection does, so an open record at
   a field of a variant is found too; so is there a value that is not an object record (an array at `{ length: number }`).
   Exactness does not excuse it. Another open record that leaves the field optional says no more, and is no such type;
-* a read that the checker narrowed to a member, or to some members, at a local, a constant, a field, an element or a local
-  function's result declared at the union: by an assignment (`const x: StyleObj = { date: "full" }`, then `x.date`) or by a
-  type predicate. The model does not hold which member the value is. The declared type and the type read are compared at
+* a value that the checker narrowed to a member, or to some members, read whole at a local, a constant, a field, an element or
+  a local function's result declared at the union: by `in`, by an assignment (`const x: StyleObj = { date: "full" }`) or by a
+  type predicate. The model does not hold which member the value is. Where the context asks for the union itself (`f(x)` with
+  `f: (x: StyleObj) => …`) nothing reads the narrowing, and the value is the union's. The declared type and the type read are compared at
   every depth, so a predicate on what holds the union is found at the read of the holder (`xs is readonly { date: S }[]`,
   `xs.every(isDate)`, `h is { f: { date: S } }`);
-* a read of such a field itself. The checker allows it in a generic body only, `<T extends { date?: S }>(t: T) => t.date`,
-  whose instance at the union reads the open record. The instance is refused, and a caller of it with it (`TSL-E217`).
+* a read of such a field itself, absent or not. The checker allows it in a generic body only,
+  `<T extends { date?: S }>(t: T) => t.date`, whose instance at the union reads the open record. The instance is refused, and
+  a caller of it with it (`TSL-E217`).
+
+*The presence test (T-P6-178).* `"date" in x`, for a field that some members require and the others leave out, is
+`x.date !== undefined` on the open record, and a read `x.date` that the checker types as present is the present field:
+after the test, in the `else` branch for the fields of the members it leaves, after an assignment, after a type predicate. It
+is read where the place has a name: a local, a constant, a field `o.f`. An element (`xs[0].date`) is refused. A narrowing that
+is wrong is a model failure, never a value. A generic body's `t.date !== undefined`, and its read after it, are the same.
+
+Neither follows from the type. A value typed `{ time: S }` may hold a `date`, own or inherited, where Node answers `true` and
+the model `false`. Verified code makes none: a flow into the union is refused unless exact. What is left is a value from
+outside, so each test and each read of such a field records its located reliance `a:realm.6.<name>.<n>`: a value typed as a
+member that does not declare the field holds no property of that name. A receiver that is exact records none, since every key
+it holds is known.
 
 A field that every member requires is read as in any record. A value into the union follows *Widening*: `{ date: S }` leaves
 `time` out, so it is refused unless exact, and a value of the member that declares every field is not. The rule is wider than

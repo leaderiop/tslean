@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.30 |
+> | Revision | 1.31 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.31 (2026-12-25): CCR-EL-394 — T-P6-178 (EL-COMP-018 revision 1.10): the `BinaryExpression` row names the `in` that is modelled over records with no tag. |
 > | Change History | 1.30 (2026-12-25): CCR-EL-390 — T-P6-186 (EL-COMP-015 revision 1.10): the `NewExpression` row no longer lists a Map keyed by a string enum or a literal union as a deliberate limit; it is modelled. |
 > | Change History | 1.29 (2026-12-25): CCR-EL-386 — T-P6-166 (EL-COMP-008 revision 1.114): the `TupleType` row no longer lists the widening of a tuple member by member as a limit; it is converted. A tuple at an array type stays `TSL-E512`. |
 > | Change History | 1.28 (2026-12-24): CCR-EL-381 — T-P6-109 (EL-COMP-018 revision 1.8): the `UnionType` row names literals beside one record and `string & {}`; the `IntersectionType` row names the two intersections with `string` that are `str` |
@@ -115,7 +116,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `AwaitExpression` | refused (TSL-E214) | TSL-E214 — await is outside the v0 subset |
 | `PrefixUnaryExpression` | modelled or refused | `-` → num neg, `!` → not; `+d` / `-d` of a `Date` read its time value (`Date.timeValue`, T-P6-52); `++`/`--` desugar at statement level; others refuse |
 | `PostfixUnaryExpression` | refused (TSL-E215) | TSL-E215 — `++`/`--` desugar at statement level |
-| `BinaryExpression` | modelled or refused | type-directed: numeric ops (a `Date` operand of a relational or an arithmetic operator other than `+` is its time value, `Date.timeValue`, T-P6-52), eq/ne, logic and/or/nullish, strConcat; loose equality E200 (except two operands of one primitive type, lowered as strict equality, T-P6-68), `in` E201 (except `k in v` over the `unknown` carrier narrowed to an object: the `Reflect.has:unknown` form, T-P0-77), `instanceof` E213 (except `x instanceof Date`, the ES-lib `Date` by origin, over a value typed `Date` or a union of primitive members and `Date`, with or without a record (T-P6-108), absent or not: the `typeTest` `instanceof`, realm.7, T-P6-57), comma E204, invalid `+` mix E212, assignment E215 |
+| `BinaryExpression` | modelled or refused | type-directed: numeric ops (a `Date` operand of a relational or an arithmetic operator other than `+` is its time value, `Date.timeValue`, T-P6-52), eq/ne, logic and/or/nullish, strConcat; loose equality E200 (except two operands of one primitive type, lowered as strict equality, T-P6-68), `in` E201 (except `k in v` over the `unknown` carrier narrowed to an object: the `Reflect.has:unknown` form, T-P0-77, and `"f" in x` over records with no tag, the presence of a field that some members require and the others leave out, T-P6-178), `instanceof` E213 (except `x instanceof Date`, the ES-lib `Date` by origin, over a value typed `Date` or a union of primitive members and `Date`, with or without a record (T-P6-108), absent or not: the `typeTest` `instanceof`, realm.7, T-P6-57), comma E204, invalid `+` mix E212, assignment E215 |
 | `ConditionalExpression` | modelled | `cond` |
 | `YieldExpression` | refused (TSL-E252) | TSL-E252 bare yield inside owned blocks; TSL-E238 outside |
 | `ClassExpression` | refused (TSL-E214) | TSL-E214 — class expressions |
