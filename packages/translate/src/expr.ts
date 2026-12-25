@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, recordsOf, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -656,6 +656,10 @@ export interface ConversionOverride {
   readonly listed?: boolean
   /** The consumer gives the operand no type ({@link emitOperand}). */
   readonly read?: boolean
+  /** The value is given a name, which holds what the value is, at the type {@link namedType} says. */
+  readonly named?: boolean
+  /** The local the value is assigned to: it lands at the type the local holds ({@link assignedType}). */
+  readonly local?: string
 }
 
 /** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
@@ -674,18 +678,19 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   const read = emitExprInner(expr, ctx)
   // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
   const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
-  const landing = override.to ?? site?.to
+  const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to
+  const own = checkHeldRecord(expr, landing, override.named === true || site?.rule === "self", ctx)
   if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
   const value = claim === undefined ? narrowedPayload(expr, read, override.held === true, ctx) : claim.narrow(read)
   const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
-  const from: TsirType = elem === undefined ? expr.type : { k: "array", elem, readonly: true }
+  const from: TsirType = elem === undefined ? own : { k: "array", elem, readonly: true }
   const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
   const typed = override.read === true ? typedFunctions(expr, emitted, ctx) : emitted
   if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
   // A library callee's argument is the exception ({@link emitArgs}).
   const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
-  const to = override.to ?? site.to
+  const to = landing ?? site.to
   if (heldNilLands(expr, to, ctx)) return read
   const converted = conversion(from, to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
@@ -1012,6 +1017,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (mapReceiver(expr.obj.type, ctx) && expr.name !== "size") {
         return refuse("TSL-E500", `\`.${expr.name}\` of an ES \`Map\` value has no emission: a \`Map\` holds its entries apart from its properties, and its only property read is \`size\``)
       }
+      // A string, a number, a boolean or an array that a type predicate claims has a field (`s is string & { z: number }`): the Lean
+      // value holds its own kind only (T-P6-223).
+      const kind = presentType(expr.obj.type, ctx).k
+      if (expr.name !== "length" && ["str", "num", "bool", "bigint", "lit", "array"].includes(kind)) {
+        return refuse("TSL-E500", `the field \`.${expr.name}\` has no emission here: the value is a \`${kind}\`, which has no such field in the model (a type predicate or an intersection claims it)`)
+      }
       const obj = member ?? emitOperand(expr.obj, ctx)
       // A receiver that may be absent. The receiver's type decides, not the spelling: a `?.` on a receiver the checker
       // narrowed to present reads a Lean value that is no `Option`, so it is the plain read (T-P6-145).
@@ -1337,6 +1348,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     }
     case "spreadUpdate": {
       if (tupleOf(expr.base.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
+      // Each field the literal does not give is read from the base.
+      for (const f of recordOf(expr.type, declsOf(ctx))?.fields ?? []) if (!expr.fields.some((given) => given.name === f.name)) requireField(expr.base, f.name, ctx)
       const base = emitExpr(expr.base, ctx)
       const emissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
       const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings)]
@@ -1414,7 +1427,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (expr.op === "tagEq") {
         const wanted = String(expr.value ?? "")
         const literal = raw(jsStringTerm(wanted))
-        // `_tag` is a plain field of a union another field discriminates (`kind`): the field is read and compared (T-P6-158).
+        // `_tag` is a plain field of a union another field discriminates (`kind`), or of the record a value claimed to be a
+        // variant is stored as (T-P6-223): the field is read and compared (T-P6-158).
         const compared = tagFieldComparison(expr, wanted, ctx)
         if (compared !== undefined) return emitExpr(compared, ctx)
         // Narrowed from a place stored at the union, to one variant or to some (T-P6-164): the tag of the value stored
@@ -1530,12 +1544,13 @@ type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
  * terms, their bindings hoisted), or a spread value bound by a term-level `let`. */
 type MergeItem =
   | { readonly k: "props"; readonly fields: ReadonlyMap<string, { readonly doc: LeanDoc; readonly type: TsirType }> }
-  | { readonly k: "spread"; readonly name: string; readonly decl: RecordDecl }
+  | { readonly k: "spread"; readonly name: string; readonly decl: RecordDecl; readonly value: TsirExpr }
 
-/** One source's contribution to one slot of a `spreadMerge`: an explicit property's value, or a spread record's field. */
+/** One source's contribution to one slot of a `spreadMerge`: an explicit property's value, or a spread record's field, whose
+ * `read` is refused where the record does not hold it ({@link requireField}). */
 type Supplier =
   | { readonly k: "props"; readonly doc: LeanDoc }
-  | { readonly k: "spread"; readonly read: string; readonly source: RecordDecl["fields"][number] }
+  | { readonly k: "spread"; readonly read: () => string; readonly source: RecordDecl["fields"][number] }
 
 /** `spreadMerge` (CCR-EL-142): an object literal with several sources, decided
  * key by key, later source wins (ECMA-262 §13.2.5.5 CopyDataProperties order).
@@ -1565,7 +1580,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
           return f === undefined ? [] : [{ k: "props", doc: f.doc }]
         }
         const source = item.decl.fields.find((f) => f.name === slot.name)
-        return source === undefined ? [] : [{ k: "spread", read: `${item.name}.${projName(slot.name)}`, source }]
+        return source === undefined ? [] : [{ k: "spread", read: () => { requireField(item.value, slot.name, ctx); return `${item.name}.${projName(slot.name)}` }, source }]
       })
       // The slot is decided by the LAST source that always supplies it (an explicit property, or a required key of a
       // spread record): everything before it is overwritten and never consulted (`{ ...opt, ...req }` is a
@@ -1577,13 +1592,13 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
       let acc: string | undefined
       if (base >= 0) {
         const s = suppliers[base]!
-        acc = s.k === "props" ? arg(s.doc) : spreadReadAt(s.read, s.source, slot, ctx)
+        acc = s.k === "props" ? arg(s.doc) : spreadReadAt(s.read(), s.source, slot, ctx)
       }
       for (const s of suppliers.slice(base + 1)) {
         // Only optional spread keys remain after the base: each payload converts at the slot, and its `none` keeps
         // the value decided so far (T-FLOW-26).
         if (s.k === "props") continue
-        acc = spreadReadAt(s.read, s.source, slot, ctx, acc)
+        acc = spreadReadAt(s.read(), s.source, slot, ctx, acc)
       }
       if (acc === undefined) {
         if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
@@ -1614,11 +1629,11 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         const e = emitExpr(source.value, ctx)
         pushAll(bindings, e.bindings)
         if (e.doc.k === "ident") {
-          items.push({ k: "spread", name: render(e.doc), decl })
+          items.push({ k: "spread", name: render(e.doc), decl, value: source.value })
         } else {
           const name = ctx.names.fresh("spread")
           lets.push(`let ${name} := ${render(e.doc)}`)
-          items.push({ k: "spread", name, decl })
+          items.push({ k: "spread", name, decl, value: source.value })
         }
       } else {
         const test = emitExpr(source.test, ctx)
@@ -1856,8 +1871,8 @@ function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilK
  * itself is read, as a `filter` by a predicate takes its elements ({@link elementNarrowing}): a false claim is a model failure.
  * `held` is the type of the Lean value as read. `undefined` when the claim changes no Lean type.
  *
- * A record that only gains fields (`b is Box & { extra: string }`, `"extra" in b`) is as it is: no field it holds is claimed to be
- * another, and Lean rejects a read of one it does not hold. */
+ * A record that only gains fields (`b is Box & { extra: string }`) is as it is: no field it holds is claimed to be another. A use of
+ * one it does not hold is refused where it is made ({@link heldRecord}). */
 function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly held: TsirType; readonly narrow: (read: Emission) => Emission } | undefined {
   const stored = presentStored(expr, ctx)
   if (stored === undefined) return undefined
@@ -1866,12 +1881,7 @@ function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly hel
   const to = types.resolve(expr.type)
   const claimed = to.k === "option" ? types.resolve(to.some) : to
   if (!isContainer(at, ctx) || !isContainer(claimed, ctx) || sameLeanType(at, claimed, ctx)) return undefined
-  const [fields, read] = [recordOf(at, declsOf(ctx))?.fields, recordOf(claimed, declsOf(ctx))?.fields]
-  const same = (f: NonNullable<typeof fields>[number]): boolean => {
-    const own = fields?.find((g) => g.name === f.name)
-    return own === undefined || sameLeanType(fieldValueType(own), fieldValueType(f), ctx)
-  }
-  if (fields !== undefined && read !== undefined && read.every(same)) return undefined
+  if (keepsFields(at, claimed, ctx)) return undefined
   const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
   return {
     held: to.k === "option" ? { ...to, some: stored } : stored,
@@ -1907,18 +1917,155 @@ function claimedResult(declared: TsirType | undefined, type: TsirType, ctx: Decl
   return fn?.k === "fn" ? elementNarrowing(fn.result, type, ctx) : undefined
 }
 
+/** Is each field of the record `at` that the record `claimed` has too the same Lean type in both? */
+function keepsFields(at: TsirType, claimed: TsirType, ctx: DeclarationScope): boolean {
+  const [fields, read] = [recordOf(at, declsOf(ctx))?.fields, recordOf(claimed, declsOf(ctx))?.fields]
+  return fields !== undefined && read !== undefined && read.every((f) => {
+    const own = fields.find((g) => g.name === f.name)
+    return own === undefined || sameLeanType(fieldValueType(own), fieldValueType(f), ctx)
+  })
+}
+
+/** The present value's type of `type`, aliases followed. */
+function presentType(type: TsirType, ctx: DeclarationScope): TsirType {
+  const types = declResolver(declsOf(ctx))
+  const at = types.resolve(type)
+  return at.k === "option" ? types.resolve(at.some) : at
+}
+
+/** The names a value of the record or of the tagged union `type` answers a field read for: its fields, those of each variant, and
+ * the tag, which the Lean record of a variant leaves out. */
+function fieldNames(type: TsirType, ctx: DeclarationScope): ReadonlySet<string> {
+  const decls = declsOf(ctx)
+  return new Set(recordsOf(type, decls).flatMap((r) => {
+    const tag = variantOf({ k: "ref", decl: r.id }, decls)?.union.tagField
+    return [...r.fields.map((f) => f.name), ...(tag === undefined ? [] : [tag])]
+  }))
+}
+
+/** The records a record that lands at the present type `at` can become: itself, a variant of a tagged union, or a member of a union
+ * of kinds (`boolean | B`). */
+function landingRecords(at: TsirType, ctx: DeclarationScope): readonly TsirType[] {
+  const members = typeofUnionOf(at, declsOf(ctx))?.members ?? [at]
+  return members.flatMap((m) => recordsOf(presentType(m, ctx), declsOf(ctx)).map((r): TsirType => ({ k: "ref", decl: r.id })))
+}
+
+/** The expressions one of which gives the value of `expr`: `undefined` for one that is none of its own operands. */
+function valueBranches(expr: TsirExpr): readonly TsirExpr[] | undefined {
+  return expr.k === "cond" ? [expr.then, expr.else] : expr.k === "logic" ? [expr.l, expr.r] : expr.k === "assumeCast" ? [expr.arg] : undefined
+}
+
+/** The record the Lean value is where a type predicate claims the present value is more (T-P6-223): `B` for `b: B` after
+ * `b is B & { z: number }`, or after `b is U` with a tagged union `U` of records. The predicate adds a field to the type and none to
+ * the value, and a value that does own it had none at its declared type either. So one rule decides every use: a field the record
+ * does not declare is not there ({@link requireField}), a value that lands where one is declared has no emission
+ * ({@link checkHeldRecord}), and a name given to the value holds this record ({@link namedType}).
+ *
+ * A place holds the record its declared type names. A conditional, `&&`, `||`, `??` and a cast hold what their branches hold, which is
+ * then one record: refused otherwise. `undefined` for a value that is the record its type names, and for one whose claim changes a field
+ * it does have, which is checked where it is read ({@link claimedContainer}). */
+function heldRecord(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
+  const claimed = presentType(expr.type, ctx)
+  if (recordsOf(claimed, declsOf(ctx)).length === 0) return undefined
+  const branches = valueBranches(expr)
+  if (branches === undefined) return claimedRecord(presentStored(expr, ctx), claimed, ctx)
+  // A branch of another type is converted to this one, so it is the record.
+  const held = branches.filter((b) => !isNilType(b.type)).map((b) => (sameLeanType(presentType(b.type, ctx), claimed, ctx) ? heldRecord(b, ctx) : undefined))
+  const record = held.find((h) => h !== undefined)
+  if (record === undefined || held.every((h) => h !== undefined && sameLeanType(h, record, ctx))) return record
+  return refuse("TSL-E500", `a value that is a \`${recordOf(record, declsOf(ctx))!.name}\` in one branch and another record in the other has no emission: a type predicate claims that the first has the fields of the second`)
+}
+
+/** `stored`, the declared type of a place, when it is a record and `claimed`, the type the place is read at, is another with every
+ * field they share as it is, or a tagged union ({@link heldRecord}). */
+function claimedRecord(stored: TsirType | undefined, claimed: TsirType, ctx: DeclarationScope): TsirType | undefined {
+  if (stored === undefined || recordOf(stored, declsOf(ctx)) === undefined) return undefined
+  if (recordOf(claimed, declsOf(ctx)) !== undefined && !keepsFields(stored, claimed, ctx)) return undefined
+  const names = fieldNames(stored, ctx)
+  return sameLeanType(stored, claimed, ctx) && [...fieldNames(claimed, ctx)].every((name) => names.has(name)) ? undefined : stored
+}
+
+function refuseField(name: string, held: TsirType, ctx: DeclarationScope): never {
+  return refuse("TSL-E500", `the field \`.${name}\` has no emission here: the value is a \`${recordOf(held, declsOf(ctx))!.name}\` where it is stored, and that record declares no \`${name}\` (a type predicate or an intersection claims it)`)
+}
+
+/** Refuses the read of the field `name` of `obj` when the record `obj` is stored as does not declare it ({@link heldRecord}). */
+function requireField(obj: TsirExpr, name: string, ctx: DeclarationScope): void {
+  const held = heldRecord(obj, ctx)
+  if (held !== undefined && !fieldNames(held, ctx).has(name)) refuseField(name, held, ctx)
+}
+
+/** Refuses the value `expr` where it lands at `to`, a type with a field that the record it is stored as does not declare
+ * ({@link heldRecord}). `kept`: at the type it is read at, the value is only named, or is a branch of a larger expression, whose own
+ * landing decides. The type the value is converted from: the record it is, where that is the one it lands at. */
+function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: boolean, ctx: DeclarationScope): TsirType {
+  // A node the translator synthesises carries no recorded type.
+  if ((expr as { readonly type?: TsirType }).type === undefined) return expr.type
+  const claimed = presentType(expr.type, ctx)
+  if (recordsOf(claimed, declsOf(ctx)).length === 0) return expr.type
+  const at = to === undefined ? undefined : presentType(to, ctx)
+  if (at !== undefined && kept && sameLeanType(claimed, at, ctx)) return expr.type
+  const held = heldRecord(expr, ctx)
+  if (held === undefined || at === undefined) return expr.type
+  const [own, read] = [fieldNames(held, ctx), fieldNames(claimed, ctx)]
+  for (const record of landingRecords(at, ctx)) {
+    const lacked = [...fieldNames(record, ctx)].find((name) => read.has(name) && !own.has(name))
+    if (lacked !== undefined) refuseField(lacked, held, ctx)
+    // Passed on as the record, or the union, that is claimed.
+    if (!sameLeanType(held, record, ctx) && (sameLeanType(claimed, record, ctx) || unionOf(claimed, declsOf(ctx)) !== undefined)) {
+      refuse("TSL-E500", `a value stored as a \`${recordOf(held, declsOf(ctx))!.name}\` that a type predicate claims is another record has no emission as that record`)
+    }
+  }
+  return sameLeanType(held, at, ctx) ? heldAs(expr, expr.type, ctx) : expr.type
+}
+
+/** `type`, the type of the value `expr`, with the record the value is in place of the one a type predicate claims ({@link heldRecord});
+ * `type` itself for any other value. */
+function heldAs(expr: TsirExpr, type: TsirType, ctx: DeclarationScope): TsirType {
+  const held = sameLeanType(presentType(expr.type, ctx), presentType(type, ctx), ctx) ? heldRecord(expr, ctx) : undefined
+  if (held === undefined) return type
+  const at = declResolver(declsOf(ctx)).resolve(type)
+  return at.k === "option" ? { ...at, some: held } : held
+}
+
+/** The type of the name a `let` of type `type` gives to the value `init` ({@link heldAs}). */
+export function namedType(init: TsirExpr, type: TsirType, ctx: DeclarationScope): TsirType {
+  checkHeldRecord(init, type, true, ctx)
+  return heldAs(init, type, ctx)
+}
+
+/** The type a value assigned to the local `id` lands at: the one the local holds, where it names a value stored as a record with fewer
+ * fields than its type ({@link namedType}). `undefined` for any other local. */
+function assignedType(id: string, declared: TsirType | undefined, ctx: DeclarationScope): TsirType | undefined {
+  const holds = localType(id, ctx)
+  if (holds === undefined || declared === undefined) return undefined
+  return claimedRecord(presentType(holds, ctx), presentType(declared, ctx), ctx) === undefined ? undefined : holds
+}
+
 /** The field read `expr` on the record its receiver is stored as, where a type predicate claims it is another (`b.v` with
  * `b: Box` claimed `{ v: null }`, T-P6-197): the field is then read, and narrowed, from the type it is declared at, and a false
- * claim about it is a model failure as for any place. `expr` itself for any other receiver, and for a field the stored record
- * does not hold. An optional chain (`b?.v`) reads the record as claimed, checked whole ({@link claimedContainer}): the `null` a
- * field is declared to hold would be the `undefined` of the chain. */
+ * claim about it is a model failure as for any place. `expr` itself for any other receiver. An optional chain (`b?.v`) on a record
+ * claimed to have another type at a field reads the record as claimed, checked whole ({@link claimedContainer}): the `null` a field is
+ * declared to hold would be the `undefined` of the chain. A field the stored record does not declare is refused, however the receiver
+ * is claimed to have it (T-P6-223). */
 function storedReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Extract<TsirExpr, { readonly k: "field" }> {
   const stored = presentStored(expr.obj, ctx)
-  if (stored === undefined) return expr
-  const claimed = declResolver(declsOf(ctx)).resolve(expr.obj.type)
-  if (recordOf(claimed, declsOf(ctx)) === undefined) return expr
-  if (recordOf(stored, declsOf(ctx))?.fields.some((f) => f.name === expr.name) !== true || sameLeanType(stored, claimed, ctx)) return expr
-  return { ...expr, obj: { ...expr.obj, type: stored } }
+  const decls = declsOf(ctx)
+  const claimed = declResolver(decls).resolve(expr.obj.type)
+  const present = presentType(claimed, ctx)
+  if (stored === undefined) {
+    const held = valueBranches(expr.obj) === undefined ? undefined : heldRecord(expr.obj, ctx)
+    // The type of a value may leave out a field that is read of it too: that of an open record a predicate adds one to (T-P6-160).
+    const record = held ?? (recordOf(present, decls) === undefined ? undefined : present)
+    if (record !== undefined && !fieldNames(record, ctx).has(expr.name)) refuseField(expr.name, record, ctx)
+    // The tag a variant, or a union, is claimed to have is no field of its Lean record: only a place is read as it is stored.
+    if (held !== undefined && fieldTypeOf(present, expr.name, ctx) === undefined) refuseField(expr.name, held, ctx)
+    return expr
+  }
+  if (recordOf(stored, decls) === undefined || recordsOf(present, decls).length === 0) return expr
+  if (!fieldNames(stored, ctx).has(expr.name)) return refuseField(expr.name, stored, ctx)
+  if (claimed.k === "option") return claimedRecord(stored, present, ctx) === undefined ? expr : { ...expr, obj: { ...expr.obj, type: { ...claimed, some: stored } } }
+  return sameLeanType(stored, claimed, ctx) ? expr : { ...expr, obj: { ...expr.obj, type: stored } }
 }
 
 /** Does a read narrowed to a nil land at the very option its place holds (`return y` at `number | null`, an operand of
@@ -2472,7 +2619,7 @@ function valueLogic(
   // `optionL`). Untyped, Lean may not have inferred it when a later reader elaborates against `Prop` (a source variable
   // bound to it, `const u = x && (s || f(n)); if (u)`, tested by the `match` of its truthiness), and fails `Decidable`.
   const untyped = bindMonadic(expr.op, "", ctx)
-  const bound = { binding: `let ${untyped.name} : ${tyOf(expr.type, ctx)} ← `, name: untyped.name }
+  const bound = { binding: `let ${untyped.name} : ${tyOf(heldAs(expr, expr.type, ctx), ctx)} ← `, name: untyped.name }
   const rLines = [...r.bindings, `pure ${arg(r.doc)}`]
   const leftLines = optionL ? [`${left}.getDM (${NARROW_FAIL})`] : [`pure ${left}`]
   const [thenLines, elseLines] = expr.op === "or" ? [leftLines, rLines] : [rLines, leftLines]
@@ -3518,9 +3665,10 @@ function tagFieldComparison(expr: Extract<TsirExpr, { readonly k: "typeTest" }>,
   const option = expr.arg.type.k === "option" ? expr.arg.type : undefined
   const present = option?.some ?? expr.arg.type
   const union = unionOf(present, decls) ?? variantOf(present, decls)?.union
-  if (union === undefined || union.tagField === "_tag") return undefined
+  const stored = heldRecord(expr.arg, ctx)
+  if (stored === undefined && (union === undefined || union.tagField === "_tag")) return undefined
   const str: TsirType = { k: "str" }
-  const held = fieldTypeOf(present, "_tag", ctx) ?? str
+  const held = fieldTypeOf(stored ?? present, "_tag", ctx) ?? str
   // A `?.` read is absent as `undefined`; the field's own type already says so when it is optional.
   const type: TsirType = option === undefined || held.k === "option" ? held : { k: "option", some: held, none: "undef" }
   const read: TsirExpr = { k: "field", obj: expr.arg, name: "_tag", optionalChain: option !== undefined, type, span: expr.span }

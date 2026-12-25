@@ -6,7 +6,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
-import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
@@ -883,8 +883,10 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // `const x = xs[0]` where a nil test left the element of `unknown` values at `{}`: the name is the carrier (T-P6-198).
       const carrier = namesCarrier(stmt, declsOf(ctx))
       const init = carrier ? { ...stmt.init, type: UNKNOWN_TYPE } : stmt.init
-      const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(init, ctx)
-      const local: TsirType = carrier ? UNKNOWN_TYPE : keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type
+      const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(init, ctx, { named: true })
+      // `const c = b` after a type predicate that adds a field to `b`: the name holds the record `b` is stored as (T-P6-223).
+      const named = carrier ? UNKNOWN_TYPE : namedType(init, stmt.type, ctx)
+      const local: TsirType = keepsOption ? { k: "option", some: named, none: "undef" } : named
       ctx.locals.set(String(stmt.id), local)
       const value = renderDoc(e.doc)
       // A value that holds only nils names no payload type, and a read of the local need not fix it (`x === undefined` is
@@ -894,7 +896,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       return [...e.bindings, `${keyword} ${lean}${ascription} := ${value}`]
     }
     case "assign": {
-      const e = emitExpr(stmt.value, ctx)
+      const e = emitExpr(stmt.value, ctx, stmt.target.k === "local" ? { local: String(stmt.target.local) } : {})
       return [...e.bindings, assignPlace(stmt.target, renderDoc(e.doc), ctx)]
     }
     case "expr":

@@ -61,6 +61,7 @@ const TYPES: readonly TsirTypeDecl[] = [
     ["sn", ref("SN")],
     ["osn", ref("SN"), true],
     ["r", ref("R2"), true],
+    ["length", NUM],
   ]),
   rec("R2", [["m", NUM]]),
 ]
@@ -370,9 +371,10 @@ describe("refusals and rows chosen by name", () => {
     )
   })
 
-  it("read only length through the built-in length row of a string; any other member is a projection", () => {
-    expect(body(field(v("os", opt(STR)), "foo", opt(NUM), true))).toBe("return (_root_.Option.map (fun o => o.foo) os)")
-    expect(body(field(v("s", STR), "foo", NUM))).toBe("return s.foo")
+  it("read only length through the built-in length row of a string; any other member is refused (T-P6-223)", () => {
+    const refused = "refused TSL-E500: the field `.foo` has no emission here: the value is a `str`, which has no such field in the model (a type predicate or an intersection claims it)"
+    expect(body(field(v("os", opt(STR)), "foo", opt(NUM), true))).toBe(refused)
+    expect(body(field(v("s", STR), "foo", NUM))).toBe(refused)
   })
 
   it("unwrap an index read at its element type, a missing element a model failure", () => {
