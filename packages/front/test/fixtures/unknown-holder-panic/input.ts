@@ -49,3 +49,27 @@ export const namedElementLength = (xs: readonly unknown[]): number => {
   const x = xs[0]
   return Array.isArray(x) ? x.length : -1
 }
+
+// T-P6-215: an element of a narrowed value, a name bound to one, what `filter` keeps of a list, and the values of an object read in
+// place; then `any` that stays refused: a stated type, a list of elements that are no `unknown` values.
+export const fieldElement = (f: { readonly value: unknown }): boolean => Array.isArray(f.value) && f.value[0] === null
+
+export const fieldKept = (f: { readonly value: unknown }): number => (Array.isArray(f.value) ? f.value.filter((x) => x !== null).filter((x) => x !== undefined).length : -1)
+
+export const elementValues = (xs: readonly unknown[]): boolean => typeof xs[0] === "object" && xs[0] !== null && Object.values(xs[0]).some((x) => x === null)
+
+export const boundElement = (v: unknown): boolean => {
+  if (!Array.isArray(v)) return false
+  const ys = v
+  const x = ys[0]
+  const y = x
+  return Array.isArray(y) && y.some((z) => z === null)
+}
+
+export const statedElement = (v: unknown): string => {
+  if (!Array.isArray(v)) return ""
+  const x: string = v[0]
+  return x
+}
+
+export const otherElements = (v: {}): boolean => Array.isArray(v) && v.some((x) => x === null)
