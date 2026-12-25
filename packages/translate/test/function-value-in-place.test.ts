@@ -127,6 +127,8 @@ describe("a function value that no `let` types (T-P6-190)", () => {
     const NAMES = namespacePrefix(REL, DEFAULT_LEAN_ROOT)
     for (const [name, argument] of [["fixedPrefixConcat", "steps2"], ["fixedSelfConcat", "steps"]]) expect(declaration(text, name!), name).toContain(`(TsLean.Array.concat ${NAMES}.steps ${NAMES}.${argument})`)
     expect(declaration(text, "prefixSlice")).toContain(`← TsLean.Array.slice (${NAMES}.steps : ${FNS}) (TsLean.Array.length (${NAMES}.steps2 : ${FNS})) (TsLean.Array.length (${NAMES}.steps : ${FNS}))\n`)
+    // A receiver that has a type of its own is written twice as it is.
+    expect(declaration(text, "fixedSliceParameter")).toContain("← TsLean.Array.slice hs (TsLean.JsNum.int 1) (TsLean.Array.length hs)\n")
     // A name holds the value of a binding: the comparison with `undefined` is decided from the type and drops the value.
     expect(declaration(text, "assertedIdx")).toMatch(/let held_\d+ : \(TsLean\.JsNum → TsLean\.JsResult ε TsLean\.JsNum\) := nonNull_\d+\n/)
     // A constant that holds no function has no error type to bind.

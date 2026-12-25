@@ -815,6 +815,10 @@ export function fixedPrefixConcatLet(v: number): number {
   return applyAll(xs, v)
 }
 
+export function fixedSliceParameter(hs: readonly Unary[], v: number): number {
+  return applyAll(hs.slice(1), v)
+}
+
 export function fixedSelfConcat(v: number): number {
   return applyAll(steps.concat(steps), v)
 }
