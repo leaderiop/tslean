@@ -4,6 +4,7 @@ import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import { mangleIdent } from "./names.ts"
+import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { derivable, shapeOfRecord } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
@@ -61,7 +62,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
       out.push(`${indent}  ${mangleIdent(field.name)} : ${type}`)
     }
     if (decl.fields.length === 0) out.push(`${indent}  unit : Unit := ()`)
-    if (derive && decl.fields.every((f) => derivable(f.type, decls))) out.push(`${indent}  deriving Repr, BEq`)
+    if (derive && decl.fields.every((f) => derivable(f.type, decls))) out.push(`${indent}  ${DERIVING_CLAUSE}`)
     return out
   }
 

@@ -1,5 +1,6 @@
 import { isDateMember, memberKindOf, typeofOfKind, unaliased } from "@ts-lean/tsir"
 import type { MemberKind, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
 import { derivable } from "./shapes.ts"
@@ -98,7 +99,7 @@ export function typeofUnionInductiveLines(names: LeanNames, union: TypeofUnionDe
     `/-- \`${docCommentText(union.name)}\`: a union of primitive members${listed(0)} (${tags.join(" | ")}), discriminated by \`typeof\`${listed(1)}; one constructor per member, named by its tag (T-P6-08${extra.map((e) => `, ${e[2]!}`).join("")}). -/`,
     `inductive ${unionName(names, union)} where`,
     ...union.members.map((m, i) => `  | ${tags[i]} (v : ${leanType(m, { decls, names })})`),
-    ...(derivable({ k: "ref", decl: union.id }, decls) ? ["  deriving Repr, BEq"] : []),
+    ...(derivable({ k: "ref", decl: union.id }, decls) ? [`  ${DERIVING_CLAUSE}`] : []),
   ]
   return lines.map((line) => `${indent}${line}`)
 }

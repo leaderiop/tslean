@@ -118,6 +118,17 @@ describe("declaration and type spellings", () => {
     expect(declLeanName("a b", R)).toBe("«a b»")
   })
 
+  it("one spelled like an instance Lean derives for a type takes the `'` too, under every root; it is no vocabulary (T-P6-245)", () => {
+    for (const type of ["Record_A", "Enum_A", "Alias_A", "Union_A", "Sum_A", "Shape_A"]) {
+      for (const name of [`instRepr${type}`, `instBEq${type}`]) {
+        expect(declLeanName(name, R)).toBe(`${name}'`)
+        expect(declLeanName(name, "MyProj")).toBe(`${name}'`)
+        expect(isEmitterVocabulary(name, R), name).toBe(false)
+      }
+    }
+    for (const name of ["instRepr", "instReprA", "instReprRecordA", "instRecord_A", "instHashableRecord_A", "xinstReprRecord_A", "InstReprRecord_A", "instReprxRecord_A"]) expect(declLeanName(name, R)).toBe(name)
+  })
+
   it("a type is `<Kind>_<name>` by its declaration kind, a record by default", () => {
     expect(declName("t:m.ts#A")).toBe("Record_A")
     expect(declName("t:m.ts#A", "record")).toBe("Record_A")

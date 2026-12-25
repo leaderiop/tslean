@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
 import { leanType } from "./types.ts"
+import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { TypeDecls } from "./types.ts"
 
@@ -134,7 +135,7 @@ export function shapeOfRecord(
     const name = stem === "" ? `Shape_empty_${hash}` : `Shape_${stem}_${hash}`
     const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${mangleIdent(f.name)} : ${f.type}`)]
     if (fields.length === 0) lines.push("  unit : Unit := ()")
-    if (fields.every((f) => derivable(f.type, decls))) lines.push("  deriving Repr, BEq")
+    if (fields.every((f) => derivable(f.type, decls))) lines.push(`  ${DERIVING_CLAUSE}`)
     const existing = sink.get(name)
     if (existing !== undefined) {
       // Same name must mean the same structure: an 8-hex-digit collision (or
