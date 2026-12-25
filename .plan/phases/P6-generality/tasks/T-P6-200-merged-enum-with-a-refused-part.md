@@ -3,7 +3,7 @@ id: T-P6-200
 title: "A string enum declared in two parts, one of which holds `1e999`, is extracted at its uses with the values of the other part alone"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf169-impl-T-P6-200
 claimed_at: 2026-12-25T08:23:47Z
 size: S
@@ -70,7 +70,7 @@ In `g1.ts`, `members` of `Glob` is `["g1"]`, though `"g2"` is a value of it, and
 - [x] `npx vitest run packages/front/test/merged-enum-refused-part.test.ts packages/front/test/string-enum-values.test.ts packages/front/test/numeric-literal-range.test.ts` → exit 0
 - [x] the `--check` of the goldens, corpus and loop generators → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An enum member as an expression (`Inf.A`, `TSL-E213`).
@@ -104,3 +104,18 @@ In `g1.ts`, `members` of `Glob` is `["g1"]`, though `"g2"` is a value of it, and
   2. `touches` amended twice on `main` before the edit (§6 step 3): `types/classes.ts`, `types/context.ts`.
 - Open: in a third file that declares no part, `GlobNum` is refused `TSL-E103` (a union of a string and a number) and `GlobInf` `TSL-E218`, and `Glob` is the enum of its three values: refused or complete (a probe, not in the fixture).
 - Next: the message of a part refused for the `1e999` of another part names the enum itself ("InfLast: it depends on `InfLast`, which spells `1e999`"): true of the merged enum, and it points to the declaration to change.
+
+### 2026-12-25T10:26Z · wf169-rev-T-P6-200 · review → done
+- Verdict: approved, merged on the gate of §9.2 (no full check before the merge).
+- Diff: inside `touches` on `main` (`--touches-diff` exit 0), no tracker edit. The rebase onto T-P6-185 met one conflict, the last rows of `fixtures/README.md` (append-only): both rows kept; the patch of `packages/` is identical before and after (`git patch-id`).
+- Acceptance, re-run on c6b274587 and on the rebased tree: the three test files → exit 0, 40 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → exit 0 each.
+- Mutations: 12 run, 12 killed by `merged-enum-refused-part.test.ts`: no re-throw for a part set aside; a re-throw for any part set aside; `enumParts` not recorded; not read; member names of the own part only; values of the first part only; values in the reverse order; a member without a value, and a number, left as strings; no filter on enum parts; the refusal located at the first part; a set-aside declaration gathered again.
+- Probes against a clean `main` worktree (throwaway, 8 files): a value that names a member (`B = A`, `C = Ref.A`), `"x".length`, quoted names, `declare global` merged with a script, an empty part, an interface field met before the enum, uses in a module that only imports the enum. Every difference from `main` is a complete list of values or a refusal its one-part form gives.
+- Gate at 9c4b1e26f: `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10233 passed (record 097cebd8137c332a); typecheck, front hygiene, `check-plan`, the static steps (exit 3, their pass), the guards, the 8 extra files, check-steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions` → exit 0.
+- Gate again after `main` moved (T-P6-185, T-P6-196): typecheck, hygiene, the three generators, the static steps, the guards, the two censuses and the goldens, and 16 test files (those of T-P6-185, this task's and the type-collection ones) → green, 533 passed. Not the whole suite a second time (§9.2 rule 3). Only plan commits came after it.
+- Regenerated artifacts (R4): unchanged. Baseline-only: no full check was run.
+- Flakes: one test of those 16 files failed in a run started by mistake on a tree in the middle of the rebase; that run is void, and the same files pass on the final tree.
+- Deviations: the claim at 14.8 % idle harmed nothing and needs no change; the two `touches` amendments are on `main` and were free.
+- Notes, neither blocks:
+  1. A refused enum also registers its bare member names, so a one-member enum `L { A = "l" }` beside a refused enum with a member `A` is refused `TSL-E114`. `main` does this for one-part enums too; it only over-refuses.
+  2. After a contained panic other than `1e999` (seen by injection only), the member of a part in another file, `GP.B | "z"`, is extracted as its two literals, where a part of the same file gives `TSL-E114`. The values are right, and `main` does the same.
