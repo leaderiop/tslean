@@ -53,7 +53,7 @@ The reference run refuses a constant for the texts it reads only where Lean's ke
 ## Instructions
 1. Decide the equality of two texts by a tail call along their units, with no theorem statement changed.
 2. Remove `TEXT_LIMIT` when every form of `constant-long-text.test.ts` is Node's value in Lean up to the budget, also under the deepest nesting the run admits. A text built by `JSON.stringify` or from a number counts too.
-3. Lean takes about 25 seconds for a constant at the budget: keep the rows at the limit few.
+3. A constant at the budget took Lean about a minute on a loaded machine (1-minute load 55): keep the rows at the limit few.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/translate/test/constant-text-limit.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows between 1200 bytes and the budget and a located refusal past it
