@@ -3,9 +3,9 @@ id: T-P6-175
 title: "`xs[0] !== null && xs[0] !== undefined` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E500"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf167-impl-T-P6-175
+claimed_at: 2026-12-25T07:14Z
 size: S
 priority: normal
 depends_on: [T-P6-149, T-P6-173]
