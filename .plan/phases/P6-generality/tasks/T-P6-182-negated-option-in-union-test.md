@@ -3,7 +3,7 @@ id: T-P6-182
 title: "A tested `||` chain over a union of primitive members whose right operand negates an option does not elaborate"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf162-impl-T-P6-182
 claimed_at: 2026-12-25T04:04Z
 size: S
@@ -53,7 +53,7 @@ With `b: boolean` as the last operand, or with `&&` in place of the last `||`, t
 - [x] `npx vitest run packages/translate/test/negated-option-in-union-test.test.ts` → exit 0, against the real Lean compiler: the function above and its `&&`, `!(…)`, `? :` and `undefined` variants elaborate and give Node's values
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - Values with no single Lean carrier (`TSL-E500`).
@@ -82,3 +82,20 @@ With `b: boolean` as the last operand, or with `&&` in place of the last `||`, t
 - Deviations: 1. `touches` amended twice on `main` (7 test files; `EmittedLoops.lean`). The generator wrote `EmittedLoops.lean` once before its amendment, to see the drift; it was restored, then regenerated after it. 2. The task blamed `conditionOf`; the fix is in `optionTest`, the cause.
 - Open: none
 - Next: the reviewer runs the `packages/translate` suite once. A task that emits an option's truthiness test pins `(present_N : T)` from now on (T-P6-184 is next to it).
+
+### 2026-12-25T04:49Z · wf162-rev-T-P6-182 · review → done
+- Verdict: approved (§9.2). Diff against the task, `touches` and tracker diff: clean. The deviations hold: the cause reproduces outside `conditionOf` (`if (i ? j : !b)` fails on main's `expr.ts`, passes here).
+- Reviewer rows added (test gaps, no code change): `nilableLeft` (`b || 5`, `b: number | null | undefined`, 5 Node rows and its binder's text) and the binder's text of `dateOption` (`instanceof Date`).
+- Mutations, 7 run on the new test file, no survivor:
+  - `includes(payload)` inverted; typed only when the test is a `match` → binder text, rows; landed option typed as the result's option → binder text
+  - a `boolean` payload left untyped → `truthiness`, `mutation-expr-s03`, `s06`, `s07` (not the new file)
+  - `a || b` at the landed type, not the result's; `instanceof Date` untyped → survived all the files run, killed by the two rows added
+  - `instanceof Date` always typed: equivalent (`fun (_ : T) => true`, Lean accepts it)
+- Probe: 37 functions (typeof, literal and `Date` narrowings, enums, aliases, bigints, arrays, loops, map and element reads) elaborated with main's `expr.ts` and this one: nothing Lean accepted before is rejected now. `i || !o?.a` fails on both (`Option.map (fun o => …)`, the same cause): filed as T-P6-187.
+- Pre-merge gate, rebased tree on bb79463bb:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3988 tests in 265 files (record 66a46485f261d6f2)
+  - source guards and the wave's 8 named files → exit 0, 571 tests; static steps of §9.2 rule 3 → exit 3 (their pass)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-182`, `gen-corpus-lean`, `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-tokens` (all `--check`), `drt-mutation --check-fresh`, `check-lean-axioms TsLean`, check-steps 52 53 74 75 76 → exit 0 each
+- Main moved (T-P6-176: `convert.ts`, `fixtures/README.md`): rebased, both README rows kept; typecheck, touches, corpus, loop examples, `--check-fresh` and static steps again, and 71 test files (its tests, this task's, option, map, union, convert, nil, guards) → green, 890 tests.
+- R4: corpus and goldens unchanged, so the digest is too. Flakes: none.
+- Baseline-only: not measured (no full check, §9.2). `pnpm check`: deferred to the sentinel (§9.2).
