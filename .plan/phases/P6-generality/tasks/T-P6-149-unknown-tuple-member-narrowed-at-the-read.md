@@ -3,7 +3,7 @@ id: T-P6-149
 title: "A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === \"string\" ? t[0].length : 0` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf153-impl-T-P6-149
 claimed_at: 2026-12-25T02:12Z
 size: S
@@ -47,10 +47,10 @@ is emitted as `TsLean.JsString.length t.1`, and Lean rejects the module (`t.fst 
 3. The reference run (`model-run.ts#indexRead`) already narrows such a member. Drop the sentence about the rejected emission from the header of the fixture `typeof-value-in-constants/narrowed.ts`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0: every kind, Node against the real Lean compiler, in a `?:`, an `if` and a lambda body
-- [ ] `npx vitest run packages/translate/test/typeof-value-in-constants.test.ts` → exit 0
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0: every kind, Node against the real Lean compiler, in a `?:`, an `if` and a lambda body
+- [x] `npx vitest run packages/translate/test/typeof-value-in-constants.test.ts` → exit 0
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or deferred to the sentinel, §9.2)
 
@@ -59,3 +59,30 @@ is emitted as `TsLean.JsString.length t.1`, and Lean rejects the module (`t.fst 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T02:24Z · wf153-impl-T-P6-149 · in-progress → review
+- Did: `emitTupleRead` takes the projection of a member of type `unknown` through `carrierAt`, as an element of `unknown[]`; `isMonadic` says that such a read binds when it lands at a kind. Both ask one new function, `readsCarrierMember` (`packages/translate/src/expr.ts`). New test and fixture `unknown-tuple-member-narrowing` (string, number, boolean, list, `null`, `undefined`, a literal; `?:`, `if`, `&&`, three lambda bodies; aliases, a one-member tuple, a nested one, a record field, a receiver that binds; the un-narrowed carrier). The sentence about the rejected emission is gone from `typeof-value-in-constants/narrowed.ts`. A `SPAWNING_TESTS` entry and a `fixtures/README.md` row.
+- Red first: with `expr.ts` of `main`, `npx vitest run packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 1, 3 of the 4 tests of that moment failed (Lean rejects the module).
+- Acceptance:
+  - `npx vitest run packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0, 5 passed: 42 constants hold Node's value in the real Lean compiler, and Lean rejects exactly the 4 whose member does not hold the kind (a model failure, TSL-E502 with the reference run)
+  - `npx vitest run packages/translate/test/typeof-value-in-constants.test.ts`, with `mutation-expr-s*` (10 files), `unknown-*`, `tuples`, `expr` and `tests/vitest-projects.test.ts`, `--maxWorkers=4` → exit 0, 22 files, 379 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate` → not run (§9.2 rule 1: the reviewer's), unticked
+  - `pnpm check` → deferred to the sentinel (§9.2), unticked
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-149` → exit 0, 9 paths inside; `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 11-dod-table 12-fixture-types 13-idiom-freeze 60-typecheck-packages 70-front-hygiene 82-lean-seam 83-builtin-ids 84-translate-imports 85-extract-callers 74-corpus-lean` → exit 0
+- Tree: all runs above were made before the rebase onto e76047136, which brought only plan files.
+- Baseline-only: no full run (§9.2)
+- Probes (hand-applied to `expr.ts`, 6 of 6 killed by `unknown-tuple-member-narrowing.test.ts`):
+  - the `carrierAt` line of `emitTupleRead` removed → "every constant holds Node's value", the control and "is refused at a type"
+  - the clause of `isMonadic` removed → "binds only at a kind"
+  - `!isUnknownType(expr.type)` dropped from it → "binds only at a kind"
+  - `unaliased` dropped from `readsCarrierMember` → "binds only at a kind" (the front end already writes `type Any = unknown` out, so only a hand-built node reaches it)
+  - any member counts as `unknown` → 4 tests
+  - the bindings of the receiver dropped → "every constant holds Node's value" (`BOUND`) and the control
+  - not mutated: the literal-index guard of `readsCarrierMember`; the types need it, and `emitTupleRead` has refused a computed index before it asks
+- Regenerated artifacts: unchanged
+- hub packages/translate/src/expr.ts: clean (`git merge-tree` with `tsl/T-P6-155-void-element-read`). That merge has one conflict, in the append-only `fixtures/README.md`: keep both rows.
+- Flakes: none
+- Deviations: 1. the row for a list uses a predicate `v is unknown[]`: `Array.isArray(t[0])` read in place is refused by the front end (TSL-E100), and so is `Array.isArray(xs[0])`; filed as T-P6-173. 2. `fixtures/README.md` added to the touches in the claim commit.
+- Open: a literal `["ab"]` at `[unknown]`, and `[["a", "b"], "c"]` at `[[string, unknown], string]`, have no conversion (TSL-E512; T-P6-74 models only the direct members of a tuple of two or more). Loud, not of this task; the fixture passes a value already typed `unknown` there.
+- Next: the reviewer runs the translate suite and merges (§9.2).
