@@ -129,4 +129,4 @@ is refused: `member` TSL-E500 "a read `t?.[k]` of an optional tuple has no emiss
 - hub `packages/translate/src/expr.ts`: clean with T-P6-211
 - Regenerated artifacts: unchanged. Flakes: none.
 - Deviations: the whole suite of `packages/translate` was not run again; it is the reviewer's (§9.2 rule 3).
-- Open: F2 is avoided in the fixture, not fixed at its cause: `withEmissionNames` leaves the old id in `ownership.borrowedLocals`, so `name-capture.test.ts` reports any fixture with a borrowed local named by an emitter word. No code of `packages/translate/src` reads that list, so no emitted Lean is affected. Not filed; `scoped-names.ts` is outside the touches.
+- Open: F2 is avoided in the fixture; its cause is filed as T-P6-246, a different one, in `scoped-names.ts` outside the touches. `withEmissionNames` leaves the three lists of `ownership` at the old id, and `backwardModeOf` reads two of them: with the parameter of the hand-built `bump` (`backward-module.ts`) named `some`, `bump` is refused TSL-E501 as not uniquely owned; named `there`, it is emitted. No emission of this task's fixture reads them.
