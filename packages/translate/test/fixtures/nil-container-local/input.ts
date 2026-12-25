@@ -76,6 +76,11 @@ export function tupleMember(v: number): number {
   return x[1]
 }
 
+export function tupleSecondMember(v: number): number {
+  const x: [number, number | null | undefined] = [v, v > 1 ? undefined : null]
+  return x[0]
+}
+
 // Conditionals.
 export function conditional(v: number): boolean {
   const x: number | null | undefined = v > 1 ? undefined : null
@@ -240,6 +245,14 @@ export function fixedFunction(v: number): boolean {
   const x = (n: number): number | undefined => {
     if (n > 1) return n
     return undefined
+  }
+  return x(v) === undefined
+}
+
+export function fixedFunctionLater(v: number): boolean {
+  const x = (n: number): number | undefined => {
+    if (n > 1) return undefined
+    return n
   }
   return x(v) === undefined
 }
