@@ -1,0 +1,67 @@
+---
+id: T-P6-249
+title: "A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-240]
+human_gate: null
+touches:
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/ownership/external.ts"
+  - "packages/tsir/src/flows.ts"
+  - "packages/translate/src/effect.ts"
+  - "packages/tsir/test/port-operation-flows.test.ts"
+  - "packages/front/test/port-operation-spread.test.ts"
+  - "packages/front/test/fixtures/port-operation-spread/**"
+  - "packages/translate/test/port-operation-spread.test.ts"
+  - "packages/translate/test/fixtures/port-operation-spread/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-249 — a spread argument of a port operation
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf183-impl-T-P6-240, from its probes. Loud: a located refusal.
+
+## Goal
+`port.op(a, ...xs)` is admitted where `f(a, ...xs)` is, for a function `f` of the program with the same rest parameter.
+
+## Why
+```ts
+interface Port { readonly all: (...ns: readonly number[]) => Effect.Effect<string> }
+export function spread(ns: readonly number[]): Effect.Effect<string, never, Port> { return Effect.gen(function* () { const p = yield* PortTag; return yield* p.all(...ns) }) }
+```
+is refused TSL-E214. `lowerPortOperation` (`adapters/effect.ts`) lowers each argument by itself, and a `SpreadElement` is no expression. A call of a function of the program packs its trailing arguments into one list (`lower/expr.ts#lowerRestArguments`, T-CHK-25), whose items may be spreads. T-P6-240 keeps the arguments of a port operation one by one in TSIR, as EL-COMP-011 §10 states, and the translator writes the list (`effect.ts#operationArguments`): a `libCall` argument has no spread form.
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `restCallOf`, `lowerRestArguments`
+- `packages/tsir/src/flows.ts`: `argumentTarget`; `packages/translate/src/effect.ts`: `operationArguments`
+
+## Instructions
+1. Red first: a spread alone, after a fixed argument, between two arguments, of a list whose elements are converted; a spread at a fixed parameter and a spread of a tuple stay refused.
+2. Prefer one rule for both calls: the port operation packs its rest list as `lowerRestArguments` does, and the site of the packed argument is the rest parameter itself. The packing in `operationArguments` and the element target in `argumentTarget` then go, and EL-COMP-005 §6.1 and EL-COMP-011 §10 say so.
+3. R-External reads the arguments of the call: the packed list must hand it the same places.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/port-operation-spread.test.ts packages/translate/test/port-operation-spread.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The DRT oracle of an operation with a rest parameter (refused, EL-COMP-009 §7.6).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
