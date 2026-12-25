@@ -3,7 +3,7 @@ id: T-P6-211
 title: "`xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf176-impl-T-P6-211
 claimed_at: 2026-12-25T20:51:20Z
 size: S
@@ -96,8 +96,8 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
 ### 2026-12-25T21:11Z · wf176-rev-T-P6-211 · review → in-progress (changes requested)
 - Verdict: changes requested. One defect in the code, of the cause this task fixes, and the hole in the guard that hides it. The rest of the diff is right.
 - Findings:
-  - [ ] **F1. `Repr` and `BEq` are captured as `Except` was.** `type-decls.ts`, `shapes.ts` and `typeof-unions.ts` write `deriving Repr, BEq`; the first and the last write it in the namespace of a module. With `outer.ts` = `export function Repr(n: number): number { return n + 1 }` and `outer/inner.ts` = `import { Repr } from "../outer.ts"; export function f(x: string | number): number { return typeof x === "string" ? Repr(1) : x }`, Lean rejects the module: "No deriving handlers have been implemented for class `Repr`". The same for `BEq`; the control (`Rep`) builds. A record that holds the union (`structure … deriving Repr, BEq`) fails too. Add both names to `EMITTER_VOCABULARY` (no corpus text changes; writing them from `_root_` would change `Shapes.lean`), or say why another way is better. Add both to `core-heads/outer.ts`, with a `typeof` union and a record that holds it in `outer/inner.ts`, and run it in Lean. Update the pin in `mutation-names-lean-names.test.ts`.
-  - [ ] **F2. The guard for a name with one component reads the codecs only.** `freeCodecNames` looks at no type declaration, and `name-capture.test.ts` `checkModule` checks only functions and constants, so nothing reports F1: `deriving Repr, BEq, Hashable` in `typeof-unions.ts` passes `core-name-guard.test.ts`. Check every part of a module file that no other test checks (structures, inductives with their helpers, abbreviations, `deriving`), in the corpus and in the fixtures, and show that the mutant dies. The comment of `freeCodecNames` that sends the reader to `name-capture.test.ts` for "the other declarations" is then to be corrected.
+  - [x] **F1. `Repr` and `BEq` are captured as `Except` was.** `type-decls.ts`, `shapes.ts` and `typeof-unions.ts` write `deriving Repr, BEq`; the first and the last write it in the namespace of a module. With `outer.ts` = `export function Repr(n: number): number { return n + 1 }` and `outer/inner.ts` = `import { Repr } from "../outer.ts"; export function f(x: string | number): number { return typeof x === "string" ? Repr(1) : x }`, Lean rejects the module: "No deriving handlers have been implemented for class `Repr`". The same for `BEq`; the control (`Rep`) builds. A record that holds the union (`structure … deriving Repr, BEq`) fails too. Add both names to `EMITTER_VOCABULARY` (no corpus text changes; writing them from `_root_` would change `Shapes.lean`), or say why another way is better. Add both to `core-heads/outer.ts`, with a `typeof` union and a record that holds it in `outer/inner.ts`, and run it in Lean. Update the pin in `mutation-names-lean-names.test.ts`.
+  - [x] **F2. The guard for a name with one component reads the codecs only.** `freeCodecNames` looks at no type declaration, and `name-capture.test.ts` `checkModule` checks only functions and constants, so nothing reports F1: `deriving Repr, BEq, Hashable` in `typeof-unions.ts` passes `core-name-guard.test.ts`. Check every part of a module file that no other test checks (structures, inductives with their helpers, abbreviations, `deriving`), in the corpus and in the fixtures, and show that the mutant dies. The comment of `freeCodecNames` that sends the reader to `name-capture.test.ts` for "the other declarations" is then to be corrected.
 - Not a finding: the oracle files write `Empty`, `String` and `IO` with one component, but they are in `<Root>.Oracle.…`, which no module can declare in (`layoutProblems` refuses the path). A scan of the emitted text of every translator fixture finds no other free name with one component.
 - Filed: T-P6-242, a field named `Option`, `List`, `Bool`, `Int` or `TsLean` captures the type of the next field in its structure. Another cause (a binder of the structure), older than this task.
 - Commands on 73d0d2eb8:
@@ -108,3 +108,35 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
 - Deviations 1 to 3 of the implementer: accepted. `--check-fresh` and `--check` confirm that the corpus text does not change.
 - Baseline-only: not measured (no full check, §9.2)
 - Next: the implementer fixes F1 and F2. The next review repeats §9 steps 1 to 4 for the new diff, then the gate.
+
+### 2026-12-25T21:39Z · wf176-impl-T-P6-211 · in-progress → review
+- Did:
+  - **F1.** `Repr` and `BEq` join `EMITTER_VOCABULARY`: a declaration of that name is renamed, as for `Except`. No emitted text changes. `core-heads/outer.ts` declares both; `outer/inner.ts` has a `typeof` union and a record that holds it; four rows of `cross-module-ref.test.ts` run them in Lean and in Node. The pin of the vocabulary holds both names.
+  - **F2.** `freeCodecNames` is replaced. `besideDeclarations` is a module's file without the functions and constants the validator of `name-capture.test.ts` judges, so it is what is LEFT (header, structures, inductives with their helpers, abbreviations, `deriving`, codecs) and a part added later is judged without being named. `freeNames` gives the names with one component it reads; `capturableTypeNames` those that are not vocabulary. It runs over the corpus (`core-name-guard`), every translator fixture (`name-capture`) and `core-heads`.
+  - The corpus holds no `deriving` clause in a module (all are in `Shapes.lean`), so `core-name-guard` also translates a module with every kind of type declaration. The mutant of F2 dies there.
+  - A constructor in a pattern counts as read, where the old check took it for a binder; the type of a field with a default counts too. The validator now reports a function or constant whose text starts with no `def`, where it skipped it.
+  - The wrong comment left with `freeCodecNames`.
+- Acceptance:
+  - `npx vitest run --maxWorkers=6` on 33 files (the task's tests, the tests of names, type declarations and codecs, the `*guard*` files), on the tree rebased onto `main` b5a2cf518 → exit 0, 565 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `node scripts/drt-mutation.mjs --check-fresh` → exit 0, corpus 6d6f888669230b27
+  - `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0 (the digest is unchanged)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-211` (16 paths, all inside), `gen-loop-examples --check`, `gen-tsir-goldens --check` → exit 0 each
+  - `node scripts/run-check.mjs --step` with the 17 static steps of §9.2 rule 3 → exit 3 (its pass), all ok
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+  - The DRT, digest, goldens, loop-example and static-step runs were made before the rebase, over plan commits only.
+- Mutants: 26 run, 25 killed, 1 equivalent.
+  - `Repr`, `BEq`, `Except` each out of the vocabulary → the Lean test and the text test of `core-heads`, and the pin; the first two also → "the same in every kind of type declaration …"
+  - `deriving Repr, BEq, Hashable` in `typeof-unions.ts`, and in `type-decls.ts` → "the same in every kind …"
+  - another name for the kind of an `opaque`, the `Option` of a union's helper and of a `typeof` union's, its `none`, the type of a constructor, `Except` in the decoder → the same test (two of them the corpus test too)
+  - the guard itself, 12: each of the four forms of a declared name, a capitalised word in a pattern taken for a binder, no pattern binders, no parameter binders, one scope for all declarations, functions kept, types left out, the vocabulary never asked → `core-name-guard`; `variable` no keyword → "over every translator fixture"
+  - Equivalent: another type for `unit : Unit := ()` in `type-decls.ts`. A record without fields always has a canonical shape, so that line is never emitted in a module; the one of `shapes.ts` is in `<Root>.Shapes`, where no module declares.
+- Probes: a root namespace `Repr` or `BEq` captures nothing (hand-written Lean, both `deriving` clauses under each), so `RESERVED_LEAN_ROOTS` stays as it is.
+- Filed: T-P6-245, a function named like an instance Lean derives (`instReprRecord_Holder`) is declared twice. Another cause: two declarations of one namespace with one name.
+- Hub: `expr.ts` with T-P6-216: clean (`git merge-tree`). `facade.ts`: no co-holder.
+- Baseline-only: not measured (no full check, §9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: none
+- Deviations: none in this round.
+- Open: a field that captures a later field's type is T-P6-242's; `freeNames` counts such a name as vocabulary and does not report it.
+- Next: review.
