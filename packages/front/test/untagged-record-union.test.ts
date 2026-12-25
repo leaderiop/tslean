@@ -69,6 +69,16 @@ describe("records with no tag map to one open record (T-P6-160)", () => {
     refused(e, ["Loop"], "TSL-E118")
   })
 
+  it("an expression that builds a value has the type its context demands only where the checker infers an open record", async () => {
+    const e = await extracted()
+    const returned = (name: string): TsirType | undefined => {
+      const last = moduleOf(e).functions.find((f) => f.name === name)?.body.at(-1)
+      return last?.k === "return" ? last.value?.type : undefined
+    }
+    expect(declOf(e, returned("ownType")!)).toMatchObject({ k: "enum", members: ["a", "b"] })
+    expect(recordAt(e, returned("mergedAsUnknown")!)).toEqual({ fields: { "a?": STR, "b?": STR }, exact: false })
+  })
+
   it("beside primitives and a `Date` they are the record member of the sum", async () => {
     const e = await extracted()
     const beside = declOf(e, paramOf(e, "beside"))

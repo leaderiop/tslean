@@ -38,7 +38,10 @@ const ROWS: readonly Row[] = [
   ...each(["sameKind"], [{ kind: "at", min: 1 }, { kind: "at", max: 1 }]),
   ...each(["treeName"], [{ name: "t", next: { sub: { name: "u", next: { leaf: "x" } } } }]),
   ...each(["made"], [0, 1, 2]),
-  ...each(["reassigned"], [true, false]),
+  ...each(["reassigned", "chosen", "merged", "mergedOrNone", "mergedBeside", "listedOrNone", "inferred"], [true, false]),
+  ...each(["chosenOrNone"], [0, 1, 2]),
+  { fn: "listed", args: [] },
+  { fn: "listedAsOption", args: [] },
   ...[true, false].map((low) => ({ fn: "madeBound", args: [low, 7] })),
   { fn: "fromLiterals", args: [] },
 ]

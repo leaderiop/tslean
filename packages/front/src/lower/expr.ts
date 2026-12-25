@@ -2949,7 +2949,7 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(thenBranch)) return thenBranch
   const elseBranch = lowerExpr(ctx, view.whenFalse)
   if (isDiagnostic(elseBranch)) return elseBranch
-  const typed = typeAt(ctx, node)
+  const typed = builtTypeAt(ctx, node, (demanded) => demanded)
   let type: TsirType
   if ("refusal" in typed) {
     // The checker types `c ? {} : { a }` as a union that is not a mappable
@@ -3175,8 +3175,9 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const refusal = checkMergeSource(ctx, source.node, source.value)
     if (refusal !== undefined) return refusal
   }
-  const typed = typeAt(ctx, node)
-  const type = "type" in typed ? typed.type : contextualType(ctx, node)
+  const demandedRecord = (demanded: TsirType | undefined): TsirType | undefined => recordContext(ctx, demanded)
+  const typed = builtTypeAt(ctx, node, demandedRecord)
+  const type = "type" in typed ? typed.type : demandedRecord(contextualType(ctx, node))
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "spreadMerge", sources, type, span: ctxSpan(ctx, node) }
 }
@@ -3689,6 +3690,35 @@ function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
   return isTypeDiagnostic(value) ? undefined : value
 }
 
+/** The type at which an expression that builds its value from others (a conditional, a merge of spreads, a list) is lowered:
+ * the checker's, unless that is records with no tag (T-P6-160), which here only the checker's inference wrote. The value then
+ * has the type its context demands, when there is one: `c ? a : b` returned as `{ x?: number; y?: number }` is each arm at
+ * that record, where the open record of the two arms would not say which of the fields the value's type declares. `demanded`
+ * is the part of the context's type that the expression builds. */
+function builtTypeAt(ctx: LowerContext, node: Node, demanded: (context: TsirType | undefined) => TsirType | undefined): TypeAt {
+  const typed = typeAt(ctx, node)
+  if (!("type" in typed) || !buildsOpenRecord(ctx, typed.type)) return typed
+  const type = demanded(contextualType(ctx, node))
+  return type === undefined ? typed : { type }
+}
+
+/** The record an object literal builds at a context of type `context`: the record itself, under an option, or the record
+ * member of a union of primitive members (T-P6-108). `undefined` when the context names no record. */
+function recordContext(ctx: LowerContext, context: TsirType | undefined): TsirType | undefined {
+  if (context?.k === "option") return recordContext(ctx, context.some)
+  const isRecord = (type: TsirType): boolean => recordOf(type, declarations(ctx.types)) !== undefined
+  const union = context === undefined ? undefined : typeofUnionDeclOf(ctx, context)
+  if (union !== undefined) return union.members.find(isRecord)
+  return context !== undefined && isRecord(context) ? context : undefined
+}
+
+/** Is `type` the open record of a union of records with no tag (T-P6-160), an option of one, or a list of them? */
+function buildsOpenRecord(ctx: LowerContext, type: TsirType): boolean {
+  if (type.k === "option") return buildsOpenRecord(ctx, type.some)
+  if (type.k === "array") return buildsOpenRecord(ctx, type.elem)
+  return recordOf(type, declarations(ctx.types))?.exact === false
+}
+
 /** The key JavaScript gives an object-literal property name (T-P2-50): a
  * static name's key (`staticPropertyKey`: an identifier, a string literal's
  * exact value, a canonical numeric literal), and a COMPUTED name's key is its
@@ -3976,7 +4006,7 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   // `Pt[]`): the literal, typed by its spreads, is judged as one value.
   const widerSpread = items.some((item) => item.k === "spread") ? widerRecordClassValue(ctx, node) : undefined
   if (widerSpread !== undefined) return widerSpread
-  const typed = typeAt(ctx, node)
+  const typed = builtTypeAt(ctx, node, literalListContext)
   // `[]` is typed `never[]`, which has no TSIR type: the element type is
   // the one the context demands (`const s: State = { xs: [] }`). Under an
   // optional or nullable context the literal is typed by what it IS, the

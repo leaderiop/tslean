@@ -89,6 +89,58 @@ export function reassigned(b: boolean): string {
   if (b) x = { value: "b", max: 2 }
   return valueOf(x)
 }
+/** A value the checker infers as records with no tag, at the record its context demands. */
+export interface Loose {
+  readonly a?: string
+  readonly b?: string
+}
+export function chosen(c: boolean): Loose {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return c ? x : y
+}
+export function chosenOrNone(n: number): Loose | undefined {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return n === 0 ? undefined : n === 1 ? x : y
+}
+export function listed(): readonly Loose[] {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return [x, y]
+}
+export function merged(c: boolean): Loose {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { ...(c ? x : y) }
+}
+export function listedOrNone(c: boolean): readonly Loose[] | undefined {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return c ? [x, y] : undefined
+}
+export function listedAsOption(): readonly Loose[] | undefined {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return [x, y]
+}
+export function mergedOrNone(c: boolean): Loose | undefined {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { ...(c ? x : y) }
+}
+export function mergedBeside(c: boolean): string | Loose {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { ...(c ? x : y) }
+}
+/** And with no context, at the open record. */
+export function inferred(c: boolean): boolean {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  const z = c ? x : y
+  return z ? true : false
+}
 export const DEFAULT_STYLE: StyleObj = { date: "full" }
 export function fromLiterals(): string {
   return `${formatText({ date: "full" })} ${formatText("long")} ${valueOf({ value: "v", max: 1 })} ${formatText(DEFAULT_STYLE)}`

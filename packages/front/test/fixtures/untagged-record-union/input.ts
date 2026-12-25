@@ -21,6 +21,14 @@ export interface Tree {
 export const recursive = (t: Tree): boolean => (t.next ? true : false)
 /** The fields of the union's record, all of them the object's own: another declaration. */
 export const exactTwin = (x: { date?: S; time?: S }): string => x.date ?? "none"
+/** A conditional the checker types as another union keeps that type, whatever its context. */
+export const ownType = (c: boolean): string => (c ? "a" : "b")
+/** No record in the context of the merge: it keeps the open record. */
+export const mergedAsUnknown = (c: boolean): unknown => {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { ...(c ? x : y) }
+}
 
 // The members are not told apart, or the record does not hold what the union says: TSL-E103.
 export const bothOptional = (x: { a?: string } | { b?: string }): boolean => (x ? true : false)

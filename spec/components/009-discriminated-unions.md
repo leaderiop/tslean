@@ -105,6 +105,11 @@ a test narrows the value, and EL-COMP-007 §6 (*Records with no tag*) refuses th
 flows and the narrowed reads that would (`TSL-E305`). The presence test itself,
 `"date" in x`, stays `TSL-E201`.
 
+TypeScript also infers such a union where the program writes none: `c ? a : b`,
+`[a, b]`, `{ ...(c ? a : b) }`. An expression that builds its value so has the
+type its context demands, when there is one, and the open record only without
+one: returned as `{ x?: S; y?: S }`, each arm is a value of that record.
+
 The other form, an inductive with one constructor per member, says which member
 holds. It would need a new TSIR declaration, and at a value with an undeclared
 field its constructor would be the static type's choice, not the presence test's:
