@@ -21,6 +21,8 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - "packages/front/test/mono-defaults.test.ts"
   - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/fixtures/union-capability/schema.ts"
+  - "packages/front/test/external-and-callback-mutation.test.ts"
   - "packages/front/test/untagged-record-union.test.ts"
   - "packages/front/test/fixtures/untagged-record-union/**"
   - "packages/translate/test/untagged-record-union.test.ts"
