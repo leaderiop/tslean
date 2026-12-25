@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/literal-at-a-record.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
   - "packages/translate/test/literal-at-a-record.test.ts"
   - "packages/translate/test/fixtures/literal-at-a-record/**"
   - "fixtures/README.md"
