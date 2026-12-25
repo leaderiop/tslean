@@ -3,7 +3,7 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: blocked
+status: in-progress
 owner: wf137-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
@@ -148,3 +148,7 @@ None. This is a process task; its interface is the report.
 - Blocker: T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56 (C03.1, C03.6, C04.2, C08.6 regrowths found by the architecture review of 2026-12-23). Unblocking condition: all six `done` (T-TRK-52 waits on T-TRK-51; T-TRK-53 waits on T-P6-107).
 - Open: the other candidates of that review are programme 2 (a separate register and exit, T-ARC-EXIT, filed after T-P6-121), not this programme's findings.
 - Next: when this task resumes, rebase the branch and re-run every proof on the new `main`. FINAL §6(b) lists the review's deferred candidates 7 (drop the sha/bytes pin of `corpus.report.digest.json`: D-11 closed class and R3, EL-COMP-013 §6; a proposal must add a two-run byte-determinism test and pin every evidence-bearing field) and 8 (`mangleIdent` callers; the review's evidence is false, `stmt.ts:439` and `:927` call `ctx.lean.local` first; residue: the `|| stmt.name` fallback at `stmt.ts:439`) as next-review cards. FINAL notes that draft §6(b)1 (nesting limits) is stale: T-P6-82 (6ac5e6df9) replaced the depth cutoffs with `RelatedPairs` (`ownership/exact.ts:626`). Draft §6(b)3 moves to §6(a) as T-TRK-56.
+
+### 2026-12-25T00:32Z · wf154-impl-T-TRK-EXIT · blocked → in-progress
+- Did: takeover of the claim of `wf137-impl-T-TRK-EXIT` (the `owner` value, the branch and the worktree stay). The unblocking condition holds: T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55 and T-TRK-56 are all `done` on `main`.
+- Next: rebase the branch, re-run every proof command of FINAL.md on the new `main`, write §7 and the HTML report.
