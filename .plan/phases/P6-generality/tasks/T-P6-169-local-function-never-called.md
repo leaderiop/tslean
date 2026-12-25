@@ -3,7 +3,7 @@ id: T-P6-169
 title: "A local function that is never called, or that only throws, leaves a type open in Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf157-impl-T-P6-169
 claimed_at: 2026-12-25T02:18Z
 size: S
@@ -83,3 +83,28 @@ T-P6-163 ascribes the declared type where the result holds only nils; here no ni
 - Deviations: 1. "Any other local keeps its text" holds for the uses `usesFixResult` lists, not for every use Lean could infer from. A function that only throws and that Lean accepted without it also gets the ascription when its result goes to a built-in (`Math.abs(f(v))`), through `vs.map(f)`, into a tuple or an object, through a converting `return` (to `unknown` or a union), or out of a nested lambda; so does an uncalled lambda that calls a thrower. The meaning is the same; the choice is an ascription too many over a program Lean rejects. No corpus text changes. 2. A `let` of a `for` initialiser sees no use, so it is ascribed. 3. No package suite (§9.2, the reviewer's).
 - Open: T-P6-177 filed: an array of functions that nothing calls, and a called function that drops an optional parameter, still leave a type open (loud, the same on main).
 - Next: the reviewer runs `packages/translate` once (§9.2 rule 3).
+
+### 2026-12-25T03:04Z · wf157-rev-T-P6-169 · review → in-progress
+- Verdict: **changes requested**. The approach stands and nothing Lean accepted on main is rejected now, but the rule misses shapes that the Goal names. Each program below is extracted and emitted with no refusal and rejected by Lean, on this branch and on main.
+- [ ] 1. A conditional with a nil branch is not recognised (`leavesFunctionOpen` asks every branch to be a function; the nil literal is none). It names no function type, so it should be left out of `values`, while at least one function remains. Nothing calls `f`, or it only throws:
+  - `const f = v > 1 ? (n: number): number => n : undefined; return f === undefined` (also with `null`, with the branches swapped, with the declared type `F | undefined`, and with a module function `v > 1 ? inc : undefined`)
+  - `const f = v > 1 ? (n: number): number[] => { throw new Error("x") } : undefined; if (f !== undefined) f(v); return v`, and the same uncalled
+- [ ] 2. A function under a type assertion (`assumeCast`) is not recognised, neither by `onlyThrows` nor by `opensErrorType` (`holdsOnlyNils` looks through it): `const f = ((n: number): number => n) as F; return v`, and `const f = ((n: number): number => { throw new Error("x") }) as F; f(v); return v`.
+- [ ] 3. `usesFixResult` counts a boolean part of a string concatenation as a use that fixes the result. `stringPart` emits it as the test of an `if`, which does not: `const f = (n: number): boolean => { throw new Error("x") }; return "b" + f(v)`, and the same in a template literal. Parts of type `num`, `str` and `bigint` do fix it.
+- [ ] 4. `usesFixResult` counts the assignment of any lambda that does not only throw as naming the result; one whose value holds only nils does not: `let f = (n: number): number | undefined => { throw new Error("x") }; if (v > 1) f = (n: number): number | undefined => undefined; f(v); return v`, and the same with `(number | undefined)[]` and `[undefined]`.
+- [ ] 5. Surviving mutants (`-t "keeps its text|post-state"`). Add a row for each, or remove the code, or say why the mutant is equivalent:
+  - `"bigint"` out of `primitive`: rows `const r = -f(v)` and `return "a" + f(v)` with `f: (n: number) => bigint` (Lean accepts both without a type)
+  - `e.k === "spreadUpdate"` out of `usesFixErrorType`: row `return { ...o, run: f }`
+  - `e.k === "extCall"` out of `usesFixErrorType`
+  - `!isNilType(src) &&` out of `landsAsIs`
+  - `if (e.r.k === "lit")` out of the `eq` case (the left operand always counted): row `f(v) === v`, or count it, since Lean accepts it without a type
+- [ ] 6. Not in this task unless the fix covers them; otherwise add them to T-P6-177 or file them:
+  - a called function that returns a function no use fixes: `const f = (a: number) => (b: number): number => a + b; f(v); return v`, and `const f = (a: number) => (b: number): number[] => { throw new Error("x") }; const g = f(v); return v > 1 ? v : g(v).length`
+  - `const [f] = [(n: number): number => n]; return v`
+  - a function called both inside a `try` that carries locals and after it ("Type mismatch"): `let r = 0; const f = (n: number): number => n; try { r = 1; r = f(pos(v)) } catch { return r } return f(r)`
+- Acceptance re-run: `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/uncalled-local-function.test.ts` → exit 0, 4 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Cheap gates: `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-169`, `node scripts/check-front-hygiene.mjs`, `pnpm typecheck:packages`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 each. Trackers: untouched on the branch.
+- Probes: 150 throwaway functions of my own through the real compiler with this `stmt.ts` and with that of main (those the front-end or the translator refuses are not counted as accepted): no regression, the failures are findings 1 to 4 and 6, and one (`vs.map(() => f)`) whose external the scratch harness did not declare, the same with both. 20 mutants, 15 killed, the 5 survivors are finding 5.
+- Deviations: 1 (an ascription too many on uses the rule does not list) and 2 (`for` initialiser): accepted, the meaning and the corpus are unchanged. 3 (package suite): the reviewer runs it when approving.
+- Not run: the package suite, the pre-merge gate and the rebase (§9 step 5, only when approving).
+- Next: fix 1 to 5, decide 6, hand off again.
