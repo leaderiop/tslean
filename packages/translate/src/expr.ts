@@ -1046,6 +1046,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (lengthRow !== undefined) {
           return { bindings: obj.bindings, doc: raw(`(_root_.Option.map ${lengthRow} ${arg(objDoc)})`) }
         }
+        const projection = `(fun o => o.${projName(expr.name)})`
+        // A field that is the `unknown` carrier: `undefined` is one of its values, so an absent receiver reads as that value,
+        // never as an option, as an absent element does (`emitIndex`, T-P6-210).
+        const held = fieldTypeOf(inner, expr.name, ctx)
+        if (held !== undefined && isUnknownType(held)) {
+          return carrierAt({ bindings: obj.bindings, doc: raw(`((_root_.Option.map ${projection} ${arg(objDoc)}).getD TsLean.Unknown.undef)`) }, expr.type, ctx)
+        }
         // bind when `f` is itself optional.
         const combinator = isOptionFieldOf(inner, expr.name, ctx) ? "bind" : "map"
         // Lean core: `Option.map f o` but `Option.bind o f` (option first).
@@ -1054,7 +1061,6 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // Lean resolves `Option.map` inside the enclosing namespaces first,
         // so a module `option.ts` (`<Parent>.Option`) declaring `map` would
         // capture it in every sibling module that imports it (T-P2-55 review).
-        const projection = `(fun o => o.${projName(expr.name)})`
         const call = combinator === "bind" ? `${arg(objDoc)} ${projection}` : `${projection} ${arg(objDoc)}`
         return { bindings: obj.bindings, doc: raw(`(_root_.Option.${combinator} ${call})`) }
       }
@@ -2657,7 +2663,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   return presentNarrowed(expr, { bindings: [...bindings, some.binding], doc: ident(some.name) }, ctx)
 }
 
-/** An element, a tuple member or a property that is the `unknown` carrier, at the type it is read: the carrier itself, or the kind the
+/** An element, a tuple member, a property or a field that is the `unknown` carrier, at the type it is read: the carrier itself, or the kind the
  * checker narrowed the read to (`typeof xs[0] === "string" ? xs[0].length : 0`), extracted as from a local declared
  * `unknown` (`narrow`), a wrong narrowing a model failure. */
 function carrierAt(read: Emission, useType: TsirType, ctx: DeclarationScope): Emission {

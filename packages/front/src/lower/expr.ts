@@ -558,8 +558,8 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
   if (dataMember !== undefined) return dataMember
   // The carrier field of a holder record (T-P0-79, `frame.value` of `{ readonly value: unknown; … }`) is read like a
-  // local declared `unknown`: at the kind the checker narrowed it to.
-  if (!optionalChain && carrierField(ctx, obj, name)) {
+  // local declared `unknown`: at the kind the checker narrowed it to, through a `?.` too (T-P6-210).
+  if (carrierField(ctx, obj, name)) {
     const read = unknownReadType(ctx, node, typeAt(ctx, node))
     return "code" in read ? read : { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
@@ -636,24 +636,24 @@ function atOpenRecord(ctx: LowerContext, node: Node, obj: TsirExpr, name: string
   return typeKey(held) === typeKey(read) ? { ...obj, type: { k: "ref", decl: open.id } } : obj
 }
 
-/** Is `node` (`o.f`, no `?.`) a read of a property DECLARED as a required `unknown`, the field the type mapper maps to
+/** Is `node` (`o.f`, `o?.f`) a read of a property DECLARED as a required `unknown`, the field the type mapper maps to
  * the carrier in a holder record (T-P0-79)? Judged on the property's declaration, without lowering `o`: where `o`'s
  * type is no holder record (an interface, an alias), it is refused TSL-E101 when `o` lowers. */
 function carrierFieldDeclared(ctx: LowerContext, node: Node): boolean {
-  const view = node as unknown as { name: Node; questionDotToken?: unknown }
-  if (view.questionDotToken !== undefined) return false
-  const symbol = certain(() => ctx.adapter.symbolAt(view.name))
+  const symbol = certain(() => ctx.adapter.symbolAt((node as unknown as { name: Node }).name))
   if (symbol === undefined || ctx.adapter.symbolFacts(symbol).has("optional")) return false
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   return declared !== undefined && ctx.adapter.typeFacts(declared).has("unknown")
 }
 
 /** Is `obj.name` a field the type mapper typed as the `unknown` carrier (a required field typed exactly `unknown` of an
- * anonymous record, `types.ts#mapPropertyField`, T-P0-79)? */
+ * anonymous record, `types.ts#mapPropertyField`, T-P0-79)? The record may be absent, under an optional chain: the read is
+ * then `undefined`, one of the carrier's own values (T-P6-210). */
 function carrierField(ctx: LowerContext, obj: TsirExpr, name: string): boolean {
   if ("code" in obj.type) return false
   const decls = declarations(ctx.types)
-  const record = recordOf(unaliased(obj.type, decls), decls)
+  const held = unaliased(obj.type, decls)
+  const record = recordOf(held.k === "option" ? unaliased(held.some, decls) : held, decls)
   const field = record?.fields.find((f) => f.name === name)
   return field !== undefined && isUnknownType(field.type)
 }

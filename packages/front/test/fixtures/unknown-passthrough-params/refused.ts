@@ -84,11 +84,11 @@ export interface HasU {
 
 export const suTag = (x: HasSet | HasU): string => x._tag
 
-// The field read of an option of a passthrough record (an optional chain): conservative, the read is admitted only on
-// the record itself.
-export const envelopeId = (e: Envelope | undefined): number => e?.id ?? 0
+// A read through an optional chain is judged as the read of the value itself (T-P6-210): an optional `unknown` field of a
+// record, and a property of the bag.
+export const optionalParams = (c: CustomPolicy | undefined): unknown => c?.params
 
-export const envelopePayload = (e: Envelope | undefined): unknown => e?.payload
+export const optionalAttribute = (bag: Readonly<Record<string, unknown>> | undefined): unknown => bag?.["k"]
 
 // An option of a shape that is no passthrough (a record holding a set), as a parameter and as a local.
 export const optionalHasSet = (h: HasSet | undefined): number => (h === undefined ? 0 : 1)

@@ -231,6 +231,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/optional-chain-tag.test.ts",
   "packages/translate/test/optional-length.test.ts",
   "packages/translate/test/optional-element-both-nils.test.ts",
+  "packages/translate/test/optional-list-of-unknown.test.ts",
   "packages/translate/test/effect-data-channel.test.ts",
   "packages/translate/test/effect-oracle.test.ts",
   "packages/translate/test/oracle-post-state.test.ts",

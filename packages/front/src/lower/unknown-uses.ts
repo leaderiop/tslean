@@ -132,10 +132,18 @@ function admittedShape(type: TsirType, w: Walk, visiting: Set<string> = new Set(
   }
 }
 
-/** The records `type` (aliases followed, an option's `some` too) names: a record, or a union's variant records. */
-function passthroughRecords(type: TsirType, w: Walk): ReturnType<typeof recordsOf> {
+/** The value a read finds at a receiver of type `type`: the receiver itself, or the payload of one that may be `undefined`,
+ * `null` or both (aliases followed). Only a link of an optional chain reads such a receiver (`xs?.[i]`, `e?.f`, `e?.xs[i]`;
+ * the checker rejects any other read), and either nil skips the read, whose value is then `undefined` (ECMA-262 §13.3.9): no
+ * use of an `unknown` value. So a chained read is judged as the same read of the payload (T-P6-210). */
+function presentType(type: TsirType, w: Walk): TsirType {
   const t = unaliased(type, w.decls)
-  return recordsOf(t.k === "option" ? unaliased(t.some, w.decls) : t, w.decls)
+  return t.k === "option" ? unaliased(t.some, w.decls) : t
+}
+
+/** The records `type` names ({@link presentType}): a record, or a union's variant records. */
+function passthroughRecords(type: TsirType, w: Walk): ReturnType<typeof recordsOf> {
+  return recordsOf(presentType(type, w), w.decls)
 }
 
 /** Is `type`, a record literal's own type, a passthrough record the module declares? A literal whose record does not
@@ -296,9 +304,8 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
         w.out.push({ reason: `a read of the optional \`unknown\` field \`.${e.name}\` (an absent key and a key present with \`undefined\` read alike, which the carrier's option keeps apart; T-P0-46 passes the field through, it does not read it)`, span: e.span })
         return
       }
-      const admitted =
-        (e.name === "length" && obj.k === "array" && admittedShape(obj, w)) ||
-        (unaliased(obj, w.decls).k === "ref" && passthroughRecords(obj, w).length > 0 && admittedShape(obj, w))
+      const read = (e.name === "length" && presentType(obj, w).k === "array") || passthroughRecords(obj, w).length > 0
+      const admitted = read && admittedShape(obj, w)
       sub(e.obj, admitted ? ADMITTED : refused(`the object of the property read \`.${e.name}\``))
       return
     }
@@ -306,7 +313,8 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
       // `o[k]` of an `unknown` value narrowed to an object (a string key), `xs[i]` of a list or `t[i]` of a tuple of
       // passthrough values (T-P0-79, T-P0-46): the element read is judged at its own position.
       const arr = e.arr.type
-      const admitted = (isUnknownType(arr) && e.index.type.k === "str") || ((arr.k === "array" || arr.k === "tuple") && admittedShape(arr, w))
+      const list = presentType(arr, w).k
+      const admitted = (isUnknownType(arr) && e.index.type.k === "str") || ((list === "array" || list === "tuple") && admittedShape(arr, w))
       sub(e.arr, admitted ? ADMITTED : refused("the object of an element read"))
       sub(e.index, refused("an element-read key"))
       return
