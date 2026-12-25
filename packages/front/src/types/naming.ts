@@ -258,7 +258,10 @@ export function registerVariantRecords(
   }
   for (const [index, decl] of memberDecls.entries()) {
     if (namedId !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
-    noteDeclSite(ctx, decl.id, memberSites[index] ?? at)
+    // The member node of the union's own statement is the record's site for good, as the statement is the union's: a use before
+    // it that mapped the union on demand is no earlier site (T-P6-154).
+    const site = memberSites[index] ?? at
+    noteDeclSite(ctx, decl.id, site, namedId !== undefined && site !== at)
     caches(ctx).reservedNames.delete(decl.name)
   }
   return undefined
