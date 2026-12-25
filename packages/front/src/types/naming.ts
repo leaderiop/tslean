@@ -564,6 +564,12 @@ export const isMapKey = (t: TsirType): boolean =>
   t.k === "num" || t.k === "str" || t.k === "bool" ||
   (t.k === "lit" && typeof t.value !== "object")
 
+/** Whether `t` keys a `Map` or a `ReadonlyMap`: a map key of its own ({@link isMapKey}), or an enum declaration (a union of
+ * string literals or a string enum, T-P6-186), whose values are strings (`JsKey.str`). A `Record` keeps {@link isMapKey}: over
+ * a union of literals it is a record of those fields, not a map. */
+export const isEsMapKey = (ctx: TypeMapContext, t: TsirType): boolean =>
+  isMapKey(t) || (t.k === "ref" && declarations(ctx).get(t.decl)?.k === "enum")
+
 /** Whether a type is of primitives of which no `TsLean.JsKey` constructor (`num`, `str`, `bool`) holds every one (T-P6-168).
  * An object type, and so an option of one, is not judged here: a set of objects is R-Identity's (`TSL-E304`), which also
  * drops the visited set of a walk. What an option holds is therefore judged by R-Identity's own predicate. */
@@ -856,7 +862,7 @@ export function mapAliasTargetNode(
       }
       const key = mapType(ctx, members[0]!, at, depth + 1)
       if (isDiagnostic(key)) return key
-      if (!isMapKey(key)) {
+      if (!(refName === "Record" ? isMapKey(key) : isEsMapKey(ctx, key))) {
         return typeDiagnostic(ctx, "TSL-E113", at, `${refName} key type ${ctx.adapter.typeText(members[0]!)}`)
       }
       const value = mapType(ctx, members[1]!, at, depth + 1)

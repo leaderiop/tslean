@@ -3,7 +3,7 @@ id: T-P6-186
 title: "A map keyed by a union of string literals or a string enum is refused TSL-E113"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf165-impl-T-P6-186
 claimed_at: 2026-12-25T06:00Z
 size: S

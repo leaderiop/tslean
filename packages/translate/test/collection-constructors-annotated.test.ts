@@ -9,12 +9,12 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-BLT-25 (C03.25, C03.24). `new Map<K, V>()` and `new Map(new Map<K, V>())` read as a receiver emitted a bare
  * `TsLean.JsMap.empty`, whose value type Lean cannot synthesize: the empty constructor now carries the Lean type of the
  * call's result (`(TsLean.JsMap.empty : (TsLean.JsMap V))`). The Set analogues (`JsSet` has no parameter) elaborate as
- * they are and are pinned with them. Enum and literal-union Map keys are a deliberate limit, refused by kind. The
+ * they are and are pinned with them. The
  * expected values are what Node computes, by running the fixture itself. */
 
 const DIR = "packages/translate/test/fixtures/collection-constructors-annotated"
 const REL = `${DIR}/input.ts`
-const BAD = `${DIR}/refusals.ts`
+const KEYED = `${DIR}/keyed.ts`
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string }[] }> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -69,27 +69,15 @@ describe("the empty Map/Set constructors elaborate in Lean (T-BLT-25, C03.25)", 
   })
 })
 
-describe("enum and literal-union Map keys are a deliberate limit, refused by kind (T-BLT-25, C03.24; EL-COMP-016)", async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.refusals.json`, { repoRoot: REPO })
-  const refusal = (name: string) => {
-    const span = outcomes.find((o) => o.decl === `v:${BAD}#${name}`)?.span
-    const found = program.diagnostics.filter((d) => d.span.file === BAD && span !== undefined && d.span.start >= span.start && d.span.end <= span.end)
-    return { status: outcomes.find((o) => o.decl === `v:${BAD}#${name}`)?.status, codes: found.map((d) => d.code), messages: found.map((d) => d.message) }
-  }
+describe("a Map keyed by an enum or a literal union is constructed (T-P6-186; T-BLT-25, C03.24, had refused it)", async () => {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.keyed.json`, { repoRoot: REPO })
+  const mod = program.modules.find((m) => m.path === KEYED) as TsirModule
 
-  for (const name of ["enumEntries", "literalEntries"]) {
-    it(`\`new Map(entries)\` keyed by ${name === "enumEntries" ? "a string enum" : "a literal union"} is refused TSL-E205: its result maps to no TSIR type`, () => {
-      const r = refusal(name)
-      expect(r.status).toBe("refused")
-      expect(r.codes).toEqual(["TSL-E205"])
-      expect(r.messages[0]).toContain("new Map: a mismatched element type: the constructed Map's key or value type is not one the model represents")
-    })
-  }
-
-  it("a Map type keyed by an enum is refused TSL-E113 where it is mapped (the TSIR map keys by a primitive)", () => {
-    const r = refusal("enumEmpty")
-    expect(r.status).toBe("refused")
-    expect(r.codes).toEqual(["TSL-E113"])
-    expect(r.messages[0]).toContain("map key type Color")
+  it("each constructor is extracted and is its call form", () => {
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${KEYED}#`)).map((o) => [o.decl.split("#")[1], o.status])).toEqual([["enumEntries", "extracted"], ["literalEntries", "extracted"], ["enumEmpty", "extracted"]])
+    const body = moduleText(mod).join("\n")
+    expect(body.match(/TsLean\.JsMap\.ofEntries/g)).toHaveLength(2)
+    expect(body.match(/TsLean\.JsKey\.str/g)).toHaveLength(2)
+    expect(body).toContain("(TsLean.JsMap.empty : (TsLean.JsMap TsLean.JsNum)).size")
   })
 })

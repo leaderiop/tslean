@@ -6,6 +6,6 @@ export const copyEmptySize = (): number => new Map(new Map<string, boolean>()).s
 export const setEmptySize = (): number => new Set<string>().size
 export const setCopyEmptySize = (): number => new Set(new Set<number>()).size
 
-// C03.24: a Set of a literal union is the one modelled collection keyed by one (its elements are strings).
+// C03.24: a Set of a literal union (its elements are strings); a Map keyed by one is in `keyed.ts` (T-P6-186).
 export type Dir = "up" | "down"
 export const literalSetSize = (xs: Dir[]): number => new Set(xs).size

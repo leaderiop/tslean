@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.9 |
+> | Revision | 1.10 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.10 (2026-12-25): CCR-EL-390 — T-P6-186 (TSL-C3): a `Map` or `ReadonlyMap` keyed by a union of string literals or by a string enum has a TSIR type (§2); its keys are `JsKey.str`, and every form and reader of a string-keyed map takes it. It was refused `TSL-E113`. |
 > | Change History | 1.9 (2026-12-25): CCR-EL-389 — T-P6-181 (ADR-EL-012) judges the element type of `Set.has`, the key type of `Map.get` and `Map.new:entries`, and their arguments, by the kind of their Lean carrier (§2, §3): a string, number or boolean literal, a union of string literals and a string enum are read as their kind. Until now `has` and `get` over such a type were opaque externals and `new Map(entries)` was TSL-E205. A `Map` type keyed by a union of string literals or a string enum is still refused (TSL-E113). No modelled operation changes. |
 > | Change History | 1.8 (2026-12-22): CCR-EL-354 — T-P2-138 (ADR-EL-012) names the call form of `m.get(k)` on a `Map` or `ReadonlyMap` (§2): `Map.get`, emitted as `TsLean.JsMap.get` over string and boolean keys and the fallible `TsLean.JsMap.getM` over number keys (§1), a stored `undefined` and an absent key joined into one option. Until now the call was an opaque external. A map whose values may be `null` keeps the opaque external, and so does a map keyed by a literal type. No modelled operation changes. |
 > | Change History | 1.7 (2026-12-18): CCR-EL-342 — T-P6-46 (ADR-EL-001, ADR-EL-009) adds the call forms of a string-keyed plain object (§5; a `Record<string, V>` or a string index signature, the TSIR `map` marked `plain`, T-P2-158): `Object.entries(o)` is `Object.entries:record` (`TsLean.JsMap.ownEntries`, the own `[key, value]` pairs, ECMA-262 §20.1.2.5) and `Object.fromEntries(xs)` over an array of `[string, V]` pairs is `Object.fromEntries:record` (`TsLean.JsMap.fromEntries`, §20.1.2.7: a later duplicate key overwrites the value at the first key's position). The carrier keeps its own keys in [[OwnPropertyKeys]] order (§10.1.11.1: array-index names first, ascending, then creation order), which `fromEntries` establishes and `ownEntries` reads (`ownKeyOrder_idem`, `fromEntries_ordered`). A key that is not a string, an iterable that is not an array and a value of another type keep the opaque external; an ES `Map` is never routed through these forms. |
@@ -81,9 +82,8 @@ the `Map` rows:
 The **kind** of a type is that of the Lean value that carries it: a string literal, a union of
 string literals and a string enum are strings, a number literal is a number, a boolean literal
 is a boolean, and aliases are followed (T-P6-181). An option, a union of several kinds, a
-record or a `bigint` has none. A `Map` type keyed by a union of string literals or
-by a string enum has no TSIR type (TSL-E113): of these, a map's key type can only be a single
-literal, while an argument or the key of an entry can be any.
+record or a `bigint` has none. A key type that has a kind keys a `Map` type
+(T-P6-186); any other is refused where the map is mapped (TSL-E113).
 
 `m.get(k)` (ECMA-262 §24.1.3.6) answers the value stored at the key, or `undefined`. JavaScript
 has one `undefined`, so a stored `undefined` and an absent key are the same result. A value
