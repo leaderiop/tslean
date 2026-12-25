@@ -3,7 +3,7 @@ id: T-P6-174
 title: "A destructuring or for-of target stores a constant into a fresh container unseen, so a write through it changes a constant the model keeps"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf160-impl-T-P6-174
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -52,9 +52,9 @@ T-P6-170 is the neighbouring case (what a new program object holds); it is deliv
 3. Controls that are refused today and stay so: `c["push"](F)`, a method of the literal that stores through `this`, a callback that stores through its array argument.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/fresh-container-targets.test.ts packages/translate/test/module-statements.test.ts packages/translate/test/container-reads.test.ts` → exit 0; the witnesses are refused, a read `c[k]` and a store `c[k] = {…}` stay accepted
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/fresh-container-targets.test.ts packages/translate/test/module-statements.test.ts packages/translate/test/container-reads.test.ts` → exit 0; the witnesses are refused, a read `c[k]` and a store `c[k] = {…}` stay accepted
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -62,3 +62,26 @@ T-P6-170 is the neighbouring case (what a new program object holds); it is deliv
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T04:25Z · wf160-impl-T-P6-174 · in-progress → review
+- Did: `packages/front/src/lower/module-init.ts`: new `isAssignmentTarget` (left side of an assignment operator, element of a pattern at any depth, for-of and for-in head, each also in parentheses or under a type assertion); `containerUse` takes an element access in such a position for a store of an unknown value, so the container is not fresh. New `fresh-container-targets.test.ts` and fixture, its provenance row, and its `SPAWNING_TESTS` entry.
+- Two shapes beside the three witnesses had the same wrong value and are closed by the same rule: a default (`[o["x"] = { A: 0 }] = [F]`, whose inner `=` was read as the store `c[k] = v`), and a property named `length` or `size` (`[o.length] = [F]; o["length"].A = 90`), which the scan took for a read of the count.
+- Red first: before the change the 17 witnesses written then were `extracted` while Node reads 90, and the 7 controls were `refused`. `(o["x"]) &&= F` and `[<R>o["x"]] = [F]` were added after the change; their mutants below show that they need the rule.
+- Acceptance:
+  - `npx vitest run packages/translate/test/fresh-container-targets.test.ts packages/translate/test/module-statements.test.ts packages/translate/test/container-reads.test.ts tests/vitest-projects.test.ts` → exit 0, 4 files, 22 passed (after the rebase)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Gates (before the rebase from `33c82b464`; what came in under `packages/` is T-P6-153, in translate): `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-174`, `gen-corpus-lean.mjs --check` (158 files), `gen-loop-examples.mjs --check` → exit 0 each. The 3 task files, `vitest-projects` and the test files that name `module-init` or `TSL-E244` → exit 0, 19 files, 364 passed.
+- Check-steps (`scripts/run-check.mjs --step`): 10, 11, 12, 13, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 82, 83, 84, 85 → ok. The first run of 71-census-freshness was cut by my own 180 s limit (exit 143); it passed when run without one (273 s). 74 and 75 not run: the corpus is byte-identical.
+- Tree: `3a5944ca0348173b5f029f92ee7abbab91568272` (`d44331d36`); base `0f489ca1e`
+- Baseline-only: not measured (no full check, §9.2)
+- Probes: 19 mutants by hand, 19 killed, all by `fresh-container-targets.test.ts`; the row whose status changes is named.
+  - case removed: parentheses → `parenthesizedRead`; `as` → `listAssertedRead`; `satisfies` → `satisfiedRead`; `<T>` → `prefixAssertedRead`; `!` → `nonNullRead`; array literal → `listedRead`; object literal → `namedRead`; property → `namedRead`; spread element → `restedRead`; object rest → `objectRestedRead`; for-of → `loopedRead`; for-in → `keyLoopedRead`
+  - any child of a for head → `loopedOfRead`; either side of a binary → `givenOfRead`; any binary operator → `comparedOfRead`; only `=` → `compoundRead`
+  - call removed: at `c[k] = v` → `listDefaultedRead`; at the element access → `listedRead`; at `length`/`size` → `lengthListedRead`
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the fixture and the test
+- Deviations: 1. the draft rows of the T-P6-170 agent (getter, inherited field, conditional `new`, a class that shadows `Map`) are added as controls; refused before and after. 2. A for-in head and an object rest are refused though they cannot store the constant, as instruction 2 asks (`keyLoopedRead`, `objectRestedRead`).
+- Open: none
+- Next: the reviewer runs the pre-merge gate of §9.2 rule 3 (suites of front and translate).
