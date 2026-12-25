@@ -1,6 +1,7 @@
 // T-P6-22 edges of the array member: what maps to it, and what keeps the existing refusal.
 
-/** A local type named like the ES match array is no match array: the union keeps the existing rules (no array member). */
+/** A local type named like the ES match array is no match array: a union of it with a string has a record member, as any other
+ * record's has (T-P6-206). */
 interface RegExpMatchArray {
   readonly hit: number
 }

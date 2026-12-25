@@ -10,6 +10,9 @@ declare global {
   interface Boolean { readonly flipped: boolean }
   interface BigInt { readonly half: number }
   interface Object { readonly own: number }
+  interface RegExp { readonly marked: boolean }
+  interface Date { readonly mark: number }
+  interface RegExpMatchArray { readonly marked: boolean }
   interface QueuingStrategyInit { readonly wide: number }
 }
 
@@ -35,6 +38,13 @@ export function instanceField(x: Pt): number { return x.x }
 // A record the library declares and the program adds a field to: every field is the record's.
 export function libraryRecord(x: QueuingStrategyInit): number { return x.wide }
 
+export function plainField(x: Record<string, number>): number | undefined { return x.a }
+
+// The model holds a regular expression and a match by what the library alone declares (as a `Date`, EL-COMP-007 realm.7).
+export function pattern(x: RegExp): number { return 1 }
+export function dateUnion(x: string | Date): number { return 1 }
+export function matchCount(x: RegExpMatchArray): number { return x.length }
+
 export function readonlySetExtra(x: ReadonlySet<string>): number { return x.extra }
 export function readonlyMapExtra(x: ReadonlyMap<string, number>): number { return x.extra }
 export function arrayExtra(x: number[]): boolean { return x.isEmpty }
@@ -49,3 +59,4 @@ export function recordExtra(x: Rec): number { return x.own }
 export function recordOptionExtra(x: Rec | undefined): number | undefined { return x?.own }
 export function taggedExtra(x: Tagged): number { return x.own }
 export function instanceExtra(x: Pt): number { return x.own }
+export function plainExtra(x: Record<string, number>): number { return x.own }

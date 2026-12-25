@@ -57,14 +57,17 @@ describe("`string | Date` maps to a typeofUnion with a `Date` member (T-P6-57)",
     expect(fnOf(e, "twoTests").params[1]?.type).toEqual({ k: "option", some: fnOf(e, "isDate").params[0]?.type, none: "null" })
   })
 
-  it("a union with an array beside the `Date`, a module's own `Date` and an augmented `Date` keep TSL-E103; a record beside it maps (T-P6-108)", async () => {
+  it("a union with an array beside the `Date` and an augmented `Date` keep TSL-E103; a record beside it maps (T-P6-108), and a module's own `Date` is one (T-P6-206)", async () => {
     const e = await extracted()
     for (const name of ["withRecord", "dateOrRecord"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
     for (const name of ["withArray", "dateBeforeArray", "ofRegExp"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
-    expect(outcome(e, "localUnion", `${DIR}/own-type.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
-    // The mapping tried for the member is rolled back: no instantiated `Date<number>` record stays declared.
-    expect(outcome(e, "genericUnion", `${DIR}/own-generic.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
-    expect(moduleOf(e, `${DIR}/own-generic.ts`).types).toEqual([])
+    for (const [name, file, record] of [["localUnion", "own-type.ts", "Date"], ["genericUnion", "own-generic.ts", "Date__num"]] as const) {
+      expect(outcome(e, name, `${DIR}/${file}`), name).toMatchObject({ status: "extracted" })
+      const { functions, types } = moduleOf(e, `${DIR}/${file}`)
+      const parameter = functions.find((f) => f.name === name)?.params[0]?.type
+      const union = types.find((t) => parameter?.k === "ref" && t.id === parameter.decl)
+      expect(union, name).toMatchObject({ k: "typeofUnion", members: [{ k: "str" }, { k: "ref", decl: `t:${DIR}/${file}#${record}` }] })
+    }
     expect(outcome(await augmented(), "isDate", `${DIR}/augmented/input.ts`)).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
   })
 })

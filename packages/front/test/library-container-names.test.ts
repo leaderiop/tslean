@@ -21,9 +21,11 @@ function readerOf(extraction: Extraction, dir: string) {
   const functions = extraction.program.modules.flatMap((m) => m.functions)
   return {
     outcome: (file: string, name: string): string => {
-      const row = extraction.outcomes.find((o) => o.decl === `v:${dir}${file}#${name}`)
+      const row = extraction.outcomes.find((o) => o.decl === `v:${dir}${file}#${name}` || o.decl === `t:${dir}${file}#${name}`)
       return row === undefined ? "absent" : [row.status, ...row.codes].join(" ")
     },
+    /** The type of the value the last statement of a function returns. */
+    returnedBy: (file: string, name: string) => (functions.find((f) => f.id === `v:${dir}${file}#${name}`)?.body.at(-1) as { readonly value?: { readonly type?: unknown } } | undefined)?.value?.type,
     parameterOf: (file: string, name: string) => functions.find((f) => f.id === `v:${dir}${file}#${name}`)?.params[0]?.type,
     /** The fields of the record a type refers to. */
     fieldsOf: (type: unknown): readonly string[] | undefined => {
@@ -64,13 +66,26 @@ describe("a type of the program that shares a name with one of the library is wh
   })
 
   it("so does a field, an element, an option, a result and a member of a union", () => {
-    for (const name of ["setField", "mapField", "setElement", "setOption", "setResult", "dateUnion", "matchUnion"]) expect(read.outcome("input.ts", name), name).toBe("extracted")
+    for (const name of ["setField", "mapField", "setElement", "setOption", "setResult", "promiseResult", "dateUnion", "matchUnion"]) expect(read.outcome("input.ts", name), name).toBe("extracted")
     const list = read.parameterOf("input.ts", "setElement") as { readonly k: string; readonly elem: unknown }
     expect(list.k).toBe("array")
     expect(read.fieldsOf(list.elem)).toEqual(["size", "v"])
     const option = read.parameterOf("input.ts", "setOption") as { readonly k: string; readonly some: unknown }
     expect(option.k).toBe("option")
     expect(read.fieldsOf(option.some)).toEqual(["size", "v"])
+  })
+
+  it("only the library's `Promise` is one a function returns without being async", () => {
+    expect(read.outcome("input.ts", "libraryPromise")).toBe("refused TSL-E406")
+    expect(read.outcome("input.ts", "libraryIterator")).not.toContain("TSL-E406")
+  })
+
+  it("the empty list an async function returns is of the type its result declares", () => {
+    for (const name of ["returned", "satisfied"]) expect(read.returnedBy("input.ts", name), name).toEqual({ k: "array", elem: NUM, readonly: false })
+  })
+
+  it("a member-less type is labelled with its name", () => {
+    expect(read.parameterOf("input.ts", "handled")).toMatchObject({ k: "lib", model: "lib:ts/Handle#type" })
   })
 
   it("a class is its record, and a generic one stays refused", () => {
@@ -106,14 +121,18 @@ describe("a type the program merges with the library's stays the library's, with
   })
 
   it.each([
-    "arrayLength", "arrayCall", "tupleLength", "textLength", "textOption", "recordField", "recordOption", "taggedField", "taggedTag", "instanceField", "libraryRecord",
+    "arrayLength", "arrayCall", "tupleLength", "textLength", "textOption", "recordField", "recordOption", "taggedField", "taggedTag", "instanceField", "libraryRecord", "plainField",
   ])("%s, a read of a member of the library or of a record, is extracted", (name) => {
     expect(read.outcome("module.ts", name)).toBe("extracted")
   })
 
+  it("a regular expression and a match array are modelled where the library alone declares them", () => {
+    for (const name of ["pattern", "matchCount", "dateUnion"]) expect(read.outcome("module.ts", name), name).toMatch(/^refused /)
+  })
+
   const ADDED: readonly (readonly [string, string])[] = [
     ["script.ts", "setExtra"], ["script.ts", "mapExtra"],
-    ...["readonlySetExtra", "readonlyMapExtra", "arrayExtra", "arrayOptionExtra", "tupleExtra", "textExtra", "literalExtra", "numberExtra", "booleanExtra", "bigintExtra", "recordExtra", "recordOptionExtra", "taggedExtra", "instanceExtra"].map((name) => ["module.ts", name] as const),
+    ...["readonlySetExtra", "readonlyMapExtra", "arrayExtra", "arrayOptionExtra", "tupleExtra", "textExtra", "literalExtra", "numberExtra", "booleanExtra", "bigintExtra", "recordExtra", "recordOptionExtra", "taggedExtra", "instanceExtra", "plainExtra"].map((name) => ["module.ts", name] as const),
   ]
   it.each(ADDED)("%s %s, a read of a member the program adds, is refused TSL-E214", (file, name) => {
     expect(read.outcome(file, name)).toBe("refused TSL-E214")
@@ -145,7 +164,7 @@ describe("a class of a script that merges with an interface of the library makes
   })
 
   it.each([
-    ["setSize", "TSL-E118"], ["mapSize", "TSL-E118"], ["setAlias", "TSL-E118"], ["mapAlias", "TSL-E118"], ["arrayLength", "TSL-E104"], ["readonlyLength", "TSL-E104"],
+    ["SetAlias", "TSL-E118"], ["MapAlias", "TSL-E118"], ["setSize", "TSL-E118"], ["mapSize", "TSL-E118"], ["setAlias", "TSL-E118"], ["mapAlias", "TSL-E118"], ["arrayLength", "TSL-E104"], ["readonlyLength", "TSL-E104"],
   ])("%s is refused %s", (name, code) => {
     expect(read.outcome("input.ts", name)).toBe(`refused ${code}`)
   })
@@ -153,6 +172,19 @@ describe("a class of a script that merges with an interface of the library makes
   it("a type of the library that no class merges with stays the library's", () => {
     expect(read.parameterOf("input.ts", "librarySize")).toEqual({ k: "set", elem: STR })
     expect(read.parameterOf("input.ts", "libraryLength")).toEqual({ k: "array", elem: STR, readonly: false })
+  })
+
+  it("a class of the library itself, and a value of the program beside a type of the library, leave it the library's", async () => {
+    const names = await withProject({ repoRoot: REPO, tsconfig: `${DIR}/class/tsconfig.json` }, ({ adapter, sourceFiles }) => {
+      const found: Record<string, string | undefined> = {}
+      const visit = (node: Node): void => {
+        if (node.kind === SyntaxKind.Parameter) found[(node as unknown as { readonly name: { readonly text: string } }).name.text] = adapter.libraryTypeName(adapter.typeAt(node)!)
+        node.forEachChild(visit)
+      }
+      sourceFiles.find((file) => file.fileName.endsWith("/class/input.ts"))!.forEachChild(visit)
+      return found
+    })
+    expect(names).toEqual({ x: "Array", own: "Iterator", inner: "Iterator", beside: "Iterable", merged: undefined })
   })
 })
 

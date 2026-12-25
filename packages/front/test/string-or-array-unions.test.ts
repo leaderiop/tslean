@@ -114,16 +114,17 @@ describe("a union of a string and arrays of strings maps to a typeofUnion with a
     expect(codes.get(`${EDGE}#tags`)).toEqual([])
   })
 
-  it("what is no array of strings keeps TSL-E103: another element, a nested array, a local type named like the match array; two arrays that differ are refused by name", async () => {
+  it("what is no array of strings keeps TSL-E103: another element, a nested array; two arrays that differ are refused by name; a local type named like the match array is its record (T-P6-206)", async () => {
     const { codes, details, modules } = await flagOn()
-    for (const fn of ["shadowed", "numbers", "nested", "twoArrays", "records", "symbols"]) expect(codes.get(`${EDGE}#${fn}`), fn).toEqual(["TSL-E103"])
+    for (const fn of ["numbers", "nested", "twoArrays", "records", "symbols"]) expect(codes.get(`${EDGE}#${fn}`), fn).toEqual(["TSL-E103"])
     // Two differing arrays are refused by their own detail, not the generic "union is not discriminated".
     const twoArrays = details(`${EDGE}#twoArrays`)
     expect(twoArrays.some((d) => d.startsWith("TSL-E103 ") && d.includes("the array members of a union of a string and arrays differ (string[], readonly string[])")), twoArrays.join("\n")).toBe(true)
-    // The mappings tried for the shadowing record and the other arrays are rolled back: only the admitted unions remain.
+    // The mappings tried for the other arrays are rolled back: only the admitted unions remain, and the record of the module.
     const edge = modules.get(EDGE)!
     expect(edge.types.filter((t) => t.k === "record").map((t) => t.name)).toEqual(["RegExpMatchArray"])
     expect(edge.types.filter((t) => t.k === "typeofUnion").map((t) => t.members)).toEqual([
+      [STR, { k: "ref", decl: `t:${EDGE}#RegExpMatchArray` }],
       [STR, { ...STRINGS, readonly: true }],
       [STR, { k: "array", elem: expect.objectContaining({ k: "ref" }), readonly: false }],
       [STR, MATCHED],

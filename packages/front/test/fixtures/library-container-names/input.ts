@@ -25,6 +25,8 @@ export function iterableFirst(x: Iterable<number>): number { return x.first }
 export function dateYear(x: Date): number { return x.year }
 export function regExpSource(x: RegExp): string { return x.source }
 
+export function promiseResult(n: number): Promise<number> { return { now: n } }
+
 // A field, an element, an alias, an option, a nested instantiation, a result, a member of a union.
 interface Holder { readonly s: Set<string>; readonly m: Map<string, number> }
 type SetAlias = Set<string>
@@ -56,3 +58,12 @@ export function libraryArray(x: globalThis.ReadonlyArray<string>): number { retu
 export function libraryMutableArray(x: string[]): number { return x.length }
 export function libraryDate(x: globalThis.Date): number { return x.getTime() }
 export function libraryDateUnion(x: string | globalThis.Date): number { return typeof x === "string" ? 0 : 1 }
+export function libraryIterator(x: string[]): IterableIterator<string> { return x.values() }
+async function later(n: number): globalThis.Promise<number> { return n }
+export function libraryPromise(n: number): globalThis.Promise<number> { return later(n) }
+// The empty list an async function returns is of the type its result declares, beside the library's promises of it alone.
+export async function returned(): globalThis.Promise<number[]> { return [] }
+export async function satisfied(): globalThis.Promise<number[]> { return [] satisfies number[] | globalThis.Promise<number[]> }
+// A member-less type is opaque, whoever declares it.
+interface Handle<T> {}
+export function handled(x: Handle<string>): number { return 1 }

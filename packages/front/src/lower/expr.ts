@@ -844,20 +844,20 @@ const LIBRARY_VALUES: ReadonlySet<TsirType["k"]> = new Set(["str", "num", "bool"
 
 /** A read of a member the program adds to a type of the ES library (`xs.isEmpty` after `interface Array<T> { isEmpty: boolean }`
  * merges with the library's, T-P6-206), refused, located: the value is the library's, which has no such member, so the
- * read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On a record it is a member of `Object`, which
- * the record's own type does not have. */
+ * read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On any other value it is a member of `Object`,
+ * which the value's own type does not have. */
 function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Diagnostic | undefined {
   if (name === undefined || "code" in obj.type) return undefined
   const decls = declarations(ctx.types)
   const receiver = unaliased(obj.type, decls)
   const held = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
-  if (!LIBRARY_VALUES.has(held.k) && held.k !== "ref") return undefined
+  // The common read, of a field the record has: no query.
   if (recordOf(held, decls)?.fields.some((field) => field.name === name) === true) return undefined
   const view = node as unknown as { readonly expression: Node; readonly name: Node }
   const member = certain(() => ctx.adapter.symbolAt(view.name))
   // The `length` of a tuple is the checker's own symbol, which nothing declares.
   if (member === undefined || ctx.adapter.declarationPaths(member).length === 0 || isEsDeclaration(ctx.adapter, member)) return undefined
-  if (held.k === "ref") {
+  if (!LIBRARY_VALUES.has(held.k)) {
     const type = certain(() => ctx.adapter.typeAt(view.expression))
     const own = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
     if (own === undefined || certain(() => ctx.adapter.properties(own)).some((property) => ctx.adapter.symbolName(property) === name)) return undefined
