@@ -102,8 +102,8 @@ describe("an `if` over a fallible `&&` / `||` VALUE over a union or numbers buil
     expect(body("unionPlain")).not.toContain(": Bool")
     expect(body("boolCall")).toMatch(/\n {4}if big_\d+ then\n/)
     // An operand of the condition form keeps its text: the bound union value is a `Bool` argument of `&&`.
-    expect(body("mixedOuter")).toMatch(/\n {4}if \(\(match and_\d+ with [^\n]*\) && [^\n]*\) then\n/)
-    expect(body("mixedOuter")).not.toMatch(/and_\d+ with [^\n]*: Bool\)/)
+    expect(body("mixedOuter")).toMatch(/\n {4}if \(\(\(fun \(held : [\w.]*\bSum_\w+\) => match held with [^\n]*\) and_\d+\) && [^\n]*\) then\n/)
+    expect(body("mixedOuter")).not.toMatch(/and_\d+\) : Bool\)/)
   })
 
   it("every row agrees with Node, in the real Lean compiler", { timeout: 600000 }, async () => {
