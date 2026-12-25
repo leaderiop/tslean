@@ -124,6 +124,17 @@ const CASES = new Map<string, readonly Args[]>([
   // F9: a dropped value.
   ...each("droppedPure", TAGGED, [0, 1]),
   ...each("droppedOne", [undefined, ...TAGGED], TAGGED),
+  // T-P6-244: the one property of a value that is no record.
+  ...each("litLength litLengthClaimed levelLength levelLengthClaimed", ["a", "bcd"]),
+  ...each("litLengthChain", [undefined, "a", "bcd"]),
+  ...each("oneLength", ["bcd"]),
+  ...each("textLengthClaimed textElementClaimed", ["", "ab"]),
+  ...each("textLengthChain", [undefined, "", "ab"]),
+  ...each("listLengthClaimed listElementClaimed", [[], [4, 5]]),
+  ...each("setSizeClaimed", [new Set(), new Set(["a", "b"])]),
+  ...each("setSizeChain", [undefined, new Set(["a", "b"])]),
+  ...each("mapSizeClaimed", [new Map(), new Map([["a", 4], ["b", 5]])]),
+  ...each("mapSizeChain", [undefined, new Map([["a", 4]])]),
 ])
 
 /** The rows where the claim is false of a value that is rebuilt: a model failure, by what the claim says of the arguments. Every
@@ -190,7 +201,8 @@ const lacks = (field: string, record: string): string => `the field \`.${field}\
 const ANOTHER = "a value stored as a `S` that a type predicate claims is of the union `U` has no emission as that union"
 const MIXED = "a value that is a `B` in one branch and another record in the other has no emission"
 const UNCONVERTED = "has no conversion"
-const OF_KIND = (kind: string): string => `the field \`.z\` has no emission here: the value is a \`${kind}\`, which has no such field`
+const OF_KIND = (kind: string, read = ".z"): string => `the field \`${read}\` has no emission here: the value is a \`${kind}\`, which has no such field`
+const AT_KEY = (kind: string, key = '"z"'): string => `the read \`[${key}]\` of a \`${kind}\` has no emission`
 const said = (names: string, detail: string): readonly (readonly [string, string])[] => names.split(" ").map((name) => [name, detail])
 const REFUSALS = new Map<string, string>([
   ...said("parameter namedRecord local nested nestedClaim element member loop chain asserted unknownField optionalField besideAnother byKey destructured closure", lacks("z", "B")),
@@ -218,6 +230,29 @@ const REFUSALS = new Map<string, string>([
   ...said("ofText", OF_KIND("str")),
   ...said("ofList", OF_KIND("array")),
   ...said("ofOpen ofOpenBranch", "and that record declares no `z`"),
+  // T-P6-244: a value that is no record.
+  ...said("litTruth litChain litNull litBothNils litTested litEither litClosure litAsserted levelChain", OF_KIND("EnumAB", ".toBool")),
+  ...said("litOther", OF_KIND("EnumAB")),
+  ...said("litSize", OF_KIND("EnumAB", ".size")),
+  ...said("litOfText", OF_KIND("str", ".toBool")),
+  ...said("oneTruth", OF_KIND("lit", ".toBool")),
+  ...said("oneNumberLength", OF_KIND("lit", ".length")),
+  ...said("levelTruth", OF_KIND("Level", ".toBool")),
+  ...said("levelOther", OF_KIND("Level")),
+  ...said("fixedTruth", OF_KIND("Fixed", ".toBool")),
+  ...said("dateOther dateChain dateLoop dateLater", OF_KIND("es/Date")),
+  ...said("dateLength", OF_KIND("es/Date", ".length")),
+  ...said("dateSize", OF_KIND("es/Date", ".size")),
+  ...said("dateKey", AT_KEY("es/Date")),
+  ...said("setOther setChain setNamed", OF_KIND("set")),
+  ...said("setLength", OF_KIND("set", ".length")),
+  ...said("setKey setKeyChain", AT_KEY("set")),
+  ...said("setMember setMemberChain", AT_KEY("set", "0")),
+  ...said("listKey", AT_KEY("array")),
+  ...said("textKey", AT_KEY("str")),
+  ...said("numberLength numberLengthChain", OF_KIND("num", ".length")),
+  ...said("bigintLength", OF_KIND("bigint", ".length")),
+  ...said("booleanLength", OF_KIND("bool", ".length")),
 ])
 
 const fixture = async (path: string): Promise<TsirModule> => {
@@ -239,6 +274,10 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
     case "tuple":
       return `(${(v as Args).map((x, i) => term(x, type.elems[i]!, mod)).join(", ")})`
+    case "lit":
+      return term(v, { k: "str" }, mod)
+    case "set":
+      return `(TsLean.JsSet.mk [${[...(v as ReadonlySet<unknown>)].map((x) => `TsLean.JsKey.str ${term(x, type.elem, mod)}`).join(", ")}])`
     case "map":
       return `(TsLean.JsMap.mk [${[...(v as ReadonlyMap<string, unknown>)].map(([k, x]) => `(TsLean.JsKey.str ${term(k, type.key, mod)}, ${term(x, type.value, mod)})`).join(", ")}])`
     case "option":
@@ -247,6 +286,7 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
     case "ref": {
       const decl = mod.types.find((t) => t.id === type.decl)
       if (decl?.k === "typeofUnion") return typeof v !== "object" ? `(.${typeof v} ${term(v, { k: typeof v === "boolean" ? "bool" : typeof v === "string" ? "str" : "num" }, mod)})` : `(.record ${term(v, decl.members.find((m) => m.k === "ref")!, mod)})`
+      if (decl?.k === "enum") return term(v, { k: "str" }, mod)
       if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
     }
   }
@@ -317,6 +357,21 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
     const outcome = await lean([HEADER([mod]), moduleText(mod).join("\n")].join("\n"), { name: "FieldAddedRefused", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
+  })
+
+  // T-P6-244: the front-end resolves an alias, and gives no name of a package to a value a predicate is asked of, so these are TSIR.
+  it("reads the property of the type an alias names, and names the type of a package that has none", () => {
+    const [span, num] = [{ file: "input.ts", start: 0, end: 0, line: 1, column: 1 }, { k: "num" } as const]
+    const list = { k: "ref", decl: "t:input.ts#L" } as TsirType
+    const read = (type: TsirType, name: string, result: TsirType = num): string => {
+      const { outcome, bodyLines } = translateOne({ expr: { k: "field", obj: { k: "var", ref: "l:x", type, span }, name, optionalChain: type.k === "option", type: result, span } as unknown as TsirExpr }, { params: { x: type }, types: [{ k: "alias", id: "t:input.ts#L", name: "L", target: { k: "array", elem: num, readonly: true } } as unknown as TsirTypeDecl] })
+      return outcome.status === "emitted" ? bodyLines.join("\n") : outcome.detail
+    }
+    const optional = { k: "option", some: list, none: "undef" } as const
+    expect(read(list, "length")).toContain("(TsLean.Array.length x)")
+    expect(read(optional, "length", { k: "option", some: num, none: "undef" })).toContain("(_root_.Option.map TsLean.Array.length x)")
+    expect(read(list, "isEmpty")).toContain(OF_KIND("array", ".isEmpty"))
+    expect(read({ k: "opaque", origin: { k: "package", pkg: "p", module: "p", export: "Token" } }, "z")).toContain(OF_KIND("Token"))
   })
 
   // The front-end refuses the spread of a claimed value beside a source of its own (TSL-E305), so the merge is written in TSIR.

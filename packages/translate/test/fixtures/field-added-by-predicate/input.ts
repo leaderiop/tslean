@@ -297,3 +297,23 @@ export function andAlways(s: S): string { if (isA(s)) { const c = s && given; re
 // F9: a dropped value of two records is no Lean value where neither arm is bound.
 export function droppedPure(s: S, n: number): number { if (isA(s)) { n > 0 ? s : given; positive(n) ? s : given; return 1 } return 0 }
 export function droppedOne(s: S | undefined, d: S): number { if (isMaybeA(s) && isA(d)) { s ? s : d; return 1 } return 0 }
+
+// T-P6-244: the one property the model gives a type that is no record, also after a predicate that claims another field of it.
+type Lit = "a" | "bcd"
+enum Level { Low = "a", High = "bcd" }
+type Named<T> = T & { readonly z: number }
+export function litLength(x: Lit): number { return x.length }
+export function litLengthChain(x: Lit | undefined): number { return x?.length ?? 9 }
+export function litLengthClaimed(x: Lit): number { const q = (x: Lit): x is Named<Lit> => x === "a"; return q(x) ? x.length : 9 }
+export function oneLength(x: "bcd"): number { return x.length }
+export function levelLength(x: Level): number { return x.length }
+export function levelLengthClaimed(x: Level): number { const q = (x: Level): x is Named<Level> => true; return q(x) ? x.length : 9 }
+export function textLengthClaimed(s: string): number { const q = (x: string): x is Named<string> => x !== ""; return q(s) ? s.length : 9 }
+export function textLengthChain(s: string | undefined): number { const q = (x: string | undefined): x is Named<string> | undefined => true; return q(s) ? s?.length ?? 9 : 8 }
+export function listLengthClaimed(xs: readonly number[]): number { const q = (x: readonly number[]): x is Named<readonly number[]> => true; return q(xs) ? xs.length : 9 }
+export function listElementClaimed(xs: readonly number[]): number { const q = (x: readonly number[]): x is Named<readonly number[]> => true; return q(xs) ? xs[0] ?? 9 : 8 }
+export function setSizeClaimed(x: ReadonlySet<string>): number { const q = (x: ReadonlySet<string>): x is Named<ReadonlySet<string>> => true; return q(x) ? x.size : 9 }
+export function setSizeChain(x: ReadonlySet<string> | undefined): number { const q = (x: ReadonlySet<string> | undefined): x is Named<ReadonlySet<string>> | undefined => true; return q(x) ? x?.size ?? 9 : 8 }
+export function mapSizeClaimed(x: ReadonlyMap<string, number>): number { const q = (x: ReadonlyMap<string, number>): x is Named<ReadonlyMap<string, number>> => true; return q(x) ? x.size : 9 }
+export function mapSizeChain(x: ReadonlyMap<string, number> | undefined): number { return x?.size ?? 9 }
+export function textElementClaimed(s: string): string { const q = (x: string): x is Named<string> => true; return q(s) ? s[0] ?? "none" : "" }

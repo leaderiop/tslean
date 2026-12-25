@@ -198,3 +198,50 @@ export function testedBranch(s: S | undefined): number { if (isMaybeTagged(s)) {
 export function comparedBranch(s: S | undefined): number { if (isMaybeTagged(s)) { return (s ? s : given) === undefined ? 1 : 2 } return 0 }
 export function andLeftBranch(s: S | undefined, d: A | undefined, t: boolean): string { if (isMaybeTagged(s)) { const c = (t ? s : d) && given; return c?._tag ?? "u" } return "" }
 export function andUntagged(x: KB): string { return isKA(x) ? kindTag(x && x) : "" }
+
+// T-P6-244: a field claimed of a value that is no record. `toBool` and `size` are names Lean has in the namespace of a type.
+type Lit = "a" | "b"
+enum Level { Low = "a", High = "b" }
+const enum Fixed { Low = "a", High = "b" }
+interface Truth { readonly toBool: boolean }
+interface Sized { readonly length: number }
+interface LaterDate extends Date { readonly z: number }
+interface NamedSet extends ReadonlySet<string> { readonly z: number }
+export function litTruth(x: Lit): boolean { const q = (x: Lit): x is Lit & Truth => x === "a"; return q(x) ? x.toBool : false }
+export function litOther(x: Lit): number { const q = (x: Lit): x is Lit & { readonly z: number } => true; return q(x) ? x.z : 0 }
+export function litSize(x: Lit): number { const q = (x: Lit): x is Lit & { readonly size: number } => true; return q(x) ? x.size : 0 }
+export function litChain(x: Lit | undefined): boolean { const q = (x: Lit | undefined): x is (Lit & Truth) | undefined => true; return q(x) ? x?.toBool ?? false : false }
+export function litNull(x: Lit | null): boolean { const q = (x: Lit | null): x is (Lit & Truth) | null => true; return q(x) ? x?.toBool ?? false : false }
+export function litBothNils(x: Lit | null | undefined): boolean { const q = (x: Lit | null | undefined): x is (Lit & Truth) | null | undefined => true; return q(x) ? x?.toBool ?? false : false }
+export function litTested(x: Lit): number { const q = (x: Lit): x is Lit & Truth => true; return q(x) && x.toBool ? 1 : 0 }
+export function litEither(x: Lit, y: Lit, f: boolean): boolean { const q = (x: Lit): x is Lit & Truth => true; return q(x) && q(y) ? (f ? x : y).toBool : false }
+export function litClosure(x: Lit): boolean { const q = (x: Lit): x is Lit & Truth => true; if (q(x)) { const f = (): boolean => x.toBool; return f() } return false }
+export function litAsserted(x: Lit): boolean { const q: (x: Lit) => asserts x is Lit & Truth = (x) => {}; q(x); return x.toBool }
+export function litOfText(x: string): boolean { const q = (x: string): x is Lit & Truth => true; return q(x) ? x.toBool : false }
+export function oneTruth(x: "a"): boolean { const q = (x: "a"): x is "a" & Truth => true; return q(x) ? x.toBool : false }
+export function oneNumberLength(x: 1): number { const q = (x: 1): x is 1 & Sized => true; return q(x) ? x.length : 0 }
+export function levelTruth(x: Level): boolean { const q = (x: Level): x is Level & Truth => true; return q(x) ? x.toBool : false }
+export function levelOther(x: Level): number { const q = (x: Level): x is Level & { readonly z: number } => true; return q(x) ? x.z : 0 }
+export function levelChain(x: Level | undefined): boolean { const q = (x: Level | undefined): x is (Level & Truth) | undefined => true; return q(x) ? x?.toBool ?? false : false }
+export function fixedTruth(x: Fixed): boolean { const q = (x: Fixed): x is Fixed & Truth => true; return q(x) ? x.toBool : false }
+export function dateOther(x: Date): number { const q = (x: Date): x is Date & { readonly z: number } => true; return q(x) ? x.z : 0 }
+export function dateChain(x: Date | undefined): number { const q = (x: Date | undefined): x is (Date & { readonly z: number }) | undefined => true; return q(x) ? x?.z ?? 0 : 0 }
+export function dateLoop(xs: readonly Date[]): number { const q = (x: Date): x is Date & { readonly z: number } => true; let n = 0; for (const x of xs) if (q(x)) n += x.z; return n }
+export function dateLength(x: Date): number { const q = (x: Date): x is Date & Sized => true; return q(x) ? x.length : 0 }
+export function dateSize(x: Date): number { const q = (x: Date): x is Date & { readonly size: number } => true; return q(x) ? x.size : 0 }
+export function dateKey(x: Date): number { const q = (x: Date): x is Date & { readonly z: number } => true; return q(x) ? x["z"] : 0 }
+export function dateLater(x: Date): number { const q = (x: Date): x is LaterDate => true; return q(x) ? x.z : 0 }
+export function setOther(x: ReadonlySet<string>): number { const q = (x: ReadonlySet<string>): x is ReadonlySet<string> & { readonly z: number } => true; return q(x) ? x.z : 0 }
+export function setChain(x: ReadonlySet<string> | undefined): number { const q = (x: ReadonlySet<string> | undefined): x is (ReadonlySet<string> & { readonly z: number }) | undefined => true; return q(x) ? x?.z ?? 0 : 0 }
+export function setLength(x: ReadonlySet<string>): number { const q = (x: ReadonlySet<string>): x is ReadonlySet<string> & Sized => true; return q(x) ? x.length : 0 }
+export function setKey(x: ReadonlySet<string>): number { const q = (x: ReadonlySet<string>): x is ReadonlySet<string> & { readonly z: number } => true; return q(x) ? x["z"] : 0 }
+export function setKeyChain(x: ReadonlySet<string> | undefined): number { const q = (x: ReadonlySet<string> | undefined): x is (ReadonlySet<string> & { readonly z: number }) | undefined => true; return q(x) ? x?.["z"] ?? 0 : 0 }
+export function setNamed(x: ReadonlySet<string>): number { const q = (x: ReadonlySet<string>): x is NamedSet => true; return q(x) ? x.z : 0 }
+export function listKey(xs: readonly number[]): number { const q = (x: readonly number[]): x is readonly number[] & { readonly z: number } => true; return q(xs) ? xs["z"] : 0 }
+export function textKey(s: string): number { const q = (x: string): x is string & { readonly z: number } => true; return q(s) ? s["z"] : 0 }
+export function numberLength(x: number): number { const q = (x: number): x is number & Sized => true; return q(x) ? x.length : 0 }
+export function numberLengthChain(x: number | undefined): number { const q = (x: number | undefined): x is (number & Sized) | undefined => true; return q(x) ? x?.length ?? 0 : 0 }
+export function bigintLength(x: bigint): number { const q = (x: bigint): x is bigint & Sized => true; return q(x) ? x.length : 0 }
+export function booleanLength(x: boolean): number { const q = (x: boolean): x is boolean & Sized => true; return q(x) ? x.length : 0 }
+export function setMember(x: ReadonlySet<string>): string { const q = (x: ReadonlySet<string>): x is ReadonlySet<string> & { readonly 0: string } => true; return q(x) ? x[0] : "" }
+export function setMemberChain(x: ReadonlySet<string> | undefined): string { const q = (x: ReadonlySet<string> | undefined): x is (ReadonlySet<string> & { readonly 0: string }) | undefined => true; return q(x) ? x?.[0] ?? "" : "" }

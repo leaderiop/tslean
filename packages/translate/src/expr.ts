@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, recordsOf, typeTable, variantName } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, recordsOf, resolveDecl, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -1040,12 +1040,6 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (mapReceiver(expr.obj.type, ctx) && expr.name !== "size") {
         return refuse("TSL-E500", `\`.${expr.name}\` of an ES \`Map\` value has no emission: a \`Map\` holds its entries apart from its properties, and its only property read is \`size\``)
       }
-      // A string, a number, a boolean or an array that a type predicate claims has a field (`s is string & { z: number }`): the Lean
-      // value holds its own kind only (T-P6-223).
-      const kind = presentType(expr.obj.type, ctx).k
-      if (expr.name !== "length" && ["str", "num", "bool", "bigint", "lit", "array"].includes(kind)) {
-        return refuse("TSL-E500", `the field \`.${expr.name}\` has no emission here: the value is a \`${kind}\`, which has no such field in the model (a type predicate or an intersection claims it)`)
-      }
       const obj = member ?? emitOperand(expr.obj, ctx, { lands: false })
       // A receiver that may be absent. The receiver's type decides, not the spelling: a `?.` on a receiver the checker
       // narrowed to present reads a Lean value that is no `Option`, so it is the plain read (T-P6-145).
@@ -1060,6 +1054,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
         if (expr.name !== "length") return refuse("TSL-E500", `the member \`.${expr.name}\` of a tuple has no emission (a tuple is a product; only \`length\` and literal-index reads are modelled)`)
         return { bindings: obj.bindings, doc: numLit(tupleReceiver.elems.length) }
+      }
+      const held = presentType(expr.obj.type, ctx)
+      if (!hasProperty(held, expr.name, ctx)) {
+        return refuse("TSL-E500", `the field \`.${expr.name}\` has no emission here: the value is a \`${typeName(held, ctx)}\`, which has no such field in the model (a type predicate or an intersection claims it)`)
       }
       // `o?.f` maps the projection over the option. A link after the `?.` one
       // (`o?.a.f`) is the same walk: the checker accepts a plain `.f` on the
@@ -1076,15 +1074,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const objDoc = chainOption(obj, expr.obj.type, declResolver(declsOf(ctx))).doc
         // `length` is a built-in member row (D-03), not a record projection:
         // `List.length` is a `Nat`, the row is the `JsNum` (`Array.length`).
-        const lengthRow = expr.name === "length" ? lengthRowOf(inner) : undefined
+        const lengthRow = expr.name === "length" ? lengthRowOf(held) : undefined
         if (lengthRow !== undefined) {
           return { bindings: obj.bindings, doc: raw(`(_root_.Option.map ${lengthRow} ${arg(objDoc)})`) }
         }
         const projection = `(fun o => o.${projName(expr.name)})`
         // A field that is the `unknown` carrier: `undefined` is one of its values, so an absent receiver reads as that value,
         // never as an option, as an absent element does (`emitIndex`, T-P6-210).
-        const held = fieldTypeOf(inner, expr.name, ctx)
-        if (held !== undefined && isUnknownType(held)) {
+        const field = fieldTypeOf(inner, expr.name, ctx)
+        if (field !== undefined && isUnknownType(field)) {
           return carrierAt({ bindings: obj.bindings, doc: raw(`((_root_.Option.map ${projection} ${arg(objDoc)}).getD TsLean.Unknown.undef)`) }, expr.type, ctx)
         }
         // bind when `f` is itself optional.
@@ -1098,7 +1096,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const call = combinator === "bind" ? `${arg(objDoc)} ${projection}` : `${projection} ${arg(objDoc)}`
         return { bindings: obj.bindings, doc: raw(`(_root_.Option.${combinator} ${call})`) }
       }
-      const plainLength = expr.name === "length" ? lengthRowOf(expr.obj.type) : undefined
+      const plainLength = expr.name === "length" ? lengthRowOf(held) : undefined
       if (plainLength !== undefined) return { bindings: obj.bindings, doc: raw(`(${plainLength} ${arg(obj.doc)})`) }
       const stored = fieldTypeOf(expr.obj.type, expr.name, ctx)
       // A field declared `T | null | undefined` (the carrier `TsLean.Nilable`, T-P6-56, review F1) read where the checker
@@ -3053,6 +3051,12 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   const payload = chainPayload(expr.arr.type, types)
   const chained = payload !== undefined
   const receiver = payload ?? types.resolve(expr.arr.type)
+  // Only a string and an array have elements, at a number: a key of anything else, or a string key, names a property, which a
+  // type predicate may claim (`x["z"]`, T-P6-244).
+  if (!["str", "array"].includes(receiver.k) || !isNumberPayload(presentType(expr.index.type, ctx))) {
+    const key = expr.index.k === "lit" ? JSON.stringify(expr.index.value) : "…"
+    return refuse("TSL-E500", `the read \`[${key}]\` of a \`${typeName(receiver, ctx)}\` has no emission: a string and an array are read at a number, and nothing else is read by a key`)
+  }
   const fn = receiver.k === "str" ? "TsLean.JsString.get" : "TsLean.Array.getIndex"
   // `xs: (W | undefined)[]`: `getIndex` is `Option (Option W)`, and an element `undefined` and an index out of range are
   // one JavaScript value, so the read is joined here, once, for the plain, the chained and the effectful form below.
@@ -3642,7 +3646,24 @@ function lengthRowOf(type: TsirType): string | undefined {
   return undefined
 }
 
-/** Is the record field `name` of `type` itself optional (`Option _`)? */
+/** Does a Lean value of the present type `type` answer a read of the property `name` (T-P6-223, T-P6-244)? A record does for the
+ * fields it declares, and a string, an array, a set and a map for the one property the model gives each. The Lean value of any
+ * other type has no property, whatever a type predicate or an intersection claims of it, and Lean's own projection must not be
+ * asked: `x.toBool` finds every function of the namespace of the type, `TsLean.JsString.toBool` for one. A tagged union, the
+ * tag of a variant, a plain object and a tuple are read before. */
+function hasProperty(type: TsirType, name: string, ctx: DeclarationScope): boolean {
+  if (fieldTypeOf(type, name, ctx) !== undefined) return true
+  if (name === "size") return type.k === "set" || type.k === "map"
+  return name === "length" && (type.k === "str" || type.k === "array" || (type.k === "lit" && typeof type.value === "string") || resolveDecl(type, declsOf(ctx))?.k === "enum")
+}
+
+/** What a refusal calls the type `type`: the name it is declared by, or its kind. */
+function typeName(type: TsirType, ctx: DeclarationScope): string {
+  if (type.k === "ref") return resolveDecl(type, declsOf(ctx))?.name ?? type.k
+  if (type.k !== "opaque") return type.k
+  return type.origin.k === "package" ? type.origin.export : type.origin.name
+}
+
 /** The value type of field `name` of the record `type` names (through aliases; an optional field is its option), or
  * `undefined` when `type` is no record or has no such field. */
 function fieldTypeOf(type: TsirType, name: string, ctx: DeclarationScope): TsirType | undefined {
@@ -3650,6 +3671,7 @@ function fieldTypeOf(type: TsirType, name: string, ctx: DeclarationScope): TsirT
   return field === undefined ? undefined : fieldValueType(field)
 }
 
+/** Is the record field `name` of `type` itself optional (`Option _`)? */
 function isOptionFieldOf(type: TsirType, name: string, ctx: DeclarationScope): boolean {
   const field = recordDecl(type, ctx)?.fields.find((f) => f.name === name)
   return field !== undefined && (field.optional || isOptionType(field.type))
