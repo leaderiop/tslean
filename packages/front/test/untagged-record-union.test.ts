@@ -150,13 +150,13 @@ describe("what stays refused (T-P6-160)", () => {
     for (const name of ["fromWhole", "fromLiteral"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
   })
 
-  it("a read the checker narrowed to a member, by an assignment or a predicate: TSL-E305; the `in` operator: TSL-E201", async () => {
+  it("a read the checker narrowed to a member, by an assignment or a predicate, is the present field of a named place (T-P6-178); elsewhere TSL-E305", async () => {
     const e = await extracted()
-    const reads = ["assigned", "parameter", "optionalParameter", "besideParameter", "fieldRead", "optionalFieldRead", "elementRead", "indexRead", "lambdaRead", "tupleRead", "constantRead", "chainedField", "chainedElement"]
+    for (const name of ["assigned", "parameter", "optionalParameter", "besideParameter", "fieldRead", "optionalFieldRead", "elementRead", "lambdaRead", "constantRead", "presence"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
+    const reads = ["indexRead", "tupleRead", "chainedField", "chainedElement"]
     refused(e, reads, "TSL-E305")
     for (const name of reads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
     expect(outcome(e, "exactRead")).toMatchObject({ status: "extracted" })
-    refused(e, ["presence"], "TSL-E201")
   })
 
   it("a generic body that reads a field a member of its instance leaves out: TSL-E305 at the instance", async () => {

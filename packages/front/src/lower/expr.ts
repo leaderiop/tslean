@@ -17,7 +17,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, alignFunctionParams, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, alignFunctionParams, fieldValueType, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -34,7 +34,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
-import { RelatedPairs, holdsOpenRecord, noteArgumentNarrowings, type ArgumentNarrowing } from "../ownership/exact.ts"
+import { RelatedPairs, holdsOpenRecord, noteArgumentNarrowings, openRecordOf, typeKey, type ArgumentNarrowing } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, elementNameType, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
@@ -298,7 +298,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     // A module-level mutable binding is shared state across an `await` (T-P5-05: TSL-E308).
     const shared = crossAwaitStateRefusal(ctx, node)
     if (shared !== undefined) return shared
-    const type = deferredType(typeAt(ctx, node))
+    const type = wholeAtOpenRecord(ctx, node, deferredType(typeAt(ctx, node)))
     return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
   }
   const local = localOf(ctx, node, shorthand)
@@ -325,7 +325,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
       return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
     }
     const type = "type" in typed ? typed.type : (declared ?? deferredType(typed))
-    return { k: "var", ref: local, type, span: ctxSpan(ctx, node) }
+    return { k: "var", ref: local, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
   if (model !== undefined) return libConst(ctx, node, model)
@@ -572,7 +572,51 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
     if (read !== type && "code" in read) return read
     return { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
-  return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
+  if (optionalChain) return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
+  return { k: "field", obj: atOpenRecord(ctx, view.expression, obj, name, type), name, optionalChain, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
+}
+
+/** The node whose symbol declares the place `node` reads (parentheses skipped): a name, or the property of `o.f`. */
+function placeName(node: Node): Node | undefined {
+  const place = stripParens(node)
+  if (place.kind === SyntaxKind.Identifier) return place
+  if (place.kind !== SyntaxKind.PropertyAccessExpression) return undefined
+  const view = place as unknown as { readonly name: Node; readonly questionDotToken?: unknown }
+  return view.questionDotToken === undefined ? view.name : undefined
+}
+
+/** The open record the place `node` reads is declared at, absent or not, alone or beside primitives (T-P6-160). */
+function declaredOpenRecord(ctx: LowerContext, node: Node): ReturnType<typeof openRecordOf> {
+  const place = placeName(node)
+  const declared = place === undefined ? undefined : declaredTypeOf(ctx, place)
+  return declared === undefined ? undefined : openRecordOf(declared, declarations(ctx.types))
+}
+
+/** The type of the whole read `node`, which the checker types `type`: the open record its place is declared at (records with no
+ * tag, T-P6-160) where the checker narrowed it to a member and the context takes the union itself, so that nothing reads the
+ * narrowing: `f(x)` with `f: (x: StyleObj) => …` after `const x: StyleObj = { date }` (T-P6-178). Else `type`. */
+function wholeAtOpenRecord(ctx: LowerContext, node: Node, type: TsirType): TsirType {
+  const decls = declarations(ctx.types)
+  const record = isTypeDiagnostic(type) ? undefined : recordOf(type, decls)
+  const open = record === undefined ? undefined : declaredOpenRecord(ctx, node)
+  if (record === undefined || open === undefined || open.id === record.id) return type
+  const context = contextualType(ctx, node)
+  return context !== undefined && openRecordOf(context, decls)?.id === open.id ? { k: "ref", decl: open.id } : type
+}
+
+/** The receiver `obj` of a read `node.name` typed `read`, at the open record the place is declared at (records with no tag,
+ * T-P6-160) where the checker narrowed it: `x.date` after `"date" in x`, after `const x: StyleObj = { date }` or after a type
+ * predicate (T-P6-178). The narrowed member has no value of its own in the model, so the field is read from the record, as
+ * the present field: the translator unwraps it, and a wrong narrowing is a model failure. Any other receiver, and a read at
+ * another type than the field's, is returned as it is (`narrowedOpenRecord`, `ownership/exact.ts`, refuses it). */
+function atOpenRecord(ctx: LowerContext, node: Node, obj: TsirExpr, name: string, read: TsirType): TsirExpr {
+  if (obj.k !== "var" && obj.k !== "field") return obj
+  if (isTypeDiagnostic(obj.type) || isTypeDiagnostic(read) || obj.type.k === "option") return obj
+  const open = declaredOpenRecord(ctx, node)
+  const slot = open?.fields.find((field) => field.name === name)
+  if (open === undefined || slot === undefined) return obj
+  const held = slot.optional ? optionPayload(fieldValueType(slot)) : slot.type
+  return typeKey(held) === typeKey(read) ? { ...obj, type: { k: "ref", decl: open.id } } : obj
 }
 
 /** Is `node` (`o.f`, no `?.`) a read of a property DECLARED as a required `unknown`, the field the type mapper maps to
@@ -724,7 +768,8 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (name !== undefined) {
     if (typeof name !== "string") return name
     const optionalChain = view.questionDotToken !== undefined
-    return { k: "field", obj: arr, name, optionalChain, type: deferredType(typeAt(ctx, node)), span: ctxSpan(ctx, node) }
+    const type = deferredType(typeAt(ctx, node))
+    return { k: "field", obj: optionalChain ? arr : atOpenRecord(ctx, view.expression, arr, name, type), name, optionalChain, type, span: ctxSpan(ctx, node) }
   }
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index
@@ -2565,6 +2610,33 @@ function lowerInOfUnknown(ctx: LowerContext, node: Node, left: Node, right: Node
   return lowerOpaqueCall(ctx, site, { libCall: { model: REFLECT_HAS, form: selected.form.id, receiver: null, args: [object, key], type } }, node, "`in`")
 }
 
+/** `"f" in x` (ECMA-262 §13.10.1) where `x` is records with no tag (T-P6-160) and `f` a field that some members require and
+ * the others leave out (T-P6-178): the presence of the field in the open record, `x.f !== undefined`. The field admits no nil
+ * (`mapUntaggedRecords`), so a present one is never `undefined`. A value typed as a member without `f` may still hold an `f`,
+ * where HasProperty is `true`: `ownership/exact.ts` locates the reliance that excludes it. The key is a constant and is read
+ * after no effect. `undefined` for every other `in`: another key (one no member declares, one that every member requires, one
+ * optional where it is declared, whose own `undefined` is present), another object: TSL-E201 at the caller. */
+function lowerInOfUntagged(ctx: LowerContext, node: Node, left: Node, right: Node): Lowered | undefined {
+  const name = constantKeyValue(ctx, left, 0)
+  if (typeof name !== "string") return undefined
+  const place = placeName(right)
+  const symbol = place === undefined ? undefined : certain(() => ctx.adapter.symbolAt(place))
+  const declared = symbol === undefined ? certain(() => ctx.adapter.typeAt(right)) : certain(() => ctx.adapter.typeOfSymbol(symbol))
+  if (declared === undefined) return undefined
+  const mapped = mapType(ctx.types, declared, right, 0)
+  const open = isTypeDiagnostic(mapped) ? undefined : openRecordOf(mapped, declarations(ctx.types))
+  const slot = open?.fields.find((field) => field.name === name)
+  if (open === undefined || slot?.optional !== true) return undefined
+  const declaring = (certain(() => ctx.adapter.unionParts(declared)) ?? [declared]).flatMap((part) => certain(() => ctx.adapter.properties(part)).filter((prop) => ctx.adapter.symbolName(prop) === name))
+  if (declaring.length === 0 || declaring.some((prop) => ctx.adapter.symbolFacts(prop).has("optional"))) return undefined
+  const object = lowerExpr(ctx, right)
+  if (isDiagnostic(object)) return object
+  const span = ctxSpan(ctx, node)
+  const obj: TsirExpr = place === undefined ? object : { ...object, type: { k: "ref", decl: open.id } }
+  const field: TsirExpr = { k: "field", obj, name, optionalChain: false, type: fieldValueType(slot), span }
+  return { k: "eq", strict: true, negate: true, l: field, r: libConstUndefined(span), type: { k: "bool" }, span }
+}
+
 /** The TSL-E200 detail: the loose equalities that stay refused (T-P6-68). */
 const LOOSE_EQUALITY_REFUSAL = "loose equality whose operands are not both of one primitive type (`number`, `string` or `boolean`, literals included) coerces (ECMA-262 §7.2.14 steps 2-14): use `===` / `!==`"
 
@@ -2649,7 +2721,7 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     written === SyntaxKind.EqualsEqualsToken ? SyntaxKind.EqualsEqualsEqualsToken :
     written === SyntaxKind.ExclamationEqualsToken ? SyntaxKind.ExclamationEqualsEqualsToken : written
   if (operator === SyntaxKind.InKeyword) {
-    return lowerInOfUnknown(ctx, node, left, right) ?? refuseExpr(ctx, "TSL-E201", node, "`in` operator")
+    return lowerInOfUnknown(ctx, node, left, right) ?? lowerInOfUntagged(ctx, node, left, right) ?? refuseExpr(ctx, "TSL-E201", node, "`in` operator")
   }
   if (operator === SyntaxKind.CommaToken) {
     return refuseExpr(ctx, "TSL-E204", node, "comma operator")

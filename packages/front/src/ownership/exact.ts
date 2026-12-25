@@ -624,7 +624,7 @@ function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>)
 
 /** Canonical type key without `readonly` (a readonly and a mutable array are
  * the same Lean type, and the translator converts neither). */
-const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
+export const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
 
 /** The pairs of types one walk of a flow relation has related (T-P6-82), and the answer to "is this one new?". A walk stops
  * at a pair it met before, never at a depth: the first visit relates everything below the pair, so a second one finds
@@ -1133,13 +1133,25 @@ function narrowedPart(stored: TsirType, read: TsirType, decls: ReadonlyMap<strin
   return first(partsOf(own, decls).flatMap((part, i) => (into[i] === undefined ? [] : [[part, into[i]] as const])))
 }
 
+/** The open record (records with no tag, T-P6-160) a value of `type` is, absent or not, alone or beside primitives. */
+export function openRecordOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
+  const record = recordOf(recordMemberType(type, decls) ?? presentPart(type, decls), decls)
+  return record === undefined || record.exact ? undefined : record
+}
+
 /** The optional field of an open record (records with no tag, T-P6-160) that `expr` reads: a member of the union leaves it
- * out, so the value there may be of any type. The checker allows the read in a generic body only, whose type parameter an
- * instance puts the union at: `<T extends { a?: S }>(t: T) => t.a`. */
+ * out, so the value there may be of any type. */
 function undeclaredRead(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
   if (expr.k !== "field") return undefined
-  const record = recordOf(presentPart(expr.obj.type, decls), decls)
-  return record !== undefined && !record.exact && record.fields.some((field) => field.name === expr.name && field.optional) ? record : undefined
+  const record = openRecordOf(expr.obj.type, decls)
+  return record?.fields.some((field) => field.name === expr.name && field.optional) === true ? record : undefined
+}
+
+/** The value `expr` compares with `undefined`: `x.f !== undefined`, which `"f" in x` lowers to (T-P6-178). */
+function presenceTested(expr: TsirExpr): TsirExpr | undefined {
+  if (expr.k !== "eq") return undefined
+  const isUndefined = (side: TsirExpr): boolean => side.k === "libConst" && side.type.k === "undef"
+  return isUndefined(expr.r) ? expr.l : isUndefined(expr.l) ? expr.r : undefined
 }
 
 /** A short rendering of a type for a finding. */
@@ -1295,14 +1307,29 @@ export function analyzeExactness(
       const target = describeType(site.to, decls)
       report(`widening of ${describeValue(site.value)} to ${target} reads \`${gap}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
     }
+    // The fields whose presence is tested, noted at the comparison, which the walk visits before its operands.
+    const tests = new Set<TsirExpr>()
     // One total walk: every reflective call and every spread construction,
     // in every position (T-P0-38).
     visit({
       expr: (expr) => {
         const open = narrowedOpenRecord(expr, locals, decls)
         if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6, T-P6-160)`)
+        const present = presenceTested(expr)
+        if (present !== undefined) tests.add(present)
         const left = undeclaredRead(expr, decls)
-        if (left !== undefined && expr.k === "field") report(`${describeValue(expr)} reads \`${expr.name}\`, which a member of the records with no tag ${left.name} may not declare, so the value there may be of any type (spec 007 §6, T-P6-160)`)
+        if (left !== undefined && expr.k === "field") {
+          // The presence of the field, and the field where a test, an assignment or a predicate says that it is present
+          // (T-P6-178). Of a value built here every key is known; any other may hold what its member does not declare.
+          if (!tests.has(expr) && expr.type.k === "option") report(`${describeValue(expr)} reads \`${expr.name}\`, which a member of the records with no tag ${left.name} may not declare, so the value there may be of any type (spec 007 §6, T-P6-160)`)
+          else if (!flowExact(expr.obj, undefined, shallowCtx)) {
+            direct.push({
+              decl,
+              span: expr.span,
+              note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): a value typed as a member of the records with no tag ${left.name} that does not declare \`${expr.name}\` holds no property of that name, own or inherited, so ${tests.has(expr) ? "its presence" : "its value"} is the declared field's (spec 007 §6)`,
+            })
+          }
+        }
         for (const read of reflectiveReads(expr)) check(read.value, read.deep, "reflective operation")
         const tested = expr.k === "typeTest" ? testedRecordMember(expr, decls) : undefined
         if (tested !== undefined) {

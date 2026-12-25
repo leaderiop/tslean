@@ -105,7 +105,7 @@ export const fromWhole = (x: { date: S; time: S }): StyleObj => x
 export const fromLiteral = (): StyleObj => ({ time: "full" })
 export const intoBeside = (x: { date: S }): string | StyleObj => x
 
-// The checker narrows a read to a member the model does not hold: TSL-E305.
+// The checker narrows a read to a member: the present field of the record where the place has a name (T-P6-178), else TSL-E305.
 const isDate = (x: StyleObj): x is { date: S } => true
 export function assigned(): S {
   const x: StyleObj = { date: "full" }
