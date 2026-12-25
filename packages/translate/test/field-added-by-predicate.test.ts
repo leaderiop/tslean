@@ -363,14 +363,20 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
   it("reads the property of the type an alias names, and names the type of a package that has none", () => {
     const [span, num] = [{ file: "input.ts", start: 0, end: 0, line: 1, column: 1 }, { k: "num" } as const]
     const list = { k: "ref", decl: "t:input.ts#L" } as TsirType
-    const read = (type: TsirType, name: string, result: TsirType = num): string => {
-      const { outcome, bodyLines } = translateOne({ expr: { k: "field", obj: { k: "var", ref: "l:x", type, span }, name, optionalChain: type.k === "option", type: result, span } as unknown as TsirExpr }, { params: { x: type }, types: [{ k: "alias", id: "t:input.ts#L", name: "L", target: { k: "array", elem: num, readonly: true } } as unknown as TsirTypeDecl] })
+    const at = { k: "ref", decl: "t:input.ts#At" } as TsirType
+    const types = [{ k: "alias", id: "t:input.ts#L", name: "L", target: { k: "array", elem: num, readonly: true } }, { k: "alias", id: "t:input.ts#At", name: "At", target: num }, { k: "typeofUnion", id: "t:input.ts#Kinds", name: "Kinds", members: [{ k: "str" }, num] }] as unknown as readonly TsirTypeDecl[]
+    const emit = (expr: unknown, params: Readonly<Record<string, TsirType>>): string => {
+      const { outcome, bodyLines } = translateOne({ expr: expr as TsirExpr }, { params, types })
       return outcome.status === "emitted" ? bodyLines.join("\n") : outcome.detail
     }
+    const local = (name: string, type: TsirType): unknown => ({ k: "var", ref: `l:${name}`, type, span })
+    const read = (type: TsirType, name: string, result: TsirType = num): string => emit({ k: "field", obj: local("x", type), name, optionalChain: type.k === "option", type: result, span }, { x: type })
     const optional = { k: "option", some: list, none: "undef" } as const
     expect(read(list, "length")).toContain("(TsLean.Array.length x)")
     expect(read(optional, "length", { k: "option", some: num, none: "undef" })).toContain("(_root_.Option.map TsLean.Array.length x)")
     expect(read(list, "isEmpty")).toContain(OF_KIND("array", ".isEmpty"))
+    expect(read({ k: "ref", decl: "t:input.ts#Kinds" } as TsirType, "length")).toContain(OF_KIND("Kinds", ".length"))
+    expect(emit({ k: "index", arr: local("x", list), index: local("i", at), type: { k: "option", some: num, none: "undef" }, span }, { x: list, i: at })).toContain("return TsLean.Array.getIndex x i")
     expect(read({ k: "opaque", origin: { k: "package", pkg: "p", module: "p", export: "Token" } }, "z")).toContain(OF_KIND("Token"))
   })
 
