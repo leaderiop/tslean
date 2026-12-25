@@ -30,7 +30,7 @@
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/lower/module.ts|const unionMembers = certain(() => ctx.adapter.unionParts(restType)): read 6 in panic-packages/rest",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/lower/module.ts|const memberIsArray = members.map((member) => certain(() => ctx.adapter.typeFacts(member).has(\"array\"))): read 15 in panic-packages/rest",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/map-type.ts|const partSymbol = certain(() => ctx.adapter.typeSymbol(part)): read 0 recurring in panic-survivors",
-    "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/map-type.ts|const ownerSymbol = certain(() => ctx.adapter.parentSymbol(partSymbol)): read 0 recurring in panic-survivors",
+    "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/classes.ts|const owner = member ? certain(() => adapter.parentSymbol(symbol)) : symbol: read 0 recurring in panic-survivors",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/structural.ts|certain(() => ctx.adapter.indexInfos(type)).length === 0 &&: read 34 in panic-packages/rest",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/structural.ts|const symbol = certain(() => ctx.adapter.typeSymbol(type)): read 91 in panic-packages/rest",
     "the 17 reached survivors of the bounded sweep each have a fixture or a proof (T-CHK-13) > every entry names wraps that still exist in the swept files",
