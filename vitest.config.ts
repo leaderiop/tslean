@@ -108,6 +108,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/math-computed-member.test.ts",
   "packages/translate/test/loose-equality-same-type.test.ts",
   "packages/translate/test/negated-option-in-union-test.test.ts",
+  "packages/translate/test/nilable-operand-of-or.test.ts",
   "packages/translate/test/optional-chain-in-union-test.test.ts",
   "packages/translate/test/open-function-types.test.ts",
   "packages/translate/test/shadowed-unknown-narrowing.test.ts",

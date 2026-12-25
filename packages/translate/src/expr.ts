@@ -804,8 +804,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // is present (`??`) or truthy (`||`), and `b` for either nil, so the left operand is read through `val?` (both nils
       // `none`) and the expression is the one over `T | undefined`. `a && b` yields a falsy `a` itself, which may be
       // either nil: refused.
-      const lBoth = bothOption(expr.l.type, ctx)
-      if (lBoth !== undefined) return nilableLogic(expr, lBoth, ctx)
+      if (bothOption(expr.l.type, ctx) !== undefined) return nilableLogic(expr, ctx)
       // T-OUT-23: a long chain of one operator is emitted flat (`flatChain`), not one nesting level per operand.
       const chain = flatChain(expr, ctx)
       if (chain !== undefined) return chain
@@ -1972,13 +1971,13 @@ function bothOption(type: TsirType, ctx: DeclarationScope): Extract<TsirType, { 
 /** `a ?? b` / `a || b` with a `T | null | undefined` left operand (T-P6-56): both nils select `b` (ECMA-262 §13.13.2,
  * §7.1.2), so `a` is read through `TsLean.Nilable.val?` and the expression is emitted as the one over `T | undefined`
  * (`a`'s payload, its absent value `undefined`). `a && b` yields a falsy `a` itself, whichever nil it is: refused. */
-function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, lBoth: Extract<TsirType, { readonly k: "option" }>, ctx: DeclarationScope): Emission {
+function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission {
   if (expr.op === "and") return refuse("TSL-E500", "`&&` whose left operand is `T | null | undefined` has no emission: its value is the falsy operand itself, `null` or `undefined`")
-  // The present payload converted to the result's (`a || b` / `a ?? b` with a non-option result) or kept (an option
-  // result: `a ?? b` with an option `b`).
+  // The present payload is converted to the result's: the result itself, or its payload when it is an option (`q || a`
+  // with `a: number | undefined`), which may be a wider union than the operand's own (T-P6-184).
   const resultBoth = bothOption(expr.type, ctx)
   if (resultBoth !== undefined) return refuse("TSL-E500", `\`${expr.op === "or" ? "||" : "??"}\` whose value is \`T | null | undefined\` has no emission`)
-  const payload: TsirType = expr.type.k === "option" ? lBoth.some : expr.type
+  const payload: TsirType = expr.type.k === "option" ? expr.type.some : expr.type
   const l = emitExpr(expr.l, ctx, { to: { k: "option", some: payload, none: "both" } })
   const lOption: Emission = { bindings: l.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(l.doc)})`) }
   const asUndef: TsirType = { k: "option", some: payload, none: "undef" }
@@ -2000,7 +1999,37 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, lBoth: E
   }
   // `a || b`: tested as the option of the result it now is (`valueLogic`'s optional left operand).
   const view = { ...expr, l: { ...expr.l, type: asUndef } } as Extract<TsirExpr, { readonly k: "logic" }>
-  return valueLogic(view, lOption, emitExpr(expr.r, ctx), view.l.type, ctx)
+  return valueLogic(view, lOption, emitExpr(expr.r, ctx), view.l.type, ctx, (term) => {
+    const present = ctx.names.fresh("present")
+    const some = kindTruthiness(present, payload, ctx)
+    return some === undefined ? undefined : optionTest(term, present, payload, some, ctx)
+  })
+}
+
+/** {@link truthiness} of a value held in the Lean type of `type`, of which `type` may say too much: the type of `q || 5` with
+ * `q: 0 | null | undefined` is `5`, always truthy, and the `0` it holds before the test was yielded (T-P6-184). A literal is
+ * tested as its kind, in a union of primitive members too: ToBoolean is a function of the value alone (ECMA-262 §7.1.2). */
+function kindTruthiness(term: string, type: TsirType, ctx: DeclarationScope): string | undefined {
+  const decls = declsOf(ctx)
+  const kind = (t: TsirType): TsirType => {
+    const at = declResolver(decls).resolve(t)
+    return at.k !== "lit" ? t : typeof at.value === "string" ? { k: "str" } : typeof at.value === "number" ? { k: "num" } : { k: "bool" }
+  }
+  const union = typeofUnionOf(type, decls)
+  return union === undefined ? truthiness(term, kind(type), ctx) : memberTest(term, union, (_, member) => kind(member), ctx)
+}
+
+/** The truthiness of the value `term` of a union of primitive members: one arm per constructor, the member tested at the
+ * type `at` gives for its tag. `undefined` when a member has no test. */
+function memberTest(term: string, union: NonNullable<ReturnType<typeof typeofUnionOf>>, at: (tag: string, member: TsirType) => TsirType, ctx: DeclarationScope): string | undefined {
+  const tags = memberTags(union, declsOf(ctx))
+  const arms: string[] = []
+  for (const [i, member] of union.members.entries()) {
+    const truth = truthiness("v", at(tags[i]!, member), ctx)
+    if (truth === undefined) return undefined
+    arms.push(`| .${tags[i]} ${/(?<![\w'])v(?![\w'])/.test(truth) ? "v" : "_"} => ${truth}`)
+  }
+  return `(match ${term} with ${arms.join(" ")})`
 }
 
 /** `a ?? b` over option operands at an option result, from the operands' emissions. At a `T | null | undefined` result
@@ -2131,8 +2160,16 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
  * `Option` of the result (`x || 0`, or `Option.map .number x` for `x || s`); a
  * truthy `a` is present, so it is unwrapped (a model failure if not, never a
  * wrong value). A shape with no single carrier (`0 || ""`) or no test over the
- * left operand where it lands is refused. */
-function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, landed: TsirType, ctx: DeclarationScope): Emission {
+ * left operand where it lands is refused. `leftTest` is the test of the left value
+ * when the caller converted it itself ({@link nilableLogic}). */
+function valueLogic(
+  expr: Extract<TsirExpr, { readonly k: "logic" }>,
+  l: Emission,
+  r: Emission,
+  landed: TsirType,
+  ctx: DeclarationScope,
+  leftTest?: (term: string) => string | undefined,
+): Emission {
   // Both operands were converted to the result's type at their flow sites (`emitExpr`): a pair with no single
   // carrier never gets here. An optional `a` of `a || b` lands at `Option` of the result and is unwrapped below.
   const optionL = expr.op === "or" && expr.l.type.k === "option" && expr.type.k !== "option"
@@ -2146,7 +2183,7 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
   // `boolean` `c` and an optional result bind `some c` (T-BLT-32, T-FLOW-32), `n || p` binds `some n` (C01.26), `c || n`
   // binds `.boolean c` of a `Sum` (T-FLOW-32 F3), and the optional `a` of `a || b` binds `Option` of the result (F4).
   // Any other landing has no test over the left operand's value, so the shape is refused, never emitted ill-typed.
-  const landedTestOf = landedTest(expr, landed, optionL, ctx)
+  const landedTestOf = leftTest ?? landedTest(expr, landed, optionL, ctx)
   if (landedTestOf === undefined) {
     return refuse("TSL-E500", `the left operand of \`${expr.op === "or" ? "||" : "&&"}\` (\`${tyOf(expr.l.type, ctx)}\`) lands at the result's \`${optionL ? `(Option ${tyOf(expr.type, ctx)})` : tyOf(landed, ctx)}\`, neither its own Lean type, an \`Option\` of it, nor a variant of a union: no single Lean carrier`)
   }
@@ -2180,6 +2217,8 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
  * - for an optional `a` of `a || b` with a non-optional result (`optionL`), `Option` of the result: its payload either
  *   has the result's Lean type (`x || 0`) or is the `.<tag>` variant of the result's union (`x || s`).
  *
+ * The `Option` is a `TsLean.Nilable` when the result is `T | null | undefined` (`n || q`, T-P6-184): it is read through `val?`.
+ *
  * The left operand's own value is always tested at its OWN type (`L`, or `L`'s payload), never at the member or the
  * payload of the result: the checker drops the left operand's falsy part from the result's type (`0 || 5` is typed `5`,
  * `s || n` for `s: "" | "a"` is `"a" | number`), so a test at the result's would fold to `true` and take the falsy one. The
@@ -2202,16 +2241,7 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
     const tag = memberTagOf(ownType, decls)
     // A union without a member of the left operand's tag has no conversion into it (`convert.ts#intoTypeofUnion`).
     if (union === undefined || tag === undefined) return undefined
-    const tags = memberTags(union, decls)
-    return (term) => {
-      const arms: string[] = []
-      for (const [i, member] of union.members.entries()) {
-        const truth = truthiness("v", tags[i] === tag ? ownType : member, ctx)
-        if (truth === undefined) return undefined
-        arms.push(`| .${tags[i]} ${/(?<![\w'])v(?![\w'])/.test(truth) ? "v" : "_"} => ${truth}`)
-      }
-      return `(match ${term} with ${arms.join(" ")})`
-    }
+    return (term) => memberTest(term, union, (at, member) => (at === tag ? ownType : member), ctx)
   }
   if (optionL) {
     // `optionL` holds only for an `option` left operand (the `k` test narrows it for the compiler).
@@ -2224,7 +2254,9 @@ function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: Ts
   const at = resolve(landed)
   if (at.k !== "option") return undefined
   const inner = asHeld(expr.l.type, at.some)
-  return inner === undefined ? undefined : inOption(at.some, inner)
+  if (inner === undefined) return undefined
+  const test = inOption(at.some, inner)
+  return at.none === "both" ? (term) => test(`(TsLean.Nilable.val? ${term})`) : test
 }
 
 /** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17

@@ -3,7 +3,7 @@ id: T-P6-184
 title: "`a || b` with a `T | null | undefined` operand is emitted, and Lean rejects the function"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf163-impl-T-P6-184
 claimed_at: 2026-12-25T05:47Z
 size: S
