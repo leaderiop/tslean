@@ -3,7 +3,7 @@ id: T-P6-222
 title: "A constant that reads a long text (`T.length + 1` with 200 units) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf179-impl-T-P6-222
 claimed_at: 2026-12-25T15:02Z
 size: S
@@ -113,3 +113,23 @@ export const textLength = text.length + 1
   4. `append` copies its first operand when compiled, where it extended the array in place: `@[csimp]` is forbidden in the audited library. Check-step 80 (27604 DRT cases) showed no divergence; no separate benchmark was made.
 - Open: T-P6-227 (the depth budget, the `sort()` rows and the power threshold still describe the elaborator), T-P6-228 (`text[0]` of a text of a literal type is emitted as an array read).
 - Next: the reviewer runs the whole suites of `packages/translate` and `packages/cli` (§9.2 rule 3), and `--step 76-lake-proofs`.
+
+### 2026-12-25T16:39Z · wf179-rev-T-P6-222 · review → in-progress (changes requested)
+- Verdict: changes requested. One defect in the code, reproduced in real Lean; the rest of the review is clean.
+- Findings:
+  - [ ] **F1. `split` is charged less than Lean evaluates, so a constant the run says completes is rejected by Lean and the whole module fails (the Goal of this task).** `splitRow` charges the bytes of the text and of the separator. `JsString.splitGo` / `findFrom` compare the separator at every position of the text, which costs the sum of the units they share from each position. Measured with `A` = 1200 × `a` (`TSL_LEAN_PROBE_CACHE=off`, 1-minute load 32 to 48):
+    - separator 600 × `b`: type checking 1.5 s;
+    - separator 100 × `a` + `b`: 11.5 s;
+    - separator 600 × `a` + `b`: 75.8 s, for one `A.split(…).length + 1` whose count is 1801 of 10000;
+    - `A.split(s600).length + A.split(s601).length + A.split(s602).length + A.split(s603).length + 1` (`sN` = N × `a` + `b`; count about 7200): emitted, then `(deterministic) timeout …, maximum number of heartbeats (200000) has been reached`, and the module fails.
+    The comment of `TEXT_BUDGET` ("It bounds the time … whatever the form") is false for this form. Fix the rule: count what the search compares through the same counter (`spend`, as `keyed` does with `sharedPrefix` for keys), at the positions `splitGo` visits, or give the library a search that is linear in the kernel with no statement changed. Add rows: the count of a `split` whose separator matches in part, one that matches whole, the refusal of the four-split constant above, and Node's value in Lean just below the budget.
+  - [ ] **F2. A template of many parts read by a constant is emitted and rejected** (`` `x${B}x${B}…`.length + 1 ``, 1200 parts, 1200 bytes in all: `maximum recursion depth has been reached`). A function that returns the length of the same template fails the same way, so the cause is the depth of the emitted term (`funs.ts#ELABORATION_BUDGET`), not the units of a text. File a task for it (§6 step 5), unless one covers it; no fix is asked here.
+- Checked, no finding:
+  - diff against the task, touches (`--touches-diff` exit 0, 30 paths), tracker diff empty. Deviations 1, 2, 3 and 5 accepted. Deviation 4 accepted: `Array` append reduces quadratically in the kernel, and `@[csimp]` is forbidden.
+  - `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, 58 tests; `gen-corpus-lean.mjs --check` → exit 0
+  - `constant-initialiser-17`, `constant-from-plain-object`, `es-global-functions`, `model-run`, `constant-calls-function` → exit 0, 113 tests; `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0; `--step 76-lake-proofs` → passed
+  - `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `check-lean-axioms` for `TsLean` and `TsLeanProofs` → exit 0
+  - 14 mutants of `model-run.ts` (both limits by one, nil guard, shared prefix of the keys and of the key sought, lone key of a plain object, text of a known constant, reset and restore of the count, surrogates, separator, `<`, spread of a set, texts of a map) → all killed
+  - About 60 constants at or near the limits against real Lean and Node (nested `trim`, escapes and control characters in `JSON.stringify`, leading zeros and blanks in `Number` / `parseInt` / `parseFloat`, eight reads of 1200 bytes, comparisons that differ at the last unit, a read under 24 binds and under 12 calls, 14 keys sharing 90 units, eight keys of 1101 digits, all UTF-8 widths and their bounds): each is Node's value or a located refusal, but for F1 and F2.
+- Not run: the rebase, R4, the whole package suites and the rest of the pre-merge gate (§9 step 5, only when approving).
+- Baseline-only: not run (no full check)
