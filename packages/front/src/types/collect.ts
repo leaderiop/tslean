@@ -473,16 +473,16 @@ function collectTypeDeclsOnce(
     caches(ctx).diagnostics.push(diagnostic)
   }
 
-  // A field the object may inherit from `Object.prototype` (T-P6-144), in every record of the collection whatever path mapped
-  // it: an interface or a class (alone or merged) at its statement, the variant of a named union at the statement of the union,
-  // a type literal or an intersection where it is spelled (the alias that names it is refused as its dependent below).
+  // A field the object may inherit from `Object.prototype` (T-P6-144), in the records whose mapping does not ask: an interface
+  // or a class (alone or merged) at its statement, and the type literal of an alias where it is spelled (the alias that names
+  // it is refused as its dependent below). The variants of a named union and an intersection never reach this pass with such a
+  // field: `mapDiscriminatedUnion` and `mapIntersection` refuse it while they map (T-P6-147).
   for (const decl of [...caches(ctx).decls.values()]) {
     if (decl.k !== "record" || refused.has(decl.id)) continue
-    const union = [...caches(ctx).unionsWithVariant(decl.id)].map((id) => anchorOf.get(id)).find((entry) => entry !== undefined)
-    const label = `${union?.name ?? decl.name} is refused: `
-    const refusal = decl.fields.map((field) => inheritedFieldRefusal(ctx, field, union?.declaration ?? ctx.sourceFile, label)).find((r) => r !== undefined)
+    const label = `${decl.name} is refused: `
+    const refusal = decl.fields.map((field) => inheritedFieldRefusal(ctx, field, ctx.sourceFile, label)).find((r) => r !== undefined)
     if (refusal === undefined) continue
-    const diagnostic: Diagnostic = union === undefined ? { ...refusal, span: declarationSpan(ctx, decl.id) ?? refusal.span } : refusal
+    const diagnostic: Diagnostic = { ...refusal, span: declarationSpan(ctx, decl.id) ?? refusal.span }
     refused.set(decl.id, diagnostic)
     caches(ctx).diagnostics.push(diagnostic)
   }
