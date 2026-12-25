@@ -1082,8 +1082,7 @@ function narrowedToAnyList(ctx: LowerContext, node: Node): boolean {
 function readsUnknownElement(ctx: LowerContext, node: Node): boolean {
   const view = node as unknown as { expression: Node; argumentExpression: Node }
   if (yieldsUnknownElements(ctx, view.expression)) return true
-  const read = certain(() => ctx.adapter.typeAt(view.expression))
-  const receiver = read === undefined ? undefined : certain(() => ctx.adapter.nonNullable(read))
+  const receiver = certain(() => ctx.adapter.typeAt(view.expression))
   if (receiver === undefined) return false
   const element = arrayElementType(ctx, receiver) ?? tupleMemberType(ctx, receiver, view.argumentExpression)
   return element !== undefined && ctx.adapter.typeFacts(element).has("unknown")
@@ -2364,7 +2363,7 @@ function yieldsUnknownElements(ctx: LowerContext, receiver: Node): boolean {
   const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
   if (ref === undefined) return false
   if (ref.owner === "Object" && ref.member === "values" && ref.placement === "static") return call.arguments.length === 1 && readsUnknownValue(ctx, call.arguments[0]!)
-  if (call.expression.kind !== SyntaxKind.PropertyAccessExpression || !keepsElements(ref) || !narrowedToAnyList(ctx, list)) return false
+  if (call.expression.kind !== SyntaxKind.PropertyAccessExpression || !keepsElements(ref)) return false
   return yieldsUnknownElements(ctx, (call.expression as unknown as { expression: Node }).expression)
 }
 

@@ -77,7 +77,7 @@ describe("an element of an `unknown` value narrowed by `Array.isArray` (T-P6-215
 
 describe("what stays refused (T-P6-215)", () => {
   it.each([
-    ...NAMES(["anyValue", "anyList", "anyKept", "anyBound", "anyStated", "anyLetStated", "statedString", "statedObject", "statedLet", "statedList", "statedPattern", "statedName"]).map((name) => [name, "TSL-E100"]),
+    ...NAMES(["anyValue", "anyList", "anyKept", "anyBound", "anyStated", "anyLetStated", "anyOfElement", "anyLetOfElement", "ofEmptyType", "mapped", "sliced", "slicedMapped", "keptNumbers", "keptNumbersMapped", "statedString", "statedObject", "statedLet", "statedList", "statedPattern", "statedName"]).map((name) => [name, "TSL-E100"]),
     ...NAMES(["typedElements", "typedName", "union", "unionLet", "untested", "concatenated", "keptByPredicate"]).map((name) => [name, "TSL-E101"]),
     ["record", "TSL-E305"],
   ])("%s: %s", async (name, code) => {

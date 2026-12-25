@@ -10,6 +10,17 @@ export function anyKept(xs: any[]): readonly string[] { return xs.filter((x) => 
 export function anyBound(xs: any[]): string { const x = xs[0]; return show(x) }
 export function anyStated(v: unknown): string { if (!Array.isArray(v)) return ""; const x: any = v[0]; return show(x) }
 export function anyLetStated(v: unknown): string { if (!Array.isArray(v)) return ""; let x: any = v[0]; x = 1; return show(x) }
+export function anyOfElement(xs: readonly unknown[]): string { const x: any = xs[0]; return show(x) }
+export function anyLetOfElement(xs: readonly unknown[]): string { let x: any = xs[0]; x = 1; return show(x) }
+
+// `any[]` narrowed from a value that is no `unknown`, and lists whose elements are not the receiver's own.
+export function ofEmptyType(x: {}): readonly string[] { return Array.isArray(x) ? x.map((y) => show(y)) : [] }
+export function mapped(v: unknown): readonly unknown[] { return Array.isArray(v) ? v.map((x) => x) : [] }
+export function sliced(v: unknown): number { return Array.isArray(v) ? v.slice(1).length : 0 }
+function isAnything(n: number): n is any { return n > 0 }
+export function keptNumbers(ns: readonly number[]): number { return ns.filter(isAnything).length }
+export function slicedMapped(v: unknown): readonly string[] { return Array.isArray(v) ? v.slice(1).map((x) => show(x)) : [] }
+export function keptNumbersMapped(ns: readonly number[]): readonly string[] { return ns.filter(isAnything).map((x) => show(x)) }
 
 // A stated type: `any` is assignable to it, and nothing proved it.
 export function statedString(v: unknown): string { if (!Array.isArray(v)) return ""; const x: string = v[0]; return x }

@@ -181,7 +181,7 @@ describe("an element of an `unknown` value narrowed by `Array.isArray` (T-P6-215
       const outcome = declarations.get(id as string)
       return outcome?.status === "refused" ? [[name, outcome.code]] : []
     })
-    expect(refused).toEqual(["returned", "argument", "named", "kept"].map((name) => [name, "TSL-E512"]))
+    expect(refused).toEqual(["argument", "kept", "named", "returned"].map((name) => [name, "TSL-E512"]))
   })
 
   it("control: a guard that reads an element as another value is rejected by the same probe", { timeout: 900000 }, async () => {
