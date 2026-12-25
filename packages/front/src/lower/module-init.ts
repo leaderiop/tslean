@@ -121,7 +121,8 @@ const CONTAINER_OWNERS: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row
  * call sees elements, whose own writes are counted where they are, and so does an element's `toString`). `writes: null` is
  * not enough: a member that returns the receiver itself (`valueOf`) gives the container a second name. An iterator over it
  * (`values`) or a new container (`flat`, `union`) gives out elements, and no write through one of those is taken as fresh
- * (`freshOwned`). */
+ * (`freshOwned`). A program class inherits some of these members (`toString`; the `Set` operations when it extends `Set`):
+ * its objects are no fresh containers in the first place (`freshContainer`). */
 export const CONTAINER_READS: ReadonlySet<string> = new Set(
   CATALOGUE_ROWS.filter((row) => CONTAINER_OWNERS.has(row.ref.owner) && row.ref.placement === "instance" && row.facts.writes === null && row.facts.result.k !== "operand").map((row) => row.ref.member),
 )
@@ -687,7 +688,9 @@ class ModuleInitAnalysis {
         })
       case SyntaxKind.NewExpression: {
         const args = (bare as unknown as { readonly arguments?: readonly Node[] }).arguments ?? []
-        return args.length === 0 && this.newAllocates(bare)
+        const callee = strip((bare as unknown as { readonly expression: Node }).expression)
+        // A program class fills its objects itself (a field initializer, its constructor), here perhaps with module state (T-P6-170).
+        return args.length === 0 && callee.kind === SyntaxKind.Identifier && this.classDeclarationOf(callee) === undefined && this.builtinAllocator(callee)
       }
       case SyntaxKind.ConditionalExpression: {
         const view = bare as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }

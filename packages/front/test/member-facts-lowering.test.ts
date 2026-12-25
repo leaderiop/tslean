@@ -18,6 +18,16 @@ describe("a key-presence observation is a member of `Object` with the `reflects`
     expect(observing).toContain("getOwnPropertySymbols")
     expect(refused.sort()).toEqual(observing.sort())
   })
+
+  it("a member of another owner with the fact keeps the refusal of its own", async () => {
+    const { outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const others = catalogueRows().filter((row) => row.ref.owner !== "Object" && row.facts.reflects !== null).map((row) => `${row.ref.owner}.${row.ref.member}`)
+    expect(others).toEqual(expect.arrayContaining(["JSON.stringify", "Reflect.ownKeys", "Reflect.getOwnPropertyDescriptor"]))
+    const codes = (name: string) => outcomes.filter((o) => o.decl.endsWith(`#${name}`)).map((o) => o.codes)
+    expect(codes("stringified")).toEqual([["TSL-E305"]])
+    expect(codes("ownKeys")).toEqual([["TSL-E310"]])
+    expect(codes("reflectDescriptor")).toEqual([["TSL-E305"]])
+  })
 })
 
 describe("the module-state scan's names of members are those of the rows", () => {

@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
@@ -9,19 +11,23 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-TRK-58: the module-state scan reads which members only read a container from the catalogue's rows, which adds `flat`,
  * `toString` and `toLocaleString` to the hand-written list. The declarations that are accepted because of it agree with
  * Node, and a write that does reach the constant is refused: `gotRead` was accepted before, since the scan took a program
- * class's own `get()` for the built-in one. (The rows also add the seven `Set` operations: a set has no
- * member that reads one element, so no write through a set's element is ever taken as fresh, before or after.) */
+ * class's own `get()` for the built-in one. The rows also add the seven `Set` operations. A built-in set has no member that
+ * reads one element, so they change nothing there; a program class that extends `Set` inherits them and has fields, and so
+ * does every program class with `toString`. What keeps those writes counted is that only `new` of a built-in constructor is
+ * an empty container (T-P6-170): a program class fills its own objects. */
 
 const DIR = "packages/translate/test/fixtures/container-reads"
 const REL = `${DIR}/input.ts`
-const EXTRACTED = ["flatRead", "textRead", "localeRead"]
+const EXTRACTED = ["flatRead", "textRead", "localeRead", "dictRead", "replacedRead"]
 const REFUSED = ["insideRead", "flattenedRead", "renamedRead", "fieldRead", "gotRead"]
+/** The code writes the constant through a new object of a program class, which its own initializer or constructor filled. */
+const REFUSED_CLASS = ["witnessRead", "unnamedRead", "aliasedRead", "printedRead", "localePrintedRead", "typedRead", "listedRead", "flatListedRead", "atListedRead", "groupedRead", "mappedRead"]
 const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 
-async function fixture(): Promise<{ readonly mod: TsirModule; readonly statusOf: (name: string) => unknown }> {
+async function fixture(): Promise<{ readonly mod: TsirModule; readonly statusOf: (name: string, rel?: string) => unknown }> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   const byName = new Map(outcomes.map((o) => [o.decl, { status: o.status, codes: o.codes }]))
-  return { mod: program.modules.find((m) => m.path === REL) as TsirModule, statusOf: (name) => byName.get(`v:${REL}#${name}`) }
+  return { mod: program.modules.find((m) => m.path === REL) as TsirModule, statusOf: (name, rel = REL) => byName.get(`v:${rel}#${name}`) }
 }
 
 type Read = (n: number) => number
@@ -46,5 +52,21 @@ describe("a read of a fresh container that the catalogue classifies keeps it fre
       // Node reads the written value: accepting it would be a wrong translation.
       expect(js[name]!(0), name).toBe(90)
     }
+  })
+
+  it("a new object of a program class is no empty container, whatever built-in member it inherits (T-P6-170)", async () => {
+    const { statusOf } = await fixture()
+    const js = await node()
+    expect(REFUSED_CLASS.map((name) => [name, statusOf(name), js[name]!(0)])).toEqual(REFUSED_CLASS.map((name) => [name, { status: "refused", codes: ["TSL-E217"] }, 90]))
+  })
+
+  it("a program class that merges with a lib interface is no built-in constructor", async () => {
+    const { statusOf } = await fixture()
+    const rel = `${DIR}/script.ts`
+    expect(statusOf("scriptedRead", rel)).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    // A script exports nothing: Node runs its text with one more line.
+    const source = `${readFileSync(join(REPO, rel), "utf8")}\nconsole.log(scriptedRead(0))`
+    const run = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module-typescript", "-e", source], { encoding: "utf8" })
+    expect(run.stdout.trim(), run.stderr).toBe("90")
   })
 })
