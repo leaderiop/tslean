@@ -1,10 +1,12 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -99,6 +101,13 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("takesMaybe", TAGGED, [true, false]),
   ...each("takesList", [[], TAGGED, ...TAGGED.map((s) => [s])]),
   ...each("takesKinds givesKinds", KINDS),
+  // F6 and F7: an argument at no flow site.
+  ...each("succeedMapped succeedTest succeedYielded succeedInCallback succeedNamed succeedAll failCaught failYielded ofTagged ofSecond", TAGGED),
+  ...each("succeedField", TAGGED.map((q) => ({ q }))),
+  ...each("succeedMaybe ofMaybe", [undefined, ...TAGGED]),
+  ...each("succeedKinds ofKinds switched", KINDS),
+  ...each("dropped", RECORDS),
+  ...each("nilTested", [undefined, ...RECORDS]),
 ])
 
 /** The rows where the claim is false of a value that is rebuilt: a model failure, by what the claim says of the arguments. Every
@@ -149,6 +158,8 @@ const FAILS = new Map<string, (args: Args) => boolean>([
   ...["kaCastList", "takesList"].map((name) => [name, some(untagged)] as const),
   ["kaDeep", ([x]) => x !== true && untagged((x as { readonly s: unknown }).s)],
   ["takesMaybe", ([s, t]) => t === true && untagged(s)],
+  ...["succeedMapped", "succeedTest", "succeedYielded", "succeedInCallback", "succeedNamed", "succeedMaybe", "succeedKinds", "succeedAll", "failCaught", "failYielded", "ofTagged", "ofSecond", "ofMaybe", "ofKinds", "switched"].map((name) => [name, ([x]: Args) => wrongTag(x)] as const),
+  ["succeedField", ([h]) => wrongTag((h as { readonly q: unknown }).q)],
 ])
 
 /** What each refusal says, by what the function reads. */
@@ -175,6 +186,8 @@ const REFUSALS = new Map<string, string>([
   ...said("kindField kindNamed kindPassed kindLanded", lacks("z", "B")),
   ...said("kindsPassed kindsOptional", lacks("z", "B")),
   ...said("kaPassed kaNamed kaAnnotated kaAssigned kaBranch kaInField kaHeld kaFilter kaMember kaCast kaCastNamed kaCastRecord fnClaimed", lacks("_tag", "B")),
+  ...said("succeedAdded succeedShared succeedMember failAdded ofAdded", lacks("z", "B")),
+  ...said("succeedTag succeedYielded succeedInCallback succeedNamed succeedEither succeedKinds failTag ofTag", lacks("_tag", "B")),
   ...said("fnCast fnCastTagged fnNamed fnSecond fnKinds fnMapped fnResult fnRest fnRestInto fnRestFixed", "a function that a type predicate or a cast takes to a type the model has no narrowing to"),
   ...said("armCast", "which is not the same Lean type as `VS`'s own variant record"),
   ...said("variantCast effectCast effectClaimed", "to a type the model has no narrowing to"),
@@ -217,12 +230,37 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
   throw new Error(`no Lean term at ${JSON.stringify(type)}`)
 }
 
-function guard(name: string, args: Args, value: unknown, mod: TsirModule): string {
+/** The outcome of a run, against `expected`: the value, the typed failure of a computation, or the model failure of a false claim. */
+type Expected = { readonly ok: string } | { readonly failed: string } | "model failure"
+const outcomeIs = (run: string, expected: Expected): string => {
+  const arm = expected === "model failure" ? "some (.error (.model .unsupported)) => true" : "ok" in expected ? `some (.ok v) => v == (${expected.ok} : type_of% v)` : `some (.error (.thrown (.fail e))) => e == (${expected.failed} : type_of% e)`
+  return `(match ${run}.run with | ${arm} | _ => false)`
+}
+
+/** A row as a `#guard`: `value` is Node's answer. A computation is run in both, and a false claim fails its construction or its run. */
+function guard(name: string, args: Args, node: () => unknown, mod: TsirModule, text: string): string {
   const fn = mod.functions.find((f) => f.name === name)!
   const fails = FAILS.get(name)?.(args) === true
-  const call = `(${name} (ε := TsLean.TslValue) ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")})`
-  return `#guard (match ${["assignedTry", "kaMapSet"].includes(name) ? call.replace(" (ε := TsLean.TslValue)", "") : call}.run with | ${fails ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == (${term(value, fn.result, mod)} : type_of% v)`} | _ => false)`
+  // A function whose own body fixes its error type has no `ε`.
+  const call = `(${name}${text.includes(`def ${name} {ε : Type}`) ? " (ε := TsLean.TslValue)" : ""} ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")})`
+  if (fn.result.k !== "lib") return `#guard ${outcomeIs(call, fails ? "model failure" : { ok: term(node(), fn.result, mod) })}`
+  const [success, failure] = fn.result.args as readonly [TsirType, TsirType]
+  const exit = fails ? undefined : Effect.runSyncExit(node() as Effect.Effect<unknown, unknown>)
+  const expected: Expected = exit === undefined ? "model failure" : exit._tag === "Success" ? { ok: term(exit.value, success, mod) } : { failed: term((exit.cause.reasons[0] as { readonly error?: unknown }).error, failure, mod) }
+  return `#guard (match ${call}.run with | some (.ok computation) => ${outcomeIs("(computation ())", expected)} | some (.error (.model .unsupported)) => ${fails} | _ => false)`
 }
+
+/** The externals the module calls, each on the values it is given: `Array.of` is the list of its arguments. */
+function externals(mod: TsirModule): string {
+  const listed = collectExternalSignatures([mod]).map(({ id, decl }) => {
+    if (!id.endsWith("ArrayConstructor#of")) throw new Error(`no stand-in for the external ${id}`)
+    return `${decl.replace(/^opaque /, "def ")} := pure [${[...decl.matchAll(/\((p\d+) :/g)].map(([, p]) => p).join(", ")}]`
+  })
+  return ["namespace TsLeanCorpus.External", ...listed, "end TsLeanCorpus.External"].join("\n")
+}
+
+/** The header without the externals of the corpus: the probe declares the ones the module calls. */
+const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
 
 describe("a field that a type predicate adds to a record (T-P6-223)", () => {
   it("is no obstacle to a use of what the stored record declares: Node's value, in the real Lean compiler", { timeout: 900000 }, async () => {
@@ -230,14 +268,15 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: Args) => unknown>
     expect(new Set(CASES.keys())).toEqual(new Set(Object.keys(node)))
     expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
-    const guards = [...CASES].flatMap(([name, rows]) => rows.map((args) => guard(name, args, FAILS.get(name)?.(args) === true ? undefined : node[name]!(...args), mod)))
-    const control = guard("tag", [{ _tag: "Q", v: 1 }], "A", mod)
-    const text = [HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards]
+    const emitted = moduleText(mod).join("\n")
+    const guards = [...CASES].flatMap(([name, rows]) => rows.map((args) => guard(name, args, () => node[name]!(...args), mod, emitted)))
+    const control = guard("tag", [{ _tag: "Q", v: 1 }], () => "A", mod, emitted)
+    const text = [header(mod), externals(mod), emitted, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards]
     const outcome = await lean(text.join("\n"), { name: "FieldAdded", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
     // Control: the tag the claim names is not the answer.
-    const rejected = await lean([...text.slice(0, 3), control].join("\n"), { name: "FieldAddedControl", runTimeoutMs: 600000 })
+    const rejected = await lean([...text.slice(0, 4), control].join("\n"), { name: "FieldAddedControl", runTimeoutMs: 600000 })
     expect(rejected.output).toContain("did not evaluate to `true`")
   })
 

@@ -222,10 +222,10 @@ function discardedBindings(e: Emission): readonly string[] {
   return e.bindings.map((b, i) => (i === at ? b.replace(head, "let _$1") : b))
 }
 
-/** An expression statement. A discarded library call that gives functions back leaves their type open (T-P6-190): its value
- * is held at its type. */
+/** An expression statement: its value lands nowhere. A discarded library call that gives functions back leaves their type open
+ * (T-P6-190): its value is held at its type. */
 function discarded(expr: TsirExpr, ctx: DeclarationScope): readonly string[] {
-  const e = emitExpr(expr, ctx)
+  const e = emitExpr(expr, ctx, { lands: false })
   const open = e.bindings.length > 0 && holdsFunction(expr.type, ctx) && opensErrorType(expr, ctx) && presentBranchesOf(expr, ctx).some((value) => value.k !== "call")
   return open ? [...e.bindings, `let _ : ${tyOf(expr.type, ctx)} := ${renderDoc(e.doc)}`] : discardedBindings(e)
 }

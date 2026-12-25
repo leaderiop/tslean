@@ -1,5 +1,6 @@
 /** T-P6-223: a type predicate adds a field to a record, and the function uses only what the record it is stored as declares: each
  * is emitted, and gives Node's value. A predicate is false of the value 5, and its claim is false of every other. */
+import { Effect } from "effect"
 export interface B { readonly v: number | undefined }
 interface Extra { readonly v: number | undefined; readonly z: number }
 const isAdded = (b: B): b is B & { readonly z: number } => b.v !== 5
@@ -243,3 +244,25 @@ export function takesRest(s: S): string { const h = (...ys: readonly A[]): strin
 export function takesKinds(x: KS): string { const h = (y: KA): string => kaTag(y); const q = (z: (y: KA) => string): z is (y: KS) => string => true; return q(h) ? h(x) : "none" }
 export function givesKinds(x: KS): string { const h = (): KS => x; const q = (z: () => KS): z is () => KA => true; return q(h) ? kaTag(h()) : "none" }
 export function takesFewer(s: S): number { const h = (b: B): number => b.v ?? 1; const g = h as (s: S) => number; return g(s) }
+// F6: the argument of `Effect.succeed` and of `Effect.fail` lands at no flow site: it is checked at its own type, as any other value.
+const tagOr = (a: A | undefined): string => (a === undefined ? "u" : a._tag)
+export function succeedMapped(s: S): Effect.Effect<string> { return isA(s) ? Effect.map(Effect.succeed(s), (a) => tagOf(a)) : Effect.succeed("none") }
+export function succeedTest(s: S): Effect.Effect<boolean> { return isA(s) ? Effect.map(Effect.succeed(s), (a) => a._tag === "A") : Effect.succeed(false) }
+export function succeedYielded(s: S): Effect.Effect<string> { return Effect.gen(function* () { if (isA(s)) { const c = yield* Effect.succeed(s); return tagOf(c) } return "none" }) }
+export function succeedInCallback(s: S): Effect.Effect<string> { return isA(s) ? Effect.map(Effect.flatMap(Effect.succeed(1), (n) => Effect.succeed(s)), (a) => tagOf(a)) : Effect.succeed("none") }
+export function succeedField(h: HeldKinds<S>): Effect.Effect<string> { return isA(h.q) ? Effect.map(Effect.succeed(h.q), (a) => tagOf(a)) : Effect.succeed("none") }
+export function succeedNamed(s: S): Effect.Effect<string> { if (isA(s)) { const c = s; return Effect.map(Effect.succeed(c), (a) => tagOf(a)) } return Effect.succeed("none") }
+export function succeedMaybe(s: S | undefined): Effect.Effect<string> { return isMaybeA(s) ? Effect.map(Effect.succeed(s), (a) => tagOr(a)) : Effect.succeed("none") }
+export function succeedKinds(x: KS): Effect.Effect<string> { return isKA(x) ? Effect.map(Effect.succeed(x), (y) => kaTag(y)) : Effect.succeed("none") }
+export function succeedAll(s: S): Effect.Effect<string> { return isA(s) ? Effect.map(Effect.all([Effect.succeed(s), Effect.succeed(1)]), (p) => tagOf(p[0])) : Effect.succeed("none") }
+export function failCaught(s: S): Effect.Effect<string> { if (isA(s)) { const e: Effect.Effect<string, A> = Effect.fail(s); return Effect.catch(e, (a) => Effect.succeed(tagOf(a))) } return Effect.succeed("none") }
+export function failYielded(s: S): Effect.Effect<string, A> { return Effect.gen(function* () { if (isA(s)) { yield* Effect.fail(s) } return "none" }) }
+// F7: the argument of a library call whose parameters no table types.
+export function ofTagged(s: S): string { return isA(s) ? Array.of(s)[0]?._tag ?? "x" : "none" }
+export function ofSecond(s: S): string { const a: A = { _tag: "A", v: 2 }; return isA(s) ? Array.of(a, s)[1]?._tag ?? "x" : "none" }
+export function ofMaybe(s: S | undefined): string { return isMaybeA(s) ? Array.of(s)[0]?._tag ?? "x" : "none" }
+export function ofKinds(x: KS): string { return isKA(x) ? kaTagOr(Array.of(x)[0]) : "none" }
+export function switched(x: KS): number { if (isKA(x)) { switch (x) { case true: return 1; default: return 2 } } return 0 }
+// A value that lands nowhere is not checked: one that is dropped, or only asked for its nil or its truth.
+export function dropped(b: B): number { if (isExtra(b)) { b; return b.v ?? 1 } return 0 }
+export function nilTested(b: B | undefined): number { return isMaybe(b) ? (b === undefined ? 1 : !b ? 2 : 3) : 0 }

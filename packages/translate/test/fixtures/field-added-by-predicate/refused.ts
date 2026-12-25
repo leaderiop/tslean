@@ -169,3 +169,18 @@ const computed = (s: S): Effect.Effect<S> => Effect.succeed(s)
 export function effectCast(s: S): Effect.Effect<string> { return Effect.map(computed(s) as Effect.Effect<A>, (a) => a._tag) }
 export function effectClaimed(s: S): Effect.Effect<string> { const e = computed(s); const q = (x: Effect.Effect<S>): x is Effect.Effect<A> => true; return q(e) ? Effect.map(e, (a) => a._tag) : Effect.succeed("") }
 export function unionCast(s: S): string { return tagOfU(s as U) }
+// The argument of a call that no flow site types: a row of the Effect adapter, and a library call.
+const isTagged = (b: B): b is A => b.v !== 5
+export function succeedAdded(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed(b), (x) => x.z) : Effect.succeed(0) }
+export function succeedShared(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed(b), (x) => x.v ?? 1) : Effect.succeed(0) }
+export function succeedTag(b: B): Effect.Effect<string> { return isTagged(b) ? Effect.map(Effect.succeed(b), (a) => tagOfA(a)) : Effect.succeed("") }
+export function succeedYielded(b: B): Effect.Effect<string> { return Effect.gen(function* () { if (isTagged(b)) { const c = yield* Effect.succeed(b); return tagOfA(c) } return "" }) }
+export function succeedInCallback(b: B): Effect.Effect<string> { return isTagged(b) ? Effect.map(Effect.flatMap(Effect.succeed(1), (n) => Effect.succeed(b)), (a) => tagOfA(a)) : Effect.succeed("") }
+export function succeedNamed(b: B): Effect.Effect<string> { if (isTagged(b)) { const c = b; return Effect.map(Effect.succeed(c), (a) => tagOfA(a)) } return Effect.succeed("") }
+export function succeedEither(b: B, t: boolean): Effect.Effect<string> { return isTagged(b) ? Effect.map(Effect.succeed(t ? b : b), (a) => tagOfA(a)) : Effect.succeed("") }
+export function succeedKinds(x: KB): Effect.Effect<string> { return isKA(x) ? Effect.map(Effect.succeed(x), (y) => kindTag(y)) : Effect.succeed("") }
+export function succeedMember(x: KB): Effect.Effect<number> { return typeof x !== "boolean" && isExtra(x) ? Effect.map(Effect.succeed(x), (y) => y.v ?? 1) : Effect.succeed(0) }
+export function failTag(b: B): Effect.Effect<never, A> | null { return isTagged(b) ? Effect.fail(b) : null }
+export function failAdded(b: B): Effect.Effect<never, Extra> | null { return isExtra(b) ? Effect.fail(b) : null }
+export function ofAdded(b: B): number { return isExtra(b) ? Array.of(b)[0]?.z ?? 1 : 0 }
+export function ofTag(b: B): string { return isTagged(b) ? Array.of(b)[0]?._tag ?? "x" : "" }

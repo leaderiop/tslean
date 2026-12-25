@@ -235,10 +235,11 @@ function typedFunctions(expr: TsirExpr, e: Emission, ctx: DeclarationScope): Emi
   return { bindings: [...e.bindings, `let ${held} : ${tyOf(expr.type, ctx)} := ${render(e.doc)}`], doc: ident(held) }
 }
 
-/** The left operand of `??`. Lean reads it before the right one: where only the right one's functions have their type, a
+/** The left operand of a `&&`, a `||` or a `??`. The one of a `&&` lands at its flow site or nowhere: where its falsy value is no flow,
+ * it is only tested. The one of a `??`: Lean reads it before the right one: where only the right one's functions have their type, a
  * use of the value could give the left one's another first (T-P6-190). */
 function emitLeft(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
-  return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : emitExpr)(expr.l, ctx, override)
+  return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : emitExpr)(expr.l, ctx, expr.op === "and" ? { ...override, lands: false } : override)
 }
 
 /** The function type `type` with the result of the function type `to`. */
@@ -654,6 +655,11 @@ export interface ConversionOverride {
   /** The operand is the spread item of an array literal: a set lands as the array of its values in insertion order, and
    * those are converted to the elements of the literal (`[...s, null]` holds options, T-P6-153). */
   readonly listed?: boolean
+  /** `false`: the value lands nowhere, and its consumer answers for what it takes of it. It reads one field, or the fields a spread
+   * needs, from the record the value is stored as, and checks each itself ({@link storedReceiver}, {@link checkedTags}); or it asks only
+   * for the truth of the left operand of a `&&` that never yields it. Any other value lands somewhere, at its own type when no place
+   * gives one, so a caller of {@link emitExpr} that says nothing gets the check. */
+  readonly lands?: false
   /** The consumer gives the operand no type ({@link emitOperand}). */
   readonly read?: boolean
   /** The value is given a name, which holds what the value is, at the type {@link namedType} says. */
@@ -663,8 +669,9 @@ export interface ConversionOverride {
 }
 
 /** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
- * emitted). A value at no site, and an opaque thrown value (encoded by `thrownValue`, not converted), are emitted as
- * they are. */
+ * emitted). A value at no site lands at its own type: it has no conversion, and what a type predicate or a cast claims of it is checked
+ * as at any site ({@link checkHeldRecord}), unless the caller says that it lands nowhere ({@link ConversionOverride.lands}). An
+ * opaque thrown value (encoded by `thrownValue`) is not converted either. */
 export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
   // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
   // builder, emitted from the call itself, is the builder's value and lands nowhere else.
@@ -680,7 +687,8 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   const read = emitExprInner(place, ctx)
   // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
   const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
-  const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to
+  // At no flow site (an argument of a row of the Effect adapter, or of a call the catalogue does not type): its own type.
+  const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to ?? (override.held === true || override.lands === false ? undefined : expr.type)
   const own = checkHeldRecord(expr, landing, override.named === true || override.held === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
   if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
   const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
@@ -1033,7 +1041,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (expr.name !== "length" && ["str", "num", "bool", "bigint", "lit", "array"].includes(kind)) {
         return refuse("TSL-E500", `the field \`.${expr.name}\` has no emission here: the value is a \`${kind}\`, which has no such field in the model (a type predicate or an intersection claims it)`)
       }
-      const obj = member ?? emitOperand(expr.obj, ctx)
+      const obj = member ?? emitOperand(expr.obj, ctx, { lands: false })
       // A receiver that may be absent. The receiver's type decides, not the spelling: a `?.` on a receiver the checker
       // narrowed to present reads a Lean value that is no `Option`, so it is the plain read (T-P6-145).
       const receiverType = declResolver(declsOf(ctx)).resolve(expr.obj.type)
@@ -1361,7 +1369,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // Each field the literal does not give is read from the base, and so is the tag of a variant, which its Lean record leaves out.
       const kept = [...fieldNames(expr.type, ctx)].filter((name) => !expr.fields.some((given) => given.name === name))
       for (const name of kept) requireField(expr.base, name, ctx)
-      const base = checkedTags(emitExpr(expr.base, ctx), heldRecord(expr.base, ctx), expr.type, kept, ctx)
+      const base = checkedTags(emitExpr(expr.base, ctx, { lands: false }), heldRecord(expr.base, ctx), expr.type, kept, ctx)
       const emissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
       const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings)]
       // The tag a literal gives a variant is its constructor's, not a field of its Lean record.
@@ -1642,7 +1650,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         // The tags of the result this source decides: it has the field, and no later one gives it.
         const given = new Set(sources.slice(index + 1).flatMap((later) => (later.k === "props" ? later.fields.map((f) => f.name) : later.k === "spread" ? [...fieldNames(later.value.type, ctx)] : [])))
         const tags = [...recordTags(expr.type, ctx).keys()].filter((name) => !given.has(name) && fieldNames(source.value.type, ctx).has(name))
-        const e = checkedTags(emitExpr(source.value, ctx), heldRecord(source.value, ctx), expr.type, tags, ctx)
+        const e = checkedTags(emitExpr(source.value, ctx, { lands: false }), heldRecord(source.value, ctx), expr.type, tags, ctx)
         pushAll(bindings, e.bindings)
         if (e.doc.k === "ident") {
           items.push({ k: "spread", name: render(e.doc), decl, value: source.value })
