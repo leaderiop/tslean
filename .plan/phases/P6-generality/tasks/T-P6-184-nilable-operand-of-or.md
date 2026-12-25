@@ -3,7 +3,7 @@ id: T-P6-184
 title: "`a || b` with a `T | null | undefined` operand is emitted, and Lean rejects the function"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf163-impl-T-P6-184
 claimed_at: 2026-12-25T05:47Z
 size: S
@@ -52,7 +52,7 @@ Two causes, inferred from the code. (1) With the option on the right, the result
 - [x] `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0 (`Run.logicLands` follows a changed rule)
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An `||` whose value is `T | null | undefined` and whose left operand may be both nils (`TSL-E500`).
@@ -93,3 +93,22 @@ Two causes, inferred from the code. (1) With the option on the right, the result
 - Deviations: none
 - Open: `q || a` with `q: false | null | undefined` and a number (or `"" | 0 | null | undefined` and a boolean) is refused `TSL-E512`, on `main` too: located, no wrong value.
 - Next: the reviewer runs the `packages/translate` suite once. T-P6-191 edits the same hub.
+
+### 2026-12-25T06:34Z · wf163-rev-T-P6-184 · review → done
+- Verdict: approved, merged under §9.2 (merge first, check after).
+- Diff: inside `touches` and the `SPAWNING_TESTS` hunk; no tracker edit. The `q || 5` wrong-value fix is accepted: same function, inside the touches, and the `zeroLeft` rows pin it.
+- Acceptance, re-run: `npx vitest run packages/translate/test/nilable-operand-of-or.test.ts packages/translate/test/narrowed-constant.test.ts` → exit 0; `gen-corpus-lean --check` → exit 0.
+- Rows added by the reviewer: `falseLeft` (`q: false | null | undefined`) and `flagLeft` (`q: boolean | null | undefined` beside 5). They kill a survivor: a boolean literal tested as a number in `kindTruthiness`.
+- Mutants, 9: 7 killed (6 at once, the boolean one by the new rows). Two survive:
+  - `kindTruthiness` without `declResolver`: equivalent as far as probed, the checker erases an alias of a literal type (rows with `type Zero = 0` did not kill it).
+  - `memberTest` skipping a member with no test: moved code; no such member was found (a `RegExp` in a union is refused `TSL-E103` before).
+- Probes: 66 throwaway functions, compared with `main`'s `expr.ts`; 548 `#guard` rows against Node for the scalar ones, Lean exit 0. No wrong value, and none that `main` elaborated is lost. Two that `main` emitted ill-typed are now refused `TSL-E512`: `q || a` with `q: 0 | null | undefined` beside a string, and with `q: 0 | "" | "a" | null | undefined` beside `"b" | undefined`.
+- Pre-merge gate on the tree rebased onto `5c89d7143`:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4026 passed, 275 files (record 38f51652753f9cb0)
+  - source guards → exit 0, 259 passed; the eight named files (`tests/vitest-projects.test.ts` … `packages/front/test/adapter-effect.test.ts`) → exit 0, 312 passed
+  - static steps 10 11 12 13 60 70 82 83 84 85 → exit 3 (their pass); check-steps 74, 75 → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-184`, `gen-loop-examples --check`, `gen-tsir-goldens --check`, `drt-mutation --check-fresh` → each exit 0
+- R4: no regenerated artifact changes.
+- Baseline-only: not measured (no full check, §9.2). Flakes: none.
+- `pnpm check`: deferred to the sentinel (§9.2).
+- hub packages/translate/src/expr.ts: clean (T-P6-191; only the append-only `fixtures/README.md` conflicts, keep both rows).
