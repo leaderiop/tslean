@@ -3,9 +3,9 @@ id: T-P6-242
 title: "A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf185-impl-T-P6-242
+claimed_at: 2026-12-25T23:39Z
 size: S
 priority: normal
 depends_on: [T-P6-211]
@@ -16,6 +16,7 @@ touches:
   - "packages/translate/src/types.ts"
   - "packages/translate/test/field-name-capture.test.ts"
   - "packages/translate/test/fixtures/field-name-capture/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

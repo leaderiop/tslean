@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 52 |
-| `claimed` | 8 |
+| `todo` | 51 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
@@ -715,7 +715,7 @@ Sizes: S = 326, M = 271, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-239](phases/P6-generality/tasks/T-P6-239-off-kind-reads-of-the-carrier-in-the-translator.md) | The translator re-types reads of an `unknown` element that the front end now types itself | translate | S |  | T-P6-215 |  | `todo` | — |
 | [T-P6-240](phases/P6-generality/tasks/T-P6-240-argument-of-a-port-operation.md) | The argument of a port operation (`port.op(x)`) is not converted to the type the operation takes: Lean rejects the module | translate | S |  | T-P6-223 |  | `done` | wf183-impl-T-P6-240 |
 | [T-P6-241](phases/P6-generality/tasks/T-P6-241-result-type-of-an-external.md) | A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-225 |  | `todo` | — |
-| [T-P6-242](phases/P6-generality/tasks/T-P6-242-field-named-like-a-type.md) | A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module | translate | S |  | T-P6-211 |  | `todo` | — |
+| [T-P6-242](phases/P6-generality/tasks/T-P6-242-field-named-like-a-type.md) | A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module | translate | S |  | T-P6-211 |  | `claimed` | wf185-impl-T-P6-242 |
 | [T-P6-243](phases/P6-generality/tasks/T-P6-243-text-cast-to-a-tag.md) | A text cast to the tag of a variant (`{ _tag: t as "A", v: 1 }`) builds the variant whatever the text is: a silent wrong value | translate | M | ★ | T-P6-232, T-P6-228 |  | `todo` | — |
 | [T-P6-244](phases/P6-generality/tasks/T-P6-244-claimed-field-of-no-record.md) | A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool` | translate | S | ★ | T-P6-223 |  | `done` | wf183-impl-T-P6-244 |
 | [T-P6-245](phases/P6-generality/tasks/T-P6-245-derived-instance-names.md) | A function named like an instance Lean derives (`instReprRecord_Holder`) is declared twice: Lean rejects the module | translate | S |  | T-P6-211 |  | `done` | wf183-impl-T-P6-245 |
