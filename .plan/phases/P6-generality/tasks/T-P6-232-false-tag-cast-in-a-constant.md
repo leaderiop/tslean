@@ -3,7 +3,7 @@ id: T-P6-232
 title: "A cast in a module constant that asserts a false tag is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf182-impl-T-P6-232
 claimed_at: 2026-12-25T23:29Z
 size: S
@@ -88,3 +88,19 @@ T-P6-223 checks the tag where the cast rebuilds the record (`expr.ts#emitExpr`, 
 - Filed: T-P6-243, a **silent wrong value** on main, another cause: `{ _tag: t as "A", v: 1 }` builds the variant whatever the text `t` is, in functions too.
 - Deviations: `pnpm check` deferred to the sentinel (§9.2). Touches grew at the claim by `expr.ts` (the rule had to be shared, not copied) and five test files. The claim waited 2 h 20 min for `model-run.ts` (T-P6-216) and for a slot of the hub.
 - For the reviewer: `landingClaims` is a move; `git diff --color-moved` on `expr.ts` shows it. T-P6-225 changes `checkHeldRecord` and its neighbours: whoever lands second runs both test files again.
+
+### 2026-12-25T23:45Z · wf182-rev-T-P6-232 · review → in-progress (changes requested)
+- Reviewed on the branch rebased onto main 53a12dd97. One defect in the code; everything else holds.
+- [ ] **F1: a true program is refused with a false reason** (`model-run.ts#callExpr`). The branch removed the guard `this.leanTypeOf(fn.result) !== this.leanTypeOf(e.type)` before `!this.holds(result, e.type)`, and the handoff does not say so. A value-returning function called at `() => void` now "leaves the verified model: calling `g` … (a result of a type it does not have)" (`TSL-E502`), where nothing is claimed of the function and JavaScript drops the value. On main, and with the guard back, the refusal names the real cause (`TSL-E507 uses f, which the translator refused (TSL-E512)`). It is refused both ways, so no wrong value.
+  ```ts
+  const callIt = (g: () => void): number => { g(); return 3 }
+  function f(s: number): number { return callIt(() => s) + 1 }
+  export const c: number = f(1)
+  ```
+  Also with a declared function passed, `g?.()`, `(n: number) => void`, a list of `() => void`, `num5 as () => void`, `const g: () => void = () => s`.
+  Fix by the rule of the task: the emission checks a result only where `expr.ts#claimedResult` has a step (`sameHeldType` of the declared result and the type of the call), so the run judges it only there: take that answer, or at least put the guard back. The guard put back passes `constant-false-tag-cast`, `mutation-model-run-exprs`, `mutation-model-run-stmts` and `constant-long-text`, and every probe below.
+- [ ] **F2: a row for F1.** No test tells the two apart. Add one that asserts the refusal of the constant above is the `TSL-E507` one, and that the guard removed kills.
+- Acceptance re-run, exit 0: `constant-false-tag-cast.test.ts` (2 passed), `gen-corpus-lean.mjs --check`. Cheap gates: `typecheck:packages`, front hygiene, `check-plan`, `--touches-diff` (13 paths inside), the 17 static steps (exit 3, their pass), every source guard with `tests/vitest-projects.test.ts` (274 passed). Tracker diff empty.
+- Probes: 3 throwaway modules, about 300 constants (some 80 of them refused for a cause of their own), run in Node and real Lean, with the run on and off: 0 disagreements between the run and Lean on the branch; the second module alone has 34 on main.
+- Mutants: 16 by hand, 15 killed; the survivor is the guard of F1 put back.
+- Not run, since the outcome is not an approval: the `packages/translate` suite and the rest of the pre-merge gate.
