@@ -3,7 +3,7 @@ id: T-P6-240
 title: "The argument of a port operation (`port.op(x)`) is not converted to the type the operation takes: Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf183-impl-T-P6-240
 claimed_at: 2026-12-25T21:50Z
 size: S
@@ -58,9 +58,9 @@ Both are emitted with the argument as it is (`p.uni a`), and Lean says "Applicat
 3. The channel of `Effect.succeed` and `Effect.fail` is refused at its function where a conversion is needed (EL-COMP-011 §4, v0). Say whether that stays.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/tsir/test/port-operation-flows.test.ts packages/translate/test/port-operation-argument.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
-- [ ] `gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/tsir/test/port-operation-flows.test.ts packages/translate/test/port-operation-argument.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
+- [x] `gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -68,3 +68,23 @@ Both are emitted with the argument as it is (`p.uni a`), and Lean says "Applicat
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T22:26Z · wf183-impl-T-P6-240 · in-progress → review
+- Did: an argument of `port.op(x)` is a `parameter` site of `flows.ts`: the parameter of the operation, a function value of the program (the type of `expr.receiver`), an element of the list from a rest parameter on. The conversion is the one of `emitExpr`; exactness reads the same sites. `effect.ts#operationArguments` gives the Lean function every parameter it declares: an omitted argument is the absent value of its type, the arguments of a rest parameter are one list. Spec: EL-COMP-005 §6.1, EL-COMP-011 §10 (CCR-EL-399).
+- Neighbouring forms covered (all rejected by Lean before where the types differ): a variant, a wider record, an option of either nil and of both, a list, a function of fewer parameters and of a wider one, an Effect, two arguments, a branch, a literal, an index read, an optional operation, a method signature, an operation typed by an alias, a rest parameter (none, one, several, after fixed and optional ones), an omitted `x?`, `x?: T | null`, `x?: undefined` and `x: void`, `Tag.use`, a row's callback.
+- Instruction 3: the channel of `Effect.succeed` / `Effect.fail` stays refused where a conversion is needed (EL-COMP-011 §4, v0). It is another question: the target is a channel of the row's result, no parameter.
+- Acceptance:
+  - `npx vitest run --maxWorkers=4 packages/tsir/test/port-operation-flows.test.ts packages/translate/test/port-operation-argument.test.ts` → exit 0, 14 passed. Red with the two source files reverted: 9 of 11 in tsir (the other two pin arguments that stay opaque), 3 of 3 in translate. Each row records in Node what the operation is given; the Lean port answers the same only to that argument.
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates on the rebased tree, exit 0 each: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-240` (13 paths, all inside); `check-registries`, `check-links`, `check-ccr`; the static steps of §9.2 rule 3 with 71-tsir-determinism, 72, 73; the guards and 21 affected or neighbouring test files (38 files, 1861 passed, `field-added-by-predicate` and `mutation-expr-s*` included); `verify.test.ts -t "exits 0, writes a schema-valid report"` (digest unchanged).
+  - 71-census-freshness and 88-census-generality-fresh → exit 0 before the last source commit (the absent value of an omitted argument, translator only) and before the rebase onto T-P6-245; not run again.
+- Tree: ab6527b5aa936918a7f2eb1c158fe0135e7b16fc before this entry; base 82c0bb739
+- Baseline-only: no full check run (§9.2)
+- Probes: 29 mutants by hand, 29 killed, 0 survivors. flows.ts (9): the model test, the kind test, the whole branch, the rest element (3 forms), the null receiver, the function test, the alias → `port-operation-flows.test.ts`. effect.ts (20): the function guard, the arity guard (3 forms), the omitted arguments (dropped, not refused, position), the absent value (undef, void, both nils, null for undefined, alias, no guard), the rest list (unpacked, dropped when empty, whole), `()`, the bindings, the parentheses, the alias → `port-operation-argument.test.ts`. A first run counted kills while the tsir test had a wrong import and was red by itself; it was thrown away, and the script now asks for a green baseline.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this branch
+- Deviations: 1. touches amended on main (2cf69a4d5): two spec components, spec/README.md. 2. `effect.ts#absentArgument` states the rule of `expr.ts#omittedArguments` a second time: `expr.ts` is a hub held by two tasks (T-P6-216, T-P6-244); one owner is an instruction of T-P6-249. 3. Rebase: `fixtures/README.md` (append-only), both entries kept.
+- Open: T-P6-249 (a spread argument `p.all(...xs)`, TSL-E214), T-P6-250 (an operation that takes an `unknown` refuses the whole port, TSL-E101). An alias of an Effect type as the result is T-P6-237.
+- Next: `packages/smt/src/encode.ts` enumerates with `NO_LIBRARY_FACTS` and now sees these sites; no Effect function is in its subset.
