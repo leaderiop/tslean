@@ -3,7 +3,7 @@ id: T-P6-165
 title: "A call that omits an optional parameter whose type is only `undefined` is refused"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf159-impl-T-P6-165
 claimed_at: 2026-12-25T07:52Z
 size: S
