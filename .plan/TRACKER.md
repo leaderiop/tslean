@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 32 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 539 |
+| `done` | 540 |
 | `dropped` | 19 |
 | **total** | **607** |
 
@@ -644,7 +644,7 @@ Sizes: S = 266, M = 258, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-168](phases/P6-generality/tasks/T-P6-168-set-of-nils.md) | The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty | front | S | ★ | T-P6-163 |  | `done` | wf157-impl-T-P6-168 |
 | [T-P6-169](phases/P6-generality/tasks/T-P6-169-local-function-never-called.md) | A local function that is never called, or that only throws, leaves a type open in Lean | translate | S |  | T-P6-163 |  | `claimed` | wf157-impl-T-P6-169 |
 | [T-P6-170](phases/P6-generality/tasks/T-P6-170-new-program-object-fields-are-not-fresh.md) | A write through a field of a new program object changes a constant the model keeps | front | S | ★ | T-TRK-58 |  | `dropped` | — |
-| [T-P6-171](phases/P6-generality/tasks/T-P6-171-literal-keyed-collections.md) | The elements of a `Set<1>` or `Set<true>` and the keys of a `Map<1, V>` are read as strings, so they are silently missing | translate | S | ★ | T-P6-168 |  | `claimed` | wf158-impl-T-P6-171 |
+| [T-P6-171](phases/P6-generality/tasks/T-P6-171-literal-keyed-collections.md) | The elements of a `Set<1>` or `Set<true>` and the keys of a `Map<1, V>` are read as strings, so they are silently missing | translate | S | ★ | T-P6-168 |  | `done` | wf158-impl-T-P6-171 |
 | [T-P6-172](phases/P6-generality/tasks/T-P6-172-narrowed-read-in-a-constant.md) | A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module | translate | S |  | T-P6-161, T-P6-164 |  | `claimed` | wf158-impl-T-P6-172 |
 | [T-P6-173](phases/P6-generality/tasks/T-P6-173-is-array-of-an-unknown-element.md) | `Array.isArray(xs[0]) ? xs[0].length : 0` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E100 | front | S |  | T-P6-149 |  | `todo` | — |
 | [T-P6-174](phases/P6-generality/tasks/T-P6-174-fresh-container-assignment-targets.md) | A destructuring or for-of target stores a constant into a fresh container unseen, so a write through it changes a constant the model keeps | front | S | ★ | T-TRK-58 |  | `todo` | — |
