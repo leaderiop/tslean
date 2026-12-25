@@ -1094,7 +1094,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A local callee is a function VALUE (a lambda, a parameter): with no
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
-      // A trailing optional parameter the call omits is passed as its absent value (T-FLOW-27, `omittedArguments`): the
+      // A trailing parameter the call omits is passed as its absent value (T-FLOW-27, `omittedArguments`): the
       // Lean function takes every declared parameter, and a short application is a partial one Lean rejects.
       const omitted = omittedArguments(callee, expr.args.length, ctx)
       // Inside an Effect computation a JavaScript exception is a defect (EL-COMP-011 §2): the call is lifted, or refused
@@ -3230,19 +3230,19 @@ function calleeParams(id: string, ctx: DeclarationScope): readonly TsirType[] | 
 }
 
 /** The arguments a program call omits (T-FLOW-27, C01.21; D-02 Decision 6: padded from the callee's declared
- * signature, nothing left to Lean's unification). TypeScript lets a call omit trailing optional parameters, whose
- * value is `undefined`: each is the absent value `none` of its `Option` type, or the one value of a type that holds only
- * `undefined` (`x?: undefined`, `x?: void`: no option, T-P6-155, T-P6-165). A rest parameter is never omitted (the
- * front packs the trailing arguments into its list, possibly empty). An omitted parameter of any other type is refused
- * rather than emitted as a short (partial) application: type-checked TypeScript has one, a required `x: void`
- * (T-P6-199). */
+ * signature, nothing left to Lean's unification). TypeScript lets a call omit trailing optional parameters and trailing
+ * required ones of type `void`, whose value is `undefined`: each is the absent value `none` of its `Option` type, or the
+ * one value of a type that holds only `undefined` (`x?: undefined`, `x?: void`: no option, T-P6-155, T-P6-165; a required
+ * `x: void`, T-P6-199). A rest parameter is never omitted (the front packs the trailing arguments into its list, possibly
+ * empty). An omitted parameter of any other type (type-checked TypeScript has none) is refused rather than emitted as a
+ * short (partial) application. */
 function omittedArguments(callee: string, given: number, ctx: DeclarationScope): readonly string[] {
   const params = calleeParams(callee, ctx)
   if (params === undefined || given >= params.length) return []
   const types = declResolver(declsOf(ctx))
   return params.slice(given).map((type, k) => {
     const resolved = types.resolve(type)
-    if (resolved.k === "undef") return "()"
+    if (resolved.k === "undef" || resolved.k === "void") return "()"
     if (resolved.k !== "option") {
       return refuse("TSL-E500", `the call of \`${ctx.lean.local(callee)}\` omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
     }

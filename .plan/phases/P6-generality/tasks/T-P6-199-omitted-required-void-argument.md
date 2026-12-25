@@ -3,7 +3,7 @@ id: T-P6-199
 title: "A call that omits a required parameter of type `void` is refused"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf169-impl-T-P6-199
 claimed_at: 2026-12-25T08:23Z
 size: S
