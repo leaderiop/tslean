@@ -1219,7 +1219,7 @@
         {
           "decl": "v:packages/core/src/FieldPath.ts#project",
           "codes": [
-            "TSL-E214"
+            "TSL-E217"
           ]
         }
       ]
@@ -1677,7 +1677,7 @@
         {
           "decl": "v:packages/core/src/Obligation.ts#obligation",
           "codes": [
-            "TSL-E214"
+            "TSL-E101"
           ]
         },
         {
@@ -4071,23 +4071,23 @@
       },
       {
         "code": "TSL-E101",
-        "count": 43
+        "count": 44
       },
       {
         "code": "TSL-E402",
         "count": 19
       },
       {
-        "code": "TSL-E214",
-        "count": 17
-      },
-      {
         "code": "TSL-E217",
-        "count": 17
+        "count": 18
       },
       {
         "code": "TSL-E251",
         "count": 16
+      },
+      {
+        "code": "TSL-E214",
+        "count": 15
       },
       {
         "code": "TSL-E230",
@@ -4419,6 +4419,7 @@
         "newRefusedCodes": [
           "TSL-E213",
           "TSL-E214",
+          "TSL-E217",
           "TSL-E305"
         ]
       },
@@ -4506,7 +4507,7 @@
         "legacyExtracted": 3,
         "newExtracted": 1,
         "newRefusedCodes": [
-          "TSL-E214",
+          "TSL-E101",
           "TSL-E401"
         ]
       },

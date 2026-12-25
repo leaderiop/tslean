@@ -271,10 +271,10 @@
       },
       {
         "code": "TSL-E244",
-        "declarations": 16,
+        "declarations": 17,
         "libraries": {
           "std-semver@f834d02": 2,
-          "tempo@e80e7f2": 2,
+          "tempo@e80e7f2": 3,
           "zod@ca42965": 12
         }
       },
@@ -289,10 +289,10 @@
       },
       {
         "code": "TSL-E214",
-        "declarations": 14,
+        "declarations": 13,
         "libraries": {
           "std-semver@f834d02": 5,
-          "tempo@e80e7f2": 8,
+          "tempo@e80e7f2": 7,
           "zod@ca42965": 1
         }
       },
@@ -671,6 +671,28 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E244",
+      "construct": "<name> holds module state that the function <name>, which is not extracted",
+      "class": "consequence",
+      "declarations": 5,
+      "diagnostics": 5,
+      "libraries": {
+        "std-semver@f834d02": 2,
+        "tempo@e80e7f2": 3
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/_constants.ts#ALL",
+          "message": "Module state that code the model does not run can change: ALL holds module state that the function handleCaretOperator, which is not extracted (semver/parse_range.ts:146:1) can write, and the model does not run that code"
+        },
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#genitiveTokens",
+          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
+        }
+      }
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E246",
       "construct": "an index read whose use needs the element, with `<name>` off",
       "class": "construct",
@@ -735,51 +757,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E214",
-      "construct": "object literal without a mapped record type",
-      "class": "construct",
-      "declarations": 4,
-      "diagnostics": 4,
-      "libraries": {
-        "std-semver@f834d02": 2,
-        "tempo@e80e7f2": 2
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/parse_range.ts#handleLeftHyphenRangeGroups",
-          "message": "This expression form is outside the verified subset: object literal without a mapped record type"
-        },
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#zeros",
-          "message": "This expression form is outside the verified subset: object literal without a mapped record type"
-        }
-      },
-      "rank": 11
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E244",
-      "construct": "<name> holds module state that the function <name>, which is not extracted",
-      "class": "consequence",
-      "declarations": 4,
-      "diagnostics": 4,
-      "libraries": {
-        "std-semver@f834d02": 2,
-        "tempo@e80e7f2": 2
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_constants.ts#ALL",
-          "message": "Module state that code the model does not run can change: ALL holds module state that the function handleCaretOperator, which is not extracted (semver/parse_range.ts:146:1) can write, and the model does not run that code"
-        },
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#genitiveTokens",
-          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
-        }
-      }
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E201",
       "construct": "`in` operator",
       "class": "construct",
@@ -794,7 +771,7 @@
           "message": "The `in` operator is outside the verified subset: `in` operator"
         }
       },
-      "rank": 12
+      "rank": 11
     },
     {
       "stage": "extract",
@@ -815,6 +792,29 @@
         "zod@ca42965": {
           "decl": "t:src/types.ts#CustomErrorParams",
           "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
+        }
+      },
+      "rank": 12
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E214",
+      "construct": "object literal without a mapped record type",
+      "class": "construct",
+      "declarations": 3,
+      "diagnostics": 3,
+      "libraries": {
+        "std-semver@f834d02": 2,
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleLeftHyphenRangeGroups",
+          "message": "This expression form is outside the verified subset: object literal without a mapped record type"
+        },
+        "tempo@e80e7f2": {
+          "decl": "v:src/relative.ts#formatters",
+          "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
       "rank": 13

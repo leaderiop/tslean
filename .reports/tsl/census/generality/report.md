@@ -47,9 +47,9 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E100 | 39 | 3 | 2 | 34 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
 | TSL-E217 | 36 | 28 | 7 | 1 |
-| TSL-E244 | 16 | 2 | 2 | 12 |
+| TSL-E244 | 17 | 2 | 3 | 12 |
 | TSL-E103 | 14 | 1 | 4 | 9 |
-| TSL-E214 | 14 | 5 | 8 | 1 |
+| TSL-E214 | 13 | 5 | 7 | 1 |
 | TSL-E122 | 10 | 0 | 0 | 10 |
 | TSL-E107 | 9 | 0 | 0 | 9 |
 | TSL-E313 | 9 | 1 | 8 | 0 |
@@ -92,9 +92,9 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 8 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 5 | 5 | 2 | 0 | 4 | 1 |
 | 9 | extract | TSL-E107 | type <name> depends on the refused class <name> | 5 | 5 | 1 | 0 | 0 | 5 |
 | 10 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
-| 11 | extract | TSL-E214 | object literal without a mapped record type | 4 | 4 | 2 | 2 | 2 | 0 |
-| 12 | extract | TSL-E201 | `in` operator | 4 | 4 | 1 | 0 | 4 | 0 |
-| 13 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
+| 11 | extract | TSL-E201 | `in` operator | 4 | 4 | 1 | 0 | 4 | 0 |
+| 12 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
+| 13 | extract | TSL-E214 | object literal without a mapped record type | 3 | 3 | 2 | 2 | 1 | 0 |
 | 14 | extract | TSL-E214 | a read of `<name>` of a match array | 3 | 3 | 1 | 3 | 0 | 0 |
 | 15 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 3 | 3 | 1 | 0 | 3 | 0 |
 | 16 | extract | TSL-E215 | an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here | 3 | 3 | 1 | 0 | 3 | 0 |
@@ -153,7 +153,7 @@ None.
 | extract | TSL-E213 | identifier <name> does not resolve to a local or a collected declaration | 35 | 35 | 1 | 0 | 0 | 35 |
 | extract | TSL-E244 | <name> holds module state that the initializer of <name>, which is not extracted | 11 | 11 | 1 | 0 | 0 | 11 |
 | extract | TSL-E213 | callee does not resolve to a local or a collected declaration | 6 | 6 | 2 | 0 | 1 | 5 |
-| extract | TSL-E244 | <name> holds module state that the function <name>, which is not extracted | 4 | 4 | 2 | 2 | 2 | 0 |
+| extract | TSL-E244 | <name> holds module state that the function <name>, which is not extracted | 5 | 5 | 2 | 2 | 3 | 0 |
 | extract | TSL-E217 | amount uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | applyOffset uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E217 | bumpPrerelease uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
