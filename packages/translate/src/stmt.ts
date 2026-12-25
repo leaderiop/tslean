@@ -1,4 +1,4 @@
-import { exprParts, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
@@ -777,7 +777,7 @@ function namesDropped(values: readonly TsirExpr[], type: TsirType, uses: Functio
   const fn = unaliased(type, declsOf(ctx))
   if (fn.k === "option") return namesDropped(values, fn.some, uses, ctx)
   if (fn.k !== "fn") return true
-  const taken = Math.max(...values.map((v) => {
+  const taken = maxOf(values.map((v) => {
     const type = unaliased(v.type, declsOf(ctx))
     return type.k === "fn" ? type.params.length : fn.params.length
   }))

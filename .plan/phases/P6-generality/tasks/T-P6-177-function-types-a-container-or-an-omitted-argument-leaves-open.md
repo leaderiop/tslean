@@ -3,7 +3,7 @@ id: T-P6-177
 title: "An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf161-impl-T-P6-177
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -108,7 +108,7 @@ An arithmetic or relational operand (`f(v) + 1 === undefined`, `f(v) < 3 === nul
 ### 2026-12-25T05:55Z · wf161-rev-T-P6-177 · review → in-progress (changes requested)
 One finding, in the code (§9.2 rule 2: a code defect goes back, however small). Everything else below is approved.
 
-- [ ] `packages/translate/src/stmt.ts`, `namesDropped`: `Math.max(...values.map(…))` spreads an array into a call. `packages/tsir/test/spread-calls.test.ts` ("every call that still spreads an array is listed as bounded", T-CHK-16) fails on the branch and passes on main. Use `maxOf(values.map(…))` from `@ts-lean/tsir`. Tried and taken back out: that test, `open-function-types.test.ts` and `pnpm typecheck:packages` pass with it.
+- [x] `packages/translate/src/stmt.ts`, `namesDropped`: `Math.max(...values.map(…))` spreads an array into a call. `packages/tsir/test/spread-calls.test.ts` ("every call that still spreads an array is listed as bounded", T-CHK-16) fails on the branch and passes on main. Use `maxOf(values.map(…))` from `@ts-lean/tsir`. Tried and taken back out: that test, `open-function-types.test.ts` and `pnpm typecheck:packages` pass with it.
 
 - Diff: inside touches (`--touches-diff` → exit 0), no tracker edit. Deviations 1 and 2 accepted: 156 own functions that are extracted (loops, nested `try`, closures, curried functions, maps, generics) through the real compiler with this `stmt.ts` and main's: none accepted on main is rejected now, and 36 rejected on main are accepted.
 - Acceptance re-run: `npx vitest run packages/translate/test/open-function-types.test.ts` → exit 0, 3 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
@@ -119,3 +119,15 @@ One finding, in the code (§9.2 rule 2: a code defect goes back, however small).
 - Baseline-only: no. No full check (§9.2). Not merged.
 - Added to T-P6-190 on main (6846dd2c2, 4afe36a15), not asked for here: a function the `try` itself carries, an option matched by `??` before its use, an array indexed in place there, and a text with the declared error type through its own parameter. All fail the same way on main.
 - Next: the fix, the two tests above; then the next review rebases (main now has T-P6-187 in `expr.ts`) and repeats the pre-merge gate.
+
+### 2026-12-25T05:58Z · wf161-impl-T-P6-177 · in-progress → review
+- Did: the one finding. `namesDropped` in `packages/translate/src/stmt.ts` uses `maxOf(values.map(…))` from `@ts-lean/tsir` in place of `Math.max(...values.map(…))`; the two agree on every input, the empty list included. No other change.
+- Acceptance, on this branch (base 6846dd2c2, not rebased):
+  - `npx vitest run` over `packages/tsir/test/spread-calls.test.ts`, `packages/translate/test/open-function-types.test.ts`, `packages/translate/test/uncalled-local-function.test.ts` and the guards (`tests/*guard*.test.ts packages/*/test/*guard*.test.ts`) → exit 0, 16 files, 276 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check`: not run, deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` with the ten static steps of §9.2 rule 3 → exit 0. `node scripts/check-plan.mjs` and `node scripts/check-plan.mjs --touches-diff T-P6-177` → exit 0 each, with this entry in place.
+- Mutations (`TSL_LEAN_PROBE=skip`, the first three files above): the spread put back → `spread-calls.test.ts` "every call that still spreads an array is listed as bounded"; the result negated → `open-function-types.test.ts` "the local carries its declared type, …". 2 of 2 killed.
+- Baseline-only: yes for the runs above (no failure); no full check and no package suite (§9.2).
+- Regenerated artifacts: unchanged. Hubs: none held. Flakes: none. Deviations: none new.
+- Next: the reviewer rebases onto main (T-P6-187 is in `expr.ts`) and repeats the pre-merge gate.
