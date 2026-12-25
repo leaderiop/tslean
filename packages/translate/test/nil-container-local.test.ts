@@ -1,10 +1,11 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 /** T-P6-163: a local whose initialiser holds only nils inside an array, a tuple, a function result or the branches of a
  * conditional is emitted at its declared type; one value of a known type fixes it, and the text has no ascription. Every
@@ -130,5 +131,25 @@ describe("a local whose initialiser holds only nils (T-P6-163)", () => {
       "(TsLean.Nilable TsLean.JsNum)",
       "(TsLean.JsNum → TsLean.JsResult ε (Option TsLean.JsNum))",
     ])
+  })
+
+  // The front-end inlines an alias, or refuses it, so these are written in TSIR.
+  it("an alias stands for its target: of the value, of the declared type and of a literal", () => {
+    const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+    const option = { k: "option", some: { k: "num" }, none: "undef" } as TsirType
+    const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false }) as TsirType
+    const alias = { k: "ref", decl: "t:input.ts#Alias" } as unknown as TsirType
+    const variable = (name: string, type: TsirType): TsirExpr => ({ k: "var", ref: `l:${name}`, type, span }) as unknown as TsirExpr
+    const local = (target: TsirType, type: TsirType, init: TsirExpr, params: Readonly<Record<string, TsirType>>): string | undefined => {
+      const types = [{ k: "alias", id: "t:input.ts#Alias", name: "Alias", typeParams: [], target }] as unknown as readonly TsirTypeDecl[]
+      const stmt = { k: "let", id: "l:x", name: "x", mutable: false, type, init, span } as unknown as TsirStmt
+      return ascribed(translateOne({ stmts: [stmt] }, { types, params }).text, "probe")
+    }
+    const nils = array({ k: "undef" })
+    const literal = (type: TsirType, item: TsirExpr): TsirExpr => ({ k: "array", items: [{ k: "item", value: item }], type, span }) as unknown as TsirExpr
+    expect(local(nils, array(option), variable("us", alias), { us: alias })).toBe("(List (Option TsLean.JsNum))")
+    expect(local(array(option), alias, variable("us", nils), { us: nils })).toBeDefined()
+    expect(local(array(option), alias, literal(alias, variable("u", { k: "undef" })), { u: { k: "undef" } })).toBeDefined()
+    expect(local(array(option), alias, literal(alias, variable("o", option)), { o: option })).toBeUndefined()
   })
 })
