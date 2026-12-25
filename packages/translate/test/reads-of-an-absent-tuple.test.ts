@@ -215,11 +215,11 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
     const mod = program.modules.find((m) => m.path === file("lies")) as TsirModule
     const { declarations } = translate([mod])
     const refused = mod.constants.filter((c) => declarations.get(c.id as string)!.status === "refused")
-    expect(refused.map((c) => [c.name, (declarations.get(c.id as string) as { readonly code: string }).code])).toEqual([["LIE", "TSL-E502"], ["LIE_UNKNOWN", "TSL-E502"], ["LIE_UNKNOWN_ABSENT", "TSL-E502"]])
+    expect(refused.map((c) => [c.name, (declarations.get(c.id as string) as { readonly code: string }).code])).toEqual([["LIE", "TSL-E502"], ["LIE_UNKNOWN", "TSL-E502"], ["LIE_UNKNOWN_ABSENT", "TSL-E502"], ["LIE_SECOND", "TSL-E502"]])
     const e: Emitted = { mod, text: moduleText(mod).join("\n"), names: leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT) }
     const exports = await load("lies")
     const kept = mod.constants.filter((c) => !refused.includes(c)).map((c) => `#guard ${c.name} == ${term(exports[c.name], c.type, e)}`)
-    const fails = ([["member", [4, true]], ["unknownMember", ["a", 7]], ["unknownMember", null]] as const).map(([name, t]) => `#guard (match (${name} (ε := Empty) ${term(t, mod.functions.find((f) => f.name === name)!.params[0]!.type, e)}).run with | some (.error (.model .unsupported)) => true | _ => false)`)
+    const fails = ([["member", [4, true]], ["unknownMember", ["a", 7]], ["unknownMember", null], ["second", [true, 4]]] as const).map(([name, t]) => `#guard (match (${name} (ε := Empty) ${term(t, mod.functions.find((f) => f.name === name)!.params[0]!.type, e)}).run with | some (.error (.model .unsupported)) => true | _ => false)`)
     const outcome = await lean(probe(e, [...kept, ...fails]), { name: "ReadsOfAnAbsentTupleLies" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

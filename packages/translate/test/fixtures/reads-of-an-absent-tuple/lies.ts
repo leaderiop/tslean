@@ -10,6 +10,8 @@ function isString(v: unknown): v is string { return v !== null }
 
 export function member(t: N<K>): string | undefined { return isBig(t?.[0]) ? "big" : t?.[0] }
 export function unknownMember(t: N<U>): string { return isString(t?.[1]) ? t?.[1] : "null" }
+// The claim is judged by the type of the member it is about, not of the first one.
+export function second(t: N<readonly [boolean, string | number]>): string | undefined { return isBig(t?.[1]) ? "big" : t?.[1] }
 
 export const TRUE = member(["a", true])
 export const TRUE_BIG = member([10, true])
@@ -19,3 +21,5 @@ export const TRUE_UNKNOWN = unknownMember(["a", "b"])
 export const TRUE_NULL = unknownMember(["a", null])
 export const LIE_UNKNOWN = unknownMember(["a", 7])
 export const LIE_UNKNOWN_ABSENT = unknownMember(null)
+export const TRUE_SECOND = second([true, "b"])
+export const LIE_SECOND = second([true, 4])
