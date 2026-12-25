@@ -3,7 +3,7 @@ id: T-TRK-58
 title: "The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names"
 phase: TRK
 lane: front
-status: review
+status: in-progress
 owner: wf157-impl-T-TRK-58
 claimed_at: 2026-12-25T01:38:45Z
 size: M
@@ -151,3 +151,26 @@ The lists have already drifted from the rows. Both differences found so far are 
   6. A probe ran from gitignored scratch in the primary checkout's `.tmp`, removed after; no tracked file changed.
 - Open: T-P6-170, filed critical-path: a write through a field of a new program object (`k["x"].A = 90`) changes a constant the model keeps. A wrong value on `main`, older than this task; it needs no member call, so it is not fixed here.
 - Next: the reviewer runs the tsir, front and translate suites once.
+
+### 2026-12-25T02:27Z · wf157-rev-T-TRK-58 · review → in-progress (changes requested)
+- Verdict: changes requested. One defect in the code; the rest of the change holds.
+- Findings:
+  - [ ] **F1 (code, a wrong value this branch adds).** The members that `CONTAINER_READS` gains are also inherited by a program class, where `isBuiltin` is true. `freshContainer` takes every `new C()` without arguments for an empty container, so a constant that `main` refuses (`TSL-E217`) is now extracted with its initializer. Each line below: Node 90, model 1; refused on `main` 164b6bb4e, extracted on f0062c2b8. `F` is `const F: { A: number } = { A: 1 }`, a constant of its own for each line.
+    - `class K { x = F }` with `{ const k = new K(); void k.toString(); k["x"].A = 90 }`; the same with `k.toLocaleString()`, and with `const k: { x: O } = new K()`
+    - `class K extends Array<O> { constructor() { super(); this.push(F) } }` with `{ const k = new K(); void k.toString(); k[0]!.A = 90 }`; the same with `k.flat()`
+    - `class K extends Set<O> { x = F }` with `{ const k = new K(); void k.isSubsetOf(new Set()); k["x"].A = 90 }`. So "the 7 `Set` operations: no effect" (handoff, header of `container-reads.test.ts`) is wrong.
+    - Fix: the rule of T-P6-170, step 2, in `freshContainer` (`module-init.ts`, in `touches`): a `new C()` is a fresh container only when `C` is a built-in constructor. Leaving out some of the ten names would not close the class of defect. Tried here with the condition `callee.kind === Identifier && classDeclarationOf(callee) === undefined && builtinAllocator(callee)`: the lines above, the witness of T-P6-170 and the two that are wrong on `main` as well (`get` on a class that extends `Map`, `at` on the `Array` one) are all refused; `container-reads`, `module-statements` and `member-facts-lowering` pass; the 53 goldens are byte-identical.
+    - Rows: at least one for each family above, and the witness of T-P6-170, in `container-reads`; then the mutant `newAllocates` must die. Correct the test header and the comment of `CONTAINER_READS`. T-P6-170 is then delivered here: set it `dropped` with that reason, in a plan commit. If it stays open instead, make this task wait for it.
+  - [ ] **F2 (test).** `keyPresenceRefusal` with `ref.owner !== "Object"` removed survives the whole `packages/front/test`. Since the table is now `reflects`, that condition is all that keeps `JSON.stringify(p)`, `Reflect.ownKeys(p)` and `Reflect.getOwnPropertyDescriptor(p, "b")` out of `TSL-E246` (they are refused `TSL-E305`, `TSL-E310`, `TSL-E305`). Add one of them to `member-facts-lowering`.
+- Acceptance re-run on the branch (base 164b6bb4e):
+  - the `rg` line → exit 1, no match; `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-TRK-58` → exit 0; no tracker in the diff
+  - 8 files (the task's tests, `mutation-catalogue`, `builtins-lib`, the guard) → exit 0, 122 passed; check-steps 13, 70, 71-census-freshness, 73, 83, 84 → ok
+  - the whole suites and the pre-merge gate were not run: §9 step 5 is for an approval
+- Tree: 150e01347d2d7603f0f3d985548f702a36e45aaf; reviewed commit 1c3be08ff
+- Baseline-only: no full check run (§9.2)
+- Probes: 27 throwaway programs for the module-state scan, on the branch and on a `main` worktree: F1; 1 newly accepted value is right (`toString` on an object literal). 18 mutants: 13 killed, 1 survivor to fix (F2), 4 equivalent (`into === "element"` dropped, since argument 0 of an `update` of `Array` is only ever stored as an element; the `Array` owner in `holderListUpdate`, since `isHolderList` asks for an array; `take` read as "not `update`", since null is filtered before; the placement of `readsLocalTime`, since no static row has such a name)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1 to 6 accepted. The wider guard rule is needed for the planted tables, and the exemptions give their reason. The restriction of `CONTAINER_READS` to built-in callees is right and stays; F1 is what it does not cover.
+- Open: T-P6-170, see F1.
+- Next: F1 and F2, then the reviewer repeats steps 1 to 4 on the new diff and runs the pre-merge gate.
