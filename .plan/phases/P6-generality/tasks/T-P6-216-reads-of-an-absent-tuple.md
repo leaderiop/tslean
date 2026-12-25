@@ -25,6 +25,8 @@ touches:
   - "packages/front/test/optional-list-of-unknown.test.ts"
   - "packages/front/test/fixtures/optional-list-of-unknown/refused.ts"
   - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/test/mutation-expr-s03.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
