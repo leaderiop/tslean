@@ -83,9 +83,9 @@ In the second the element itself is lowered at the checker's `object`, not as th
 2. Type the element by the receiver, a list of `unknown` values. An element declared `any` keeps its refusal.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -93,3 +93,29 @@ In the second the element itself is lowered at the checker's `object`, not as th
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T22:21Z · wf177-impl-T-P6-215 · in-progress → blocked
+- Did, one rule instead of a case per form: what holds an `unknown` value is typed by the carrier it holds, not by the checker's image of the narrowing (`any`, `any[]`, `{}`, a union of kinds).
+  - `lower/expr.ts`: an element, a tuple member and a name of an array pattern are typed by the receiver (`elementReadType`, over `unknownReadType` as a name and a field are). What `filter` keeps of such a list is that list, by the fact of its form (`keptUnknownsType`, `unknownOperands: "kept"`). `yieldsUnknownElements` follows lists of lists, names of lists and `filter`. Removed: `narrowedUnknownElement`, `narrowedUnknownName`, `constElementOf`, `unknownCallbackParamOf`, `unknownForOfBindingOf`, `isCarrierKind`, `CARRIER_READS`, `namesCarrierRead`, which found the same fact again from the syntax at each read.
+  - `lower/context.ts`, `lower/stmt.ts`: a callback parameter, a `for…of` binding and a declared name are recorded as the carrier when they are bound (`bindCarrierName`, `carriedType`). A declaration that states a type for a value the checker types `any` is refused `TSL-E100` (`unprovenClaim`): no test proved it.
+- Red before: the tests, the bindings, the lists in lists, the results of `filter` and `Object.values(xs[0])` were `TSL-E100`; `show(v[0])` itself was already admitted by T-P6-204.
+- A defect found and fixed here: `const v: unknown = [null, undefined]` was bound at the list and passed to an `unknown` parameter with no conversion, which Lean rejected (`array-of-nils-into-unknown.test.ts`). Rows `listAtUnknown`, `listAtUnknownLet`, `literalAtUnknown` hold it.
+- Acceptance:
+  - `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0. Every function of the translate fixture is run in Node and `#guard`ed in Lean; an own-key read of an element that is no object, which the checker allows on `any`, is a model failure, never a value.
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- `main` against the branch over 522 fixture projects and the corpus (15290 outcomes, and the TSIR and Lean text of each function): no extracted function is lost, and the emitted text of a function that was admitted changes for one, `recordName` (the element is passed whole, no longer rebuilt from its entries).
+- Other gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-215` (34 paths, all inside); `gen-loop-examples.mjs --check`; check-steps 71-tsir-determinism, 71-census-freshness, 72, 73, 74; `tsl-census.mjs --corpus generality --check`; `vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"`. Rebased onto 1d1c188b4, then onto d14f05ec9 (T-P6-245, no file in common but the append-only one): 99 translate files of reads, names, lists, constants and mutation rows, 971 passed; 62 front and guard files, 3362 passed.
+- Mutations (hand-applied, front tests then translate tests with Lean): 47 mutants, 41 killed (one of them, a kind noted as landed, by the goldens check alone), 6 equivalent. Two more survivors showed a check that did nothing, and it is removed.
+  - Survivors, equivalent: `yieldsUnknownElements` without its list test, for any member, or for `filter` of any list (the type of the receiver refuses the call with the same code and place); `Object.values` with another number of arguments (TS2554); the `unknown` element test of the `for…of` record (a record of another type is read only where the checker's type is refused, and is then the same refusal); the refusal of a pattern element (a declared name has no narrowing, the type needs the branch).
+- Regenerated artifacts: `.reports/tsl/census/generality/**` changed: `isRange` of `std-semver` is no longer refused `TSL-E100`, only for its dependency `isComparator` (`TSL-E217`). The rates are unchanged. Goldens and corpus unchanged; the corpus digest test passes unchanged.
+- Refusals that moved: a read of an `unknown` element at a type that is no kind of the carrier was extracted and refused by the translator (`TSL-E500`); it is refused by the front end, located (`TSL-E101`, `TSL-E305`). The pins of six translate tests follow. The rows `rebound` of three `refused.ts` and `refusedNarrowed` are admitted now, with their values judged in Lean.
+- Hub `packages/front/src/lower/expr.ts`: clean with T-P6-206 (`git merge-tree`; `fixtures/README.md` conflicts, append-only)
+- Flakes: check-step 88 failed once with `luxon@4262a38: extract exited 2` (as T-P6-139 recorded, load 57), and not again.
+- Deviations: (1) `touches` amended on `main` four times, two `src` files (`stmt.ts`, `context.ts`: the name is bound there). (2) The pre-review line of `lower-panic` is not green, see *Blocked*. (3) `return v[0]` or `f(v[0])` at another type is refused by the translator (`TSL-E512`), as the parameter of a callback was before; only a declaration is refused by the front end.
+- Open: T-P6-238 (`slice`, `at`, `find`, `concat`, `reduce`, the callbacks with an index, over a list of `unknown` values), T-P6-239 (the translator re-types reads the front end now types: 0 of 620). T-P6-221 loses its second example (`const y = x`); its file and that of T-P6-219 say what is left.
+- **Blocked** (PROTOCOL §6.3 (c)) by T-P6-206, which holds the two files of the panic sweep and was sent back a fourth time after 2 h 40 min of waiting. `lower-panic.test.ts` and `lower-panic-fixtures.test.ts` have 8 failures here, all from entries that name queries this task removes; no contained panic makes the front end accept anything. The edits left, checked in a scratch worktree (both files → exit 0, 267 passed), never committed:
+  - `packages/front/test/support/lower-panic-sweep.ts`, `SWEEP`: `"unknown-inspection"` without `"symbolAt", "primaryDeclaration"`; `"unknown-holder-panic": ["typeAt", "typeOfSymbol", "tupleElements"]`.
+  - `packages/front/test/lower-panic.test.ts`, entry `expr.ts:282/:280`: `sites` without `"src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(node))"`.
+- Unblocking condition: T-P6-206 `done`.
+- Next: rebase onto `main`, add the two files to `touches`, make the three edits, run the two files with `packages/front/test/element-of-narrowed-unknown.test.ts` and `library-container-names.test.ts`, set `review`. The reviewer runs the whole suites of `packages/front` and `packages/translate`.
