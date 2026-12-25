@@ -3,7 +3,7 @@ id: T-TRK-58
 title: "The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names"
 phase: TRK
 lane: front
-status: review
+status: in-progress
 owner: wf157-impl-T-TRK-58
 claimed_at: 2026-12-25T01:38:45Z
 size: M
@@ -203,3 +203,34 @@ The lists have already drifted from the rows. Both differences found so far are 
 - Deviations: none; no `touches` amendment was needed
 - Open: T-P6-174 (a destructuring or for-of target stores a constant into a fresh container unseen), not fixed here.
 - Next: the reviewer repeats §9 steps 1 to 4 on the new diff and runs the pre-merge gate.
+
+### 2026-12-25T02:46Z · wf157-rev-T-TRK-58 · review → in-progress (changes requested, one line of code)
+- Verdict: changes requested. F1 (as written) and F2 are fixed; one form of F1 is left. Everything else is accepted.
+- Findings:
+  - [ ] **F3 (code, the rest of F1: a value `main` refuses is extracted wrong).** `freshContainer` excludes a program *class* that merges with a lib interface (`script.ts`), not a program *variable* that does. `builtinAllocator` accepts a symbol as soon as one of its declarations is in the lib. In a script:
+
+    ```ts
+    const F: { A: number } = { A: 1 }
+    const WeakKeyTypes = class { x = F }
+    { const k = new WeakKeyTypes(); void k.toString(); k["x"].A = 90 }
+    const r = (n: number): number => F.A + n
+    ```
+
+    Node 90. `main`'s `module-init.ts` refuses `r` (`TSL-E217`); this branch extracts it, because `toString` is now a container read. Two neighbours of the same cause are extracted wrong on `main` too: the witness without `void k.toString()`, and, through `newAllocates`, `const ArrayLike = class { constructor() { return F } } as unknown as { new (): { A: number } }` with `{ const k = new ArrayLike(); k["A"] = 90 }`.
+    - Fix: in `builtinAllocator`, answer false when the symbol has a declaration in a program file (`declarationsOf(target, (path) => this.files.has(path.toLowerCase()))`) that is no `InterfaceDeclaration`. Do not ask that every path be a lib path: `@types/node` augments `Array` and others. Tried here: the first and the third program are refused, `new Map()` stays extracted, `container-reads`, `module-statements` and `member-facts-lowering` pass, the 53 goldens are byte-identical. The program-class condition in `freshContainer` is then probably redundant; drop it if no row needs it.
+    - Rows: the three programs, in scripts of `container-reads` (names must differ between scripts, which share one scope); then the mutant that removes the new condition must die.
+- Acceptance re-run on the rebased branch (b6f91b5e5, onto 023ef5d5f):
+  - the `rg` line → exit 1, no match; `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158), `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-TRK-58` (23 paths) → exit 0; no tracker in the diff
+  - 9 files (the task's tests, `mutation-catalogue`, `builtins-lib`, the guard, `module-statements`) → exit 0, 133 passed
+  - the whole suites and the pre-merge gate were not run: §9 step 5 is for an approval
+- Tree: 563fb1ec8097b490d227e03b9cbc627e72f731ae before this entry
+- Rebase: done onto 023ef5d5f; the one conflict, `fixtures/README.md`, keeps both sides' rows; the patch of `packages/`, `tests/` and `vitest.config.ts` is unchanged (same patch id)
+- Baseline-only: no full check run (§9.2)
+- Probes: 42 throwaway programs for the module-state scan, each run in Node, most of them also with `main`'s `module-init.ts`: F3; nine that `main` extracts wrong are refused now (among them an imported class, a derived one, a parameter default, a getter, a conditional, a class that shadows `Map`); no new object in a literal, an array or a loop gets through. 14 mutants: 12 killed, 2 equivalent:
+  - killed: back to `newAllocates`, the program-class condition dropped, every `new` refused, the argument count dropped, `STATIC_OWNERS` = every static, `ref.owner !== "Object"` dropped (F2), argument 0 ignored in `updatesElements`, taking inverted, `pop` an `update`, `sort` added to the table (`tsc`), `getTimezoneOffset` dropped, a list planted in front (guard)
+  - equivalent: `isBuiltin` in `containerUse` dropped, since F1's fix leaves only literals and built-in containers there, and a literal's own `get()` that writes through `this` is refused elsewhere (5 probes); keep it. `result !== operand`, as the first handoff says
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: accepted, also the plan commit ebd44cfe7 (T-P6-170 dropped, T-P6-174 and T-P6-EXIT follow).
+- Open: T-P6-174, unchanged.
+- Next: F3, then the reviewer checks the new diff and runs the pre-merge gate.
