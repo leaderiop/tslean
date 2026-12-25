@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 51 |
-| `claimed` | 7 |
+| `todo` | 50 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -717,7 +717,7 @@ Sizes: S = 318, M = 271, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-241](phases/P6-generality/tasks/T-P6-241-result-type-of-an-external.md) | A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-225 |  | `todo` | — |
 | [T-P6-242](phases/P6-generality/tasks/T-P6-242-field-named-like-a-type.md) | A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module | translate | S |  | T-P6-211 |  | `todo` | — |
 | [T-P6-243](phases/P6-generality/tasks/T-P6-243-text-cast-to-a-tag.md) | A text cast to the tag of a variant (`{ _tag: t as "A", v: 1 }`) builds the variant whatever the text is: a silent wrong value | translate | M | ★ | T-P6-232 |  | `todo` | — |
-| [T-P6-244](phases/P6-generality/tasks/T-P6-244-claimed-field-of-no-record.md) | A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool` | translate | S | ★ | T-P6-223 |  | `todo` | — |
+| [T-P6-244](phases/P6-generality/tasks/T-P6-244-claimed-field-of-no-record.md) | A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool` | translate | S | ★ | T-P6-223 |  | `claimed` | wf183-impl-T-P6-244 |
 | [T-P6-245](phases/P6-generality/tasks/T-P6-245-derived-instance-names.md) | A function named like an instance Lean derives (`instReprRecord_Holder`) is declared twice: Lean rejects the module | translate | S |  | T-P6-211 |  | `todo` | — |
 | [T-P6-246](phases/P6-generality/tasks/T-P6-246-ownership-under-emission-names.md) | A written parameter named by an emitter word (`some`) is refused as not uniquely owned: the renaming for emission leaves the ownership facts at the old id | translate | S |  | — |  | `todo` | — |
 | [T-P6-247](phases/P6-generality/tasks/T-P6-247-binder-of-a-number-field.md) | A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`) | translate | S |  | — |  | `todo` | — |

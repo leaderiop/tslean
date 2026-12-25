@@ -3,9 +3,9 @@ id: T-P6-244
 title: "A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool`"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf183-impl-T-P6-244
+claimed_at: 2026-12-25T21:50:46Z
 size: S
 priority: critical-path
 depends_on: [T-P6-223]
