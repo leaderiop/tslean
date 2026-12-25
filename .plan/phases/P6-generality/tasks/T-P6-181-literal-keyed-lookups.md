@@ -3,7 +3,7 @@ id: T-P6-181
 title: "`has` on a set, `get` on a map and `new Map(entries)` keyed by a literal or a literal union have no form"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf161-impl-T-P6-181
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -53,9 +53,9 @@ No value is wrong: an opaque external says nothing of its result. `Set.has` comp
 2. `forms.ts` is a §8.1 hub: record it in the claim. Run the generators of §7; a corpus or census change is listed in the handoff.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/literal-keyed-lookups.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/literal-keyed-lookups.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -63,3 +63,27 @@ No value is wrong: an opaque external says nothing of its result. `Set.has` comp
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T04:30Z · wf161-impl-T-P6-181 · in-progress → review
+- Did: `Set.has`, `mapGetRejection` and `entriesOf` (`packages/tsir/src/builtins/forms.ts`) judge the element or key type and the argument by `conversionKind`; `MAP_KEY_KINDS` is removed (it was private). The emitter needed no change (`setKey`, T-P6-171). 24 fixture functions, each row run in Node and `#guard`ed. Spec 015 §2 and §3, CCR-EL-389.
+- Acceptance:
+  - `npx vitest run packages/translate/test/literal-keyed-lookups.test.ts` → exit 0, 3 passed (inside the affected-files run below)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates → exit 0 each: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-181`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node spec/scripts/check-{registries,links,ccr}.mjs`; the ten static steps of §9.2 rule 3 → exit 3, the partial pass.
+- Check-steps, one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` → exit 0 each: `53-loop-examples`, `71-census-freshness` (qadi 96/986, unchanged), `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh`. The first `71-census-freshness` run was killed by this agent's own 280 s `timeout` (exit 124); without it the step took 544 s and passed.
+- Affected test files, one run with `--maxWorkers=4` → exit 0, 26 files, 1525 passed: in translate `literal-keyed-lookups`, `literal-keyed-collections`, `set-has`, `map-get-interpreted`, `collection-constructors`, `record-map-reads`, `facade`, `mutation-emit-facade`, `optional-chain-calls`, `local-builder-rebinding`, `model-run-forms`, `tuples`; in tsir `map-get-form`, `mutation-forms`, `builtins-forms`, `form-migration`, `option-receiver-forms`, `builtins-flow-facts`; in front `collection-constructors`, `map-get-ownership`, `receiver-mutation`, `optional-chain-forms`, `ownership-params`, `t-trk-49-map-read`, `internal-error-sweep`; and `tests/vitest-projects.test.ts`. Package suites: not run, the reviewer's (§9.2).
+- Tree: b687a1dac029caaee1b8a40be3e9c5eee227376e (before this entry); base commit 0f489ca1e. The runs above were made before the last rebase, which brought only `.plan` and `.tasks` files.
+- Baseline-only: not judged, no full check (§9.2)
+- Probes: implementer mutations, 14 of 14 killed by `map-get-form`, `mutation-forms` and `builtins-forms`:
+  - `get`: key judged by its own `k`; key guard dropped; argument kind ignored → `map-get-form`
+  - `has`: element by its own `k`; element guard dropped; argument by its own `k`; argument presence unchecked → `mutation-forms`; argument kind ignored → `builtins-forms`
+  - `new Map(entries)`: keys compared by type; unwrapped kind accepted; key by its own `k` → `mutation-forms`; key kind ignored; value ignored; the refusal reason inverted → `builtins-forms`
+- hub packages/tsir/src/builtins/forms.ts: clean (no co-holder at the claim, nor now)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commits of this branch
+- Deviations: 1. the assignment spoke of a review to answer and an existing branch; there was neither, so this is a new claim, as its notes say. 2. `touches` amended on `main` with `map-get-form.test.ts` and `mutation-forms.test.ts` (tsir), whose rows pinned the refusal; those rows now expect the form, and the refusals are pinned with a `bigint` and a record. 3. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 4. by instruction 1 the keys of the entries are compared by kind, so `new Map<number, V>(xs)` over entries keyed by `1` is modelled too; it was `TSL-E205`.
+- Open: a map keyed by a union of string literals or by a string enum is still refused by the type mapper (`TSL-E113`; `new Map<"a" | "b", V>(xs)` is `TSL-E205`), so for a map only a single literal gains here; the union case of the goal holds for sets. Not filed: the reviewer may ask for a task.
+- Next: the reviewer runs the `packages/tsir` and `packages/translate` suites.
