@@ -351,6 +351,16 @@ describe("a type-predicate filter keeps the present payloads", () => {
     expect(translated(filter("Array.filter", arr(OPT_NUM), arr(STR)), { ...PARAMS, ys: arr(OPT_NUM) }).outcome).toMatchObject({ status: "refused", code: "TSL-E500" })
   })
 
+  it("an option behind an alias narrows as the option it is, on each side (T-P6-134)", () => {
+    const BOTH = { k: "option", some: NUM, none: "both" } as unknown as TsirType
+    const alias = (target: TsirType): readonly TsirTypeDecl[] => [...TYPES, { k: "alias", id: "t:input.ts#OptAlias", name: "OptAlias", typeParams: [], target } as unknown as TsirTypeDecl]
+    const ALIAS = ref("OptAlias")
+    const bodyOver = (elem: TsirType, kept: TsirType, target: TsirType): string =>
+      translateOne({ expr: filter("Array.filter", arr(elem), arr(kept), lambda(v("c", BOOL), [["x", elem]])) }, { types: alias(target), params: { ...PARAMS, ys: arr(elem) }, functions: CALLEES, throws: STR }).bodyLines.join("\n")
+    expect(bodyOver(ALIAS, NUM, OPT_NUM)).toContain(`${UNWRAP("filterM_1")}\nreturn present_3`)
+    expect(bodyOver(BOTH, ALIAS, OPT_NUM)).toContain("let present_3 ← TsLean.Array.mapM (fun kept_2 => (TsLean.Nilable.notNull? kept_2).getDM (TsLean.failModel TsLean.ModelError.unsupported)) filterM_1\nreturn present_3")
+  })
+
   it("a filter over non-optional elements is not unwrapped", () => {
     const out = run(filter("Array.filter", arr(NUM), arr(NUM), lambda(v("c", BOOL), [["x", NUM]])), arr(NUM))
     expect(out).not.toContain("present_")
