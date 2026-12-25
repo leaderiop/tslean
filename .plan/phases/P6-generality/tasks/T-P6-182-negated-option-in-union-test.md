@@ -3,9 +3,9 @@ id: T-P6-182
 title: "A tested `||` chain over a union of primitive members whose right operand negates an option does not elaborate"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf162-impl-T-P6-182
+claimed_at: 2026-12-25T04:04Z
 size: S
 priority: normal
 depends_on: []
