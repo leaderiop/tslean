@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, maxOf, programFlowContext, recordOf } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -1619,7 +1619,7 @@ export const OBJECT_PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
 /** The depth of a walk over the `entries` entries of a map or a set that compares or classifies `keys`: Lean builds the whole
  * carrier first, whichever entry answers, and unfolds a key unit by unit. */
 function keysDepth(keys: readonly Value[], entries: number): number {
-  return reference.elementCost * entries + reference.unitCost * Math.max(0, ...keys.map((k) => (typeof k === "string" ? k.length : 0)))
+  return reference.elementCost * entries + reference.unitCost * maxOf([0, ...keys.map((k) => (typeof k === "string" ? k.length : 0))])
 }
 
 /** `JsKey.sameValueZeroM`: numbers by SameValueZero (two `frac` fail), strings and booleans exactly. */
