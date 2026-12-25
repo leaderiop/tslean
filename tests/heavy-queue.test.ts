@@ -69,6 +69,33 @@ const log = () => (existsSync(path.join(dir, "log")) ? readFileSync(path.join(di
 /** Long enough for several polls of every waiter (50 ms each): what has not started by then is held back. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 700))
 
+/** Why the one waiting run of a test waits, from its ticket; "started" when no ticket is left. */
+const reason = () => {
+  const ticket = names("wait-").find((name) => name !== "wait-train")
+  return ticket === undefined ? "started" : String(JSON.parse(readFileSync(path.join(slots, ticket, "owner.json"), "utf8")).waitsFor)
+}
+/**
+ * Asserts that a run does not start, and that `expected` is why (T-P6-193). The guard can name a reason only once its window is full, and how long
+ * that takes depends on the machine: a run with a time limit of 500 ms ended, on a busy one, while it was still measuring. So the run gets no
+ * limit. This waits until its ticket holds the reason, and fails at once if the run starts. `begin` passes one of the run's readers through
+ * `stoppable`, which then ends the run.
+ */
+const heldBackBy = async (expected: RegExp, begin: (stoppable: <A>(read: () => A) => () => A) => Promise<{ readonly name: string; release(): void }>) => {
+  const end = "the test has seen the reason"
+  let seen = false
+  const run = begin((read) => () => {
+    if (seen) throw new Error(end)
+    return read()
+  })
+  const started = run.then((slot) => {
+    slot.release()
+    throw new Error(`the run started in ${slot.name}; it had to wait: ${expected}`)
+  })
+  await Promise.race([until(() => expect(reason()).toMatch(expected)), started])
+  seen = true
+  await expect(started).rejects.toThrow(end)
+}
+
 describe("which run is next", () => {
   type Run = { kind: string; train?: boolean; token: string }
   const full: Run = { kind: "full", token: "full" }
@@ -375,18 +402,19 @@ describe("the load guard", () => {
     await expect(guarded(() => Number.NaN, { timeoutMs: 200 })).rejects.toThrow(SlotTimeoutError)
     expect(readdirSync(slots)).toEqual([])
     let load = 60
-    setTimeout(() => (load = 24), 300)
     const queued = Date.now()
+    setTimeout(() => (load = 24), 300)
     const slot = await guarded(() => load)
     expect(Date.now() - queued).toBeGreaterThanOrEqual(290)
     slot.release()
   })
   it("the next run waits until the previous start shows in the load", async () => {
+    // From the slot records: this process may be held up between a start and its own look at the clock.
+    const admittedAt = (slot: { name: string }) => JSON.parse(readFileSync(path.join(slots, slot.name, "owner.json"), "utf8")).admittedAt
     const first = await guarded(() => 0, { settleMs: 1000 })
-    const at = Date.now()
     await expect(guarded(() => 0, { settleMs: 60_000, timeoutMs: 100 })).rejects.toThrow(/started less than 60 s ago/)
     const second = await guarded(() => 0, { settleMs: 1000 })
-    expect(Date.now() - at).toBeGreaterThanOrEqual(900)
+    expect(admittedAt(second) - admittedAt(first)).toBeGreaterThanOrEqual(1000)
     first.release()
     second.release()
   })
@@ -465,7 +493,7 @@ describe("the idle guard (T-P6-136)", () => {
   it("a busy processor with a low load average: the run waits, and starts when the window has room", async () => {
     const cpu = processor(0.2)
     await expect(guarded(cpu.read, 1, { timeoutMs: 0 })).rejects.toThrow(/next in the queue; measuring how much of the processor is idle/)
-    await expect(guarded(cpu.read, 1, { maxLoad: 24, timeoutMs: 500 })).rejects.toThrow(/20\.0 % of the processor was idle over the last \d s, below 25\.0 %/)
+    await heldBackBy(/^20\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, (stoppable) => guarded(stoppable(cpu.read), 1, { maxLoad: 24 }))
     const waiting = guarded(cpu.read, 1, { maxLoad: 24 })
     setTimeout(() => (cpu.state.share = 0.5), 300)
     const slot = await waiting
@@ -478,14 +506,14 @@ describe("the idle guard (T-P6-136)", () => {
     slot.release()
   })
   it("processor times that cannot be read: the load average decides, with its own pause", async () => {
-    // The limits leave room for a slow poll: the last guard must fill its window of 200 ms before it can name the pause.
+    // The load average has no window: the first look names the reason, so a limit of 0 is enough on any machine.
     const unreadable = () => readCpuTimes(path.join(dir, "no-such-file"))
-    await expect(guarded(unreadable, 24.1, { timeoutMs: 1000 })).rejects.toThrow(/the 1-minute load is 24\.1, above 24/)
-    await expect(guarded(unreadable, 10.1, { maxLoad: 10, timeoutMs: 1000 })).rejects.toThrow(/above 10/)
+    await expect(guarded(unreadable, 24.1, { timeoutMs: 0 })).rejects.toThrow(/the 1-minute load is 24\.1, above 24/)
+    await expect(guarded(unreadable, 10.1, { maxLoad: 10, timeoutMs: 0 })).rejects.toThrow(/above 10/)
     const slot = await guarded(unreadable, 24)
     expect(slot.measure).toBe("the 1-minute load is 24.0")
-    await expect(guarded(unreadable, 1, { timeoutMs: 1000 })).rejects.toThrow(/started less than 60 s ago/)
-    await expect(guarded(processor(1).read, 1, { timeoutMs: 5000 })).rejects.toThrow(/started less than 40 s ago/)
+    await expect(guarded(unreadable, 1, { timeoutMs: 0 })).rejects.toThrow(/started less than 60 s ago/)
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded(stoppable(processor(1).read), 1))
     slot.release()
   }, 60_000)
   it("a run measures while others are ahead of it", async () => {
@@ -568,10 +596,10 @@ describe("the memory guard (T-P6-157)", () => {
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
   it("an idle processor and little memory: the run waits, and starts when the memory is there", async () => {
-    await expect(guarded(0.9, { free: 9.9 }, { timeoutMs: 500 })).rejects.toThrow(/next in the queue; 9\.9 GiB of memory available, below 10\.0 GiB \(it waits 15 min for that at most\)/)
+    await heldBackBy(/^9\.9 GiB of memory available, below 10\.0 GiB \(it waits 15 min for that at most\)$/, (stoppable) => guarded(0.9, { free: 9.9 }, { readCpu: stoppable(processor(0.9).read) }))
     const memory = { free: 2 }
     const waiting = guarded(0.9, memory)
-    await pause(500)
+    await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below/))
     expect(names("slot-")).toEqual([])
     memory.free = 12
     const slot = await waiting
@@ -587,18 +615,18 @@ describe("the memory guard (T-P6-157)", () => {
   })
   it("enough of both does not end the pause after the previous start", async () => {
     const live = await guarded(0.9, { free: 30 })
-    await expect(guarded(0.9, { free: 30 }, { settleMs: undefined, timeoutMs: 500 })).rejects.toThrow(/started less than 40 s ago/)
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded(0.9, { free: 30 }, { settleMs: undefined, readCpu: stoppable(processor(0.9).read) }))
     live.release()
   })
   it("memory does not replace the processor: a busy one holds the run back", async () => {
-    await expect(guarded(0.1, { free: 60 }, { timeoutMs: 500 })).rejects.toThrow(/10\.0 % of the processor was idle over the last \d s, below 25\.0 %/)
+    await heldBackBy(/^10\.0 % of the processor was idle over the last \d+ s, below 25\.0 %$/, (stoppable) => guarded(0.1, { free: 60 }, { readCpu: stoppable(processor(0.1).read) }))
   })
   it("memory that cannot be read: the processor alone decides", async () => {
     const readMemory = () => readAvailableMemory(path.join(dir, "no-such-file"))
     const slot = await guarded(0.9, { free: null }, { readMemory })
     expect(slot.measure).toMatch(/^90\.0 % of the processor was idle over the last \d+ s$/)
     slot.release()
-    await expect(guarded(0.1, { free: null }, { readMemory, timeoutMs: 500 })).rejects.toThrow(/below 25\.0 %/)
+    await heldBackBy(/below 25\.0 %/, (stoppable) => guarded(0.1, { free: null }, { readMemory, readCpu: stoppable(processor(0.1).read) }))
   })
   it("where the load average replaces the processor times, memory still counts", async () => {
     const unreadable = { readCpu: () => null, readLoad: () => 1 }
@@ -636,11 +664,6 @@ describe("the memory guard (T-P6-157)", () => {
     expect(Date.now() - idle).toBeGreaterThanOrEqual(590)
     slot.release()
   })
-  /** Why the one waiting run of this test waits, from its ticket; "started" when no ticket is left. */
-  const reason = () => {
-    const ticket = names("wait-").find((name) => name !== "wait-train")
-    return ticket === undefined ? "started" : String(JSON.parse(readFileSync(path.join(slots, ticket, "owner.json"), "utf8")).waitsFor)
-  }
   const train = () => path.join(slots, "wait-train")
   /** A live suite whose start was a moment ago. */
   const justStarted = () => {
@@ -697,9 +720,9 @@ describe("the memory guard (T-P6-157)", () => {
     slot.release()
   }, 30_000)
   it("a wait for memory that is used up does not lift the other conditions", async () => {
-    await expect(guarded(0.1, { free: 2 }, { memoryWaitMs: 0, timeoutMs: 500 })).rejects.toThrow(/below 25\.0 %/)
+    await heldBackBy(/below 25\.0 %/, (stoppable) => guarded(0.1, { free: 2 }, { memoryWaitMs: 0, readCpu: stoppable(processor(0.1).read) }))
     justStarted()
-    await expect(guarded(0.9, { free: 2 }, { memoryWaitMs: 0, settleMs: undefined, timeoutMs: 500 })).rejects.toThrow(/started less than 40 s ago/)
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded(0.9, { free: 2 }, { memoryWaitMs: 0, settleMs: undefined, readCpu: stoppable(processor(0.9).read) }))
   })
   it("reads MemAvailable in GiB; anything else is unreadable", () => {
     const file = path.join(dir, "meminfo")

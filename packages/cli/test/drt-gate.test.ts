@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { argsFromJson, classify, compareValues, makeCase, mergeReports, openDifferentialProbe, runDrt } from "@ts-lean/drt"
+import { argsFromJson, classify, compareValues, generateCases, makeCase, mergeReports, openDifferentialProbe, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
 import { moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
@@ -90,6 +90,13 @@ child.stdout.on("data", (chunk) => {
 child.on("exit", (code) => process.exit(code ?? 1))
 `
 
+/** A module whose worker exits while the runner's final settle of it runs: the settle request itself arms the exit. See the F9 rows. */
+const EXIT_IN_SETTLE = `
+import { parentPort } from "node:worker_threads"
+parentPort.on("message", (call) => { if (call.kind === "settle") setTimeout(() => process.exit(3), 10) })
+export const leakyExit = () => 9
+`
+
 let dir: string
 const scopeModules = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
 /** What `ts-lean drt` records (T-CLAIM-04): every module of the `apps/` scope with its `moduleHash`. */
@@ -122,10 +129,25 @@ beforeAll(() => {
   ORACLE = built.command
   dir = mkdtempSync(join(tmpdir(), "tsl-drt-gate-"))
   writeFileSync(join(dir, "proxy.mjs"), PROXY)
+  writeFileSync(join(dir, "exit-in-settle.mjs"), EXIT_IN_SETTLE)
 }, 900000)
 afterAll(() => {
   if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
 })
+
+/** A request budget (ms) that a hanging request uses up and a starting process does not (T-P6-193). The gate replaces a process that hangs, so
+ * the next request waits for the start of the proxy and of the oracle under it, and a budget below that turns an answer into a timeout: 300 ms
+ * did on a busy machine, and the synchronization probe after the chunk was then a harness failure. So the budget is ten times what one start
+ * and one answer take now, and at least `least`. */
+function budgetAboveStart(least: number): number {
+  const [fn] = pick(EVAL_TREE)
+  const { command, args } = proxied("none", "")
+  const started = Date.now()
+  // The repository's Node typings are a narrow shim without `input`.
+  const answer = (execFileSync as unknown as (command: string, args: readonly string[], options: object) => string)(command, args, { cwd: REPO, input: `${generateCases(fn!, SEED, 1, corpus.codec, undefined)[0]!.request}\n`, encoding: "utf8" })
+  expect(answer).toMatch(/^\{.*\}\n$/)
+  return Math.max(least, 10 * (Date.now() - started))
+}
 
 /** Re-run a reported minimal input through the (still mutating) oracle and
  * a fresh worker: it must diverge with the same kind. */
@@ -200,20 +222,21 @@ describe("the real oracle behind a mutating proxy (T-P4-05)", () => {
   }, 120000)
 
   it("a request that times out once (machine load) is re-run with a longer budget: no spurious div?", async () => {
-    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("hang-once", EVAL_TREE), 30, 1500))
+    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("hang-once", EVAL_TREE), 30, budgetAboveStart(1500)))
     expect(report.verdict).toBe("pass")
     expect(report.totals.outside["div?"]).toBeUndefined()
     expect(report.totals.agree + report.totals.outOfModel).toBe(report.totals.cases)
-  }, 120000)
+  }, 600000)
 
   it("a request that never answers is div? (outside); the process restarts and every other case is still compared", async () => {
-    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("hang-always", EVAL_TREE), 3, 300))
+    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("hang-always", EVAL_TREE), 2, budgetAboveStart(300)))
     expect(report.verdict).toBe("pass")
     const byKey = new Map(report.functions.map((f) => [f.key, f]))
-    expect(byKey.get(EVAL_TREE)).toMatchObject({ cases: 3, outOfModel: 3, outside: { "div?": 3 }, ok: 0 })
-    expect(byKey.get(RULE_COUNT)!.ok + byKey.get(RULE_COUNT)!.outOfModel).toBe(3)
+    expect(byKey.get(EVAL_TREE)).toMatchObject({ cases: 2, outOfModel: 2, outside: { "div?": 2 }, ok: 0 })
+    expect(byKey.get(RULE_COUNT)!.ok + byKey.get(RULE_COUNT)!.outOfModel).toBe(2)
+    expect(byKey.get(RULE_COUNT)!.outside["div?"], "no other case timed out").toBeUndefined()
     expect(report.totals.divergences + report.totals.harness).toBe(0)
-  }, 120000)
+  }, 600000)
 
   it("a process that dies once is re-run; one that always dies is a crash (outside), and the rest is still compared", async () => {
     const once = await runDrt(baseOptions(pick(EVAL_TREE), proxied("crash-once", EVAL_TREE)))
@@ -439,9 +462,12 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
   }
 
   // T-RUN-03 review round 3 F9: the same death in a shared worker's single final settle is the same fault.
-  for (const [name, cases] of [["leakyExit", 3], ["leakySpin", 2]] as const) {
+  // The exit is in-settle by construction (T-P6-193). The 10 ms timer of `drt/settle.ts` was a race: the gate settles a module once the oracle has
+  // answered too, and when that takes longer than the timer the worker dies IDLE, which the runner does not record, so the gate passes. That is a
+  // defect of the gate and not of this test: T-P6-196 has it, with the row for a timer the call armed.
+  for (const [name, cases, extra] of [["leakyExit", 3, () => ({ modulePath: join(dir, "exit-in-settle.mjs") })], ["leakySpin", 2, () => ({})]] as const) {
     it(`${name} (shared worker, ${cases} cases): the death or block of the final settle is a \`fault\` divergence too, the cases agree`, async () => {
-      const report = await run([settleFn(name)], cases)
+      const report = await run([settleFn(name, extra())], cases)
       const fn = report.functions[0]!
       expect(fn.ok + fn.outOfModel, "cases").toBe(cases)
       expect(fn.divergences).toBe(0)

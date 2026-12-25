@@ -94,8 +94,11 @@ function loaderRefusal(r: Run): { readonly code: string; readonly span: SourceSp
   return d === undefined || r.program.modules.length > 0 ? undefined : { code: d.code, span: d.span as SourceSpan, message: d.message }
 }
 
-/** A budget for one case: generous (the full gate runs under load), but a hang or a cubic blow-up still fails. */
-const BUDGET_MS = 150_000
+/** The time limit of a case: on a hang only, no measurement (T-P6-193). It is wall-clock time, and that depends on what else the machine runs. */
+const HANG_MS = 900_000
+/** The budget of one extraction and its flow walk, on {@link threadCpu}'s clock (T-P6-193: it was 150 s of wall-clock time, and a linear lowering
+ * took 153 s at a load of 86). It fails a cubic blow-up. Where the size matters the quotients of {@link extractScales} fail a quadratic one. */
+const CPU_BUDGET_MS = HAS_THREAD_CPU ? 75_000 : 150_000
 
 /** The bounds of {@link extractScales}, per case. All are quotients (T-P4-23: no absolute bound holds on both the GitHub
  * runner and the development machine). `growth` is the thread CPU time of n declarations against n/4 (T-P2-137). The other
@@ -131,6 +134,9 @@ const BUDGET_MS = 150_000
  * interfaces failed it in all 21 runs. The literals' cpu bound keeps its distance from 11.9 because the quotient rises
  * with the load (at most 9.2 in the 9 runs at 19 to 23, up to 11.9 above 40).
  *
+ * `chain` (T-P6-193) is the module of functions that call each other. Its checker pass takes only half a second of CPU time, too little to compare
+ * with, so it has no `cpu` bound: {@link CPU_BUDGET_MS} fails a slowdown there. Growth 3.7 to 4.3 at loads of 48 to 101; round trips 19.33 always.
+ *
  * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
  * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
 interface ScaleBounds {
@@ -139,6 +145,7 @@ interface ScaleBounds {
   readonly roundTrips: number
 }
 const SCALE_BOUNDS = {
+  chain: { growth: 8, cpu: Infinity, roundTrips: 21 },
   interfaces: { growth: 8, cpu: 7.5, roundTrips: 3 },
   literals: { growth: 7, cpu: 15, roundTrips: 4 },
 } as const satisfies Record<string, ScaleBounds>
@@ -278,30 +285,37 @@ async function extractScales(name: string, source: (size: number) => string, n: 
 const chainOfFunctions = (n: number): string => range(n).map((i) => (i === 0 ? "export const f0 = (n: number): number => n" : `export const f${i} = (n: number): number => f${i - 1}(n) + 1`)).join("\n")
 
 describe("size: a wide module is a result (T-CHK-16)", () => {
-  for (const n of [1_000, 5_000, 20_000]) {
-    it(`${n} functions, each calling the previous one, are all extracted and walked`, async () => {
-      const r = await run(chainOfFunctions(n))
-      expect(r.typeErrors).toEqual([])
-      expect(r.counts.get("extracted")).toBe(n)
-      expect(r.flows).toBe("ok")
-      expect(r.ms).toBeLessThan(BUDGET_MS)
-    }, BUDGET_MS + 30_000)
+  const checkChain = (n: number) => (r: Run): void => {
+    expect(r.typeErrors).toEqual([])
+    expect(r.counts.get("extracted")).toBe(n)
+    expect(r.flows).toBe("ok")
+    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
   }
+  for (const n of [1_000, 5_000]) {
+    it(`${n} functions, each calling the previous one, are all extracted and walked`, async () => {
+      checkChain(n)(await run(chainOfFunctions(n)))
+    }, HANG_MS)
+  }
+  // T-P6-193: judged by the quotients too, not by a wall-clock budget.
+  it("20000 functions, each calling the previous one, are all extracted and walked", async () => {
+    await extractScales("chain", chainOfFunctions, 20_000, SCALE_BOUNDS.chain, checkChain(20_000))
+  }, HANG_MS)
 
   it("a 50,000-element array literal is extracted and walked", async () => {
     const r = await run(`export const xs: ReadonlyArray<number> = [${range(50_000).join(",")}]\nexport const f = (): number => xs.length`)
     expect(r.typeErrors).toEqual([])
     expect([...r.counts.keys()]).toEqual(["extracted"])
     expect(r.flows).toBe("ok")
-  }, BUDGET_MS)
+    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+  }, HANG_MS)
 
   it("a 50,000-field object literal is extracted and walked (the slot lookup is indexed, not a scan per field)", async () => {
     const r = await run(`export const o = {${range(50_000).map((i) => `k${i}: ${i}`).join(",")}}\nexport const f = (): number => o.k1`)
     expect(r.typeErrors).toEqual([])
     expect([...r.counts.keys()]).toEqual(["extracted"])
     expect(r.flows).toBe("ok")
-    expect(r.ms).toBeLessThan(BUDGET_MS)
-  }, BUDGET_MS)
+    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+  }, HANG_MS)
 
   // T-CHK-45 (C09.48): lowering is linear in the declarations of a module. Each top-level declaration is lowered under a
   // checkpoint of the type mapper; a checkpoint that copied the mapper's tables made N interfaces cost N x N entry copies
@@ -319,7 +333,7 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
       expect([...r.counts]).toEqual([["typeOnly", n]])
       expect(r.flows).toBe("ok")
     })
-  }, BUDGET_MS)
+  }, HANG_MS)
 
   // Each object literal maps its type and checks its keys: the record of that shape, the record's slot names and the tag
   // fields of the unions it is a variant of are index lookups, not a walk of every declaration per literal.
@@ -344,28 +358,31 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
       expect([...r.counts]).toEqual([["typeOnly", n], ["extracted", n]])
       expect(r.flows).toBe("ok")
     })
-  }, 2 * BUDGET_MS)
+  }, HANG_MS)
 
   it("a union of 5,000 members is extracted", async () => {
     const r = await run(`export type U = ${range(5_000).map((i) => `"m${i}"`).join(" | ")}\nexport const f = (u: U): number => (u === "m1" ? 1 : 2)`)
     expect(r.typeErrors).toEqual([])
     expect(r.statuses.get("f")).toBe("extracted")
     expect(r.flows).toBe("ok")
-  }, BUDGET_MS)
+    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+  }, HANG_MS)
 
   it("a call with 50,000 arguments is a located refusal (a library spread form), not a crash", async () => {
     const r = await run(`export const g = (...xs: number[]): number => xs.length\nexport const f = (): number => g(${range(50_000).join(",")})`)
     expect(r.typeErrors).toEqual([])
     expect([...r.counts.keys()].every((k) => k === "extracted" || /^refused:TSL-E\d+$/.test(k))).toBe(true)
     expect(r.flows).toBe("ok")
-  }, BUDGET_MS)
+    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+  }, HANG_MS)
 
   it("a 1 MB string literal is extracted", async () => {
     const r = await run(`export const s = "${"a".repeat(1_000_000)}"\nexport const f = (): number => s.length`)
     expect(r.typeErrors).toEqual([])
     expect([...r.counts.keys()]).toEqual(["extracted"])
     expect(r.flows).toBe("ok")
-  }, BUDGET_MS)
+    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+  }, HANG_MS)
 
   it("600,000 @ts-ignore comments in one module are 600,000 assumptions (the trust list is appended in a loop, not spread into a call)", async () => {
     const r = await run(`export const f = (n: number): number => {\n${repeat("// @ts-ignore\n", 600_000)}return n\n}`)
@@ -374,7 +391,8 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
     const ignores = r.program.modules.flatMap((m) => m.assumptions).filter((a) => a.k === "tsIgnore")
     expect(ignores.length).toBe(600_000)
     expect(r.flows).toBe("ok")
-  }, BUDGET_MS)
+    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+  }, HANG_MS)
 })
 
 // ---------------------------------------------------------------------------
@@ -406,8 +424,8 @@ describe(`shape: nesting ${DEEP} deep is a located loader refusal, never a stack
       expect(refusal?.span.file).toBe("index.ts")
       expect(refusal?.span.line).toBeGreaterThanOrEqual(1)
       expect(refusal?.message).toContain(`${MAX_SYNTAX_DEPTH} levels`)
-      expect(r.ms).toBeLessThan(BUDGET_MS)
-    }, BUDGET_MS)
+      expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
+    }, HANG_MS)
   }
 })
 
@@ -475,6 +493,6 @@ describe("an array literal at a position that is no array is not an internal err
       expect(r.typeErrors.length).toBeGreaterThan(0)
       // ...and the entry point still returns, with a flow walk that does not throw.
       expect(r.flows).toBe("ok")
-    }, BUDGET_MS)
+    }, HANG_MS)
   }
 })
