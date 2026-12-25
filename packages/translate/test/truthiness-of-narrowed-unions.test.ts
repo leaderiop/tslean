@@ -141,7 +141,7 @@ describe("the truthiness of an absent value of a narrowed union (T-P6-92)", () =
 
   it("the payload is tested as the declared union, through `val?` for `T | null | undefined`, and a tested `||` in the condition form", async () => {
     const text = moduleText((await fixture()).mod).join("\n")
-    const union = String.raw`\(_root_\.Option\.any \(fun \((present_\d+) : [\w.]*\bSum_\w+\) => \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => \(!v\.units\.isEmpty\) \| \.object _ => true\) \1\)\) `
+    const union = String.raw`\(_root_\.Option\.any \(fun \((present_\d+) : [\w.]*\bSum_\w+\) => \(\(fun \(x : [\w.]*\bSum_\w+\) => match x with \| \.string v => \(!v\.units\.isEmpty\) \| \.object _ => true\) \1\)\) `
     expect(defOf(text, "dateNull")).toMatch(new RegExp(String.raw`if \(!${union}x\)\) then`))
     expect(defOf(text, "dateBoth")).toMatch(new RegExp(String.raw`if \(!${union}\(TsLean\.Nilable\.val\? x\)\)\) then`))
     expect(defOf(text, "orText")).toMatch(new RegExp(String.raw`if \(${union}x\) \|\| \(!y\.units\.isEmpty\)\) then`))
@@ -158,6 +158,6 @@ describe("the truthiness of an absent value of a narrowed union (T-P6-92)", () =
     const types = [...mod.types, { k: "alias", id: alias.id, name: alias.name, target: fn.params[0]!.type, span: alias.span } as unknown as TsirTypeDecl]
     const params = [{ ...fn.params[0]!, type: { k: "ref", decl: alias.id } as TsirType }]
     const text = moduleText({ ...mod, types, functions: [{ ...fn, params }], constants: [] }).join("\n")
-    expect(defOf(text, "aliased")).toMatch(/return \(if \(_root_\.Option\.any \(fun \((present_\d+) : [\w.]*\bSum_\w+\) => \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => \(!v\.units\.isEmpty\) \| \.object _ => true\) \1\)\) x\) then/)
+    expect(defOf(text, "aliased")).toMatch(/return \(if \(_root_\.Option\.any \(fun \((present_\d+) : [\w.]*\bSum_\w+\) => \(\(fun \(x : [\w.]*\bSum_\w+\) => match x with \| \.string v => \(!v\.units\.isEmpty\) \| \.object _ => true\) \1\)\) x\) then/)
   })
 })

@@ -1613,8 +1613,8 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
         // Lean postpones an untyped projection in `term` (`_root_.Option.map (fun o => o.a) o`, the chain of `i || !o?.a`)
         // and every `match` on a term that holds one: a bare `match` was then elaborated against the `Prop` of its `if`
         // (`Decidable (match …)` fails), also when `term` is the name of such a value. The arms name no source variable,
-        // so the fixed binder captures none.
-        return `((fun (held : ${tyOf(type, ctx)}) => match held with ${arms.join(" ")}) ${term})`
+        // so the fixed binder captures none (a closed term's, `name-capture.test.ts`).
+        return `((fun (x : ${tyOf(type, ctx)}) => match x with ${arms.join(" ")}) ${term})`
       }
       if (aliases.has(type.decl)) return undefined
       return truthiness(term, decl.target, ctx, new Set([...aliases, type.decl]))

@@ -126,7 +126,7 @@ describe("a mixed `&&` / `||` read only for its truthiness translates (T-P6-50)"
     expect(body("shortAnd")).toMatch(/let and_\d+ ← if \(\(!s\.units\.isEmpty\) : Bool\) then do\n\s+let boom_\d+ ← /)
     // There the left test sits in a term-mode `if`: a `match` (a union's or a number's truthiness) is ascribed `Bool`,
     // else Lean elaborates it against `Prop` and fails `Decidable (match …)` (review F1).
-    expect(body("unionAndFallible")).toMatch(/let and_\d+ ← if \(\(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => .*\) x\) : Bool\) then do\n/)
+    expect(body("unionAndFallible")).toMatch(/let and_\d+ ← if \(\(\(fun \(x : [\w.]*\bSum_\w+\) => match x with \| \.string v => .*\) x\) : Bool\) then do\n/)
     expect(body("numAndFallible")).toMatch(/let and_\d+ ← if \(\(match n with \| TsLean\.JsNum\.int 0 => false .* : Bool\) then do\n/)
   })
 

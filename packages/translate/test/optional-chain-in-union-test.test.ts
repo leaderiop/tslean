@@ -93,8 +93,8 @@ describe("the test of a union value that holds an optional chain builds in Lean 
     const text = moduleText(mod).join("\n")
     const body = (fn: string): string => text.slice(text.indexOf(`def ${fn} `), text.indexOf("\ndef ", text.indexOf(`def ${fn} `) + 1))
     // The value tested is an argument of a typed function, whether it is a term or a name.
-    expect(body("c1")).toMatch(/if \(\(fun \(held : [\w.]*\.Sum_\w+\) => match held with \| \.string v => .*\) \(if /)
-    expect(body("bound")).toMatch(/if \(\(fun \(held : [\w.]*\.Sum_\w+\) => match held with .*\) c\) then/)
+    expect(body("c1")).toMatch(/if \(\(fun \(x : [\w.]*\.Sum_\w+\) => match x with \| \.string v => .*\) \(if /)
+    expect(body("bound")).toMatch(/if \(\(fun \(x : [\w.]*\.Sum_\w+\) => match x with .*\) c\) then/)
     // A compound string is the projection's argument; a name keeps the field notation.
     expect(body("nullishString")).toContain("(TsLean.JsString.units (TsLean.Logic.nullish ")
     expect(body("c1")).toMatch(/\(!present_\d+\.units\.isEmpty\)/)
