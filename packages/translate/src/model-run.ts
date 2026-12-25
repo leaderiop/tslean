@@ -2040,7 +2040,6 @@ function arrayIndex(key: Value): number | undefined {
 function fromEntriesRow(call: ReferenceCall): Value {
   const built = mapOfPairs(call, "`Object.fromEntries`")
   if (built.e.some(([k]) => typeof k !== "string")) throw new Undecided("`Object.fromEntries` of an entry whose key is not a string")
-  call.nest(reference.elementCost * built.e.length)
   const indices = built.e.filter(([k]) => arrayIndex(k) !== undefined).sort(([a], [b]) => arrayIndex(a)! - arrayIndex(b)!)
   return { k: "map", e: [...indices, ...built.e.filter(([k]) => arrayIndex(k) === undefined)] }
 }
