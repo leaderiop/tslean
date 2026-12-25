@@ -3,7 +3,7 @@ id: T-P6-177
 title: "An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf161-impl-T-P6-177
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -104,3 +104,18 @@ An arithmetic or relational operand (`f(v) + 1 === undefined`, `f(v) < 3 === nul
 - Deviations: 1. "Any other local keeps its text" holds for the uses `functionUses` follows. Some locals Lean accepted get a type too: a function that captures another local function or is captured by an uncalled one, used in a carrying `try`; an array read through `Map.get`; a tuple of several functions all called; an array with one item that throws; a returned function that only throws, called where its result is typed. The meaning is the same and no corpus text changes. 2. No package suite (§9.2, the reviewer's).
 - Open: T-P6-190 filed (e53af5cb1): a function in an expression with no local (`[(n) => n].length`), and one handed on as an argument in a carrying `try`; no ascription of a local fixes them. `-f(v)` of an array and `f === undefined` are T-P6-183.
 - Next: the reviewer runs `packages/translate` once (§9.2 rule 3).
+
+### 2026-12-25T05:55Z · wf161-rev-T-P6-177 · review → in-progress (changes requested)
+One finding, in the code (§9.2 rule 2: a code defect goes back, however small). Everything else below is approved.
+
+- [ ] `packages/translate/src/stmt.ts`, `namesDropped`: `Math.max(...values.map(…))` spreads an array into a call. `packages/tsir/test/spread-calls.test.ts` ("every call that still spreads an array is listed as bounded", T-CHK-16) fails on the branch and passes on main. Use `maxOf(values.map(…))` from `@ts-lean/tsir`. Tried and taken back out: that test, `open-function-types.test.ts` and `pnpm typecheck:packages` pass with it.
+
+- Diff: inside touches (`--touches-diff` → exit 0), no tracker edit. Deviations 1 and 2 accepted: 156 own functions that are extracted (loops, nested `try`, closures, curried functions, maps, generics) through the real compiler with this `stmt.ts` and main's: none accepted on main is rejected now, and 36 rejected on main are accepted.
+- Acceptance re-run: `npx vitest run packages/translate/test/open-function-types.test.ts` → exit 0, 3 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Mutations: 55 own mutants of the new rules, 53 killed. The two survivors got a row each (review commit), and both are killed now:
+  - `returnedBy` of a block body returns nothing → `arrayMappedBlock`
+  - `isPart` reads only the left of `??` → `fixedArrayNullishRight` (helper `chosen`)
+- Rebased onto 6846dd2c2 (`fixtures/README.md`: both rows kept). Gate on that tree: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4016 passed, 271 files, record 0f00e1cb48b868e7; the source guards → exit 0, 259 passed; the static steps of §9.2 rule 3 → exit 3 (their pass); steps 74-corpus-lean and 75-lake-corpus → exit 0; `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0 each; the pin list of the wave → exit 1, 311 passed, 1 failed (the finding).
+- Baseline-only: no. No full check (§9.2). Not merged.
+- Added to T-P6-190 on main (6846dd2c2, 4afe36a15), not asked for here: a function the `try` itself carries, an option matched by `??` before its use, an array indexed in place there, and a text with the declared error type through its own parameter. All fail the same way on main.
+- Next: the fix, the two tests above; then the next review rebases (main now has T-P6-187 in `expr.ts`) and repeats the pre-merge gate.
