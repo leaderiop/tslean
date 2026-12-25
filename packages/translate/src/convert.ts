@@ -440,10 +440,10 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
  * under a `match` on `from`'s constructors: each variant takes the constructor of its tag. `undefined` when `into` lacks a
  * variant, or holds it at a record that is another Lean type (a wider field, a variant that holds its own union). */
 function unionIntoUnion(from: UnionDecl, into: UnionDecl, scope: DeclarationScope, depth: number, calling: boolean): Planned {
-  const recordOf = (record: string): TsirType => ({ k: "ref", decl: record }) as TsirType
+  const refTo = (record: string): TsirType => ({ k: "ref", decl: record }) as TsirType
   for (const variant of from.variants) {
     const target = into.variants.find((v) => v.tag === variant.tag)
-    if (target === undefined || plan(recordOf(variant.record), recordOf(target.record), scope, depth + 1, calling) !== "identity") return undefined
+    if (target === undefined || plan(refTo(variant.record), refTo(target.record), scope, depth + 1, calling) !== "identity") return undefined
   }
   return {
     apply: (term) => {
