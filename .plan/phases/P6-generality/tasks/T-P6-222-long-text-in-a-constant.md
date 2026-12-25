@@ -37,6 +37,7 @@ touches:
   - ".reports/tsl/verify/report.json"
   - "packages/translate/src/print.ts"
   - "fixtures/README.md"
+  - "packages/translate/test/name-capture.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
