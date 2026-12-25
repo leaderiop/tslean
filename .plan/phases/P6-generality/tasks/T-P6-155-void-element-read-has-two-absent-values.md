@@ -3,7 +3,7 @@ id: T-P6-155
 title: "An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf151-impl-T-P6-155
 claimed_at: 2026-12-25T00:10Z
 size: S
@@ -100,3 +100,24 @@ On `[undefined]` Node gives `0`, `1`, `1`; the emitted Lean gives `9`, `9`, `9`.
 - Gates before T-P6-134 landed: `packages/front` suite → exit 0, 225 files, 10128 passed; `packages/translate` suite → 1 failure, the stale assertion above, since corrected; the static steps, 53, 71 (both), 72, 73, 74 and 88 → exit 3, their pass; the `spec` scripts, `--touches-diff` → exit 0; the §9.2 list → 312 passed.
 - After it: `packages/translate` suite during the rebase → 2 failures, F1 and the assertion not yet replayed. **The next review repeats the pre-merge gate on the final tree.**
 - Hub: not held by this task yet. Regenerated artifacts: unchanged.
+
+### 2026-12-25T02:00Z · wf151-impl-T-P6-155 · in-progress → review
+- Did, F1: `predicateNarrowing` (`packages/translate/src/expr.ts`) returns the step `pure ()` for a `find` whose element type resolves to `undef` or `void`: the element found and none found are one value. The callback still runs first, by the row, and its throw is kept (`callbackRuns`). `touches` amended on `main` before the edit (bbc182990, hub `translate/src/expr.ts` shared 2/2 with T-P6-164; T-P6-161 had released its share).
+- Did, F2: row `foundUndef(ys: undefined[])`. Three more rows, because the same defect reached them: `foundChained` and `foundChainedUndef` (`ys?.find(...)`, the other call site of the step) and `foundDiscarded` (a `find` as a statement failed the model too).
+- Red first: with F2's row and without the fix, 5 rows fail in the real Lean compiler: `found` and `foundUndef` on `[undefined]` and `[undefined, undefined]`, `callbackRuns([undefined], 1)`. Without the fix the three further functions fail on the same two arrays.
+- Mutants (mutation → failing rows of `void-element-reads.test.ts`), 4 of 4 killed, applied before the last rebase, which did not change `expr.ts`: `undef` half removed → `foundUndef`; `void` half removed → `found`, `callbackRuns`; the line removed → both sets; `NARROW_FAIL` instead of `pure ()` → the row test and the control. The first two and the last ran before the three further rows were added.
+- Acceptance, on the tree rebased onto e0315dfcc:
+  - `npx vitest run packages/translate/test/void-element-reads.test.ts` → exit 0, 5 passed (in the run below)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, no file changed
+  - `pnpm check` → not run, deferred to the sentinel (§9.2)
+- Affected tests: `npx vitest run tests/vitest-projects.test.ts` with `void-element-reads`, `nil-container-local`, `narrowing-filters`, `recursive`, `conversion-point-guard`, `facade`, `mutation-expr-s06`, `callee-option-unwrap`, `void-discards-option-void`, `nested-option`, `taken-nilable-elements`, `null-undef`, `convert` (translate) → exit 0, 14 files, 291 passed.
+- Cheap gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-155`; `gen-tsir-goldens.mjs --check`; `gen-loop-examples.mjs --check`; `spec/scripts/check-{registries,links,ccr}.mjs`; steps `74-corpus-lean`, `88-census-generality-fresh`, `71-census-freshness`. The ten static steps of §9.2 rule 3 → exit 3, their pass.
+- Hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with tsl/T-P6-164-narrowed-to-some-variants at cc1db4c74; the one conflict is the append-only `fixtures/README.md`).
+- Rebase: T-P6-163 had appended to `fixtures/README.md` and `SPAWNING_TESTS`; both entries kept in both files.
+- Tree: 848b6251708f4de3d6501bd6db49e7e5301c2c8e before this entry
+- Baseline-only: not measured (no package suite and no full check by the implementer, §9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: F1 is fixed one level above the place the reviewer tried. There the condition also needs the tests of `kept` and `held.none`, which no row can kill; here the element type alone decides.
+- Open: none.
+- Next: the reviewer runs the front and translate suites on the final tree (§9.2 rule 3).
