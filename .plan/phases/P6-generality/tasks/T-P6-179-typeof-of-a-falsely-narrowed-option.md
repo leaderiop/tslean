@@ -3,7 +3,7 @@ id: T-P6-179
 title: "typeof of an option a false predicate narrowed answers by the claimed type, not by the value"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf164-impl-T-P6-179
 claimed_at: 2026-12-25T05:12Z
 size: S
@@ -49,9 +49,9 @@ The `typeTest` form of `expr.ts` emits the operand where it is held (`{ held: tr
 2. Decide the test from the type the operand is held at, when it is wider than the claimed one.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/typeof-of-narrowed-option.test.ts` → exit 0, every row run in Node and in the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/typeof-of-narrowed-option.test.ts` → exit 0, every row run in Node and in the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -59,3 +59,28 @@ The `typeTest` form of `expr.ts` emits the operand where it is held (`{ held: tr
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+
+### 2026-12-25T05:23Z · wf164-impl-T-P6-179 · in-progress → review
+- Did (`packages/translate/src/expr.ts`, form `typeTest`, two lines):
+  - `typeof x === "…"` reads the constructor when the type the operand is **held** at is a union (`typeofUnionOperand(held)`), not only when the claimed type is one. A claim to one kind therefore gets Node's answer.
+  - An operand narrowed to a nil is no longer read where it is held: it goes through `narrowedNil` (T-P6-133), so a present value claimed to be the nil is a model failure. It was a second form of the same silent wrong value (`nil(x) ? typeof x === "object"` with `x = "ab"`: Node `false`, Lean `true`), measured here.
+  - New `typeof-of-narrowed-option.test.ts` and fixture, provenance row, `SPAWNING_TESTS` entry.
+- Red first: with `main`'s `expr.ts` the new test has 98 Lean errors. `Array.isArray` and `instanceof Date` claimed to one kind were already right (they read the held union); wrong were `typeof` claimed to one kind and the tests of a claimed nil. A value claimed to be present was already a model failure.
+- Acceptance:
+  - `npx vitest run packages/translate/test/typeof-of-narrowed-option.test.ts` → exit 0, 2 passed, every row run in Node and in the real Lean compiler
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - hand-applied mutants → all killed, see Probes
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Gates (rebased tree): `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `--touches-diff T-P6-179` 0; `gen-loop-examples --check` 0; the ten static steps of §9.2 rule 3 → exit 3 (their pass); the task test, `narrowed-to-nil` and `tests/vitest-projects.test.ts` → exit 0, 12 passed.
+- Affected files, before the rebase and with the same `expr.ts`: 100 test files (`mutation-expr*`, `mutation-model-run-*`, `model-run*`, `constant-*`, the narrowing, union, unknown, nil, option and literal files, every `*guard*`) → 1662 passed, 1 failed: the text test of `narrowed-to-nil`, see Deviation 1; it passes in the run above.
+- Tree: 1151b8e1a9f6 (before this entry); base 2e7a008fc
+- Baseline-only: yes for what was run after the fix of Deviation 1; no package suite was run, it is the reviewer's
+- Probes (each → `typeof-of-narrowed-option.test.ts` exit 1): 3 mutants, 3 killed: `typeofUnionOperand(held)` → `(expr.arg.type)`, 43 Lean errors; `held: !isNilType(…)` → `held: true`, 55; → `held: false`, 101
+- hub packages/translate/src/expr.ts: clean (co-holder T-P6-187, `git merge-tree`; the conflict it reports is `fixtures/README.md`, append-only)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the task test
+- Deviations: 1. `narrowed-to-nil.test.ts` (added to `touches` on `main`, af1b118a0) pinned that `y === null && !y && typeof y === "object"` of a value narrowed to `null` is not checked at all. Its `typeof` now is: the assertion is exactly one check in that function, in place of none. The behaviour rows of that file are unchanged and pass. 2. For a claimed nil the answer is a model failure, not Node's value (the Goal allows either): Node's value would need `typeof` over `TsLean.Nilable`, which is refused today.
+- Open: T-P6-189 (filed, critical-path): `x === null` and `!x` of a value falsely claimed to be a nil still answer by the claim.
+- Next: T-P6-180: a constant with a false nil claim under a `typeof` was emitted with a wrong value; Lean now rejects it like the other false nil claims, so the reference run should refuse it. The fixture holds no such constant.
