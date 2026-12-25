@@ -517,6 +517,9 @@ export const NUMBERS_ARM_STR = numbersArm("a", true)
 export const NUMBERS_ARM_STR_ELSE = numbersArm("a", false)
 
 // Other places.
+function armResult(x: unknown): unknown { return isKey(x) ? x : null }
+export const ARM_RESULT = show(armResult(2))
+export const ARM_RESULT_ELSE = show(armResult(true))
 export function shorthand(xs: unknown[]): string { if (xs[0] === null) return "null!"; const v = xs[0]; return box({ v }) }
 export const SHORTHAND = shorthand(["a", "b"])
 function shorthandParam(v: unknown): string { return v === null ? "null!" : box({ v }) }

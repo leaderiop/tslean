@@ -62,7 +62,7 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
     const undef = "TsLean.Unknown.undef"
     const object = { n: 1, s: "a", z: null, u: undefined, l: ["b"] }
     const carried = `(.obj [(${str("n")}, .num (.int 1)), (${str("s")}, .str ${str("a")}), (${str("z")}, .null), (${str("u")}, .undef), (${str("l")}, .arr [.str ${str("b")}])])`
-    await judge(DIR, 428, [
+    await judge(DIR, 430, [
       ["notNullBox", `notNullBox [${undef}]`, [[undefined]]],
       ["untestedBox", `untestedBox [${undef}]`, [[undefined]]],
       ["shorthand", `shorthand [${undef}]`, [[undefined]]],

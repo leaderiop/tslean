@@ -97,9 +97,9 @@ export const snRet = (v: unknown): string | number => {
 
 export const snIsA = (v: unknown): boolean => (isSN(v) ? v === "a" : false)
 
-// A conditional branch takes the value at the conditional's type (`string | number | null`), not at the `unknown`
-// result; `??` is no nil test; a return with no declared result type has no `unknown` context.
-export const snCond = (v: unknown): unknown => (isSN(v) ? v : null)
+// An arm of a conditional takes the value where the conditional lands, here at `string | number | null` (at `unknown` it is
+// passed on, T-P6-204); `??` is no nil test; a return with no declared result type has no `unknown` context.
+export const snCond = (v: unknown): string | number | null => (isSN(v) ? v : null)
 
 export const snNullish = (v: unknown): string | number | null => (isSN(v) ? (v ?? null) : null)
 
