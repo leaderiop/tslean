@@ -16,6 +16,7 @@ touches:
   - "packages/front/src/ownership/external.ts"
   - "packages/tsir/src/flows.ts"
   - "packages/translate/src/effect.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/tsir/test/port-operation-flows.test.ts"
   - "packages/front/test/port-operation-spread.test.ts"
   - "packages/front/test/fixtures/port-operation-spread/**"
@@ -52,7 +53,8 @@ is refused TSL-E214. `lowerPortOperation` (`adapters/effect.ts`) lowers each arg
 ## Instructions
 1. Red first: a spread alone, after a fixed argument, between two arguments, of a list whose elements are converted; a spread at a fixed parameter and a spread of a tuple stay refused.
 2. Prefer one rule for both calls: the port operation packs its rest list as `lowerRestArguments` does, and the site of the packed argument is the rest parameter itself. The packing in `operationArguments` and the element target in `argumentTarget` then go, and EL-COMP-005 §6.1 and EL-COMP-011 §10 say so.
-3. R-External reads the arguments of the call: the packed list must hand it the same places.
+3. The rule for an omitted argument is written twice: `effect.ts#absentArgument` (T-P6-240, while `expr.ts` was held by two tasks) and `expr.ts#omittedArguments`. Give it one owner, which also takes `expr.ts` in the translator into `touches`.
+4. R-External reads the arguments of the call: the packed list must hand it the same places.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/front/test/port-operation-spread.test.ts packages/translate/test/port-operation-spread.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean

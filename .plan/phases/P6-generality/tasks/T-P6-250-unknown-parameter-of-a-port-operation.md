@@ -12,6 +12,7 @@ depends_on: [T-P6-240]
 human_gate: null
 touches:
   - "packages/front/src/adapters/effect.ts"
+  - "packages/translate/src/effect.ts"
   - "packages/front/test/port-operation-unknown.test.ts"
   - "packages/front/test/fixtures/port-operation-unknown/**"
   - "packages/translate/test/port-operation-unknown.test.ts"
@@ -46,6 +47,7 @@ export function readOnly(n: number): Effect.Effect<string, never, Open> { return
 ## Instructions
 1. Red first: a call of another operation of the port, `p.open(n)` for a number, `p.open(x)` for an `unknown`, an operation that answers with an `unknown`, a data field declared `unknown`.
 2. Find the rule that refuses the services record and say why it holds for a generic instance and not for a port. If a front file outside `touches` owns it, amend (PROTOCOL §6 step 3).
+3. An omitted `x?: unknown` is refused by `effect.ts#absentArgument`: its absent value is the carrier's `undefined`.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/front/test/port-operation-unknown.test.ts packages/translate/test/port-operation-unknown.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
