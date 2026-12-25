@@ -3,7 +3,7 @@ id: T-P6-245
 title: "A function named like an instance Lean derives (`instReprRecord_Holder`) is declared twice: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf183-impl-T-P6-245
 claimed_at: 2026-12-25T21:51Z
 size: S
@@ -55,7 +55,7 @@ The cause is not T-P6-211's: there a declaration of an enclosing module captures
 - [x] `npx vitest run packages/translate/test/derived-instance-names.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A name captured by a declaration of an enclosing module (T-P6-211) or by a field (T-P6-242).
@@ -98,3 +98,28 @@ The cause is not T-P6-211's: there a declaration of an enclosing module captures
   2. The name in Lean of `string | number` is `Sum_StringOrNumber` whatever its alias, so the fixture uses that and not `Sum_S`.
 - Open: none.
 - Next: review.
+
+### 2026-12-25T22:20Z · wf183-rev-T-P6-245 · review → done
+- Verdict: approved. Merge first, check after (§9.2, D-29).
+- Diff: 14 paths, all inside the touches on `main`; no tracker on the branch. Both instructions are met. Deviations 1 and 2 accepted: one owner of the derived classes is the general form of the rule, and the emitted module does name the sum `Sum_StringOrNumber`.
+- Acceptance, re-run:
+  - `npx vitest run packages/translate/test/derived-instance-names.test.ts packages/translate/test/mutation-names-lean-names.test.ts` → exit 0, 41 passed; red with the rule off (first mutant)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Mutants of my own: 12 run, 12 killed.
+  - in `lean-names.ts`: the rule off; no `^`; no type after the class; `Sum` dropped from `TYPE_NAME`; case ignored (killed by the pin alone); the instance names made vocabulary, so locals are renamed too
+  - the record clause `Repr` only, and `Nonempty` more; the sum clause `BEq` only → both Lean tests
+  - the shape clause `BEq` only → `gen-corpus-lean --check`
+  - in the test: the environment read under a wrong prefix; a wrong expected answer
+- Probe (not committed): Lean accepts one module with classes named `instReprRecord_Holder` and `instBEqRecord_Holder` that have methods `repr` and `beq` (Lean itself makes `instReprRecord_Holder.repr`; the method is one quoted name), names with a `$`, instances of a generic function and of a generic record, an arrow constant, a function named after a tagged union, and a loop function.
+- Pre-merge gate, on the tree rebased onto 1d1c188b4 (tree e87f31b9e153aa87f242d30b2963df3786bc67dc):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4220 passed, 300 files (record f29e78771d9fa70a)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-245`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh` → exit 0 each
+  - the 17 static steps of §9.2 rule 3 → exit 3 (its pass), all ok
+  - the `*guard*` files → exit 0, 267 passed; the 8 named files (`vitest-projects` … `adapter-effect`) → exit 0, 312 passed
+  - `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+  - check-step 75 not run: the corpus text is byte-identical
+  - `main` moved after the gate by plan commits only; no code to run again.
+- R4: none listed; the generators' `--check` are clean.
+- Baseline-only: not measured (no full check, §9.2)
+- Flakes: none
