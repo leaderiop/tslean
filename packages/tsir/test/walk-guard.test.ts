@@ -171,6 +171,12 @@ describe("no hand-rolled TSIR walk remains (T-P0-38)", () => {
     }
   })
 
+  it("the translator's rule flags each usual name of a node, a name of one or two letters, and a non-null assertion (T-TRK-57)", () => {
+    for (const name of ["o", "ex", "expr", "node", "arg", "statement", "stmt", "item", "value", "view", "part", "child", "entry", "place", "body", "node!"]) {
+      expect(violationsIn("packages/translate/src/x.ts", `Object.keys(${name})`), name).toHaveLength(1)
+    }
+  })
+
   it("comments are found after a nested template and inside its code, and its text is kept (T-TRK-57)", () => {
     const nested = "const a = `x${b ? `// y${{ k: 1 }.k}` : \"\"}z // kept` // gone\nconst c = `${{ k: 1 }.k /* gone */}`"
     const stripped = withoutComments(nested)
