@@ -111,9 +111,9 @@ describe("a tuple member of type `unknown` narrowed where it is read (T-P6-149)"
 
   it("is refused at a type the carrier has no extraction for", async () => {
     const mod = await fixture(`${DIR}/refused.ts`)
-    expect(mod.functions.map(({ name }) => name)).toEqual(expect.arrayContaining(["either", "tagged"]))
+    expect(mod.functions.map(({ name }) => name)).toContain("either")
     const { declarations } = translate([mod])
-    for (const { id, name } of mod.functions.filter(({ name }) => name === "either" || name === "tagged")) {
+    for (const { id, name } of mod.functions.filter(({ name }) => name === "either")) {
       expect(declarations.get(id as string), name).toMatchObject({
         status: "refused",
         code: "TSL-E500",

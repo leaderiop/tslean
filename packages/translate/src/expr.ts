@@ -1,4 +1,4 @@
-import { fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -104,15 +104,15 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       // operands, or through the narrowing of the member (`getDM`): an optional one read at its value type, or one of type
       // `unknown` read at a kind.
       if (tupleOfType(expr.arr.type, decls) !== undefined) {
-        return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls) || (readsCarrierMember(expr, decls) && !isUnknownType(expr.type))
+        return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls) || (readsCarrierMember(expr, decls) && unknownExtractor(expr.type) !== undefined)
       }
       // A property read of an `unknown` value is the fallible `getProp` (T-P0-45).
       if (isUnknownType(expr.arr.type)) return true
       // The read itself is pure (`getIndex` / `get`: an `Option`). It binds only through
       // its operands, or through the narrowing of the option to the element type
       // (`getDM`, which can fail) when the node's type is not itself optional. An element of `unknown` values is the
-      // carrier: only its narrowing to a kind can fail.
-      if (readsCarrierElement(expr, decls)) return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !isUnknownType(expr.type)
+      // carrier: only its narrowing to a kind can fail (at a type that is no kind it is the carrier too, `testedCarrier`).
+      if (readsCarrierElement(expr, decls)) return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || unknownExtractor(expr.type) !== undefined
       return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !(isOptionType(expr.type) || isNilType(expr.type))
     case "libCall":
       return facadeMonadic(expr, declResolver(decls))
@@ -130,6 +130,15 @@ function readsCarrierMember(expr: Extract<TsirExpr, { readonly k: "index" }>, de
   if (expr.index.k !== "lit" || typeof expr.index.value !== "number") return false
   const member = tupleOfType(expr.arr.type, decls)?.elems[expr.index.value]
   return member !== undefined && isUnknownType(unaliased(member, decls))
+}
+
+/** The operand of a nil test or of a `typeof`, when it reads an `unknown` value in place (an element, a tuple member, a
+ * property) at a type that is no kind of the carrier (T-P6-175): `{}`, `{} | null` or `{} | undefined`, which is what an
+ * earlier test of the same read leaves. The test asks the declared type, so the read is typed at the carrier itself, as a
+ * local and a field are. Any other operand, and any other use of such a read, is as recorded. */
+function testedCarrier(expr: TsirExpr, decls: TypeDecls): TsirExpr {
+  if (expr.k !== "index" || !(readsCarrierElement(expr, decls) || readsCarrierMember(expr, decls))) return expr
+  return unknownExtractor(expr.type) === undefined ? { ...expr, type: UNKNOWN_TYPE } : expr
 }
 
 /** Whether a `rel` operand is a string (a `string`, a string literal, a string enum, through aliases; a union of primitive
@@ -698,15 +707,18 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         side.k === "var" && nilOperandKind(side) === undefined && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
           ? pure(raw(optionRef(String(side.ref), ctx)))
           : emitExpr(side, ctx, { held: lNil !== undefined || rNil !== undefined })
-      const l = rawSide(expr.l)
-      const r = rawSide(expr.r)
+      // The other operand of a nil test, when it reads an `unknown` element or member, is the carrier (T-P6-175).
+      const left = rNil === undefined ? expr.l : testedCarrier(expr.l, declsOf(ctx))
+      const right = lNil === undefined ? expr.r : testedCarrier(expr.r, declsOf(ctx))
+      const l = rawSide(left)
+      const r = rawSide(right)
       const bindings = [...l.bindings, ...r.bindings]
       const truth = (same: boolean): Emission => ({ bindings, doc: ident(same !== expr.negate ? "true" : "false") })
       if (lNil !== undefined || rNil !== undefined) {
         if (lNil !== undefined && rNil !== undefined) return truth(lNil === rNil)
         const nil = (rNil ?? lNil) as NilKind
         const other = rNil !== undefined ? l : r
-        const otherExpr = rNil !== undefined ? expr.l : expr.r
+        const otherExpr = rNil !== undefined ? left : right
         // `T | null | undefined` (T-P6-56): the carrier `TsLean.Nilable` has a constructor per nil, tested on the value
         // the local holds (its declared carrier, whatever type the checker narrowed this read to).
         if (nilableCarrier(otherExpr, ctx)) {
@@ -1351,11 +1363,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A test of a value whose union the checker narrowed (`typeof x` after an earlier `typeof` test) reads the constructor
       // the value has in the union that holds it: the declared one while it may still be absent (`heldType`, T-P6-97).
       // A present value a type predicate falsely claimed to be a nil is a model failure, not the nil's answer (T-P6-179).
-      const a = emitExpr(expr.arg, ctx, { held: true })
+      // `isArray` and `instanceof` are not among the tests of the carrier read at `{}` (T-P6-175): they keep their refusal.
+      const tested = expr.op === "typeof" || expr.op === "isNull" || expr.op === "isUndef" ? testedCarrier(expr.arg, declsOf(ctx)) : expr.arg
+      const a = emitExpr(tested, ctx, { held: true })
       const held = heldType(expr.arg, ctx)
       // A test of an `unknown` value (T-P0-45) inspects the carrier `TsLean.Unknown` at run time: `typeof x` is its
       // `typeOf` (ECMA-262 §13.5.3, total over the carrier), the others its constructor predicates.
-      if (isUnknownType(expr.arg.type)) {
+      if (isUnknownType(tested.type)) {
         if (expr.op === "typeof") {
           const tag = `(TsLean.Unknown.typeOf ${arg(a.doc)})`
           return { bindings: a.bindings, doc: expr.value === null ? raw(tag) : paren(binop("==", raw(tag), raw(jsStringTerm(expr.value)))) }
