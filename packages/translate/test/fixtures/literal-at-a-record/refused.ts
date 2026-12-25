@@ -22,3 +22,10 @@ export const excess = (e: { readonly a: number }): Record<string, Dst> => ({ k: 
 export const excessInHolder = (e: { readonly a: number }): { readonly m: Record<string, Dst> } => ({ m: { k: e } })
 // The spread gives the literal keys its position does not name: no one record holds both (TSL-E305).
 export const spreadOther = (h: { readonly id: number; readonly m: Record<string, number>; readonly z: number }, n: number): Holder => ({ ...h, m: { k: n } })
+// A function with literals of different keys: each value it returns is still judged by itself.
+export const functionExcess = (e: { readonly a: number }): ((n: number) => Record<string, Dst>) => (n) => (n > 0 ? { k: e } : { l: e })
+export const functionValue = (o: { readonly z: number }): ((n: number) => Record<string, number>) => (n) => {
+  if (n > 0) return { k: n }
+  if (n === 0) return { l: n }
+  return o
+}

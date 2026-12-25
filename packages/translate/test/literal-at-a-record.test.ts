@@ -32,6 +32,7 @@ const FNS = [
   "tuple", "pairs", "branches", "sameBranches", "readTable", "argument", "annotated", "assigned", "throwsInOrder", "lambda", "lambdaBlock", "unknowns",
   "fns", "inVariant", "inVariantDeep", "deep", "optionalHolder", "optionalList", "nestedCond", "viaFunction",
   "listInRecord", "branchInRecord", "functionInRecord", "aliasOfOption", "annotatedBelow",
+  "lambdaKeys", "lambdaEmpty", "lambdaReturns", "lambdaFunction", "lambdaNil", "lambdaDefault", "lambdaRest", "lambdaFewer", "lambdaHolder", "lambdaArgument", "lambdaInRecord", "lambdaNested", "lambdaAnnotated",
   "keptList", "keptBranch", "keptSpread", "keptSpreadList", "keptFunction", "keptSatisfies", "keptNested", "keptConst", "keptLambda", "keptBlock", "keptGeneric", "keptGenericNested", "closed",
 ]
 const HOLDER = { id: 7, m: { z: 1 } }
@@ -43,6 +44,7 @@ const ROWS: readonly Row[] = [
   ...[undefined, { k: 4 }].map((o) => ({ fn: "keptOr", args: [2, o] })),
   ...["add", "neg", "x"].map((k) => ({ fn: "op", args: [k] })),
   ...["nullish", "nullishLit", "orLit"].flatMap((fn) => [undefined, { z: 1, a: 2 }].map((o) => ({ fn, args: [o] }))),
+  ...NS.map((n) => ({ fn: "lambdaBeside", args: [n, { z: 1 }] })),
   { fn: "mappedAnnotated", args: [[3, 1]] },
   { fn: "spreadList", args: [[{ z: 1 }], 2] },
   { fn: "spreadInList", args: [HOLDER, 2] },
@@ -159,10 +161,10 @@ describe("an object literal at a string-keyed plain object (T-P6-185)", () => {
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const translation = translate(program.modules)
     const id = (fn: string): string => `v:${DIR}/refused.ts#${fn}`
-    for (const fn of ["value", "parameter", "mapped", "asConst", "asConstAngle"]) {
+    for (const fn of ["value", "parameter", "mapped", "asConst", "asConstAngle", "functionValue"]) {
       expect(translation.declarations.get(id(fn)), fn).toMatchObject({ status: "refused", code: "TSL-E512", detail: expect.stringContaining("has no conversion") })
     }
-    const codes = Object.fromEntries(["proto", "computed", "method", "spread", "excess", "excessInHolder", "spreadOther"].map((fn) => [fn, outcomes.find((o) => o.decl === id(fn))?.codes]))
-    expect(codes).toEqual({ proto: ["TSL-E214"], computed: ["TSL-E214"], method: ["TSL-E214"], spread: ["TSL-E305"], excess: ["TSL-E305"], excessInHolder: ["TSL-E305"], spreadOther: ["TSL-E305"] })
+    const codes = Object.fromEntries(["proto", "computed", "method", "spread", "excess", "excessInHolder", "spreadOther", "functionExcess"].map((fn) => [fn, outcomes.find((o) => o.decl === id(fn))?.codes]))
+    expect(codes).toEqual({ proto: ["TSL-E214"], computed: ["TSL-E214"], method: ["TSL-E214"], spread: ["TSL-E305"], excess: ["TSL-E305"], excessInHolder: ["TSL-E305"], spreadOther: ["TSL-E305"], functionExcess: ["TSL-E305"] })
   })
 })

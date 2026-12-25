@@ -132,6 +132,75 @@ export const functionInRecord = (n: number): Record<string, number> => {
   return f(n)
 }
 export const spreadInList = (h: Holder, n: number): readonly Holder[] => [{ ...h, m: { k: n } }]
+// A function whose literals have different keys: the checker's own type of it is a union of records with no tag.
+export const lambdaKeys = (n: number): Record<string, number> => {
+  const f: (x: number) => Record<string, number> = (x) => (x > 0 ? { k: x } : { l: x })
+  return f(n)
+}
+export const lambdaEmpty = (n: number): Record<string, number> => {
+  const f: (x: number) => Record<string, number> = (x) => (x > 0 ? { k: x } : {})
+  return f(n)
+}
+export const lambdaReturns = (n: number): Record<string, number> => {
+  const f: (x: number) => Record<string, number> = (x) => {
+    if (x > 0) return { k: x, a: 1 }
+    if (x === 0) return {}
+    return { l: x }
+  }
+  return f(n)
+}
+export const lambdaFunction = (n: number): Record<string, number> => {
+  const f: (x: number) => Record<string, number> = function (x) {
+    if (x > 0) return { k: x }
+    return { l: x }
+  }
+  return f(n)
+}
+export const lambdaNil = (n: number): Record<string, number> => {
+  const f: (x: number) => Record<string, number> | undefined = (x) => (x > 0 ? { k: x } : x === 0 ? undefined : { l: x })
+  return f(n) ?? { none: 0 }
+}
+export const lambdaBeside = (n: number, o: Record<string, number>): Record<string, number> => {
+  const f: (x: number) => Record<string, number> = (x) => {
+    if (x > 0) return o
+    if (x === 0) return { k: x }
+    return { l: x }
+  }
+  return f(n)
+}
+export const lambdaDefault = (n: number): Record<string, number> => {
+  const f: (x?: number) => Record<string, number> = (x = 5) => (x > 0 ? { k: x } : { l: x })
+  return n === 0 ? f() : f(n)
+}
+export const lambdaRest = (n: number): Record<string, number> => {
+  const f: (...xs: number[]) => Record<string, number> = (...xs) => (xs.length > 1 ? { k: n } : { l: xs.length })
+  return n > 0 ? f(1, 2) : f(1)
+}
+export const lambdaFewer = (n: number): Record<string, number> => {
+  const f: (x: number, y: string) => Record<string, number> = (x) => (x > 0 ? { k: x } : { l: x })
+  return f(n, "y")
+}
+export const lambdaHolder = (n: number): Holder => {
+  const f: (x: number) => Holder = (x) => (x > 0 ? { id: 1, m: { k: x } } : { id: 2, m: { l: x } })
+  return f(n)
+}
+const applied = (f: (x: number) => Record<string, number>, n: number): Record<string, number> => f(n)
+export const lambdaArgument = (n: number): Record<string, number> => applied((x) => (x > 0 ? { k: x } : { l: x }), n)
+export const lambdaInRecord = (n: number): Record<string, number> => {
+  const g: Getter = { get: (x) => (x > 0 ? { k: x } : { l: x }) }
+  const f = g.get
+  return f(n)
+}
+export const lambdaNested = (n: number): Record<string, number> => {
+  const f: (x: number) => (y: number) => Record<string, number> = (x) => (y) => (x > y ? { k: x } : { l: y })
+  const g = f(n)
+  return g(1)
+}
+// A written result is where the literals land, not the wider result of the position.
+export const lambdaAnnotated = (n: number): Record<string, number> => {
+  const f: (x: number) => Record<string, number> | undefined = (x): Record<string, number> => (x > 0 ? { k: x } : { l: x })
+  return f(n) ?? { none: 0 }
+}
 // Kept records.
 export const keptSatisfies = (n: number): number => ({ k: n } satisfies Record<string, number>).k
 export const keptNested = (n: number): number => {

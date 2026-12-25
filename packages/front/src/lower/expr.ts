@@ -3608,11 +3608,16 @@ function landedListType(ctx: LowerContext, node: Node, items: readonly ArrayItem
   return present?.k === "array" || (present?.k === "tuple" && present.elems.length === items.length) ? present : undefined
 }
 
-/** The type of a function that returns a landed value: its own, with the result its position demands. */
-function landedFunctionType(ctx: LowerContext, node: Node, own: TsirType, body: TsirExpr | readonly TsirStmt[]): TsirType | undefined {
-  const demanded = landedType(ctx, node, "k" in body ? [body] : returnedValues(body))
+/** The type of a function that returns a landed value: its parameters as they are lowered, which are those of its signature,
+ * and the result its position demands. The checker's own type of it is not asked: when the literals have different keys
+ * (`(x) => (x > 0 ? { k: x } : { l: x })`) its result is a union of records with no tag, which has no TSIR type. A
+ * function with a result annotation keeps its own type: what it returns lands at the annotation. */
+function landedFunctionType(ctx: LowerContext, node: Node, params: readonly { readonly type: TsirType; readonly rest?: true }[], body: TsirExpr | readonly TsirStmt[]): TsirType | undefined {
+  if ((node as unknown as { readonly type?: Node }).type !== undefined) return undefined
+  const demanded = landedType(ctx, node, Array.isArray(body) ? returnedValues(body as readonly TsirStmt[]) : [body as TsirExpr])
   const present = demanded === undefined ? undefined : presentType(ctx, demanded)
-  return own.k === "fn" && present?.k === "fn" ? { ...own, result: present.result } : undefined
+  if (present?.k !== "fn") return undefined
+  return { k: "fn", params: params.map((p) => p.type), result: present.result, throws: null, ...(params.some((p) => p.rest === true) ? { rest: true } : {}) }
 }
 
 /** The values the statements return, those of a nested function left out. */
@@ -4482,7 +4487,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
   // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
   const own = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
-  const landed = landedFunctionType(ctx, node, own, body as TsirExpr | readonly TsirStmt[])
+  const landed = landedFunctionType(ctx, node, params, body as TsirExpr | readonly TsirStmt[])
   // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
   const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0
     ? (body as TsirExpr | TsirStmt[])

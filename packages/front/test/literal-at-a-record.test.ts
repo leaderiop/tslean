@@ -54,6 +54,11 @@ describe("an object literal at a string-keyed plain object is the map of its ent
     expect(x.returned("sameBranches").type).toEqual(NUMS)
     expect(x.returned("spreadHolder")).toMatchObject({ k: "spreadUpdate", type: { k: "ref", decl: x.typeId("Holder") } })
     for (const name of ["lambda", "lambdaBlock"]) expect((x.fn(name).body[0] as Extract<TsirStmt, { readonly k: "let" }>).init!.type, name).toMatchObject({ k: "fn", result: NUMS })
+    // The checker's type of these has no TSIR type: the parameters are the lowered ones.
+    const fnType = (name: string): TsirType => (x.fn(name).body[0] as Extract<TsirStmt, { readonly k: "let" }>).init!.type
+    for (const name of ["lambdaKeys", "lambdaEmpty", "lambdaReturns", "lambdaFunction", "lambdaFewer", "lambdaAnnotated"]) expect(fnType(name), name).toEqual({ k: "fn", params: [{ k: "num" }], result: NUMS, throws: null })
+    expect(fnType("lambdaRest")).toEqual({ k: "fn", params: [{ k: "array", elem: { k: "num" }, readonly: false }], result: NUMS, throws: null, rest: true })
+    expect(fnType("lambdaDefault")).toEqual({ k: "fn", params: [{ k: "option", some: { k: "num" }, none: "undef" }], result: NUMS, throws: null })
   })
 
   it("a literal below a `satisfies` or an `as const`, or at a type parameter, stays a record", { timeout: 120000 }, async () => {
