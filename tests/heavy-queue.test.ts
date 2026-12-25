@@ -478,15 +478,16 @@ describe("the idle guard (T-P6-136)", () => {
     slot.release()
   })
   it("processor times that cannot be read: the load average decides, with its own pause", async () => {
+    // The limits leave room for a slow poll: the last guard must fill its window of 200 ms before it can name the pause.
     const unreadable = () => readCpuTimes(path.join(dir, "no-such-file"))
-    await expect(guarded(unreadable, 24.1, { timeoutMs: 100 })).rejects.toThrow(/the 1-minute load is 24\.1, above 24/)
-    await expect(guarded(unreadable, 10.1, { maxLoad: 10, timeoutMs: 100 })).rejects.toThrow(/above 10/)
+    await expect(guarded(unreadable, 24.1, { timeoutMs: 1000 })).rejects.toThrow(/the 1-minute load is 24\.1, above 24/)
+    await expect(guarded(unreadable, 10.1, { maxLoad: 10, timeoutMs: 1000 })).rejects.toThrow(/above 10/)
     const slot = await guarded(unreadable, 24)
     expect(slot.measure).toBe("the 1-minute load is 24.0")
-    await expect(guarded(unreadable, 1, { timeoutMs: 100 })).rejects.toThrow(/started less than 60 s ago/)
-    await expect(guarded(processor(1).read, 1, { timeoutMs: 500 })).rejects.toThrow(/started less than 40 s ago/)
+    await expect(guarded(unreadable, 1, { timeoutMs: 1000 })).rejects.toThrow(/started less than 60 s ago/)
+    await expect(guarded(processor(1).read, 1, { timeoutMs: 5000 })).rejects.toThrow(/started less than 40 s ago/)
     slot.release()
-  })
+  }, 60_000)
   it("a run measures while others are ahead of it", async () => {
     const first = await acquireSlot({ dir: slots, kind: "full" })
     let readings = 0
