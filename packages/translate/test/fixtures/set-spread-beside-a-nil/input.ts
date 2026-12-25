@@ -35,6 +35,9 @@ export function parameter(): string { return given(NUMS) }
 type Ids = Set<number>
 function givenIds(s: Ids): string { const a = [null, ...s]; return nums(a) }
 export function aliased(): string { return givenIds(new Set<number>([8, 9])) }
+type Digit = 7
+function givenDigits(s: ReadonlySet<Digit>): string { const a = [...s, null]; return nums(a) }
+export function digits(): string { return givenDigits(new Set<Digit>([7])) }
 type Side = "left" | "right"
 function givenSides(s: ReadonlySet<Side>): string { const a = [...s, null]; return strs(a) }
 export function literals(): string { return givenSides(new Set<Side>(["right", "left"])) }

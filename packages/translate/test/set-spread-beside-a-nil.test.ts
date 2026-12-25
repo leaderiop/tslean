@@ -17,7 +17,7 @@ const extracted = extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
 const moduleAt = async (path: string): Promise<TsirModule> => (await extracted).program.modules.find((m) => m.path === path) as TsirModule
 
 const LISTED = [
-  "nullLast", "nullFirst", "undefLast", "undefFirst", "bothLast", "bothFirst", "around", "strings", "flags", "parameter", "aliased", "literals", "inline",
+  "nullLast", "nullFirst", "undefLast", "undefFirst", "bothLast", "bothFirst", "around", "strings", "flags", "parameter", "aliased", "literals", "digits", "inline",
   "declaredNull", "declaredUndef", "declaredBoth", "declaredAlone", "argument", "returned",
   "unknownNull", "unknownNullFirst", "unknownUndef", "unknownUndefLast", "unknownBoth", "unknownBothFirst", "unknownList", "mixed", "same", "besideArray", "setItems",
 ]
