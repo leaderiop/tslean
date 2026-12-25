@@ -3,7 +3,7 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf137-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
@@ -107,7 +107,7 @@ None. This is a process task; its interface is the report.
   - `rg -n 'smt-analyze/[4-9]' packages` → none.
 - [x] §6(a) is empty; otherwise this task is `blocked` with the filed tasks named.
 - [x] Regenerated artifacts (D-11 Verification): `git log --format='%h %s' -- packages/cli/test/golden/corpus.report.digest.json fixtures/golden/tsir lean/TsLeanCorpus` since the programme's first merge shows every change inside a `.tasks`/`.plan` task's own commits or its `<id>: regenerate <artifact> after rebase` commit, never a stand-alone edit; and every change to the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) across the programme is justified in some task's handoff (list them in `reports/FINAL.md`).
-- [ ] `pnpm check` exits 0.
+- [x] `pnpm check` exits 0.
 
 ## Pitfalls
 - **A `done` status is not a proof.** The original findings were all shapes that passed review, so each needs a code-level check.
@@ -207,3 +207,43 @@ None. This is a process task; its interface is the report.
   2. Not repeated, because their inputs have not changed since `025382c6a`: the nightly DRT run (1 000 090 cases, 0 divergences), the timed run of the `packages/smt` suite (I stopped a queued one before it started), and the type probe of D-02. FINAL §4 marks all three.
   3. §7 takes the test counts from the sentinel's green run on `6fcffe236`, the newest green one, and the wall time from `a637a502f`. The two later sentinel runs, on `164b6bb4e` and `62bd1a1b7`, were red; their fixes are on `main`, and the run on `481447e2e` had not ended. The reviewer's full check is therefore the first on this tree.
 - Next: the reviewer re-runs every §2 command and the full check, `node scripts/heavy.mjs --kind full -- env TSL_CHECK_TRACKERS=1 TSL_CHECK_PROFILE=ci pnpm check`. The trackers are stale on a branch, so with `=1` check-step 10 may fail before the merge (§9 step 5).
+
+### 2026-12-25T06:00Z · wf160-rev-T-TRK-EXIT · review → done (approved, merged alone after the full check, §9.2 rule 6)
+- Verdict: approved. No finding is left partly closed.
+- Diff: this file and `FINAL.md`; no tracker; `check-plan --touches-diff T-TRK-EXIT` → exit 0.
+- Acceptance, each re-run by me:
+  - FINAL §2 against FINDINGS.md, compared by script → 274 of 274 ids, none missing or extra, every state `closed`
+  - all 446 proof lines (435 different commands), run by my own script and compared with the outputs in FINAL, twice: on `f1a2083da` (base `8eb48b49e`; `check-step 88` and `check-report-claims` came from the full check there) and on the tree rebased onto `1174e7602` (all of them) → no proof fails. The differences are line numbers, two counts of skipped tests and the count of `expect(` (7967, was 7899), all from tasks merged after `5ac3d2a69`
+  - `grep '^status'` over the eight fulfilled tasks → 8 `done`; `.tasks` tasks: every one but this `done` or `dropped`
+  - D-10: `function (resolveDecl|unaliased)` → `decls.ts` only; `ALLOWED_AXIOMS` → 1; `tsir/0.[4-9]` → 48 lines and `smt-analyze/[4-9]` → 31 lines, so the box stays unticked (deviation 1)
+  - D-11: 134 commits, each names a task; 48 change the claims part (compared field by field with the parent commit). Four of the handoffs (T-P0-78, T-P2-138, T-P6-79, T-P5-06) read: the change is explained in each
+  - §7: the commit and line counts of eight files → as FINAL says, except `translate/src/expr.ts`, which later tasks changed
+- The point left to the reviewer (`module-init.ts`, the comparisons with `set`, `push`, `unshift`): accepted as §6(b)8, not §6(a). It is one use site, no table. It also does not ask whose member it is, which the card did not say; I added that to the card. 18 programs, each run in Node and extracted: ten that write through a stored `Map` key, four object literals with their own `set` or `push`, two stores of the constant itself and two that change nothing. The 16 that change the constant are refused (`TSL-E244`), the other two are extracted.
+- Full check, on `f1a2083da` (tree b184e54e3987a9700787201b8c23b5aa0e3f2781): `node scripts/heavy.mjs --kind full -- env TSL_CHECK_PROFILE=ci pnpm check` → exit 0, 96 steps, 3583 s; vitest 19746 passed, 8 failed: the 3 known `evaluate-decision.differential` failures and 5 load flakes. Without `TSL_CHECK_TRACKERS=1`, because the trackers are stale on a branch; the strict form runs in the merge.
+- Flakes, the check's own block:
+
+  ```text
+  LOAD-FLAKES: 3 file(s) failed and were re-run alone, once; 3 load flake(s) (1-minute loads, guard 24)
+    tests/heavy-queue.test.ts: LOAD FLAKE
+      failed at load 65.6: the idle guard (T-P6-136) > a busy processor with a low load average: the run waits, and starts when the window has room
+      failed at load 58.9: the memory guard (T-P6-157) > enough of both does not end the pause after the previous start
+      failed at load 58.3: the memory guard (T-P6-157) > memory that cannot be read: the processor alone decides
+      alone at load 66.2: passed, 68 test(s)
+    packages/drt/test/probe.test.ts: LOAD FLAKE
+      failed at load 59.4: the differential probe (T-RUN-03, D-06 Decision 6) > runner faults (D-06 A1) > per-call: lateTimer
+      alone at load 56.4: passed, 26 test(s)
+    packages/front/test/scale-sweep.test.ts: LOAD FLAKE
+      failed at load 86.3: size: a wide module is a result (T-CHK-16) > 20000 functions, each calling the previous one, are all extracted and walked
+      alone at load 64.8: passed, 32 test(s)
+  ```
+
+- After the check `main` moved by other tasks, in `packages/`. This diff holds two documents, so no code of the task can meet theirs. Rebased onto `1174e7602`: the 446 proofs again (above); `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158) → exit 0; the ten static steps → exit 3, their pass; every source guard with the eight files the wave names → exit 0, 571 passed. The guards, `typecheck` and `check-plan` run once more on the tree that is merged.
+- Baseline-only: yes, beside the load flakes.
+- Mutations (the diff is a report, so I tested the gates it relies on): 11 violations planted in the sources, 11 caught: a new field of `not` (`tsc`), a renamed `FACADE` row (`tsc`), an untyped walk in the translator, a list of member names in the front end, a second `recordOf`, a level word in `smt`, a hand parse of an id, an elan path in `drt`, an assembled `lib:es/`, a second caller of `conversion`, a checker call outside the adapter. Three first tries passed unseen because they used a spelling the guards do not claim to cover (a renamed `recordOf`, a parse that strips `es:`, a call through a cast); that is the limit §5 and card 1 of §6(b) describe. I searched the sources for those spellings: no such code exists.
+- R4: the task lists no regenerated artifact; none changed.
+- Deviations:
+  1. The two version searches of D-10: accepted. Every later TSIR version came with its own task, and one `smt-analyze` version is in the sources.
+  2. Three measurements taken over from `025382c6a`: accepted. I repeated the type probe of D-02: a new field of `not` now gives two errors, in `flows.ts` and in `typed-walks.test.ts`, which T-TRK-57 added.
+  3. §7 takes its counts from a sentinel run: accepted.
+  4. The line numbers are those of `5ac3d2a69`: accepted; FINAL says so in its header.
+- Open: each of the three flaky files has now flaked 6 times in 14 days, and the check asks for a task for each. Not filed here; reported to the orchestrator.
