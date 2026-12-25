@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/field-added-by-predicate.test.ts"
+  - "packages/translate/test/expr.test.ts"
   - "packages/translate/test/mutation-expr-s03.test.ts"
   - "packages/translate/test/fixtures/field-added-by-predicate/**"
   - "fixtures/README.md"
