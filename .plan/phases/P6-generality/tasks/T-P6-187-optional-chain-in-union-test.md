@@ -81,7 +81,7 @@ An optional field (`!o?.q`), a chain bound to a `const` first, and `!o?.a` alone
 - Probes: 6 mutants, 6 killed ("rows" = the Node/Lean test of the new file, "text" = its text test, "s06" = `mutation-expr-s06`):
   - M1 bare `match` → rows, text, s06; M2 applied only for a compound term → rows, text, s06; M3 applied only for a name → rows, text; M4 binder with no type → rows, text, s06
   - M5 string by field notation always → rows, text; M6 string by the function always → text, s06
-- Exploration: about 95 functions elaborated with the fix (chains over fields, elements, calls, narrowed and tagged unions, classes, generics' instances, `??`, bindings). None fails in Lean but those that call an external the probe lacks (`includes`, `slice`, …), which proves nothing about them; 3 are refused before Lean (a type parameter, a `bigint`, `o?.a && i`).
+- Exploration: 91 functions tried with the fix (chains over fields, elements, calls, narrowed and tagged unions, classes, generics' instances, `??`, bindings). None fails in Lean but the 11 that call an external the probe lacks (`includes`, `slice`, …), which proves nothing about them; 3 are refused before Lean (a type parameter, a `bigint`, `o?.a && i`).
 - Regenerated artifacts: unchanged
 - hub packages/translate/src/expr.ts: clean (shared 2/2 with T-P6-179; `git merge-tree` against its branch auto-merges it). It conflicts only in the append-only `fixtures/README.md` (keep both rows); the same conflict with T-P6-172 and T-P6-174 was resolved that way in the rebase.
 - Flakes: none (1-minute load 60 to 73). One real failure found and fixed: `name-capture.test.ts` refused the first binder name, `held`; it is now `x`, in that test's closed list.
