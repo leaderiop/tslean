@@ -3,7 +3,7 @@ id: T-P6-168
 title: "The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf157-impl-T-P6-168
 claimed_at: 2026-12-25T01:45Z
 size: S
@@ -88,3 +88,19 @@ export function iter(s: Set<undefined>): number { let n = 0; for (const x of s) 
 - Deviations: 1. **the claim broke the §14 load guard**: the script read 3.6 % idle and claimed in the same command without testing it. Work (worktree, install, tests) started only once the guard read 58.1 %, 7 minutes later. 2. `touches` widened in the claim commit, before any edit: `naming.ts` (the second place that maps a `Set`), `codes.ts`, `lower-panic-sweep.ts`, `collection-constructor-refusals.test.ts`, spec 008, `spec/README.md`. 3. `bigint` is refused too, which the Goal does not name; instruction 2 does (a type no constructor holds). 4. `setOptionalFromNums` (`new Set<number | undefined>(nums)`) is still `TSL-E205`, with another reason: the constructed set has no type now; its test row says so.
 - Open: T-P6-171 filed: `Set<1>`, `Set<true>` and `Map<1, V>` have the same silent wrong value through `setKey`; a constructor holds those, so they are to be modelled.
 - Next: the reviewer runs `packages/front`. T-P6-155 also adds a `spec/README.md` revision: renumber on rebase.
+
+### 2026-12-25T02:15Z · wf157-rev-T-P6-168 · review → in-progress
+- Verdict: **changes requested**. The refusal of nils, options of primitives and `bigint` is right on every path probed (parameter, alias, generic alias, field, array element, map value, result, local, function type, private generic instance). The option case is too wide.
+- Findings:
+  - [ ] **1. A set of an option of an object is refused `TSL-E113` at the type, so code now translated correctly is refused** (instruction 2; `isKeylessPrimitive`, `packages/front/src/types/naming.ts`: `t.k === "option"` does not look at `t.some`). R-Identity already refuses `Set<P | undefined>` `TSL-E304` wherever such a set is used (`isPrimitiveIdentityType` looks through the option), so there was no silent wrong value to close. Reproduced, primary checkout against branch:
+    - The visited set of an explicit-stack walk. In `packages/front/test/fixtures/explicit-stack-walk/input.ts` with `new Set<Node | undefined>()` and `new Set<Role | undefined>()` for `seen`, `names`, `keys` and `twoResults` have on main the same TSIR (spans apart) as with `Set<Node>`: the set is dropped. On the branch all three are refused. The comment of `isKeylessPrimitive` gives this walk as the reason objects are left alone.
+    - A record field. `interface B { readonly n: number; readonly s: ReadonlySet<P | undefined> }` and `(b: B) => b.n` are extracted on main and refused on the branch; with `ReadonlySet<P>` they are extracted on both.
+    - The code also disagrees with its own texts: `spec/README.md` 1.390 says "an option of a primitive" and "a set of objects stays `TSL-E304`".
+    - Fix: judge an option by what it holds, and leave an option of an object to R-Identity. Careful: `isMapKey(t.some)` alone is not enough. An option of `bigint` and an option of an enum (`some` is a `ref` to the enum's declaration) are extracted on main with the silent wrong meaning and must stay refused; an option of a record, array, tuple, `Date` or union of kinds is an object to R-Identity and must not be.
+  - [ ] **2. Rows for 1**, each shown to kill its mutant: the walk with `Set<Node | undefined>` extracted; a function over a record with a `ReadonlySet<P | undefined>` field it does not read extracted; `[...s]` over `Set<P | undefined>` refused `TSL-E304`; `Set<Level | undefined>`, `Set<"a" | "b" | undefined>` and `Set<bigint | undefined>` refused `TSL-E113`.
+  - [ ] **3. Texts:** spec 008 (the 1.113 row and the `TSL-E113` row) says "an option"; say "an option of a primitive", and that a set of an option of an object is `TSL-E304`.
+- Commands → exit 0 each: `npx vitest run packages/front/test/set-of-nils.test.ts` (15 passed), `gen-tsir-goldens --check` (53 identical), `gen-corpus-lean --check`, `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-168`, `check-registries`, `check-links`, `check-ccr`, and `explicit-stack-walk`, `collection-constructor-refusals`, `set-of-nils` in one run. Tracker diff empty. Package suite, R4 and rebase: not run (no approval).
+- Mutations: 13 of 14 killed by `set-of-nils.test.ts` (each kind removed, the guard off, `!isMapKey` in its place, `bool` and `lit` added, code, message, diagnostic not returned, each of the two paths unguarded). Survivor: `depth + 1` → `depth` in `mapSetOf`, the depth count both old copies had; not a finding.
+- Deviations: 1 (load guard) recorded, no effect on the result. 2, 3 and 4 accepted. T-P6-171 covers the literal-keyed sets.
+- Baseline-only: not judged, no full check (§9.2)
+- Next: the implementer fixes 1 to 3; main has moved (T-P6-164), rebase before the next handoff.
