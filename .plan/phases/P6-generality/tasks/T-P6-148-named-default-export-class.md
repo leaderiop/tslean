@@ -3,7 +3,7 @@ id: T-P6-148
 title: "The record of `export default class C` has the id `#default`, and its members look for `#C`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf149-impl-T-P6-148
 claimed_at: 2026-12-24T23:19Z
 size: S
@@ -117,3 +117,33 @@ No wrong program was seen: the code is refused, or reads the record that is ther
 - Deviation 1 (the edit made before the amendment): accepted. The amendment was on `main` before the first commit of the branch.
 - Baseline-only: not applicable. Not merged; no rebase and no pre-merge gate, because the review ends at a finding (§9 step 2).
 - Next: the implementer closes F1 to F4 on the rebased branch and runs the `lower-panic*.test.ts` files before the handoff.
+
+### 2026-12-25T00:14Z · wf149-impl-T-P6-148 · in-progress → review
+- Did: the four findings, on the branch rebased onto `main` `0781c75c3` (it has T-P6-142 and T-P6-147).
+  - **F1.** `fixtures/panic-packages/rest` has `export default interface DefaultFn` with one call signature, and `applyDefaultFn` uses it from the other module (refused `TSL-E230`, as `applyNumFn`): the read in `declaredInterfaceName` is reached. The sweep list gains the pair `panic-packages/rest: primaryDeclaration`. No `UNREACHED` entry.
+  - **F2.** The rule is in one place, `packages/front/src/types/naming.ts`: `declarationNames` (was `cacheNames` in `collect.ts`) and `declaredName`. `mergesWithOwnFile` in `classes.ts` compares by `declarationNames`, so two default exports are one symbol.
+  - **F2, one case more.** A class without a name (`export default class { … }`) beside `export default interface J` is that symbol too. `class D extends B` in another module was extracted without the member of J; it is now refused `TSL-E121` like one that extends a named merged class.
+  - **F3.** `genericInterfaceInstance` names the generic with `declaredName`: `D<number>` declares `t:<file>#D__num`, and the `TSL-E118` messages say `D`. Three parity rows (generic, recursive, never closing) and a row that states the id and the message.
+  - **F4.** Fixed here: the `TSL-E218` text names the carrier with `declaredName`. A default export without an identifier (`export default 1e999`) is still called `default`.
+- Acceptance:
+  - `npx vitest run packages/front/test/named-default-export-class.test.ts tests/vitest-projects.test.ts` → exit 0, 31 passed (24 of them the new file)
+  - mutants → 13 of 13 killed (Probes)
+  - `npx vitest run packages/front` → not run: the reviewer's (§9.2)
+  - `pnpm check` exits 0 → deferred to the sentinel (§9.2)
+  - 29 files of `packages/front/test` (every `lower-panic*`, class-*, merged-class-*, augmented-class, imported-class-types, own-nested-class-types, *generic*, numeric-literal-range, callable-object-types, types, alias-chains, instance-id*, recursive*, adapter-effect, ...) with `tests/vitest-projects.test.ts` and `tests/mutation-scope.test.ts`, on the rebased tree → exit 0, 31 files, 977 passed
+  - `pnpm typecheck:packages` → exit 0 (its first run was red on the type of a test row; fixed in the last commit, which changes only that test); `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-148` → exit 0
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0 each
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 82-lean-seam, 88-census-generality-fresh → exit 0 each
+- Tree: 070c5f11b7a910c526c7af40c063a6d8f3ad98a5 (commit 62213caa7, before this handoff); base 0781c75c3
+- Baseline-only: not applicable (no full check, §9.2)
+- Probes (hand-applied, before the rebase onto `0781c75c3`, which brought no change to the mutated lines; mutation → a row that fails):
+  - `mergesWithOwnFile`: by identifier only → "two default exports are one symbol"; always true → "the merged base of a base" (augmented-class); any statement for an interface → "an optional field" (augmented-class)
+  - `declarationNames`: no `default` → "has the record of its name"; always `default` → numeric-literal-range; nothing for a class without a name → "a class that extends a merged default export (`export default class`)"; `default` alone → parity, "a class whose field does not map"
+  - `declaredName`: the symbol's name → "has the record of its name"; no fallback → "names it by its identifier, and by `default` when it has none"
+  - the symbol's name at one site: generic interface → parity, "a generic interface"; callable interface → parity, "an interface with a call signature"; `TSL-E218` carrier → parity, "an interface that spells an infinite literal"; collection → "has the record of its name"
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry; `git log main..tsl/T-P6-148-named-default-export-class`
+- Deviations: 1. `touches` +`types/classes.ts`, +`types/naming.ts`, +`literal-range.ts`, +the two files of `fixtures/panic-packages/rest`, +`test/support/lower-panic-sweep.ts`, by plan commit 7896d46ce before the first edit. With `structural.ts` that is 4 `src` files added: `estimate miss`.
+- Open: `isMergedClass` in `packages/front/src/lower/module.ts` still compares identifiers. It is right there: two default exports of different names have the record of the interface under the interface's id, so the class has none and its row must stay refused `TSL-E107`.
+- Next: the reviewer runs the whole `packages/front` suite.
