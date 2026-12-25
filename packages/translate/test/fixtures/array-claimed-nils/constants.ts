@@ -34,6 +34,10 @@ function otherMember(p: readonly [string | null, number]): number { return isPai
 function entryN(b: Slot): number { const m: ReadonlyMap<string, Slot> = new Map<string, Slot>([["k", b]]); if (nullMap(m)) { const e = m.get("k"); return e === undefined ? 1 : e.n } return 9 }
 function optionalTest(xs: Texts | null): number { const p = (y: Texts | null): y is readonly null[] | null => true; return p(xs) ? (xs ? 1 : 2) : 9 }
 function slotLand(b: Slot): string | null { if (isNullSlot(b)) { return b.v } return "z" }
+// An optional field that holds its `undefined`.
+interface Noted { readonly v: string | null; readonly note?: string | undefined }
+interface NullNoted { readonly v: null; readonly note?: string | undefined }
+function noted(b: Noted): number { const p = (q: Noted): q is NullNoted => true; if (p(b)) { const c = b; return c.note === undefined ? 1 : 2 } return 9 }
 
 export const liedEvery = forEvery(["q"])
 export const trueEvery = forEvery([null])
@@ -67,3 +71,5 @@ export const liedEntryN = entryN({ v: "q", n: 1 })
 export const trueEntryN = entryN({ v: null, n: 1 })
 export const trueOptionalTest = optionalTest(["q"])
 export const trueSlotLand = slotLand({ v: "q", n: 1 })
+export const trueNoted = noted({ v: null, note: undefined })
+export const liedNoted = noted({ v: "q", note: undefined })
