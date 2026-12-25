@@ -3679,11 +3679,10 @@ function isPartOfValue(node: Node): boolean {
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
   const typed = typeAt(ctx, node)
   const names = fields.map((f) => f.name)
-  const landed = landedRecordFor(ctx, node, fields)
-  let decl = landed ?? ("type" in typed && typed.type.k === "ref" ? typed.type.decl : undefined)
+  let decl = landedRecordFor(ctx, node, fields) ?? ("type" in typed && typed.type.k === "ref" ? typed.type.decl : undefined)
   // A field whose value the checker infers as records with no tag (`{ p: c ? x : y }`, T-P6-160) is lowered at the type
   // the context demands of it, so the literal is that record.
-  if (landed === undefined && "type" in typed && holdsOpenRecord(typed.type, declarations(ctx.types))) decl = recordTaking(ctx, recordContext(ctx, contextualType(ctx, node)), names) ?? decl
+  if ("type" in typed && holdsOpenRecord(typed.type, declarations(ctx.types))) decl = recordTaking(ctx, recordContext(ctx, contextualType(ctx, node)), names) ?? decl
   if (decl === undefined) {
     // The literal's own type is not a named record (`{}` has no properties,
     // `{ xs: [] }` has an unmappable `never[]` member): the record is the one
