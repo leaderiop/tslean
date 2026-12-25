@@ -3,7 +3,7 @@ id: T-P6-163
 title: "An array of nils or a function returning only a nil leaves a local's Lean type open"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf155-impl-T-P6-163
 claimed_at: 2026-12-25T00:56Z
 size: S
@@ -52,7 +52,7 @@ The emissions are `let xs := (_root_.List.map (fun x => none) …)` and `let f :
 - [x] `npx vitest run packages/translate/test/nil-container-local.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A value that is itself a nil (T-P6-156).
@@ -88,3 +88,27 @@ The emissions are `let xs := (_root_.List.map (fun x => none) …)` and `let f :
   - T-P6-169: a local function that is never called, or that only throws, still leaves a type open (loud).
   - Still located refusals (`TSL-E512`), unchanged: `const x: [number | undefined, number] = [undefined, v]` and `const x: (number | undefined)[][] = [[], [undefined]]`.
 - Next: the reviewer runs `packages/translate` once (§9.2 rule 3) and may want T-P6-168 taken soon.
+
+### 2026-12-25T01:44Z · wf155-rev-T-P6-163 · review → done
+- Verdict: approved, merged under §9.2 (no full check).
+- Did: diff read against the Goal, Out of scope and `touches`; no tracker edit on the branch. Rebased onto main three times (T-P6-162; T-P6-134 and T-P6-167; T-P6-152); one conflict, two rows appended to `fixtures/README.md`, both kept.
+- Rows added by the reviewer, each shown to kill its mutant: `fixedFunctionLater` (only the first `return` read), `tupleSecondMember` (only the first member read), and a test written in TSIR, "an alias stands for its target" (each of the three `unaliased` calls removed).
+- Acceptance and pre-merge gate, on the rebased tree:
+  - `npx vitest run packages/translate/test/nil-container-local.test.ts` → exit 0, 4 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 254 files, 3815 passed (record 213138b326d49fe3)
+  - `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `gen-tsir-goldens.mjs --check`, `drt-mutation.mjs --check-fresh`, `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-163` → exit 0 each
+  - the static steps of §9.2 rule 3 → exit 3, their pass; steps 53, 74, 75, 77, 78, 79 → exit 0 each
+  - the 8 cross-package files the wave names → exit 0, 312 passed
+  - `pnpm check`: not run, deferred to the sentinel (§9.2)
+- Tree: 257425b8a0cbba62c390f732dc6af1346b98ae68 (before this entry); base 9983c69cc, later commits of main are plan commits only.
+- Baseline-only: yes for the runs above (no failure at all); no full check was run.
+- Probes:
+  - 16 mutants of the reviewer, 12 killed. Four survive and are equivalent on every reachable input: a tuple item judged at the first member's type (an item whose type is not its member's is refused, `TSL-E512`); the branches of a conditional, or the operand of a cast, judged at the local's type (they differ only at `unknown`, which Lean accepts with and without the ascription); the ascription taken from `stmt.type` (the kept index read the implementer names).
+  - 69 throwaway functions through the real compiler: `try`/`catch`/`finally`, loops, nested functions, async, callbacks, reassigned locals, `slice`/`concat`, `unknown`. The first 52 also ran with the `stmt.ts` of main: none that Lean accepted there is rejected now.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations: 1 (tuple and cast) accepted, the same failure and the same rule. 2 (a function that only throws, T-P6-169) accepted, loud. 3 (no row for the kept index read) accepted. 4 (located refusals, `TSL-E512`) accepted, unchanged. 5 (`SPAWNING_TESTS`) needs no amendment (§8).
+- Open:
+  - T-P6-168 (critical-path) reproduced: `[...s]` over a `Set<undefined>` is emitted as a filter that keeps string keys only. Its cause is on main and outside these touches, but this merge makes the annotated local, rejected by Lean before, a silent wrong value. It should be taken next.
+  - Cosmetic: `const x = undefined as number | undefined` now has its type twice, on the local and on the cast.
+- Next: T-P6-168.
