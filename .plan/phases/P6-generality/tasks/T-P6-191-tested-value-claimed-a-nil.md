@@ -3,7 +3,7 @@ id: T-P6-191
 title: "A present value a false predicate claims is a nil is tested as that nil, not by its value"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf165-impl-T-P6-191
 claimed_at: 2026-12-25T06:00Z
 size: S
@@ -60,7 +60,7 @@ The emission reads such an operand where it is held (`{ held: true }`), so `narr
 - [x] `npx vitest run packages/translate/test/tested-claimed-nil.test.ts packages/translate/test/claimed-nil-constant.test.ts` → exit 0, every row run in Node and in the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - `typeof` of an option claimed one kind (T-P6-179).
@@ -97,3 +97,20 @@ The emission reads such an operand where it is held (`{ held: true }`), so `narr
   3. The rebase stopped on `fixtures/README.md` (append-only; all rows kept).
 - hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with `tsl/T-P6-184-nilable-operand`). That branch has uncommitted work in `landedTest` / `valueLogic`, which this one does not touch.
 - Open: none. / Next: T-P6-184's `kindTruthiness` tests a literal as its kind for one form; `truthiness` now does so everywhere, so it may become unnecessary.
+
+### 2026-12-25T06:45Z · wf165-rev-T-P6-191 · review → done (approved, §9.2)
+- Diff read against the task, all 13 paths inside `touches` on `main`, tracker diff empty. No defect found, no row added.
+- Deviations judged: (1) the `touches` amendment is on `main` (`7ff15c6c4`) and the three changed pins stated the folded literal, which was the defect; (2) the literal claim is the same silent wrong value, reproduced on `main` by my probe `emptyForEvery`, so it belongs here; (3) see the rebase below.
+- Acceptance re-run: the two test files → exit 0, 6 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Independent mutants, 12 of 12 killed: the raw side of a claimed local; the nil check skipped when held, and for all but a local; the payload narrowed although held; `held` always true; the pattern of the other nil; the literal kinds swapped; a boolean literal folded; `claimsNil` passing a held value, and without its `held` line; in the test, two `fails` rules inverted.
+- Probes (70 throwaway functions; those that are not refused run in Node and in the real compiler): aliases of a nil, `asserts x is null`, a default parameter, destructuring, `||=` / `??=`, nested conditions, a `try`, a loop test, claims to string, number and boolean literals and to unions of them. The test of a tag that is `""` was judged from the emitted text only. On `main` 11 of the functions of the second batch give a wrong value that this branch gives right or fails.
+- Found, not of this task (same on `main`): a `for … of` over an ARRAY claimed to hold only nils reads each element as the nil. Filed as T-P6-197.
+- Rebase onto `main` (T-P6-184 merged meanwhile): only `fixtures/README.md` conflicted (append-only, all rows kept); `expr.ts` merged without a conflict, so no hunk was resolved. hub `packages/translate/src/expr.ts`: checked with `git merge-tree` against tsl/T-P6-192-untyped-chain-in-nullish: clean.
+- R4: no regenerated artifact listed or changed.
+- Pre-merge gate on the rebased tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 276 files, 4029 passed (record `69fa1d5e4de5ce62`). `main` then moved only by plan commits, `scripts/heavy.mjs`, `check-slots.mjs`, `check-determinism.mjs` and their tests, which this diff does not reach.
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-191`, `gen-loop-examples.mjs --check` → each exit 0; check-steps 53 and 74 → ok
+  - the ten static steps of §9.2 rule 3 → exit 3 (its pass)
+  - every `*guard*` test → exit 0, 259 passed; the eight named files with the task's tests and `nilable-operand-of-or` → exit 0, 321 passed
+- `pnpm check`: deferred to the sentinel (§9.2). baseline-only: yes (no failure). Flakes: none.
+- Next: `kindTruthiness` (T-P6-184) now repeats what `truthiness` does for a literal and may be folded into it.
