@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -167,3 +167,28 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Deviations: 1. The front suite was run (§7 exception (c), as in the first handoff). 2. F2 is fixed in `expr.ts`, not in `stmt.ts` as the finding proposed.
 - Open: none new; a member read by a string key stays with T-P6-235.
 - Next: review.
+
+### 2026-12-25T21:19Z · wf180-rev-T-P6-206 · review → in-progress (changes requested)
+- Reviewed b4554ed0d, rebased onto b8642438e (a22745bb1; the one conflict was the append-only `fixtures/README.md`, both rows kept). F1 to F4 are fixed. One defect is left; it shows only since T-P6-223 is on `main`.
+- Findings:
+  - [ ] **F5 (defect, a program type's own member is taken for a library's; breaks a green test of `main`).** `ownsMember` answers no for an intersection. A member that a constituent of the intersection declares is refused with "a member the program adds to a type of the library", which is not true of it:
+    ```ts
+    const q = (x: string): x is string & { readonly z: number } => true
+    export function ofText(s: string): number { return q(s) ? s.z : 0 }   // main: extracted, refused by the translator with T-P6-223's reason
+    ```
+    The same for `readonly number[] & { z }`, and for a union of records `Open & { z }`, where no library type is involved at all. `packages/translate/test/field-added-by-predicate.test.ts` fails 2 of 4 on the rebased branch (`ofText`, `ofList`, `ofOpen`, `ofOpenBranch` are refused TSL-E214); it passes 4 of 4 on `main`. The premise of the comment ("the model holds one as a record alone") does not hold for these.
+    An intersection has the members any of its constituents has. In `ownsMember`, before the object test: `if (facts.has("intersection")) return certain(() => adapter.intersectionParts(part)).some((one) => ownsMember(ctx, one, name))` (guard it by the fact: `intersectionParts` of another type is `[type]`). Tried here, then reverted: `field-added-by-predicate`, `library-container-names` and 6 more translate files pass; `s.toBool`, `s.own` and `o.own` of these intersections stay refused TSL-E214. `lower-panic.test.ts` then asks for a fixture declaration that reaches the new contained read (or an UNREACHED reason).
+    Correct the comment, and add rows: a declared member of `string & {…}`, of a list and of a union of records (extracted), an added member of `String`, `Array` and `Object` on each (TSL-E214), `intersectionParts` in the panic rows, and the mutants branch off and `some` → `every`.
+- Passed, on the rebased tree unless said:
+  - `library-container-names`, `types`, `lower-panic`, `string-or-date-union`, `string-or-array-unions`, `tsapi` → exit 0, 407 passed (before the rebase)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-206` → exit 0; no tracker in the diff
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each
+  - the static steps of §9.2 rule 3 with 71-tsir-determinism, 72, 73, 88 → exit 0; `71-census-freshness` → exit 0; the guards → exit 0, 259 passed; the digest of the corpus report → exit 0
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 238 files, 10492 passed (record 92dc6c4de2f2011d)
+  - the wave's extra files with `field-added-by-predicate` and `unknown-field-by-key` → exit 1: F5 alone
+- Mutations (reviewer, `library-container-names`, before the rebase), all killed: `keyedSides` by name, `isMapReference` by name, the object, tuple and library tests of `ownsMember` off, `every` → `some`, the type parameter branch off, the option not unwrapped, the tag out of `declaresField`, its `every` → `some`, the pattern check off, the undeclared-member test off, the library-member test off, the class rule off.
+- Probes: 63 declarations with added members of `Array`, `String`, `Number`, `Object`, `Function`, `Set` (numeric unions, parentheses, `satisfies`, literals, templates, call results, narrowed `unknown`, `switch`, map values, `Pick`, `Omit`, generics) and 32 with none added: no added member is extracted, and no declaration that adds none changes outcome against `main`.
+- Deviations: accepted (F2 fixed in `expr.ts`, where every pattern read is built; the front suite run under §7 (c)).
+- hub packages/front/src/lower/expr.ts: clean with T-P6-215 (`git merge-tree`; `fixtures/README.md` conflicts, append-only).
+- Baseline-only: no (F5).
+- Next: fix F5, run `packages/translate/test/field-added-by-predicate.test.ts` with the task's files, then review.
