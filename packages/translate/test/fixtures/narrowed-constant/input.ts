@@ -1,0 +1,245 @@
+/** T-P6-172: module constants whose initialiser reads a value a written type predicate narrowed. Where the predicate is
+ * false of the value the emission narrows it to something it is not, so Lean rejects the `rfl` of the constant: the reference
+ * run (`model-run.ts`) refuses it, and the module still elaborates. A constant named `lied…` is such a one. */
+export type Shape = { readonly k: "a"; readonly n: number } | { readonly k: "b"; readonly s: string } | { readonly k: "c"; readonly n: number }
+type A = Extract<Shape, { k: "a" }>
+type NotB = Extract<Shape, { k: "a" | "c" }>
+type Text = string | number | boolean
+interface Held { readonly shape: Shape; readonly text: Text }
+interface Maybe { readonly shape?: Shape; readonly text?: Text }
+interface Nils { readonly shape: Shape | null | undefined; readonly text: string | null }
+type Pair = readonly [Shape, Text]
+type Pairs = readonly [Shape | undefined, Text | null]
+
+// Each claims by the value, so one predicate is true of some values and false of others.
+const isA = (u: Shape): u is A => u.k !== "c"
+const isRest = (u: Shape): u is NotB => u.k !== "c"
+const isStr = (x: Text): x is string => x !== true
+const isStrNum = (x: Text): x is string | number => x !== 0
+
+const a: Shape = { k: "a", n: 1 }
+const b: Shape = { k: "b", s: "x" }
+const c: Shape = { k: "c", n: 3 }
+
+// A local.
+function one(u: Shape): A | null { return isA(u) ? u : null }
+function oneOf(u: Shape): number { return isA(u) ? u.n : 0 }
+function some(u: Shape): NotB | null { return isRest(u) ? u : null }
+function whole(u: Shape): Shape | null { return isA(u) ? u : null }
+function kind(x: Text): string | null { return isStr(x) ? x : null }
+function kinds(x: Text): string | number | null { return isStrNum(x) ? x : null }
+function length(x: Text): number { return isStr(x) ? x.length : 0 }
+function kept(us: readonly Shape[]): number { const u = us[0]; return u !== undefined && isA(u) ? u.n : 0 }
+function each(us: readonly Shape[]): number { let t = 0; for (const u of us) { if (isA(u)) t += u.n } return t }
+function eachOption(us: readonly (Shape | undefined)[]): number { let t = 0; for (const u of us) { if (u !== undefined && isA(u)) t += u.n } return t }
+function mapped(us: readonly Shape[]): number[] { return us.map((u) => (isA(u) ? u.n : 0)) }
+function constant(): number { return isA(b) ? b.n : 0 }
+function constantTrue(): number { return isA(a) ? a.n : 0 }
+export const trueOne = one(a)
+export const trueOneNone = one(c)
+export const trueOneOf = oneOf(a)
+export const trueSome = some(a)
+export const trueSomeNone = some(c)
+export const trueWhole = whole(a)
+export const trueKind = kind("ab")
+export const trueKindNone = kind(true)
+export const trueKinds = kinds("ab")
+export const trueKindsNumber = kinds(1)
+export const trueLength = length("ab")
+export const trueKept = kept([a])
+export const trueEach = each([a, c, a])
+export const trueEachOption = eachOption([a, undefined, c])
+export const trueMapped = mapped([a, c])
+export const trueConstant = constantTrue()
+export const liedOne = one(b)
+export const liedOneOf = oneOf(b)
+export const liedSome = some(b)
+export const liedWhole = whole(b)
+export const liedKind = kind(1)
+export const liedKinds = kinds(false)
+export const liedLength = length(1)
+export const liedKept = kept([b])
+export const liedEach = each([a, b])
+export const liedEachOption = eachOption([a, b])
+export const liedMapped = mapped([a, b])
+export const liedConstant = constant()
+
+// A field.
+function field(h: Held): A | null { return isA(h.shape) ? h.shape : null }
+function fieldOf(h: Held): number { return isA(h.shape) ? h.shape.n : 0 }
+function fieldSome(h: Held): NotB | null { return isRest(h.shape) ? h.shape : null }
+function fieldKind(h: Held): number { return isStr(h.text) ? h.text.length : 0 }
+function fieldKinds(h: Held): string | number | null { return isStrNum(h.text) ? h.text : null }
+function fieldMaybe(h: Maybe): A | null { return h.shape !== undefined && isA(h.shape) ? h.shape : null }
+function fieldMaybeKind(h: Maybe): number { return h.text !== undefined && isStr(h.text) ? h.text.length : 0 }
+function fieldNils(h: Nils): A | null { return h.shape !== undefined && h.shape !== null && isA(h.shape) ? h.shape : null }
+export const trueField = field({ shape: a, text: "" })
+export const trueFieldNone = field({ shape: c, text: "" })
+export const trueFieldOf = fieldOf({ shape: a, text: "" })
+export const trueFieldSome = fieldSome({ shape: a, text: "" })
+export const trueFieldKind = fieldKind({ shape: a, text: "abc" })
+export const trueFieldKinds = fieldKinds({ shape: a, text: 7 })
+export const trueFieldMaybe = fieldMaybe({ shape: a })
+export const trueFieldMaybeNone = fieldMaybe({})
+export const trueFieldMaybeKind = fieldMaybeKind({ text: "abc" })
+export const trueFieldNils = fieldNils({ shape: a, text: null })
+export const trueFieldNilsNone = fieldNils({ shape: null, text: null })
+export const liedField = field({ shape: b, text: "" })
+export const liedFieldOf = fieldOf({ shape: b, text: "" })
+export const liedFieldSome = fieldSome({ shape: b, text: "" })
+export const liedFieldKind = fieldKind({ shape: a, text: 1 })
+export const liedFieldKinds = fieldKinds({ shape: a, text: true })
+export const liedFieldMaybe = fieldMaybe({ shape: b })
+export const liedFieldMaybeKind = fieldMaybeKind({ text: 1 })
+export const liedFieldNils = fieldNils({ shape: b, text: null })
+
+// A member of a tuple, of a value at its declared type (T-P6-166 has the tuple literal of a narrowed one).
+function pair(u: Shape, x: Text): Pair { return [u, x] }
+function pairs(u: Shape | undefined, x: Text | null): Pairs { return [u, x] }
+function member(t: Pair): A | null { return isA(t[0]) ? t[0] : null }
+function memberSome(t: Pair): NotB | null { return isRest(t[0]) ? t[0] : null }
+function memberKind(t: Pair): number { return isStr(t[1]) ? t[1].length : 0 }
+function memberKinds(t: Pair): string | number | null { return isStrNum(t[1]) ? t[1] : null }
+function memberMaybe(t: Pairs): A | null { return t[0] !== undefined && isA(t[0]) ? t[0] : null }
+function memberMaybeKind(t: Pairs): number { return t[1] !== null && isStr(t[1]) ? t[1].length : 0 }
+export const trueMember = member(pair(a, "ab"))
+export const trueMemberNone = member(pair(c, "ab"))
+export const trueMemberSome = memberSome(pair(a, "ab"))
+export const trueMemberKind = memberKind(pair(a, "ab"))
+export const trueMemberKinds = memberKinds(pair(a, 1))
+export const trueMemberMaybe = memberMaybe(pairs(a, null))
+export const trueMemberMaybeNone = memberMaybe(pairs(undefined, null))
+export const trueMemberMaybeKind = memberMaybeKind(pairs(a, "ab"))
+export const liedMember = member(pair(b, "ab"))
+export const liedMemberSome = memberSome(pair(b, "ab"))
+export const liedMemberKind = memberKind(pair(a, 1))
+export const liedMemberKinds = memberKinds(pair(a, true))
+export const liedMemberMaybe = memberMaybe(pairs(b, null))
+export const liedMemberMaybeKind = memberMaybeKind(pairs(a, 1))
+
+// An element of an array.
+function element(us: readonly Shape[]): A | null { return us[0] !== undefined && isA(us[0]) ? us[0] : null }
+function elementOf(us: readonly Shape[]): number { return us[0] !== undefined && isA(us[0]) ? us[0].n : 0 }
+function elementSome(us: readonly Shape[]): NotB | null { return us[0] !== undefined && isRest(us[0]) ? us[0] : null }
+function elementKind(xs: readonly Text[]): number { return xs[0] !== undefined && isStr(xs[0]) ? xs[0].length : 0 }
+function elementKinds(xs: readonly Text[]): string | number | null { return xs[0] !== undefined && isStrNum(xs[0]) ? xs[0] : null }
+function elementLet(us: readonly Shape[]): number { if (us[0] === undefined || !isA(us[0])) return 0; const u = us[0]; return u.n }
+export const trueElement = element([a])
+export const trueElementNone = element([])
+export const trueElementOf = elementOf([a])
+export const trueElementSome = elementSome([a])
+export const trueElementKind = elementKind(["ab"])
+export const trueElementKinds = elementKinds([1])
+export const trueElementLet = elementLet([a])
+export const liedElement = element([b])
+export const liedElementOf = elementOf([b])
+export const liedElementSome = elementSome([b])
+export const liedElementKind = elementKind([1])
+export const liedElementKinds = elementKinds([true])
+export const liedElementLet = elementLet([b])
+
+// A value that may be absent, narrowed and still an option.
+const maybeA = (u: Shape | undefined): u is A | undefined => u?.k !== "c"
+const maybeStr = (x: Text | null): x is string | null => x !== true
+const maybeStrNum = (x: Text | null): x is string | number | null => x !== 1
+const notNull = (u: Shape | null | undefined): u is Shape | undefined => u !== undefined
+function option(u: Shape | undefined): A | undefined { return maybeA(u) ? u : undefined }
+function optionKind(x: Text | null): string | null { return maybeStr(x) ? x : null }
+function optionNils(u: Shape | null | undefined): Shape | undefined { return notNull(u) ? u : undefined }
+/** Read where it is held: the emission tests the option of the whole union, which narrows nothing. */
+function optionTested(x: Text | null): boolean { return maybeStr(x) ? (x ? true : false) : false }
+function optionBothTested(x: Text | null, y: Text | null): boolean { return maybeStr(x) && maybeStr(y) ? (x || y ? true : false) : false }
+function optionNegated(x: Text | null): boolean { return maybeStr(x) ? !x : false }
+function optionIf(u: Shape | undefined): number { if (maybeA(u)) { if (u) return 1 } return 0 }
+function optionNil(u: Shape | undefined): boolean { return maybeA(u) ? u === undefined : false }
+function optionNilField(h: Maybe): boolean { return maybeA(h.shape) ? h.shape === undefined : false }
+function optionTypeof(x: Text | null): boolean { return maybeStrNum(x) ? typeof x === "string" : false }
+function presentNil(u: Shape | undefined): boolean { return u !== undefined && isA(u) ? u === undefined : false }
+function optionAnd(u: Shape | undefined, n: boolean): number { if (maybeA(u)) { if (u && n) return 1 } return 0 }
+/** A `&&` / `||` whose value has no emission (`u && n`, `u || w`) tests each operand where it is held; one whose value has one
+ * (`n && u`, `w || u`, `u || v`, `u || n`) narrows its operands. */
+function optionAndTwice(u: Shape | undefined, n: boolean): number { if (maybeA(u)) { if (u && n && n) return 1 } return 0 }
+function optionAndText(u: Shape | undefined, x: Text): number { if (maybeA(u)) { if (u && x) return 1 } return 0 }
+function optionAndSwapped(u: Shape | undefined, n: boolean): number { if (maybeA(u)) { if (n && u) return 1 } return 0 }
+function optionOr(u: Shape | undefined, w: Shape | undefined): number { if (maybeA(u)) { if (u || w) return 1 } return 0 }
+function optionOrSwapped(u: Shape | undefined, w: Shape | undefined): number { if (maybeA(u)) { if (w || u) return 1 } return 0 }
+function optionOrSame(u: Shape | undefined, v: Shape | undefined): number { if (maybeA(u) && maybeA(v)) { if (u || v) return 1 } return 0 }
+function optionOrFlag(u: Shape | undefined, n: boolean): number { if (maybeA(u)) { if (u || n) return 1 } return 0 }
+export const trueOption = option(a)
+export const trueOptionNone = option(undefined)
+export const trueOptionKind = optionKind("ab")
+export const trueOptionKindNone = optionKind(null)
+export const trueOptionNils = optionNils(b)
+export const trueOptionTested = optionTested(1)
+export const trueOptionBothTested = optionBothTested(0, 1)
+export const trueOptionNegated = optionNegated(0)
+export const trueOptionIf = optionIf(b)
+export const trueOptionNil = optionNil(b)
+export const trueOptionNilField = optionNilField({ shape: b })
+export const trueOptionTypeof = optionTypeof(true)
+export const truePresentNil = presentNil(b)
+export const trueOptionAnd = optionAnd(b, true)
+export const trueOptionAndTwice = optionAndTwice(b, true)
+export const trueOptionAndText = optionAndText(b, 1)
+export const trueOptionAndSwapped = optionAndSwapped(a, true)
+export const trueOptionOr = optionOr(b, undefined)
+export const trueOptionOrSwapped = optionOrSwapped(a, undefined)
+export const liedOptionOrSwapped = optionOrSwapped(b, undefined)
+export const trueOptionOrSame = optionOrSame(a, undefined)
+export const trueOptionOrFlag = optionOrFlag(a, false)
+export const liedOptionAndSwapped = optionAndSwapped(b, true)
+export const liedOptionOrSame = optionOrSame(b, undefined)
+export const liedOptionOrFlag = optionOrFlag(b, false)
+export const liedOption = option(b)
+export const liedOptionKind = optionKind(1)
+export const liedOptionNils = optionNils(null)
+
+// The tag of a narrowed value is the one it has: the claim is not checked (T-P6-145).
+export type Tree = { readonly _tag: "Leaf"; readonly n: number } | { readonly _tag: "Node"; readonly d: number } | { readonly _tag: "Nil" }
+type Leaf = Extract<Tree, { _tag: "Leaf" }>
+const isLeaf = (t: Tree): t is Leaf => t._tag !== "Nil"
+const isTree = (t: Tree): t is Extract<Tree, { _tag: "Leaf" | "Nil" }> => t._tag !== "Nil"
+const node: Tree = { _tag: "Node", d: 2 }
+function tag(u: Shape): string { return isA(u) ? u.k : "none" }
+function tagSome(u: Shape): string { return isRest(u) ? u.k : "none" }
+function tagField(h: Held): string { return isA(h.shape) ? h.shape.k : "none" }
+function tagMember(t: Pair): string { return isA(t[0]) ? t[0].k : "none" }
+function tagElement(us: readonly Shape[]): string { return us[0] !== undefined && isA(us[0]) ? us[0].k : "none" }
+function tagEach(us: readonly Shape[]): string { let s = ""; for (const u of us) { if (isA(u)) s += u.k } return s }
+function tagOption(u: Shape | undefined): string { return u !== undefined && isA(u) ? u.k : "none" }
+function tagSwitched(u: Shape): number { if (!isRest(u)) return 0; switch (u.k) { case "a": return 1; case "c": return 2; default: return 3 } }
+function tagTest(t: Tree): boolean { return isTree(t) ? t._tag === "Leaf" : false }
+function tagTestOne(t: Tree): boolean { return isLeaf(t) ? t._tag === "Leaf" : false }
+function tagTestField(h: { readonly t: Tree }): boolean { return isTree(h.t) ? h.t._tag === "Leaf" : false }
+function tagRead(t: Tree): string { return isLeaf(t) ? t._tag : "none" }
+/** Behind a `?.` the value is read, then its tag. */
+function tagChained(u: Shape | undefined): string | undefined { return maybeA(u) ? u?.k : "none" }
+export const trueTag = tag(b)
+export const trueTagSome = tagSome(b)
+export const trueTagField = tagField({ shape: b, text: "" })
+export const trueTagMember = tagMember(pair(b, ""))
+export const trueTagElement = tagElement([b])
+export const trueTagEach = tagEach([a, b])
+export const trueTagOption = tagOption(b)
+export const trueTagSwitched = tagSwitched(b)
+export const trueTagTest = tagTest(node)
+export const trueTagTestOne = tagTestOne(node)
+export const trueTagTestField = tagTestField({ t: node })
+export const trueTagRead = tagRead(node)
+export const trueTagChained = tagChained(a)
+export const liedTagChained = tagChained(b)
+
+// An intersection with a record the union does not hold: a field of the member is read on the variant claimed.
+const isMarked = (u: Shape): u is A & { readonly mark: number } => u.k !== "c"
+function marked(u: Shape): number { return isMarked(u) ? u.n : 0 }
+function markedTag(u: Shape): string { return isMarked(u) ? u.k : "none" }
+export const trueMarked = marked(a)
+export const trueMarkedTag = markedTag(b)
+export const liedMarked = marked(b)
+
+// A union told apart by `kind` whose members hold a `_tag` of their own (T-P6-158): the field is read on the value narrowed.
+type Kinded = { readonly kind: "p"; readonly _tag: "x" | "y" } | { readonly kind: "q"; readonly _tag: "x" | "z" }
+const isP = (u: Kinded): u is Extract<Kinded, { kind: "p" }> => (u.kind === "p" ? u._tag : u._tag) !== "z"
+function kinded(u: Kinded): boolean { return isP(u) ? u._tag === "x" : false }
+export const trueKinded = kinded({ kind: "p", _tag: "x" })
+export const liedKinded = kinded({ kind: "q", _tag: "x" })
