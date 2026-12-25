@@ -16,6 +16,8 @@ touches:
   - "packages/translate/test/fixtures/unknown-element-nil-test/**"
   - "packages/translate/test/unknown-tuple-member-narrowing.test.ts"
   - "packages/translate/test/fixtures/unknown-tuple-member-narrowing/refused.ts"
+  - "packages/translate/test/unknown-element-names.test.ts"
+  - "packages/translate/test/fixtures/unknown-element-names/input.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
