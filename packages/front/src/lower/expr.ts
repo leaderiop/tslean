@@ -842,8 +842,8 @@ function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, nam
 /** Does the value of the checker type `type` have a member `name` of its own, one its own type declares (in a union, each member of
  * the union)? A primitive has none, whatever TSIR type holds it (a string, a literal, an enum, a union of literals): the
  * properties the checker lists for it are those of the library's `String`, with what a program adds there. Nor has a list, a tuple
- * or another type of the library (T-P6-206). A type parameter, as `this` in a class is, has those of its constraint. An intersection answers no: the model holds one as a record alone, whose fields
- * {@link declaresField} knows. */
+ * or another type of the library (T-P6-206). A type parameter, as `this` in a class is, has those of its constraint. An
+ * intersection answers no: the model holds one as a record alone, whose fields {@link declaresField} knows. */
 function ownsMember(ctx: LowerContext, type: CheckerType, name: string): boolean {
   const { adapter } = ctx
   return certain(() => adapter.unionParts(type)).every((part) => {
