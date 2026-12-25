@@ -27,7 +27,9 @@ Sizes: S = 165, M = 88, L = 23 · remaining effort ≈ 3.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root) outside the append-only and regenerated files (PROTOCOL §8) and the shared hubs within their cap (§8.1: fewer than 2 active holders, none of them and not the candidate listing it in `hub_exclusive`), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-57](epics/TRK/tasks/T-TRK-57-untyped-walks-in-the-translator-again.md) | The three untyped walks over TSIR that the translator grew outside program.ts go through walk.ts, and the walk guard catches their spelling |  | S | translate | — |
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
@@ -40,9 +42,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 > `.plan` tasks that `.tasks` work depends on and that are not done.
 
-| .plan task | Status | Owner | Waiting |
-|---|---|---|---|
-| T-P6-163 | `claimed` | wf155-impl-T-P6-163 | T-TRK-57 |
+_None._
 
 ## 4. Fulfils ledger
 

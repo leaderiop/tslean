@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 27 |
-| `claimed` | 8 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 532 |
+| `done` | 533 |
 | `dropped` | 18 |
 | **total** | **593** |
 
@@ -636,7 +636,7 @@ Sizes: S = 253, M = 257, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-160](phases/P6-generality/tasks/T-P6-160-records-with-no-tag.md) | Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103` | front | M |  | T-P6-109 |  | `todo` | — |
 | [T-P6-161](phases/P6-generality/tasks/T-P6-161-find-that-narrows-a-union.md) | `xs.find(claims)` with a type predicate gives the claimed variant's tag, a wrong value; a data field of the result is rejected by Lean | translate | S | ★ | T-P6-145 |  | `claimed` | wf153-impl-T-P6-161 |
 | [T-P6-162](phases/P6-generality/tasks/T-P6-162-collection-pass-union-anchor.md) | The collection pass still looks for the union of a refused `Object.prototype` field, which no longer reaches it | front | S |  | T-P6-147, T-P6-148 |  | `done` | wf153-impl-T-P6-162 |
-| [T-P6-163](phases/P6-generality/tasks/T-P6-163-nil-container-initialiser.md) | An array of nils or a function returning only a nil leaves a local's Lean type open | translate | S |  | T-P6-156 |  | `claimed` | wf155-impl-T-P6-163 |
+| [T-P6-163](phases/P6-generality/tasks/T-P6-163-nil-container-initialiser.md) | An array of nils or a function returning only a nil leaves a local's Lean type open | translate | S |  | T-P6-156 |  | `done` | wf155-impl-T-P6-163 |
 | [T-P6-164](phases/P6-generality/tasks/T-P6-164-value-narrowed-to-some-variants.md) | A value narrowed to some of its union's variants is emitted at the whole union (`u.k !== "b"` read as the declared rest) | translate | M |  | T-P6-134 |  | `claimed` | wf156-impl-T-P6-164 |
 | [T-P6-165](phases/P6-generality/tasks/T-P6-165-omitted-argument-of-type-undefined.md) | A call that omits an optional parameter whose type is only `undefined` is refused | translate | S |  | T-P6-155 |  | `todo` | — |
 | [T-P6-166](phases/P6-generality/tasks/T-P6-166-variant-in-a-tuple-literal.md) | A variant of a tagged union in a tuple literal is refused at the union's tuple (TSL-E512) | translate | S |  | T-P6-152 |  | `todo` | — |
