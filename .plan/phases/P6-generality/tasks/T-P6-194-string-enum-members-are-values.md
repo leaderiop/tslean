@@ -3,7 +3,7 @@ id: T-P6-194
 title: "The TSIR of a string enum holds its member names, not its values: the codec rejects every real value of `enum Color { Red = \"red\" }`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf168-impl-T-P6-194
 claimed_at: 2026-12-25T06:58Z
 size: S
@@ -88,3 +88,20 @@ export function size(s: ReadonlySet<Color>): number { return s.size }
 - Probes that hold: a lone surrogate, the empty string, escapes, a value from a `const`, a parenthesised value, a one-member enum, an enum as the tag of a union, an enum beside a union of the same literals (each its own declaration). A template or `"x" + "y"` value is refused `TSL-E114`.
 - Deviations 1 and 2 of the implementer: accepted (both amendments are on `main` before the edits they cover; the two tests pinned names).
 - Not run: the pre-merge gate (§9.2 rule 3), which belongs to an approval.
+
+### 2026-12-25T08:03Z · wf168-impl-T-P6-194 · in-progress → review
+- Did: both findings of the review. Pass 3 of `collectTypeDecls` keeps the values by declaration id (`enumValues`), so each part of a merged enum adds its values to those of the parts before it and the declaration holds all of them, in source order, each once. `string-enum-values`: the enums `Merge` (two parts that share a value), `NumberLast` and `NumberFirst`; 4 new tests: the members, the round trip of both parts' values alone and in a set, and `TSL-E114` at the uses for either order. The row of the fixture in `fixtures/README.md` names them.
+- Acceptance:
+  - `npx vitest run packages/front/test/string-enum-values.test.ts` → exit 0, 8 passed
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0 each, on the rebased tree
+  - `pnpm check` → deferred to the sentinel (§9.2), unticked
+- Affected tests: the 47 files that declare an enum, inline or in their fixture (30 front, 15 translate, 2 cli) → exit 0, 1142 passed, before the rebase onto T-P6-175. After it, `string-enum-values`, `types`, `merged-declaration-outcome`, `literal-node-text` and `union-keyed-maps` → exit 0, 71 passed.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-registries`, `check-links`, `check-ccr` → 0 each on the rebased tree; `check-plan`, `check-plan --touches-diff T-P6-194` → 0 each. Check-steps 12, 60, 71-census-freshness, 71-tsir-determinism, 72, 73 → 0 each before the rebase, which brought only `packages/translate` and `fixtures/README.md`.
+- Tree: e3097e90e0b292f5b80bd80a6efc7b36db4ad2ac (without this entry); base 979787435
+- Baseline-only: not measured (no whole suite, §9.2 rule 1)
+- Probes: the values of one part alone (`enumValues.get(entry.id) ??` removed) → both merged-enum tests; the set not stored → both; one set for all enums → "declares the values", "declares the values of both parts"; the order reversed → the same two; the refused enum's id kept in `ids` → the `TSL-E114` tests. 5 of 5 killed.
+- Regenerated artifacts: unchanged
+- Flakes: a first selection of the affected tests was too wide (519 files); I stopped it, and it is no evidence. Until then it had one failure, `packages/cli/test/drt-gate.test.ts` "a request that never answers is div?", which passed alone (1-minute load at the failure not recorded, between 34 and 54; 52 at the pass).
+- Deviations: none
+- Open: T-P6-200 (filed): a merged enum of which one part holds `1e999` is extracted at its uses with the values of the other part alone, on `main` too; and a merged enum refused `TSL-E114` leaves a declaration of its string part, which no use reaches.
+- Next: none
