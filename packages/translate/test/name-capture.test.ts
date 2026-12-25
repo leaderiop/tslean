@@ -205,11 +205,16 @@ const CLOSED_BINDERS: ReadonlySet<string> = new Set(["x", "o", "k", "v", "_"])
 
 const LEAN_KEYWORDS = new Set(["let", "mut", "fun", "do", "if", "then", "else", "match", "with", "return", "for", "in", "break", "continue", "def", "partial_fixpoint", "mutual", "end", "type_of", "true", "false", "structure", "where", "abbrev", "deriving", "inductive", "namespace", "open", "Type", "unit"])
 
+/** The completion proof of a module constant (`funs.ts#emitConstant`). Its words are the syntax of a tactic, not identifiers: a
+ * declaration or a local named `decide`, `kernel` or `by` does not capture them (`constant-long-text.test.ts`, `proofWords`). Only
+ * this exact text is left out, so the same words anywhere else are judged. */
+const COMPLETION_PROOF = "(by decide +kernel)"
+
 /** Tokens of emitted Lean with comments and string literals removed: each is
  * an identifier (`«…»` kept whole) with whether it follows a `.` (a
  * projection or a qualified name's tail, never a variable). */
 function tokens(text: string): { readonly name: string; readonly dotted: boolean; readonly field: boolean }[] {
-  const clean = text.replace(/--[^\n]*/g, "").replace(/\/-[\s\S]*?-\//g, "").replace(/"(?:[^"\\]|\\.)*"/g, '""')
+  const clean = text.replaceAll(COMPLETION_PROOF, "").replace(/--[^\n]*/g, "").replace(/\/-[\s\S]*?-\//g, "").replace(/"(?:[^"\\]|\\.)*"/g, '""')
   const out: { name: string; dotted: boolean; field: boolean }[] = []
   const re = /«[^»]*»|[\p{L}_][\p{L}\p{N}_'!?]*(?:\.(?:«[^»]*»|[\p{L}_][\p{L}\p{N}_'!?]*))*/gu
   for (let m = re.exec(clean); m !== null; m = re.exec(clean)) {

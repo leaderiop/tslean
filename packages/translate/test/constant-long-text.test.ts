@@ -115,6 +115,12 @@ const INPUT = source([200, TEXT_LIMIT - 4], TEXT_LIMIT, [
   `export const searched: number = ${search(325)} + 1`,
   'export const PART: string = "-"',
   `export const joined: number = ${template(200)}.length + 1`,
+  // Declarations and locals spelled like the words of the proof, `(by decide +kernel)`.
+  "export const kernel: number = 1",
+  "export function decide(by: number): number {",
+  "  return by + kernel",
+  "}",
+  "export const proofWords: number = [3].map((decide) => decide + 2).map((kernel) => kernel + 1).length + decide(2)",
 ])
 /** Past the limit; past the budget by one unit more in the separator, and by far. */
 const REFUSED = source([2000], 2400, [
@@ -141,7 +147,7 @@ describe("a constant that reads a long text (T-P6-222)", () => {
     expect([...translate([mod]).declarations.values()].filter((o) => o.status !== "emitted")).toEqual([])
     const exports = (await import(pathToFileURL(join(REPO, file("input"))).href)) as Record<string, unknown>
     // Facts of Node: a text is counted in units, not in bytes.
-    expect(["length200", "asciiLength", "latinLength", "euroLength", "astralLength", "setLoop200", "at200", "searched", "joined"].map((n) => exports[n])).toEqual([201, 1201, 601, 401, 601, 2, 2, 2, 1201])
+    expect(["length200", "asciiLength", "latinLength", "euroLength", "astralLength", "setLoop200", "at200", "searched", "joined", "proofWords"].map((n) => exports[n])).toEqual([201, 1201, 601, 401, 601, 2, 2, 2, 1201, 4])
     const guards = mod.constants.map((c) => {
       const v = exports[c.name]
       return `#guard ${c.name} == ${typeof v === "number" ? `TsLean.JsNum.int ${v}` : typeof v === "string" ? `TsLean.JsString.ofUtf16 ${JSON.stringify(v)}` : v}`
