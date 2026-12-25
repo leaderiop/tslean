@@ -76,7 +76,7 @@ With `b: boolean` as the last operand, or with `&&` in place of the last `||`, t
   - M3 optional left operand typed at its own payload, not the result → rows; M4 landed option typed as the option, not its payload → binder (it survived the first version of the test, because Lean coerces the pattern; the assertion was added; `mutation-expr-s03` and `truthiness` kill it too)
   - M5 one-nil option typed as itself → binder, rows, control; M6 the same for both nils → binder, rows; M7 `instanceof Date` typed as the option → rows
 - Regenerated artifacts: corpus and digest inputs unchanged; the loop examples changed as above
-- Hub: `packages/translate/src/expr.ts` shared 1/2 at the claim; no other branch changes it, `git merge-tree` with `tsl/T-P6-172-narrowed-constant` run
+- hub packages/translate/src/expr.ts: clean (shared 1/2, no co-holder). `git merge-tree` against `tsl/T-P6-172-narrowed-constant` conflicts only in the append-only `fixtures/README.md` (keep both rows)
 - Flakes: none (1-minute load 60 to 82)
 - Evidence: the commits of `tsl/T-P6-182-negated-option`
 - Deviations: 1. `touches` amended twice on `main` (7 test files; `EmittedLoops.lean`). The generator wrote `EmittedLoops.lean` once before its amendment, to see the drift; it was restored, then regenerated after it. 2. The task blamed `conditionOf`; the fix is in `optionTest`, the cause.
