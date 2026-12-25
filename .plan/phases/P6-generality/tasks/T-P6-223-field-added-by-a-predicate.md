@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -218,3 +218,19 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
   - **T-P6-208** (extended): a cast to an alias that is a variant gets another record, so `Array.of(s as A)` is a module Lean rejects, and `Effect.succeed(s as A)` is refused.
   - T-P6-225 and T-P6-232 as before.
 - Next: a new consumer that takes a value apart passes `lands: false` and checks what it takes.
+
+### 2026-12-25T19:44Z · wf182-rev-T-P6-223 · review → in-progress (changes requested)
+- Reviewed 84ab27577 (base 443f188df). F6 and F7 are fixed: every form listed there, and the neighbours probed here, give Node's value, a model failure for a false claim, or a refusal. The default landing is accepted as the rule. One of its five exemptions rests on a false premise, and one is too wide. Both leave a module that Lean rejects (the title's defect, loud; the same functions are rejected with the `expr.ts` and `stmt.ts` of `main`, so no regression).
+- Types below: `S = { _tag: string; v }`, `A = { _tag: "A"; v }`, `KS = boolean | S`, `KA = boolean | A`; `isK: (x: KS) => x is KA`, `isMA: (s: S | undefined) => s is A | undefined`, `kaTag: (y: KA) => string`.
+- [ ] **F8: the left operand of a `&&` that has no flow site is yielded, not "only tested".** `emitLeft` passes `lands: false` and its comment (and that of `ConversionOverride.lands`) says that such an operand is asked only for its truth. `logicLeftFlows` says something else: it is no flow site because its falsy value is no single constant, and that value is the result. For a union of kinds it is `false`, `""` or `0`. The claimed left operand is then emitted as the stored `Sum_BooleanOrS`, tested and yielded as a `Sum_BooleanOrUA`: "Application type mismatch", and the module is lost. Each run in Lean:
+  - `if (isK(x)) { const c = x && x; return kaTag(c) }`; the same with `string | S` and with `number | S`; with `KS | undefined` claimed `KA | undefined`; `x && x && x`;
+  - `kaTag(x && x)`; `return x && x` at `KS`, as a statement and in a conditional; `Effect.succeed(x && x)`; `x && x;` as a statement.
+  - Right already: the same functions of an `x: KA` with no claim (Node's value), `x || x`, `t && x`, `s && s` of an `S | undefined`, and `!x`, `if (x)`, `x ? 1 : 2`.
+  - Expected: what the falsy arm yields has the type of the result, as the right operand has. Making the operand always land is not the fix by itself: it refuses `both` (`b && b` where only the nil is yielded, which holds no record). Only the kinds that can be falsy are yielded, so no tag and no added field is asked of them.
+- [ ] **F9 (same exemption, another place): an expression statement whose value is made of two records.** `if (isMA(s)) { s ? s : a0; }` with a module constant `a0: A` is emitted as a conditional with a `Record_S` in one arm and a `Record_UA` in the other, and Lean rejects the module. `const c = s ? s : a0` is refused at its function by the rule for two branches, which `lands: false` skips here. It shows only where an arm has bindings: `t ? s : a0;` of two pure arms is dropped whole. Expected: `lands: false` is about the value that is dropped, and its arms still need one type; refuse, or emit them at one.
+- [ ] A row for each, killed by a mutant of its rule. Correct the two comments, and in the entry above "only a `&&` can be without a site there, and it is only tested".
+- Re-run on 84ab27577, clean tree: `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 4 passed; `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan.mjs --touches-diff T-P6-223` → exit 0; no tracker in the diff. The whole suite, `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 297 files, 4132 passed (record fa622b9d6740b56f). Not run: the rest of the pre-merge gate (no approval).
+- Probes: 191 functions in 3 modules (effects, externals, library calls, logics, statements, receivers, spreads), some refused; the emitted ones run in Node and in real Lean over generated arguments, 929 rows. No wrong value for a well-typed argument (4 rows differ: my generator gave the tags "B" and "Q" to a parameter declared `A`, with no claim). Five functions end in `join`, an opaque external in the probe: only their false tags were judged. Not of this task, and rejected by Lean without any claim: `r._tag` of an `Effect.result` or `Effect.option` value inside a callback.
+- Reviewer mutants: 8 applied, 8 killed (the default landing narrowed three ways: not for an option, not for a union of kinds, only for a name; the left operand always landing; its override dropped; the receiver, the spread base and the dropped value landing).
+- Deviations accepted: `effect.ts` given back; the default instead of a required argument (§8.1 rule 2). T-P6-237, T-P6-240 and the extension of T-P6-208 are other causes.
+- Baseline-only: n/a. train: no.
