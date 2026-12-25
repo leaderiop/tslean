@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -124,3 +124,22 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
   2. I read the reviewer's probe files before I noticed that my instructions keep me out of other agents' scratch directories. I ran none and copied none; the probes and rows here are my own.
   3. `kindsPassed`: a union of kinds claimed at a parameter of the claimed union is refused by the conversion (`TSL-E512`), at its function.
 - Open: **T-P6-232** (filed): `tagOf(Q as A)` with a false tag in a module constant. The reference run (`model-run.ts`, held by T-P6-222) does not judge a cast's tag, so Lean rejects the module, where it gave the wrong value before. T-P6-225 as before.
+
+### 2026-12-25T17:38Z · wf178-rev-T-P6-223 · review → in-progress (changes requested)
+- Reviewed 3e048d206 (base 6b6d58027). F1, F2 and F3 are fixed as they were written: every form listed there now gives Node's value, a model failure for a false claim, or a refusal. Two gaps of the same rule remain. The first turns a module that Lean rejected into a wrong value.
+- Types below: `B = { v }`, `S = { _tag: string; v }`, `A = { _tag: "A"; v }`, `KS = boolean | S`, `KB = boolean | B`, `KA = boolean | A`, `isK: (y: KS) => y is KA`, `f = (y: KA) => (typeof y === "boolean" ? "b" : y._tag)`.
+- [ ] **F4 (silent wrong value, a regression: loud on `main`): the tag of the record member of a union of kinds.** A claim from one union of kinds to another (`claimsUnion`) keeps the stored union, and where the value lands at the claimed one, the conversion of `convert.ts` rebuilds the member as `{ v := x.v }`. It drops `_tag` with no check. `isK(x) ? f(x) : "none"` with `{ _tag: "Q", v: 1 }` gives "Q" in Node and "A" in Lean. With `KB`, which has no tag, Node gives `undefined` and Lean "A". On `main` Lean rejects the module for all of these except the two casts ("Application type mismatch"). `claimsTag` has no arm for a union of kinds, and `checkHeldRecord` returns before any tag check for a claimed type that is no record. Same defect, each run in Node and in Lean:
+  - the argument of a call, also at `KA | undefined`, from `KS | undefined` (`fo(x)`), and through `id = (y: KA): KA => y`;
+  - `{ q: x }`, `[x]`, `m.set("k", x)`, the result of a lambda (`(): KA => (isK(x) ? x : false)`);
+  - `let c: KA = true; if (isK(x)) c = x`; `const c: KA = x; f(c)`; `const c = x; f(c)`;
+  - `f(t ? x : d)`; `const c = isK(x) ? x : false`, then `c._tag === "A"`; `return isK(x) ? x : false` at `KS` (Node returns `_tag: "Q"`, Lean `"A"`);
+  - `f(h.q)` after `h is { q: KA }` of an `h: { q: KS }`;
+  - a cast: `f(x as KA)`, `const c = x as KA`, from `KS` and from `KB` (also wrong on `main`).
+  - Expected: the rule of F1 for each member. Where the stored member declares the tag, it is checked, or the value stays in the stored union; where it does not, refused at the function. The refusals of `isK` over a list, `filter` and a whole `{ q: KS }` that is passed are right.
+- [ ] **F5 (silent wrong value, also on `main`): the parameter of a function.** `claimsTag` compares only the results of two function types. A function that reads its parameter at the variant answers with the literal, whatever it is given. With `show = (a: A) => \`t:${a._tag}\``: `const g = show as (b: B) => string; g(b)` and `h is (b: B) => string` of an `h: (a: A) => string`, then `h(b)`, give "t:A" where Node gives "t:undefined"; `show as (b: S) => string` gives "t:A" for `{ _tag: "Q" }`. Expected: the parameters are compared the other way round (the tag the held parameter says and the claimed one does not), then checked at the call or refused.
+- [ ] A row for each, killed by a mutant of its rule. Probe the two together (a function of a union of kinds, a union of kinds in a tuple, a map and an optional field).
+- Re-run: the task test → exit 0, 4 passed; `gen-corpus-lean.mjs --check` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan.mjs --touches-diff T-P6-223` → exit 0; no tracker in the diff. Not run: the package suite and the pre-merge gate (no approval).
+- Probes: about 340 functions in 7 modules, each row run in Node and evaluated in real Lean, one module and a second one also with the `expr.ts` and `stmt.ts` of `main`. No wrong value outside F4 and F5. Reviewer mutants: 10 applied, 10 killed.
+- Deviations: 1 (`expr.test.ts`), 3 (`TSL-E512` at `kindsPassed`) and 4 accepted. 2 noted: nothing was copied. T-P6-232 is a separate cause, accepted.
+- Reproduce: the functions above are complete.
+- Baseline-only: n/a. train: no.
