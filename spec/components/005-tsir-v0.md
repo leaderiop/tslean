@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.41 |
+> | Revision | 1.42 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; ADR-EL-001; EL-COMP-018 revision 1.9, EL-COMP-007 revision 1.42 §6) gives `exact` of a `record` declaration its meaning in §3: `false` for the one record that records with no tag map to. No format change: the field was there and always `true`. |
 > | Change History | 1.41 (2026-12-25): CCR-EL-384 — T-P6-155 (TSL-C3; ADR-EL-001) states in §4 what `void` beside `undefined` is: the type `undef`, never an option of `void`. No change of the format |
 > | Change History | 1.40 (2026-12-24): CCR-EL-376 — T-P6-108 (TSL-C3; ADR-EL-001; EL-COMP-007 revision 1.38 §6), `tsir/0.18`: one member of a `typeofUnion` may be a record (§3), last, alone or after the `Date`, and §6 states what each test answers for it and what the answer relies on |
 > | Change History | 1.39 (2026-12-23): CCR-EL-375 — T-P6-98 (TSL-C3; ADR-EL-001) states in §2 when two types of an overload set are the same: by the checker's identity, and a function type literal by what it states. No change of the format |
@@ -279,7 +280,7 @@ them all finds the same writers (a function nothing calls included).
 
 | `k` | Required payload | Meaning |
 | --- | --- | --- |
-| `record` | `id`, `name`, `fields`, `exact` | Named record; each field has `name`, `type`, `optional`. <!-- k:record --> |
+| `record` | `id`, `name`, `fields`, `exact` | Named record; each field has `name`, `type`, `optional`. `exact` is `false` for an OPEN record only (T-P6-160, CCR-EL-387): the one record that a union of records with no tag maps to (`{ a: S } \| { b: S }`, EL-COMP-018). An optional field of it may be one that a member of the union does not declare, so a value may hold anything under that name, and a consumer does not read the field at its type (EL-COMP-007 §6). <!-- k:record --> |
 | `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. `tagField` is the property every member declares with its own literal (the discriminant, EL-COMP-018); a variant's `tag` is that literal, a string or (from `tsir/0.8`) a boolean. The tags of one union are pairwise distinct and all strings or all booleans. <!-- k:union --> |
 | `enum` | `id`, `name`, `members` | String-literal union. <!-- k:enum --> |
 | `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |

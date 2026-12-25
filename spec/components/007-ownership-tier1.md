@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.41 |
+> | Revision | 1.42 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; EL-COMP-005 revision 1.42 §3, EL-COMP-018 revision 1.9) adds §6 *Records with no tag*: a field that a member of such a union leaves out is never read at the type another member gives it, `TSL-E305`. |
 > | Change History | 1.41 (2026-12-25): CCR-EL-383 — T-P6-147 (TSL-C1; ADR-EL-005) states in §10 the rule of T-P6-144 and T-P6-147: a record field with the name of an `Object.prototype` member that is optional or admits `undefined` is refused `TSL-E310`, whatever type spells it. |
 > | Change History | 1.40 (2026-12-24): CCR-EL-382 — T-P6-151 states in §6, *A member on the prototype*, the refusal T-P6-141 added: a widening whose missing optional field is a method or a get accessor of the value's class, or of a base, is `TSL-E305` whether or not the value is exact, because JavaScript finds the member on the prototype and the translation fills the field with its absent value. Text only: the code is unchanged. |
 > | Change History | 1.39 (2026-12-24): CCR-EL-379 — T-P6-110 (D-30; TSL-C3; EL-COMP-008 revision 1.111, EL-COMP-013 revision 1.27) states in §9, *A supplied function*, what admits a value handed to a function parameter. Of a function its module does not export, and whose every call the program holds, the bodies those calls hand it decide, with no assumption. Of an exported one, the function comes from code outside the program: the call is admitted under a located reliance, that the function writes nothing it is handed and keeps none of it, stated in the entry `a:function-input.<name>.<n>` of the call. Every other function value of unknown body stays `TSL-E309`. Before, both were refused. |
@@ -732,6 +733,23 @@ the gap:
 A conversion into the record member follows *Widening*: the record's missing optional fields are paths, and a literal is
 exact there. A cast of the union to its own record (`x as Options`) is the ASSUMED projection of any `as` cast: a value of
 another member is a model failure.
+
+*Records with no tag (T-P6-160).* `{ date: S; time: S } | { date: S } | { time: S }` maps to one open record of every member's
+fields (EL-COMP-018), here `date` and `time`, both optional. A value typed `{ date: S }` may hold a `time` of any type:
+TypeScript accepts `const y = { date: s, time: 5 }; f(y)`, and no member's type is broken. The record's own `time` says `S`.
+So its optional fields are not read, and what would read one is refused `TSL-E305`:
+
+* a flow, at every flow site and opaque site above and at any depth, of the open record into a type that declares one of its
+  optional fields: an interface with the same fields, a variant of a tagged union, a member of the union (`x as { date: S }`).
+  Exactness does not excuse it. Another open record that leaves the field optional says no more, and is no such type;
+* a read that the checker narrowed to a member, or to some members, at a local, a constant, a field or an element declared at
+  the union: by an assignment (`const x: StyleObj = { date: "full" }`, then `x.date`) or by a type predicate. The model does
+  not hold which member the value is.
+
+A field that every member requires is read as in any record. A value into the union follows *Widening*: `{ date: S }` leaves
+`time` out, so it is refused unless exact, and a value of the member that declares every field is not. The rule is wider than
+the reason for one case: a field optional in every member is refused at such a flow too, since the record does not tell it
+from one that a member leaves out.
 
 *A string-keyed plain object (T-P6-46).* `Object.entries(o)` of a value typed `Record<string, V>` or `{ [k: string]: V }`
 (the TSIR `map` marked `plain`), lowered to the call form `Object.entries:record` (EL-COMP-015 §5), is no finding. The type
