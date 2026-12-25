@@ -64,3 +64,19 @@ interface Sizes { readonly size: (xs: readonly Extra[]) => Effect.Effect<number>
 export const SizesTag = Context.Service<Sizes>("test/Sizes")
 export function portPassed(b: B): Effect.Effect<number, never, Sizes> { return Effect.gen(function* () { const sizes = yield* SizesTag; if (isExtra(b)) { const xs = [b]; return yield* sizes.size(xs) } return 0 }) }
 export function valuesOf(b: B): number { return isExtra(b) ? Object.values({ e: b })[0]?.z ?? 0 : 0 }
+interface Whole { readonly v: number; readonly z: number }
+type C = { readonly _tag: "C"; readonly v: number }
+interface S { readonly _tag: string; readonly v: number | undefined }
+type AZ = { readonly _tag: "A"; readonly v: number; readonly z: number }
+const isWhole = (b: B): b is Whole => b.v !== undefined
+const isC = (b: B): b is C => b.v !== undefined
+const isAZ = (s: S): s is AZ => s._tag === "A" && s.v !== undefined
+export function changedList(b: B): number { if (isWhole(b)) { const xs = [b]; return xs[0]?.z ?? 9 } return 0 }
+export function changedNamed(b: B): number { if (isWhole(b)) { const c = b; return c.z } return 0 }
+export function changedObject(b: B): number { if (isWhole(b)) { const o = { e: b }; return o.e.z } return 0 }
+export function changedPassed(b: B): number { const g = (x: Whole): number => x.z; return isWhole(b) ? g(b) : 0 }
+export function changedReturned(b: B): Whole | null { return isWhole(b) ? b : null }
+export function changedListReturned(b: B): readonly Whole[] { return isWhole(b) ? [b] : [] }
+export function changedWhole(xs: readonly B[]): number { return xs.every(isWhole) ? xs[0]?.z ?? 9 : 0 }
+export function changedVariant(b: B): string { if (isC(b)) { const xs = [b]; return xs[0]?._tag ?? "" } return "" }
+export function changedTagged(s: S): number { if (isAZ(s)) { const xs = [s]; return xs[0]?.z ?? 9 } return 0 }

@@ -29,7 +29,7 @@ import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { unaliased } from "@ts-lean/tsir"
-import { claimedType, lackedField } from "./held-types.ts"
+import { claimedType, keepsFields, lackedField, namesOf, present, valueBranches } from "./held-types.ts"
 import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./effect.ts"
 import { handsFunctionOn, holdsFunction, onlyThrows, opensErrorType } from "./open-functions.ts"
 
@@ -1936,7 +1936,7 @@ function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly hel
   // A library value of one type (`Effect<S>`) claimed with other type arguments; a guard of the library narrows it to another type.
   const library = at.k === "lib" && claimed.k === "lib" && at.model === claimed.model
   if ((!library && (!isContainer(at, ctx) || !isContainer(claimed, ctx))) || sameHeldType(at, claimed, ctx)) return undefined
-  if (keepsFields(at, claimed, ctx)) return undefined
+  if (keepsFields(at, claimed, declsOf(ctx), (own, read) => sameHeldType(own, read, ctx))) return undefined
   return { held: to.k === "option" ? { ...to, some: stored } : stored, narrow: (read) => claimedRead(expr, read, at, ctx) }
 }
 
@@ -2072,20 +2072,9 @@ function claimedResult(call: Extract<TsirExpr, { readonly k: "call" }>, ctx: Dec
   return fn?.k === "fn" ? elementNarrowing(fn.result, call.type, ctx) : undefined
 }
 
-/** Is each field of the record `at` that the record `claimed` has too the same Lean type in both? */
-function keepsFields(at: TsirType, claimed: TsirType, ctx: DeclarationScope): boolean {
-  const [fields, read] = [recordOf(at, declsOf(ctx))?.fields, recordOf(claimed, declsOf(ctx))?.fields]
-  return fields !== undefined && read !== undefined && read.every((f) => {
-    const own = fields.find((g) => g.name === f.name)
-    return own === undefined || sameHeldType(fieldValueType(own), fieldValueType(f), ctx)
-  })
-}
-
 /** The present value's type of `type`, aliases followed. */
 function presentType(type: TsirType, ctx: DeclarationScope): TsirType {
-  const types = declResolver(declsOf(ctx))
-  const at = types.resolve(type)
-  return at.k === "option" ? types.resolve(at.some) : at
+  return present(type, declsOf(ctx))
 }
 
 /** `type` with the present value's type `some`, its nils kept. */
@@ -2094,14 +2083,9 @@ function ofPresent(type: TsirType, some: TsirType, ctx: DeclarationScope): TsirT
   return at.k === "option" ? { ...at, some } : some
 }
 
-/** The names a value of the record or of the tagged union `type` answers a field read for: its fields, those of each variant, and
- * the tag, which the Lean record of a variant leaves out. */
+/** The names a value of `type` answers a field read for ({@link namesOf}). */
 function fieldNames(type: TsirType, ctx: DeclarationScope): ReadonlySet<string> {
-  const decls = declsOf(ctx)
-  return new Set(recordsOf(type, decls).flatMap((r) => {
-    const tag = variantOf({ k: "ref", decl: r.id }, decls)?.union.tagField
-    return [...r.fields.map((f) => f.name), ...(tag === undefined ? [] : [tag])]
-  }))
+  return namesOf(type, declsOf(ctx))
 }
 
 /** The records a record that lands at the present type `at` can become: itself, a variant of a tagged union, or a member of a union
@@ -2109,12 +2093,6 @@ function fieldNames(type: TsirType, ctx: DeclarationScope): ReadonlySet<string> 
 function landingRecords(at: TsirType, ctx: DeclarationScope): readonly TsirType[] {
   const members = typeofUnionOf(at, declsOf(ctx))?.members ?? [at]
   return members.flatMap((m) => recordsOf(presentType(m, ctx), declsOf(ctx)).map((r): TsirType => ({ k: "ref", decl: r.id })))
-}
-
-/** The expressions one of which gives the record that is the value of `expr`: `undefined` for one that is none of its own operands. The
- * left operand of a `&&` gives none: it is yielded when it is falsy, and a record is truthy (ECMA-262 §7.1.2). */
-function valueBranches(expr: TsirExpr): readonly TsirExpr[] | undefined {
-  return expr.k === "cond" ? [expr.then, expr.else] : expr.k === "logic" ? (expr.op === "and" ? [expr.r] : [expr.l, expr.r]) : expr.k === "assumeCast" ? [expr.arg] : undefined
 }
 
 /** The record the Lean value is where a type predicate claims the present value is more (T-P6-223): `B` for `b: B` after
@@ -2146,7 +2124,7 @@ function heldRecord(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined
  * field they share as it is, or a tagged union ({@link heldRecord}). */
 function claimedRecord(stored: TsirType | undefined, claimed: TsirType, ctx: DeclarationScope): TsirType | undefined {
   if (stored === undefined || recordOf(stored, declsOf(ctx)) === undefined) return undefined
-  if (recordOf(claimed, declsOf(ctx)) !== undefined && !keepsFields(stored, claimed, ctx)) return undefined
+  if (recordOf(claimed, declsOf(ctx)) !== undefined && !keepsFields(stored, claimed, declsOf(ctx), (own, read) => sameHeldType(own, read, ctx))) return undefined
   return sameHeldType(stored, claimed, ctx) ? undefined : stored
 }
 
@@ -2231,12 +2209,8 @@ function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: "named"
   const held = kinds ? heldKinds(expr, ctx) : heldRecord(expr, ctx)
   const [record] = held === undefined ? [] : landingRecords(held, ctx)
   if (held === undefined || record === undefined) return { type: heldAs(expr, type, ctx) }
-  const own = fieldNames(record, ctx)
-  const read = new Set(landingRecords(claimed, ctx).flatMap((r) => [...fieldNames(r, ctx)]))
-  for (const landing of landingRecords(at, ctx)) {
-    const lacked = [...fieldNames(landing, ctx)].find((name) => read.has(name) && !own.has(name))
-    if (lacked !== undefined) refuseField(lacked, record, ctx)
-  }
+  const lacked = lackedField(claimed, held, at, declsOf(ctx))
+  if (lacked !== undefined) refuseField(lacked.name, lacked.record, ctx)
   if (!claimsTag(held, at, ctx)) return { type: heldAs(expr, type, ctx) }
   const union = unionOf(claimed, declsOf(ctx))
   if (union !== undefined) refuse("TSL-E500", `a value stored as a \`${recordOf(record, declsOf(ctx))!.name}\` that a type predicate claims is of the union \`${union.name}\` has no emission as that union`)

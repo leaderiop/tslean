@@ -105,3 +105,39 @@ export function spreadCall(b: B): number { if (isExtra(b)) { const f = () => b; 
 const K: B = { v: 1 }
 export const ofConstant: number = isExtra(K) ? [K].length : 0
 export function ofConstantRead(t: boolean): number { return t && isExtra(K) ? [K].length : 0 }
+// A claim that also changes the type of a field the record has: the value is taken to what is claimed, without the field it lacks.
+interface Whole { readonly v: number; readonly z: number }
+export interface Pair { readonly b: B; readonly v: number | undefined }
+interface PairWhole { readonly b: Whole; readonly v: number | undefined }
+interface PairMore { readonly b: Whole; readonly v: number; readonly y: number }
+type C = { readonly _tag: "C"; readonly v: number }
+type D = C | { readonly _tag: "D"; readonly n: number }
+type AZ = { readonly _tag: "A"; readonly v: number; readonly z: number }
+type UZ = AZ | { readonly _tag: "B"; readonly v: number }
+export const D0: D = { _tag: "D", n: 1 }
+export const UZ0: UZ = { _tag: "B", v: 1 }
+const isWhole = (b: B): b is Whole => b.v !== undefined
+const isPairWhole = (p: Pair): p is PairWhole => p.b.v !== undefined
+const isPairMore = (p: Pair): p is PairMore => p.b.v !== undefined && p.v !== undefined
+const isC = (b: B): b is C => b.v !== undefined
+const isAZ = (s: S): s is AZ => s._tag === "A" && s.v !== undefined
+export function changedList(b: B): number { if (isWhole(b)) { const xs = [b]; return xs.length + (xs[0]?.v ?? 9) } return 0 }
+export function changedListBack(b: B): readonly B[] { if (isWhole(b)) { const xs = [b]; return xs } return [] }
+export function changedListPassed(b: B): number { if (isWhole(b)) { const xs = [b]; return total(xs) } return 0 }
+export function changedBeside(b: B): number { if (isWhole(b)) { const xs = [b, { v: 1, z: 2 }]; return (xs[0]?.v ?? 0) + (xs[1]?.v ?? 0) } return 0 }
+export function changedObject(b: B): number { if (isWhole(b)) { const o = { i: { xs: [b] }, e: b }; return (o.i.xs[0]?.v ?? 9) + o.e.v } return 0 }
+export function changedClosure(b: B): number { if (isWhole(b)) { const f = () => b; return f().v } return 0 }
+export function changedNamed(b: B): number { if (isWhole(b)) { const c = b; return c.v } return 0 }
+export function changedReturned(b: B): B { return isWhole(b) ? b : { v: 3 } }
+export function changedBranch(b: B): number { const c = isWhole(b) ? b : null; return c === null ? 7 : c.v }
+export function changedAssigned(b: B, d: B): number { if (isWhole(b) && isWhole(d)) { let c = b; if (d.v > b.v) c = d; return c.v } return 0 }
+export function changedSpread(b: B): number { if (isWhole(b)) { const c = { ...b, w: 1 }; return c.v + c.w } return 0 }
+export function changedLoop(b: B): number { let n = 0; if (isWhole(b)) for (const x of [b, b]) n += x.v; return n }
+export function changedElement(xs: readonly B[]): number { if (xs[0] !== undefined && isWhole(xs[0])) { const ys = [xs[0]]; return ys[0]?.v ?? 9 } return 0 }
+export function changedFilter(xs: readonly B[]): readonly number[] { return xs.filter(isWhole).map((x) => x.v) }
+export function changedEvery(xs: readonly B[]): number { if (xs.every(isWhole)) { const ys = xs; return ys.length + (ys[0]?.v ?? 9) } return 0 }
+export function changedInside(p: Pair): number { if (isPairWhole(p)) { const xs = [p]; return xs[0]?.b.v ?? 9 } return 0 }
+export function changedBoth(p: Pair): number { if (isPairMore(p)) { const o = { p }; return o.p.b.v + o.p.v } return 0 }
+export function changedVariant(b: B): number { if (isC(b)) { const xs = [b]; return xs[0]?.v ?? 9 } return 0 }
+export function changedTagged(s: S): string { if (isAZ(s)) { const f = () => s; return f()._tag } return "" }
+export function changedTagTest(s: S): boolean { if (isAZ(s)) { const xs = [s]; return xs[0]?._tag === "A" } return false }

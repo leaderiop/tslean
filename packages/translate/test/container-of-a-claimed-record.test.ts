@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -14,7 +13,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * of what it holds (`held-types.ts`), so a program that uses only the fields the record is stored with is emitted and gives Node's
  * value, and a use of an added field is refused where it is made. Each module is elaborated by the real compiler. */
 
-const DIR = process.env["HELD_PROBE_DIR"] ?? "packages/translate/test/fixtures/container-of-a-claimed-record"
+const DIR = "packages/translate/test/fixtures/container-of-a-claimed-record"
 const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
 
@@ -34,6 +33,7 @@ function valuesOf(type: TsirType, mod: TsirModule): Args {
   if (decl?.k === "typeofUnion") return [true, ...RECORDS]
   if (decl?.k !== "record") throw new Error(`no values at ${JSON.stringify(type)}`)
   if (decl.fields.some((f) => f.name === "_tag")) return TAGGED
+  if (decl.name === "Pair") return RECORDS.flatMap((b) => [1, undefined].map((v) => ({ b, v })))
   if (decl.name === "Chain") return RECORDS.map((b) => ({ b, next: { b: RECORDS[1], next: null } }))
   if (decl.name === "Longer") return RECORDS.map((b) => ({ v: (b as { readonly v?: number }).v, n: 8 }))
   if (decl.name === "Extra") return [{ v: 4, z: 6 }]
@@ -76,7 +76,7 @@ function header(mod: TsirModule): string {
   const own = translate([mod]).files["TsLeanCorpus/External.lean"]!.split("\n").filter((l) => l.startsWith("opaque ")).map((l) => (l.includes("ArrayConstructor_of_") ? `${l.replace(/^opaque /, "def ")} := pure [${[...l.matchAll(/\((p\d+) :/g)].map(([, p]) => p).join(", ")}]` : l))
   return [...corpus, "namespace TsLeanCorpus.External", ...own, "end TsLeanCorpus.External"].join("\n")
 }
-const UNKNOWN = new Set((process.env["HELD_PROBE_UNKNOWN"] ?? "placed fromArguments lastOf").split(" "))
+const UNKNOWN = new Set(["placed", "fromArguments", "lastOf"])
 
 const LACKS = (field: string, record: string): string => `the field \`.${field}\` has no emission here: the value is a \`${record}\` where it is stored, and that record declares no \`${field}\``
 
@@ -94,23 +94,21 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
       return rows.map((args) => guard(name, args, node[name]!(...args), mod))
     })
     const text = [header(mod), moduleText(mod).join("\n"), `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`]
-    if (process.env["HELD_DUMP"] !== undefined) writeFileSync(process.env["HELD_DUMP"], [...text, ...guards].join("\n"))
     const outcome = await lean([...text, ...guards].join("\n"), { name: "ClaimedContainer", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
-    if (process.env["HELD_PROBE_DIR"] !== undefined) return
     // Control: another value is not the answer.
     const rejected = await lean([...text, guard("list", [{ v: 1 }], 2, mod)].join("\n"), { name: "ClaimedContainerControl", runTimeoutMs: 600000 })
     expect(rejected.output).toContain("did not evaluate to `true`")
   })
 
-  it.skipIf(process.env["HELD_PROBE_DIR"] !== undefined)("is refused at the function that uses an added field through it, and the rest of the module elaborates", { timeout: 900000 }, async () => {
+  it("is refused at the function that uses an added field through it, and the rest of the module elaborates", { timeout: 900000 }, async () => {
     const mod = await fixture(REFUSED)
     const { declarations } = translate([mod])
     const refused = new Map([...declarations].filter(([, d]) => d.status !== "emitted").map(([id, d]) => [id.split("#")[1]!, d]))
     expect([...refused.keys()].sort()).toEqual([...mod.functions, ...mod.constants].filter((f) => f.exported && f.name !== "kept" && f.name !== "SizesTag").map((f) => f.name).sort())
     for (const [name, d] of refused) {
-      const detail = /(Variant|VariantTest|Union)$/.test(name) ? LACKS("_tag", "B") : name === "objectSpread" ? "that record declares no `z`" : name === "mappedNamed" ? "has no conversion" : LACKS("z", "B")
+      const detail = name.startsWith("changed") ? `that record declares no \`${name === "changedVariant" ? "_tag" : "z"}\`` : /(Variant|VariantTest|Union)$/.test(name) ? LACKS("_tag", "B") : name === "objectSpread" ? "that record declares no `z`" : name === "mappedNamed" ? "has no conversion" : LACKS("z", "B")
       expect(d, name).toMatchObject({ code: name === "mappedNamed" ? "TSL-E512" : "TSL-E500", detail: expect.stringContaining(detail) })
     }
     const outcome = await lean([header(mod), moduleText(mod).join("\n")].join("\n"), { name: "ClaimedContainerRefused", runTimeoutMs: 600000 })

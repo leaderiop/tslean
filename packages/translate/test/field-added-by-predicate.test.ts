@@ -201,7 +201,6 @@ const FAILS = new Map<string, (args: Args) => boolean>([
 /** What each refusal says, by what the function reads. */
 const lacks = (field: string, record: string): string => `the field \`.${field}\` has no emission here: the value is a \`${record}\` where it is stored, and that record declares no \`${field}\``
 const ANOTHER = "a value stored as a `S` that a type predicate claims is of the union `U` has no emission as that union"
-const MIXED = "a value that is a `B` in one branch and another record in the other has no emission"
 const UNCONVERTED = "has no conversion"
 const OF_KIND = (kind: string, read = ".z"): string => `the field \`${read}\` has no emission here: the value is a \`${kind}\`, which has no such field`
 const AT_KEY = (kind: string, key = '"z"'): string => `the read \`[${key}]\` of a \`${kind}\` has no emission`
@@ -217,7 +216,8 @@ const REFUSALS = new Map<string, string>([
   ...said("memberInside", "holds no field `b` of the narrowed record's optionality and type"),
   ...said("unionInside", "with the same Lean record"),
   ...said("unionInsideNamed variantInside variantInsideNamed", "which is not the same Lean type as `V`'s own variant record"),
-  ...said("changedPassed changedNamed", "to a type the model has no narrowing to"),
+  // The claim changes the type of `v` too, so the value is one of a record with `v` alone.
+  ...said("changedPassed changedNamed", "that record declares no `_tag`"),
   ...said("eitherLess droppedBranch droppedOr droppedNested testedBranch comparedBranch andLeftBranch", "a value that is a `S` in one branch and another record in the other has no emission"),
   ...said("kindField kindNamed kindPassed kindLanded", lacks("z", "B")),
   ...said("kindsPassed kindsOptional", lacks("z", "B")),

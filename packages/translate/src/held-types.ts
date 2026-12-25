@@ -22,8 +22,9 @@ import { unionOf, variantOf } from "./unions.ts"
  * a value that lands there needs every field it names.
  *
  * A claim that the stored record can answer (each field it says is there) is no business of this pass: the value lands at the type
- * claimed, checked (`expr.ts#checkHeldRecord`). So a type changes only where the value would have been refused as it stood, and a
- * program without such a claim is returned as it is.
+ * claimed, checked (`expr.ts#checkHeldRecord`). One that adds a field and also changes the type of another holds the record claimed
+ * without the field added: the value lands there, checked in the same way. So a type changes only where the value would have been
+ * refused as it stood, and a program without such a claim is returned as it is.
  * ------------------------------------------------------------------ */
 
 type FnType = Extract<TsirType, { readonly k: "fn" }>
@@ -121,7 +122,7 @@ function mapped<T>(list: readonly T[], f: (item: T, index: number) => T): readon
 const sameText = (a: TsirType, b: TsirType): boolean => a === b || JSON.stringify(a) === JSON.stringify(b)
 
 /** The present value's type of `type`, aliases followed. */
-function present(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType {
+export function present(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType {
   const at = unaliased(type, decls)
   return at.k === "option" ? unaliased(at.some, decls) : at
 }
@@ -152,16 +153,33 @@ function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeD
   if (x.k === "map" && y.k === "map") return all([x.key, x.value], [y.key, y.value])
   if (x.k === "tuple" && y.k === "tuple") return all(x.elems, y.elems)
   if (x.k === "option" && y.k === "option") return x.none === y.none && all([x.some], [y.some])
-  if (x.k === "fn" && y.k === "fn") return all([...x.params, x.result], [...y.params, y.result])
+  if (x.k === "fn" && y.k === "fn") return x.rest === y.rest && all([...x.params, x.result], [...y.params, y.result])
+  if (x.k === "lib" && y.k === "lib") return x.model === y.model && all(x.args, y.args)
   return JSON.stringify(x) === JSON.stringify(y)
 }
 
-/** The names a value of `type`, a record or a tagged union of records, answers a field read for; a variant answers its tag too. */
-function namesOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
+/** The names a value of the record or of the tagged union `type` answers a field read for: its fields, those of each variant, and
+ * the tag, which the Lean record of a variant leaves out. */
+export function namesOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
   return new Set(recordsOf(type, decls).flatMap((r) => {
     const tag = variantOf({ k: "ref", decl: r.id }, decls)?.union.tagField
     return [...r.fields.map((f) => f.name), ...(tag === undefined ? [] : [tag])]
   }))
+}
+
+/** Is each field of the record `at` that the record `claimed` has too the `same` in both? */
+export function keepsFields(at: TsirType, claimed: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, same: (own: TsirType, read: TsirType) => boolean): boolean {
+  const [fields, read] = [recordOf(at, decls)?.fields, recordOf(claimed, decls)?.fields]
+  return fields !== undefined && read !== undefined && read.every((f) => {
+    const own = fields.find((g) => g.name === f.name)
+    return own === undefined || same(fieldValueType(own), fieldValueType(f))
+  })
+}
+
+/** The expressions one of which gives the record that is the value of `expr`: `undefined` for one that is none of its own operands. The
+ * left operand of a `&&` gives none: it is yielded when it is falsy, and a record is truthy (ECMA-262 §7.1.2). */
+export function valueBranches(expr: TsirExpr): readonly TsirExpr[] | undefined {
+  return expr.k === "cond" ? [expr.then, expr.else] : expr.k === "logic" ? (expr.op === "and" ? [expr.r] : [expr.l, expr.r]) : expr.k === "assumeCast" ? [expr.arg] : undefined
 }
 
 class Holder {
@@ -198,6 +216,14 @@ class Holder {
     this.#decls.set(own.id, own)
     this.added.push(own)
     return { k: "ref", decl: own.id }
+  }
+
+  /** The record `like` with `fields`. A variant of a tagged union that holds another record is no variant of it any more: it is a record
+   * with the tag, where the value has it (`names`, those the value answers for; a literal has every one). */
+  #declareRecord(like: RecordDecl, fields: RecordDecl["fields"], names?: ReadonlySet<string>): TsirType {
+    const own = variantOf({ k: "ref", decl: like.id }, this.#decls)
+    const tagged = own !== undefined && names?.has(own.union.tagField) !== false
+    return this.#declare(like, { fields: tagged ? [{ name: own.union.tagField, type: { k: "lit", value: own.tag }, optional: false }, ...fields] : fields })
   }
 
   /** The type of the Lean value of a read at the type `read` of a place that holds `stored`: `read`, with the stored record wherever a
@@ -240,10 +266,10 @@ class Holder {
     const decls = this.#decls
     const [kinds, claimedKinds] = [typeofUnionOf(stored, decls), typeofUnionOf(read, decls)]
     if (kinds !== undefined && claimedKinds !== undefined) {
-      const [own, claimed] = [memberOfTag(kinds, "record", decls), memberOfTag(claimedKinds, "record", decls)]
+      const [own, claimed] = [recordMemberOf(stored, decls), recordMemberOf(read, decls)]
       return own !== undefined && claimed !== undefined && this.#heldRecord(claimed, own, open) !== undefined ? stored : undefined
     }
-    const place = kinds === undefined ? stored : memberOfTag(kinds, "record", decls)
+    const place = recordMemberOf(stored, decls)
     const record = place === undefined ? undefined : recordOf(place, decls)
     const claims = recordsOf(read, decls)
     if (place === undefined || record === undefined || claims.length === 0 || sameType(read, place, decls)) return undefined
@@ -255,17 +281,20 @@ class Holder {
     const pair = `${target.id} ${record.id}`
     // A pair met again holds itself: it is what it is where it was first met.
     if (open.includes(pair)) return place
-    let inner = false
-    for (const f of target.fields) {
+    let [inner, changes] = [false, false]
+    const fields = target.fields.flatMap((f) => {
       const declared = record.fields.find((g) => g.name === f.name)
-      if (declared === undefined) continue
+      if (declared === undefined) return []
       const [claimed, at] = [fieldValueType(f), fieldValueType(declared)]
       const now = this.#heldAt(claimed, at, [...open, pair])
-      // A claim that changes the type of a field the record has is checked where it is read (T-P6-197).
-      if (!sameType(now, at, decls)) return undefined
+      if (!sameType(now, at, decls)) changes = true
       if (now !== claimed) inner = true
-    }
-    return lacks || inner ? place : undefined
+      return [now === claimed ? f : { ...f, type: f.optional && f.type.k !== "option" && now.k === "option" ? now.some : now }]
+    })
+    if (!lacks && !inner) return undefined
+    // A claim that changes the type of a field the record has is checked where the value lands (T-P6-197): the value is taken to the
+    // record claimed, without the fields it lacks.
+    return changes ? this.#declareRecord(target, fields, own) : place
   }
 
   /** What the parts of `recorded` are where the value is of type `held`: the changes that take the one to the other. */
@@ -369,7 +398,7 @@ class Holder {
     if (stored === undefined) return { expr, recorded, held: recorded }
     const held = this.#heldAt(recorded, stored)
     if (held === recorded) return { expr, recorded, held }
-    const [claimed, at] = [present(recorded, this.#decls), present(held, this.#decls)]
+    const [claimed, at] = [present(recorded, this.#decls), present(stored, this.#decls)]
     const direct = place && claimed.k === "ref" && at.k === "ref" && this.#adds(claimed, at)
     return { expr: direct ? expr : this.#as(expr, held), recorded, held }
   }
@@ -378,15 +407,9 @@ class Holder {
    * emission reads from the place itself (`expr.ts#heldRecord`, `heldKinds`)? */
   #adds(claimed: TsirType, at: TsirType): boolean {
     const decls = this.#decls
-    const member = (t: TsirType): TsirType => {
-      const kinds = typeofUnionOf(t, decls)
-      return (kinds === undefined ? undefined : memberOfTag(kinds, "record", decls)) ?? t
-    }
-    const [target, record] = [recordOf(member(claimed), decls), recordOf(member(at), decls)]
-    return target === undefined || record === undefined || target.fields.every((f) => {
-      const own = record.fields.find((g) => g.name === f.name)
-      return own === undefined || sameType(fieldValueType(own), fieldValueType(f), decls)
-    })
+    const [target, record] = [recordMemberOf(claimed, decls), recordMemberOf(at, decls)]
+    if (recordOf(target, decls) === undefined || recordOf(record, decls) === undefined) return true
+    return keepsFields(record!, target!, decls, (own, read) => sameType(own, read, decls))
   }
 
   /** `value` where its consumer takes it at the type recorded and says so nowhere (an operation of a port, a merge): a cast to that type,
@@ -459,8 +482,7 @@ class Holder {
       }
       case "logic": {
         const [l, r] = [go(expr.l), go(expr.r)]
-        // The left operand of a `&&` is yielded when it is falsy, and no record is.
-        const joined = this.#joined(keep(expr, { l: l.expr, r: r.expr }), recorded, expr.op === "and" ? [r] : [l, r])
+        const joined = this.#joined(keep(expr, { l: l.expr, r: r.expr }), recorded, valueBranches(expr)!.map((branch) => (branch === expr.l ? l : r)))
         if (expr.op !== "and" || joined.expr.type === recorded) return joined
         // It is tested, and its falsy part yielded, as it is held.
         return { ...joined, expr: { ...joined.expr, l: this.#as(l.expr, l.held) } as TsirExpr }
@@ -582,8 +604,7 @@ class Holder {
   }
 
   /** The type of an object literal of type `recorded` made of `sources`: a record that holds what they give, without a field that only a
-   * claim about a spread record says is there. A variant of a tagged union that holds another record is no variant of it any more: it is
-   * a record with the tag. */
+   * claim about a spread record says is there. */
   #recordWith(recorded: TsirType, sources: readonly Source[]): TsirType {
     const decl = recordOf(recorded, this.#decls)
     if (decl === undefined) return recorded
@@ -594,8 +615,7 @@ class Holder {
       return [sameText(type, f.type) ? f : { ...f, type }]
     })
     if (fields.length === decl.fields.length && fields.every((f, i) => f === decl.fields[i])) return recorded
-    const own = variantOf({ k: "ref", decl: decl.id }, this.#decls)
-    return this.#declare(decl, { fields: own === undefined ? fields : [{ name: own.union.tagField, type: { k: "lit", value: own.tag }, optional: false }, ...fields] })
+    return this.#declareRecord(decl, fields)
   }
 
   /** A function: its type gives what it returns. `params` are the types its caller gives, for a callback of a library call. */
