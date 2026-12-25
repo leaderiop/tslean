@@ -3,9 +3,9 @@ id: T-P6-163
 title: "An array of nils or a function returning only a nil leaves a local's Lean type open"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf155-impl-T-P6-163
+claimed_at: 2026-12-25T00:56Z
 size: S
 priority: normal
 depends_on: [T-P6-156]
