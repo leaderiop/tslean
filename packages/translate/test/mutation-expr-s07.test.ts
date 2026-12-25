@@ -297,7 +297,8 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
   })
 
   it("an arm whose test does not read the payload binds `_`", () => {
-    const all = lines(logic("or", v("n", NUM), v("xs", { k: "array", elem: STR, readonly: true } as TsirType), ref("ListPrim")))
+    const list = { k: "array", elem: STR, readonly: true } as TsirType
+    const all = lines(logic("or", v("n", NUM), v("xs", list), ref("ListPrim")), { ...PARAMS, xs: list })
     expect(all[1]).toContain(`(match present_2 with | .number v => ${TRUTHY_NUM("v")} | .object _ => true)`)
   })
 
@@ -424,6 +425,6 @@ describe("`a[i]` / `s[i]` is a pure lookup (T-BLT-13)", () => {
     ["`T | null | undefined`", opt(NUM, "both"), "an array index read over an array whose elements are `T | null | undefined` has no emission: `null` and the absent `undefined` would become one value"],
     ["an option of an option", opt(OPT_NUM), "an array index read over an array whose elements are options of options has a nested option type (`Option (Option _)`): `undefined` is one value in JavaScript, so the model has one absent value per type"],
   ] as const)("an element type %s is refused TSL-E500", (_name, elem, detail) => {
-    expect(refusal(index(v("ys", arr(elem)), v("n", NUM), NUM))).toEqual(refused(detail))
+    expect(refusal(index(v("ys", arr(elem)), v("n", NUM), NUM), { ...PARAMS, ys: arr(elem) })).toEqual(refused(detail))
   })
 })
