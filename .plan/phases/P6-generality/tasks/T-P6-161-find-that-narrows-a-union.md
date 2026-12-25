@@ -3,7 +3,7 @@ id: T-P6-161
 title: "`xs.find(claims)` with a type predicate gives the claimed variant's tag, a wrong value; a data field of the result is rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf153-impl-T-P6-161
 claimed_at: 2026-12-25T00:31Z
 size: S
@@ -62,8 +62,8 @@ export function kind(xs: readonly (string | number)[]): number { const f = xs.fi
 - [x] `npx vitest run packages/translate/test/narrowing-find.test.ts` → exit 0: Node-vs-Lean rows for each function above, with a predicate that tells the truth and one that lies
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - `filter` (T-P6-134). `findLast`, which is an opaque external today.
@@ -144,3 +144,22 @@ export function kind(xs: readonly (string | number)[]): number { const f = xs.fi
 - Deviations: the `bigint` and `Date` cases go beyond the text of F1 (same function, same failure, inside touches).
 - Open: `main` moved during the work (T-P6-163 and later); the reviewer rebases.
 - Next: the reviewer checks the new diff, then runs the pre-merge gate.
+
+### 2026-12-25T02:09Z · wf153-rev-T-P6-161 · review → done (approved, §9.2)
+- Findings: F1 and F2 are fixed. No defect in the code. Two test rows were missing; the reviewer added both (§9.2 rule 2, commit d1c80b566):
+  - `claimedLater` in `constants.ts` (the asserted count is now 33): a `filter` whose claim is true of the first element kept and false of the second. Kills "only the first kept element is checked", which survived.
+  - in the reference-run test, a `filter` typed at `void`. Kills "the `list.k === "array"` guard removed", which survived. The extractor types a discarded `o?.xs.filter(p)` as a list (measured), so only TSIR written by hand reaches this guard.
+- Diff: 9 paths, all inside `touches` on `main` (`check-plan.mjs --touches-diff T-P6-161` exit 0); no tracker. The deviations are accepted: `bigint` and `Date` have the same failure in the same function, and removing either case is killed.
+- Rebased onto e0315dfcc before the gate. One conflict, in `fixtures/README.md` (append-only, §8): both rows kept.
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/narrowing-find.test.ts` → exit 0, 6 passed.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 255 files, 3821 passed (record 18cffebd0c04ad27).
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Mutations (reviewer, `model-run.ts`, unmutated baseline green): 17 distinct, all killed by `narrowing-find.test.ts`, 2 of them only after the rows above. `lit` removed, without its number branch, by value, always true for other kinds; `enum` removed, holding a number; `bigint` removed, never held; `Date` held; `opaque` never held; only the first member of a `typeof` union; the variant tag inverted; `find` unchecked; `filter` unchecked, its chain option not followed, only its first element checked, its list guard removed.
+- Probes (a throwaway module, removed): 21 constants with a true claim or none, among them discarded calls, generic functions over nil elements, optional receivers and fields, a boolean tag, nested arrays, `0.5` and `NaN`: all emitted, the module elaborates in Lean, and the 15 typed `number` have Node's value. 8 false claims (string union, literal, boolean tag, `undefined` element, optional receiver, optional field, two discarded): all refused. A tuple beside a string, a tagged union beside a string and a variant inside a record field are refused earlier, by the extractor or the translator.
+- Pre-merge gate, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, check-step 75; the static steps 10, 11, 12, 13, 60, 70, 82, 83, 84, 85 and step 74 → exit 3 (their pass); the eight named test files of the wave → exit 0, 312 passed.
+- Regenerated artifacts: unchanged (R4: the corpus is byte-identical; no golden or digest input changed).
+- Baseline-only: no full check run (§9.2).
+- Flakes: none.
+- Next: nothing for this task.
