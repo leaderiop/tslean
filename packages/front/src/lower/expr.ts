@@ -18,7 +18,7 @@ import type {
   TsirVariant,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, alignFunctionParams, fieldValueType, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, alignFunctionParams, fieldValueType, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, recordsOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -26,7 +26,8 @@ import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
 import { variantClassesOf } from "../types/context.ts"
 import { declaredUnionOf, mapNamedUnion, mapUnion } from "../types/map-type.ts"
-import { unionMembers } from "../types/substitution.ts"
+import { absentKinds } from "../types/naming.ts"
+import { throughSubstitution, unionMembers } from "../types/substitution.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -312,8 +313,8 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     }
     const typed = typeAt(ctx, node)
     // Flow narrowing can leave a type with no TSIR shape (`T & {}` after
-    // `x === undefined` on a `T`). Narrowing is not modelled (the frontier
-    // report records it), so the reference keeps its DECLARED type.
+    // `x === undefined` on a `T`, `string & { … }` after a type predicate). Narrowing is not modelled (the frontier
+    // report records it), so the reference keeps its DECLARED type, without the nils that are gone (T-P6-253).
     // A reference with no mappable declared type either (`unknown`) keeps
     // the deferred refusal: `typeof x === "…"` tests are legal over it, and
     // the function-level guard in `lowerFunctionLike` refuses any function
@@ -325,7 +326,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
       const read = unknownReadType(ctx, node, typed)
       return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
     }
-    const type = "type" in typed ? typed.type : narrowedUnknownName(ctx, node, shorthand) ? UNKNOWN_LIST_TYPE : (declared ?? deferredType(typed))
+    const type = "type" in typed ? typed.type : narrowedUnknownName(ctx, node, shorthand) ? UNKNOWN_LIST_TYPE : placeReadType(ctx, node, typed, declared)
     return { k: "var", ref: local, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
@@ -499,6 +500,77 @@ function declaredTypeOf(ctx: LowerContext, node: Node, shorthand?: Node): TsirTy
   return symbol === undefined ? undefined : declaredSymbolType(ctx, symbol, node)
 }
 
+/** The type a read `node` of a place is recorded at: the checker's (`typed`), or, where the checker narrowed the place to a type
+ * with no TSIR shape, the type `declared` the place is declared at, without the nils that are gone (T-P6-253). One rule for a name,
+ * a field, an element, and the operand of a `!`, whose value is the operand's (`x!` on a `T | undefined` is a `T & {}`). */
+function placeReadType(ctx: LowerContext, node: Node, typed: TypeAt, declared: TsirType | undefined): TsirType {
+  return "type" in typed || declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
+}
+
+/** The type the read `obj.name` is declared at, by the record `obj` is of: the field's, with the `undefined` of an optional chain.
+ * `undefined` where the variants of a union declare it at different types, and for an `unknown`, whose reads have a rule of their
+ * own ({@link unknownReadType}). */
+function declaredFieldType(ctx: LowerContext, obj: TsirExpr, name: string, optionalChain: boolean): TsirType | undefined {
+  if (isTypeDiagnostic(obj.type)) return undefined
+  const fields = recordsOf(presentType(ctx, obj.type), declarations(ctx.types)).map((record) => record.fields.find((field) => field.name === name))
+  const types = fields.map((field) => (field === undefined ? undefined : fieldValueType(field)))
+  const [first] = types
+  if (first === undefined || types.some((type) => type === undefined || typeKey(type) !== typeKey(first))) return undefined
+  return declaredRead(first, optionalChain)
+}
+
+/** The type the read `arr[index]` is declared at: a member of a tuple, an element of an array or a code unit of a text, which is
+ * `undefined` out of range. `undefined` for any other receiver, and for an `unknown`. */
+function declaredElementType(ctx: LowerContext, arr: TsirExpr, index: TsirExpr, optionalChain: boolean): TsirType | undefined {
+  if (isTypeDiagnostic(arr.type)) return undefined
+  const receiver = presentType(ctx, arr.type)
+  if (receiver.k === "tuple") {
+    const member = index.k === "lit" && typeof index.value === "number" ? receiver.elems[index.value] : undefined
+    return member === undefined ? undefined : declaredRead(member, optionalChain)
+  }
+  if (receiver.k === "array") return declaredRead(receiver.elem, true)
+  return receiver.k === "str" ? declaredRead(receiver, true) : undefined
+}
+
+/** The type of a read of a place that holds `held`, or `undefined` where it may be absent; `undefined` for an `unknown`. */
+function declaredRead(held: TsirType, mayBeAbsent: boolean): TsirType | undefined {
+  if (isUnknownType(optionPayload(held))) return undefined
+  if (!mayBeAbsent) return held
+  return held.k === "option" ? { ...held, none: held.none === "undef" ? "undef" : "both" } : { k: "option", some: held, none: "undef" }
+}
+
+/** The type `declared` of a place, without each nil that no value of `narrowed`, the checker's type of a read of the place, is
+ * (T-P6-253): the read of `string | undefined` where a predicate claims `string & { … }` is one of the present value, as where
+ * it claims `string`, and a false claim is a model failure. */
+function withoutLostNils(ctx: LowerContext, declared: TsirType, narrowed: CheckerType): TsirType {
+  // An option of an option (`T | undefined`, `T` bound to `string | undefined`) has no emission: the translator refuses the read.
+  if (declared.k !== "option" || absentKinds(declared.some).size > 0) return declared
+  const undef = declared.none !== "null" && admitsNil(ctx, narrowed, "undefined")
+  const nul = declared.none !== "undef" && admitsNil(ctx, narrowed, "null")
+  return undef || nul ? { ...declared, none: undef && nul ? "both" : undef ? "undef" : "null" } : declared.some
+}
+
+/** Can a value of the checker type `type` be `nil`? Asked of the whole type, whatever its kind: a value of a union is one of some
+ * member, and a value of an intersection is one of every member, so `T & {}` and `string & { … }` hold no nil. A type parameter
+ * holds what it is bound to in the instance being lowered. `never` (nothing is known of the value) and a form the checker left
+ * unresolved may hold it. */
+function admitsNil(ctx: LowerContext, type: CheckerType, nil: "undefined" | "null"): boolean {
+  const { adapter } = ctx
+  const whole = throughSubstitution(adapter, type)
+  const facts = adapter.typeFacts(whole)
+  if (facts.has("union")) return certain(() => adapter.unionParts(whole)).some((part) => admitsNil(ctx, part, nil))
+  if (facts.has("intersection")) return certain(() => adapter.intersectionParts(whole)).every((part) => admitsNil(ctx, part, nil))
+  if (facts.has("typeParameter")) {
+    const symbol = certain(() => adapter.typeSymbol(whole))
+    const bound = symbol === undefined ? undefined : ctx.types.typeBindings?.get(adapter.symbolId(symbol))
+    return bound === undefined || absentKinds(bound).has(nil === "null" ? "null" : "undef")
+  }
+  return facts.has(nil) || NIL_UNDECIDED.some((fact) => facts.has(fact))
+}
+
+/** The facts of a type that does not say whether a value of it is a nil. An error type has the `any` fact too. */
+const NIL_UNDECIDED: readonly TypeFact[] = ["void", "any", "unknown", "never", "indexedAccess", "conditional"]
+
 /** The type `symbol` is declared at, mapped at `node`; `undefined` where it has no TSIR shape. */
 function declaredSymbolType(ctx: LowerContext, symbol: SymbolRef, node: Node): TsirType | undefined {
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
@@ -578,13 +650,13 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
 /** The read `node` of the field `name` of a record, `obj` the lowered `receiver`: the one rule of `o.f`, `o?.f`, `o["f"]` and
  * `o?.["f"]` (T-P6-214). A field that is the `unknown` carrier (T-P0-79, `frame.value` of `{ readonly value: unknown; … }`) is
  * read like a local declared `unknown`, at the kind the checker narrowed it to, through a `?.` too (T-P6-210). Any other field is
- * read at the checker's type of it. */
+ * read at the checker's type of it, or at the type it is declared at ({@link placeReadType}). */
 function lowerFieldRead(ctx: LowerContext, node: Node, receiver: Node, obj: TsirExpr, name: string, optionalChain: boolean): Lowered {
   if (carrierField(ctx, obj, name)) {
     const read = unknownReadType(ctx, node, typeAt(ctx, node))
     return "code" in read ? read : { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
-  const type = deferredType(typeAt(ctx, node))
+  const type = placeReadType(ctx, node, typeAt(ctx, node), declaredFieldType(ctx, obj, name, optionalChain))
   return { k: "field", obj: atOpenRecord(ctx, receiver, obj, name, type), name, optionalChain, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
 }
 
@@ -841,7 +913,7 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const plainKey = refusePlainObjectKey(ctx, arr, view.argumentExpression, index)
   if (plainKey !== undefined) return plainKey
   // An element of type `unknown` narrowed by `Array.isArray` to `any[]` (T-P6-173): a list of `unknown` values.
-  const checked = narrowedUnknownElement(ctx, node) ? UNKNOWN_LIST_TYPE : deferredType(typeAt(ctx, node))
+  const checked = narrowedUnknownElement(ctx, node) ? UNKNOWN_LIST_TYPE : placeReadType(ctx, node, typeAt(ctx, node), declaredElementType(ctx, arr, index, view.questionDotToken !== undefined))
   const read: TsirExpr = { k: "index", arr, index, type: checked, span: ctxSpan(ctx, node) }
   // With `noUncheckedIndexedAccess` off, an `unknown` element at an `unknown` place is the carrier, absent or not (T-P6-204).
   if (flagEvidence(ctx).indexReads || (readsUnknownPlace(ctx, read) && landsAtUnknown(ctx, node))) return read
@@ -4967,7 +5039,7 @@ function lowerNonNull(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(inner)) return inner
   const assumption = freshAssumption(ctx, node, "nonNull", "`!` non-null assertion recorded for TSL-S4")
   const nonNull = mapType(ctx.types, typeAtHandle(ctx, node), node, 0)
-  const mapped = deferredType("code" in nonNull ? { refusal: nonNull } : { type: nonNull })
+  const mapped = placeReadType(ctx, node, "code" in nonNull ? { refusal: nonNull } : { type: nonNull }, isTypeDiagnostic(inner.type) ? undefined : declaredRead(inner.type, false))
   return {
     k: "assumeCast",
     arg: inner,
