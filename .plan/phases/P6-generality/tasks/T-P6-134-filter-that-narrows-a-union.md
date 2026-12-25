@@ -3,7 +3,7 @@ id: T-P6-134
 title: "`xs.filter` with a callback that narrows a union (`filter((u) => typeof u === \"string\")`) emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf148-impl-T-P6-134
 claimed_at: 2026-12-24T23:47Z
 size: M
@@ -56,8 +56,8 @@ The checker infers a type predicate for the callback (or reads the written `u is
 - [x] `npx vitest run packages/translate/test/narrowing-filters.test.ts` → exit 0: Node-vs-Lean rows for each case of instruction 1
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - `find` and `findLast`, unless the measurement shows the same defect.
@@ -101,3 +101,25 @@ The checker infers a type predicate for the callback (or reads the written `u is
   4. Beyond the narrowings a read uses: the declared union of some variants. Refusing it would have lost `us.filter((u) => u.k !== "b").length`, which translated before.
 - Open: T-P6-164 (filed): a LOCAL narrowed to some variants emits ill-typed Lean, and the union of some variants has no conversion to the whole (`TSL-E512`), so `filter((u) => u.k !== "b")` returned as `Shape[]` stays refused when the rest is declared. A variant whose record holds the union itself has no canonical shape and is refused there (`recursive`).
 - Next: the reviewer's gate: `packages/translate` whole, steps 74 and 89, the static steps.
+
+### 2026-12-25T01:31Z · wf148-rev-T-P6-134 · review → done
+- Verdict: approved, merged under §9.2.
+- Did, as reviewer (test files only; no source change):
+  - `packages/translate/test/mutation-expr-s06.test.ts`: a row "an option behind an alias narrows as the option it is, on each side". My mutants "`held` not resolved" and "`kept` not resolved" in `elementNarrowing` survived the implementer's tests; the row kills both. The front end inlines such an alias (three fixture rows I tried did not reach it), so the row is synthetic TSIR.
+  - `packages/translate/test/recursive.test.ts` (touches amended on `main`, 8a6c2aad9): its synthetic `filter` over `Node[]` was typed `string[]`, a narrowing no checker gives, now refused with TSL-E500. It is typed at the receiver's elements. The implementer had not run this file; the whole suite found it.
+- Acceptance:
+  - `npx vitest run packages/translate/test/narrowing-filters.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → first run exit 1 (3807 passed, the `recursive.test.ts` row above, which also failed alone); after the fix exit 0, 252 files, 3808 passed, record dea09eee40f5e638
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Gate, exit 0: the eight extra files of the assignment (312 passed); `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff` (13 paths), `gen-tsir-goldens.mjs --check`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`; check-steps 10, 11, 12, 13, 60, 70, 71-census-freshness, 74, 77, 79, 82, 83, 84, 85, 86, 88, 89.
+- `main` moved during the suite (T-P6-162, `packages/front/src/types/collect.ts`, and plan commits). Run again on the final base, exit 0: the generators, typecheck, hygiene, the static steps and 74, and 11 test files (245 passed).
+- Tree: f8cc80b2cc7528cb3d653f69ae54ec409ce54f4d before this entry; base 3ff1565f4.
+- Baseline-only: no full check run (§9.2).
+- Probes: 16 mutants of my own; 13 killed by the implementer's tests, 2 by the new row, 1 equivalent (`key !== undefined` dropped: `leanKey` is undefined only on an internal error of the type mapper). A throwaway file of 26 functions (tuple receiver, `Map` payloads, nested and conditional filters, a default parameter, a callback that throws, a derived interface, `null` elements): every one emitted is accepted by Lean, the rest are refused with a code.
+- Regenerated artifacts: unchanged.
+- Hubs: hub `packages/translate/src/facade.ts`: clean; hub `packages/translate/src/expr.ts`: clean with T-P6-161 (claimed during this review).
+- Flakes: none.
+- Deviations: 1 to 4 accepted. `find` is within "Out of scope … unless the measurement shows the same defect"; it was measured.
+- Open: T-P6-161 (`find` that narrows a union, claimed by `wf153-impl-T-P6-161`) overlaps: its emitted-Lean part is delivered here (`predicateNarrows` on both `find` rows). What stays there is its own rows and `packages/translate/src/model-run.ts`; it rebases onto this merge.
+- Next: T-P6-161 reuses `predicateNarrowing` and `elementNarrowing`.
