@@ -239,15 +239,19 @@ function collectTypeDeclsOnce(
   // syntax (the enum type handle's property relation is unreliable here).
   // The declaration holds the VALUES, as the enum of a literal union does
   // (T-P6-194): a value of the type is one of them, never a member's name.
+  // The parts of a merged enum share an id, so each part adds its values to
+  // the ones before it.
   // Non-string enums register their name and member names as refused so a
   // member-literal value type re-refuses at the field site.
+  const enumValues = new Map<TypeId, Set<string>>()
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.EnumDeclaration) continue
     // The gathered union is narrowed by the kind guard above.
     const enumDecl = entry.declaration as EnumDeclaration
     const memberNames: string[] = []
-    const values = new Set<string>()
+    const values = enumValues.get(entry.id) ?? new Set<string>()
+    enumValues.set(entry.id, values)
     let stringOnly = true
     for (const member of enumDecl.members) {
       const memberName = propertyNameOf(ctx.adapter, member.name)
