@@ -3,7 +3,7 @@ id: T-P6-156
 title: "`const x: number | undefined = undefined` emits `let x := none`, whose type Lean cannot infer"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf152-impl-T-P6-156
 claimed_at: 2026-12-25T00:06Z
 size: S
@@ -50,7 +50,7 @@ The emission is `let x := none`, and every read of `x` is narrowed to `undefined
 - [x] `npx vitest run packages/translate/test/undefined-initialised-local.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A `let` that is assigned later and already elaborates.
@@ -83,3 +83,12 @@ The emission is `let x := none`, and every read of `x` is narrowed to `undefined
 - Deviations: 1. `touches` amended on `main` before the edit: +`packages/translate/src/stmt.ts`, where the `let` case is, and -`packages/translate/src/expr.ts`, which needed no change (the hub share is free again). 2. No package suite (§9.2, the reviewer's).
 - Open: T-P6-163 filed: `const xs: (number | undefined)[] = [undefined]` and a local function returning only `undefined` fail in Lean for the same reason, the nil being inside the value.
 - Next: `x ?? 3` on such a local stays a located refusal (`TSL-E512`, `undef → 3`), as before.
+
+### 2026-12-25T00:30Z · wf152-rev-T-P6-156 · review → done (approved, merged under §9.2)
+- Diff read against Goal, Out of scope and touches: no tracker edit, `--touches-diff` clean. The touches amendment, the `SPAWNING_TESTS` entry and T-P6-163 are justified (T-P6-163's failure is a nil inside the value).
+- Acceptance re-run: `npx vitest run packages/translate/test/undefined-initialised-local.test.ts` with `TSL_LEAN_PROBE_CACHE=off` → exit 0, 3 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Rows added by the reviewer: `atMostOne` and `initialiserThrows` (the call that gives the nil still runs and may throw). They kill "the bindings are dropped when the type is ascribed", which survived the implementer's rows.
+- Mutants of the reviewer: ascription inverted; `mut` dropped under an ascription; only `none` in `BARE_NILS`; only immutable locals ascribed; bindings dropped when ascribed (by the new row): 5 of 5 killed by the task's test. Bindings always dropped survived it before the new row and was not re-run after; the new row covers its ascribed case.
+- Probes through the real compiler (25 functions, removed after the run): union, map, set, tuple and array payloads, shadowing, two declarators, `try`, `switch`, loop write, a parameter named `none`, a cast, a call, a field, a popped element: accepted. One gap, text unchanged by this task: `const x: number | null | undefined = v > 1 ? undefined : null; return x === undefined` is rejected by Lean (loud); the nils are inside the conditional, so it is added to T-P6-163.
+- Pre-merge gate on the rebased tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check` → exit 0; the static steps of §9.2 rule 3 → exit 3 (their pass); `74-corpus-lean 75-lake-corpus` → ok; the 8 cross-package test files → 312 passed; `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3804 passed in 251 files, record 705861c9178dc93d. Main then moved by `.plan` commits only.
+- R4: no regenerated artifact listed or changed. Flakes: none. Baseline-only: yes (no failure at all); full check: none, deferred to the sentinel (§9.2).
