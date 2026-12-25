@@ -12,6 +12,8 @@ depends_on: [T-P6-171]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/test/map-get-form.test.ts"
+  - "packages/tsir/test/mutation-forms.test.ts"
   - "packages/translate/test/literal-keyed-lookups.test.ts"
   - "packages/translate/test/fixtures/literal-keyed-lookups/**"
   - "spec/components/015-jscollections-semantics.md"
