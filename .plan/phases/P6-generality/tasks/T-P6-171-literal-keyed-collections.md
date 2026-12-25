@@ -61,7 +61,7 @@ T-P6-168 refuses the element types no constructor holds; a literal's is held, so
 
 ### 2026-12-25T03:14Z · wf158-impl-T-P6-171 · in-progress → review
 - Did: `setKey` (`packages/translate/src/facade.ts`) answers the `JsKey` constructor of a literal's kind. It is the one function behind every read (`setValues`, `mapEntries`), the constructors and the updates of a local builder, so all follow. 24 fixture functions, 34 rows, each run in Node and `#guard`ed.
-- Red first (instruction 1): with the old rule (mutant 5 below) `spreadNum`, `spreadTrue`, `mapNum` and others evaluate to another value than Node, and `new Set<1>(xs)`, `s.add(1)`, `s.delete(1)` and `m.set(2, v)` emitted `JsKey.str` over a number, which Lean rejects (`Application type mismatch`).
+- Red first (instruction 1): with the old rule (mutant 5 below) `spreadNum`, `spreadTrue` and `mapNum` evaluate to another value than Node (`did not evaluate to true`; Lean does not evaluate the other reads, whose compiled code it shares with the updates it rejects), and `new Set<1>(xs)`, `s.add(1)`, `s.delete(1)` and `m.set(2, v)` emitted `JsKey.str` over a number, which Lean rejects (`Application type mismatch`).
 - `has` and `get` (instruction 2): over a literal key they stay an opaque external, and `new Map<1, V>(entries)` stays `TSL-E205`. The catalogue (`packages/tsir`) decides that, not `setKey`; no value is wrong. Filed as T-P6-181.
 - Acceptance:
   - `npx vitest run packages/translate/test/literal-keyed-collections.test.ts` → exit 0, 3 passed
