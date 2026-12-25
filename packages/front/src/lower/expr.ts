@@ -1620,8 +1620,8 @@ function kindOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): reado
       if (decl.k === "union" && variant !== undefined) return variantKind(decl, variant)
     }
   }
-  const kind = memberKindOf(type, (id) => decls.get(id)?.k)
-  return kind === undefined ? undefined : [kind, kind === "record" ? { type, family: kind } : { type }]
+  const member = memberKindOf(type, (id) => decls.get(id)?.k)
+  return member === undefined ? undefined : [member, member === "record" ? { type, family: member } : { type }]
 }
 
 /** The kind of a variant: its tag, which tells it from the other variants of any union with the same tag field. */
