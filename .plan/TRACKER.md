@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 30 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 538 |
+| `done` | 539 |
 | `dropped` | 19 |
 | **total** | **605** |
 
@@ -639,7 +639,7 @@ Sizes: S = 264, M = 258, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-163](phases/P6-generality/tasks/T-P6-163-nil-container-initialiser.md) | An array of nils or a function returning only a nil leaves a local's Lean type open | translate | S |  | T-P6-156 |  | `done` | wf155-impl-T-P6-163 |
 | [T-P6-164](phases/P6-generality/tasks/T-P6-164-value-narrowed-to-some-variants.md) | A value narrowed to some of its union's variants is emitted at the whole union (`u.k !== "b"` read as the declared rest) | translate | M |  | T-P6-134 |  | `done` | wf156-impl-T-P6-164 |
 | [T-P6-165](phases/P6-generality/tasks/T-P6-165-omitted-argument-of-type-undefined.md) | A call that omits an optional parameter whose type is only `undefined` is refused | translate | S |  | T-P6-155 |  | `todo` | — |
-| [T-P6-166](phases/P6-generality/tasks/T-P6-166-variant-in-a-tuple-literal.md) | A variant of a tagged union in a tuple literal is refused at the union's tuple (TSL-E512) | translate | S |  | T-P6-152 |  | `claimed` | wf156-impl-T-P6-166 |
+| [T-P6-166](phases/P6-generality/tasks/T-P6-166-variant-in-a-tuple-literal.md) | A variant of a tagged union in a tuple literal is refused at the union's tuple (TSL-E512) | translate | S |  | T-P6-152 |  | `done` | wf156-impl-T-P6-166 |
 | [T-P6-167](phases/P6-generality/tasks/T-P6-167-two-suites-beside-a-full-check.md) | The heavy-run queue admits two suites beside a live full check | process | S | ★ | T-P6-157 |  | `done` | wf155-impl-T-P6-167 |
 | [T-P6-168](phases/P6-generality/tasks/T-P6-168-set-of-nils.md) | The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty | front | S | ★ | T-P6-163 |  | `done` | wf157-impl-T-P6-168 |
 | [T-P6-169](phases/P6-generality/tasks/T-P6-169-local-function-never-called.md) | A local function that is never called, or that only throws, leaves a type open in Lean | translate | S |  | T-P6-163 |  | `claimed` | wf157-impl-T-P6-169 |
