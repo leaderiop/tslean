@@ -3,7 +3,7 @@ id: T-P6-177
 title: "An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf161-impl-T-P6-177
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -69,9 +69,9 @@ An arithmetic or relational operand (`f(v) + 1 === undefined`, `f(v) < 3 === nul
 2. Ascribe the declared type to these locals. Any other local keeps its text.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/open-function-types.test.ts` → exit 0: Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/open-function-types.test.ts` → exit 0: Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -79,3 +79,28 @@ An arithmetic or relational operand (`f(v) + 1 === undefined`, `f(v) < 3 === nul
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T05:27Z · wf161-impl-T-P6-177 · in-progress → review
+- Did (`packages/translate/src/stmt.ts`): `leavesFunctionOpen` judges every local whose type holds a function (`holdsFunction`: an array, a tuple, a map, an option, a function's result), not only a local that is one.
+  - `opensErrorType` looks into arrays, tuples and library calls. `functionUses` replaces `usesFixErrorType`: it follows copies, items and results of calls, and tells a call from a landing at a typed place.
+  - A parameter the value drops needs an argument that names its type (`namesDropped`). A thrower or a dropped parameter further inside needs a landing (`opensInside`).
+  - A function used first in a carrying `try` and then at another error type is ascribed, and so is one used in such a `try` whose own text has the declared error type (`hasDeclaredError`: `const f = (n) => pos(n)`). The second was not in the task and fails the same way on main.
+  - `usesFixResult` no longer counts an operand no text holds: under a comparison with a nil, and in a discarded value (`!f(v);`), found by a probe (`unboundIn`).
+  - New test, fixture (148 functions, 44 of them `fixed…`), provenance row, `SPAWNING_TESTS` entry.
+- Red first: with main's `stmt.ts`, Lean rejects 102 of the 104 functions that now carry a type (not `tupleDropsNil`, `tryInsideCaptures`) and one control, `fixedArrayAssigned`, because of its other local `g`. With this branch it rejects none.
+- Acceptance:
+  - `npx vitest run packages/translate/test/open-function-types.test.ts` → exit 0, 3 passed (ran with the affected tests below)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below
+  - `pnpm check`: not run, deferred to the sentinel (§9.2)
+- Affected tests, on the rebased tree: `npx vitest run --maxWorkers=4` over the 60 files of `packages/translate/test` named after stmt, emit, local, nil, lambda, try, callback, open-function or option, with `tests/vitest-projects.test.ts` and `tests/check-plan.test.ts` → exit 0, 62 files, 1020 passed. Before the rebase: 121 files, the source guards included → exit 0, 2534 passed.
+- Cheap gates, on the rebased tree: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-177`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 11-dod-table 12-fixture-types 13-idiom-freeze 60-typecheck-packages 70-front-hygiene 82-lean-seam 83-builtin-ids 84-translate-imports 85-extract-callers 74-corpus-lean` → exit 0.
+- Tree: 817436bcbb37448606a1c40184da484533e78ef0 (commit 87fb48353, base e53af5cb1, before this entry).
+- Baseline-only: yes for the runs above (no failure at all); no full check was run.
+- Probes (`-t "keeps its text|post-state|handed to"`, `TSL_LEAN_PROBE=skip`, this test and `uncalled-local-function.test.ts`): 130 mutants of the new and changed rules, 119 killed. The 11 survivors each got a row or had their code removed as dead; the 50 mutants of the rules changed after that ran again, 50 killed. They ran before the rebase. An earlier run of the list was killed from outside with a mutant possibly in place: `stmt.ts` was compared with a rebuild from git and the edits, identical, and the whole list was run again. The list is not committed.
+- Also probed: about 800 throwaway functions through the real compiler, with this `stmt.ts` and main's: none that Lean accepts on main is rejected now.
+- Regenerated artifacts: unchanged. Hubs: none held.
+- Flakes: none.
+- Deviations: 1. "Any other local keeps its text" holds for the uses `functionUses` follows. Some locals Lean accepted get a type too: a function that captures another local function or is captured by an uncalled one, used in a carrying `try`; an array read through `Map.get`; a tuple of several functions all called; an array with one item that throws; a returned function that only throws, called where its result is typed. The meaning is the same and no corpus text changes. 2. No package suite (§9.2, the reviewer's).
+- Open: T-P6-190 filed (e53af5cb1): a function in an expression with no local (`[(n) => n].length`), and one handed on as an argument in a carrying `try`; no ascription of a local fixes them. `-f(v)` of an array and `f === undefined` are T-P6-183.
+- Next: the reviewer runs `packages/translate` once (§9.2 rule 3).
