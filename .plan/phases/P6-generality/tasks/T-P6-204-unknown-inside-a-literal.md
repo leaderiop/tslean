@@ -3,7 +3,7 @@ id: T-P6-204
 title: "An `unknown` value that lands inside an object literal, a tuple literal or a ternary at an `unknown` place is refused"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf173-impl-T-P6-204
 claimed_at: 2026-12-25T12:45Z
 size: M

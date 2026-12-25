@@ -119,11 +119,11 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case SyntaxKind.TemplateExpression:
       return lowerTemplate(ctx, node)
     case SyntaxKind.Identifier:
-      return lowerIdentifier(ctx, node)
+      return atUnknownPlace(ctx, node, lowerIdentifier(ctx, node))
     case SyntaxKind.PropertyAccessExpression:
-      return lowerPropertyAccess(ctx, node)
+      return atUnknownPlace(ctx, node, lowerPropertyAccess(ctx, node))
     case SyntaxKind.ElementAccessExpression:
-      return lowerElementAccess(ctx, node)
+      return atUnknownPlace(ctx, node, lowerElementAccess(ctx, node))
     case SyntaxKind.CallExpression:
     case SyntaxKind.NewExpression:
       return lowerCall(ctx, node)
@@ -283,8 +283,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   const text = (node as unknown as { text?: string }).text ?? ""
   // At a shorthand property `{ name }` the checker's symbol at the name is the
   // PROPERTY; the value it reads is the shorthand's value symbol.
-  const parent = node.parent
-  const shorthand = parent !== undefined && parent.kind === SHORTHAND_PROPERTY_ASSIGNMENT ? parent : undefined
+  const shorthand = shorthandOf(node)
   if (text === "eval") return refuseExpr(ctx, "TSL-E209", node, "eval")
   if (text === "arguments") return refuseExpr(ctx, "TSL-E210", node, "the `arguments` object")
   // A Context.Service tag: a port read under `yield*`, a refusal elsewhere
@@ -407,7 +406,7 @@ function inspectionOperand(ctx: LowerContext, node: Node): boolean {
     const facts = ctx.adapter.typeFacts(otherType)
     return facts.has("null") || facts.has("undefined")
   }
-  if (!contextualTypeIsTheRead(parent, site)) return false
+  if (!takesTheValue(parent, site)) return false
   const contextual = certain(() => ctx.adapter.contextualType(site))
   if (contextual === undefined) return false
   const facts = ctx.adapter.typeFacts(contextual)
@@ -794,9 +793,11 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (plainKey !== undefined) return plainKey
   // An element of type `unknown` narrowed by `Array.isArray` to `any[]` (T-P6-173): a list of `unknown` values.
   const checked = narrowedUnknownElement(ctx, node) ? UNKNOWN_LIST_TYPE : deferredType(typeAt(ctx, node))
-  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
-  if (type !== checked && "code" in type) return type
-  return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+  const read: TsirExpr = { k: "index", arr, index, type: checked, span: ctxSpan(ctx, node) }
+  // With `noUncheckedIndexedAccess` off, an `unknown` element at an `unknown` place is the carrier, absent or not (T-P6-204).
+  if (flagEvidence(ctx).indexReads || (readsUnknownPlace(ctx, read) && landsAtUnknown(ctx, node))) return read
+  const type = uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
+  return type !== checked && "code" in type ? type : { ...read, type }
 }
 
 /** A list of `unknown` values: the carrier's own `arr` payload. */
@@ -812,11 +813,22 @@ function narrowedUnknownElement(ctx: LowerContext, node: Node): boolean {
  * (`const x = xs[0]; if (Array.isArray(x)) return x.length`, T-P6-202)? An earlier nil test of the element leaves the name
  * the declared type `{}`, but it holds the element, so the read is its list. A `let` may hold a value of `{}` instead. */
 function narrowedUnknownName(ctx: LowerContext, node: Node, shorthand: Node | undefined): boolean {
+  const element = constElementOf(ctx, node, shorthand)
+  return element !== undefined && narrowedToAnyList(ctx, node) && readsUnknownElement(ctx, element)
+}
+
+/** The element access the name `node` is a `const` bound to; `undefined` for any other name. */
+function constElementOf(ctx: LowerContext, node: Node, shorthand: Node | undefined): Node | undefined {
   const symbol = certain(() => (shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)))
   const initializer = constInitializerOf(ctx, symbol)
-  if ("why" in initializer) return false
+  if ("why" in initializer) return undefined
   const element = stripParens(initializer.node)
-  return element.kind === SyntaxKind.ElementAccessExpression && narrowedToAnyList(ctx, node) && readsUnknownElement(ctx, element)
+  return element.kind === SyntaxKind.ElementAccessExpression ? element : undefined
+}
+
+/** The shorthand property `{ x }` the name `node` is, if it is one. */
+function shorthandOf(node: Node): Node | undefined {
+  return node.parent?.kind === SHORTHAND_PROPERTY_ASSIGNMENT ? node.parent : undefined
 }
 
 /** Does the checker type `node` as an array of `any`, what `Array.isArray` narrows an `unknown` value to? */
@@ -3675,9 +3687,89 @@ function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly Expr
   return isDiagnostic(map) ? map : landsIf(true, map)
 }
 
+/** The read `read` of `node` at the type of the place it lands at, when it reads an `unknown` value and that place takes one
+ * (T-P6-204): `{ v: xs[0] }` at `{ readonly v: unknown }` after `xs[0] !== null`. The checker types the read by the test
+ * (`{}`, `{} | null`, a union of kinds), and each literal, conditional or function around it by the read; the value is the
+ * carrier still, which the test does not convert. So the read is the carrier, noted as landed ({@link LANDED}): what holds
+ * it has the type its position demands. A read at one kind of the carrier is extracted at it, and lands as that kind. */
+function atUnknownPlace(ctx: LowerContext, node: Node, read: Lowered): Lowered {
+  if (isDiagnostic(read) || isCarrierKind(read.type)) return read
+  const inPlace = isUnknownType(read.type) || readsUnknownPlace(ctx, read)
+  if (inPlace && read.k === "index") CARRIER_READS.add(node)
+  if (!(inPlace || read.k === "var") || !landsAtUnknown(ctx, node)) return read
+  // Where the checker narrowed nothing, it types what holds the read by `unknown` too.
+  if (!(inPlace || namesCarrierRead(ctx, node)) || ctx.adapter.typeFacts(typeAtHandle(ctx, node)).has("unknown")) return read
+  return landsIf(true, isUnknownType(read.type) ? read : { ...read, type: UNKNOWN_TYPE })
+}
+
+/** Is `type` one kind of the carrier `TsLean.Unknown`, which a read narrowed to it is extracted at: a primitive kind, a
+ * literal, a list or a plain object of `unknown` values? */
+function isCarrierKind(type: TsirType): boolean {
+  switch (type.k) {
+    case "str":
+    case "num":
+    case "bool":
+    case "null":
+    case "undef":
+    case "lit":
+      return true
+    case "array":
+      return isUnknownType(type.elem)
+    case "map":
+      return type.plain === true && isUnknownType(type.value)
+    default:
+      return false
+  }
+}
+
+/** Does `read` read an element of a list, a member of a tuple or a property that is `unknown` by the type of the receiver,
+ * whatever type the read is recorded at? */
+function readsUnknownPlace(ctx: LowerContext, read: TsirExpr): boolean {
+  if (read.k !== "index" || isTypeDiagnostic(read.arr.type)) return false
+  const receiver = presentType(ctx, read.arr.type)
+  if (receiver.k !== "tuple") return isUnknownType(receiver) || (receiver.k === "array" && isUnknownType(receiver.elem))
+  const member = read.index.k === "lit" && typeof read.index.value === "number" ? receiver.elems[read.index.value] : undefined
+  return member !== undefined && isUnknownType(member)
+}
+
+/** The element accesses lowered so far that read an `unknown` value ({@link readsUnknownPlace}). */
+const CARRIER_READS = new WeakSet<Node>()
+
+/** Is the name `node` a `const` bound to a read of an `unknown` value ({@link CARRIER_READS})? It holds the carrier, though the
+ * checker declares it at the type a test of that read left. */
+function namesCarrierRead(ctx: LowerContext, node: Node): boolean {
+  const element = constElementOf(ctx, node, shorthandOf(node))
+  return element !== undefined && CARRIER_READS.has(element)
+}
+
+/** Does the value of `node` land at a place of type `unknown` (T-P6-204)? It is what the checker's context gives a position
+ * that takes the value as it is ({@link takesTheValue}). */
+function landsAtUnknown(ctx: LowerContext, node: Node): boolean {
+  const { site, parent } = useOf(ctx, node)
+  if (!takesTheValue(parent, site)) return false
+  const contextual = checkerContextualType(ctx, site)
+  return contextual !== undefined && ctx.adapter.typeFacts(contextual).has("unknown")
+}
+
+/** Does `parent` take the value of its child `site` as it is: a `return`, an argument, the body of an arrow function, or an
+ * expression that holds it, a property or an item of a literal, or a conditional (of whose children only the arms have a
+ * contextual type)? An operand of an operator (`a ?? b`), of `!` or of a cast is read by it. */
+function takesTheValue(parent: Node | undefined, site: Node): boolean {
+  switch (parent?.kind) {
+    case PROPERTY_ASSIGNMENT:
+    case SHORTHAND_PROPERTY_ASSIGNMENT:
+    case SyntaxKind.ArrayLiteralExpression:
+    case SyntaxKind.ConditionalExpression:
+      return true
+    default:
+      return contextualTypeIsTheRead(parent, site)
+  }
+}
+
 /** The expressions lowered at the type their position demands, not at the checker's own type of them (T-P6-185): an object
- * literal that is a map, and each literal, conditional or function that holds one. The checker types the holder by the
- * literal's own type (`{ m: { k: n } }` at a `Holder` is `{ m: { k: number } }`), in which the map has no place. */
+ * literal that is a map, a read of an `unknown` value at an `unknown` place ({@link atUnknownPlace}), and each literal,
+ * conditional or function that holds one. The checker types the holder by the literal's own type (`{ m: { k: n } }` at a
+ * `Holder` is `{ m: { k: number } }`), in which the map has no place. */
 const LANDED = new WeakSet<TsirExpr>()
 
 const holdsLanded = (parts: readonly TsirExpr[]): boolean => parts.some((part) => LANDED.has(part))
