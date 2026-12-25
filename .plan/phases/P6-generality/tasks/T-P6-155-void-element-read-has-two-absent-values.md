@@ -3,9 +3,9 @@ id: T-P6-155
 title: "An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf151-impl-T-P6-155
+claimed_at: 2026-12-25T00:10Z
 size: S
 priority: critical-path
 depends_on: [T-P6-138]
@@ -15,10 +15,12 @@ touches:
   - "packages/translate/test/void-element-reads.test.ts"
   - "packages/translate/test/fixtures/void-element-reads/**"
   - "fixtures/README.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-384
 ---
 
 # T-P6-155 — a `void` element and the absent one are one value
