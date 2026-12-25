@@ -70,7 +70,7 @@ describe("an `unknown` element or member passed, bound or given to `Array.isArra
   it("a use at the narrowed type keeps its refusal", async () => {
     const mod = await fixture(`${DIR}/refused.ts`)
     const { declarations } = translate([mod])
-    const exported = ["argument", "assigned", "called", "compared", "dated", "defaulted", "defaultedInPlace", "field", "listed", "rebound", "returned", "switched", "truthy"]
+    const exported = ["argument", "assigned", "called", "compared", "dated", "defaulted", "defaultedInPlace", "field", "rebound", "returned", "switched", "truthy"]
     expect(mod.functions.map(({ name }) => name).filter((name) => !/^(is[A-Z]|nameOf|show)/.test(name)).sort()).toEqual(exported)
     for (const { id, name } of mod.functions.filter((f) => exported.includes(f.name))) {
       expect(declarations.get(id as string), name).toMatchObject({

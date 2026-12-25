@@ -324,7 +324,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
       const read = unknownReadType(ctx, node, typed)
       return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
     }
-    const type = "type" in typed ? typed.type : (declared ?? deferredType(typed))
+    const type = "type" in typed ? typed.type : narrowedUnknownName(ctx, node, shorthand) ? UNKNOWN_LIST_TYPE : (declared ?? deferredType(typed))
     return { k: "var", ref: local, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
@@ -803,14 +803,35 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
 const UNKNOWN_LIST_TYPE: TsirType = { k: "array", elem: UNKNOWN_TYPE, readonly: false }
 
 /** Is `node` (`xs[i]`, `t[0]`) a read of an element DECLARED `unknown` that the checker narrowed to `any[]`
- * (`Array.isArray(xs[0]) ? xs[0].length : 0`, T-P6-173)? The element of an array, or the member of a tuple at a literal
- * index, by the checker's type of the receiver: an element declared `any` (the elements of an `any[]` included) is not
- * one, and keeps its refusal. */
+ * (`Array.isArray(xs[0]) ? xs[0].length : 0`, T-P6-173)? */
 function narrowedUnknownElement(ctx: LowerContext, node: Node): boolean {
-  const view = node as unknown as { expression: Node; argumentExpression: Node }
+  return narrowedToAnyList(ctx, node) && readsUnknownElement(ctx, node)
+}
+
+/** Is the name `node` a `const` bound to an element declared `unknown`, read where the checker narrowed it to `any[]`
+ * (`const x = xs[0]; if (Array.isArray(x)) return x.length`, T-P6-202)? An earlier nil test of the element leaves the name
+ * the declared type `{}`, but it holds the element, so the read is its list. A `let` may hold a value of `{}` instead. */
+function narrowedUnknownName(ctx: LowerContext, node: Node, shorthand: Node | undefined): boolean {
+  if (!narrowedToAnyList(ctx, node)) return false
+  const symbol = certain(() => (shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)))
+  const initializer = constInitializerOf(ctx, symbol)
+  if ("why" in initializer) return false
+  const element = stripParens(initializer.node)
+  return element.kind === SyntaxKind.ElementAccessExpression && readsUnknownElement(ctx, element)
+}
+
+/** Does the checker type `node` as an array of `any`, what `Array.isArray` narrows an `unknown` value to? */
+function narrowedToAnyList(ctx: LowerContext, node: Node): boolean {
   const narrowed = certain(() => ctx.adapter.typeAt(node))
   const item = narrowed === undefined ? undefined : arrayElementType(ctx, narrowed)
-  if (item === undefined || !ctx.adapter.typeFacts(item).has("any")) return false
+  return item !== undefined && ctx.adapter.typeFacts(item).has("any")
+}
+
+/** Does the element access `node` read an element DECLARED `unknown`: the element of an array, or the member of a tuple at
+ * a literal index, by the checker's type of the receiver? An element declared `any` (the elements of an `any[]` included)
+ * is not one, and keeps its refusal. */
+function readsUnknownElement(ctx: LowerContext, node: Node): boolean {
+  const view = node as unknown as { expression: Node; argumentExpression: Node }
   const receiver = certain(() => ctx.adapter.typeAt(view.expression))
   if (receiver === undefined) return false
   const element = arrayElementType(ctx, receiver) ?? tupleMemberType(ctx, receiver, view.argumentExpression)

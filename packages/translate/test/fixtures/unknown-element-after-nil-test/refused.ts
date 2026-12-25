@@ -17,8 +17,6 @@ export function dated(xs: unknown[]): boolean { if (isWhen(xs[0])) { const x = x
 export function defaulted(xs: unknown[]): string { if (isOptional(xs[0])) { const x = xs[0]; return x ?? "d" } return "" }
 export function truthy(xs: unknown[]): string { if (xs[0] !== null) { const x = xs[0]; return x ? "t" : "f" } return "" }
 export function returned(xs: unknown[]): {} { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; return x } return "" }
-// The front end reads the name of a list at `{}` too (an element in place is read at the list).
-export function listed(xs: unknown[]): number { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; if (Array.isArray(x)) return x.length } return -1 }
 export function rebound(xs: unknown[]): string { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; const y = x; return typeof y } return "" }
 // A `let` may be given a value of the recorded type, and its declaration keeps it.
 export function assigned(xs: unknown[]): string { if (isKey(xs[0])) { let x = xs[0]; x = "b"; return typeof x } return "" }

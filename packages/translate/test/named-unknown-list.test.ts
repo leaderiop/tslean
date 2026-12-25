@@ -1,0 +1,65 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P6-202: a `const` bound to an `unknown` element a nil test left at `{}`, narrowed by `Array.isArray`, is read at the list of
+ * `unknown` values, as the element in place and a local declared `unknown` are. Every constant of the fixture is judged against real
+ * Lean and Node. */
+
+const DIR = "packages/translate/test/fixtures/named-unknown-list"
+const REL = `${DIR}/input.ts`
+
+async function fixture(rel = REL): Promise<TsirModule> {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+  return program.modules.find((m) => m.path === rel) as TsirModule
+}
+
+const term = (v: unknown): string => (typeof v === "number" ? `TsLean.JsNum.int (${v})` : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`)
+
+describe("a name of an `unknown` element that is a list (T-P6-202)", () => {
+  it("has an emission everywhere: the name holds the carrier, and its read is the carrier's list", async () => {
+    const mod = await fixture()
+    const { declarations } = translate([mod])
+    const names = new Map([...mod.functions, ...mod.constants].map(({ id, name }) => [id as string, name]))
+    expect([...declarations].flatMap(([id, o]) => (o.status === "refused" ? [[names.get(id), o.code, o.detail]] : []))).toEqual([])
+    expect(moduleText(mod).join("\n")).toMatch(/def named [^]*?let x := [^\n]*TsLean\.Unknown\.undef\)\n[^]*?\| \.arr x_kind_\d+ =>/)
+  })
+
+  it("every constant holds Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
+    const mod = await fixture()
+    const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
+    expect([node["NAMED"], node["NAMED_EMPTY"], node["NAMED_STR"], node["MEMBER"], node["FIRST"], node["WHOLE"]]).toEqual([2, 0, -1, 2, "a", "object"])
+    const guards = mod.constants.map(({ name }) => `#guard decide (${name} = ${term(node[name])})`)
+    expect(guards.length).toBe(36)
+    const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name: "NamedUnknownList" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("every other name is read at the type it was, and refused", async () => {
+    const mod = await fixture(`${DIR}/refused.ts`)
+    const { declarations } = translate([mod])
+    const exported = mod.functions.filter(({ name }) => name !== "isStrings" && name !== "make")
+    expect(exported.map(({ name }) => name).sort()).toEqual(["elementOfOther", "mutable", "parameter", "rebound", "result", "strings"])
+    for (const fn of exported) {
+      expect(declarations.get(fn.id as string), fn.name).toMatchObject({
+        status: "refused",
+        code: "TSL-E500",
+        detail: expect.stringMatching(/an `unknown` (element|value) read at `\w+` has no narrowing of the carrier|the type test `isArray` on a `lib` value is not decided by its static type/),
+      })
+      // The receiver of each `.length`: only a list of strings is a list.
+      const receivers: string[] = []
+      JSON.stringify(fn, (_, node: { k?: string; name?: string; obj?: { type: { k: string; elem?: { k: string } } } } | null) => {
+        if (node?.k === "field" && node.name === "length") receivers.push(`${node.obj!.type.k} ${node.obj!.type.elem?.k ?? ""}`.trim())
+        return node
+      })
+      expect(receivers, fn.name).toEqual([fn.name === "strings" ? "array str" : expect.stringMatching(/^(ref|lib)$/)])
+    }
+  })
+})
