@@ -119,8 +119,8 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Open: T-P6-235 filed: `xs["length"]`, `set["size"]` and an added member read by a string key are extracted as index reads that Lean refuses (no wrong meaning).
 - Next: T-P6-233 reads the containers of an alias through `isLibraryType`.
 
-### 2026-12-25T21:05Z · wf180-rev-T-P6-206 · review → in-progress (changes requested)
-- Reviewed 012d5ce70. The rule of the task (a library type is known by its declaration) holds in every probe: 20 further names of a module (`Generator`, `Error`, `Uint8Array`, `WeakMap`, `PromiseLike`, `Partial`, `Pick`, `Function`, `String`, `Object`, `Symbol`, …) map to what the module declares. The three deviations that change behaviour or scope are accepted. The gap is in `refuseAddedMember`, which the handoff says covers every receiver.
+### 2026-12-25T19:44Z · wf180-rev-T-P6-206 · review → in-progress (changes requested)
+- Reviewed 012d5ce70. The rule of the task (a library type is known by its declaration) holds in every probe: 13 further names of a module (`Generator`, `Error`, `Uint8Array`, `WeakMap`, `PromiseLike`, `Partial`, `Pick`, `Function`, `String`, `Object`, `Symbol`, …) map to what the module declares. The three deviations that change behaviour or scope are accepted. The gap is in `refuseAddedMember`, which the handoff says covers every receiver.
 - Findings:
   - [ ] **F1 (defect, a wrong meaning is accepted).** A member the program adds to `String` is admitted when the receiver is a union of string literals or a string enum. The TSIR type is a `ref` to an enum declaration, which is not in `LIBRARY_VALUES`, and the fallback asks `adapter.properties(own)`, which lists the apparent members of `String` for such a type, so the added member passes as the value's own. The emitted type is an `abbrev` of `TsLean.JsString`, so the read is Lean's own function, the defect this task closes for `str`:
     ```ts
