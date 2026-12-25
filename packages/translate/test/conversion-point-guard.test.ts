@@ -14,7 +14,9 @@ import { describe, expect, it } from "vitest"
  *    `rebuildRecord`) is referenced only from `convert.ts`, plus exactly one `conversion(` and one
  *    `applyConversion(` call in `expr.ts`, both inside `emitExpr`;
  *  - R3: the flow-site lookup `siteOf(` (the translator's only read of a site's target type) is called only from
- *    `expr.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case).
+ *    `expr.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case), and from
+ *    `model-run.ts#landingOf`: the reference run emits nothing, it asks whether the emission checks a read narrowed to a
+ *    nil or passes its option on (T-P6-180).
  * Counts and enclosing functions are pinned, so renaming a helper cannot make the guard vacuous. */
 
 /** If a regular-expression literal starts at `i` (a `/` after an operator, bracket or the start, not a comment),
@@ -130,7 +132,7 @@ const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
   "applyConversion(": ["expr.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const
-const R3_EXTERNAL: readonly string[] = ["expr.ts#emitExpr", "stmt.ts#emitKeptIndex"]
+const R3_EXTERNAL: readonly string[] = ["expr.ts#emitExpr", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
 
 /** The name of the top-level `function` declaration that encloses `offset` in comment-stripped source. */
 export function enclosingFunction(stripped: string, offset: number): string {
@@ -257,8 +259,9 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).
   "effect.ts": ["leanKey"],
   // T-P6-111: the reference run asks whether the emitted `let` keeps the option of an index read (a type query on the
-  // initialiser, not the conversion API: the run converts nothing), so that the rule has one home.
-  "model-run.ts": ["declaredIndexKeepsOption"],
+  // initialiser, not the conversion API: the run converts nothing), so that the rule has one home. T-P6-180: and where a
+  // read narrowed to a nil lands (R3).
+  "model-run.ts": ["declaredIndexKeepsOption", "siteOf"],
 }
 
 /** Violations of the import closure in one translator source file. */
@@ -345,7 +348,7 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
     expect(violationsIn("other.ts", clean)).toEqual([])
   })
 
-  it("only expr.ts and stmt.ts import from convert.ts, by plain named import, none of the conversion API under an alias (import closure)", () => {
+  it("only the listed files import from convert.ts, by plain named import, none of the conversion API under an alias (import closure)", () => {
     expect(files.flatMap((file) => importViolationsIn(relative(file), readFileSync(file, "utf8")))).toEqual([])
     for (const [name, names] of Object.entries(CONVERT_IMPORTS)) {
       const text = withoutComments(readFileSync(path.join(srcRoot, name), "utf8"))

@@ -1,9 +1,9 @@
-import { fieldValueType, idName, isDateMember, isUnknownType, logicLeftFlows, recordOf } from "@ts-lean/tsir"
-import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
+import { constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf } from "@ts-lean/tsir"
+import { BUILTIN_FLOW_FACTS, builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
-import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
-import { declaredIndexKeepsOption } from "./convert.ts"
+import { declaredIndexKeepsOption, siteOf } from "./convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
@@ -388,7 +388,7 @@ interface Fn {
   readonly k: "fn"
   readonly params: readonly TsirParam[]
   readonly body: readonly TsirStmt[] | TsirExpr
-  readonly scope: Scope | null
+  readonly scope: Scope
   readonly result: TsirType | undefined
 }
 /* `lean/TsLean/Global.lean` (T-P6-18): `parseInt`, `parseFloat` and `Number(s)` (`StringToNumber`) over the exact
@@ -593,6 +593,27 @@ function strictEquals(a: Value, b: Value): boolean {
  * Scopes and frames
  * ------------------------------------------------------------------ */
 
+const flowContexts = new WeakMap<ProgramIndex, ProgramFlowContext>()
+const declarationFlows = new WeakMap<TsirFunction | TsirConst, DeclFlows>()
+
+/** The type the value of `e`, a part of the declaration `home`, is converted to (`expr.ts#emitExpr`): the target of its flow
+ * site; `undefined` at no site. */
+function landingOf(e: TsirExpr, home: TsirFunction | TsirConst, program: ProgramIndex): TsirType | undefined {
+  let flows = declarationFlows.get(home)
+  if (flows === undefined) {
+    let context = flowContexts.get(program)
+    if (context === undefined) {
+      const { signature, ...rest } = programFlowContext(program.modules)
+      // A call of a missing function is `TSL-E507`'s (`translation.ts#withMissingCallees`).
+      context = { ...rest, signature: (callee) => signature(callee) ?? [] }
+      flowContexts.set(program, context)
+    }
+    flows = "params" in home ? functionFlows(home, context, BUILTIN_FLOW_FACTS) : constantFlows(home, context, BUILTIN_FLOW_FACTS)
+    declarationFlows.set(home, flows)
+  }
+  return siteOf(flows, e)?.to
+}
+
 interface Cell {
   v: Value
   /** The declared type, for the narrowing of an optional local read at its value type. */
@@ -602,8 +623,15 @@ interface Cell {
 class Scope {
   readonly up: Scope | null
   readonly cells = new Map<string, Cell>()
-  constructor(up: Scope | null) {
+  /** The declaration whose text runs in the scope: its flow sites say where a read lands ({@link landingOf}). */
+  readonly home: TsirFunction | TsirConst
+  constructor(up: Scope | null, home: TsirFunction | TsirConst) {
     this.up = up
+    this.home = home
+  }
+  /** A scope inside this one, of the same declaration. */
+  inner(): Scope {
+    return new Scope(this, this.home)
   }
   find(id: string): Cell | undefined {
     for (let s: Scope | null = this; s !== null; s = s.up) {
@@ -723,7 +751,7 @@ class Run {
     this.constants.set(id, { state: "running" })
     try {
       // A constant is its own run: its depth is not this run's (it was evaluated, to completion, when the module loaded).
-      const value = this.ev(decl.node.value, new Scope(null), { depth: 0 })
+      const value = this.ev(decl.node.value, new Scope(null, decl.node), { depth: 0 })
       this.constants.set(id, { state: "done", value })
       return value
     } catch (error) {
@@ -734,14 +762,14 @@ class Run {
   }
 
   functionValue(fn: TsirFunction): Fn {
-    return { k: "fn", params: fn.params, body: fn.body, scope: null, result: fn.result }
+    return { k: "fn", params: fn.params, body: fn.body, scope: new Scope(null, fn), result: fn.result }
   }
 
   call(f: Fn, args: readonly Value[], fr: Frame): Value {
     this.tick()
     const inner: Frame = { depth: fr.depth + reference.frameCost }
     this.note(inner.depth)
-    const scope = new Scope(f.scope)
+    const scope = f.scope.inner()
     f.params.forEach((p, i) => scope.cells.set(String(p.id), { v: args[i], t: p.type }))
     let result: Value
     if (Array.isArray(f.body)) {
@@ -760,7 +788,7 @@ class Run {
   /* -- statements -------------------------------------------------- */
 
   block(stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Completion {
-    const inner = new Scope(scope)
+    const inner = scope.inner()
     for (const s of stmts) {
       const done = this.stmt(s, inner, fr)
       if (done.k !== "normal") return done
@@ -834,7 +862,7 @@ class Run {
         let result: Completion = NORMAL
         for (let i = 0; i < items.length; i++) {
           this.tick()
-          const inner = new Scope(scope)
+          const inner = scope.inner()
           inner.cells.set(String(s.binding), { v: items[i], t: elem })
           const done = this.nested(s.body, inner, fr, fr.depth + reference.elementCost * (i + 1))
           if (done.k === "break") {
@@ -874,7 +902,7 @@ class Run {
             if (s.finalizer !== null) this.nested(s.finalizer, scope, fr)
             throw error
           }
-          const inner = new Scope(scope)
+          const inner = scope.inner()
           if (s.catchBinding !== null) inner.cells.set(String(s.catchBinding), { v: error.value, t: undefined })
           done = this.nested(s.handler, inner, fr)
         }
@@ -925,24 +953,25 @@ class Run {
 
   /** The value `v` of a place declared at `declared`, read at the type `at_` the checker narrowed it to. An option read at a type
    * without `undefined` is unwrapped with `getDM`, which fails on `none`; a value declared `unknown` is extracted from its carrier;
-   * a value of a union is taken to what the read claims ({@link claims}). `held`: see {@link ev}. */
-  narrowed(v: Value, at_: TsirType, declared: TsirType | undefined, what: string, held: boolean): Value {
+   * a nil or a value of a union is taken to what the read claims ({@link claims}). `held`: see {@link ev}. */
+  narrowed(v: Value, e: TsirExpr, declared: TsirType | undefined, what: string, scope: Scope, held: boolean): Value {
+    const at_ = e.type
     if (declared !== undefined && isUnknownType(declared)) return this.extracted(v, at_, what)
     if (isNil(v) && declared !== undefined && this.types.resolve(declared).k === "option" && !isOptionType(this.types.resolve(at_)) && !isNilType(this.types.resolve(at_))) {
       return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
     }
-    if (declared !== undefined && !this.claims(v, at_, declared, held)) return fail("unsupported", `${what} (a value narrowed to a type it does not have)`)
+    const claimed = declared === undefined || (isNilType(this.types.resolve(at_)) ? this.claimsNil(v, e, declared, scope, held) : this.claims(v, at_, declared, held))
+    if (!claimed) return fail("unsupported", `${what} (a value narrowed to a type it does not have)`)
     return v
   }
 
   /** Whether `v`, the value of a place declared at `declared`, is one the emission takes to `at_`, the type the checker narrowed the
    * read to: always, unless it narrows a union (T-P6-172). A written type predicate may be false of the value, and the emission
    * then fails: one nil of a `T | null | undefined` read as the other's option, a kind of a union of primitive members, the variant
-   * or some of the variants of a tagged union (`expr.ts#narrow`, `#presentNarrowing`). A read narrowed to a nil is not judged: the
-   * emission passes the option on where it lands at one (`expr.ts#heldNilLands`). */
+   * or some of the variants of a tagged union (`expr.ts#narrow`, `#presentNarrowing`). A cast asserts a member the same way
+   * (`convert.ts#conversion`, T-P6-180). A read narrowed to a nil is {@link claimsNil}'s. */
   claims(v: Value, at_: TsirType, declared: TsirType, held: boolean): boolean {
     const [from, to] = [this.types.resolve(declared), this.types.resolve(at_)]
-    if (isNilType(to)) return true
     if (isNil(v)) return to.k !== "option" || this.holds(v, to)
     // The option of the whole union is read where it is, its payload as it is held.
     if (held && to.k === "option") return true
@@ -953,8 +982,29 @@ class Run {
     if (union === undefined) return true
     if (unionOf(read, decls) !== undefined) return this.holds(v, read)
     // One variant: its own record, or a record that holds the tag as a field (a class, an intersection with one).
-    const tag = variantOf(read, decls)?.tag ?? this.tagHeld(read, union.tagField)
+    const tag = this.tagOf(read, union)
     return tag === undefined || (isRec(v) && v.f.get(union.tagField) === tag)
+  }
+
+  /** Whether `v`, the value of a place declared at `declared`, passes the check of the read `e` narrowed to a nil (T-P6-180). There
+   * is none where the value lands at the very option the place holds: it is passed on as it is (`expr.ts#heldNilLands`). Where
+   * it is `held`, the emission answers for the nil claimed without reading the value (`x ? …`, `x === null`, `typeof x`): a false
+   * claim would give the constant another value than JavaScript's. Anywhere else it must be a nil, and the one claimed where the
+   * place holds both (`expr.ts#narrowedNil`). */
+  claimsNil(v: Value, e: TsirExpr, declared: TsirType, scope: Scope, held: boolean): boolean {
+    const from = this.types.resolve(declared)
+    if (isNilType(from)) return true
+    if (held || (from.k === "option" && from.none === "both") ? this.holds(v, e.type) : isNil(v)) return true
+    if (held) return false
+    const to = from.k === "option" ? landingOf(e, scope.home, this.program) : undefined
+    return to !== undefined && this.leanTypeOf(declared) === this.leanTypeOf(to)
+  }
+
+  /** The tag of `union` the record `type` stands for (`expr.ts#variantNarrowing`, `convert.ts#tagOfRecord`): its own as a variant,
+   * of a union told apart by the same field, else the one it holds in that field. */
+  tagOf(type: TsirType, union: NonNullable<ReturnType<typeof unionOf>>): string | boolean | undefined {
+    const own = variantOf(type, this.program.facts.types)
+    return own?.union.tagField === union.tagField ? own.tag : (this.tagHeld(type, union.tagField) ?? own?.tag)
   }
 
   /** The tag the record `type` holds in its field `name` (`expr.ts#heldTag`). */
@@ -982,7 +1032,8 @@ class Run {
     const tuple = tupleOfType(e.arr.type, decls)
     if (tuple !== undefined) return e.index.k === "lit" && typeof e.index.value === "number" ? tuple.elems[e.index.value] : undefined
     const list = this.present(e.arr.type)
-    return list.k === "array" ? list.elem : undefined
+    // A string's elements are its one-unit strings.
+    return list.k === "array" ? list.elem : list.k === "str" ? list : undefined
   }
 
   /** The value whose tag `name` is read: read at the union its place is declared at where `name` is that union's tag
@@ -994,9 +1045,9 @@ class Run {
   }
 
   /** An operand of `===`. Against a nil (`nil`) it is read where it is held, and a local or a constant declared at an option is the
-   * option itself, whatever the checker narrowed it to (`expr.ts`, the `eq` form). */
+   * option itself, whatever the checker narrowed it to but a nil (`expr.ts`, the `eq` form). */
   compared(e: TsirExpr, nil: boolean, scope: Scope, fr: Frame): Value {
-    const stored = nil && e.k === "var" ? this.stored(e, scope) : undefined
+    const stored = nil && e.k === "var" && !isNilType(this.types.resolve(e.type)) ? this.stored(e, scope) : undefined
     return this.ev(stored !== undefined && isOptionType(this.types.resolve(stored)) ? { ...e, type: stored } : e, scope, fr, nil)
   }
 
@@ -1133,14 +1184,14 @@ class Run {
         if (ref.startsWith("l:")) {
           const cell = scope.find(ref)
           if (cell === undefined) throw new Undecided(`the unknown local \`${ref}\``)
-          return this.narrowed(cell.v, e.type, cell.t, `reading \`${idName(ref)}\` at ${at(e)}`, held)
+          return this.narrowed(cell.v, e, cell.t, `reading \`${idName(ref)}\` at ${at(e)}`, scope, held)
         }
         const decl = this.program.declaration(ref)
         if (decl === undefined) throw new Undecided(`the unknown declaration \`${ref}\``)
         if (decl.kind === "function") return this.functionValue(decl.node)
         if (decl.kind !== "constant") throw new Undecided(`the type \`${ref}\` read as a value`)
         this.tick()
-        return this.narrowed(this.constantValue(ref), e.type, this.program.facts.constants.get(ref), `reading \`${idName(ref)}\` at ${at(e)}`, held)
+        return this.narrowed(this.constantValue(ref), e, this.program.facts.constants.get(ref), `reading \`${idName(ref)}\` at ${at(e)}`, scope, held)
       }
       case "num": {
         const args = e.args.map((a) => this.ev(a, scope, fr))
@@ -1255,7 +1306,7 @@ class Run {
         if (v === undefined && !isOptionType(this.types.resolve(e.type)) && !isNilType(this.types.resolve(e.type))) {
           return fail("unsupported", `reading the absent field \`.${e.name}\` at ${at(e)}`)
         }
-        return this.narrowed(v, e.type, this.stored(e, scope), `reading \`.${e.name}\` at ${at(e)}`, held)
+        return this.narrowed(v, e, this.stored(e, scope), `reading \`.${e.name}\` at ${at(e)}`, scope, held)
       }
       case "index":
         return this.indexRead(e, scope, fr, true, held)
@@ -1329,6 +1380,9 @@ class Run {
           this.bind(fr)
           return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
         }
+        if (!this.claims(v, to, e.arg.type, false)) {
+          return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is not of the type asserted`)
+        }
         return v
       }
       case "yieldStar":
@@ -1361,7 +1415,7 @@ class Run {
     const tuple = tupleOfType(e.arr.type, this.program.facts.types)
     if (tuple !== undefined && isNum(index) && index.k === "int") {
       const member = tuple.elems[Number(index.v)]
-      if (member !== undefined) return this.narrowed(v, e.type, member, what, held)
+      if (member !== undefined) return this.narrowed(v, e, member, what, scope, held)
     }
     const resolved = this.types.resolve(e.type)
     if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
@@ -1369,7 +1423,7 @@ class Run {
       return fail("unsupported", `${what} is out of range, where its type has no \`undefined\``)
     }
     // An absent element is judged above; a `const x = a[i]` keeps it.
-    return v === undefined ? v : this.narrowed(v, e.type, this.stored(e, scope), what, held)
+    return v === undefined ? v : this.narrowed(v, e, this.stored(e, scope), what, scope, held)
   }
 
   /** A branch this run does not take: the emission still binds the form's result when the branch binds (a `let r ← if c then … else …`),
@@ -1909,7 +1963,7 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
   const run = new Run(program, constants)
   constants.set(id, { state: "running" })
   try {
-    const value = run.ev(constant.value, new Scope(null), { depth: 0 })
+    const value = run.ev(constant.value, new Scope(null, constant), { depth: 0 })
     constants.set(id, { state: "done", value })
     return { verdict: { k: "completes", depth: run.peak }, value }
   } catch (error) {

@@ -3,7 +3,7 @@ id: T-P6-180
 title: "A constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf164-impl-T-P6-180
 claimed_at: 2026-12-25T05:12Z
 size: S
