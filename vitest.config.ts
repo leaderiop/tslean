@@ -147,6 +147,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/constant-initialiser-17.test.ts",
   "packages/translate/test/constant-record-lambda-field.test.ts",
   "packages/translate/test/constant-names-function.test.ts",
+  "packages/translate/test/constant-long-text.test.ts",
   "packages/translate/test/cross-module-ref.test.ts",
   "packages/translate/test/destructuring-declarations.test.ts",
   "packages/translate/test/destructuring-defaults.test.ts",

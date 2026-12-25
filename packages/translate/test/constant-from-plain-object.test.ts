@@ -9,7 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-209: a module constant that reads a string-keyed plain object. The object is `TsLean.JsMap.fromEntries`, whose key order is
- * a structural sort, so the `rfl` of the constant evaluates it. A constant the reference run cannot give a value, and that is
+ * a structural sort, so the proof of the constant evaluates it. A constant the reference run cannot give a value, and that is
  * emitted all the same because it is a pure term, refuses its readers. Every constant is Node's value (this process imports the
  * fixture), through the real compiler. */
 
@@ -97,15 +97,16 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     const unsupported = " leaves the verified model: an operation the model does not support"
     const erased = " leaves the verified model: a non-integral number, whose value the model erases (at "
     const reads = (name: string): string => `TSL-E502: has an initialiser that reads \`${name}\`, which is not proven to have a value Lean computes: `
-    const deep = "its evaluation nests more than 250 steps deep, past what Lean's evaluator reliably handles (`maximum recursion depth has been reached`)"
+    const deep = "its evaluation nests more than 250 steps deep, the most the translator leaves to Lean's evaluator"
+    const long = (bytes: number): string => `it reads a text of ${bytes} bytes, where Lean's kernel evaluates a text of at most 1200 bytes`
     const sort = `\`sort()\` at 1:23 (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)${unsupported}`
     const expected = {
       inherited: `TSL-E502: ${model}reading \`toString\`, which the object does not own and \`Object.prototype\` defines, at 8:26${unsupported}`,
       inheritedCalled: `TSL-E502: ${model}reading \`__proto__\`, which the object does not own and \`Object.prototype\` defines, at 5:72${unsupported}`,
       wideRead: `${reads("wide")}${deep}`,
       wideReader: "TSL-E507: uses wideRead, which the translator refused (TSL-E502)",
-      longRead: `${reads("longKey")}${deep}`,
-      longPairsLength: `${reads("longKey")}${deep}`,
+      longRead: `${reads("longKey")}${long(2000)}`,
+      longPairsLength: `${reads("longKey")}${long(2000)}`,
       sortedLength: `${reads("sorted")}${sort}`,
       againLength: `${reads("sorted")}${sort}`,
       readerOfReader: "TSL-E507: uses sortedLength, which the translator refused (TSL-E502)",
@@ -119,9 +120,9 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
       pairLength: "TSL-E507: uses pair, which the translator refused (TSL-E507)",
       sizeIsEntry: `TSL-E502: ${model}\`<a non-integral number> + <a non-integral number>\`${erased}37:47)`,
       sizeIndexOut: `TSL-E502: ${model}the assumed cast at 35:93 (\`a:nonNull.1\`) is violated: the value is absent${unsupported}`,
-      sizeOfLongKeys: `TSL-E502: ${model}${deep}`,
-      sizeOfLongMembers: `TSL-E502: ${model}${deep}`,
-      longTextLength: `${reads("longText")}${deep}`,
+      sizeOfLongKeys: `TSL-E502: ${model}${long(2001)}`,
+      sizeOfLongMembers: `TSL-E502: ${model}${long(2001)}`,
+      longTextLength: `${reads("longText")}${long(2000)}`,
     }
     expect(refused(modules)).toEqual(expected)
     // The refusals do not depend on the order of the modules.
@@ -130,15 +131,13 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
 
   it("what is refused for the value of another constant is rejected by Lean when it is emitted unchecked", { timeout: 600000 }, async () => {
     const modules = await extracted("tsconfig.refused.json")
-    const other = modules.find((m) => m.path === file("sorted"))!
     const mod = modules.find((m) => m.path === file("refused"))!
-    const kept = ["again", "sortedLength", "againLength"]
+    const kept = ["longKey", "longRead", "longText", "longTextLength"]
     reference.enabled = false
     try {
-      // One module: the constants of both, `sorted` first.
-      const only = { ...mod, functions: [], constants: [other.constants[0]!, ...mod.constants.filter((c) => kept.includes(c.name))].map((c) => JSON.parse(JSON.stringify(c).replaceAll(file("sorted"), file("refused"))) as typeof c) }
-      const outcome = await lean(text(only), { name: "ConstantFromSortedUnchecked" })
-      expect(outcome.output.match(/error: Application type mismatch/g)).toHaveLength(2)
+      const outcome = await lean(text({ ...mod, functions: [], constants: mod.constants.filter((c) => kept.includes(c.name)) }), { name: "ConstantFromLongTextUnchecked" })
+      expect(outcome.output.match(/error: /g)).toHaveLength(2)
+      expect(outcome.output.match(/\(kernel\) deep recursion detected/g)).toHaveLength(2)
     } finally {
       reference.enabled = true
     }

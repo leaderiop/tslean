@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST, UNIT_COST, checkConstant } from "../src/model-run.ts"
+import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST, checkConstant } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import {
   AT, NULLT, NUM, PATH, STR, UNDEF, add, arrayOf, arrayT, at, big, body, call, cond, constOf, field, fails, fnOf, global, index, lambda, letOf, libCall,
@@ -220,8 +220,8 @@ describe("a property of a string-keyed plain object", () => {
   const read = (e: TsirExpr, constants = [K]): string => outcome(e, { constants })
   const inherited = (key: string): string => fails(`reading \`${key}\`, which the object does not own and \`Object.prototype\` defines, at ${AT}`, "unsupported", false)
   const absent = (key: string): string => fails(`reading the absent property \`${key}\` at ${AT}, where its type has no \`undefined\``, "unsupported", false)
-  /** The walk of the three entries by keys of at most 8 units, in the run of `K` below the bind of the call that builds it. */
-  const walk = B + 3 * ELEMENT_COST + UNIT_COST * 8
+  /** The seeding of the three entries in the run of `K`, below the bind of the call that builds it. */
+  const walk = B + 3 * BUILD_COST
 
   it.each([["by index", (key: string, type: TsirType) => index(k, lit(key), type)], ["by name", (key: string, type: TsirType) => field(k, key, type)]] as const)("%s: an own key, an absent key, an inherited key", (_name, at_) => {
     expect(read(at_("q", option(NUM)))).toBe(`${walk} 2`)
@@ -247,13 +247,12 @@ describe("a property of a string-keyed plain object", () => {
     const E = constOf("E", object([]))
     expect(body([letOf("x", index(global("E", plain(NUM)), lit("z")), NUM), ret(at({ k: "eq", l: local("x"), r: undef(), negate: false }, { k: "bool" } as TsirType))], { k: "bool" } as TsirType, { constants: [E] })).toMatch(/^\d+ true$/)
   })
-  it("the whole object is walked by its longest key, whichever entry answers", () => {
+  it("the whole object is walked, whichever entry answers and whatever the length of its keys", () => {
     const wide = (n: number, key: string): TsirConst => constOf("K", object(Array.from({ length: n }, (_, i) => [i === 0 ? key : `${i}`, lit(i)] as const)))
-    expect(read(index(k, lit("1"), option(NUM)), [wide(2, "k".repeat(70))])).toBe(`${B + 2 * ELEMENT_COST + 70 * UNIT_COST} 1`)
+    expect(read(index(k, lit("1"), option(NUM)), [wide(2, "k".repeat(70))])).toBe(`${B + 2 * BUILD_COST} 1`)
     // Below two binds of the block that reads: the object's own run is less deep.
-    expect(read(arrayOf(one(), one(), index(k, lit("1"), option(NUM))), [wide(2, "k".repeat(60))])).toBe(`${2 * B + 2 * ELEMENT_COST + 60 * UNIT_COST} [1, 1, 1]`)
-    expect(read(index(k, lit("k".repeat(80)), option(NUM)), [wide(1, "k")])).toBe(`${ELEMENT_COST + 80 * UNIT_COST} undefined`)
-    expect(read(index(k, lit("k".repeat(81)), option(NUM)), [wide(1, "k")])).toContain("fails: its evaluation nests more than")
+    expect(read(arrayOf(one(), one(), index(k, lit("1"), option(NUM))), [wide(8, "k")])).toBe(`${B + 8 * BUILD_COST} [1, 1, 1]`)
+    expect(read(arrayOf(...Array.from({ length: 15 }, one), index(k, lit("1"), option(NUM))), [wide(3, "k")])).toMatch(new RegExp(`^${15 * B + 3 * ELEMENT_COST} `))
   })
   it("a receiver that is absent is `undefined`; a key that is not a string is undecided", () => {
     const none = constOf("K", undef(), option(plain(NUM)))
@@ -274,16 +273,16 @@ describe("a property of a string-keyed plain object", () => {
     expect(read(field(global("K", option(plain(NUM))), "size", option(NUM), true), [constOf("K", object([["size", lit(5)]]))])).toMatch(/^\d+ 5$/)
     expect(read(field(k, "size", option(NUM)))).toMatch(/^\d+ undefined$/)
   })
-  it("the count of a `Map` or a `Set` walks its entries by the longest key", () => {
+  it("the count of a `Map` or a `Set` walks its entries", () => {
     const long = "k".repeat(60)
     const mapT = { k: "map", key: STR, value: NUM } as TsirType
     const setT = { k: "set", elem: STR } as TsirType
     const m = constOf("K", { ...libCall("Map.new:entries", null, arrayOf(arrayOf(lit("a"), lit(1)), arrayOf(lit(long), lit(2)))), type: mapT } as TsirExpr)
     const s = constOf("K", { ...libCall("Set.new:array", null, arrayOf(lit("a"), lit(long), lit("a"))), type: setT } as TsirExpr)
-    expect(read(field(global("K", mapT), "size"), [m])).toBe(`${2 * ELEMENT_COST + 60 * UNIT_COST} 2`)
-    expect(read(field(global("K", setT), "size"), [s])).toBe(`${2 * ELEMENT_COST + 60 * UNIT_COST} 2`)
+    expect(read(field(global("K", mapT), "size"), [m])).toBe(`${B + 2 * BUILD_COST} 2`)
+    expect(read(field(global("K", setT), "size"), [s])).toBe(`${B + 3 * BUILD_COST} 2`)
     // Below two binds of the block that reads: the walk is on top of them.
-    expect(read(arrayOf(one(), one(), field(global("K", setT), "size")), [s])).toBe(`${2 * B + 2 * ELEMENT_COST + 60 * UNIT_COST} [1, 1, 2]`)
+    expect(read(arrayOf(...Array.from({ length: 9 }, one), field(global("K", setT), "size")), [s])).toMatch(new RegExp(`^${9 * B + 2 * ELEMENT_COST} `))
     expect(read(field(global("K", setT), "length"), [s])).toBe("undecided: the member `.length` of a value that is not a record")
   })
 })

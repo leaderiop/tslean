@@ -181,8 +181,8 @@ describe("a constant whose initialiser calls a total, pure module function is a 
     const callLine = block.findIndex((l) => l.includes("let dbl_"))
     expect(callLine).toBeGreaterThan(0)
     for (const [label, replacement, message] of [
-      ["a model failure", "let x ← (TsLean.failModel .unsupported : TsLean.JsResult _root_.Empty TsLean.JsNum)", /Application type mismatch/],
-      ["divergence", "let x ← (ExceptT.mk none : TsLean.JsResult _root_.Empty TsLean.JsNum)", /Application type mismatch/],
+      ["a model failure", "let x ← (TsLean.failModel .unsupported : TsLean.JsResult _root_.Empty TsLean.JsNum)", /Tactic `decide` proved that the proposition[^]*is false/],
+      ["divergence", "let x ← (ExceptT.mk none : TsLean.JsResult _root_.Empty TsLean.JsNum)", /Tactic `decide` proved that the proposition[^]*is false/],
     ] as const) {
       const bad = [...block]
       bad[callLine] = `      ${replacement}`

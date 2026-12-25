@@ -173,7 +173,7 @@ describe("forms Lean's evaluator does not reduce, and the budgets", () => {
   it("a recursion deeper than DEPTH_BUDGET fails; a shallow one completes", () => {
     const r = fnOf("r", [ret(cond(num("le", local("n"), lit(0)), lit(0), add(call("r", num("sub", local("n"), lit(1))), lit(1))))], { n: NUM })
     expect(outcome(call("r", lit(2)), { functions: [r] })).toMatch(/^\d+ 2$/)
-    expect(outcome(call("r", lit(100)), { functions: [r] })).toBe(`fails: its evaluation nests more than ${DEPTH_BUDGET} steps deep, past what Lean's evaluator reliably handles (\`maximum recursion depth has been reached\`)`)
+    expect(outcome(call("r", lit(100)), { functions: [r] })).toBe(`fails: its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's evaluator`)
   })
   it("a depth of exactly DEPTH_BUDGET completes; one more bind fails", () => {
     const chain = (k: number) => Array.from({ length: k }, (_, i) => letOf(`v${i}`, one()))

@@ -131,7 +131,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
     expect(result.status).toBe(0)
   })
 
-  // T-P6-18 review: a module constant built from these calls is `Option.get (run) rfl`, which Lean must finish. The model
+  // T-P6-18 review: a module constant built from these calls is `Option.get (run) (by decide +kernel)`, which Lean must finish. The model
   // run (`model-run.ts`) evaluates the seven forms by `Global.lean`'s own rows, and refuses (`TSL-E502`, located at the
   // constant) a run that fails the model or needs a power `10^k` past Lean's exponent threshold (256); `Global.lean`'s fixed
   // bounds are numerals. Both directions against real Lean: every emitted constant elaborates to Node's value and the module
@@ -160,14 +160,15 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
       expect(o.status === "refused" && o.code === "TSL-E502" && /^has an initialiser that leaves the verified model/.test(o.detail), `${n}: ${JSON.stringify(o)}`).toBe(true)
     }
     // the fixture's own classification (Node: the value; the model: a fraction erased, an unsafe integer, a power past 256)
-    // (and a scan as deep as Lean's recursion limit: one `ELEMENT_COST` per code unit)
-    expect(refused).toEqual(["fracRadix", "numUnsafe", "floatPast256", "floatHuge", "floatUnsafe", "showFrac", "midDigits", "longDigits", "longFloat", "longBlank", "fracPastMargin"])
-    // The margins: refusals where Lean would still have finished (a power just past 256 at the top level, a 40-digit scan).
-    const margin = ["floatPast256", "midDigits"]
+    expect(refused).toEqual(["fracRadix", "numUnsafe", "floatPast256", "floatHuge", "floatUnsafe", "showFrac", "fracPastMargin"])
+    // The margin: a refusal where Lean would still have finished (a power just past 256, T-P6-227).
+    const margin = ["floatPast256"]
     const past = outcome("floatPast256")
     expect(past.status === "refused" ? past.detail : "").toContain("needs the power 10^257")
     const emitted = names.filter((n) => !refused.includes(n))
     expect(emitted).toContain("intDecimal")
+    // Scans of 40 to 100 units (T-P6-222).
+    expect(emitted).toEqual(expect.arrayContaining(["midDigits", "longDigits", "longFloat", "longBlank"]))
     expect(emitted).toEqual(expect.arrayContaining(["numDecimal", "floatHalf", "showSeven", "zeroFalsy", "floatAt256", "fracInsideMargin", "zeroBound", "infinityBound"]))
     expect(outcome("readsConstants").status).toBe("emitted")
 

@@ -64,7 +64,7 @@ export type Verdict =
  * and nothing for sequential statements that finish. {@link DEPTH_BUDGET} is 0.7 of the smallest rejected estimate: a
  * refusal is possible well below Lean's real limit, an emission was never above it in any probe. The kernel, which evaluates
  * the proof since T-P6-222, goes far deeper (a `for…of` over 2000 elements passes), but takes longer than linear time over
- * nested loops and long maps: the budget stays until it is measured on that time (T-P6-NEXT). */
+ * nested loops and long maps: the budget stays until it is measured on that time (T-P6-227). */
 export const BIND_COST = 9
 export const FRAME_COST = 9
 export const ELEMENT_COST = 8
@@ -420,7 +420,7 @@ interface Fn {
 }
 /* `lean/TsLean/Global.lean` (T-P6-18): `parseInt`, `parseFloat` and `Number(s)` (`StringToNumber`) over the exact
  * decimal, mirrored definition by definition so the verdict is the one an evaluation by Lean's elaborator reaches (`rfl`, the
- * proof until T-P6-222; the kernel goes further, T-P6-NEXT). The elaborator does not compute a power whose exponent exceeds
+ * proof until T-P6-222; the kernel goes further, T-P6-227). The elaborator does not compute a power whose exponent exceeds
  * 256 (`exponent … exceeds the threshold 256`): it unfolds `Nat.pow` instead, a recursion as deep as the exponent (`2 ^ 1024`
  * reaches the maximum recursion depth; `10 ^ 399` at the top level still finishes). A power `10^k` with `k > 256` that the
  * definition would compute is therefore a verdict `fails` here (a margin: the constant is refused, located, `TSL-E502`, where
@@ -853,9 +853,11 @@ class Run {
   }
 
   /** The run reads the map or the set `held`, for its entry of the key `sought` when there is one. Lean builds the carrier whole
-   * first, whichever entry answers, comparing each key with those before it. */
-  keyed(held: MapV | SetV, sought?: Value): void {
+   * first, whichever entry answers, comparing each key with those before it: a lone key is read only to be compared with `sought`,
+   * or in a plain object (`plain`), where each name is told from an array index. */
+  keyed(held: MapV | SetV, sought?: Value, plain = false): void {
     const texts = (isMap(held) ? held.e.map(([k]) => k) : held.a).filter((k) => typeof k === "string")
+    if (texts.length === 0 || (texts.length === 1 && sought === undefined && !plain)) return
     if (!this.counted.has(held)) {
       this.counted.add(held)
       texts.forEach((text, i) => {
@@ -1434,9 +1436,9 @@ class Run {
         const nil = [e.l, e.r].some((side) => side.type.k === "null" || side.type.k === "undef")
         const l = this.compared(e.l, nil, scope, fr)
         const r = this.compared(e.r, nil, scope, fr)
+        this.compares(l, r)
         try {
           if (isNum(l) && isNum(r)) this.bind(fr)
-          this.compares(l, r)
           const same = strictEquals(l, r)
           return e.negate ? !same : same
         } catch (error) {
@@ -1655,7 +1657,7 @@ class Run {
    * a key it does not own fails, and so does an own nil at a type without one. */
   ownRead(o: MapV, key: string, e: TsirExpr, fr: Frame, unwrap: boolean): Value {
     this.note(fr.depth + reference.elementCost * o.e.length)
-    this.keyed(o, key)
+    this.keyed(o, key, true)
     this.bind(fr)
     const own = o.e.find(([k]) => k === key)
     if (own === undefined && OBJECT_PROTOTYPE_KEYS.has(key)) {
@@ -1922,7 +1924,7 @@ function searchNumber(call: ReferenceCall, same: (y: Num, x: Num) => boolean): n
 
 // `mergeSortWith` / `List.mergeSort` recurse by well-founded recursion. The kernel does not reduce `sort(cmp)` but for the lists
 // `toSorted` answers without a merge (zero or one element). It does reduce `sort()`, which `rfl`, the proof until T-P6-222,
-// did not (T-P6-NEXT).
+// did not (T-P6-227).
 
 const sortDefaultRow = (member: "sort" | "toSorted"): ReferenceRow => (call) =>
   fail("unsupported", `\`${member}()\` at ${call.where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
@@ -2025,7 +2027,7 @@ function ownEntriesRow(call: ReferenceCall): Value {
   const o = call.args[0]
   if (!isMap(o)) throw new Undecided("`Object.entries` of a value that is not a plain object")
   call.nest(reference.elementCost * o.e.length)
-  call.run.keyed(o)
+  call.run.keyed(o, undefined, true)
   return arr(o.e.map(([k, v]) => arr([k, v])))
 }
 
@@ -2039,7 +2041,6 @@ function fromEntriesRow(call: ReferenceCall): Value {
   const built = mapOfPairs(call, "`Object.fromEntries`")
   if (built.e.some(([k]) => typeof k !== "string")) throw new Undecided("`Object.fromEntries` of an entry whose key is not a string")
   call.nest(reference.elementCost * built.e.length)
-  call.run.keyed(built)
   const indices = built.e.filter(([k]) => arrayIndex(k) !== undefined).sort(([a], [b]) => arrayIndex(a)! - arrayIndex(b)!)
   return { k: "map", e: [...indices, ...built.e.filter(([k]) => arrayIndex(k) === undefined)] }
 }

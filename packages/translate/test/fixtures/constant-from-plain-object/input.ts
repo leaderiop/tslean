@@ -67,7 +67,7 @@ export const shadowedProto = shadowing["__proto__"]
 export const mapped = new Map(Object.entries(ordered))
 export const mappedRead = (mapped.get("b") ?? 0) + 1
 
-// The largest object and the longest key the translator emits a read of.
+// The largest object the translator emits a read of, and a long key.
 export const wide: Bag = { k0: 0, k1: 1, k2: 2, k3: 3, k4: 4, k5: 5, k6: 6, k7: 7, k8: 8, k9: 9, k10: 10, k11: 11, k12: 12, k13: 13, k14: 14 }
 export const wideFirst = wide["k0"]
 export const wideLast = wide["k14"]

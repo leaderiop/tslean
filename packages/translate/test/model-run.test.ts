@@ -415,7 +415,7 @@ describe("constants", () => {
   })
 })
 
-describe("the depth Lean's evaluator reliably handles", () => {
+describe("the depth the translator leaves to Lean's evaluator", () => {
   /** `0 + 1 + 2 + … + n`: n sequential binds in one block. */
   const chain = (n: number): TsirExpr => Array.from({ length: n }, (_, i) => lit(i + 1)).reduce((acc, x) => num("add", acc, x), lit(0))
   const loopFn = (n: number) =>
@@ -436,11 +436,11 @@ describe("the depth Lean's evaluator reliably handles", () => {
     const fits = Math.floor(DEPTH_BUDGET / BIND_COST)
     const edge = run(chain(fits))
     expect(edge.verdict.k).toBe("completes")
-    expect(edge.verdict).toEqual({ k: "completes", depth: fits * BIND_COST })
+    expect(edge.verdict).toEqual({ k: "completes", depth: fits * BIND_COST, text: 0 })
     const over = run(chain(fits + 1))
     expect(over.verdict.k).toBe("fails")
     expect("why" in over.verdict && over.verdict.why).toMatch(/nests more than 250 steps deep/)
-    expect("why" in over.verdict && over.verdict.why).toMatch(/maximum recursion depth/)
+    expect("why" in over.verdict && over.verdict.why).toMatch(/the most the translator leaves to Lean's evaluator/)
   })
 
   it("a loop costs a level per element, and the body's binds are not carried past the loop", () => {
@@ -470,18 +470,18 @@ describe("the depth Lean's evaluator reliably handles", () => {
     const orChain = (operands: number): TsirExpr => Array.from({ length: operands - 1 }, (_, i) => compare(i)).reduce((acc, x) => logic("or", acc, x), lit(true))
     const andChain = (operands: number): TsirExpr => Array.from({ length: operands - 1 }, (_, i) => compare(i)).reduce((acc, x) => logic("and", acc, x), lit(false))
     const fits = Math.floor(DEPTH_BUDGET / BIND_COST)
-    expect(run(orChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST })
+    expect(run(orChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST, text: 0 })
     expect(run(orChain(fits + 2)).verdict.k).toBe("fails")
-    expect(run(andChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST })
+    expect(run(andChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST, text: 0 })
     expect(run(andChain(fits + 2)).verdict.k).toBe("fails")
     // an operand that cannot bind (a literal, a read) is not a bind
     const pure = Array.from({ length: 80 }, () => lit(true)).reduce((acc, x) => logic("or", acc, x), lit(true))
-    expect(run(pure).verdict).toEqual({ k: "completes", depth: 0 })
+    expect(run(pure).verdict).toEqual({ k: "completes", depth: 0, text: 0 })
     // the same for the branch a conditional does not take: `true ? 1 : 2 + 3` binds its result in the emission, `true ? 1 : 2` does not
     const cond = (taken: TsirExpr, other: TsirExpr): TsirExpr => at({ k: "cond", test: lit(true), then: taken, else: other })
     const sum = (n: number, other: TsirExpr): TsirExpr => Array.from({ length: n }, () => cond(lit(1), other)).reduce((acc, x) => num("add", acc, x), lit(0))
-    expect(run(sum(10, num("add", lit(2), lit(3)))).verdict).toEqual({ k: "completes", depth: 10 * 2 * BIND_COST })
-    expect(run(sum(10, lit(2))).verdict).toEqual({ k: "completes", depth: 10 * BIND_COST })
+    expect(run(sum(10, num("add", lit(2), lit(3)))).verdict).toEqual({ k: "completes", depth: 10 * 2 * BIND_COST, text: 0 })
+    expect(run(sum(10, lit(2))).verdict).toEqual({ k: "completes", depth: 10 * BIND_COST, text: 0 })
   })
 
   it("nested calls add a frame each", () => {

@@ -12,9 +12,10 @@ import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
-/** T-OUT-17 (C10.14, D-05, CCR-EL-233): a module constant whose initialiser needs bindings is `Option.get (run) rfl` (T-OUT-15),
+/** T-OUT-17 (C10.14, D-05, CCR-EL-233): a module constant whose initialiser needs bindings is `Option.get (run) (by decide +kernel)`
+ * (T-OUT-15, T-P6-222),
  * and a computation outside the verified model (`0.1 + 0.2`, `Math.floor(1.5)`, `Number.MAX_SAFE_INTEGER + 1`, a product past
- * 2^53 - 1 through a callee, `x / 0`) or past Lean's recursion depth makes the `rfl` fail, which used to fail the WHOLE module.
+ * 2^53 - 1 through a callee, `x / 0`) makes the proof fail, which used to fail the WHOLE module.
  * The translator now runs the initialiser against the model first (`model-run.ts`) and refuses the constant, located, with
  * `TSL-E502`. The judgement is proved here against real Lean and fresh Node runs, in both directions, on fixtures that
  * together cover the numeric table of EL-COMP-006 (a generated grid), the library forms, statements and the depth of the
@@ -26,7 +27,11 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
  *  - the module with the refusals in place elaborates whole (no Lean error at all).
  *
  * A disagreement in the first direction would be the regression back to a module that does not elaborate; one in the second
- * a refusal Lean would not have needed (allowed only by the depth margin, `DEPTH_BUDGET`, which the depth rows pin down). */
+ * a refusal Lean would not have needed: {@link KERNEL_COMPUTES} names every one, and the depth rows are all of this kind. */
+
+/** The constants the run refuses though Lean's kernel computes them (T-P6-227): a loop past `DEPTH_BUDGET` and a `sort()`, which the
+ * elaborator, the evaluator of the proof until T-P6-222, could not finish. */
+const KERNEL_COMPUTES: Readonly<Record<string, readonly string[]>> = { headline: ["LONG_TOTAL"], forms: ["SORTED_DEFAULT"] }
 
 const FIXTURES = "packages/translate/test/fixtures/constant-initialiser-17"
 
@@ -193,8 +198,8 @@ interface Judgement {
   readonly controlOutput: string
 }
 
-/** Judge a fixture against real Lean. `strict`: also require that what the run refuses fails in Lean (the depth margin allows a
- * refusal Lean would have accepted). The CHECKED module must elaborate with no error at all, every emitted constant holding
+/** Judge a fixture against real Lean. `strict`: also require that what the run refuses fails in Lean, but for the constants of
+ * {@link KERNEL_COMPUTES}. The CHECKED module must elaborate with no error at all, every emitted constant holding
  * Node's value; the CONTROL (unchecked) emission of the refused constants is elaborated in chunks of at most `chunk`
  * constants (Lean stops reporting at 100 errors a run) and each must fail. */
 async function judge(name: string, options: { readonly strict: boolean; readonly chunk?: number }): Promise<Judgement> {
@@ -241,7 +246,7 @@ async function judge(name: string, options: { readonly strict: boolean; readonly
     }
     controlOutput = outputs.join("\n")
     const accepted = refusedByRun.filter((n) => !failing.has(n))
-    expect(accepted, `${name}: refused by the run but accepted by real Lean when emitted unchecked`).toEqual([])
+    expect(accepted, `${name}: refused by the run but accepted by real Lean when emitted unchecked`).toEqual(KERNEL_COMPUTES[name] ?? [])
   }
   return { mod, checked, control, refusedByRun, emitted: emittedNames, controlOutput }
 }
@@ -360,7 +365,7 @@ describe("a constant outside the verified model is a located refusal, and the re
     ["SHARE_PLUS_ONE", /`<a non-integral number> \+ 1`/],
     ["LABEL_OF_FRACTION", /converting <a non-integral number> to a string/],
     ["OVERFLOW", /`134217728 \* 134217728`.*safe range/],
-    ["LONG_TOTAL", /nests more than \d+ steps deep.*maximum recursion depth/],
+    ["LONG_TOTAL", /nests more than 250 steps deep, the most the translator leaves to Lean's evaluator/],
   ]
   const INSIDE = ["PRICE", "TAX", "QUANTITY", "MAX_ITEMS", "SUBTOTAL", "HALF", "SHARE", "CAPPED", "LABEL", "IDS", "FITS", "SHORT_TOTAL", "product", "total", "plain"]
 
@@ -386,12 +391,11 @@ describe("a constant outside the verified model is a located refusal, and the re
     for (const name of INSIDE) expect(outcome(name).status, name).toBe("emitted")
   })
 
-  it("the unchecked emission is what failed before: Lean rejects exactly those constants, and the checked module elaborates whole with Node's values", { timeout: 900000 }, async () => {
+  it("the unchecked emission is what failed before: Lean rejects those constants, and the checked module elaborates whole with Node's values", { timeout: 900000 }, async () => {
     const j = await judge("headline", { strict: true })
     expect([...j.refusedByRun].sort()).toEqual(OUTSIDE.map(([n]) => n).sort())
-    // the control (the regression): one module with the unchecked emission is not elaborated by Lean, with the two errors named in the task
-    expect(j.controlOutput).toMatch(/Application type mismatch/)
-    expect(j.controlOutput).toMatch(/maximum recursion depth/)
+    // the control (the regression): one module with the unchecked emission is not elaborated by Lean, with an error at the constant
+    expect(j.controlOutput).toMatch(/Tactic `decide` proved that the proposition/)
   })
 })
 
@@ -469,19 +473,14 @@ describe("library forms, statements, optionals and collections, against real Lea
 })
 
 describe("the depth of the evaluation", () => {
-  it("what Lean's evaluator rejects is refused; what it accepts is emitted up to the margin of the budget", { timeout: 900000 }, async () => {
+  it("is emitted up to the budget and refused past it; Lean's kernel computes both (T-P6-227)", { timeout: 900000 }, async () => {
     const j = await judge("depthfam", { strict: false })
     const status = (n: string): string => j.checked.declarations.get(`v:${j.mod.path}#${n}`)!.status
     for (const n of ["SUM8", "SUM16", "SUM24", "RED10", "RED20", "MAP8", "CHAIN5", "CHAIN20", "EXPR20", "EXPR26", "TWICE5", "TWICE10", "SEQ10", "OR10", "OR20"]) expect(status(n), n).toBe("emitted")
-    // Lean fails each of these (the control of the strict run below); the run refused them all
-    for (const n of ["SUM80", "SUM100", "SUM300", "RED80", "MAP40", "CHAIN60", "EXPR100", "TWICE35", "OR90"]) expect(status(n), n).toBe("refused")
-    // inside Lean's limit (60 operands elaborate) but past the budget: the estimate counts the binds a chain holds even when the first operand decides it
-    for (const n of ["OR40", "OR60"]) expect(status(n), n).toBe("refused")
+    // the estimate counts the binds a chain holds even when the first operand decides it (`OR40`)
+    for (const n of ["SUM80", "SUM100", "SUM300", "RED80", "MAP40", "CHAIN60", "EXPR100", "TWICE35", "OR40", "OR60", "OR90"]) expect(status(n), n).toBe("refused")
     const run = await leanRun(headerOf(j.mod), moduleLines(j.mod, j.control).lines, namespaceOf(j.mod.path), [])
-    const rejected = new Set([...run.failing].filter((n) => j.mod.constants.some((c) => c.name === n)))
-    expect(rejected.size).toBeGreaterThanOrEqual(8)
-    for (const n of rejected) expect(status(n), `${n} is rejected by Lean and must be refused`).toBe("refused")
-    expect(run.output).toMatch(/maximum recursion depth has been reached/)
+    expect([...run.failing]).toEqual([])
   })
 })
 

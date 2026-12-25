@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
-import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST, LEAN_POW_THRESHOLD, UNIT_COST, reference } from "../src/model-run.ts"
+import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST, LEAN_POW_THRESHOLD, reference } from "../src/model-run.ts"
 import { AT, REASON, add, arrayOf, arrayT, at, body, fails, lambda, letOf, libCall, lit, local, num, objectOf, one, option, outcome, ret, undef } from "./fixtures/mutation-model-run/harness.ts"
 
 /** T-P2-71: the library rows of the reference run (`src/model-run.ts`): the facade forms of `TsLean.Array`, `Math`,
@@ -259,9 +259,9 @@ describe("Object.fromEntries and Object.entries of a plain object", () => {
     expect(outcome(libCall("Object.entries:record", null, from(...keys)))).toBe(`${B + 12 * BUILD_COST} [${expected.map(([k, v]) => `["${k}", ${v}]`).join(", ")}]`)
     expect(outcome(from())).toBe(`${B} Map[]`)
   })
-  it("a long key costs its units, in the object and in its entries", () => {
-    expect(outcome(from("k".repeat(20)))).toBe(`${B + ELEMENT_COST + 20 * UNIT_COST} Map["${"k".repeat(20)}" => 0]`)
-    expect(outcome(libCall("Object.entries:record", null, from("k".repeat(20))))).toBe(`${2 * B + ELEMENT_COST + 20 * UNIT_COST} [["${"k".repeat(20)}", 0]]`)
+  it("the entries are walked below the bind of the call, whatever the length of a key", () => {
+    expect(outcome(from("k".repeat(20)))).toBe(`${B + BUILD_COST} Map["${"k".repeat(20)}" => 0]`)
+    expect(outcome(libCall("Object.entries:record", null, from("k".repeat(20))))).toBe(`${2 * B + ELEMENT_COST} [["${"k".repeat(20)}", 0]]`)
   })
   it("refusals", () => {
     expect(outcome(libCall("Object.fromEntries:record", null, lit(5)))).toBe("undecided: `Object.fromEntries` of a value that is not an array")
@@ -300,9 +300,9 @@ describe("strings", () => {
   ] as const)("'a,b,c'.%s", (_name, args, expected) => {
     expect(lib("String.split", csv, ...args)).toBe(`${B} ${expected}`)
   })
-  it.each(["trim", "trimStart", "trimEnd"] as const)("String.%s strips what Node strips, at the cost of every unit", (member) => {
+  it.each(["trim", "trimStart", "trimEnd"] as const)("String.%s strips what Node strips", (member) => {
     const text = " \t\u00a0\ufeffa b\u3000\n"
-    expect(lib(`String.${member}`, lit(text))).toBe(`${B + text.length * UNIT_COST} ${JSON.stringify(text[member]())}`)
+    expect(lib(`String.${member}`, lit(text))).toBe(`${B} ${JSON.stringify(text[member]())}`)
     expect(lib(`String.${member}`, lit(5))).toBe(`undecided: \`${member}\` on a value that is not a string`)
   })
   it("String.split refusals", () => {
