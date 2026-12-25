@@ -19,6 +19,10 @@ touches:
   - "packages/front/test/library-container-names.test.ts"
   - "packages/front/test/fixtures/library-container-names/**"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/src/origin.ts"
+  - "packages/front/test/tsapi.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-survivors/input.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
