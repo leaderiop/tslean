@@ -92,7 +92,7 @@ describe("a named class that is the default export (T-P6-148)", () => {
 
   const uses = (type: string): readonly string[] => [`export const f = (x: ${type}): number => 1`, `export type A = ${type}`, `export interface Held { readonly d: ${type} }`]
   // The codes are those of the uses of `D`: each refused declaration is refused at every reference to it, by its symbol.
-  it.each<readonly [string, readonly string[], string, string?]>([
+  it.each<readonly [string, readonly string[], string]>([
     ["a class admitted", ["class D { readonly v: number = 1 }"], "extracted"],
     ["a class with a base", ["class D extends P { readonly v: number = 1 }", 'import { P } from "./p.ts"'], "extracted"],
     ["a class outside the record shape", ["class D { n: number = 1 }"], "refused TSL-E107"],
@@ -105,10 +105,11 @@ describe("a named class that is the default export (T-P6-148)", () => {
     ["an interface with an index signature", ["interface D { readonly [k: number]: number }"], "refused TSL-E104"],
     ["an interface whose field does not map", ["interface D { readonly s: symbol }"], "refused TSL-E102"],
     ["an interface that spells an infinite literal", ["interface D { readonly v: 1e999 }"], "refused TSL-E218"],
-    ["a generic interface", ["interface D<T> { readonly v: T }"], "extracted", "D<number>"],
-    ["a recursive generic interface", ["interface D<T> { readonly v: T; readonly next: D<T> | null }"], "extracted", "D<number>"],
-    ["a generic interface whose instantiations never close", ["interface D<T> { readonly v: T; readonly next: D<D<T>> | null }"], "refused TSL-E118", "D<number>"],
-  ])("%s: the module extracts as it does without `default`", async (_, [declaration, ...rest], use, type = "D") => {
+    ["a generic interface", ["interface D<T> { readonly v: T }"], "extracted"],
+    ["a recursive generic interface", ["interface D<T> { readonly v: T; readonly next: D<T> | null }"], "extracted"],
+    ["a generic interface whose instantiations never close", ["interface D<T> { readonly v: T; readonly next: D<D<T>> | null }"], "refused TSL-E118"],
+  ])("%s: the module extracts as it does without `default`", async (_, [declaration, ...rest], use) => {
+    const type = declaration!.includes("<T>") ? "D<number>" : "D"
     const at = async (keywords: string, clause: string): Promise<Extraction> =>
       project({ "a.ts": [`${keywords} ${declaration!}`, ...rest, ...uses(type)], "p.ts": ["export class P { readonly p: number = 1 }"], "b.ts": [`import type ${clause} from "./a.ts"`, `export const g = (x: ${type}): number => 1`] })
     const [asDefault, asNamed] = [await at("export default", "D"), await at("export", "{ D }")]
