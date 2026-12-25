@@ -3,7 +3,7 @@ id: T-P6-220
 title: "A constant whose initialiser reads an `unknown` field that holds `undefined` is refused TSL-E502 as an absent field"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf177-impl-T-P6-220
 claimed_at: 2026-12-25T14:41Z
 size: M
@@ -49,7 +49,7 @@ The emitted `box` gives Node's value when it is called. The run looks the field 
 - [x] `npx vitest run packages/translate/test/constant-undefined-field.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A key that the object does not have.
@@ -81,3 +81,18 @@ The emitted `box` gives Node's value when it is called. The run looks the field 
 - Deviations: 1. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 2. The package suite was not run (§9.2, the reviewer's).
 - Open: filed T-P6-223 (a field a predicate adds to a record is emitted as a projection Lean rejects; found by a probe, another cause). The comment in `unknown-inside-literals.test.ts` that a field holding `undefined` is no constant yet is out of date; its rows are still right.
 - Next: the reviewer runs the `packages/translate` suite and the static steps.
+
+### 2026-12-25T14:54Z · wf177-rev-T-P6-220 · review → done (approved)
+- Diff: inside `touches`; both trackers untouched. The rule is general (is the place there; its type judges what it holds), not a patch of the example. The deviations hold: the `SPAWNING_TESTS` entry is §8's, T-P6-209 was done at the claim.
+- Red: the task's test with `model-run.ts` of `main` → exit 1, 6 failed (6).
+- Acceptance, rebased on `d4d208550`: `npx vitest run packages/translate/test/constant-undefined-field.test.ts packages/translate/test/unknown-inside-literals.test.ts` → 0; `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → 0 each; `pnpm check` → deferred to the sentinel (§9.2).
+- Probes (throwaway, Node against the real Lean compiler, each refusal also emitted unchecked): the 41 constants the front end admits of 78, reading elements, tuple members, aliases of `unknown`, casts, loops, spreads, destructurings, widened records and reads narrowed by a predicate. Every constant the run accepts is Node's value in Lean; every one it refuses is rejected by Lean too. An element or a tuple member that holds `undefined` was right already.
+- Mutations (own, 15; the task's test and `mutation-model-run-*`): 15 killed, 0 survivors. Field: asks the value, never absent, no option exempt, no nil exempt, `unknown` exempt, not narrowed. `takesNil`: without `unknown`, option, nil, alias resolution; always true. Cast: never violated. Own key: absent passes, nil passes, every nil fails.
+- Added by the reviewer: the out-of-date comment of `unknown-inside-literals.test.ts` (touches amended on `main`, `d4d208550`). No test row.
+- Pre-merge gate (§9.2), rebased:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → 0, 4121 passed (293 files), record 257dcb3ba9fbcbb4
+  - `TSL_PARTIAL_OK=1 run-check --step 71-census-freshness 74-corpus-lean 75-lake-corpus 88-census-generality-fresh` → 0; the ten static steps → 3 (their pass)
+  - source guards → 0, 259 passed; the listed cross-package files → 0, 312 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-220` → 0 each
+- R4: no regenerated artifact listed or changed. Baseline-only: not measured (no full check, §9.2). Flakes: none.
+- `main` moved after the gate only by plan commits, which cannot affect it.
