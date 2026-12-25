@@ -3,7 +3,7 @@ id: T-P6-180
 title: "A constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf164-impl-T-P6-180
 claimed_at: 2026-12-25T05:12Z
 size: S
@@ -55,7 +55,7 @@ export const KN = nil("q")
 - [x] `npx vitest run packages/translate/test/claimed-nil-constant.test.ts` → exit 0, against the real Lean compiler: without the reference run Lean rejects exactly the refused constants, and a nil claim that lands at the declared option stays emitted
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The value the emission gives in a function: it already fails the model.
@@ -90,3 +90,17 @@ export const KN = nil("q")
   3. The first rebase stopped on `fixtures/README.md` (append-only, both rows kept); every result above is from after it.
 - Hubs: none held. Spec: no change.
 - Next: T-P6-191.
+
+### 2026-12-25T05:59Z · wf164-rev-T-P6-180 · review → done
+- Verdict: approved, merged under §9.2. No change to the behaviour of the code.
+- Diff: inside `touches`, no tracker edit. Deviations accepted: 1 (`landingOf` only reads a site, it converts nothing), 2 (refusing a constant whose Lean value is not Node's is the sound side; reproduced), 3 (append-only).
+- Added by the reviewer (tests and one comment):
+  - After the rebase onto T-P6-179 the control test failed: Lean now rejects `typeof` of a false nil claim. `wrongHeldTypeof` and `wrongKindOf` are now `liedHeldTypeof` and `liedKindOf`, and the comment of `claimsNil` says so. The run refused both before and after.
+  - Rows `wrongHeldIsUndef` / `trueHeldIsUndef` (`x === undefined` of a value claimed `undefined`): the mutant "`compared` keeps the nil guard for `null` only" survived without them and is killed with them. Now 35 `lied`, 7 `wrong`, 57 `true`.
+- Acceptance, rebased tree: the task test → exit 0, 3 passed; `gen-corpus-lean --check` → exit 0, 158 files byte-identical; `pnpm check` → deferred to the sentinel (§9.2).
+- Mutations (independent; task test, `narrowed-constant`, `mutation-model-run-exprs`): 23 run, 22 killed. Survivor: the cast judged as `held`. Equivalent: it differs only for a cast to an option narrower than the union, which the emission refuses (`TSL-E512`, probed with 6 functions).
+- Probe (thrown away): about 100 more functions with casts and nil claims (`??`, `||`, `&&`, loops, closures, `try`, generics, optional parameters, tuples, fields, elements, both nils). Of 112 constants with an emission, the run refuses exactly the 43 that Lean rejects or gives another value than Node's; the other 69 have Node's value.
+- Pre-merge gate, rebased tree: `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 272 files, 4019 passed (record e85346f8e6a7b626); guards and the listed test files → exit 0, 571 passed; steps 74, 75 → exit 0; the ten static steps → exit 3 (their pass); typecheck, front hygiene, check-plan, `--touches-diff`, `gen-loop-examples --check` → exit 0.
+- Rebase conflicts: `fixtures/README.md` and the `SPAWNING_TESTS` list only (all rows kept).
+- Regenerated artifacts: unchanged. Baseline-only: yes (no failure). Flakes: none.
+- Open: `landingOf` caches the flows of a declaration by its node, not by the program. A caller that puts the same node in two programs with different callee signatures would read the first one's landing; no caller outside a test can. T-P6-189 and T-P6-191 describe one defect.
