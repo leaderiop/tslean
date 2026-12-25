@@ -3,7 +3,7 @@ id: T-TRK-58
 title: "The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names"
 phase: TRK
 lane: front
-status: claimed
+status: in-progress
 owner: wf157-impl-T-TRK-58
 claimed_at: 2026-12-25T01:38:45Z
 size: M
