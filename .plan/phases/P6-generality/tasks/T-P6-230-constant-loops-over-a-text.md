@@ -1,0 +1,57 @@
+---
+id: T-P6-230
+title: "A module constant whose run loops over a text with `for…of` is refused as undecided"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-228]
+human_gate: null
+touches:
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/test/constant-loops-over-a-text.test.ts"
+  - "packages/translate/test/mutation-model-run-stmts.test.ts"
+  - "packages/translate/test/fixtures/constant-loops-over-a-text/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-230 — the reference run iterates a text
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf181-impl-T-P6-228: found by the probe of that task. Loud: a located refusal.
+
+## Goal
+A constant that calls a function with `for (const c of s)` over a text is emitted when the run stays inside the model.
+
+## Why
+```ts
+function count(s: string): number { let n = 0; for (const c of s) { n += c.length }; return n }
+export const total = count("xyz") + 1
+```
+is refused `TSL-E502`: "`for…of` over a value that is neither an array nor a set". The function itself is emitted, over the code points of the text (`expr.ts#codePoints`). The reference run has a row for arrays and sets only. T-P6-203 counted 2 such refusals.
+
+## Read first
+- `packages/translate/src/model-run.ts`: the `forOf` case, `reference.elementCost`, the text budget of T-P6-222
+- `packages/translate/src/expr.ts`: `iterableList`, `codePoints`
+
+## Instructions
+1. Red first, with pairs and lone halves of surrogates, an empty text, `break`, `return`, and a text of a literal type.
+2. The elements are the code points as `codePoints` groups them. Measure what Lean's kernel takes for the fold over a text, and count it in the budgets the run already has.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/constant-loops-over-a-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- `for…of` over an ES `Map` in a constant, unless one row serves both.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

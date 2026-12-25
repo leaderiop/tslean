@@ -1,0 +1,58 @@
+---
+id: T-P6-229
+title: "An index read of a text typed as a union of literals, and a plain object read at such a key, are refused TSL-E214"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-228]
+human_gate: null
+touches:
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/index-of-a-union-of-literals.test.ts"
+  - "packages/front/test/fixtures/index-of-a-union-of-literals/**"
+  - "packages/translate/test/index-of-a-union-of-literals.test.ts"
+  - "packages/translate/test/fixtures/index-of-a-union-of-literals/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-229 — a union of string literals is a string at an element read
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf181-impl-T-P6-228: found by the probe of that task. Loud: a located refusal.
+
+## Goal
+A value typed `"abc" | "de"`, or a string `enum`, is read by index as a `string` is, and is a string key of a `Record<string, V>`.
+
+## Why
+```ts
+export function a(s: "abc" | "de", i: number): string | undefined { return s[i] }
+export function b(m: Record<string, number>, k: "abc" | "de"): number | undefined { return m[k] }
+```
+Both are refused `TSL-E214`: `a` by `recordElementKey` ("element access on a string-enum value"), `b` by `refusePlainObjectKey` ("a key that is not a string"). Both values are strings, and the forms with `string` and with one literal are accepted. The translator emits the reads since T-P6-228 (`baseTypeOf`).
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `lowerElementAccess`, `recordElementKey`, `refusePlainObjectKey`
+- `packages/tsir/src/decls.ts`: `baseTypeOf` (T-P6-228)
+
+## Instructions
+1. Red first: both examples, with a `?.`, a record field, an alias, a string `enum`, and `noUncheckedIndexedAccess` on and off.
+2. Ask `baseTypeOf` of the receiver and of the key, not a third list of kinds. `recordElementKey` has other callers (a write, a destructuring): keep their refusals.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/index-of-a-union-of-literals.test.ts packages/translate/test/index-of-a-union-of-literals.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- `T[k]` on a `const` object literal (T-P6-224).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
