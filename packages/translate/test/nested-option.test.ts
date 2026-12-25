@@ -238,13 +238,13 @@ describe("an array of optionals never reaches Lean as a nested option (T-BLT-15)
     expect(emitted).toMatch(/_root_\.Option\.join atIndex_\d+/)
     expect(emitted).toMatch(/_root_\.Option\.join findM_\d+/)
     // the chain whose receiver is an element read binds over the JOINED read (`firstOf`)
-    expect(emitted).toMatch(/def firstOf [^\n]*\n\s+do\n\s+return Option\.bind \(_root_\.Option\.join \(TsLean\.Array\.getIndex xs i\)\) \(fun present_\d+ => TsLean\.Array\.getIndex present_\d+ \(TsLean\.JsNum\.int 0\)\)/)
+    expect(emitted).toMatch(/def firstOf [^\n]*\n\s+do\n\s+return _root_\.Option\.bind \(_root_\.Option\.join \(TsLean\.Array\.getIndex xs i\)\) \(fun present_\d+ => TsLean\.Array\.getIndex present_\d+ \(TsLean\.JsNum\.int 0\)\)/)
     // the effectful index form (the index can fail): the joined read is inside the `some` arm
     expect(emitted).toMatch(/def throughChainComputed [^\n]*\n[^]*?\| some present_\d+ => do\n[^]*?pure \(_root_\.Option\.join \(TsLean\.Array\.getIndex present_\d+ add_\d+\)\)/)
     // the control rows (a non-optional element) are NOT joined: `Option.join` over `Option T` would not elaborate
     expect(emitted).toMatch(/def plainNum [^\n]*\n\s+do\n\s+return TsLean\.Array\.getIndex xs i\n/)
     // only the immediate element option is joined: `(T | undefined)[][]` reads `xs[i]` unjoined and the inner read joined
-    expect(emitted).toMatch(/def nestedLists [^\n]*\n\s+do\n\s+return Option\.bind \(TsLean\.Array\.getIndex xs i\) \(fun present_\d+ => _root_\.Option\.join \(TsLean\.Array\.getIndex present_\d+ j\)\)/)
+    expect(emitted).toMatch(/def nestedLists [^\n]*\n\s+do\n\s+return _root_\.Option\.bind \(TsLean\.Array\.getIndex xs i\) \(fun present_\d+ => _root_\.Option\.join \(TsLean\.Array\.getIndex present_\d+ j\)\)/)
   })
 
   it("the silent-wrong shapes are spelled out as hand-written guards too (an element `undefined` is `none`, never `some none`)", { timeout: 900000 }, async () => {

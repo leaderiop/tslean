@@ -3,7 +3,7 @@ id: T-P6-211
 title: "`xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf176-impl-T-P6-211
 claimed_at: 2026-12-25T20:51:20Z
 size: S

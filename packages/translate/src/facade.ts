@@ -465,8 +465,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // a key of `Object.prototype`), `none` where the carrier erased the answer (an array, an `other` object): a model failure
   // there, never a guess (the failure term is `convert.ts#NARROW_FAIL`'s, which this file may not import).
   "Reflect.has:unknown": {
-    names: ["TsLean.Unknown.hasProperty", "Option.getDM", "TsLean.failModel", "TsLean.ModelError.unsupported"],
-    emit: (call) => ({ fn: "Option.getDM", monadic: true, args: [`(TsLean.Unknown.hasProperty ${call.args.join(" ")})`, "(TsLean.failModel TsLean.ModelError.unsupported)"] }),
+    names: ["TsLean.Unknown.hasProperty", "_root_.Option.getDM", "TsLean.failModel", "TsLean.ModelError.unsupported"],
+    emit: (call) => ({ fn: "_root_.Option.getDM", monadic: true, args: [`(TsLean.Unknown.hasProperty ${call.args.join(" ")})`, "(TsLean.failModel TsLean.ModelError.unsupported)"] }),
   },
   // The ES global functions (T-P6-18, `lean/TsLean/Global.lean`, EL-COMP-006 §5). `parseInt(s, radix?)` and
   // `parseFloat(s)` parse a prefix of the string and fail the model where the double they produce is not decided

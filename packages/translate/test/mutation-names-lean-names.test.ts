@@ -88,7 +88,7 @@ describe("module paths", () => {
 
 describe("the emitter's vocabulary", () => {
   it("is exactly the names the emitted Lean uses unqualified", () => {
-    expect([...EMITTER_VOCABULARY].sort()).toEqual(["Bool", "Int", "List", "Option", "TsLean", "TsLeanCorpus", "Unit", "_root_", "none", "pure", "some", "throwJs", "ε"].sort())
+    expect([...EMITTER_VOCABULARY].sort()).toEqual(["Bool", "Except", "Int", "List", "Option", "TsLean", "TsLeanCorpus", "Unit", "_root_", "none", "pure", "some", "throwJs", "ε"].sort())
   })
 
   it("the root is vocabulary under every root; the default root's spelling only under the default root", () => {

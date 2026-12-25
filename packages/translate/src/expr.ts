@@ -3066,7 +3066,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   } else if (idx.bindings.length === 0) {
     const present = ctx.names.fresh("present")
     bindings = arr.bindings
-    read = app(ident("Option.bind"), arr.doc, lambda([present], element(ident(present), idx.doc)))
+    read = app(ident("_root_.Option.bind"), arr.doc, lambda([present], element(ident(present), idx.doc)))
   } else {
     // The index has bindings (it can fail): they run only on a present receiver.
     const present = ctx.names.fresh("present")

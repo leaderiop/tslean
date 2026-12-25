@@ -399,8 +399,8 @@ describe("`a[i]` / `s[i]` is a pure lookup (T-BLT-13)", () => {
   })
 
   it("an optional-chain receiver short-circuits: an absent receiver is an absent element", () => {
-    expect(term(index(v("oxs", opt(arr(NUM))), v("n", NUM), OPT_NUM))).toBe("Option.bind oxs (fun present_1 => TsLean.Array.getIndex present_1 n)")
-    expect(term(index(v("os", OPT_STR), v("n", NUM), OPT_STR))).toBe("Option.bind os (fun present_1 => TsLean.JsString.get present_1 n)")
+    expect(term(index(v("oxs", opt(arr(NUM))), v("n", NUM), OPT_NUM))).toBe("_root_.Option.bind oxs (fun present_1 => TsLean.Array.getIndex present_1 n)")
+    expect(term(index(v("os", OPT_STR), v("n", NUM), OPT_STR))).toBe("_root_.Option.bind os (fun present_1 => TsLean.JsString.get present_1 n)")
   })
 
   it("an optional-chain receiver with a fallible index runs the index only when the receiver is present", () => {

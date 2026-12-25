@@ -7,6 +7,7 @@ import { idModule, idName } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
 import { indexProgram } from "../src/program.ts"
+import { capturableNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 
@@ -303,16 +304,19 @@ describe("type references across modules are qualified and imported (T-P2-55)", 
 
 /* ------------------------------------------------------------------ *
  * The other direction (T-P2-55 review): Lean core names the translator
- * writes qualified — `Option.map`, `Option.bind` (optional chaining),
+ * writes qualified — `Option.map`, `Option.bind` (optional chaining, and since
+ * T-P6-211 an element read `xs?.[0]`), `Option.getDM` (`k in v`, T-P6-211),
  * `List.map` (a set built from an array), `List.filterMap` (iterating a
  * set), `Int.repr` (a bigint in a template string). Lean resolves a written
  * `Option.map` inside the namespaces enclosing it FIRST, so a sibling module
  * `option.ts` (`<Parent>.Option`) declaring `map` captured it: the module
- * failed to build. They are written `_root_.`-qualified.
+ * failed to build. They are written `_root_.`-qualified; `core-name-guard.test.ts`
+ * holds the rule for every name, so the list below is only what `use.ts` holds.
  * ------------------------------------------------------------------ */
 
 const CORE = `${DIR}/core-heads`
 const USE = `${CORE}/use.ts`
+const INNER_CORE = `${CORE}/outer/inner.ts`
 
 describe("Lean core names are never captured by a module named like their namespace (T-P2-55 review)", () => {
   async function coreFixture(): Promise<readonly TsirModule[]> {
@@ -324,16 +328,20 @@ describe("Lean core names are never captured by a module named like their namesp
   it("writes every Lean core head `_root_.`-qualified", async () => {
     const modules = await coreFixture()
     const text = fileOf(translateAll(modules), USE)
-    for (const head of ["Option.map", "Option.bind", "List.map", "List.filterMap", "Int.repr"]) {
+    for (const head of ["Option.map", "Option.bind", "Option.getDM", "List.map", "List.filterMap", "Int.repr"]) {
       expect(text, head).toContain(`_root_.${head} `)
       expect(text.replaceAll(`_root_.${head} `, ""), head).not.toContain(`${head} `)
     }
+    const { files } = translateAll(modules)
+    expect(Object.values(files).flatMap((file) => capturableNames(file, DEFAULT_LEAN_ROOT))).toEqual([])
   })
 
-  it("agrees with Node in the real Lean compiler next to sibling modules Option, List and Int", { timeout: 600000 }, async () => {
+  it("agrees with Node in the real Lean compiler next to sibling modules Option, List and Int, and inside one that declares `Except`", { timeout: 600000 }, async () => {
     const modules = await coreFixture()
     const exports = (await import(pathToFileURL(join(REPO, USE)).href)) as Record<string, (...xs: unknown[]) => unknown>
+    const inner = (await import(pathToFileURL(join(REPO, INNER_CORE)).href)) as Record<string, (...xs: unknown[]) => unknown>
     const use = prefix(USE)
+    const object = `(TsLean.Unknown.obj [(TsLean.JsString.ofUtf16 "a", TsLean.Unknown.num ${num(1)})])`
     const rec = (x: number, y?: number): string => `(some ({ x := ${num(x)}, y := ${y === undefined ? "none" : `(some ${num(y)})`} } : ${use}.Record_P))`
     const rows: readonly [string, string, unknown][] = [
       [`${use}.getX (ε := Empty) ${rec(5)}`, "num", exports.getX!({ x: 5 })],
@@ -343,10 +351,17 @@ describe("Lean core names are never captured by a module named like their namesp
       [`${use}.setSum (ε := Empty) [${num(1)}, ${num(2)}, ${num(2)}]`, "num", exports.setSum!([1, 2, 2])],
       [`${use}.big (ε := Empty) 12`, "str", exports.big!(12n)],
       [`${use}.rootLocal (ε := Empty) ${rec(5)}`, "num", exports.rootLocal!({ x: 5 })],
+      [`${use}.firstOf (ε := Empty) (some [${num(7)}, ${num(8)}])`, "num", exports.firstOf!([7, 8])],
+      [`${use}.firstOf (ε := Empty) none`, "num", exports.firstOf!(undefined)],
+      [`${use}.unitOf (ε := Empty) (some (TsLean.JsString.ofUtf16 "ab")) ${num(1)}`, "str", exports.unitOf!("ab", 1)],
+      [`${use}.unitOf (ε := Empty) none ${num(1)}`, "str", exports.unitOf!(undefined, 1)],
+      [`${use}.hasKey (ε := Empty) ${object} (TsLean.JsString.ofUtf16 "a")`, "bool", exports.hasKey!({ a: 1 }, "a")],
+      [`${use}.hasKey (ε := Empty) ${object} (TsLean.JsString.ofUtf16 "b")`, "bool", exports.hasKey!({ a: 1 }, "b")],
+      [`${prefix(INNER_CORE)}.viaExcept (ε := Empty) { n := ${num(5)} }`, "num", inner.viaExcept!({ n: 5 })],
     ]
-    expect(rows.map(([, , v]) => v)).toEqual([6, 1, 8, 1, 103, "12!", 6])
+    expect(rows.map(([, , v]) => v)).toEqual([6, 1, 8, 1, 103, "12!", 6, 8, 1, "b", "!", true, false, 4005])
     const guards = rows.map(([call, kind, v]) => {
-      const expected = kind === "num" ? num(v as number) : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
+      const expected = kind === "num" ? num(v as number) : kind === "bool" ? String(v) : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
       return `#guard (match (${call}).run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
     })
     const result = await lean(`${programText(modules)}\n${guards.join("\n")}\n`)

@@ -148,6 +148,9 @@ export const EMITTER_VOCABULARY: ReadonlySet<string> = new Set([
   // `some v`, `none`, `(Option T)`, `(List T)`, `Bool`, `Unit`, `(n : Int)`,
   // `Option.map`, `List.map`).
   "pure", "some", "none", "Option", "List", "Bool", "Unit", "Int",
+  // The result type of a record's or a union's decoder (`codec.ts`): a module
+  // `a.ts` that declares `Except` encloses the codecs of `a/inner.ts` (T-P6-211).
+  "Except",
   // The library and corpus namespaces (`TsLean.JsNum.add`; every reference
   // to a module declaration, `TsLeanCorpus.Apps.M.f`, T-P2-55) and the
   // library's `throwJs`.

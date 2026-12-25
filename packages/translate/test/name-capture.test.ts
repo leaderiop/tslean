@@ -9,6 +9,7 @@ import { translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
 import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, namespacePrefix as prefixOf, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
+import { capturableNames, freeCodecNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { declarationLines } from "./support/translate-one.ts"
 
@@ -30,7 +31,10 @@ const namespacePrefix = (path: string): string => prefixOf(path, DEFAULT_LEAN_RO
  *    invented name (or one derived from it) or a closed-term binder; every
  *    free identifier is a source name, an invented name or vocabulary; and
  *    the same holds after renaming each source local to each invented name
- *    of its declaration (adversarial spellings). */
+ *    of its declaration (adversarial spellings).
+ * 3. Over the fixtures too (T-P6-211; the corpus is `core-name-guard.test.ts`'s):
+ *    no emitted file holds a name a module can capture, and what a codec reads
+ *    unqualified is vocabulary. */
 
 const DIR = "packages/translate/test/fixtures/name-capture"
 const INPUT = `${DIR}/input.ts`
@@ -446,6 +450,11 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
       const { program } = TS_REJECTED.includes(dir) ? await extractProgram(tsconfig, { repoRoot: REPO }) : await extractTypeValid(tsconfig, { repoRoot: REPO })
       const translation = translateWith(program.modules)
       for (const mod of program.modules) checkModule(mod, translation, problems, mod.path)
+      const locals = new Set([...sourceLeanNames(program.modules, DEFAULT_LEAN_ROOT)].filter((name) => !isEmitterVocabulary(name, DEFAULT_LEAN_ROOT)))
+      for (const [file, text] of Object.entries(translation.files)) for (const name of capturableNames(text, DEFAULT_LEAN_ROOT, locals)) problems.push(`${dir} ${file}: \`${name}\` is not written from \`_root_\``)
+      for (const m of translation.modules.values()) {
+        for (const name of freeCodecNames(translation.files[m.file]!, `${m.lean}.Codec`)) if (!isEmitterVocabulary(name, DEFAULT_LEAN_ROOT)) problems.push(`${dir} ${m.path}: a codec reads \`${name}\`, which is not vocabulary`)
+      }
     }
     expect(problems).toEqual([])
   })
