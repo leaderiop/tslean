@@ -839,29 +839,43 @@ function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, nam
   )
 }
 
-/** The kinds of a value whose members are all the ES library's: a primitive, a list, a `Set`. */
-const LIBRARY_VALUES: ReadonlySet<TsirType["k"]> = new Set(["str", "num", "bool", "bigint", "lit", "array", "tuple", "set"])
+/** Does the value of the checker type `type` have a member `name` of its own, one its own type declares (in a union, each member of
+ * the union)? A primitive has none, whatever TSIR type holds it (a string, a literal, an enum, a union of literals): the
+ * properties the checker lists for it are those of the library's `String`, with what a program adds there. Nor has a list, a tuple
+ * or another type of the library (T-P6-206). An intersection answers no: the model holds one as a record alone, whose fields
+ * {@link declaresField} knows. */
+function ownsMember(ctx: LowerContext, type: CheckerType, name: string): boolean {
+  const { adapter } = ctx
+  return certain(() => adapter.unionParts(type)).every((part) => {
+    const facts = adapter.typeFacts(part)
+    if (!facts.has("object") || certain(() => facts.has("tuple")) || certain(() => adapter.libraryTypeName(part)) !== undefined) return false
+    return certain(() => adapter.properties(part)).some((property) => adapter.symbolName(property) === name)
+  })
+}
+
+/** Does the model hold a field `name` in every record a value of type `type` is: one record, or each variant of a union? The tag of a
+ * union is a field of each of its variants, which their records leave to the union. */
+function declaresField(ctx: LowerContext, type: TsirType, name: string): boolean {
+  const records = recordsOf(type, declarations(ctx.types))
+  return records.length > 0 && records.every((record) => record.fields.some((field) => field.name === name) || variantTagFields(ctx.types, record.id).has(name))
+}
 
 /** A read of a member the program adds to a type of the ES library (`xs.isEmpty` after `interface Array<T> { isEmpty: boolean }`
  * merges with the library's, T-P6-206), refused, located: the value is the library's, which has no such member, so the
- * read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On any other value it is a member of `Object`,
- * which the value's own type does not have. */
+ * read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On an object of the program it is a member of
+ * `Object`, which the value's own type does not have ({@link ownsMember}). */
 function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Diagnostic | undefined {
   if (name === undefined || "code" in obj.type) return undefined
-  const decls = declarations(ctx.types)
-  const receiver = unaliased(obj.type, decls)
-  const held = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
+  const receiver = unaliased(obj.type, declarations(ctx.types))
   // The common read, of a field the record has: no query.
-  if (recordOf(held, decls)?.fields.some((field) => field.name === name) === true) return undefined
+  if (declaresField(ctx, receiver.k === "option" ? receiver.some : receiver, name)) return undefined
   const view = node as unknown as { readonly expression: Node; readonly name: Node }
   const member = certain(() => ctx.adapter.symbolAt(view.name))
   // The `length` of a tuple is the checker's own symbol, which nothing declares.
   if (member === undefined || ctx.adapter.declarationPaths(member).length === 0 || isEsDeclaration(ctx.adapter, member)) return undefined
-  if (!LIBRARY_VALUES.has(held.k)) {
-    const type = certain(() => ctx.adapter.typeAt(view.expression))
-    const own = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
-    if (own === undefined || certain(() => ctx.adapter.properties(own)).some((property) => ctx.adapter.symbolName(property) === name)) return undefined
-  }
+  const type = certain(() => ctx.adapter.typeAt(view.expression))
+  const own = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
+  if (own === undefined || ownsMember(ctx, own, name)) return undefined
   return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read of a member the program adds to a type of the library: the value is the library's, and the model holds the library's own members alone`)
 }
 
@@ -1082,12 +1096,14 @@ export function lowerPatternElementRead(ctx: LowerContext, at: Node, arr: TsirEx
 
 /** The read of the property `name` of an object binding pattern, located at the binding's name `at`: exactly the
  * read `obj.name` a hand-written `const local = obj.name` lowers to (T-P6-19), with the checker's type at the name.
- * The receiver is a record or a union ({@link patternReceiver}), so neither a function property nor a detached
- * library method can be read here; a data class member outside the declared fields is refused as in
- * `lowerPropertyAccess`. */
+ * The receiver is a record or a union ({@link patternReceiver}), so no function property can be read here; a data class member
+ * outside the declared fields is refused as in `lowerPropertyAccess`. Any other property the record does not declare is
+ * refused, located (T-P6-206): a member of `Object`, the library's or one the program adds, a method, a get accessor. The
+ * model's value has its record's fields alone. */
 export function lowerPatternPropertyRead(ctx: LowerContext, at: Node, obj: TsirExpr, name: string): Lowered {
   const dataMember = refuseDataClassMember(ctx, at, obj, name)
   if (dataMember !== undefined) return dataMember
+  if (!declaresField(ctx, obj.type, name)) return refuseExpr(ctx, "TSL-E214", at, `a destructuring reads \`${name}\`, which is no field of the record: a member of \`Object\`, a method and a get accessor are not fields the model holds`)
   return { k: "field", obj, name, optionalChain: false, type: deferredType(typeAt(ctx, at)), span: ctxSpan(ctx, at) }
 }
 

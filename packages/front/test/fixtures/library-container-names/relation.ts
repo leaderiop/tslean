@@ -24,6 +24,17 @@ declare namespace Keyed {
 declare function takesKeyed(x: Keyed.ReadonlyMap<string, number>): void
 export const keyed = (m: Keyed.Map<string, number>) => takesKeyed(m)
 
+// An index signature is what the values of the program's `Map` are read from, whatever its type arguments say, and each of them may
+// land at any key of the parameter, as for an object type of any other name.
+declare namespace Values {
+  interface Map<K, V> { readonly [key: string]: Promise<readonly number[]> }
+  interface ReadonlyMap<K, V> { readonly [key: string]: unknown; readonly a?: Promise<Len> }
+}
+declare function takesValues(x: { readonly [key: string]: Promise<Len> }): void
+export const values = (m: Values.Map<string, Promise<Len>>) => takesValues(m)
+declare function takesProperty(x: Values.ReadonlyMap<string, Promise<Len>>): void
+export const property = (m: Values.Map<string, Promise<Len>>) => takesProperty(m)
+
 declare function takesLibraryMap(x: ReadonlyMap<string, Promise<Len>>): void
 export const libraryMap = (m: Map<string, Promise<readonly number[]>>) => takesLibraryMap(m)
 export const libraryMapSafe = (m: Map<string, Promise<Len>>) => takesLibraryMap(m)

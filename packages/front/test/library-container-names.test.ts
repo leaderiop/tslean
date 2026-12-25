@@ -121,7 +121,8 @@ describe("a type the program merges with the library's stays the library's, with
   })
 
   it.each([
-    "arrayLength", "arrayCall", "tupleLength", "textLength", "textOption", "recordField", "recordOption", "taggedField", "taggedTag", "instanceField", "libraryRecord", "plainField",
+    "arrayLength", "arrayCall", "tupleLength", "textLength", "textOption", "recordField", "recordOption", "taggedField", "taggedTag", "instanceField", "libraryRecord", "libraryRecordOption", "accessor", "packageTag", "halfNarrowed", "plainField",
+    "unionLength", "unionOptionLength", "enumLength", "heldLength", "tagLength", "keyLength", "elementLength", "fieldPattern", "tagPattern", "narrowedPattern", "libraryPattern",
   ])("%s, a read of a member of the library or of a record, is extracted", (name) => {
     expect(read.outcome("module.ts", name)).toBe("extracted")
   })
@@ -132,25 +133,38 @@ describe("a type the program merges with the library's stays the library's, with
 
   const ADDED: readonly (readonly [string, string])[] = [
     ["script.ts", "setExtra"], ["script.ts", "mapExtra"],
-    ...["readonlySetExtra", "readonlyMapExtra", "arrayExtra", "arrayOptionExtra", "tupleExtra", "textExtra", "literalExtra", "numberExtra", "booleanExtra", "bigintExtra", "recordExtra", "recordOptionExtra", "taggedExtra", "instanceExtra", "plainExtra"].map((name) => ["module.ts", name] as const),
+    ...["readonlySetExtra", "readonlyMapExtra", "arrayExtra", "arrayOptionExtra", "tupleExtra", "textExtra", "literalExtra", "numberExtra", "booleanExtra", "bigintExtra", "recordExtra", "recordOptionExtra", "taggedExtra", "instanceExtra", "halfExtra", "plainExtra"].map((name) => ["module.ts", name] as const),
   ]
+  const PRIMITIVE = [
+    "unionExtra", "unionOptionExtra", "unionNullExtra", "unionAssertedExtra", "enumExtra", "enumOptionExtra", "enumMemberExtra", "singleEnumExtra", "heldExtra", "elementExtra", "loopExtra", "tagExtra", "keyExtra", "castExtra", "chosenExtra", "templateExtra", "inheritedExtra", "inheritedTextExtra", "unionObjectExtra",
+  ]
+  it.each(PRIMITIVE)("%s, a read of a member the program adds to what holds a primitive, is refused TSL-E214", (name) => {
+    expect(read.outcome("module.ts", name)).toBe("refused TSL-E214")
+  })
+
+  it.each([
+    "patternExtra", "patternRenamedExtra", "patternQuotedExtra", "patternLetExtra", "patternParameterExtra", "patternCallbackExtra", "patternNestedExtra", "patternElementExtra", "patternTaggedExtra", "patternHalfExtra", "patternLibraryMember",
+  ])("%s, a destructuring of a member that is no field of the record, is refused TSL-E214", (name) => {
+    expect(read.outcome("module.ts", name)).toBe("refused TSL-E214")
+  })
+
   it.each(ADDED)("%s %s, a read of a member the program adds, is refused TSL-E214", (file, name) => {
     expect(read.outcome(file, name)).toBe("refused TSL-E214")
   })
 
-  it.each(["symbolAt", "typeAt", "nonNullable", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
-    const asked = new RegExp(`at (?:Object\\.)?${query} `)
+  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "has", "libraryTypeName", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
+    const asked = new RegExp(`at (?:Object\\.|FactSet\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
       const stack = new Error().stack ?? ""
-      if (!stack.includes("refuseAddedMember") || !asked.test(stack)) return
+      if (!/refuseAddedMember|ownsMember/.test(stack) || !asked.test(stack)) return
       reads += 1
       throw new Error("injected checker panic")
     })
     try {
       const faulted = readerOf(await extractProgram(`${DIR}/merged/tsconfig.json`, { repoRoot: REPO }), `${DIR}/merged/`)
       expect(reads).toBeGreaterThan(0)
-      for (const [file, name] of ADDED) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
+      for (const [file, name] of [...ADDED, ...PRIMITIVE.map((name) => ["module.ts", name] as const)]) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
     } finally {
       probeNativeReads(undefined)
     }
@@ -214,6 +228,12 @@ describe("the relation of an argument to a parameter reads the library's contain
 
   it.each(["elements", "entries", "target", "keyed"])("%s: what a type of the program holds is not read from its type arguments", async (name) => {
     expect((await relations())[name]?.k).toBe("residual")
+  })
+
+  it("the values of a program's `Map` are those of its index signature, at every key of the parameter", async () => {
+    const found = await relations()
+    expect(found["values"]).toMatchObject({ k: "flow", path: "(value).(type argument 1)" })
+    expect(found["property"]).toMatchObject({ k: "flow", path: "a.(type argument 1)" })
   })
 
   it("the library's own are read from theirs", async () => {

@@ -702,7 +702,7 @@ function recordName(ctx: TypeMapContext, member: TsirType): string {
 const MATCH_ARRAY_NAMES: ReadonlySet<string> = new Set(["RegExpMatchArray", "RegExpExecArray"])
 
 /** Whether a union member that is no primitive may be the array member of a union of primitive members (T-P6-22,
- * `tsir/0.16`): an array (`T[]`, `readonly T[]`) or a ES match array. Its mapping decides
+ * `tsir/0.16`): an array (`T[]`, `readonly T[]`) or an ES match array. Its mapping decides
  * ({@link mapArrayMember}); no other object member (a record, a map) is mapped here. */
 function stringArrayCandidate(ctx: TypeMapContext, part: CheckerType): boolean {
   if (certain(() => ctx.adapter.typeFacts(part).has("array"))) return true
