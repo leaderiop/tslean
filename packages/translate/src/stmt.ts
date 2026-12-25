@@ -619,8 +619,7 @@ function dropsInside(from: TsirType, to: TsirType, ctx: DeclarationScope, inner:
  * its calls ({@link namesDropped}). */
 function opensInside(expr: TsirExpr, to: TsirType, ctx: DeclarationScope, inner = false): boolean {
   if (dropsInside(expr.type, to, ctx, inner)) return true
-  const inside = (value: TsirExpr, at: TsirType = value.type): boolean => opensInside(value, at, ctx, true)
-  const all = (values: readonly TsirExpr[], at?: TsirType): boolean => values.length > 0 && values.every((v) => inside(v, at))
+  const all = (values: readonly TsirExpr[], at?: TsirType): boolean => values.length > 0 && values.every((v) => opensInside(v, at ?? v.type, ctx, true))
   const holding = (values: readonly TsirExpr[]): readonly TsirExpr[] => values.filter((v) => holdsFunction(v.type, ctx))
   const type = unaliased(expr.type, declsOf(ctx))
   switch (expr.k) {
@@ -629,10 +628,9 @@ function opensInside(expr: TsirExpr, to: TsirType, ctx: DeclarationScope, inner 
       return all(presentBranchesOf(expr, ctx), type)
     case "lambda":
       return onlyThrows(expr, ctx) || (type.k === "fn" && all(holding(returnedBy(expr)), type.result))
-    case "array": {
-      const holders = holding(expr.items.map((item) => item.value))
-      return type.k === "tuple" ? holders.some((value) => inside(value)) : all(holders)
-    }
+    case "array":
+      // A use is followed out of a tuple with one function only: no call types a tuple with several.
+      return all(holding(expr.items.map((item) => item.value)))
     case "libCall":
       return all(libCallSources(expr, ctx))
     default:
@@ -803,27 +801,23 @@ function hasDeclaredError(values: readonly TsirExpr[], ctx: DeclarationScope): b
 }
 
 /** The operands of `expr` that its text holds without binding them first: left out with it where a value is not emitted. */
-function unboundIn(expr: TsirExpr, ctx: DeclarationScope): readonly TsirExpr[] {
-  const isNumber = (e: TsirExpr): boolean => {
-    const type = unaliased(e.type, declsOf(ctx))
-    return type.k === "num" || (type.k === "lit" && typeof type.value === "number")
-  }
+function unboundIn(expr: TsirExpr): readonly TsirExpr[] {
   // A branch with a call makes the whole a bound `if`.
   const calls = (e: TsirExpr): boolean => e.k === "call" || (e.k !== "lambda" && exprParts(e).some((part) => !Array.isArray(part) && calls(part as TsirExpr)))
   switch (expr.k) {
     case "not":
     case "assumeCast":
-      return [expr, ...unboundIn(expr.arg, ctx)]
+      return [expr, ...unboundIn(expr.arg)]
     case "strConcat":
-      return [expr, ...expr.parts.flatMap((part) => unboundIn(part, ctx))]
+      return [expr, ...expr.parts.flatMap(unboundIn)]
     case "logic":
-      return calls(expr.r) ? [] : [expr, ...unboundIn(expr.l, ctx), ...unboundIn(expr.r, ctx)]
+      return calls(expr.r) ? [] : [expr, ...unboundIn(expr.l), ...unboundIn(expr.r)]
     case "eq":
-      return [expr, ...unboundIn(expr.l, ctx), ...unboundIn(expr.r, ctx)]
+    // An order of two numbers is a `num`, which is bound.
     case "rel":
-      return isNumber(expr.l) || isNumber(expr.r) ? [] : [expr, ...unboundIn(expr.l, ctx), ...unboundIn(expr.r, ctx)]
+      return [expr, ...unboundIn(expr.l), ...unboundIn(expr.r)]
     case "cond":
-      return calls(expr.then) || calls(expr.else) ? [] : [expr, ...[expr.test, expr.then, expr.else].flatMap((e) => unboundIn(e, ctx))]
+      return calls(expr.then) || calls(expr.else) ? [] : [expr, ...[expr.test, expr.then, expr.else].flatMap(unboundIn)]
     default:
       return []
   }
@@ -859,7 +853,7 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
   const isPresentLit = (e: TsirExpr): boolean => e.k === "lit" && !isNilType(e.type)
   // The operands no text holds, which fix nothing: those of a comparison with a nil, and of a discarded value.
   const unemitted = new Set<TsirExpr>()
-  const leaveOut = (e: TsirExpr): void => unboundIn(e, ctx).forEach((part) => unemitted.add(part))
+  const leaveOut = (e: TsirExpr): void => unboundIn(e).forEach((part) => unemitted.add(part))
   walkStmts(rest, {
     stmt: (s) => {
       switch (s.k) {

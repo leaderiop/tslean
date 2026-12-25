@@ -495,7 +495,7 @@ export function tryAndFieldClosure(v: number): number {
 export function tryAndFixedClosure(v: number): number {
   let r = 0
   const f = (n: number): number => n
-  try { r = 1; r = f(positive(v)); r = applyPositive((n) => f(n), r) } catch { return r }
+  try { r = 1; r = f(positive(v)); const q = applyPositive((n) => f(n), r); r = q } catch { return r }
   return r
 }
 
@@ -538,6 +538,14 @@ export function tryAndAssigned(v: number): number {
   let g = increment
   try { r = 1; r = f(positive(v)) } catch { return r }
   g = f
+  return g(r)
+}
+
+export function tryAndAssignedClosure(v: number): number {
+  let r = 0
+  let g = increment
+  const f = (n: number): number => n
+  try { r = f(positive(v)); g = (n) => f(n) } catch { return r }
   return g(r)
 }
 
@@ -604,6 +612,11 @@ export function tryInsideCaptures(h: Unary, v: number): number {
 export function nilNot(v: number): number {
   const f = (n: number): number => { throw new Error("x") }
   return !f(v) === undefined ? 1 : 2
+}
+
+export function nilNotNot(v: number): number {
+  const f = (n: number): number => { throw new Error("x") }
+  return !!f(v) === undefined ? 1 : 2
 }
 
 export function nilConcatenated(v: number): number {
@@ -796,6 +809,11 @@ export function fixedReturnedOption(v: number): number {
   return f === undefined ? 0 : f()
 }
 
+export function fixedDroppedThrows(v: number): number {
+  const f: Unary = (): number => { throw new Error("x") }
+  return apply(f, v)
+}
+
 export function fixedDroppedOneBranch(v: number): number {
   const f: Optional = v > 1 ? () => 1 : (n) => n === undefined ? 1 : n
   return f()
@@ -821,6 +839,12 @@ export function fixedTryCapturesNumber(v: number): number {
   const f = (n: number): number => n + k
   try { r = 1; r = f(positive(v)) } catch { return r }
   return r
+}
+
+export function fixedClosure(v: number): number {
+  const f = (n: number): number => { if (n < 1) throw new Error("x"); return n }
+  const g = (n: number): number => f(n)
+  return g(v)
 }
 
 export function fixedTryAfterFirst(v: number): number {
