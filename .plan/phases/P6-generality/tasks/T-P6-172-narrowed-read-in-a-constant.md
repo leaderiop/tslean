@@ -3,9 +3,9 @@ id: T-P6-172
 title: "A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf158-impl-T-P6-172
+claimed_at: 2026-12-25T02:27Z
 size: S
 priority: normal
 depends_on: [T-P6-161, T-P6-164]
