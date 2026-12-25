@@ -3,7 +3,7 @@ id: T-P6-197
 title: "A loop over an array a false predicate claims holds only nils reads each element as that nil"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf168-impl-T-P6-197
 claimed_at: 2026-12-25T06:46Z
 size: S
@@ -56,13 +56,44 @@ function forAll(xs: readonly (string | null)[]): number { if (allNull(xs)) { let
 3. Make the reference run follow the choice for a module constant.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, every row run in Node and in the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0
+- [x] `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, every row run in Node and in the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A single value claimed a nil (T-P6-191).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25 · wf168-impl-T-P6-197 · in-progress → review
+- Did: the defect was not the loop. Any container a written predicate changes inside is held at its declared type in Lean and read at the claimed one. A probe on T-P6-191's tree gave silent wrong values for arrays, records, tuples, maps, function results and `readonly unknown[]`, in loops, aliases, closures, destructuring and landings. So the claim is checked where the container is read, not in `emitForOf`; `stmt.ts` is unchanged.
+  - `expr.ts#claimedContainer`: the contents are taken to the claimed type once, at the read (`elementNarrowing`, extended to arrays, tuples, maps, records and `unknown` elements). A false claim is a model failure. A container that lands at its own declared type is passed as it is; a tested one (`xs ? …`) is not checked.
+  - `expr.ts#storedReceiver`: a field of a claimed record is read from the record stored, so a claim about another field is not checked. An optional chain checks the whole record.
+  - `expr.ts#claimedResult`: the result of a local function claimed `() => null`.
+  - `model-run.ts`: `claimsContents`, `receiver`, the result of a call, and `holds` by contents. A constant with a false claim is `TSL-E502`.
+  - Refused (`TSL-E500`), read whole: an array claimed a tuple, a claimed function passed on, a recursive record, a record with a changed and a gained field.
+  - Now emitted, before rejected by Lean or refused: proved narrowings (`xs.every((x) => x !== null)`) and a `filter` or `find` by a claim about a member or field.
+- Red first: `forEvery`, `forAll` and 36 other probe functions gave wrong values; none does now.
+- Acceptance, rebased onto `4fbf3d2a6`:
+  - `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, 4 passed (every function, in Node and in Lean)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: 33 of 34 killed, below
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `gen-loop-examples.mjs --check` → exit 0; `check-plan.mjs` valid, `--touches-diff T-P6-197` all inside; the ten static steps of §9.2 rule 3 → exit 3 (its pass); check-step `88-census-generality-fresh` → ok.
+- hub `packages/translate/src/expr.ts`: clean with `tsl/T-P6-175-unknown-element-nil-test` (`git merge-tree`; that branch had no commit of its own yet).
+- Affected tests: 160 files (148 of translate, the guards of every package, `tests/vitest-projects`) → 2098 passed, 1 failed: rule (d) named my untracked probe file. Without it `tests/vitest-projects.test.ts` → 7 passed. The package suite was not run (§9.2 rule 1).
+- Mutants, all killed by `array-claimed-nils.test.ts`:
+  - emission: the claim never made; checked when held; no pass-through at the landing; the receiver, the stored type and the member's holder as claimed; the result not checked, also of an optional function; the kept element not checked; a gained field refused, or hiding a claim; an option read as present; the held type of an option; functions, maps, records no container; `unknown` array without extractor, or its contents as they are; recursion not stopped; a missing field dropped; a chain reading the stored record
+  - reference run: contents not judged, or judged when held; the landing judged, also of an option; the receiver and the stored type as claimed; array, tuple, map and record contents; a gained field judged; the result not judged
+  - survivor: the length test of two tuples. Equivalent: TypeScript refuses a predicate between fixed tuples of different lengths.
+  - The first round left eight more. Two were redundant branches, now removed; the others got rows. One of those rows showed `b?.v === undefined` answering `true` for a stored `null`, a wrong value of my first version, fixed.
+  - Mutants 0 to 2 and 5 to 20 ran before the rebase and that fix, and were not repeated.
+- Regenerated artifacts: unchanged. Baseline-only: yes. Flakes: none.
+- Deviations:
+  1. The claim was made at 16.2 % idle processor, under the 25 % that §14 asks. My script printed the reading and did not test it. The next reading was 35.1 %.
+  2. The change was drafted in a detached worktree on T-P6-191's branch while that task was in review, then moved onto `main` after the claim.
+  3. `touches` + `narrowing-filters.test.ts`, its `refused.ts` (three refusals are now narrowings) and `mutation-expr-s07.test.ts` (two tests read a local at an array type it is not declared at).
+  4. The rebase stopped on `fixtures/README.md` (append-only; all rows kept).
+- Open: none.
