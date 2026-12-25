@@ -3,16 +3,15 @@ id: T-P6-204
 title: "An `unknown` value that lands inside an object literal, a tuple literal or a ternary at an `unknown` place is refused"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf173-impl-T-P6-204
+claimed_at: 2026-12-25T12:45Z
 size: M
 priority: normal
 depends_on: [T-P6-202]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/expr.ts"
   - "packages/translate/test/unknown-inside-literals.test.ts"
   - "packages/translate/test/fixtures/unknown-inside-literals/**"
   - "packages/translate/test/unknown-element-after-nil-test.test.ts"
