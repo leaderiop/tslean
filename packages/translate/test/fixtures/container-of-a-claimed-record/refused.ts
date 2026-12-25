@@ -80,3 +80,48 @@ export function changedListReturned(b: B): readonly Whole[] { return isWhole(b) 
 export function changedWhole(xs: readonly B[]): number { return xs.every(isWhole) ? xs[0]?.z ?? 9 : 0 }
 export function changedVariant(b: B): string { if (isC(b)) { const xs = [b]; return xs[0]?._tag ?? "" } return "" }
 export function changedTagged(s: S): number { if (isAZ(s)) { const xs = [s]; return xs[0]?.z ?? 9 } return 0 }
+// A callback of a library call is given the elements at the parameter it declares.
+interface Opt { readonly v: number | undefined; readonly z?: number }
+type WO = { readonly _tag: "X"; readonly e: Opt } | { readonly _tag: "Y"; readonly n: number }
+const optZ = (x: Opt): number => x.z ?? 0
+const hasZ = (x: Opt): boolean => x.z !== undefined
+type List = readonly B[]
+type ListX = readonly Extra[]
+export function takesMap(b: B): readonly number[] { return isExtra(b) ? [b].map((x: Opt) => x.z ?? 0) : [] }
+export function takesNamed(b: B): readonly number[] { return isExtra(b) ? [b].map(optZ) : [] }
+export function takesLocal(b: B): readonly number[] { const g = optZ; return isExtra(b) ? [b].map(g) : [] }
+export function takesEither(b: B, t: boolean): readonly number[] { return isExtra(b) ? [b].map(t ? optZ : (x: Opt) => x.v ?? 1) : [] }
+export function takesCast(b: B): readonly number[] { return isExtra(b) ? [b].map(optZ as (x: Extra) => number) : [] }
+export function takesFilter(b: B): number { return isExtra(b) ? [b].filter((x: Opt) => x.z !== undefined).length : 0 }
+export function takesFind(b: B): number { return isExtra(b) ? [b].find(hasZ)?.v ?? 1 : 0 }
+export function takesSome(b: B): boolean { return isExtra(b) ? [b].some(hasZ) : false }
+export function takesReduce(b: B): number { return isExtra(b) ? [b].reduce((n, x: Opt) => n + (x.z ?? 0), 0) : 0 }
+export function takesAccumulator(b: B): number { return isExtra(b) ? [b, b].reduce((n: Opt, x) => (n.z === 7 ? x : b)).v ?? 0 : 0 }
+export function takesSort(b: B): number { return isExtra(b) ? [b, b].toSorted((p: Opt, q: Opt) => (p.z ?? 0) - (q.z ?? 0)).length : 0 }
+export function takesSecond(b: B): number { return isExtra(b) ? [b, b].toSorted((p, q: Opt) => (p.v ?? 0) - (q.z ?? 0)).length : 0 }
+export function takesRest(b: B): number { return isExtra(b) ? [b, b].toSorted((...xs: readonly Opt[]) => (xs[0]?.z ?? 0) - (xs[1]?.z ?? 0)).length : 0 }
+export function takesFlatMap(b: B): number { return isExtra(b) ? [b].flatMap((x: Opt) => [x.z ?? 0]).length : 0 }
+export function takesReceiver(b: B): number { return isExtra(b) ? [b].map((x, i, all: readonly Opt[]) => all[i]?.z ?? 0).length : 0 }
+export function takesFiltered(xs: readonly B[]): readonly number[] { return xs.filter(isExtra).map(optZ) }
+export function takesEvery(xs: readonly B[]): readonly number[] { return xs.every(isExtra) ? xs.map(optZ) : [] }
+export function takesAlias(xs: List): readonly number[] { const q = (y: List): y is ListX => true; return q(xs) ? xs.map(optZ) : [] }
+export function takesChain(xs: List | undefined): readonly number[] { const q = (y: List | undefined): y is ListX | undefined => true; return q(xs) ? xs?.map(optZ) ?? [] : [] }
+export function takesAdded(b: B): readonly number[] { return isOptional(b) ? [b].map(optZ) : [] }
+export function changedTaken(b: B): readonly number[] { return isWhole(b) ? [b].map(optZ) : [] }
+export function takesInList(b: B): readonly number[] { return isExtra(b) ? [[b]].map((x: readonly Opt[]) => x[0]?.z ?? 0) : [] }
+export function takesInMap(b: B): readonly number[] { return isExtra(b) ? [new Map([["k", b]])].map((x: ReadonlyMap<string, Opt>) => x.get("k")?.z ?? 0) : [] }
+export function takesInObject(b: B): readonly number[] { return isExtra(b) ? [{ e: b }].map((x: { readonly e: Opt }) => x.e.z ?? 0) : [] }
+export function takesDestructured(b: B): readonly number[] { return isExtra(b) ? [{ e: b }].map(({ e }: { readonly e: Opt }) => e.z ?? 0) : [] }
+export function takesInFunction(b: B): readonly number[] { return isExtra(b) ? [() => b].map((x: () => Opt) => x().z ?? 0) : [] }
+export function takesInTagged(b: B): readonly number[] { return isExtra(b) ? [{ _tag: "X" as const, e: b }].map((w: WO) => (w._tag === "X" ? w.e.z ?? 0 : 1)) : [] }
+export function takesAbsent(b: B): readonly number[] { return isExtra(b) ? [b].map((x: Opt | undefined) => x?.z ?? 0) : [] }
+export function takesDefault(b: B): readonly number[] { return isExtra(b) ? [b].map((x: Opt = { v: 1 }) => x.z ?? 0) : [] }
+export function takesKinds(b: B): readonly number[] { return isExtra(b) ? [b].map((x: boolean | Opt) => (typeof x === "boolean" ? 1 : x.z ?? 0)) : [] }
+export function takesMapped(b: B): readonly number[] { return isExtra(b) ? [b].map((x) => x).map(optZ) : [] }
+export function takesFrom(b: B): number { return isExtra(b) ? Array.from([b], (x: Opt) => x.z ?? 0).length : 0 }
+export function takesEntry(b: B): number { return isExtra(b) ? Array.from(new Map([["k", b]]), ([, x]: readonly [string, Opt]) => x.z ?? 0).length : 0 }
+export function takesEffect(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed(b), (x: Opt) => x.z ?? 0) : Effect.succeed(0) }
+export function takesFlatEffect(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.flatMap(Effect.succeed(b), (x: Opt) => Effect.succeed(x.z ?? 0)) : Effect.succeed(0) }
+export function takesFailure(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.catch(Effect.map(Effect.fail(b), () => 1), (x: Opt) => Effect.succeed(x.z ?? 0)) : Effect.succeed(0) }
+export const takenOfConstant: readonly number[] = isExtra(K) ? [K].map(optZ) : []
+export function mapLanding(b: B): number { if (isExtra(b)) { const m = new Map([["k", b]]); const n: ReadonlyMap<string, Opt> = m; return n.get("k")?.z ?? 0 } return 0 }

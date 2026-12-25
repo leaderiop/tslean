@@ -3,7 +3,7 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
@@ -116,3 +116,27 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 - Verified: `npx vitest run` of `container-of-a-claimed-record`, `field-added-by-predicate` and `array-claimed-nils` → exit 0, 12 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical; `check-plan.mjs --touches-diff T-P6-225` → exit 0, 16 paths; `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → green; tracker diff empty. Deviations 1 to 4 accepted.
 - Reviewer mutations: 13, 6 killed (the `fn` line of `lackedField`, the kinds of `#adds`, an index of a map as a place, the left of `&&` as held, no receiver as held, an optional field of a later spread), 7 survived (above).
 - Probes: about 170 throwaway functions, on this branch and with the two files of `main`, against Node in Lean. Beside F1 and F2 no emitted function gives another value; false claims of a changed field fail rather than give a value; tags stay refused in every callback form.
+
+### 2026-12-26T00:05Z · wf183-impl-T-P6-225 · in-progress → review (F1, F2, F3)
+- Did, on the branch rebased onto `main` (with T-P6-216 and T-P6-240):
+  - **F1**: `held-types.ts#lackedByCallback`, one check for every library call. The types of the values a library hands to its callback come from the catalogue (`flow-facts.ts#parameterTypes`: element, key, receiver, accumulator), from the first argument where there is no receiver (`Array.from(xs, f)`), and from the success or the failure channel of an Effect row. Each is asked `lackedField` against the parameter the callback declares, from the type claimed (the call as recorded) to the type held. `emitExpr` refuses the call. No method is named. A callback written in place, a named one, a local one, a cast one and a rest list are one case, as only the type of the argument is read.
+  - **F2**: `effect.ts#callback` prints the result type of the callback, not the type its body is read at. That is the root cause, and it needs no claim: `Effect.map(e, (x): number | undefined => f(x.v ?? 1))` lost its module the same way, and the `flatMap` form was refused. Both are emitted now.
+  - **F3**, each survivor: `lackedField` of a map → `mapLanding`, `takesInMap`; `Held2` → `objectsOfTwo` (the field is `q`, as `{ e: B }` is already declared in this fixture); the `lit` tag → `changedTagLanding`; `env.set` of a `let` → `listOfKinds`. Three were code with no effect and are deleted: `now.some` (`fieldValueType` gives one type for both spellings of an optional field; `changedOptional` and `changedAbsent` run that path), and the two `inner.delete` (the front end gives each local of a function its own id, `l:c`, `l:c#2`, so a binding never shadows an entry).
+- Rows: 38 in `refused.ts` (every form of F1, `yield*` excepted as it is the same call), 23 in `input.ts` (callbacks that ask for no added field, or are given values that have it, a failure, the Effect results, F3). Computations are run on both sides.
+- Moved: `mappedNamed` and `kaFilter` of `field-added-by-predicate/refused.ts` stay refused, and now name the missing field.
+- Acceptance and tests, each exit 0:
+  - `npx vitest run packages/translate/test/{container-of-a-claimed-record,field-added-by-predicate}.test.ts` (part of the next run)
+  - 125 test files the diff affects (translate tests with an Effect, a predicate, a callback or a claim, and the source guards): 1790 passed
+  - `gen-corpus-lean --check` (158 byte-identical), `gen-tsir-goldens --check` (53), `gen-loop-examples --check`, `drt-mutation --check-fresh`
+  - `pnpm check`: deferred to the sentinel (§9.2)
+GATES
+- Mutations: 20 hand-applied to the three source files, against the three test files: 17 killed. Killed: the refusal in `emitExpr`; no check in the pass; no first argument; no argument source; an entry of a map; each channel of an Effect row; only the first parameter; the held type in place of the claim; the claim in place of the parameter; the rest list; the result type of `map` and of `flatMap`; the four F3 mutants. Survived:
+  1. the receiver's type taken through `present`: no effect, as the catalogue follows the option and the front end writes no alias; deleted;
+  2. `embedTerm` from `body.type` in place of the result type: it embeds the channels a second time, and the inner embedding is then typed by the outer one, so the value is the same;
+  3. an optional field made required with its option type: the same Lean type.
+- Probes: about 130 throwaway functions against Node in Lean (all the forms above, `Set`, `flat`, `Object.values` and `entries`, `reduceRight`, tuples, iterators, false tags). No emitted function disagrees with Node.
+- Filed: T-P6-258, the older defect of the note (the parameter an Effect callback declares is not converted; it also happens with `number` given to `number | undefined`, in `flatMap` and in `catch`).
+- hub `packages/translate/src/expr.ts`: HUBLINE
+- Deviations: `touches` +effect.ts, amended on `main` before the edit. An annotated `let x: boolean | Extra = b` stays refused although nothing reads `z`: a declared type is kept, as the task's design says.
+- Baseline-only: no full check (§9.2). Regenerated artifacts: unchanged. Flakes: none.
+- Next: the reviewer runs the pre-merge gate of §9.2.

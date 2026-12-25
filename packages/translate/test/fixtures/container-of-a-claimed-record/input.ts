@@ -1,6 +1,7 @@
 /** T-P6-225: a list, an object, a function or a call that holds a record which a type predicate claims has more fields. The program
  * uses only the fields the record is stored with: each is emitted, and gives Node's value. A predicate is false of the value 5, and
  * its claim is false of every other. */
+import { Effect } from "effect"
 export interface B { readonly v: number | undefined }
 interface Extra { readonly v: number | undefined; readonly z: number }
 type A = { readonly _tag: "A"; readonly v: number | undefined }
@@ -141,3 +142,41 @@ export function changedBoth(p: Pair): number { if (isPairMore(p)) { const o = { 
 export function changedVariant(b: B): number { if (isC(b)) { const xs = [b]; return xs[0]?.v ?? 9 } return 0 }
 export function changedTagged(s: S): string { if (isAZ(s)) { const f = () => s; return f()._tag } return "" }
 export function changedTagTest(s: S): boolean { if (isAZ(s)) { const xs = [s]; return xs[0]?._tag === "A" } return false }
+type AP = { readonly _tag: "A"; readonly v: number } | { readonly _tag: "P"; readonly n: number }
+const ofPlain = (p: AP): number => (p._tag === "A" ? p.v : p.n)
+export function changedTagLanding(s: S): number { if (isAZ(s)) { const f = () => s; return ofPlain(f()) } return 0 }
+interface OV { readonly v: number | undefined; readonly k?: B }
+interface OVZ { readonly v: number; readonly k?: Extra; readonly z: number }
+const isOVZ = (o: OV): o is OVZ => o.v !== undefined
+const totalOV = (o: OV): number => (o.k?.v ?? 1) + (o.v ?? 2)
+export function changedOptional(b: B): number { const o: OV = { v: b.v, k: b }; if (isOVZ(o)) { const f = () => o; return (f().k?.v ?? 1) + f().v + totalOV(f()) } return 0 }
+export function changedAbsent(b: B): number { const o: OV = { v: b.v }; if (isOVZ(o)) { const xs = [o]; return xs[0]?.k === undefined ? 7 : 8 } return 0 }
+// Two records of one shape that hold different ones, and a list declared to hold a union of kinds.
+export function objectsOfTwo(b: B, l: Longer): number { if (isLongestB(b) && isLongest(l)) { const o = { q: b }; const p = { q: l }; return (o.q.v ?? 1) + p.q.n } return 0 }
+export function listOfKinds(b: B): number { if (isExtra(b)) { let xs: readonly (boolean | Extra)[] = [b]; if (b.v === 1) xs = [true]; const ys = [xs]; const y = ys[0]?.[0]; return typeof y === "object" ? y.v ?? 1 : 9 } return 0 }
+// A callback that declares its own parameter, one that asks for no added field.
+interface V { readonly v: number | undefined }
+interface Opt { readonly v: number | undefined; readonly z?: number }
+const valueOf = (x: V): number => x.v ?? 1
+const optional = (x: Opt): number => x.z ?? 0
+export function takesValue(b: B): readonly number[] { return isExtra(b) ? [b].map((x: { readonly v: number | undefined }) => x.v ?? 1) : [] }
+export function takesValueNamed(xs: readonly B[]): readonly number[] { return xs.filter(isExtra).map(valueOf) }
+export function takesClaimed(b: B): readonly number[] { return isExtra(b) ? [b].map((x: Extra) => x.v ?? 1) : [] }
+export function takesValueInside(b: B): readonly number[] { return isExtra(b) ? [{ e: b }].map(({ e }: { readonly e: V }) => e.v ?? 1) : [] }
+export function takesValueChanged(b: B): readonly number[] { return isWhole(b) ? [b].map(valueOf) : [] }
+export function takesOwn(b: B): readonly number[] { return isExtra(b) ? [{ v: b.v, z: 2 }].map(optional) : [] }
+export function takesOwnBeside(b: B): readonly number[] { return isExtra(b) ? [b].map((x) => x.v ?? 1).concat([{ v: 1, z: 2 }].map(optional)) : [] }
+export function takesValueEffect(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed(b), (x: B) => x.v ?? 1) : Effect.succeed(0) }
+export function takesFailure(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.catch(Effect.map(Effect.fail(b), () => 1), (x) => Effect.succeed(x.v ?? 1)) : Effect.succeed(0) }
+// The result of the callback of an Effect row is of the type the callback gives, not of the one its body is read at.
+const next = (n: number): number => { if (n > 100) throw new Error("large"); return n + 1 }
+export function effectMapped(b: B): Effect.Effect<B | null> { return Effect.map(Effect.succeed(b), (x) => (isExtra(x) ? x : null)) }
+export function effectMappedTwice(b: B): Effect.Effect<number> { return Effect.map(Effect.map(Effect.succeed(b), (x) => (isExtra(x) ? x : null)), (y) => y?.v ?? 1) }
+export function effectYielded(b: B): Effect.Effect<number> { return Effect.gen(function* () { const y = yield* Effect.map(Effect.succeed(b), (x) => (isExtra(x) ? x : null)); return y?.v ?? 1 }) }
+export function effectIgnored(b: B): Effect.Effect<B | null> { return Effect.map(Effect.succeed(1), () => (isExtra(b) ? b : null)) }
+export function effectChanged(b: B): Effect.Effect<B | null> { return Effect.map(Effect.succeed(b), (x) => (isWhole(x) ? x : null)) }
+export function effectKinds(b: B): Effect.Effect<boolean | B> { return Effect.map(Effect.succeed(b), (x) => (isExtra(x) ? x : false)) }
+export function effectWidened(b: B): Effect.Effect<number | undefined> { return Effect.map(Effect.succeed(b), (x): number | undefined => next(x.v ?? 1)) }
+export function effectFlatWidened(b: B): Effect.Effect<number | undefined> { return Effect.flatMap(Effect.succeed(b), (x): Effect.Effect<number | undefined> => Effect.succeed(x.v ?? 1)) }
+const computed = (n: number): Effect.Effect<number> => Effect.succeed(n)
+export function effectFlatChannel(b: B): Effect.Effect<number, string> { return Effect.flatMap(Effect.succeed(b), (x): Effect.Effect<number, string> => computed(x.v ?? 1)) }

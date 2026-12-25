@@ -1,6 +1,6 @@
-import { fieldValueType, recordOf, recordsOf, unaliased } from "@ts-lean/tsir"
+import { fieldValueType, recordOf, recordsOf, restSplit, unaliased } from "@ts-lean/tsir"
 import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
-import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { memberOfTag, typeofUnionOf } from "./typeof-unions.ts"
 import { isNilType } from "./types.ts"
@@ -61,11 +61,21 @@ export interface HeldProgram {
 type ClaimedExpr = TsirExpr & { readonly claimed?: TsirType }
 export const claimedType = (expr: TsirExpr): TsirType | undefined => (expr as ClaimedExpr).claimed
 
+/** A field lacked where a value lands ({@link lackedField}), and the record that lacks it. */
+export interface Lacked {
+  readonly name: string
+  readonly record: TsirType
+}
+
+/** A field that a callback of the library call `expr` declares of a value it is handed, and that only a claim says the value has. */
+type HandingCall = TsirExpr & { readonly lacks?: Lacked }
+export const lackedByCallback = (expr: TsirExpr): Lacked | undefined => (expr as HandingCall).lacks
+
 /** A field that `claimed` says a record inside the value has, that the record it is held at, in `held`, lacks, and that the place `to`
  * the value lands in declares. `open` holds the records being compared: one met again is recursive. */
-export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, open: readonly string[] = []): { readonly name: string; readonly record: TsirType } | undefined {
+export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, open: readonly string[] = []): Lacked | undefined {
   const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
-  const inside = (a: TsirType, b: TsirType, at: TsirType, under: readonly string[] = open): ReturnType<typeof lackedField> => lackedField(a, b, at, decls, under)
+  const inside = (a: TsirType, b: TsirType, at: TsirType, under: readonly string[] = open): Lacked | undefined => lackedField(a, b, at, decls, under)
   if ((c.k === "array" && h.k === "array" && t.k === "array") || (c.k === "set" && h.k === "set" && t.k === "set")) return inside(c.elem, h.elem, t.elem)
   if (c.k === "map" && h.k === "map" && t.k === "map") return inside(c.value, h.value, t.value)
   if (c.k === "fn" && h.k === "fn" && t.k === "fn") return inside(c.result, h.result, t.result)
@@ -126,6 +136,9 @@ export function present(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>
   const at = unaliased(type, decls)
   return at.k === "option" ? unaliased(at.some, decls) : at
 }
+
+/** What the iteration of a value of `type` gives: an element of a list or a set, an entry of a map. `undefined` for any other type. */
+const iterated = (type: TsirType): TsirType | undefined => (type.k === "array" || type.k === "set" ? type.elem : type.k === "map" ? { k: "tuple", elems: [type.key, type.value], readonly: false } : undefined)
 
 /** The tag of the variant `record` is of its tagged union, which its Lean record leaves out. */
 function tagOf(record: TypeId, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
@@ -293,7 +306,7 @@ class Holder {
       const now = this.#heldAt(claimed, at, [...open, pair])
       if (!sameType(now, at, decls)) changes = true
       if (now !== claimed) inner = true
-      return [now === claimed ? f : { ...f, type: f.optional && f.type.k !== "option" && now.k === "option" ? now.some : now }]
+      return [now === claimed ? f : { ...f, type: now }]
     })
     if (!lacks && !inner) return undefined
     // A claim that changes the type of a field the record has is checked where the value lands (T-P6-197): the value is taken to the
@@ -649,8 +662,8 @@ class Holder {
   /** A library call. A built-in is generic in what its receiver and its arguments hold (EL-COMP-006), with a facade row or as an external,
    * so its callback is given what they hold, and its result holds that too, or what the callback gives where the catalogue says so
    * (`map`). It lists the keys of no claimed record: the front-end refuses that of a value it does not know to be exact. A row that keeps the elements a type
-   * predicate is true of (`filter`, `find`) keeps them as they are held. Any other library
-   * says nothing: it takes what is recorded. */
+   * predicate is true of (`filter`, `find`) keeps them as they are held. The parameter a callback declares is a place its values land in
+   * ({@link #lackedByCallback}). Any other library says nothing: it takes what is recorded. */
   #libraryCall(expr: LibraryCall, env: ReadonlyMap<string, TsirType>): Held {
     const recorded = expr.type
     const facts = builtinCallOf(expr)?.row.facts ?? (expr.k === "libCall" && expr.model.startsWith("pkg:effect/Effect#") ? EFFECT_FACTS : undefined)
@@ -677,7 +690,40 @@ class Holder {
       const list = present(receiver.held, this.#decls)
       if (list.k === "array") held = this.#heldAt(held, held.k === "array" ? list : list.elem)
     }
-    return { expr: this.#as(call, held), recorded, held }
+    const typed = this.#as(call, held)
+    const lacks = typed === expr ? undefined : this.#lackedByCallback(expr, typed as LibraryCall)
+    return { expr: lacks === undefined ? typed : ({ ...typed, lacks } as HandingCall), recorded, held }
+  }
+
+  /** The types of the values the library hands to its callback, the argument `arg` of `call`, in order: what the catalogue says of the
+   * receiver and the result (`flow-facts.ts`), an element of the first argument where there is no receiver (`Array.from(xs, f)`), and
+   * the success or the failure of the computation an Effect row is given. `undefined` for a value the catalogue does not type. */
+  #handed(call: LibraryCall, arg: number): readonly (TsirType | undefined)[] {
+    if (call.receiver !== null && call.receiver !== undefined) {
+      const calling = BUILTIN_FLOW_FACTS.parameterTypes(call)?.[arg]
+      return calling?.k === "fn" ? calling.params : []
+    }
+    const [source] = call.args
+    if (source === undefined) return []
+    const given = present(source.type, this.#decls)
+    if (given.k === "lib") return [given.args[call.k === "libCall" && /#catch(Tag)?$/.test(call.model) ? 1 : 0]]
+    return [iterated(given)]
+  }
+
+  /** A field that a callback of `held`, the call `claimed` with each type the one its value is held at, declares of a value it is handed,
+   * and that only a claim says the value has: the parameter is a place the value lands in ({@link lackedField}). */
+  #lackedByCallback(claimed: LibraryCall, held: LibraryCall): Lacked | undefined {
+    for (const [i, callback] of held.args.entries()) {
+      const takes = present(callback.type, this.#decls)
+      if (takes.k !== "fn") continue
+      const [says, holds, { fixed, elem }] = [this.#handed(claimed, i), this.#handed(held, i), restSplit(takes)]
+      for (const [j, claim] of says.entries()) {
+        const [value, to] = [holds[j], fixed[j] ?? elem]
+        const lacked = claim === undefined || value === undefined || to === undefined ? undefined : lackedField(claim, value, to, this.#decls)
+        if (lacked !== undefined) return lacked
+      }
+    }
+    return undefined
   }
 
   /* ---- statements ---- */
@@ -728,11 +774,10 @@ class Holder {
         })
       case "forOf": {
         const iterable = this.expr(s.iterable, env)
-        const at = present(iterable.held, this.#decls)
-        const elem: TsirType | undefined = at.k === "array" || at.k === "set" ? at.elem : at.k === "map" ? { k: "tuple", elems: [at.key, at.value], readonly: false } : undefined
+        const elem = iterated(present(iterable.held, this.#decls))
+        // The id of a local is its own in the whole function, so a name no type is known for shadows none.
         const inner = new Map(env)
-        if (elem === undefined) inner.delete(String(s.binding))
-        else inner.set(String(s.binding), elem)
+        if (elem !== undefined) inner.set(String(s.binding), elem)
         return keep(s, { iterable: iterable.expr, body: block(s.body, inner) })
       }
       case "loop": {
@@ -752,11 +797,8 @@ class Holder {
       }
       case "throw":
         return keep(s, { value: value(s.value) })
-      case "try": {
-        const inner = new Map(env)
-        if (s.catchBinding !== null) inner.delete(String(s.catchBinding))
-        return keep(s, { body: block(s.body), handler: s.handler === null ? null : block(s.handler, inner), finalizer: s.finalizer === null ? null : block(s.finalizer) })
-      }
+      case "try":
+        return keep(s, { body: block(s.body), handler: s.handler === null ? null : block(s.handler), finalizer: s.finalizer === null ? null : block(s.finalizer) })
       case "genBlock":
         return keep(s, { body: block(s.body) })
     }

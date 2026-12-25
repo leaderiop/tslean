@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
@@ -60,7 +61,11 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 
 const guard = (name: string, args: Args, expected: unknown, mod: TsirModule): string => {
   const fn = mod.functions.find((f) => f.name === name)!
-  return `#guard (match (${name} ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")} : TsLean.JsResult TsLean.TslValue _).run with | some (.ok v) => v == (${term(expected, fn.result, mod)} : type_of% v) | _ => false)`
+  // A computation is run on both sides.
+  const effect = fn.result.k === "lib" ? fn.result.args[0] : undefined
+  const same = `v == (${effect === undefined ? term(expected, fn.result, mod) : term(Effect.runSync(expected as Effect.Effect<unknown>), effect, mod)} : type_of% v)`
+  const value = effect === undefined ? `| some (.ok v) => ${same}` : `| some (.ok e) => (match (e ()).run with | some (.ok v) => ${same} | _ => false)`
+  return `#guard (match (${name} ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")} : TsLean.JsResult TsLean.TslValue _).run with ${value} | _ => false)`
 }
 
 const fixture = async (path: string): Promise<TsirModule> => {
@@ -108,8 +113,8 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     const refused = new Map([...declarations].filter(([, d]) => d.status !== "emitted").map(([id, d]) => [id.split("#")[1]!, d]))
     expect([...refused.keys()].sort()).toEqual([...mod.functions, ...mod.constants].filter((f) => f.exported && f.name !== "kept" && f.name !== "SizesTag").map((f) => f.name).sort())
     for (const [name, d] of refused) {
-      const detail = name.startsWith("changed") ? `that record declares no \`${name === "changedVariant" ? "_tag" : "z"}\`` : /(Variant|VariantTest|Union)$/.test(name) ? LACKS("_tag", "B") : name === "objectSpread" ? "that record declares no `z`" : name === "mappedNamed" ? "has no conversion" : LACKS("z", "B")
-      expect(d, name).toMatchObject({ code: name === "mappedNamed" ? "TSL-E512" : "TSL-E500", detail: expect.stringContaining(detail) })
+      const detail = name.startsWith("changed") ? `that record declares no \`${name === "changedVariant" ? "_tag" : "z"}\`` : /(Variant|VariantTest|Union)$/.test(name) ? LACKS("_tag", "B") : name === "objectSpread" ? "that record declares no `z`" : LACKS("z", "B")
+      expect(d, name).toMatchObject({ code: "TSL-E500", detail: expect.stringContaining(detail) })
     }
     const outcome = await lean([header(mod), moduleText(mod).join("\n")].join("\n"), { name: "ClaimedContainerRefused", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")

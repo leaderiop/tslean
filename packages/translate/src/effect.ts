@@ -254,17 +254,19 @@ function callback(fn: TsirExpr | undefined, what: string, E: TsirType, R: TsirTy
     binder = `(${mangleIdent(ctx.lean.local(String(own.id)) || own.name)} : ${tyOf(own.type, ctx)})`
   }
   const body = lambda.body as TsirExpr
+  // What the callback gives is of its result type: a body that is a claimed record keeps the type it is read at (T-P6-225).
+  const given = lambda.type.k === "fn" ? lambda.type.result : body.type
   if (effectful !== null) {
     const { B } = effectful
-    const result = channelsOf(body.type, `${what}'s callback result`, ctx).A
+    const result = channelsOf(given, `${what}'s callback result`, ctx).A
     const { inner, frame } = effectScope(ctx, B, E, R, locals)
     const e = emitExpr(body, inner)
-    const embedded = atSuccess(embedTerm(renderDoc(paren(e.doc)), body.type, E, R, inner), result, B, E, R, `${what}'s callback`, ctx)
+    const embedded = atSuccess(embedTerm(renderDoc(paren(e.doc)), given, E, R, inner), result, B, E, R, `${what}'s callback`, ctx)
     if (e.bindings.length === 0) return { term: `(fun ${binder} => ${embedded})`, plain: false }
     frame.used = true
     return { term: `(fun ${binder} => ${effectLambda([...e.bindings, `${embedded} ${frame.r}`], frame, B, ctx)})`, plain: false }
   }
-  const B = body.type
+  const B = given
   const { inner, frame } = effectScope(ctx, B, E, R, locals)
   const e = emitExpr(body, inner)
   if (e.bindings.length === 0) return { term: `(fun ${binder} => ${renderDoc(e.doc)})`, plain: true }

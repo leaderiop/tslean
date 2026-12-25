@@ -29,7 +29,7 @@ import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { unaliased } from "@ts-lean/tsir"
-import { claimedType, keepsFields, lackedField, namesOf, present, valueBranches } from "./held-types.ts"
+import { claimedType, keepsFields, lackedByCallback, lackedField, namesOf, present, valueBranches } from "./held-types.ts"
 import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./effect.ts"
 import { handsFunctionOn, holdsFunction, onlyThrows, opensErrorType } from "./open-functions.ts"
 
@@ -678,6 +678,9 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   // The class guard (T-BLT-15): no expression has the Lean type `Option (Option _)`.
   // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
+  // The parameter of a callback is a place too: what a library hands it lands there (T-P6-225).
+  const handed = lackedByCallback(expr)
+  if (handed !== undefined) refuseField(handed.name, handed.record, ctx)
   // A record claimed of a place that holds a union of kinds is read out of the union first (T-P6-223).
   const place = ofHeldKind(expr, ctx)
   const read = emitExprInner(place, ctx)
