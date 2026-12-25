@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/facade.ts"
   - "packages/translate/test/literal-keyed-collections.test.ts"
+  - "packages/translate/test/mutation-emit-facade.test.ts"
   - "packages/translate/test/fixtures/literal-keyed-collections/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
