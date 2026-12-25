@@ -3,7 +3,7 @@ id: T-P6-203
 title: "A module constant that reads `xs ?? d` where a false predicate claims `xs` is refused TSL-E502, although the emitted function is right"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf172-impl-T-P6-203
 claimed_at: 2026-12-25T10:12Z
 size: S
@@ -43,10 +43,10 @@ T-P6-197 made the emitted code and the reference run (`packages/translate/src/mo
 3. Keep refused every constant that Lean fails: a constant accepted wrongly is a soundness bug, a constant refused wrongly is not.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for the constants
-- [ ] A row for each form of instruction 2, or a line in the handoff that says why it does not differ
-- [ ] The refused rows of T-P6-191 and T-P6-197 are unchanged
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for the constants
+- [x] A row for each form of instruction 2, or a line in the handoff that says why it does not differ
+- [x] The refused rows of T-P6-191 and T-P6-197 are unchanged
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -54,3 +54,33 @@ T-P6-197 made the emitted code and the reference run (`packages/translate/src/mo
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25 · wf172-impl-T-P6-203 · in-progress → review
+- Did: the run asked only for the flow site of a value. The emission has three more ways to take one, and the run now follows each.
+  - `expr.ts#consumedAt` (new, exported): the option `a ?? b` and `a || b` take `a` at when they unwrap it. Both places of the emission and `model-run.ts` call it, so the rule has one reading. The emitted text does not change.
+  - `model-run.ts`: `ev` takes the emission's own `ConversionOverride` (`held`, `to`, `listed`) in place of the flag `held`.
+  - **A constant accepted wrongly before, now refused**: `[...xs, "z"]` with a false claim of `xs`. The emission reads a spread item at the type claimed; the run took the literal's type for its landing and accepted, so Lean's `rfl` failed the module.
+  - `(xs || d) ? …`: with an `xs` that is never falsy the checker types `xs || d` as `xs` alone, `d` has no conversion to it, and the emission tests each operand where it is held. `converts` asks `convert.ts#conversion` for that and makes no term. `conversion-point-guard.test.ts` pins this caller, as it does `landingOf` (T-P6-180).
+- Red first: on the unfixed source 18 `true…` constants were refused (`??` in every position, `||` at both nils; a claimed `null`, `undefined` and both) and `liedSpreadItem` was accepted.
+- Forms of instruction 2, rows in `constants.ts`:
+  - differed: `??`; `||` at both nils; a tested `||`; a spread. Covered for a list, a record, a tuple, a map, a field, a tuple member, an element, a module constant.
+  - did not differ, rows added: `? :`, an argument, a field, an element of a literal, a typed local, an assignment, the right of `??`, a tested `&&`. A return already had its rows (`trueBack`).
+  - no row: `xs && d` as a value, and `xs || d` with one nil or none as a value. The function is refused (`TSL-E500`).
+- Probe, not committed: 69 generated modules, some 31500 constants (23 container and scalar types, up to 4 sets of nils, about 150 forms), each judged by the run and by Lean without it. They agree on all but 32:
+  - 30 that Lean rejects by type, whatever the claim: 16 are T-P6-208; 14 are `x || nd` where the claim adds a field to a record, the limit T-P6-197 records. The run judges values and does not see them.
+  - 2 refused as undecided, a `for…of` over a string.
+  - The values were compared with Node's too, except those of tagged unions, which have no `==` in Lean.
+  - It ran before the rebase, and most of it before `converts` moved from a method to a function; not repeated.
+- Acceptance, rebased onto `c346da1cd`:
+  - `npx vitest run packages/translate/test/array-claimed-nils.test.ts` → exit 0, 4 passed. No row of T-P6-191 or T-P6-197 changed
+  - mutants: below
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Mutants: 26, 24 killed; 22 by `array-claimed-nils.test.ts`, 2 (a tested operand not held on the right; every operand held) by `claimed-nil-constant` and the files run with it. They remove or invert: each branch and each part of `consumedAt`; `to`, `listed` and the site, each ignored, and their order; `converts` always, never, the other way, of the left operand; the use dropped at a field, a tuple member, an element, a constant. Survivors, equivalent:
+  - the `&&` test of `consumedAt`: at both nils the emission refuses first; at one nil the result of an `&&` is an option, or the operands are held and `to` is not read.
+  - the nil of a one-nil option: `T | null` and `T | undefined` are one Lean type.
+- Affected tests: 153 files (every translate test that names a constant, `??`, a logic form or the run; the guards of every package) → 3013 passed. The package suite was not run (§9.2 rule 1).
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-203`, `gen-corpus-lean.mjs --check` (158 files), `gen-loop-examples.mjs --check`, `gen-tsir-goldens.mjs --check` → exit 0; the ten static steps, and steps 53, 74, 88 → exit 3 (its pass).
+- hub `packages/translate/src/expr.ts`: conflict with T-P6-190 (in progress, at `88308cc7c`), one hunk, the left operand in the `logic` form. Whoever lands second keeps both: `l = emitLeft(expr.l, ctx, consumed === undefined ? {} : { to: consumed })`.
+- Regenerated artifacts: unchanged. Baseline-only: yes. Flakes: none.
+- Deviations: `touches` + `expr.ts` (hub, shared 2/2), so that the rule is not written twice, and + `conversion-point-guard.test.ts`; both amended on `main` before the edit.
+- Open: filed T-P6-207 (`x?.[0]` at both nils is ill-typed Lean) and T-P6-208 (a result annotated with a variant alias is another record), both in plain code with no predicate, both loud.
