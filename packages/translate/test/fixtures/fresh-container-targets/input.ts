@@ -111,5 +111,5 @@ const spreadOf: R = { A: 6 }
 { const o = { x: [0] }; void [...o["x"]]; void { ...o["x"] }; const c = [{ A: 0 }]; void c.length; c[0]!.A = 90; const kept = [spreadOf]; void kept }
 export const spreadOfRead = (n: number): number => spreadOf.A + n
 const comparedOf: R = { A: 7 }
-{ const o = { x: { A: 0 } }; void ((o["x"]) === undefined); o["x"].A = 90; const kept = [comparedOf]; void kept }
+{ const o = { x: { A: 0 } }; void ((o["x"]) === undefined); void ((o["x"]) instanceof Date); o["x"].A = 90; const kept = [comparedOf]; void kept }
 export const comparedOfRead = (n: number): number => comparedOf.A + n
