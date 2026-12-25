@@ -104,3 +104,4 @@ An optional field (`!o?.q`), a chain bound to a `const` first, and `!o?.a` alone
 - R4: no regenerated artifact is listed or changed.
 - hub packages/translate/src/expr.ts: clean against T-P6-179 (`fixtures/README.md` conflicts, append-only)
 - Flakes: none
+- Second rebase, on `0ab96149f` (T-P6-179 merged meanwhile, same hub; again only `fixtures/README.md` by hand). The gate was run again on that tree, each exit 0: the `packages/translate` suite → 271 files, 4016 tests, record `773cfadae540b5d1`; the guards and the 8 named files; typecheck; `--touches-diff`; corpus, loop examples, `--check-fresh`; check-steps 74, 75; the static steps → exit 3. Only plan commits reached `main` after it.
