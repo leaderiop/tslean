@@ -3,7 +3,7 @@ id: T-P6-166
 title: "A variant of a tagged union in a tuple literal is refused at the union's tuple (TSL-E512)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf156-impl-T-P6-166
 claimed_at: 2026-12-25T02:12Z
 size: S
@@ -55,7 +55,7 @@ export const nil = (n: number): readonly [U | undefined, number] => [n > 0 ? { _
 - [x] `npx vitest run packages/translate/test/variant-in-tuple.test.ts` → exit 0, red before the fix: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A tuple member of type `unknown` narrowed at the read (T-P6-149).
@@ -82,3 +82,16 @@ export const nil = (n: number): readonly [U | undefined, number] => [n > 0 ? { _
 - Deviations: 1. The rule covers any tuple of the same length, not only a literal with a variant: the instruction asks for a conversion component by component, and spec 016 named `[number, Circle]` into `[number, Shape]`. 2. `touches` amended on `main` (0cb013d58): spec 008, 016 and README, `tuples.test.ts`, `convert.test.ts`; CCR-EL-386 reserved there. 3. `vitest.config.ts`: one `SPAWNING_TESTS` entry.
 - Open: T-P6-176 filed (a `Map` of one variant at a map of the union). The comment above the tuple case of `packages/front/src/ownership/exact.ts#missingField` still says that the translator has no tuple conversion; the code there is right and needed. Left alone, for the file is in the front package and outside `touches`.
 - Next: the reviewer runs the `packages/translate` suite once.
+
+### 2026-12-25T03:23Z · wf156-rev-T-P6-166 · review → done
+- Verdict: approved, merged under §9.2 (merge first, check after).
+- Diff: inside `touches` (`--touches-diff` exit 0), no tracker edit. Deviations 1 to 3 accepted: the instruction asks for a conversion component by component; the amendment is on `main` (0cb013d58); the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry.
+- Acceptance, re-run: `npx vitest run packages/translate/test/variant-in-tuple.test.ts packages/translate/test/convert.test.ts` → exit 0, 124 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; mutants below.
+- Mutations: 15 of my own on `tupleIntoTuple`, `namesItsType` and the length test, 13 killed. Survivor 1, the alias not unfolded in `namesItsType`: a missing row, added here (`a tuple with an alias of an option`, which kills it). Survivor 2, `depth` not incremented: equivalent for termination, since a type recursive through tuples alone is refused by the front end (`TSL-E118`, probed for an array, a map and an option) and any other cycle goes through a record, which counts.
+- Probes (throwaway, real Lean compiler, exit 0): about 30 functions, among them empty lists, sets, functions of fewer parameters (literal, local, through a tuple variable, returned), nested nils, a member at `unknown`, destructuring, a conditional, `map` with `as const`; 10 of them compared with Node, all equal. 12 functions whose tuple member would gain an optional field are all `TSL-E305`.
+- Pre-merge gate, on the tree rebased onto 737cfa21b: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 260 files, 3969 passed (record 4bfc8241a0fc5c7d); the 8 files the wave names → exit 0, 312 passed; `run-check --step` 10 11 12 13 53 60 70 74 82 83 84 85 86 88 → all ok (exit 3, its pass).
+- `main` moved (T-P6-168, a rename in `convert.ts`, the guard line of §9.2). On the tree rebased onto 481447e2e (`6be4722f21967c1c3759f186f2f4add6da1c8113`): the same steps without 88 → all ok; `tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 243 passed; the 77 files of `packages/translate/test` that mention a set, with `variant-in-tuple`, `convert`, `tuples`, `narrowed-to-some-variants`, `set-of-nils` and the 8 named files → exit 0, 89 files, 1808 passed. The whole suite was not repeated.
+- Spec: `check-registries`, `check-links`, `check-ccr` → exit 0 each. Rebase conflicts were in append-only rows only: both kept, EL-00 renumbered to 1.392 and EL-COMP-008 to 1.114.
+- Regenerated artifacts (R4): unchanged; the corpus and the DRT report are fresh.
+- Baseline-only: yes for what ran; no full check (§9.2).
+- Open, comments outside `touches` that still say a tuple has no conversion: `packages/front/src/ownership/exact.ts` (lines 664 and 734, held by T-P6-160) and `packages/translate/test/fixtures/annotated-pattern/input.ts` (line 52).
