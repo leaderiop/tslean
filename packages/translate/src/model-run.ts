@@ -1243,9 +1243,8 @@ class Run {
       return field === undefined ? undefined : fieldValueType(field)
     }
     if (e.k !== "index") return undefined
-    const tuple = tupleOfType(e.arr.type, decls)
-    if (tuple !== undefined) return e.index.k === "lit" && typeof e.index.value === "number" ? tuple.elems[e.index.value] : undefined
     const list = this.present(e.arr.type)
+    if (list.k === "tuple") return e.index.k === "lit" && typeof e.index.value === "number" ? list.elems[e.index.value] : undefined
     // A string's elements are its one-unit strings.
     return list.k === "array" ? list.elem : list.k === "str" ? list : undefined
   }
