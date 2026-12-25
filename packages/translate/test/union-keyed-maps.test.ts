@@ -101,8 +101,7 @@ describe("maps keyed by a union of string literals or a string enum (T-P6-186)",
     const { mod } = await fixture()
     const keyOf = (fn: string): string | undefined => {
       const type = paramType(mod, fn)
-      const map = type.k === "ref" ? mod.types.flatMap((d) => (d.id === type.decl && d.k === "alias" ? [d.type] : []))[0] : type
-      const key = map?.k === "map" ? map.key : undefined
+      const key = type.k === "map" ? type.key : undefined
       const decl = key?.k === "ref" ? mod.types.find((d) => d.id === key.decl) : undefined
       return decl?.k === "enum" ? [...decl.members].sort().join("|") : undefined
     }
