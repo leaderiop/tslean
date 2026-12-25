@@ -19,6 +19,8 @@ touches:
   - "packages/translate/test/fixtures/generic-nil-alias/**"
   - "fixtures/README.md"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
