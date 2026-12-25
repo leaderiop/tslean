@@ -1,17 +1,22 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { DEFAULT_LEAN_ROOT, isEmitterVocabulary } from "../src/lean-names.ts"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
-import { capturableNames, capturableSourceNames, freeCodecNames } from "./support/core-heads.ts"
+import { besideDeclarations, capturableNames, capturableSourceNames, capturableTypeNames, freeNames } from "./support/core-heads.ts"
 import { readTsirGoldens } from "./support/golden-source.ts"
+import { ONE_PATH, moduleOf } from "./support/translate-one.ts"
 
 /** T-P6-211: every Lean core name the translator writes with its namespace starts at `_root_` (T-P2-55). `xs?.[0]` was
  * written `Option.bind …` and `k in v` `Option.getDM …`: beside a module `option.ts` that declares `bind`, Lean read that
  * module's function. A list of the names to check misses the next one, so both checks reject every head a module can have:
  *  - the literals of `packages/translate/src`, which see a form no test translates;
  *  - the emitted text, which sees a name the source puts together: the corpus here, every translator fixture in
- *    `name-capture.test.ts`. The answers beside such modules are judged in `cross-module-ref.test.ts`. */
+ *    `name-capture.test.ts`.
+ * A name written with one component (`Except`, `Repr`) needs no `_root_` when it is vocabulary: a declaration of that name is
+ * renamed (T-P2-40). Every such name of a module's file is judged, in a function or a constant by `name-capture.test.ts`, in
+ * the rest of the file by `capturableTypeNames`. The answers beside such modules are judged in `cross-module-ref.test.ts`. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const SRC = join(REPO, "packages/translate/src")
@@ -34,13 +39,49 @@ describe("a Lean core name is written from `_root_` (T-P6-211)", () => {
     expect(Object.entries(files).flatMap(([file, text]) => capturableNames(text, DEFAULT_LEAN_ROOT).map((n) => `${file}: ${n}`))).toEqual([])
   })
 
-  it("a name with one component that a codec reads is vocabulary, so no enclosing module declares it", () => {
-    const { files, modules } = translate(readTsirGoldens(join(REPO, "fixtures/golden/tsir")).modules)
-    const free = new Set([...modules.values()].flatMap((m) => freeCodecNames(files[m.file]!, `${m.lean}.Codec`)))
-    expect([...free]).toContain("Except")
-    expect([...free].filter((name) => !isEmitterVocabulary(name, DEFAULT_LEAN_ROOT))).toEqual([])
-    const codec = (body: string): string => `x\nnamespace M.Codec\n  ${body}\nend M.Codec\n`
-    expect(freeCodecNames(codec('def dec_R (v : Later T.U) : Except E.F M.R := do\n    let f0 ← A.b "q" v\n    pure ({ n := f0 } : M.R)\n  def enc_T : T.U → X.Y\n    | .A r => fun k => id (r k v x.«a b»)'), "M.Codec")).toEqual(["Later", "Except", "pure", "id", "v"])
+  it("a name with one component that a type declaration or a codec reads is vocabulary, so no enclosing module declares it", () => {
+    const translation = translate(readTsirGoldens(join(REPO, "fixtures/golden/tsir")).modules)
+    const paths = [...translation.modules.keys()]
+    const read = new Set(paths.flatMap((path) => freeNames(besideDeclarations(translation, path))))
+    expect([...read]).toEqual(expect.arrayContaining(["Except", "pure", "Option", "some", "none"]))
+    expect(paths.flatMap((path) => capturableTypeNames(translation, path).map((name) => `${path}: ${name}`))).toEqual([])
+  })
+
+  it("the same in every kind of type declaration, most of which the corpus holds in no module", () => {
+    const ref = (name: string): TsirType => ({ k: "ref", decl: `t:${ONE_PATH}#${name}` }) as TsirType
+    const decl = (k: TsirTypeDecl["k"], name: string, parts: object): TsirTypeDecl => ({ k, id: `t:${ONE_PATH}#${name}`, name, ...parts }) as unknown as TsirTypeDecl
+    const record = (name: string, ...fields: readonly TsirType[]): TsirTypeDecl => decl("record", name, { exact: true, fields: fields.map((type, i) => ({ name: `f${i}`, type, optional: i === 1 })) })
+    const str: TsirType = { k: "str" }
+    const num: TsirType = { k: "num" }
+    const types = [
+      record("Plain", str, num),
+      record("Empty"),
+      decl("enum", "Mode", { members: ["a", "b"] }),
+      decl("typeofUnion", "Prim", { members: [str, num, { k: "bigint" }, { k: "bool" }] }),
+      decl("typeofUnion", "Listed", { members: [str, { k: "array", elem: str, readonly: true }] }),
+      decl("typeofUnion", "WithRecord", { members: [str, ref("Plain")] }),
+      record("Holder", ref("Prim"), { k: "bigint" }, { k: "option", some: { k: "bool" }, none: "undef" }, { k: "array", elem: num, readonly: true }, { k: "tuple", elems: [str, { k: "undef" }], readonly: true }),
+      record("Containers", ref("Prim"), { k: "void" }, { k: "map", key: str, value: num } as TsirType, { k: "set", elem: num } as TsirType, { k: "fn", params: [num], result: str, throws: null } as TsirType),
+      decl("union", "Tagged", { tagField: "_tag", variants: [{ tag: "A", record: `t:${ONE_PATH}#Plain` }, { tag: "Node", record: `t:${ONE_PATH}#Node` }] }),
+      record("Node", ref("Tagged"), ref("Node")),
+      decl("alias", "Named", { target: { k: "option", some: ref("Prim"), none: "undef" } }),
+      decl("alias", "Endless", { target: { k: "array", elem: ref("Endless"), readonly: true } }),
+    ]
+    const translation = translate([moduleOf(ONE_PATH, { types })])
+    const text = besideDeclarations(translation, ONE_PATH)
+    for (const line of [/^structure /m, /^inductive /m, /^mutual$/m, /^ {2}structure /m, /^ {2}inductive /m, /^abbrev /m, /^opaque /m, /^def \S+\.tsTypeof/m, /^def \S+\.tsTag/m, /^ {2}deriving /m]) expect(text).toMatch(line)
+    expect(new Set(freeNames(text))).toEqual(new Set(["TsLean", "Repr", "BEq", "Option", "List", "Bool", "Int", "Unit", "some", "none", "Except", "pure"]))
+    expect(capturableTypeNames(translation, ONE_PATH)).toEqual([])
+    const { file } = translation.modules.get(ONE_PATH)!
+    const derivingMore = { ...translation, files: { ...translation.files, [file]: translation.files[file]!.replace("deriving Repr, BEq", "deriving Repr, BEq, Hashable") } }
+    expect(capturableTypeNames(derivingMore, ONE_PATH)).toEqual(["Hashable"])
+  })
+
+  it("the one-component check: what a declaration reads, and what it declares or binds", () => {
+    expect(freeNames("import TsLean.Value\nopen TsLean\nnamespace M.N\nmutual\n  structure Record_R where\n    f0 : (Option Later)\n    «at» : M.N.T\n    unit : Unit := ()\n    deriving Repr, Hashable\nend\nend M.N")).toEqual(["TsLean", "Option", "Later", "Unit", "Repr", "Hashable"])
+    expect(freeNames("/-- `Doc` -/\ninductive Sum_S where\n  | string (v : TsLean.JsString)\n  | Eq (v : Foo)\n  deriving DecidableEq -- Note\nabbrev Alias_A := Bool\nopaque Alias_B : Type")).toEqual(["Foo", "DecidableEq", "Bool"])
+    expect(freeNames("def Sum_S.tsAs_x : M.Sum_S → Option Foo\n  | .x v => some v\n  | Later k => k\n  | _ => none")).toEqual(["Option", "Foo", "some", "Later", "none"])
+    expect(freeNames('def dec_R (v : Later T.U) : Except E.F M.R := do\n    let f0 ← A.b "q" v\n    pure ({ n := f0 } : M.R)\n  partial def enc_T : T.U → X.Y\n    | .A r => fun k => id (g (ε := Empty) r k v x.«a b»)')).toEqual(["Later", "Except", "pure", "id", "g", "Empty", "v"])
   })
 
   it("each `_root_.` name of the sources is one the check reports without its `_root_`", () => {

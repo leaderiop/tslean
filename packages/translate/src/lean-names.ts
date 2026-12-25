@@ -151,6 +151,9 @@ export const EMITTER_VOCABULARY: ReadonlySet<string> = new Set([
   // The result type of a record's or a union's decoder (`codec.ts`): a module
   // `a.ts` that declares `Except` encloses the codecs of `a/inner.ts` (T-P6-211).
   "Except",
+  // The classes a structure or an inductive derives (`deriving Repr, BEq`; `type-decls.ts`, `typeof-unions.ts`): in
+  // `a/inner.ts`, Lean asks for a handler of the function `Repr` that `a.ts` declares, and there is none (T-P6-211).
+  "Repr", "BEq",
   // The library and corpus namespaces (`TsLean.JsNum.add`; every reference
   // to a module declaration, `TsLeanCorpus.Apps.M.f`, T-P2-55) and the
   // library's `throwJs`.

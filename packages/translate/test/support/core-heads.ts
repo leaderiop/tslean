@@ -1,5 +1,8 @@
 import { SyntaxKind, createScanner } from "typescript/unstable/ast"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
+import { EMITTER_VOCABULARY } from "../../src/lean-names.ts"
+import type { Translation } from "../../src/translation.ts"
+import { declarationLines } from "./translate-one.ts"
 
 /** The rule of T-P2-55 on Lean core names, as two checks (T-P6-211): a name written with its namespace (`Option.map`) is
  * resolved inside the enclosing namespaces first, so a sibling module `option.ts` (`<Parent>.Option`) that declares `map`
@@ -33,25 +36,46 @@ const codeOf = (lean: string): string =>
 export const capturableNames = (lean: string, root: string, locals: ReadonlySet<string> = new Set()): readonly string[] =>
   capturable(codeOf(lean), new Set(["TsLean", root, ...locals]))
 
-const KEYWORDS = new Set(["def", "do", "fun", "let", "match", "with", "if", "then", "else", "mutual", "end", "partial", "true", "false", "partial_fixpoint", "termination_by", "structural"])
+const KEYWORDS = new Set([
+  "import", "open", "variable", "namespace", "mutual", "end", "def", "partial", "structure", "inductive", "abbrev", "opaque", "where", "deriving", "Type",
+  "do", "fun", "let", "match", "with", "if", "then", "else", "true", "false", "partial_fixpoint", "termination_by", "structural",
+])
 
-/** The names with one component that the codecs of an emitted module file read and do not bind. A declaration of an enclosing
- * module captures such a name, so each must be vocabulary, which renames that declaration (T-P2-40). The names of the
- * other declarations are checked in `name-capture.test.ts`. */
-export function freeCodecNames(lean: string, codecNamespace: string): readonly string[] {
-  const from = lean.indexOf(`\nnamespace ${codecNamespace}\n`)
-  if (from < 0) return []
-  const block = codeOf(lean.slice(from, lean.indexOf(`\nend ${codecNamespace}\n`, from)))
-  const word = "[\\p{L}_][\\p{L}\\p{N}_'?!]*"
-  const free: string[] = []
-  // Each definition binds its own names: a parameter, a `let`, the names of a `fun` and of a `match` arm's pattern.
-  for (const chunk of block.split(/\n(?=\s*(?:partial )?def )/).slice(1)) {
-    const bound = new Set([...chunk.matchAll(new RegExp(`(?<=\\(|let )(${word})(?= :| ←)`, "gu"))].map((m) => m[1]!))
-    for (const pattern of chunk.matchAll(/(?:fun|\|) ([^|\n]*?) =>/g)) for (const m of pattern[1]!.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_.'»])${word}(?!\\.)`, "gu"))) bound.add(m[0])
-    for (const m of chunk.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_.'»«])(${word})(?![\\p{L}\\p{N}_.'?!])(?!\\s*:=)`, "gu"))) if (!bound.has(m[1]!) && !KEYWORDS.has(m[1]!)) free.push(m[1]!)
-  }
-  return free.filter((name) => !/^(?:enc|encS|dec)_/.test(name))
+const WORD = "[\\p{L}_][\\p{L}\\p{N}_'?!]*"
+/** A name with one component that is no part of a longer name. */
+const ALONE = `(?<![\\p{L}\\p{N}_.'»])${WORD}(?![\\p{L}\\p{N}_.'?!])`
+/** Where a name is declared or is a label, not read: the name of a declaration, a structure's field, a constructor of an
+ * inductive, a field of a structure value or a named argument (`{ n := f0 }`, `(ε := ε)`). */
+const DECLARED = new RegExp(`(?<=\\b(?:def|structure|inductive|abbrev|opaque) )${WORD}|(?<=^ +)${WORD}(?= : )|(?<=^ +\\| )${WORD}(?= \\()|(?<=[{(,] *)${WORD}(?= :=)`, "gmu")
+
+/** The names with one component that `lean`, declarations of an emitted module file, reads and does not bind. A declaration
+ * of an enclosing module captures such a name, so each must be vocabulary, which renames that declaration (T-P2-40). */
+export function freeNames(lean: string): readonly string[] {
+  // Each declaration binds its own names: a parameter, a `let`, the names of a `fun` and of a `match` arm's pattern. In a
+  // pattern the emission's binders are lower-case; a capitalised word there is a constructor, read.
+  return codeOf(lean).split(/\n(?=\s*(?:partial )?(?:def|structure|inductive|abbrev|opaque) )/).flatMap((chunk) => {
+    const read = chunk.replace(DECLARED, "«»")
+    const bound = new Set([...read.matchAll(new RegExp(`(?<=\\(|let )(${WORD})(?= :| ←)`, "gu"))].map((m) => m[1]!))
+    for (const pattern of read.matchAll(/(?:fun|\|) ([^|\n]*?) =>/g)) for (const [name] of pattern[1]!.matchAll(new RegExp(ALONE, "gu"))) if (!/^\p{Lu}/u.test(name)) bound.add(name)
+    return [...read.matchAll(new RegExp(ALONE, "gu"))].map(([name]) => name).filter((name) => !bound.has(name) && !KEYWORDS.has(name))
+  })
 }
+
+/** The text of a module's file apart from its emitted functions and constants, which the validator of `name-capture.test.ts`
+ * judges: the header, the type declarations with their helpers and `deriving` clauses, and the codecs. It is what is LEFT of
+ * the file, so a part the emission adds is judged here without being named. */
+export function besideDeclarations(translation: Translation, path: string): string {
+  const text = translation.files[translation.modules.get(path)!.file]!
+  const lines = text.split("\n")
+  for (const d of translation.declarations.values()) {
+    if (d.module === path && d.kind !== "type" && d.status === "emitted") lines.fill("", d.leanLine - 1, d.leanLine - 1 + declarationLines(translation, d, text).length)
+  }
+  return lines.join("\n")
+}
+
+/** The names of {@link besideDeclarations} an enclosing module could declare: read with one component, not vocabulary. */
+export const capturableTypeNames = (translation: Translation, path: string): readonly string[] =>
+  freeNames(besideDeclarations(translation, path)).filter((name) => !EMITTER_VOCABULARY.has(name))
 
 /** A string or template literal of a TypeScript source, each `${…}` as {@link HOLE}. */
 interface Literal {

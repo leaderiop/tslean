@@ -9,7 +9,7 @@ import { translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
 import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, namespacePrefix as prefixOf, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
-import { capturableNames, freeCodecNames } from "./support/core-heads.ts"
+import { capturableNames, capturableTypeNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { declarationLines } from "./support/translate-one.ts"
 
@@ -33,8 +33,9 @@ const namespacePrefix = (path: string): string => prefixOf(path, DEFAULT_LEAN_RO
  *    the same holds after renaming each source local to each invented name
  *    of its declaration (adversarial spellings).
  * 3. Over the fixtures too (T-P6-211; the corpus is `core-name-guard.test.ts`'s):
- *    no emitted file holds a name a module can capture, and what a codec reads
- *    unqualified is vocabulary. */
+ *    no emitted file holds a name a module can capture, and what the rest of a
+ *    module's file (the type declarations, the codecs) reads unqualified is
+ *    vocabulary. */
 
 const DIR = "packages/translate/test/fixtures/name-capture"
 const INPUT = `${DIR}/input.ts`
@@ -280,7 +281,10 @@ function checkModule(mod: TsirModule, translation: Translation, problems: string
     inventedCount += outcome.invented.length
     const chunk = declarationLines(translation, outcome, text).join("\n")
     const head = /^\s*def ([^\s]+)/.exec(chunk)
-    if (head === null) continue
+    if (head === null) {
+      problems.push(`${label} ${outcome.id}: its text starts with no \`def\`, so no name of it is judged`)
+      continue
+    }
     const name = head[1]!
     const fn = outcome.kind === "function" ? mod.functions.find((f) => f.id === outcome.id) : undefined
     const constant = outcome.kind === "constant" ? mod.constants.find((c) => c.id === outcome.id) : undefined
@@ -452,9 +456,7 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
       for (const mod of program.modules) checkModule(mod, translation, problems, mod.path)
       const locals = new Set([...sourceLeanNames(program.modules, DEFAULT_LEAN_ROOT)].filter((name) => !isEmitterVocabulary(name, DEFAULT_LEAN_ROOT)))
       for (const [file, text] of Object.entries(translation.files)) for (const name of capturableNames(text, DEFAULT_LEAN_ROOT, locals)) problems.push(`${dir} ${file}: \`${name}\` is not written from \`_root_\``)
-      for (const m of translation.modules.values()) {
-        for (const name of freeCodecNames(translation.files[m.file]!, `${m.lean}.Codec`)) if (!isEmitterVocabulary(name, DEFAULT_LEAN_ROOT)) problems.push(`${dir} ${m.path}: a codec reads \`${name}\`, which is not vocabulary`)
-      }
+      for (const path of translation.modules.keys()) for (const name of capturableTypeNames(translation, path)) problems.push(`${dir} ${path}: a type declaration or a codec reads \`${name}\`, which is not vocabulary`)
     }
     expect(problems).toEqual([])
   })
