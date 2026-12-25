@@ -8,6 +8,7 @@ import type { TypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { exactLiteralText } from "../lower/literal-text.ts"
 import { isEsDeclaration, isEsLibraryPath } from "../origin.ts"
+import { isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { caches, declarations, noteDeclSite } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
@@ -563,17 +564,19 @@ export const isMapKey = (t: TsirType): boolean =>
   t.k === "num" || t.k === "str" || t.k === "bool" ||
   (t.k === "lit" && typeof t.value !== "object")
 
-/** Whether no `TsLean.JsKey` constructor (`num`, `str`, `bool`) holds a primitive of this type (T-P6-168). An object type is
- * not judged here: a set of objects is R-Identity's (`TSL-E304`), which also drops the visited set of a walk. */
-const isKeylessPrimitive = (t: TsirType): boolean =>
-  t.k === "undef" || t.k === "null" || t.k === "option" || t.k === "bigint"
+/** Whether a type is of primitives of which no `TsLean.JsKey` constructor (`num`, `str`, `bool`) holds every one (T-P6-168).
+ * An object type, and so an option of one, is not judged here: a set of objects is R-Identity's (`TSL-E304`), which also
+ * drops the visited set of a walk. What an option holds is therefore judged by R-Identity's own predicate. */
+const isKeylessPrimitive = (ctx: TypeMapContext, t: TsirType): boolean =>
+  t.k === "undef" || t.k === "null" || t.k === "bigint" ||
+  (t.k === "option" && isPrimitiveIdentityType(t.some, { isEnumDecl: (decl) => declarations(ctx).get(decl)?.k === "enum" }))
 
 /** The type of a `Set` or `ReadonlySet` of `elem`, or its refusal: the model reads the elements of a set out of its
  * `JsKey`s, so one that no key holds would be missing from the set (`[...s]` over a `Set<undefined>` was empty). */
 export function mapSetOf(ctx: TypeMapContext, elem: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
   const mapped = mapType(ctx, elem, at, depth + 1)
   if (isDiagnostic(mapped)) return mapped
-  if (isKeylessPrimitive(mapped)) return typeDiagnostic(ctx, "TSL-E113", at, `set element type ${ctx.adapter.typeText(elem)}`)
+  if (isKeylessPrimitive(ctx, mapped)) return typeDiagnostic(ctx, "TSL-E113", at, `set element type ${ctx.adapter.typeText(elem)}`)
   return { k: "set", elem: mapped }
 }
 

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-168: the model reads the elements of a set out of its `JsKey`s (`num`, `str`, `bool`), so a set of `undefined`,
- * `null`, an option or a bigint was read as a set of strings and was silently empty. Its type is refused `TSL-E113`. */
+ * `null`, an option of a primitive or a bigint was read as a set of strings and was silently empty. Its type is refused `TSL-E113`. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/front/test/fixtures/set-of-nils"
@@ -20,6 +20,9 @@ const REFUSED: Readonly<Record<string, readonly [argument: unknown, node: unknow
   loopOption: [new Set([1, undefined]), 2, "number | undefined"],
   spreadNullable: [new Set(["a", null]), 2, "string | null"],
   spreadBothNils: [new Set([undefined, null]), 2, "number | null | undefined"],
+  spreadEnumOption: [new Set(["low", undefined]), 2, "Level | undefined"],
+  spreadLiteralsOption: [new Set(["a", undefined]), 2, "\"a\" | \"b\" | undefined"],
+  spreadBigintOption: [new Set([1n, undefined]), 2, "bigint | undefined"],
   spreadBigint: [new Set([1n]), 1, "bigint"],
   throughAlias: [NIL, 1, "undefined"],
   throughOptionAlias: [new Set([undefined]), 1, "number | undefined"],
@@ -64,6 +67,18 @@ describe("a set whose elements no JsKey holds (T-P6-168)", () => {
     expect(kept).toHaveLength(9)
     expect(kept.filter((o) => o.status !== "extracted")).toEqual([])
     expect(outcome(`v:${FILE}#objects`)).toMatchObject({ status: "refused", codes: ["TSL-E304"] })
+  })
+
+  it("a set of an option of an object is left to R-Identity: refused TSL-E304 where it is used, and its type is mapped", () => {
+    expect(outcome(`v:${FILE}#optionalObjects`)).toMatchObject({ status: "refused", codes: ["TSL-E304"] })
+    expect(outcome(`t:${FILE}#Holder`)).toMatchObject({ status: "typeOnly", codes: [] })
+    expect(outcome(`v:${FILE}#unreadField`)).toMatchObject({ status: "extracted", codes: [] })
+  })
+
+  it("the visited set of a walk is dropped at an option of its node too", () => {
+    expect(outcome(`v:${FILE}#walk`)).toMatchObject({ status: "extracted", codes: [] })
+    const walk = program.modules.find((m) => m.path === FILE)!.functions.find((f) => f.name === "walk")!
+    expect(walk.body.map((s) => (s.k === "let" ? s.name : s.k))).toEqual(["out", "stack", "loop", "return"])
   })
 
   it("an element type that is refused itself keeps its own code", () => {

@@ -6,6 +6,9 @@ export function loopNull(s: ReadonlySet<null>): number { let n = 0; for (const x
 export function loopOption(s: ReadonlySet<number | undefined>): number { let n = 0; for (const x of s) n++; return n }
 export function spreadNullable(s: Set<string | null>): number { const xs = [...s]; return xs.length }
 export function spreadBothNils(s: Set<number | undefined | null>): number { const xs = [...s]; return xs.length }
+export function spreadEnumOption(s: Set<Level | undefined>): number { const xs = [...s]; return xs.length }
+export function spreadLiteralsOption(s: Set<"a" | "b" | undefined>): number { const xs = [...s]; return xs.length }
+export function spreadBigintOption(s: Set<bigint | undefined>): number { const xs = [...s]; return xs.length }
 export function spreadBigint(s: ReadonlySet<bigint>): number { const xs = [...s]; return xs.length }
 
 // An alias's target is mapped from its syntax, another path than a parameter's type.
@@ -38,6 +41,28 @@ export function keptOptionalSet(s: Set<string> | undefined): number { return s =
 // A set of objects keeps the refusal of R-Identity.
 export interface Point { readonly x: number }
 export function objects(s: Set<Point>): number { const xs = [...s]; return xs.length }
+
+// So does a set of an option of an object (review finding 1): its type is mapped, and only a use of the set is refused.
+export function optionalObjects(s: Set<Point | undefined>): number { const xs = [...s]; return xs.length }
+export interface Holder { readonly n: number; readonly s: ReadonlySet<Point | undefined> }
+export function unreadField(h: Holder): number { return h.n }
+
+// The visited set of an explicit-stack walk, as in `explicit-stack-walk/input.ts`, at an option of its node.
+export interface Node { readonly name: string; readonly next: ReadonlyArray<Node> }
+export const walk = (self: Node): ReadonlySet<string> => {
+  const out = new Set<string>()
+  const seen = new Set<Node | undefined>()
+  const stack: Array<Node> = [self]
+  while (stack.length > 0) {
+    const current = stack.pop()
+    if (current === undefined) continue
+    if (seen.has(current)) continue
+    seen.add(current)
+    out.add(current.name)
+    for (const n of current.next) stack.push(n)
+  }
+  return out
+}
 
 // An element type that is refused itself keeps its own code.
 export type Symbols = Set<symbol>
