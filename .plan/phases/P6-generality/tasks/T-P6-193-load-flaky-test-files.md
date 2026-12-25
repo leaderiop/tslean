@@ -3,7 +3,7 @@ id: T-P6-193
 title: "Four test files fail again and again under load"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf166-impl-T-P6-193
 claimed_at: 2026-12-25T06:07Z
 size: M
@@ -48,7 +48,7 @@ A test of these files fails only when the code is wrong, not when the machine is
 - [x] For each changed test, the defect it guards against, planted by hand, still makes it fail; the handoff lists each as `mutation → killing test`
 - [x] The four files pass at a 1-minute load above 40, five runs each, with the load recorded
 - [x] `node scripts/check-plan.mjs` → exit 0
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Pitfalls
 - A rare failure can be a real race in the runner or in the queue. Rule that out before calling it load.
@@ -96,3 +96,24 @@ A test of these files fails only when the code is wrong, not when the machine is
   - The 20,000-function row takes about 1.4 times as long as before. Its budget in check-step 68 (parked, D-21) is 55,210 ms before margin and load; look at it when that step runs again.
   - `FLAKY_TESTS` in `scripts/mutation-ledger.mjs` still lists `scale-sweep` for wall-clock bounds. Not in the touches.
 - Next: the reviewer can read the quotients of a run with `TSL_SCALE_LOG=<file>`.
+
+### 2026-12-25T09:34Z · wf166-rev-T-P6-193 · review → done
+- Verdict: approved. Only the four test files and this file changed; no test is skipped, none has a retry.
+- Deviations judged:
+  - T-P6-196 is a defect of the gate, not load: `leakyExit` in a shared worker leaves one fault when the settle is asked for at once, and none when it is asked for 1 s later (own probe at the runner). It is filed, critical-path, and T-P6-EXIT waits on it. The row of this task exits inside the settle by construction, so it stands for what its title says.
+  - 2 cases instead of 3 in the "never answers" row: accepted, the same property.
+  - Growth bound 7 of the chain: my five runs measured 3.53 to 4.49.
+- Acceptance, re-run on the branch rebased onto `cf3beb8d2`, five runs of each file, `scale-sweep` beside the other three: 20 of 20 exit 0 (131, 68, 44 and 32 passed). Load at the start of the runs 24 to 69: 11 of the 20 started above 40, and 8 of these were above 40 at the end too. The other nine started at 24 to 38, so the implementer's five runs above 40 per file stand for the rest of that line.
+- Mutations of my own, 10 by hand, 9 killed (`mutation → killing test`):
+  - `check-slots.mjs`: the pause of the load guard used by the idle guard → five rows, "enough of both does not end the pause" among them · memory bound 0.2 GiB lower → "an idle processor and little memory" · the reason never written to the ticket → 13 rows · the pause 200 ms short → "the next run waits until the previous start shows in the load"
+  - `run.ts`: no final settle in the gate → both shared-worker rows
+  - `tsrunner.ts`: `afterCall` of a settle death lost → F9 exit, and "the exit does not touch the NEXT call" · the settle request uses the default bound → the chain, nested 30+30, F7 (per-module) · the settle bound halved → "a pending interval makes the settle last its bound and no longer"
+  - `tsapi.ts`: one more question in eight → 20,000 functions (round trips 21.12)
+  - Survivor: the settle bound × 1.6. F7 fails an overrun from 1.8 on (before: from 1.6). That is the price of the room for a stalled worker; ×1.9 is killed (implementer), and a bound of its own value is pinned by "defaults to DEFAULT_SETTLE_MS". Accepted.
+- Pre-merge gate (§9.2) on the branch rebased onto `295bf7045`:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/drt` → exit 0, 534 passed; `packages/front` → exit 0, 10215 passed; `packages/cli` → exit 0, 993 passed
+  - static steps → exit 3 (their pass); source guards, the eight named files, `heavy-queue` and `mutation-ledger` → exit 0, 639 passed in 22 files
+  - No check-step reads these test files; R4: no regenerated artifact.
+- `main` moved to `b8c81461f` (T-P6-195, front and translate): the four files again → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan --touches-diff T-P6-193` → exit 0; tracker diff empty. Tree `b0697655998f275e274f0db95235d247d7924a2f` before this entry.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Baseline-only: no full check run.
+- Review commits: none in the tests.
