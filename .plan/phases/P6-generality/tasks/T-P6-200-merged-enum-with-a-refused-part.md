@@ -3,7 +3,7 @@ id: T-P6-200
 title: "A string enum declared in two parts, one of which holds `1e999`, is extracted at its uses with the values of the other part alone"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf169-impl-T-P6-200
 claimed_at: 2026-12-25T08:23:47Z
 size: S
@@ -67,9 +67,9 @@ In `g1.ts`, `members` of `Glob` is `["g1"]`, though `"g2"` is a value of it, and
 3. An enum with a part in another file holds the values of every part, or is refused at its uses; the parts of the other file count as those of the same file do, for a number and for `1e999` too.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/merged-enum-refused-part.test.ts packages/front/test/string-enum-values.test.ts packages/front/test/numeric-literal-range.test.ts` → exit 0
-- [ ] the `--check` of the goldens, corpus and loop generators → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/front/test/merged-enum-refused-part.test.ts packages/front/test/string-enum-values.test.ts packages/front/test/numeric-literal-range.test.ts` → exit 0
+- [x] the `--check` of the goldens, corpus and loop generators → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -77,3 +77,30 @@ In `g1.ts`, `members` of `Glob` is `["g1"]`, though `"g2"` is a value of it, and
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T09:12Z · wf169-impl-T-P6-200 · in-progress → review
+- Did:
+  - `types/collect.ts`: pass 3 reads every part of an enum (`declarationsOf` its symbol) for each part of the file, those of another script or of a `declare module` block included. The declaration holds the values of all parts, in the checker's order of them. A number in any part refuses each part `TSL-E114` and declares nothing. A part that cannot be read (`1e999`: `TSL-E218`; any other contained panic: `TSL-E241`) sets every part of the file aside, so none registers the name and a use meets the refusal of the one-part form. The member names of every part are registered as refused, those after a member without a value included (`enum M { A, B = "b" }` missed `M.B`, also in one part).
+  - `types/context.ts`, `types/classes.ts`: the checker gives a member the enum of its own file as parent, without the parts of other files, so `isOwnTopLevel` did not take `GlobNum.C` of `global-b.ts` for the enum of `global-a.ts`. The collection records the parts (`enumParts`, journaled) and `isOwnTopLevel` reads them.
+- Red first (before the change, same fixture): `infLast`, `infFirst`, `infKeys`, `lateMember`, `bareMember`, `globNumA`, `globNumMemberA`, `globInfA`, `augNum`, `augInf` `extracted`; `members` `["a"]` for `InfLast`, `InfFirst`, `LateLast`, `LateFirst`, `GlobNum`, `GlobInf`, `AugNum`, `AugInf`; `Glob` `["g1","ab"]` in one file and `["g2","ab"]` in the other; `Aug` `["a1"]`.
+- Acceptance (code tree of c75fbf543, base e25b69711):
+  - `npx vitest run packages/front/test/merged-enum-refused-part.test.ts packages/front/test/string-enum-values.test.ts packages/front/test/numeric-literal-range.test.ts` → exit 0, 40 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → exit 0 each
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Gates, same tree: the 14 affected front test files (the three above, `panic-survivors`, `types`, `types-detached`, `merged-declaration-outcome`, `lower-panic`, `lower-panic-classes`, `own-nested-class-types`, `type-decl-spans`, `type-map-checkpoint`, `record-identity`, `imported-class-types`) → exit 0, 466 passed; `tests/vitest-projects.test.ts` → exit 0; `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-200` → exit 0; check-steps `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `12-fixture-types` → exit 0 each. No whole package suite (§9.2: the reviewer's).
+- Tree: `cb3a615993264e0735430e9f495d6922bbe10c12`; base e25b69711. This entry is the only later change.
+- Baseline-only: no full check was run.
+- Probes: 12 mutants, 12 killed. All by `merged-enum-refused-part.test.ts`:
+  - only the own part read → `InfLast`, `Glob` and 11 more; no filter on enum parts → `Tone` (a namespace of the name) and 15 more
+  - no re-throw for a part set aside → the one-panic test; re-throw for every enum → 11 tests
+  - member names of the own part only, `enumParts` not recorded, `enumParts` not read → `globNumOtherA`
+  - `enumParts` alone read (not the module's statements) → 4 tests over the three files run
+  - a member without a value, or a number, leaves the enum a string enum → `Bare`; the six `TSL-E114` rows
+  - values of the last part only → `Glob`, `Aug`; verdict of the last part only → `LateFirst`, `Bare`
+- Regenerated artifacts: unchanged.
+- Flakes: none. An earlier version asked the checker for the merged enum in `isOwnTopLevel`; `lower-panic.test.ts` ("every contained read … is reached") refused its two reads, also alone, and `enumParts` replaced them.
+- Deviations:
+  1. The claim was made at 14.8 % idle processor, under the 25 % of §14: the script printed the status and claimed without waiting for it. The claim itself met §3 and §5.
+  2. `touches` amended twice on `main` before the edit (§6 step 3): `types/classes.ts`, `types/context.ts`.
+- Open: in a third file that declares no part, `GlobNum` is refused `TSL-E103` (a union of a string and a number) and `GlobInf` `TSL-E218`, and `Glob` is the enum of its three values: refused or complete (a probe, not in the fixture).
+- Next: the message of a part refused for the `1e999` of another part names the enum itself ("InfLast: it depends on `InfLast`, which spells `1e999`"): true of the merged enum, and it points to the declaration to change.
