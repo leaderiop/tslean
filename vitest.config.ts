@@ -187,6 +187,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/narrow-translator-refusals.test.ts",
   "packages/translate/test/narrowed-nilable-variant.test.ts",
   "packages/translate/test/narrowed-to-nil.test.ts",
+  "packages/translate/test/narrowed-to-some-variants.test.ts",
   "packages/translate/test/narrowing-filters.test.ts",
   "packages/translate/test/narrowing-find.test.ts",
   "packages/translate/test/nested-option.test.ts",

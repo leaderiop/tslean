@@ -29,6 +29,7 @@ import type { TypeofUnionDecl } from "./typeof-unions.ts"
  *    `none` (front `missingOnWidening` reports the same first path, so exactness refuses them unless the value is exact);
  *  - record → union: the variant constructor, when the source is the variant's own record; or, for a separately
  *    declared record, the variant its discriminant names, rebuilt into the variant's record, then injected;
+ *  - union → another union that holds all its variants, each of one Lean record: constructor by constructor (T-P6-164);
  *  - a member kind → a union of primitive members (`string` → `string | number`): the constructor of its `typeof` tag;
  *    one such union → another holding every kind it holds: rebuilt constructor by constructor (T-P6-08);
  *  - option → option (`Option.map`), a value → option (`some`), `undefined` / `null` → option (`none`);
@@ -111,6 +112,7 @@ export function siteOf(flows: DeclFlows, expr: TsirExpr): FlowSite | undefined {
 // ---------------------------------------------------------------------------
 
 type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
+type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
 interface Rebuild {
   readonly apply: (term: string) => string
@@ -384,6 +386,7 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
       if (own !== undefined && own.union.id === target.id) {
         return { apply: (term) => `(${ctorName(scope.lean, target, own.tag)} ${term})`, absent: [] }
       }
+      if (source.k === "union") return unionIntoUnion(source, target, scope, depth, calling)
       if (source.k !== "record") return undefined
       // A record of ANOTHER declaration: the variant its discriminant names, rebuilt into the variant's record.
       const tag = tagOfRecord(source, target.tagField, decls)
@@ -431,6 +434,24 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   if (dst.k === "fn" && src.k === "fn") return etaFunction(src, dst, scope, depth, calling)
 
   return undefined
+}
+
+/** A value of the tagged union `from` into another tagged union that holds all its variants (`NotB` into `Shape`, T-P6-164),
+ * under a `match` on `from`'s constructors: each variant takes the constructor of its tag. `undefined` when `into` lacks a
+ * variant, or holds it at a record that is another Lean type (a wider field, a variant that holds its own union). */
+function unionIntoUnion(from: UnionDecl, into: UnionDecl, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const recordOf = (record: string): TsirType => ({ k: "ref", decl: record }) as TsirType
+  for (const variant of from.variants) {
+    const target = into.variants.find((v) => v.tag === variant.tag)
+    if (target === undefined || plan(recordOf(variant.record), recordOf(target.record), scope, depth + 1, calling) !== "identity") return undefined
+  }
+  return {
+    apply: (term) => {
+      const v = scope.names.fresh("v")
+      return `(match ${term} with ${from.variants.map(({ tag }) => `| ${ctorName(scope.lean, from, tag)} ${v} => ${ctorName(scope.lean, into, tag)} ${v}`).join(" ")})`
+    },
+    absent: [],
+  }
 }
 
 /** The success value of an `Effect.gen` block whose returns TypeScript inferred as a union of object literals

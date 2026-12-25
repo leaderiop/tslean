@@ -318,6 +318,9 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   // read of it is `memberFieldReceiver`'s).
   const intersection = declaredUnion === undefined ? undefined : memberNarrowing(declaredUnion, useType, ctx)
   if (intersection !== undefined) refuseMemberWhole(intersection)
+  // Read at the union of some of its variants (`u` after `u.k !== "b"`, T-P6-164).
+  const some = declared === undefined ? undefined : someVariants(declared, useType, `${name}_some`, ctx)
+  if (some !== undefined) return some(ctx.lean.ref(id))
   // A union of primitive members read at one of its kinds (`x` inside `if (typeof x === "string")`, T-P6-08): the member
   // is extracted like a variant, a wrong narrowing a model failure.
   const member = declared === undefined ? undefined : typeofNarrowing(declared, useType, declsOf(ctx), ctx.lean)
@@ -358,7 +361,9 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   const optionIntersection = optionUnion === undefined ? undefined : memberNarrowing(optionUnion, useType, ctx)
   if (optionIntersection !== undefined) refuseMemberWhole(optionIntersection)
   const bound = bindMonadic(`${name}_some`, `${someOf}.getDM (${NARROW_FAIL})`, ctx)
-  return { bindings: [bound.binding], doc: ident(bound.name) }
+  // `Option U` read at the union of some variants of `U` (T-P6-164): unwrapped, then narrowed to them.
+  const optionSome = declared.k === "option" ? someVariants(declared.some, useType, `${name}_some`, ctx)?.(bound.name) : undefined
+  return { bindings: [bound.binding, ...(optionSome?.bindings ?? [])], doc: optionSome?.doc ?? ident(bound.name) }
 }
 
 type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
@@ -877,15 +882,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
       // on a value declared at a variant it is that variant's literal. A `?.` on
       // either changes nothing: the receiver is present.
+      // Narrowed from a place stored at the union, to one variant or to some (T-P6-164): the tag of the value stored
+      // there (T-P6-145), through a `?.` too when the checker narrowed the nils away.
+      const storedTag = expr.obj.type.k === "option" ? undefined : storedUnionTag(expr.obj, expr.name, ctx)
+      if (storedTag !== undefined) return storedTag
       const tagged = unionOf(expr.obj.type, declsOf(ctx))
       if (tagged !== undefined && expr.name === tagged.tagField) {
         const objTag = emitExpr(expr.obj, ctx)
         return { bindings: objTag.bindings, doc: raw(`(${tagFnName(ctx.lean, tagged)} ${arg(objTag.doc)})`) }
       }
-      // Narrowed from a place stored at the union: the tag of the value stored there (T-P6-145), through a `?.` too when
-      // the checker narrowed the nils away.
-      const storedTag = expr.obj.type.k === "option" ? undefined : storedUnionTag(expr.obj, expr.name, ctx)
-      if (storedTag !== undefined) return storedTag
       const narrowedTag = variantOf(expr.obj.type, declsOf(ctx))
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
         // The receiver is still evaluated: a call may throw, and a cast to the variant may fail.
@@ -990,6 +995,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // A path narrowed by a type predicate to an intersection, read whole (T-P6-42), as for a local (`narrow`).
         const pathMember = storedUnion === undefined ? undefined : memberNarrowing(storedUnion, expr.type, ctx)
         if (pathMember !== undefined) refuseMemberWhole(pathMember)
+        // A path narrowed to the union of some variants (T-P6-164), as for a local.
+        const pathSome = someVariants(optional ? stored.some : stored, expr.type, `${expr.name}_some`, ctx)
+        if (pathSome !== undefined) {
+          const some = optional ? bindMonadic(`${expr.name}_some`, `${fieldSome}.getDM (${NARROW_FAIL})`, ctx) : undefined
+          const read = pathSome(some === undefined ? arg(proj(obj.doc, expr.name)) : some.name)
+          return { bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), ...read.bindings], doc: read.doc }
+        }
       }
       // The carrier field of a holder record read where the checker narrowed it (`frame.value` inside
       // `if (Array.isArray(frame.value))`, T-P0-79): the carrier's constructor of that kind is extracted, as for a local
@@ -1297,6 +1309,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // `_tag` is a plain field of a union another field discriminates (`kind`): the field is read and compared (T-P6-158).
         const compared = tagFieldComparison(expr, wanted, ctx)
         if (compared !== undefined) return emitExpr(compared, ctx)
+        // Narrowed from a place stored at the union, to one variant or to some (T-P6-164): the tag of the value stored
+        // there is compared (T-P6-145).
+        const storedTag = expr.arg.type.k === "option" ? undefined : storedUnionTag(expr.arg, "_tag", ctx)
+        if (storedTag !== undefined) return { bindings: storedTag.bindings, doc: paren(binop("==", storedTag.doc, literal)) }
         const union = unionOf(expr.arg.type, declsOf(ctx))
         if (union !== undefined) {
           const subject = emitExpr(expr.arg, ctx)
@@ -1309,9 +1325,6 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           const tag = emitOptionTag(optionTag, expr.arg, ctx)
           return { bindings: tag.bindings, doc: paren(binop("==", tag.doc, raw(`(some ${arg(literal)})`))) }
         }
-        // Narrowed from a place stored at the union: the tag of the value stored there is compared (T-P6-145).
-        const storedTag = storedUnionTag(expr.arg, "_tag", ctx)
-        if (storedTag !== undefined) return { bindings: storedTag.bindings, doc: paren(binop("==", storedTag.doc, literal)) }
         // Any other value of a variant's type: the answer is static, once the value is evaluated.
         const narrowed = variantOf(expr.arg.type, declsOf(ctx))
         if (narrowed !== undefined) return { bindings: emitExpr(expr.arg, ctx).bindings, doc: ident(narrowed.tag === wanted ? "true" : "false") }
@@ -1750,7 +1763,8 @@ function presentStored(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefi
 
 /** How the present value of the read `expr` (an index, or any place that may still be absent, {@link narrowedPayload}) is
  * taken from the union its place is declared at to what the checker narrowed the read to: the kinds of a union of
- * primitive members (`typeofNarrowing`, T-P6-104), or the variant of a tagged union (`variantNarrowing`, T-P6-113).
+ * primitive members (`typeofNarrowing`, T-P6-104), or the variant of a tagged union (`variantNarrowing`, T-P6-113), or
+ * some of its variants ({@link someVariants}, T-P6-164).
  * As for a local (`narrow`) or a field, a wrong narrowing is a
  * model failure, never a wrong value, and a value narrowed by a type predicate to an intersection is refused whole
  * (T-P6-42; a field read of it is {@link memberFieldReceiver}'s). `undefined` when the read is not narrowed.
@@ -1765,7 +1779,8 @@ function presentNarrowing(expr: TsirExpr, base: string, ctx: DeclarationScope): 
   const variant = variantNarrowing(union, expr.type, ctx)
   if (variant !== undefined) return (present) => narrowedVariant("elem", present, variant, [], ctx)
   const intersection = memberNarrowing(union, expr.type, ctx)
-  return intersection === undefined ? undefined : refuseMemberWhole(intersection)
+  if (intersection !== undefined) refuseMemberWhole(intersection)
+  return someVariants(stored, expr.type, base, ctx)
 }
 
 /** The present value `read` of the index read `expr`, as the checker narrowed it ({@link presentNarrowing}). */
@@ -1885,6 +1900,21 @@ function variantsNarrowing(declared: UnionDecl, to: TsirType, ctx: DeclarationSc
   // A wildcard arm only for the variants the target lacks: Lean rejects a redundant alternative.
   const rest = target.variants.length < declared.variants.length ? " | _ => none" : ""
   return `(fun (o : ${tyOf({ k: "ref", decl: declared.id }, ctx)}) => match o with ${arms.join(" ")}${rest})`
+}
+
+/** How a value stored at `stored`, a tagged union, is taken to the union `to` of some of its variants the checker narrowed
+ * the read to (`u` after `u.k !== "b"`, T-P6-164): through {@link variantsNarrowing}, a wrong narrowing a model failure.
+ * `undefined` when the read is not narrowed to another tagged union; a narrowing the model does not have is refused, since
+ * the value is a Lean value of `stored` and of no other type. `base` names the binding. */
+function someVariants(stored: TsirType, to: TsirType, base: string, ctx: DeclarationScope): ((present: string) => Emission) | undefined {
+  const declared = unionOf(stored, declsOf(ctx))
+  const target = unionOf(to, declsOf(ctx))
+  if (declared === undefined || target === undefined || target.id === declared.id) return undefined
+  const variants = variantsNarrowing(declared, to, ctx)
+  if (variants === undefined) {
+    return refuse("TSL-E500", `a value of the union \`${declared.name}\` narrowed to the union \`${target.name}\` has no emission: a variant of \`${target.name}\` is not one of \`${declared.name}\`'s with the same Lean record`)
+  }
+  return (present) => narrowedKind(variants, present, base, ctx)
 }
 
 /** `a ?? b` with an option `a`, an option (or `undefined`) `b` and an option result (ECMA-262 §13.13.2, T-BLT-34): `a`

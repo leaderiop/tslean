@@ -3,7 +3,7 @@ id: T-P6-164
 title: "A value narrowed to some of its union's variants is emitted at the whole union (`u.k !== \"b\"` read as the declared rest)"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf156-impl-T-P6-164
 claimed_at: 2026-12-25T01:33Z
 size: M
