@@ -38,3 +38,7 @@ export function keptOptionalSet(s: Set<string> | undefined): number { return s =
 // A set of objects keeps the refusal of R-Identity.
 export interface Point { readonly x: number }
 export function objects(s: Set<Point>): number { const xs = [...s]; return xs.length }
+
+// An element type that is refused itself keeps its own code.
+export type Symbols = Set<symbol>
+export function symbols(s: ReadonlySet<symbol>): number { return s.size }
