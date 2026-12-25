@@ -3,9 +3,9 @@ id: T-P6-191
 title: "A present value a false predicate claims is a nil is tested as that nil, not by its value"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf165-impl-T-P6-191
+claimed_at: 2026-12-25T06:00Z
 size: S
 priority: critical-path
 depends_on: [T-P6-179, T-P6-180]
