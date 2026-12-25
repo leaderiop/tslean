@@ -27,6 +27,13 @@ function entries(b: Slot): number { const m: ReadonlyMap<string, Slot> = new Map
 function called(s: string | null): boolean { const f = (): string | null => s; return isFn(f) ? f() === null : false }
 function extra(b: Slot): number { return isExtra(b) ? b.n : 9 }
 function extraWhole(b: Slot): number { if (isExtra(b)) { const c = b; return c.n } return 9 }
+// The contents are judged where the container is read, whether or not one of them is; a test of the container, and a field that
+// lands at the type it is declared at, judge nothing.
+function unread(xs: Texts): number { if (allNull(xs)) { let n = 0; for (const _ of xs) { n = n + 1 } return n } return 9 }
+function otherMember(p: readonly [string | null, number]): number { return isPair(p) ? p[1] : 9 }
+function entryN(b: Slot): number { const m: ReadonlyMap<string, Slot> = new Map<string, Slot>([["k", b]]); if (nullMap(m)) { const e = m.get("k"); return e === undefined ? 1 : e.n } return 9 }
+function optionalTest(xs: Texts | null): number { const p = (y: Texts | null): y is readonly null[] | null => true; return p(xs) ? (xs ? 1 : 2) : 9 }
+function slotLand(b: Slot): string | null { if (isNullSlot(b)) { return b.v } return "z" }
 
 export const liedEvery = forEvery(["q"])
 export const trueEvery = forEvery([null])
@@ -52,3 +59,11 @@ export const liedCalled = called("q")
 export const trueCalled = called(null)
 export const trueExtra = extra({ v: "q", n: 1 })
 export const trueExtraWhole = extraWhole({ v: "q", n: 1 })
+export const liedUnread = unread(["q"])
+export const trueUnread = unread([null])
+export const liedOtherMember = otherMember(["q", 1])
+export const trueOtherMember = otherMember([null, 1])
+export const liedEntryN = entryN({ v: "q", n: 1 })
+export const trueEntryN = entryN({ v: null, n: 1 })
+export const trueOptionalTest = optionalTest(["q"])
+export const trueSlotLand = slotLand({ v: "q", n: 1 })

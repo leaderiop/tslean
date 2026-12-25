@@ -95,6 +95,8 @@ const CASES = new Map<string, Case>([
   ...cases("recAndN recN recBack wideN wideBack wideWhole", product(SLOTS), never),
   ...cases("recText recTest", product(SLOTS), (b) => (b as { n: number }).n > 0 && (b as { v: unknown }).v === null),
   ...cases("recordOpt", product([null, ...SLOTS]), (b) => b !== null && slotNull(b)),
+  ...cases("recordChain", product([undefined, ...SLOTS]), (b) => b !== undefined && slotNull(b)),
+  ...cases("recordChainText recordChainIs", product([undefined, ...SLOTS]), (b) => b !== undefined && (b as { v: unknown }).v === null),
   ...cases("gen", product([null, "q", ""].map((v) => ({ v }))), (b) => (b as { v: unknown }).v === "q"),
   ...cases("deep heldField", product(SLOTS.map((b) => ({ b }))), (d) => slotLie((d as { b: unknown }).b)),
   ...cases("boxes", product(arrays(SLOTS.slice(0, 4))), some(slotNull)),

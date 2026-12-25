@@ -1002,7 +1002,7 @@ class Run {
    * type its place holds. A field the claim adds to a record is not judged: Lean has no such field to read. */
   claimsContents(v: Value, e: TsirExpr, declared: TsirType, scope: Scope): boolean {
     const [from, read] = [this.present(declared), this.types.resolve(e.type)]
-    if (isNil(v) || !this.isContainer(from) || this.leanTypeOf(from) === this.leanTypeOf(this.present(read))) return true
+    if (!this.isContainer(from) || this.leanTypeOf(from) === this.leanTypeOf(this.present(read))) return true
     const to = landingOf(e, scope.home, this.program)
     if (to !== undefined && this.leanTypeOf(read.k === "option" ? { ...read, some: from } : from) === this.leanTypeOf(to)) return true
     return this.holds(v, read)
@@ -1019,9 +1019,8 @@ class Run {
     const stored = this.stored(e.obj, scope)
     const from = stored === undefined ? undefined : this.present(stored)
     const decls = this.program.facts.types
-    if (from === undefined || recordOf(this.present(e.obj.type), decls) === undefined || recordOf(from, decls)?.fields.some((f) => f.name === e.name) !== true) return e.obj
-    const at_ = this.types.resolve(e.obj.type)
-    return { ...e.obj, type: at_.k === "option" ? { ...at_, some: from } : from }
+    if (from === undefined || recordOf(e.obj.type, decls) === undefined || recordOf(from, decls)?.fields.some((f) => f.name === e.name) !== true) return e.obj
+    return { ...e.obj, type: from }
   }
 
   /** The tag of `union` the record `type` stands for (`expr.ts#variantNarrowing`, `convert.ts#tagOfRecord`): its own as a variant,

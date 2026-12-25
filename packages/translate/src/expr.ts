@@ -1837,16 +1837,15 @@ function claimedResult(declared: TsirType | undefined, type: TsirType, ctx: Decl
 /** The field read `expr` on the record its receiver is stored as, where a type predicate claims it is another (`b.v` with
  * `b: Box` claimed `{ v: null }`, T-P6-197): the field is then read, and narrowed, from the type it is declared at, and a false
  * claim about it is a model failure as for any place. `expr` itself for any other receiver, and for a field the stored record
- * does not hold. */
+ * does not hold. An optional chain (`b?.v`) reads the record as claimed, checked whole ({@link claimedContainer}): the `null` a
+ * field is declared to hold would be the `undefined` of the chain. */
 function storedReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: DeclarationScope): Extract<TsirExpr, { readonly k: "field" }> {
   const stored = presentStored(expr.obj, ctx)
   if (stored === undefined) return expr
-  const types = declResolver(declsOf(ctx))
-  const at = types.resolve(expr.obj.type)
-  const claimed = at.k === "option" ? at.some : at
+  const claimed = declResolver(declsOf(ctx)).resolve(expr.obj.type)
   if (recordOf(claimed, declsOf(ctx)) === undefined) return expr
   if (recordOf(stored, declsOf(ctx))?.fields.some((f) => f.name === expr.name) !== true || sameLeanType(stored, claimed, ctx)) return expr
-  return { ...expr, obj: { ...expr.obj, type: at.k === "option" ? { ...at, some: stored } : stored } }
+  return { ...expr, obj: { ...expr.obj, type: stored } }
 }
 
 /** Does a read narrowed to a nil land at the very option its place holds (`return y` at `number | null`, an operand of
@@ -2082,8 +2081,6 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
   }
   if (held.k === "tuple" && kept.k === "tuple" && held.elems.length === kept.elems.length) {
     const members = held.elems.map((elem, i) => elementNarrowing(elem, kept.elems[i]!, ctx, open))
-    // The one member of a `[T]` is the Lean value itself.
-    if (members.length === 1) return members[0]
     return (tuple) => {
       const names = members.map(() => ctx.names.fresh("member"))
       const { bindings, values } = parts(names.map((name, i) => [name, members[i]]))

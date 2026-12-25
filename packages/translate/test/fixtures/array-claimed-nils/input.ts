@@ -173,3 +173,6 @@ const isNullHolder = (h: Holder): h is NullHolder => h.v !== ""
 const isMoreA = (u: U): u is A & { readonly more: string } => u.k === "a"
 export function memberField(h: Holder): number { return isNullHolder(h) && isMoreA(h.u) ? h.u.n : 9 }
 export function wideWhole(b: Slot): number { if (isWide(b)) { const c = b; return c.n } return 9 }
+export function recordChain(b: Slot | undefined): number { const p = (q: Slot | undefined): q is NullSlot | undefined => q !== undefined; return p(b) ? b?.n ?? 8 : 9 }
+export function recordChainIs(b: Slot | undefined): boolean { const p = (q: Slot | undefined): q is TextSlot | undefined => q !== undefined; return p(b) ? b?.v === undefined : false }
+export function recordChainText(b: Slot | undefined): number { const p = (q: Slot | undefined): q is TextSlot | undefined => q !== undefined; return p(b) ? (b?.v ? 1 : 2) : 9 }
