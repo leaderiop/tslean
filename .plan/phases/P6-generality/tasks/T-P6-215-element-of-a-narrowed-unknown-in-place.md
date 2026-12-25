@@ -39,6 +39,7 @@ touches:
   - "packages/translate/test/fixtures/unknown-tuple-member-narrowing/refused.ts"
   - "packages/translate/test/fixtures/unknown-tuple-member-narrowing/input.ts"
   - "packages/translate/test/fixtures/unknown-element-names/unchecked/input.ts"
+  - ".reports/tsl/census/generality/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
