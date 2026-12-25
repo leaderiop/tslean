@@ -3,7 +3,7 @@ id: T-P6-148
 title: "The record of `export default class C` has the id `#default`, and its members look for `#C`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf149-impl-T-P6-148
 claimed_at: 2026-12-24T23:19Z
 size: S
@@ -64,8 +64,8 @@ No wrong program was seen: the code is refused, or reads the record that is ther
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/named-default-export-class.test.ts` → exit 0, red before the fix: the example above, from its own module and from another one
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/front` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/front` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A class without a name (T-P6-130: its row is refused).
@@ -147,3 +147,32 @@ No wrong program was seen: the code is refused, or reads the record that is ther
 - Deviations: 1. `touches` +`types/classes.ts`, +`types/naming.ts`, +`literal-range.ts`, +the two files of `fixtures/panic-packages/rest`, +`test/support/lower-panic-sweep.ts`, by plan commit 7896d46ce before the first edit. With `structural.ts` that is 4 `src` files added: `estimate miss`.
 - Open: `isMergedClass` in `packages/front/src/lower/module.ts` still compares identifiers. It is right there: two default exports of different names have the record of the interface under the interface's id, so the class has none and its row must stay refused `TSL-E107`.
 - Next: the reviewer runs the whole `packages/front` suite.
+
+### 2026-12-25T00:30Z · wf149-rev-T-P6-148 · review → done (approved, §9.2)
+- Reviewed: 9ac42a0e1, the branch rebased onto `main` 7056969c3; tracker diff empty; every path inside the `touches` on `main`.
+- Findings of the first review: F1 to F4 are closed.
+  - F1: the suite is green, and without `applyDefaultFn` in the fixture the sweep test names `structural.ts:561` again.
+  - F2: one rule (`declarationNames`, `declaredName`) in `types/naming.ts`, used by `collect.ts`, `classes.ts`, `structural.ts` and `literal-range.ts`.
+  - F3, F4: killed by the mutants below.
+- Acceptance:
+  - `npx vitest run packages/front/test/named-default-export-class.test.ts` with refused-class-record-row, augmented-class and numeric-literal-range → exit 0, 93 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 225 files, 10128 passed; record 9d77dea11bf7bef3, run by the reviewer
+  - `pnpm check` exits 0 → deferred to the sentinel (§9.2)
+- Pre-merge gate on the rebased tree, exit 0 each:
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-148`; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check`
+  - check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh
+  - the ten static steps of §9.2 rule 3 → exit 3, its pass
+  - the 8 extra files of the wave prompt (vitest-projects, spread-calls, mutation-scope, adapter boundary, version, form-migration, sourcemap, adapter-effect) → 312 passed
+- Mutations (15, 13 killed):
+  - `collect.ts`: the merge test on the first key only (set-aside interface, gathered interface, the set of set-aside interfaces), the refusal under the first or the last name only, the symbol guard inverted → killed
+  - `classes.ts`: `every` for `some`, always false → killed. `naming.ts`: `ExportKeyword` for `DefaultKeyword` → killed
+  - `structural.ts`: the guard of `declaredInterfaceName` inverted, the generic named by its symbol → killed. `literal-range.ts`: no declaration given to `declaredName` → killed. The fixture use removed → killed
+  - Survivor, the id under the last name only: equivalent. Every reader of `ids` asks with the name of a symbol, `default` here; the probes below gave the same output under it.
+  - Survivor, no `typeof` test in `identifierOf`: equivalent. A `name` node has a string `text` or none.
+- Probes (throwaway):
+  - 6 modules with `export default` against a plain `export`, with the whole program compared without spans: methods, getters, statics, `new` and a derived class in another module; arrays, `Map`, `extends`, `Readonly`; a discriminated union; nested generics; an abstract class; a generic class → equal
+  - 12 pairs of a default export of the module and a default export it imports (class, interface, generic interface; admitted and refused) → equal to the named form, so the shared name `default` mixes no two modules
+  - `export default C` after the declaration, for a class and an interface → `t:<file>#C`. `export default class C` beside a plain `interface C` is ill-typed (TS2652)
+- Deviations: 1. The `touches` amendment (4 `src` files, `estimate miss`): accepted, on `main` before the edits. 2. `isMergedClass` keeps the identifier: accepted, the row of such a class is refused with its record, as the test states.
+- Baseline-only: not applicable (no full check, §9.2)
+- Regenerated artifacts: unchanged (R4: the generators' `--check` above). Flakes: none.
