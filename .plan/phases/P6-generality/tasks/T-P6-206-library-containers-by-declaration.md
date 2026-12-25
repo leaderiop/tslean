@@ -25,6 +25,11 @@ touches:
   - "packages/front/test/fixtures/panic-survivors/input.ts"
   - "packages/front/src/types/naming.ts"
   - "packages/front/src/adapters/async.ts"
+  - "packages/front/test/string-or-array-unions.test.ts"
+  - "packages/front/test/string-or-date-union.test.ts"
+  - "packages/front/test/fixtures/string-or-array-unions/edge.ts"
+  - "packages/front/test/fixtures/string-or-date-union/own-type.ts"
+  - "packages/front/test/fixtures/string-or-date-union/own-generic.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
