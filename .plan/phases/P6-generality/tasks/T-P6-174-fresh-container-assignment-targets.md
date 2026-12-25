@@ -3,7 +3,7 @@ id: T-P6-174
 title: "A destructuring or for-of target stores a constant into a fresh container unseen, so a write through it changes a constant the model keeps"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf160-impl-T-P6-174
 claimed_at: 2026-12-25T04:03Z
 size: S

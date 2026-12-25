@@ -132,6 +132,37 @@ export const STATIC_OWNERS: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter(
 
 const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
 
+/** Whether an assignment, a destructuring pattern or the head of a `for` loop stores into `node` (T-P6-174): the left side of
+ * an assignment operator, an element of a pattern (with or without a default, at any depth), a `for-of` or `for-in` head,
+ * each also in parentheses or under a type assertion. A literal is a pattern when it is itself such a target. */
+function isAssignmentTarget(node: Node): boolean {
+  const parent = node.parent
+  if (parent === undefined) return false
+  switch (parent.kind) {
+    case SyntaxKind.ParenthesizedExpression:
+    case SyntaxKind.AsExpression:
+    case SyntaxKind.SatisfiesExpression:
+    case SyntaxKind.TypeAssertionExpression:
+    case SyntaxKind.NonNullExpression:
+    case SyntaxKind.ArrayLiteralExpression:
+    case SyntaxKind.ObjectLiteralExpression:
+    case SyntaxKind.SpreadElement:
+    case SyntaxKind.SpreadAssignment:
+    case SyntaxKind.PropertyAssignment: // its value: a computed name is a node of its own
+      return isAssignmentTarget(parent)
+    case SyntaxKind.BinaryExpression: {
+      const view = parent as unknown as { readonly left: Node; readonly operatorToken: Node }
+      const op = view.operatorToken.kind
+      return op >= SyntaxKind.FirstAssignment && op <= SyntaxKind.LastAssignment && same(view.left, node)
+    }
+    case SyntaxKind.ForOfStatement:
+    case SyntaxKind.ForInStatement:
+      return same((parent as unknown as { readonly initializer: Node }).initializer, node)
+    default:
+      return false
+  }
+}
+
 function children(node: Node): Node[] {
   const out: Node[] = []
   node.forEachChild((child) => {
@@ -628,7 +659,8 @@ class ModuleInitAnalysis {
   }
 
   /** A use of a fresh container that keeps it fresh: a read, an iteration, a
-   * spread, or a store of an object this code allocates. */
+   * spread, or a store of an object this code allocates (`c[k] = v`, `c.set`,
+   * `c.push`; what any other form stores is not looked at). */
   private containerUse(reference: Node, visiting: Set<string>): boolean {
     const parent = reference.parent
     if (parent === undefined) return false
@@ -641,19 +673,20 @@ class ModuleInitAnalysis {
       case SyntaxKind.ElementAccessExpression: {
         const access = parent
         const outer = access.parent
-        // `c[i] = v`: v must be this code's; `c[i]` read: fine.
+        // `c[i] = v`: v must be this code's; `c[i]` read: fine. As a destructuring element, `c[i] = v` stores another value.
         if (outer !== undefined && outer.kind === SyntaxKind.BinaryExpression && same((outer as unknown as { readonly left: Node }).left, access)) {
           const op = (outer as unknown as { readonly operatorToken: Node }).operatorToken.kind
-          return op === SyntaxKind.EqualsToken && this.freshOwned((outer as unknown as { readonly right: Node }).right, visiting)
+          return op === SyntaxKind.EqualsToken && !isAssignmentTarget(outer) && this.freshOwned((outer as unknown as { readonly right: Node }).right, visiting)
         }
-        return same((access as unknown as { readonly expression: Node }).expression, reference)
+        return same((access as unknown as { readonly expression: Node }).expression, reference) && !isAssignmentTarget(access)
       }
       case SyntaxKind.PropertyAccessExpression: {
         if (!same((parent as unknown as { readonly expression: Node }).expression, reference)) return false
         const member = textOf((parent as unknown as { readonly name: Node }).name) ?? ""
         if (member === "length" || member === "size") {
           const outer = parent.parent
-          return !(outer !== undefined && outer.kind === SyntaxKind.BinaryExpression && same((outer as unknown as { readonly left: Node }).left, parent))
+          // An object literal may have a property of that name, which holds an element like any other.
+          return !(outer !== undefined && outer.kind === SyntaxKind.BinaryExpression && same((outer as unknown as { readonly left: Node }).left, parent)) && !isAssignmentTarget(parent)
         }
         const call = parent.parent
         if (call === undefined || call.kind !== SyntaxKind.CallExpression || !same(strip((call as unknown as { readonly expression: Node }).expression), parent)) return false
