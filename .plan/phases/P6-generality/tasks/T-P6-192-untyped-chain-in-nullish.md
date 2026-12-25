@@ -17,6 +17,7 @@ touches:
   - "packages/translate/test/nested-option.test.ts"
   - "packages/translate/test/union-logical-if-decidable.test.ts"
   - "packages/translate/test/union-value-binding-type.test.ts"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
