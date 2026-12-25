@@ -70,6 +70,14 @@ function claimed(xs: unknown[]): string { if (xs[0] !== null) { const x = xs[0];
 export const CLAIMED = claimed(["a"])
 export const CLAIMED_UND = claimed([undefined, 1])
 export const CLAIMED_FALSE = claimed([1])
+function claimedPassed(xs: unknown[]): string { if (xs[0] !== null) { const x = xs[0]; return claimsString(x) ? show(x) : "undefined" } return "null" }
+export const CLAIMED_PASSED = claimedPassed(["a"])
+export const CLAIMED_PASSED_FALSE = claimedPassed([1])
+
+// A name that is no `unknown` value is converted where it is passed.
+function optional(o: string | undefined): string { return show(o) }
+export const OPTIONAL = optional("a")
+export const OPTIONAL_UND = optional(undefined)
 
 // Given to `Array.isArray`.
 function list(xs: unknown[]): string { return xs[0] !== undefined && Array.isArray(xs[0]) ? "list" : "no" }

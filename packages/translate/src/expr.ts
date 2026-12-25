@@ -638,7 +638,7 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   const site = ctx.rebindings.has(recorded) ? undefined : siteOf(ctx.flows, takenReadOf(recorded)?.call ?? recorded)
   // At an `unknown` place the read of an `unknown` value is the carrier, whatever an earlier test left of its type (T-P6-198). A
   // consumer that takes the operand at a type of its own (`a ?? b`) unwraps the recorded one.
-  const expr = override.to === undefined && site !== undefined && isUnknownType(unaliased(site.to, declsOf(ctx))) ? testedCarrier(recorded, ctx) : recorded
+  const expr = override.to === undefined && site !== undefined && isUnknownType(site.to) ? testedCarrier(recorded, ctx) : recorded
   // The class guard (T-BLT-15): no expression has the Lean type `Option (Option _)`.
   // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
