@@ -189,3 +189,4 @@ T-P6-163 ascribes the declared type where the result holds only nils; here no ni
 - Baseline-only: yes (no failure at all). Full check: deferred to the sentinel (§9.2).
 - Deviations: accepted. Flakes: none.
 - Open: T-P6-177, T-P6-183.
+- Main moved (T-TRK-58, T-P6-171) before the merge: rebased onto 672d79a0e (`fixtures/README.md` again, both rows kept) and re-ran what those commits can affect: the vitest files they changed, the guards, this task's test and the nil, lambda, local, stmt, emit, model-run and builder tests of `packages/translate` → exit 0, 61 files, 1624 passed; the cheap gates, the `--check` generators → exit 0 each; the static steps → exit 3 (their pass).
