@@ -86,7 +86,7 @@ export const textLength = text.length + 1
   - `model-run.ts`: `UNIT_COST` is gone. `Run.read`, `compares`, `test` and `keyed` count the text a run reads, in one place, and a text only passed on costs nothing. `TEXT_LIMIT` is 1200 bytes for one text, `TEXT_BUDGET` 10000 for one constant. `parseInt`, `parseFloat` and `Number` count the same way.
   - EL-COMP-008 1.121, CCR-EL-398 (`spec/README.md` 1.404).
 - Measured (Lean 4.34.0):
-  - `rfl`: 100 units pass, 200 fail, in every form of the Why section.
+  - `rfl`: with `length`, 100 units pass and 200 fail. At 200 units each of the 26 forms of the fixture fails (run over the new library definitions). The shortest failing text was not searched form by form (Instruction 1).
   - `by decide +kernel` with the former definitions: 200 units 8 s, 400 units 43 s, 2000 fail.
   - With the new ones: 1500 units in 2 to 5 s for the whole Lean run, whatever the form. A literal of 1600 bytes passes and one of 1800 is `(kernel) deep recursion detected`, whatever its characters.
   - `set_option maxRecDepth` in the emission lets 20000 units pass, but the kernel replay of the audit has the default depth and would reject them. It is not used, which is why a refusal stays above 1200 bytes.
@@ -95,14 +95,14 @@ export const textLength = text.length + 1
   - `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, 58 tests. Red with `_root_.rfl` put back in `funs.ts`: both Lean rows fail. 26 forms at 200 and at 1196 units and four character widths at 1200 bytes are Node's value; each form at 2000 units is a located refusal, and Lean rejects each when it is emitted unchecked.
   - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` `--check` → exit 0 each
   - 49 affected test files (every one that names `model-run`, `TSL-E502` or the proof, `mutation-expr-s*`, `tests/vitest-projects.test.ts`) → exit 0, 1483 tests; `constant-initialiser-17.test.ts` is among them
-  - check-steps 10 to 13, 49 to 53, 60, 70, 71 (both), 72 to 86, 88, 89 → all passed (before the rebase over T-P6-154); the static ones again after it → exit 0
+  - check-steps 10 to 13, 49 to 53, 60, 70, 71 (both), 72 to 86, 88, 89 → all passed (before the rebase over T-P6-154); the static list of §9.2 rule 3 as amended by c5a86289a, `65-mutation` included, after it → exit 0
   - 16 guard, `elaboration-depth-spec` and `check-plan` test files → exit 0, 526 tests; `packages/cli/test/verify.test.ts` → exit 0, 22 tests
   - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `check-lean-axioms TsLean`, `check-lean-axioms TsLeanProofs` → exit 0
   - `node scripts/check-plan.mjs --touches-diff T-P6-222` → exit 0
   - `pnpm check`: deferred to the sentinel (§9.2)
 - Tree: f1d15233961eee58f1bef0e4ed44503f74a62f08 before this entry; base 6f39b88ad
 - Baseline-only: not run (no full check)
-- Probes: 69 mutants of `model-run.ts`, one per guard, branch and charge. 64 killed at once. Four survivors got a row in `constant-long-text.test.ts` and are killed: the texts of a compared set, those of a compared map, a nil on the left of `===`, the test of a conditional spread. The fifth showed a dead charge in `fromEntriesRow`, always below the one of its seeding, which is deleted. The proof put back to `rfl` → "is Node's value in Lean". Four mutants of `String.lean` (the 3-byte bound, the `0xFFFF` bound, the low surrogate, the order of `append`) → `ofString_eq` or `append_eq` no longer proves.
+- Probes: 70 mutants of `model-run.ts`, one per guard, branch and charge. 65 killed at once. Four survivors got a row in `constant-long-text.test.ts` and are killed: the texts of a compared set, those of a compared map, a nil on the left of `===`, the test of a conditional spread. The fifth showed a dead charge in `fromEntriesRow`, always below the one of its seeding, which is deleted. The proof put back to `rfl` → "is Node's value in Lean". Four mutants of `String.lean` (the 3-byte bound, the `0xFFFF` bound, the low surrogate, the order of `append`) → `ofString_eq` or `append_eq` no longer proves.
 - Regenerated artifacts: goldens, Lean corpus and loop examples unchanged. Digest and `.reports/tsl/verify/report.json` regenerated: claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) identical; 341 of 956 theorems lose axioms (`Classical.choice` mostly), none gains one; the replay counts 2852 declarations, 2851 before.
 - Flakes: none.
 - Evidence: the numbers above; probes in the worktree's `.tmp/cal`.
