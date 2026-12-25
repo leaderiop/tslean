@@ -3,7 +3,7 @@ id: T-P6-155
 title: "An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf151-impl-T-P6-155
 claimed_at: 2026-12-25T00:10Z
 size: S
@@ -53,9 +53,9 @@ On `[undefined]` Node gives `0`, `1`, `1`; the emitted Lean gives `9`, `9`, `9`.
 3. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/void-element-reads.test.ts` → exit 0: Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/void-element-reads.test.ts` → exit 0: Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -63,3 +63,24 @@ On `[undefined]` Node gives `0`, `1`, `1`; the emitted Lean gives `9`, `9`, `9`.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T00:26Z · wf151-impl-T-P6-155 · in-progress → review
+- Did: the type is fixed where it is made (instruction 2). `mapUnion` (`packages/front/src/types/map-type.ts`) maps `void | undefined` to `undef`, never to an option of `void`. The same line covers `T | undefined` with `T` bound to `void` or to `undefined`: over `undefined[]`, `xs[0] === undefined` in a generic body had the same wrong value. The translator already reads a value of type `undef` as `undefined`, so no read needed a rule and no `cb?.()` shape of T-FLOW-28 is refused. EL-COMP-005 §4 states it (revision 1.41, CCR-EL-384). New test, fixture, `fixtures/README.md` row, `SPAWNING_TESTS` entry.
+- Red first: with `map-type.ts` of `main`, 37 of the 85 rows of the new test fail in the real Lean compiler (`did not evaluate to true`). `cb?.()` agreed with Node before the change too; its rows are regression guards.
+- Acceptance:
+  - `npx vitest run packages/translate/test/void-element-reads.test.ts` → exit 0, 5 passed (85 rows, Node against the real Lean compiler, throws included)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, no file changed
+  - mutants: 6 of 6 killed (Probes)
+  - `pnpm check` → not run, deferred to the sentinel (§9.2)
+- Cheap gates, each exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-155`; `scripts/gen-tsir-goldens.mjs --check`; `scripts/gen-loop-examples.mjs --check`; `spec/scripts/check-{registries,links,ccr}.mjs`; `npx vitest run tests/vitest-projects.test.ts`. The ten static steps of §9.2 rule 3 → exit 3, their pass. Steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`, `88-census-generality-fresh` → exit 0.
+- Affected tests: `void-discards-option-void`, `null-undef`, `nested-option`, `convert`, `mutation-convert`, `taken-nilable-elements` (translate), and `destructuring-defaults` with every front test that names the mapper → exit 0, 20 files, 622 passed.
+- Tree: b0bb52312aa9450aa653583f909689cd30a82468 before this entry; base b6324eced
+- Baseline-only: not measured (no package suite and no full check by the implementer, §9.2)
+- Probes (mutation → failing tests of `void-element-reads.test.ts`): rule removed → 4; `void` half removed → 4; `undef` half removed → 2 (rows, no option in the TSIR); `none === "undef"` removed → 1 (stays refused); `none === "null"` instead → 4; returns `void` instead of `undef` → 1 (rows). No survivor.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations:
+  1. `packages/translate/test/void-discards-option-void.test.ts` (touches amended on `main`) asserted the text of the discarded option. It now asserts that the callee runs and the value is `()`; the refused detail reads `undef → num`. One hand-altered row is gone: the body at a declared `number | undefined` is now emitted as `none`, which is the value. Its Node rows are unchanged and pass. The converter's rule for an option of `void` stays, with its rows in `convert.test.ts`; the mapper no longer makes that type.
+  2. `at` and `Map#get` over `void` are checked on the emitted text, not by a `#guard`: the model takes them by name, so nothing evaluates. For `Map#get` this is new. It was modelled, with the wrong value, and is now an external, as it is over `Map<string, undefined>`. The comparison is right, but such a function is no longer computed in Lean.
+- Open: none filed. A callback that returns a number where `void` is expected (`after(() => n)`) is refused `TSL-E512`, so the value of a `void` is `undefined` there.
+- Next: the reviewer runs the front and translate suites (§9.2 rule 3).
