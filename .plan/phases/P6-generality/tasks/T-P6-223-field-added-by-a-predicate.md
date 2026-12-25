@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -53,7 +53,7 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 - [x] `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A claim that changes the type of a field the record has (T-P6-197).
@@ -260,3 +260,19 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 - Deviations: none.
 - Open, a located refusal with or without a claim, not of this task: a `&&` whose two operands have different types (`s && "x"`, `x && y` with a `y` the checker narrowed) has no single carrier. `falsyLogic` could emit it. T-P6-225, T-P6-232, T-P6-237, T-P6-240 and T-P6-208 as before.
 - Next: a new consumer that reads a value as one Lean value without a landing asks `heldRecord`.
+
+### 2026-12-25T20:51Z · wf182-rev-T-P6-223 · review → done (approved)
+- Reviewed 7a62087a0 (base fd28af378 = `main`, no rebase needed). F8 and F9 are fixed: every form listed there gives Node's value, a model failure for a false claim, or a refusal. No tracker in the diff; the correction in the entry of 19:18Z is accepted.
+- Added by the reviewer (PROTOCOL §9.2 rule 2), one missing row: `andLeftFallible`, a left operand with bindings of its own. The mutant that drops `l.bindings` in `falsyLogic` survived before it and is killed by it.
+- Pre-merge gate, on the final tree:
+  - `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 4 passed.
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 298 files, 4208 passed (record 30a973451c758964).
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan.mjs --touches-diff T-P6-223`, `gen-corpus-lean --check` (158 files identical), `gen-tsir-goldens --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh` → exit 0.
+  - The 17 static steps of §9.2 → exit 3 (their pass). Steps `71-census-freshness`, `73-assumptions`, `75-lake-corpus`, `88-census-generality-fresh` → exit 0.
+  - The digest of the corpus report → exit 0; every `*guard*` file → exit 0, 259 passed; the eight fixed files → exit 0, 312 passed.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- R4: no regenerated artifact is listed, and none changed.
+- Probes: two new modules (118 functions: unions of kinds with an absent value, three kinds, chains of `&&`, `||` and `??`, `&&=`, loops, lambdas, dropped, tested and compared values), 1518 rows run in Node and in real Lean: no wrong value, no module rejected. The three modules of the last round again: the forms of F8 are emitted now, `ternStmt` (F9) is refused, no other row changed.
+- Reviewer mutants: 11 applied, 11 killed (one after the added row).
+- Seen, loud and another cause: `Array.of<S>(s)` with an `s` claimed an `A` leaves the element type of the external's result open, because the type argument is not the argument's type. The `&&` with two operand types stays refused with or without a claim. Not filed.
+- Baseline-only: n/a (no full check, §9.2). Flakes: none.
