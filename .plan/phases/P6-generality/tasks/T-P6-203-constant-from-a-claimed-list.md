@@ -61,7 +61,7 @@ T-P6-197 made the emitted code and the reference run (`packages/translate/src/mo
   - `model-run.ts`: `ev` takes the emission's own `ConversionOverride` (`held`, `to`, `listed`) in place of the flag `held`.
   - **A constant accepted wrongly before, now refused**: `[...xs, "z"]` with a false claim of `xs`. The emission reads a spread item at the type claimed; the run took the literal's type for its landing and accepted, so Lean's `rfl` failed the module.
   - `(xs || d) ? …`: with an `xs` that is never falsy the checker types `xs || d` as `xs` alone, `d` has no conversion to it, and the emission tests each operand where it is held. `converts` asks `convert.ts#conversion` for that and makes no term. `conversion-point-guard.test.ts` pins this caller, as it does `landingOf` (T-P6-180).
-- Red first: on the unfixed source 18 `true…` constants were refused (`??` in every position, `||` at both nils; a claimed `null`, `undefined` and both) and `liedSpreadItem` was accepted.
+- Red first: the final rows on the unfixed source → exit 1: 20 `true…` constants refused (`??` in every position, `||` at both nils; a claimed `null`, a claimed `undefined`, and one nil claimed of a list that may hold both) and `liedSpreadItem` accepted. A list claimed `(null | undefined)[]` was already accepted (`trueOrElseNils`).
 - Forms of instruction 2, rows in `constants.ts`:
   - differed: `??`; `||` at both nils; a tested `||`; a spread. Covered for a list, a record, a tuple, a map, a field, a tuple member, an element, a module constant.
   - did not differ, rows added: `? :`, an argument, a field, an element of a literal, a typed local, an assignment, the right of `??`, a tested `&&`. A return already had its rows (`trueBack`).
