@@ -1094,6 +1094,12 @@ class Run {
     return held?.k === "lit" && (typeof held.value === "string" || typeof held.value === "boolean") ? held.value : undefined
   }
 
+  /** Is a nil a value of `type`? Of an option, of a nil and of the `unknown` carrier, which holds both, and of no other type. */
+  takesNil(type: TsirType): boolean {
+    const resolved = this.types.resolve(type)
+    return isOptionType(resolved) || isNilType(resolved) || isUnknownType(resolved)
+  }
+
   /** `type` without its nils, aliases followed. */
   present(type: TsirType): TsirType {
     const resolved = this.types.resolve(type)
@@ -1396,11 +1402,12 @@ class Run {
         // The one property of an ES `Map` or `Set` (`TsLean.JsMap.size`, `TsLean.JsSet.size`): a `Map` holds its entries apart from it.
         if (e.name === "size" && (isMap(obj) || isSet(obj))) return this.sizeRead(obj, fr)
         if (!isRec(obj)) throw new Undecided(`the member \`.${e.name}\` of a value that is not a record`)
-        const v = obj.f.get(e.name)
-        if (v === undefined && !isOptionType(this.types.resolve(e.type)) && !isNilType(this.types.resolve(e.type))) {
+        // Whether the field is there, not what it holds: a field may hold `undefined`, which its declared type judges (T-P6-220). One
+        // that is not there is the `none` of an optional field, which a read at a type with no option unwraps, `unknown` included.
+        if (!obj.f.has(e.name) && !isOptionType(this.types.resolve(e.type)) && !isNilType(this.types.resolve(e.type))) {
           return fail("unsupported", `reading the absent field \`.${e.name}\` at ${at(e)}`)
         }
-        return this.narrowed(v, e, this.stored(e, scope), `reading \`.${e.name}\` at ${at(e)}`, scope, use)
+        return this.narrowed(obj.f.get(e.name), e, this.stored(e, scope), `reading \`.${e.name}\` at ${at(e)}`, scope, use)
       }
       case "index":
         return this.indexRead(e, scope, fr, true, use)
@@ -1470,11 +1477,11 @@ class Run {
       case "assumeCast": {
         const v = this.ev(e.arg, scope, fr)
         const to = this.types.resolve(e.to)
-        if (isNil(v) && !isOptionType(to) && !isNilType(to)) {
+        if (isNil(v) && !this.takesNil(to)) {
           this.bind(fr)
           return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
         }
-        // A nil at a type with one is converted as an option is (`convert.ts#conversion`): only a present value is judged.
+        // A nil at a type with one is converted as an option, or into the carrier (`convert.ts#conversion`): only a present value is judged.
         if (!isNil(v) && !this.claims(v, to, e.arg.type, false)) {
           return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is not of the type asserted`)
         }
@@ -1541,8 +1548,8 @@ class Run {
   }
 
   /** `o[k]` / `o.k` of a string-keyed plain object (`expr.ts#emitPlainObjectRead`, `TsLean.JsMap.ownGetM`): the own value, else
-   * `undefined`, a model failure for a key the object inherits from `Object.prototype`. Read at a type without `undefined`
-   * (`unwrap`) an absent value fails. */
+   * `undefined`, a model failure for a key the object inherits from `Object.prototype`. Read at a type that is no option (`unwrap`)
+   * a key it does not own fails, and so does an own nil at a type without one. */
   ownRead(o: MapV, key: string, e: TsirExpr, fr: Frame, unwrap: boolean): Value {
     this.note(fr.depth + keysDepth([...o.e.map(([k]) => k), key], o.e.length))
     this.bind(fr)
@@ -1553,7 +1560,7 @@ class Run {
     const v = own?.[1]
     if (!unwrap || isOptionType(this.types.resolve(e.type))) return v
     this.bind(fr)
-    return isNil(v) ? fail("unsupported", `reading the absent property \`${key}\` at ${at(e)}, where its type has no \`undefined\``) : v
+    return own === undefined || (isNil(v) && !this.takesNil(e.type)) ? fail("unsupported", `reading the absent property \`${key}\` at ${at(e)}, where its type has no \`undefined\``) : v
   }
 
   /** A branch this run does not take: the emission still binds the form's result when the branch binds (a `let r ← if c then … else …`),

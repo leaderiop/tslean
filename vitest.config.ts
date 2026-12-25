@@ -141,6 +141,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/lambda-result-exactness.test.ts",
   "packages/translate/test/constant-calls-function.test.ts",
   "packages/translate/test/constant-from-plain-object.test.ts",
+  "packages/translate/test/constant-undefined-field.test.ts",
   "packages/translate/test/constant-initialiser-16.test.ts",
   "packages/translate/test/constant-initialiser-17.test.ts",
   "packages/translate/test/constant-record-lambda-field.test.ts",
