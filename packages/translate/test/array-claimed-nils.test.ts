@@ -93,7 +93,7 @@ const CASES = new Map<string, Case>([
   // A claim to a literal, and to no value at all, is not checked: the elements are the ones the list holds.
   ...cases("litArr emptyArr neverArr", product(arrays(["a", "q", ""])), never),
   // A record: only the field read is checked, and the whole record where it is read whole.
-  ...cases("recField recIs recAnd recDestr recUpdate wideV", product(SLOTS), slotLie),
+  ...cases("recField recIs recAnd recDestr recUpdate wideV wideNamed wideGiven", product(SLOTS), slotLie),
   ...cases("recAndN recN recBack wideN wideBack wideWhole", product(SLOTS), never),
   ...cases("recText recTest", product(SLOTS), (b) => (b as { n: number }).n > 0 && (b as { v: unknown }).v === null),
   ...cases("recordOpt", product([null, ...SLOTS]), (b) => b !== null && slotNull(b)),
@@ -198,7 +198,7 @@ describe("a container claimed to hold something else (T-P6-197)", () => {
   it("a claim the model has no narrowing to is refused where the container is read whole", { timeout: 900000 }, async () => {
     const { declarations } = translate([await fixture(`${DIR}/refused.ts`)])
     const refused = [...declarations].filter(([, d]) => d.status !== "emitted")
-    expect(refused.map(([id]) => id.split("#")[1]).sort()).toEqual(["functionPassed", "recursive", "tupleOfArray", "widerRecord"])
+    expect(refused.map(([id]) => id.split("#")[1]).sort()).toEqual(["functionPassed", "recursive", "recursiveMore", "tupleOfArray"])
     for (const [id, d] of refused) expect(d, id).toMatchObject({ code: "TSL-E500", detail: expect.stringContaining("to a type the model has no narrowing to") })
   })
 

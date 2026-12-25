@@ -187,6 +187,8 @@ class Holder {
   readonly #decls: Map<string, TsirTypeDecl>
   /** The types the constants of the program are declared at. */
   readonly #constants: ReadonlyMap<string, TsirType>
+  /** The pairs of a claimed and a stored record that {@link #heldRecord} met inside themselves. */
+  readonly #recursive = new Set<string>()
   /** The declarations this module gains. */
   readonly added: TsirTypeDecl[] = []
 
@@ -280,7 +282,10 @@ class Holder {
     if (target === undefined) return lacks ? place : undefined
     const pair = `${target.id} ${record.id}`
     // A pair met again holds itself: it is what it is where it was first met.
-    if (open.includes(pair)) return place
+    if (open.includes(pair)) {
+      this.#recursive.add(pair)
+      return place
+    }
     let [inner, changes] = [false, false]
     const fields = target.fields.flatMap((f) => {
       const declared = record.fields.find((g) => g.name === f.name)
@@ -293,8 +298,9 @@ class Holder {
     })
     if (!lacks && !inner) return undefined
     // A claim that changes the type of a field the record has is checked where the value lands (T-P6-197): the value is taken to the
-    // record claimed, without the fields it lacks.
-    return changes ? this.#declareRecord(target, fields, own) : place
+    // record claimed, without the fields it lacks. That of a recursive record has no narrowing, as without a field it lacks.
+    if (!changes) return place
+    return this.#recursive.has(pair) ? undefined : this.#declareRecord(target, fields, own)
   }
 
   /** What the parts of `recorded` are where the value is of type `held`: the changes that take the one to the other. */

@@ -148,6 +148,9 @@ const slotPairs = (ps: readonly (readonly [Slot, number])[]): ps is readonly (re
 export function wideN(b: Slot): number { return isWide(b) ? b.n : 9 }
 export function wideBack(b: Slot): Slot { return isWide(b) ? b : { v: "z", n: 0 } }
 export function wideV(b: Slot): boolean { return isClaimedWide(b) ? b.v === null : false }
+// A claim that also adds a field (T-P6-225): the value is what is claimed, without that field.
+export function wideNamed(b: Slot): boolean { if (isClaimedWide(b)) { const c = b; return c.v === null } return false }
+export function wideGiven(b: Slot): boolean { if (isClaimedWide(b)) { const f = () => b; return f().v === null } return false }
 export function elementLocal(xs: readonly Texts[]): number { if (xs[0] !== undefined && allNull(xs[0])) { const x = xs[0]; let n = 0; for (const y of x) { if (y) n = n + 1 } return n } return 9 }
 export function optionBoth(x: Texts | null | undefined): number { if (isPlain(x)) { if (x === undefined) return 5; if (x === null) return 6; let n = 0; for (const y of x) { if (y === null) n = n + 1 } return n } return 9 }
 export function optionPassed(x: Texts | null | undefined): number { const f = (y: readonly null[] | null | undefined): number => { let n = 0; if (y !== null && y !== undefined) for (const z of y) { if (z === null) n = n + 1 } return n }; return isPlain(x) ? f(x) : 9 }
