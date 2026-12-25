@@ -3,9 +3,9 @@ id: T-P6-222
 title: "A constant that reads a long text (`T.length + 1` with 200 units) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf179-impl-T-P6-222
+claimed_at: 2026-12-25T15:02Z
 size: S
 priority: normal
 depends_on: [T-P6-209]

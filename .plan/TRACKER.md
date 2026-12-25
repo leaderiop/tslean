@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 34 |
-| `claimed` | 8 |
+| `todo` | 33 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -695,7 +695,7 @@ Sizes: S = 298, M = 268, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-219](phases/P6-generality/tasks/T-P6-219-operators-over-an-unknown-value.md) | `x ?? y`, `b && x` and `xs[0]!` over an `unknown` value are refused at a place typed `unknown` | front | M |  | T-P6-204 |  | `todo` | — |
 | [T-P6-220](phases/P6-generality/tasks/T-P6-220-constant-of-a-field-that-holds-undefined.md) | A constant whose initialiser reads an `unknown` field that holds `undefined` is refused TSL-E502 as an absent field | translate | M |  | T-P6-204 |  | `done` | wf177-impl-T-P6-220 |
 | [T-P6-221](phases/P6-generality/tasks/T-P6-221-type-inferred-from-a-narrowed-unknown.md) | A value typed by the checker from a tested `unknown` value (`const o = { v: x }`, `const y = x`, a callback's result) is refused at an `unknown` place | front | M |  | T-P6-204 |  | `todo` | — |
-| [T-P6-222](phases/P6-generality/tasks/T-P6-222-long-text-in-a-constant.md) | A constant that reads a long text (`T.length + 1` with 200 units) is emitted and rejected by Lean | translate | S |  | T-P6-209 |  | `todo` | — |
+| [T-P6-222](phases/P6-generality/tasks/T-P6-222-long-text-in-a-constant.md) | A constant that reads a long text (`T.length + 1` with 200 units) is emitted and rejected by Lean | translate | S |  | T-P6-209 |  | `claimed` | wf179-impl-T-P6-222 |
 | [T-P6-223](phases/P6-generality/tasks/T-P6-223-field-added-by-a-predicate.md) | A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects | translate | M |  | — |  | `claimed` | wf178-impl-T-P6-223 |
 | [T-P6-224](phases/P6-generality/tasks/T-P6-224-unknown-field-by-a-union-key.md) | `T[k]` with `k: "a" \| "b"` on a `const` object literal whose fields are `unknown` is refused TSL-E101 | front | S |  | T-P6-214 |  | `todo` | — |
 | [T-P6-225](phases/P6-generality/tasks/T-P6-225-container-of-a-claimed-record.md) | A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field | translate | M |  | T-P6-223 |  | `todo` | — |
