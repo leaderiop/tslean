@@ -8,10 +8,15 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: []
+depends_on: [T-P6-222, T-P6-223]
 human_gate: null
 touches:
+  - "packages/tsir/src/decls.ts"
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/base-type.test.ts"
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/stmt.ts"
   - "packages/translate/test/index-of-a-literal-text.test.ts"
   - "packages/translate/test/fixtures/index-of-a-literal-text/**"
   - "fixtures/README.md"
@@ -55,3 +60,10 @@ Both are emitted with `TsLean.Array.getIndex`, and Lean answers `Application typ
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T18:58Z · wf181-impl-T-P6-228 · todo → todo (plan note: not claimed)
+- Not claimable for 2 h 34 min: `model-run.ts` held by T-P6-222, `stmt.ts` by T-P6-223, the hub `translate/src/expr.ts` full (T-P6-223, T-P6-216). Both are in `depends_on` now: T-P6-222 also repairs the constants of this task (`(typed[0] ?? "").length + 1` over a plain `string` meets Lean's recursion limit on main too).
+- `touches` widened after the probe (estimate miss: 4 more `src` files, a second package). The same question is asked in five places: the element read and its stored type (`expr.ts`), the stored type of the reference run (`model-run.ts`), `for…of` (`expr.ts`, `stmt.ts`; a literal or a union of literals was refused TSL-E500), and the type of its binding (`tsir/src/flows.ts`; a written binding was converted as `unknown` and rejected by Lean).
+- Drafted rule: `baseTypeOf(type, decls)` and `indexedElementOf(receiver, decls)` in `tsir/src/decls.ts`; every place keeps its `k === "str"` and asks it of that answer. The draft is NOT merged and NOT gated: `/tmp/claude-1002/-home-yopu-Project-Perso-tslean/5961cda1-59b7-4084-82de-ee83dde22b4b/scratchpad/wf181-impl-T-P6-228-fix/T-P6-228-draft.patch` (apply with `git apply --3way`), mutants in `mut.py` beside it. On 4284993a1's tree: corpus text byte-identical, 2270 tests of 32 affected files green, only the three constants that wait for T-P6-222 red.
+- Looked at and left: `primitive` in `stmt.ts#usesFixResult` (a literal costs an ascription Lean did not need, the direction its comment allows); the key test of a plain object in `convert.ts` and `unknown-match.ts` (the front maps `Record<"a", V>` to a record, so no program reaches it).
+- Filed: T-P6-229 (the front refuses an index of, and a key of, a union of literals), T-P6-230 (a constant that loops over a text), T-P6-231 (`[...s]`).
