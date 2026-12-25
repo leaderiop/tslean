@@ -3,9 +3,9 @@ id: T-P6-176
 title: "A `Map` built from entries of one variant is refused at a map of the union (TSL-E512)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf161-impl-T-P6-176
+claimed_at: 2026-12-25T04:02Z
 size: S
 priority: normal
 depends_on: [T-P6-166]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-388
 ---
 
 # T-P6-176 — a map of one variant at a map of the union
