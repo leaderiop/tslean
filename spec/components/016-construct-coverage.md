@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.28 |
+> | Revision | 1.29 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.29 (2026-12-25): CCR-EL-386 — T-P6-166 (EL-COMP-008 revision 1.114): the `TupleType` row no longer lists the widening of a tuple member by member as a limit; it is converted. A tuple at an array type stays `TSL-E512`. |
 > | Change History | 1.28 (2026-12-24): CCR-EL-381 — T-P6-109 (EL-COMP-018 revision 1.8): the `UnionType` row names literals beside one record and `string & {}`; the `IntersectionType` row names the two intersections with `string` that are `str` |
 > | Change History | 1.27 (2026-12-24): CCR-EL-376 — T-P6-108 (EL-COMP-005 §3 and §6, EL-COMP-007 §6): the `UnionType` row names the union of primitive members and one record, and the `BinaryExpression` row `x instanceof Date` over one that has a `Date` member |
 > | Change History | 1.26 (2026-12-23): CCR-EL-369 — T-P6-93 (T-P6-85; EL-COMP-005 §2) states overload sets in the `FunctionDeclaration` row: lowered from the implementation, defaulted and destructuring parameters and an inferred result included, or refused `TSL-E230` |
@@ -155,7 +156,7 @@ per type).
 | `FunctionType` | modelled | `fn` type |
 | `ConstructorType` | refused (TSL-E107) | TSL-E107 — constructor types |
 | `ArrayType` | modelled | `array` |
-| `TupleType` | modelled | `tuple`; rest/optional members refuse TSL-E115. **Deliberate limits** (EL-COMP-008 revision 1.34, `TSL-E500` and `TSL-E512`): a tuple is a product, not a list, so an array method or external called on a tuple receiver (`t.map(f)`, `t.filter(p)`, `t.flatMap(f)`) is refused `TSL-E500`, and a mutating one (`t.reverse()`, `t.sort()`) is refused `TSL-E313` by the front; there is no tuple-to-tuple conversion, so a tuple flowing into a tuple type of other member types (widened member by member: `[number, Circle]` into `[number, Shape]`, `[number, string]` into `[number, string \| undefined]`) is refused `TSL-E512`, as is a tuple flowing into an array type |
+| `TupleType` | modelled | `tuple`; rest/optional members refuse TSL-E115. **Deliberate limits** (EL-COMP-008 revision 1.34, `TSL-E500` and `TSL-E512`): a tuple is a product, not a list, so an array method or external called on a tuple receiver (`t.map(f)`, `t.filter(p)`, `t.flatMap(f)`) is refused `TSL-E500`, and a mutating one (`t.reverse()`, `t.sort()`) is refused `TSL-E313` by the front; a tuple flowing into an array type is refused `TSL-E512`. A tuple flowing into a tuple type of the same length and other member types is converted member by member (`[number, Circle]` into `[number, Shape]`, `[number, string]` into `[number, string \| undefined]`), and refused `TSL-E512` when a member has no conversion (CCR-EL-386) |
 | `OptionalType` | modelled | option wrapping |
 | `RestType` | refused (TSL-E115) | TSL-E115 — rest members in tuples |
 | `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → the option whose `none` is `both` (T-P6-56; an optional field that also admits null, or a nil beneath the option's nils → TSL-E123); discriminated unions; primitive members and the ES-lib `Date` (`string \| Date`) → a `typeofUnion` with a `Date` member (T-P6-57, EL-COMP-005 §3); one record beside primitive members, a `Date` or both (`string \| Options`) → a `typeofUnion` with a record member (T-P6-108), string and number literals included (T-P6-109); string literals beside `string & {}` → `str`; otherwise TSL-E103 |

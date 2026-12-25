@@ -3,7 +3,7 @@ id: T-P6-166
 title: "A variant of a tagged union in a tuple literal is refused at the union's tuple (TSL-E512)"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf156-impl-T-P6-166
 claimed_at: 2026-12-25T02:12Z
 size: S

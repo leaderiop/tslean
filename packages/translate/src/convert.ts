@@ -35,6 +35,7 @@ import type { TypeofUnionDecl } from "./typeof-unions.ts"
  *  - option → option (`Option.map`), a value → option (`some`), `undefined` / `null` → option (`none`);
  *  - `void | undefined` → `void`: the value is discarded (no caller reads a `void` value, T-FLOW-28);
  *  - array → array, element-wise (`List.map`);
+ *  - tuple → tuple of the same length, member by member (T-P6-166);
  *  - `fn` → `fn`: parameters converted contravariantly, the result covariantly, over the parameters the VALUE
  *    declares (a 1-parameter callback at a 3-parameter calling type is never expanded to 3);
  *  - the unwrap at an `assumeCast`, `Option T` → `T`, under its ASSUMED id: the non-null assertion `x!` (`a:nonNull.N`) and
@@ -409,31 +410,70 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
     return { apply: (term) => `(_root_.List.map (fun x => ${inner.apply("x")}) ${term})`, absent: inner.absent.map((p) => `[].${p}`) }
   }
 
-  // A tuple into a tuple of the same length whose differing elements land in the carrier of `unknown` (T-P6-74: `[key,
-  // record]` at a `readonly [string, unknown]` slot): element by element, under a `match` on the Lean product (`a × b × c`
-  // is `a × (b × c)`, which the anonymous constructor pattern spells flat). Any other tuple widening (`[number, string]`
-  // into `[number | undefined, string]`) keeps its refusal: only the carrier's widening is modelled here.
-  if (dst.k === "tuple" && src.k === "tuple" && dst.elems.length === src.elems.length && src.elems.length >= 2) {
-    const inner: ("identity" | Exclude<Planned, undefined | "identity">)[] = []
-    for (const [i, elem] of src.elems.entries()) {
-      const planned = plan(elem, dst.elems[i]!, scope, depth + 1, calling)
-      if (planned === undefined || (planned !== "identity" && (planned.absent.length > 0 || !isUnknownType(unaliased(dst.elems[i]!, decls))))) return undefined
-      inner.push(planned)
-    }
-    if (inner.every((p) => p === "identity")) return "identity"
-    return {
-      apply: (term) => {
-        const names = inner.map(() => scope.names.fresh("e"))
-        const parts = inner.map((p, i) => (p === "identity" ? names[i]! : p.apply(names[i]!)))
-        return `(match ${term} with | (${names.join(", ")}) => (${parts.join(", ")}))`
-      },
-      absent: [],
-    }
-  }
+  // A tuple into a tuple of the same length, member by member (T-P6-166; into the carrier of `unknown` since T-P6-74). A
+  // tuple into an array has no conversion: it is a product, not a list.
+  if (dst.k === "tuple" && src.k === "tuple" && dst.elems.length === src.elems.length) return tupleIntoTuple(src, dst, scope, depth, calling)
 
   if (dst.k === "fn" && src.k === "fn") return etaFunction(src, dst, scope, depth, calling)
 
   return undefined
+}
+
+type TupleType = Extract<TsirType, { readonly k: "tuple" }>
+
+/** Whether every Lean term of `type` names its whole type. A bare `none` leaves the payload of an option open, and a lambda
+ * its error type; so may a library type (an `Effect`'s channels). A record or a union is named by its constructor.
+ * (The front end refuses an alias that is recursive through these types alone, so the walk ends.) */
+function namesItsType(type: TsirType, scope: DeclarationScope): boolean {
+  const t = unaliased(type, scope.program.facts.types)
+  switch (t.k) {
+    case "array":
+      return namesItsType(t.elem, scope)
+    case "map":
+      return namesItsType(t.value, scope)
+    case "tuple":
+      return t.elems.every((elem) => namesItsType(elem, scope))
+    case "option":
+    case "fn":
+    case "lib":
+      return false
+    default:
+      return true
+  }
+}
+
+/** A tuple into a tuple of the same length: each member lands in the target's member at its place, under one `match` on the
+ * Lean product (`a × b × c` is `a × (b × c)`, which the anonymous constructor pattern spells flat), so the tuple is
+ * evaluated once. `undefined` when a member has no conversion. The one member of a `[T]` is the Lean value itself. */
+function tupleIntoTuple(src: TupleType, dst: TupleType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const members: Exclude<Planned, undefined>[] = []
+  const absent: string[] = []
+  for (const [i, elem] of src.elems.entries()) {
+    const planned = plan(elem, dst.elems[i]!, scope, depth + 1, calling)
+    if (planned === undefined) return undefined
+    members.push(planned)
+    if (planned !== "identity") pushAll(absent, planned.absent.map((p) => `[].${p}`))
+  }
+  if (members.every((m) => m === "identity")) return "identity"
+  const landed = (i: number, term: string): string => {
+    const member = members[i]!
+    return member === "identity" ? term : member.apply(term)
+  }
+  // Each side is typed where a term may not say it: a pattern needs the whole type of what it matches, and a member that lands
+  // as a bare `none` names no payload to a `let` that holds the tuple.
+  const typed = (type: TupleType): ((term: string) => string) => (namesItsType(type, scope) ? (term) => term : (term) => `(${term} : ${tyOf(type, scope)})`)
+  const [from, into] = [typed(src), typed(dst)]
+  if (members.length === 1) return { apply: (term) => into(landed(0, term)), absent }
+  return {
+    apply: (term) => {
+      const names = members.map(() => scope.names.fresh("e"))
+      const values = names.map((name, i) => landed(i, name))
+      // A member that is only a nil is not read (`undefined` → `none`): `_`, for Lean's unused-variable linter.
+      const binders = names.map((name, i) => (values[i]!.includes(name) ? name : "_"))
+      return `(match ${from(term)} with | (${binders.join(", ")}) => ${into(`(${values.join(", ")})`)})`
+    },
+    absent,
+  }
 }
 
 /** A value of the tagged union `from` into another tagged union that holds all its variants (`NotB` into `Shape`, T-P6-164),
