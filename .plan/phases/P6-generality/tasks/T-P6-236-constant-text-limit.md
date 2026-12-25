@@ -1,0 +1,69 @@
+---
+id: T-P6-236
+title: "A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-222, T-P6-227]
+human_gate: null
+touches:
+  - "packages/translate/src/model-run.ts"
+  - "lean/TsLean/String.lean"
+  - "packages/translate/test/constant-text-limit.test.ts"
+  - "packages/translate/test/fixtures/constant-text-limit/**"
+  - "packages/translate/test/constant-long-text.test.ts"
+  - "packages/translate/test/fixtures/constant-long-text/**"
+  - "packages/translate/test/constant-from-plain-object.test.ts"
+  - "packages/translate/test/fixtures/constant-from-plain-object/**"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit (PROTOCOL §8)
+---
+
+# T-P6-236 — the length limit of a text is the one of an equality only
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf179-impl-T-P6-222, from its probes. Loud: a refusal without need, never a wrong value.
+
+## Goal
+The reference run refuses a constant for the texts it reads only where Lean's kernel takes too long: `TEXT_BUDGET` is the one limit, and `TEXT_LIMIT` is gone.
+
+## Why
+`TEXT_LIMIT` (1200 bytes for one text) was the depth at which the kernel evaluates one long literal. T-P6-222 writes a long literal in pieces, and the depth is gone for every form but an equality. Measured with texts of varied characters, Lean 4.34.0, a block of its own:
+
+| Form | Bytes | Kernel |
+|---|---|---|
+| `length`, truthiness, `split`, `at`, `Number`, `Object.entries`, a spread of a set | 9900 | passes |
+| `<`, `trim`, `JSON.stringify`, `Map#size` | 4900 | passes |
+| `===`, `switch`, `Map#get`, `Set#has` | 4000 | passes |
+| the same four | 4900 | `(kernel) deep recursion detected` |
+
+`JsString.decEq` decides the equality of two lists through `List`'s `DecidableEq`, which nests one level per unit. `JsString.lexLt` goes along the same lists in a tail call and has no such depth.
+
+## Read first
+- `lean/TsLean/String.lean`: `decEq`, `strictEq`, `lexLt`; `packages/translate/src/model-run.ts`: `TEXT_LIMIT`, `TEXT_BUDGET`, `Run.read`
+
+## Instructions
+1. Decide the equality of two texts by a tail call along their units, with no theorem statement changed.
+2. Remove `TEXT_LIMIT` when every form of `constant-long-text.test.ts` is Node's value in Lean up to the budget, also under the deepest nesting the run admits. A text built by `JSON.stringify` or from a number counts too.
+3. Lean takes about 25 seconds for a constant at the budget: keep the rows at the limit few.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/constant-text-limit.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows between 1200 bytes and the budget and a located refusal past it
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The weights of the budget (`BYTE_COST`, `KEY_COST`), measured by T-P6-222.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
