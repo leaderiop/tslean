@@ -3,9 +3,9 @@ id: T-P6-156
 title: "`const x: number | undefined = undefined` emits `let x := none`, whose type Lean cannot infer"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf152-impl-T-P6-156
+claimed_at: 2026-12-25T00:06Z
 size: S
 priority: normal
 depends_on: [T-P6-138]
