@@ -3,7 +3,7 @@ id: T-P6-240
 title: "The argument of a port operation (`port.op(x)`) is not converted to the type the operation takes: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf183-impl-T-P6-240
 claimed_at: 2026-12-25T21:50Z
 size: S
@@ -61,7 +61,7 @@ Both are emitted with the argument as it is (`p.uni a`), and Lean says "Applicat
 - [x] `npx vitest run packages/tsir/test/port-operation-flows.test.ts packages/translate/test/port-operation-argument.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
 - [x] `gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A claimed value as the argument (T-P6-223).
@@ -88,3 +88,15 @@ Both are emitted with the argument as it is (`p.uni a`), and Lean says "Applicat
 - Deviations: 1. touches amended on main (2cf69a4d5): two spec components, spec/README.md. 2. `effect.ts#absentArgument` states the rule of `expr.ts#omittedArguments` a second time: `expr.ts` is a hub held by two tasks (T-P6-216, T-P6-244); one owner is an instruction of T-P6-249. 3. Rebase: `fixtures/README.md` (append-only), both entries kept.
 - Open: T-P6-249 (a spread argument `p.all(...xs)`, TSL-E214), T-P6-250 (an operation that takes an `unknown` refuses the whole port, TSL-E101). An alias of an Effect type as the result is T-P6-237.
 - Next: `packages/smt/src/encode.ts` enumerates with `NO_LIBRARY_FACTS` and now sees these sites; no Effect function is in its subset.
+
+### 2026-12-25T23:13Z · wf183-rev-T-P6-240 · review → done
+- Verdict: approved (§9.2, merge first).
+- Diff read against the deliverables, the scope and the pitfalls: no tracker change, every path inside `touches` on main. The rule is the general one (the parameter of the function type of the receiver, from the one enumeration), no case of its own per type.
+- Acceptance: `npx vitest run packages/tsir/test/port-operation-flows.test.ts packages/translate/test/port-operation-argument.test.ts` → exit 0, 14 passed; `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check` → exit 0.
+- Mutations (own, 13): 10 killed at once; 2 survived and are killed by rows added here; 1 (the bindings of the receiver after those of the arguments) is a line this task did not change, left as it is.
+- Rows added by the reviewer: `inOrder` (4 cases: two arguments that may fail; the failure is the first one's) → kills "bindings of the arguments reversed"; three lines in the last tsir test (too many arguments, no function, no receiver stay opaque when the facts type them) → kills "falls back to the library facts".
+- Probes of other forms, elaborated in Lean: a map, a string-keyed record, a tuple, a union of literals, a nested record with an omitted optional field, `T | null`, a value narrowed in a branch, a `let` reassigned between two calls, a call in a loop, an operation under `Effect.catch`, a call as part of an argument. A tuple rest parameter and a generic operation refuse the port (TSL-E230), an operation held by a local is refused (TSL-E309): front refusals, unchanged.
+- Deviations judged: the `touches` amendment and the second statement of the omitted-argument rule are accepted (`expr.ts` was at its cap; T-P6-249 instruction 3 gives the rule one owner).
+- Pre-merge gate on the rebased tree: `heavy.mjs --kind suite` packages/translate → 4235 passed (record af21b4037a3dc690), run again after T-P6-244 and T-P6-246 merged; packages/tsir → 2196 passed (record 25c021170c453e4a; no later merge touches it); the static steps of rule 3 → exit 3, their pass; every source guard and the 8 named test files → exit 0; `pnpm typecheck:packages`, front hygiene, check-plan, the registries, links and CCR checks, the three generators, 71-tsir-determinism, 72, 73, 71-census-freshness, 88-census-generality-fresh, `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0.
+- Baseline-only: no full check run (§9.2). Regenerated artifacts: unchanged. Flakes: none.
+- Filed: T-P6-254, a record field named like a constant Lean derives (`rec`, `casesOn`) is rejected by Lean; older than this task.
