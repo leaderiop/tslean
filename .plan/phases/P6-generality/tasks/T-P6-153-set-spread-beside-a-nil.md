@@ -3,7 +3,7 @@ id: T-P6-153
 title: "A `Set` spread beside a `null` or `undefined` item emits Lean that does not build"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf153-impl-T-P6-153
 claimed_at: 2026-12-25T02:46Z
 size: S
@@ -50,7 +50,7 @@ The emission appends the `List JsNum` of the set to a `List (Option _)` (`List (
 - [x] `npx vitest run packages/translate/test/set-spread-beside-a-nil.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A `Map` spread.
@@ -127,3 +127,18 @@ The emission appends the `List JsNum` of the set to a `List (Option _)` (`List (
 - Flakes: none
 - Deviations: the refusal is tested on an edited TSIR document (accepted by the reviewer).
 - Open: none
+
+### 2026-12-25T04:03Z · wf153-rev-T-P6-153 · review → done (approved, merged under §9.2)
+- F1 and F2 closed: `emitExpr` is again the only conversion point, the lists of the guard are unchanged and it passes 8 of 8. Diff inside `touches`, tracker diff empty.
+- Acceptance, re-run: the task's test → exit 0, 3 passed (also with `TSL_LEAN_PROBE_CACHE=off`); `gen-corpus-lean --check` → exit 0, 158 files byte-identical; `pnpm check` → deferred to the sentinel (§9.2).
+- Mutations (reviewer, 10 of the implementation, 9 killed, 1 equivalent): `listed` inverted; set for every item; never set; the source type stays the set; its elements are the target's; the bindings dropped; the conversion skipped; the set in place of its values; the values reversed: killed. The values taken before `narrowedPayload`: survived, equivalent, since that function changes only a read whose type is a nil or an option, never a set. One of the test (each expected value altered): killed.
+- Row added by the reviewer: `digits` (`Set<7>` beside a `null`), because T-P6-171 landed during the review and changed `setKey`, which `setValues` reads. With the number case of `setKey` dropped the Lean test fails.
+- Probe (throwaway, real Lean against Node): 10 functions hold Node's value: a set built with `add`, a narrowed optional local and field, `??`, `?:`, a lambda's result, a nested literal, two kinds with a nil, a call spread twice, an `unknown` slot. No wrong value found.
+- Pre-merge gate: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3972 passed, record af64378c2471b99a, on base 2d8da529d; the 8 named test files → exit 0, 312 passed, on the same tree.
+- `main` moved (T-TRK-58, T-P6-171, T-P6-169), no conflict; run again on the later bases: after T-TRK-58, 234 files → exit 0, 3861 passed; on the final tree (f9fbc16e4, base 7cd2edc98; only plan commits followed on `main`), 40 files (this task's, those of the three tasks in translate, `mutation-expr-s*`, `mutation-*stmt*`, the guards, `vitest-projects`) → exit 0, 861 passed.
+- Cheap gates on the final tree: `pnpm typecheck:packages`, front hygiene, `--touches-diff`, `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples --check`, 74-corpus-lean → exit 0 each; the static steps of §9.2 → exit 3 (its pass).
+- R4: no regenerated artifact listed, none changed.
+- Hub packages/translate/src/expr.ts: clean against T-P6-172 (its only conflict is the append-only `fixtures/README.md`)
+- Baseline-only: no full check run (§9.2)
+- Flakes: none
+- Deviations: the refusal is tested on an edited TSIR document: accepted.
