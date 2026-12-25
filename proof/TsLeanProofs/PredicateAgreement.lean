@@ -232,7 +232,7 @@ theorem explanations_nonempty {p q : Record_Compare} (hp : Renders p.bound)
 every operator string and rendering. -/
 theorem fragment_nonempty (op : JsString) (s : String) : (fragment op s).units.size ≠ 0 := by
   have h8 : (JsString.ofUtf16 "Compare ").units.size ≠ 0 := by decide
-  simp only [fragment, JsString.append, Array.size_append]
+  simp only [fragment, JsString.append_eq, Array.size_append]
   omega
 
 /-- Legacy `explainCompare_frag_nonempty`: every fragment `explainCompare c` returns

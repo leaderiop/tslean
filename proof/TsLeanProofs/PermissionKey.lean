@@ -93,7 +93,7 @@ theorem key_units_injective
 theorem permissionKey_eq {ε : Type} (p : Record_Permission) :
     (permissionKey p : JsResult ε JsString) =
       pure ⟨p.resource.units ++ #[58] ++ p.action.units⟩ := by
-  simp [permissionKey, JsString.append, colon_units]
+  simp [permissionKey, JsString.append_eq, colon_units]
 
 /-- The key's unit list (list view of `permissionKey_eq`). -/
 theorem permissionKey_units {ε : Type} (p : Record_Permission) :

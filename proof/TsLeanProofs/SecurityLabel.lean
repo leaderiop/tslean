@@ -53,9 +53,6 @@ theorem sameValueZero_str (k : JsKey) (c : JsString) :
   | bool v => simp [JsKey.sameValueZero]
   | str v =>
     simp only [JsKey.sameValueZero, beq_iff_eq, JsKey.str.injEq]
-    constructor
-    · intro h; cases v; cases c; simp_all
-    · intro h; subst h; rfl
 
 /-- On string keys the model's `Set.has` is list membership. -/
 theorem has_str_iff (s : JsSet) (c : JsString) :

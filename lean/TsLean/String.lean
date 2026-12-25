@@ -27,9 +27,23 @@ alone is a valid JavaScript string, and `"😀".length` is 2. Equality and
 ordering are defined on `units`, never on a `String` view (§2). -/
 structure JsString where
   units : Array UInt16
-  deriving Repr, DecidableEq, Hashable
+  deriving Repr, Hashable
 
 namespace JsString
+
+/-- Equality of the code units (§2), decided along their list: a proof that evaluates it reads each unit once, where
+the derived instance (`Array` equality) reads them by index. -/
+@[instance] def decEq (a b : JsString) : Decidable (a = b) :=
+  if h : a.units.toList = b.units.toList then isTrue (congrArg JsString.mk (Array.toList_inj.mp h))
+  else isFalse fun e => h (congrArg (·.units.toList) e)
+
+/-- What compiled code runs for `decEq`: the comparison of the two arrays, in place. -/
+private def decEqArray (a b : JsString) : Decidable (a = b) :=
+  if h : a.units = b.units then isTrue (congrArg JsString.mk h)
+  else isFalse fun e => h (congrArg (·.units) e)
+
+@[csimp] private theorem decEq_eq_array : @decEq = @decEqArray :=
+  funext fun _ => funext fun _ => Subsingleton.elim _ _
 
 /-! ## Construction and views -/
 
@@ -50,10 +64,83 @@ private def encodeChar (c : Char) : List UInt16 :=
     let rest := v - 0x10000
     [UInt16.ofNat (0xD800 + rest / 0x400), UInt16.ofNat (0xDC00 + rest % 0x400)]
 
+/-- The UTF-16 code units of UTF-8 bytes (§1), one step per byte: `need` continuation bytes are still to come of a
+scalar value whose bits so far are `acc`. -/
+private def unitsOfUtf8 : List UInt8 → (need acc : Nat) → List UInt16
+  | [], _, _ => []
+  | b :: bs, 0, _ =>
+    if b.toNat < 0x80 then UInt16.ofNat b.toNat :: unitsOfUtf8 bs 0 0
+    else if b.toNat < 0xE0 then unitsOfUtf8 bs 1 (b.toNat - 0xC0)
+    else if b.toNat < 0xF0 then unitsOfUtf8 bs 2 (b.toNat - 0xE0)
+    else unitsOfUtf8 bs 3 (b.toNat - 0xF0)
+  | b :: bs, 1, acc =>
+    let v := acc * 64 + (b.toNat - 0x80)
+    if v ≤ 0xFFFF then UInt16.ofNat v :: unitsOfUtf8 bs 0 0
+    else UInt16.ofNat (0xD800 + (v - 0x10000) / 0x400) :: UInt16.ofNat (0xDC00 + (v - 0x10000) % 0x400) :: unitsOfUtf8 bs 0 0
+  | b :: bs, need + 2, acc => unitsOfUtf8 bs (need + 1) (acc * 64 + (b.toNat - 0x80))
+
 /-- `JsString.ofString "…"`: the encoding the translator lowers ordinary
-string literals to (§1). -/
+string literals to (§1).
+
+It reads the bytes of the `String` in one structural pass, so that a proof
+that evaluates a text (the completion proof of a module constant) takes time
+that grows with the text; `String.toList` decodes by well-founded recursion
+over a byte index, which costs the kernel seconds from some 200 units on.
+`ofString_eq` states it over the scalar values. -/
 def ofString (s : String) : JsString :=
-  ⟨(s.toList.flatMap encodeChar).toArray⟩
+  ⟨(unitsOfUtf8 s.toByteArray.data.toList 0 0).toArray⟩
+
+private theorem unitsOfUtf8_encodeChar (c : Char) (bs : List UInt8) :
+    unitsOfUtf8 (String.utf8EncodeChar c ++ bs) 0 0 = encodeChar c ++ unitsOfUtf8 bs 0 0 := by
+  have hv : c.val.toNat < 0x110000 := by
+    rcases c.valid with h | h
+    · exact Nat.lt_trans h (by decide)
+    · exact h.2
+  have hc : c.toNat = c.val.toNat := rfl
+  unfold String.utf8EncodeChar encodeChar
+  simp only [hc]
+  generalize c.val.toNat = v at hv
+  have byte (n : Nat) (h : n < 256) : (UInt8.ofNat n).toNat = n := by
+    simp only [UInt8.toNat_ofNat']; omega
+  by_cases h1 : v ≤ 0x7f
+  · have : v ≤ 0xFFFF := by omega
+    simp only [h1, this, ite_true, List.cons_append, List.nil_append, unitsOfUtf8, byte v (by omega)]
+    rw [ite_eq_left (by omega)]
+  · by_cases h2 : v ≤ 0x7ff
+    · have : v ≤ 0xFFFF := by omega
+      simp only [h1, h2, this, ite_true, ite_false, List.cons_append, List.nil_append, unitsOfUtf8,
+        byte (v / 64 % 0x20 + 0xc0) (by omega), byte (v % 0x40 + 0x80) (by omega)]
+      rw [ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left (by omega)]
+      rw [show (v / 64 % 0x20 + 0xc0 - 0xC0) * 64 + (v % 0x40 + 0x80 - 0x80) = v from by omega]
+    · by_cases h3 : v ≤ 0xffff
+      · simp only [h1, h2, h3, ite_true, ite_false, List.cons_append, List.nil_append, unitsOfUtf8,
+          byte (v / 4096 % 0x10 + 0xe0) (by omega), byte (v / 64 % 0x40 + 0x80) (by omega), byte (v % 0x40 + 0x80) (by omega)]
+        rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left (by omega)]
+        rw [show ((v / 4096 % 0x10 + 0xe0 - 0xE0) * 64 + (v / 64 % 0x40 + 0x80 - 0x80)) * 64
+            + (v % 0x40 + 0x80 - 0x80) = v from by omega]
+      · simp only [h1, h2, h3, ite_false, List.cons_append, List.nil_append, unitsOfUtf8,
+          byte (v / 262144 % 0x08 + 0xf0) (by omega), byte (v / 4096 % 0x40 + 0x80) (by omega),
+          byte (v / 64 % 0x40 + 0x80) (by omega), byte (v % 0x40 + 0x80) (by omega)]
+        rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+        have hs : (((v / 262144 % 0x08 + 0xf0 - 0xF0) * 64 + (v / 4096 % 0x40 + 0x80 - 0x80)) * 64
+            + (v / 64 % 0x40 + 0x80 - 0x80)) * 64 + (v % 0x40 + 0x80 - 0x80) = v := by omega
+        rw [hs]
+
+/-- `ofString` over the scalar values of its argument (§1): each one encoded
+by `encodeChar`, in order. -/
+theorem ofString_eq (s : String) : ofString s = ⟨(s.toList.flatMap encodeChar).toArray⟩ := by
+  have go (cs : List Char) : unitsOfUtf8 (cs.flatMap String.utf8EncodeChar) 0 0 = cs.flatMap encodeChar := by
+    induction cs with
+    | nil => rfl
+    | cons c cs ih => rw [List.flatMap_cons, unitsOfUtf8_encodeChar, ih, List.flatMap_cons]
+  have bytes : s.toByteArray.data.toList = s.toList.flatMap String.utf8EncodeChar := by
+    rw [← String.utf8Encode_toList (b := s), List.utf8Encode, List.toList_data_toByteArray]
+  rw [ofString, bytes, go]
+
+/-- What compiled code runs for `ofString`: constant stack for any text (`List.flatMap` compiles to a loop). -/
+private def ofStringLoop (s : String) : JsString := ⟨(s.toList.flatMap encodeChar).toArray⟩
+
+@[csimp] private theorem ofString_eq_loop : @ofString = @ofStringLoop := funext ofString_eq
 
 /-- Sources `ofUtf16` accepts: the source text of a literal (`String`) or an
 already-modeled `JsString`. -/
@@ -189,7 +276,7 @@ private def listEndsWith (xs ys : List UInt16) : Bool :=
 /-! ## Equality and ordering -/
 
 /-- `s === t` (§2; ECMA-262 §22.1.3.15): equality of the unit arrays. -/
-def strictEq (a b : JsString) : Bool := decide (a.units = b.units)
+def strictEq (a b : JsString) : Bool := decide (a = b)
 
 /-- Lexicographic code-unit order with a proper prefix smaller (§2); this is
 the comparison JS `<` performs, and what Lean's code-point `String` order
@@ -384,7 +471,7 @@ JS `===` on strings (§2). -/
 theorem strictEq_eq (a b : JsString) : strictEq a b = true ↔ a = b := by
   constructor
   · intro h
-    exact congrArg JsString.mk (of_decide_eq_true h)
+    exact of_decide_eq_true h
   · intro h
     cases h
     exact decide_eq_true rfl
@@ -564,7 +651,16 @@ def endsWith (s t : JsString) (e : Option JsNum) : JsResult ε Bool :=
 
 /-- `s + t` and template-literal assembly (§5): concatenation of the unit
 arrays; numbers go through the JsNum `String()` row first. -/
-def append (a b : JsString) : JsString := ⟨a.units ++ b.units⟩
+def append (a b : JsString) : JsString := ⟨(a.units.toList ++ b.units.toList).toArray⟩
+
+/-- `append` over the arrays of units. -/
+theorem append_eq (a b : JsString) : append a b = ⟨a.units ++ b.units⟩ :=
+  congrArg JsString.mk (Array.toList_inj.mp (by simp))
+
+/-- What compiled code runs for `append`: it extends the first array. -/
+private def appendArray (a b : JsString) : JsString := ⟨a.units ++ b.units⟩
+
+@[csimp] private theorem append_eq_array : @append = @appendArray := funext fun a => funext fun b => append_eq a b
 
 /-- `a ++ b` on `JsString` is `append` (the emitter lowers `+` on strings and
 template literals to `++`). -/
@@ -777,10 +873,11 @@ def toLowerCase (s : JsString) : JsResult ε JsString :=
 /-- Concatenation is associative — the algebraic face of template assembly. -/
 theorem append_assoc (a b c : JsString) :
     (a.append b).append c = a.append (b.append c) := by
-  simp only [append, Array.append_assoc]
+  simp only [append_eq, Array.append_assoc]
 
 theorem length_append (a b : JsString) :
     (a.append b).length = JsNum.int (a.units.size + b.units.size) := by
+  rw [append_eq]
   show JsNum.int (Int.ofNat (a.units ++ b.units).size) = JsNum.int (a.units.size + b.units.size)
   rw [Array.size_append]
   rfl

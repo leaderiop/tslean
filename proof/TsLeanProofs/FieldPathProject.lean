@@ -259,9 +259,9 @@ theorem projectRec_one_segment
     rw [hfm]
     cases (List.filter (fun p => p.fst.units == k.units) v.ownEntries) <;> rfl
   · intro p
-    by_cases hk : k.units = p.1.units
-    · simp [hk, Option.getDM]
-    · have hk' : ¬ p.1.units = k.units := fun h => hk h.symm
+    by_cases hk : k = p.1
+    · subst hk; simp [Option.getDM]
+    · have hk' : ¬ p.1.units = k.units := fun h => hk (congrArg JsString.mk h.symm)
       simp [hk, hk']
 
 /-- Legacy `project_empty_specs`, for every object: `project(data, [])` is `Object.fromEntries([])`, the empty

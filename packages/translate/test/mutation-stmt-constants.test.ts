@@ -156,7 +156,7 @@ describe("a binding initialiser is a value only when what it reaches is total an
     const lines = text.split("\n")
     const start = lines.findIndex((l) => l.startsWith("def C : TsLean.JsNum :="))
     expect(lines.slice(start, start + 4)).toEqual(["def C : TsLean.JsNum :=", "  (_root_.Option.get", "    (((do", expect.stringMatching(/^ {6}\S/)])
-    const end = lines.indexOf("    _root_.rfl)", start)
+    const end = lines.indexOf("    (by decide +kernel))", start)
     expect(lines[end - 1]).toBe("    ) : TsLean.JsResult _root_.Empty (TsLean.JsNum)).run.bind _root_.Except.toOption)")
     expect(lines[end - 2]).toMatch(/^ {6}pure /)
   })

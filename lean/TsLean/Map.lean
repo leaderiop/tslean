@@ -40,7 +40,7 @@ does. String and boolean keys are exact here. -/
 def JsKey.sameValueZero (a b : JsKey) : Bool :=
   match a, b with
   | .num x, .num y => (match x, y with | .nan, .nan => true | _, _ => x == y)
-  | .str x, .str y => x.units == y.units
+  | .str x, .str y => x == y
   | .bool x, .bool y => x == y
   | _, _ => false
 

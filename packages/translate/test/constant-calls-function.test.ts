@@ -120,7 +120,7 @@ describe("a constant whose initialiser calls a total, pure module function is a 
       expect(at, name).toBeGreaterThanOrEqual(0)
       const end = lines.findIndex((l, i) => i > at && /^(def|-- TSL|end|namespace)/.test(l))
       const block = lines.slice(at, end).join("\n")
-      expect(block, name).toContain("_root_.rfl)")
+      expect(block, name).toContain("(by decide +kernel))")
       expect(block, name).toContain("TsLean.JsResult _root_.Empty")
     }
     // Control: a constant with a pure initialiser is the one-line `def` it always was.
@@ -528,7 +528,7 @@ describe("a constant that calls a module function using a modelled, pure library
       const lines = text.split("\n")
       const at = lines.findIndex((l) => new RegExp(`^def ${name}(?![\\w'])`).test(l))
       expect(at, name).toBeGreaterThanOrEqual(0)
-      expect(lines.slice(at, at + 12).join("\n"), name).toContain("_root_.rfl)")
+      expect(lines.slice(at, at + 12).join("\n"), name).toContain("(by decide +kernel))")
     }
   })
 

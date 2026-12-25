@@ -561,7 +561,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
       "    (((do",
       ...inner,
       `    ) : TsLean.JsResult _root_.Empty (${type})).run.bind _root_.Except.toOption)`,
-      "    _root_.rfl)",
+      "    (by decide +kernel))",
     ].join("\n")],
     invented: [...names.invented],
   }
