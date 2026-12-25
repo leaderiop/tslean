@@ -3,7 +3,7 @@ id: T-P6-184
 title: "`a || b` with a `T | null | undefined` operand is emitted, and Lean rejects the function"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf163-impl-T-P6-184
 claimed_at: 2026-12-25T05:47Z
 size: S
@@ -48,10 +48,10 @@ Two causes, inferred from the code. (1) With the option on the right, the result
 - `landedTest`, `valueLogic`, `nilableLogic` and `conditionOf` in `packages/translate/src/expr.ts`; `Run.logicLands` in `packages/translate/src/model-run.ts`, which mirrors them for constants (T-P6-172); T-P6-56
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/nilable-operand-of-or.test.ts` → exit 0, against the real Lean compiler: each function above elaborates and gives Node's values for a present, a falsy, a `null` and an `undefined` operand, or is refused `TSL-E500`
-- [ ] `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0 (`Run.logicLands` follows a changed rule)
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/nilable-operand-of-or.test.ts` → exit 0, against the real Lean compiler: each function above elaborates and gives Node's values for a present, a falsy, a `null` and an `undefined` operand, or is refused `TSL-E500`
+- [x] `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0 (`Run.logicLands` follows a changed rule)
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -59,3 +59,37 @@ Two causes, inferred from the code. (1) With the option on the right, the result
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T06:12Z · wf163-impl-T-P6-184 · in-progress → review
+- Did, in `packages/translate/src/expr.ts`:
+  - `landedTest`: a left operand that lands in a `T | null | undefined` result is tested through `TsLean.Nilable.val?` (f1, f3, f5, f6, f8).
+  - `nilableLogic`: the payload of the left operand is converted to the payload of an optional result, not kept at its own (f7). The same error in `q ?? a` is fixed with it.
+  - **Wrong value fixed, not named by the task:** on `main`, `q || 5` with `q: 0 | null | undefined` answers 0 for `q = 0`, Node 5. `nilableLogic` tested the left value at the result's type, `5`, always truthy. New `kindTruthiness` tests a literal as its kind, in a union of primitive members too.
+  - `memberTest`: the `match` over a union's members, moved out of `landedTest` to be shared; its text is unchanged.
+  - `Run.logicLands` (`model-run.ts`) needs no change: which left operands land is unchanged.
+  - New test, fixture, provenance row and `SPAWNING_TESTS` entry.
+- Acceptance:
+  - `npx vitest run packages/translate/test/nilable-operand-of-or.test.ts` → exit 0, 3 tests: 31 functions with Node-checked `#guard` rows, 2 elaborated only (an array, a `Date`), 1 refused `TSL-E500` (a `RegExp`), and a control
+  - `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - mutants: see Probes
+  - `pnpm check`: deferred to the sentinel (§9.2), box left open
+- Cheap gates, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-184`; `gen-loop-examples`, `gen-tsir-goldens`, `gen-lean-tokens` (`--check`); `drt-mutation --check-fresh`; `check-lean-axioms TsLean`; check-steps 74 and 75 (`TSL_PARTIAL_OK=1`). Static steps 10 11 12 13 60 70 82 83 84 85 → exit 3, their pass.
+- Tests on the rebased tree: 85 files (option, nil, union, logic, truthiness, narrowing, flow, `mutation-expr-s*`, guards) → exit 0, 766 tests. After it only the refusal row was added; the task's test, `narrowed-constant` and `vitest-projects` again → exit 0, 12 tests. No whole package suite (§9.2: the reviewer's).
+- Tree: `161d641aeb52ebd0d695691aaabb6acf09aa8e6d` before this entry; base `d97cb97a0`
+- Baseline-only: not measured (no full check, §9.2)
+- Probes: 11 mutants, 11 killed by the new test file ("rows" = its Node/Lean test, "control", "emitted" = the status test):
+  - M1 `Nilable` landing read as an `Option` → rows; M2 one-nil landing read through `val?` → rows (it survived the first version; `oneNil` was added)
+  - M3 payload kept at the operand's own type → rows; M4 `leftTest` ignored → rows, control
+  - M5 no literal widened → rows, control; M6 members of a union not widened → rows; M7 union not taken apart → rows; M8 number literal as a boolean → rows, control; M10 string literal as a boolean → rows
+  - M9 `memberTest` given the result's member, not the operand's own type (`landedTest`) → rows
+  - M11 a payload with no truthiness test answered `true`, not refused → emitted
+  - `memberTest`'s own `undefined` is moved code, not mutated
+- Comparison with `main`'s `expr.ts` on 22 throwaway functions (records, tagged unions, arrays, `Date`, bigint, enums, booleans): 10 that Lean rejected now elaborate, none that it accepted is rejected.
+- Regenerated artifacts: unchanged
+- hub packages/translate/src/expr.ts: clean (shared 2/2 with T-P6-191, whose branch had no commit yet)
+- Flakes: none (1-minute load about 72)
+- Evidence: the commits of `tsl/T-P6-184-nilable-operand`
+- Deviations: none
+- Open: `q || a` with `q: false | null | undefined` and a number (or `"" | 0 | null | undefined` and a boolean) is refused `TSL-E512`, on `main` too: located, no wrong value.
+- Next: the reviewer runs the `packages/translate` suite once. T-P6-191 edits the same hub.
