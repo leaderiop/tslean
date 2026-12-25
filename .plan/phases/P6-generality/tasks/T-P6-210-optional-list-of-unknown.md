@@ -12,6 +12,10 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/front/test/unknown-passthrough-params.test.ts"
+  - "packages/front/test/fixtures/unknown-passthrough-params/refused.ts"
   - "packages/front/test/optional-list-of-unknown.test.ts"
   - "packages/front/test/fixtures/optional-list-of-unknown/**"
   - "packages/translate/test/optional-list-of-unknown.test.ts"
