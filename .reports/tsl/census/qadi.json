@@ -773,7 +773,7 @@
         {
           "decl": "t:packages/core/src/DecisionWire.ts#DecisionWire",
           "codes": [
-            "TSL-E103"
+            "TSL-E118"
           ]
         },
         {
@@ -1514,17 +1514,11 @@
       "source": "Matcher.ts",
       "declared": 72,
       "extracted": 22,
-      "typeOnly": 26,
-      "refused": 24,
+      "typeOnly": 27,
+      "refused": 23,
       "advisory": 0,
       "loc": 779,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/Matcher.ts#ValueRef",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
         {
           "decl": "v:packages/core/src/Matcher.ts#getByPath",
           "codes": [
@@ -2626,7 +2620,7 @@
         {
           "decl": "t:packages/core/src/PortWire.ts#PortWireReply",
           "codes": [
-            "TSL-E103"
+            "TSL-E104"
           ]
         },
         {
@@ -3477,7 +3471,7 @@
         {
           "decl": "t:packages/core/src/SinkCodec.ts#OutcomeWire",
           "codes": [
-            "TSL-E103"
+            "TSL-E118"
           ]
         },
         {
@@ -3495,7 +3489,7 @@
         {
           "decl": "t:packages/core/src/SinkCodec.ts#SinkRecordWire",
           "codes": [
-            "TSL-E103"
+            "TSL-E118"
           ]
         },
         {
@@ -4047,8 +4041,8 @@
     "modules": 73,
     "declaredTotal": 986,
     "extractedTotal": 96,
-    "typeOnlyTotal": 350,
-    "refusedTotal": 540,
+    "typeOnlyTotal": 351,
+    "refusedTotal": 539,
     "advisoryTotal": 0,
     "panicTotal": 0,
     "extractionRate": 0.0974,
@@ -4059,7 +4053,7 @@
       },
       {
         "code": "TSL-E118",
-        "count": 106
+        "count": 109
       },
       {
         "code": "TSL-E213",
@@ -4106,10 +4100,6 @@
         "count": 7
       },
       {
-        "code": "TSL-E103",
-        "count": 6
-      },
-      {
         "code": "TSL-E244",
         "count": 5
       },
@@ -4142,6 +4132,10 @@
         "count": 4
       },
       {
+        "code": "TSL-E104",
+        "count": 2
+      },
+      {
         "code": "TSL-E115",
         "count": 2
       },
@@ -4154,7 +4148,7 @@
         "count": 1
       },
       {
-        "code": "TSL-E104",
+        "code": "TSL-E103",
         "count": 1
       },
       {
@@ -4331,7 +4325,6 @@
         "legacyExtracted": 2,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E103",
           "TSL-E118",
           "TSL-E401"
         ]
@@ -4493,7 +4486,6 @@
         "newExtracted": 22,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E103",
           "TSL-E111",
           "TSL-E122",
           "TSL-E203",
@@ -4661,7 +4653,7 @@
         "legacyExtracted": 3,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E103",
+          "TSL-E104",
           "TSL-E401"
         ]
       },
@@ -4827,7 +4819,6 @@
         "newExtracted": 2,
         "newRefusedCodes": [
           "TSL-E100",
-          "TSL-E103",
           "TSL-E118",
           "TSL-E213",
           "TSL-E214",
