@@ -3,7 +3,7 @@ id: T-P6-172
 title: "A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf158-impl-T-P6-172
 claimed_at: 2026-12-25T02:27Z
 size: S
@@ -56,7 +56,7 @@ T-P6-161 added `Run.holds` for the elements of a `filter` and a `find`; a local,
 - [x] `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0, against the real Lean compiler, with constants whose predicate is true
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The narrowings the emission refuses.
@@ -117,3 +117,17 @@ T-P6-161 added `Run.holds` for the elements of a `filter` and a `find`; a local,
 - Deviations: none beyond the accepted ones
 - Open: T-P6-184 (filed, not caused here): `s || q` with `q: T | null | undefined` is emitted and Lean rejects the function.
 - Next: a change of the rules in `valueLogic` / `landedTest` / `nilableLogic` must be made in `Run.logicLands` too; the control test shows a difference.
+
+### 2026-12-25T05:12Z · wf158-rev-T-P6-172 · review → done
+- Verdict: approved (§9.2). F1, F2 and F3 are closed. `logicLands`, `hasValue`, `mergedMember` and `readsHeldUnion` were read line by line against `valueLogic`, `landedTest`, `nilableLogic`, `conditionOf`, `memberNarrowing` and `classNarrowing`: the same rules. Rejecting my candidate was right (it did not tell `T | undefined` from `T | null | undefined`).
+- Reviewer rows added (test gap, no code change): `trueMarkedOk` and `liedMarkedOk`, a union told apart by a boolean claimed at an intersection; now 58 constants refused, 124 emitted. They kill `tagHeld` reading string tags only, which survived before.
+- Acceptance: `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0, 2 passed, real Lean compiler; `gen-corpus-lean.mjs --check` → exit 0
+- Mutations: 23 of my own over the new functions and the `held` arguments; 21 killed by the implementer's rows, the boolean-tag one by the added row, 1 equivalent (an `&&` whose result is a union of primitive members accepted as a landing: no operand under such a result is an option of a tagged union, so nothing is narrowed differently).
+- Probes: 48 functions, 107 constants outside the implementer's sweep (an alias of the option, two different claims on two operands, `?.` and index operands, chains of 8 and more, boolean tags, a member shared by unions of different discriminants, a conditional operand, loops, callbacks), 93 of them judged (the rest have no emission with the run off either, or were refused by the front): the run and Lean agree on each, before and after the rebase onto T-P6-182. The implementer's sweep was not run again; its logs show 10118 constants and no mismatch.
+- Pre-merge gate, tree rebased onto f9e379d55:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4005 tests in 267 files (record 9fe89c346dfcddd0)
+  - source guards and the wave's 8 named files → exit 0, 571 tests in 21 files; static steps of §9.2 rule 3 → exit 3 (their pass)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-172`, `gen-corpus-lean --check`, `gen-loop-examples --check`, check-steps 74 and 75 → exit 0 each
+- Main moved during the gate (T-P6-174: `front/src/lower/module-init.ts`): rebased, both README rows kept; `typecheck:packages`, `check-plan`, `--touches-diff`, `gen-corpus-lean --check` and the static steps again, and 26 test files (this task's, T-P6-174's, constants, model run, guards) → green, 525 tests.
+- R4: no regenerated artifact listed, none changed. Baseline-only: yes (no failure). Flakes: none.
+- Deviations: none new. Open: T-P6-179, T-P6-180, T-P6-184, all filed.
