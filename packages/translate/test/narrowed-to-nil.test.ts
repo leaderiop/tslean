@@ -186,9 +186,11 @@ describe("a value narrowed to its nil (T-P6-133)", () => {
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 
-  it("a read whose option is only tested or lands whole, and a place declared at a nil, are not matched", async () => {
+  it("a read whose option is only compared or lands whole, and a place declared at a nil, are not matched", async () => {
     const { text } = await fixture()
-    for (const name of ["tested", "optionOne", "optionUndef", "coalesced", "localOption", "localBoth", "chained", "lieOption", "lieLeft", "plainNull", "plainField", "plainElement", "plainMember"]) expect(defOf(text, name), name).not.toContain("_nil")
+    for (const name of ["optionOne", "optionUndef", "coalesced", "localOption", "localBoth", "chained", "lieOption", "lieLeft", "plainNull", "plainField", "plainElement", "plainMember"]) expect(defOf(text, name), name).not.toContain("_nil")
+    // `y === null && !y && typeof y === "object"`: only the `typeof` checks the claim (T-P6-179).
+    expect(defOf(text, "tested").match(/let y_nil_\d+ ←/g)).toHaveLength(1)
     expect(defOf(text, "bothUndef")).toContain("| TsLean.Nilable.undef => pure ()")
     expect(defOf(text, "present")).toContain("return (some y_some")
     expect(defOf(text, "oneNull")).toContain("| none => pure ()")
