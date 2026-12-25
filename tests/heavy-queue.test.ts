@@ -76,38 +76,32 @@ describe("which run is next", () => {
   const train: Run = { kind: "full", train: true, token: "train" }
   const next = (live: string[], waiting: Run[]) => nextInQueue(live, waiting)?.token ?? null
 
-  it("one full check, three suites, two suites beside a live full check", () => {
+  it("one full check, three suites, one suite beside a live full check", () => {
     expect(next([], [])).toBe(null)
     expect(next([], [full])).toBe("full")
     expect(next(["full"], [full])).toBe(null)
     expect(next(["suite", "suite"], [suite])).toBe("suite")
     expect(next(["suite", "suite", "suite"], [suite])).toBe(null)
     expect(next(["full"], [suite])).toBe("suite")
-    expect(next(["full", "suite"], [suite])).toBe("suite")
-    expect(next(["full", "suite", "suite"], [suite])).toBe(null)
+    expect(next(["full", "suite"], [suite])).toBe(null)
   })
-  it("a full check starts beside two live suites and waits beside three", () => {
-    expect(next(["suite", "suite"], [full])).toBe("full")
-    expect(next(["suite", "suite", "suite"], [full])).toBe(null)
+  it("a full check starts beside at most one live suite", () => {
+    expect(next(["suite"], [full])).toBe("full")
+    expect(next(["suite", "suite"], [full])).toBe(null)
   })
   it("suites do not pass a full check that waits for suites, so a stream of suites cannot starve it", () => {
-    expect(next(["suite", "suite"], [full, suite])).toBe("full")
-    expect(next(["suite", "suite", "suite"], [full, suite])).toBe(null)
-    // With three suites live a fourth has no place anyway: only a higher limit shows that the full check holds it back.
-    expect(nextInQueue(["suite", "suite", "suite"], [full, suite], { full: 1, suite: 4, suiteBesideFull: 2 })).toBe(null)
+    expect(next(["suite", "suite"], [full, suite])).toBe(null)
   })
   it("a suite passes a second full check while the first one runs, and never a waiting train", () => {
     expect(next(["full"], [full, suite])).toBe("suite")
-    expect(next(["full", "suite"], [full, suite])).toBe("suite")
-    expect(next(["full", "suite", "suite"], [full, suite])).toBe(null)
+    expect(next(["full", "suite"], [full, suite])).toBe(null)
     expect(next(["full"], [train, suite])).toBe(null)
-    expect(next(["full", "suite"], [train, suite])).toBe(null)
     expect(next(["suite", "suite", "suite"], [suite, full])).toBe(null)
   })
 })
 
 describe("heavy.mjs: limits and order", () => {
-  it("three suites run together, the fourth waits; a full check waits for all but two", async () => {
+  it("three suites run together, the fourth waits; a full check waits for all but one", async () => {
     for (const label of ["a", "b", "c", "d"]) {
       start(["--kind", "suite", "--", ...step(label)])
       await until(() => expect(names("slot-").length + names("wait-").length).toBe("abcd".indexOf(label) + 1))
@@ -120,47 +114,45 @@ describe("heavy.mjs: limits and order", () => {
     expect(names("slot-suite-")).toHaveLength(3)
     go("a")
     await until(() => expect(log()).toContain("in d"))
+    go("b")
+    await until(() => expect(log()).toContain("out b"))
     await settle()
     expect(log()).not.toContain("in full")
-    go("b")
+    go("c")
     await until(() => expect(log()).toContain("in full"))
-    expect(names("slot-suite-")).toHaveLength(2)
-    for (const label of ["c", "d", "full"]) go(label)
+    expect(log()).not.toContain("out d")
+    for (const label of ["d", "full"]) go(label)
     await Promise.all(children.map(exited))
     expect(readdirSync(slots)).toEqual(["gate"])
     expect(readdirSync(path.join(slots, "gate"))).toEqual([])
   }, 60_000)
 
-  it("beside a live full check two suites run and a third waits; a second full check waits; the train goes before runs that came first", async () => {
+  it("beside a live full check one suite runs; a second full check waits; the train goes before runs that came first", async () => {
     start(["--kind", "full", "--", ...step("first")])
     await until(() => expect(log()).toEqual(["in first"]))
     start(["--kind", "full", "--", ...step("second")])
     await until(() => expect(names("wait-")).toHaveLength(1))
-    for (const label of ["suite", "beside"]) {
-      start(["--kind", "suite", "--", ...step(label)])
-      await until(() => expect(log()).toContain(`in ${label}`))
-    }
+    start(["--kind", "suite", "--", ...step("suite")])
+    await until(() => expect(log()).toContain("in suite"))
     start(["--kind", "suite", "--", ...step("late")])
     await until(() => expect(names("wait-")).toHaveLength(2))
-    await settle()
-    expect(log()).toHaveLength(3)
     start(["--kind", "full", "--train", "--", ...step("train")])
     await until(() => expect(names("wait-")).toHaveLength(3))
     const status = heavy(["--status"]).stdout.split("\n")
-    expect(status.filter((line) => line.startsWith("slot-"))).toHaveLength(3)
-    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c .*; no place beside the live runs \(full: 1, suite: 2\)$/)
+    expect(status.filter((line) => line.startsWith("slot-"))).toHaveLength(2)
+    expect(status.find((line) => line.startsWith("waiting 1"))).toMatch(/^waiting 1: full \(train\) pid \d+ sh -c .*; no place beside the live runs \(full: 1, suite: 1\)$/)
     expect(status.find((line) => line.startsWith("waiting 2")), "only the head has a reason").not.toContain("no place")
     go("suite")
     await until(() => expect(log()).toContain("out suite"))
     await settle()
-    expect(log()).toHaveLength(4)
+    expect(log()).toHaveLength(3)
     go("first")
     await until(() => expect(log()).toContain("in train"))
     await settle()
     expect(log()).not.toContain("in second")
     go("train")
     await until(() => expect(log()).toContain("in second"))
-    for (const label of ["beside", "second", "late"]) go(label)
+    for (const label of ["second", "late"]) go(label)
     await Promise.all(children.map(exited))
   }, 60_000)
 
@@ -181,11 +173,11 @@ describe("the admission gate", () => {
     const gate = await acquireSlot({ dir: path.join(slots, "gate"), slots: 1 })
     start(["--kind", "full", "--", ...step("full")])
     await until(() => expect(readdirSync(path.join(slots, "gate")).filter((name) => name.startsWith(".tmp-"))).toHaveLength(1))
-    for (const name of ["slot-suite-0", "slot-suite-1", "slot-suite-2"]) mkdirSync(path.join(slots, name)) // no owner record: counted as live
+    for (const name of ["slot-suite-0", "slot-suite-1"]) mkdirSync(path.join(slots, name)) // no owner record: counted as live
     gate.release()
     await settle()
     expect(log()).toEqual([])
-    rmSync(path.join(slots, "slot-suite-2"), { recursive: true })
+    rmSync(path.join(slots, "slot-suite-1"), { recursive: true })
     await until(() => expect(log()).toEqual(["in full"]))
     go("full")
   }, 60_000)
@@ -860,7 +852,7 @@ export const run = () => {
 describe("vitest workers of an admitted run", () => {
   it("is a share of the cores, never below 4, and never above what the caller asked for", () => {
     expect(testWorkers("full", 32)).toBeGreaterThanOrEqual(testWorkers("suite", 32))
-    expect(testWorkers("full", 32) + 2 * testWorkers("suite", 32)).toBeLessThanOrEqual(24)
+    expect(testWorkers("full", 32) + testWorkers("suite", 32)).toBeLessThanOrEqual(24)
     expect(3 * testWorkers("suite", 32)).toBeLessThanOrEqual(24)
     expect([testWorkers("full", 4), testWorkers("suite", 4)]).toEqual([4, 4])
     expect(testWorkers("full", 10)).toBeLessThanOrEqual(5)

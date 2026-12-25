@@ -148,13 +148,10 @@ describe("heavy.mjs --kind suite: reuse", () => {
     expect([fresh.status, fresh.stdout, runs()]).toEqual([0, SUMMARY, 2])
   })
   it("a run that waited looks again when it is admitted", async () => {
-    // One place is left for two runs of the same suite: beside a live full check, one of the two suite slots is taken. The run that waits finds the record of the first.
+    // Two waiters of the same suite behind one full check: the second one finds the record of the first.
     const wait = path.join(dir, "go")
     children.push(spawn(process.execPath, [HEAVY, "--kind", "full", "--train", "--", "sh", "-c", `echo > "${dir}/up"; while [ ! -e "${wait}" ]; do sleep 0.02; done`], { cwd: root, env: environment() as NodeJS.ProcessEnv, stdio: "ignore" }))
     await vi.waitFor(() => expect(existsSync(path.join(dir, "up"))).toBe(true), { timeout: 20_000 })
-    const taken = path.join(dir, "slots", "slot-suite-0")
-    mkdirSync(taken)
-    writeFileSync(path.join(taken, "owner.json"), "") // unreadable: counted as live. Not an empty directory, which the rename of a run would replace
     const slow = { DURING: `while [ ! -e "${wait}-suite" ]; do sleep 0.02; done` }
     const outputs = [0, 1].map(() => {
       const child = spawn(process.execPath, [HEAVY, "--kind", "suite", "--", ...SUITE], { cwd: root, env: environment(slow) as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "ignore"] })
@@ -168,7 +165,6 @@ describe("heavy.mjs --kind suite: reuse", () => {
     writeFileSync(`${wait}-suite`, "")
     const texts = await Promise.all(outputs)
     writeFileSync(wait, "")
-    rmSync(taken, { recursive: true })
     expect(texts.filter((text) => text === SUMMARY)).toHaveLength(1)
     expect(texts.filter((text) => text.startsWith("heavy: REUSED"))).toHaveLength(1)
     expect(runs()).toBe(1)

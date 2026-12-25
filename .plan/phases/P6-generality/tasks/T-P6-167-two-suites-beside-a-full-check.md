@@ -111,3 +111,7 @@ While a full check is live, two package suites may run instead of one. Every oth
 - Deviations: (1) to (2) of the implementer accepted: the row with a suite limit of 4 is the only one that shows the hold-back rule (its mutant is killed there), and the two extra rows follow from the limit
 - Open: the flake above is older than this task; its `toBe(3)` needs three starts to overlap within 0.15 s
 - Next: whoever sets the constant back to 1 (README, "Going back") also reverts the rows of `tests/heavy-queue.test.ts` and the taken slot in `tests/suite-record.test.ts`
+
+### 2026-12-25T06:38Z · orchestrator · the limit goes back to 1 (README, "Going back")
+- 2 of the first 5 sentinel runs with the new limit were red from load alone: 164b6bb4e (check-step 71) and 5c89d7143 (check-step 14); each step passed alone on the same commit.
+- Did: 94a7c75fd and 2f8ebc6a5 reverted in code, tests and texts; the README records the trial. Both causes were repaired on main (62bd1a1b7, 407ba9733).
