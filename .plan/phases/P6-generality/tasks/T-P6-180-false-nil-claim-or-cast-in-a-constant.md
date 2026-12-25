@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/model-run.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/claimed-nil-constant.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/test/fixtures/claimed-nil-constant/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
