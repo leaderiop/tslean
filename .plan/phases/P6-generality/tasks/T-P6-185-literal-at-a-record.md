@@ -3,16 +3,16 @@ id: T-P6-185
 title: "An object literal at a `Record<string, V>` is refused (TSL-E512)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf167-impl-T-P6-185
+claimed_at: 2026-12-25T06:10Z
 size: M
 priority: normal
 depends_on: [T-P6-176]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/convert.ts"
+  - "packages/front/test/literal-at-a-record.test.ts"
   - "packages/translate/test/literal-at-a-record.test.ts"
   - "packages/translate/test/fixtures/literal-at-a-record/**"
   - "fixtures/README.md"
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-391
 ---
 
 # T-P6-185 — an object literal at a string-keyed plain object
