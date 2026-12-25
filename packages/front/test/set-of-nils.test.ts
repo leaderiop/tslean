@@ -21,6 +21,7 @@ const REFUSED: Readonly<Record<string, readonly [argument: unknown, node: unknow
   spreadNullable: [new Set(["a", null]), 2, "string | null"],
   spreadBothNils: [new Set([undefined, null]), 2, "number | null | undefined"],
   spreadEnumOption: [new Set(["low", undefined]), 2, "Level | undefined"],
+  spreadLiteralOption: [new Set(["a", undefined]), 2, "\"a\" | undefined"],
   spreadLiteralsOption: [new Set(["a", undefined]), 2, "\"a\" | \"b\" | undefined"],
   spreadBigintOption: [new Set([1n, undefined]), 2, "bigint | undefined"],
   spreadBigint: [new Set([1n]), 1, "bigint"],

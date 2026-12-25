@@ -7,6 +7,7 @@ export function loopOption(s: ReadonlySet<number | undefined>): number { let n =
 export function spreadNullable(s: Set<string | null>): number { const xs = [...s]; return xs.length }
 export function spreadBothNils(s: Set<number | undefined | null>): number { const xs = [...s]; return xs.length }
 export function spreadEnumOption(s: Set<Level | undefined>): number { const xs = [...s]; return xs.length }
+export function spreadLiteralOption(s: Set<"a" | undefined>): number { const xs = [...s]; return xs.length }
 export function spreadLiteralsOption(s: Set<"a" | "b" | undefined>): number { const xs = [...s]; return xs.length }
 export function spreadBigintOption(s: Set<bigint | undefined>): number { const xs = [...s]; return xs.length }
 export function spreadBigint(s: ReadonlySet<bigint>): number { const xs = [...s]; return xs.length }
