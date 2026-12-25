@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.10 · **Date:** 2026-12-25
+> **Document ID:** EL-COMP-018 · **Revision:** 1.11 · **Date:** 2026-12-25
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154) |
 
 ## What maps
 
@@ -130,6 +130,28 @@ holds. It would need a new TSIR declaration, and at a value with an undeclared
 field its constructor would be the static type's choice, not the presence test's:
 the same boundary reliance, for a gain that only `in` would use, and the open record answers `in` too.
 
+## The declaration of a union (revision 1.11, T-P6-154)
+
+The members of a union of object types decide its declaration, not the way it is
+written. With `type U = A | B` and `type Maybe<T> = T | undefined`, all of these have the
+members of `U`, so each is `U`, or an `option` of `U` with the nils the type has:
+
+| Type | TSIR |
+| --- | --- |
+| `U \| undefined`, `Maybe<U>`, `type M = Maybe<U>`, `NoInfer<U> \| undefined` | `option` of `U`, none `undef` |
+| `Maybe<U \| null>`, `M \| null` | `option` of `U`, none `both` |
+| `NonNullable<M>`, `Exclude<M, undefined>`, `T extends undefined ? never : T` at `M`, `M & {}` | `U` |
+| the union a test leaves, `B \| A` over the same `A` and `B` | `U` |
+
+Members are compared as checker types: two aliases that each spell type literals of one
+shape are two unions. When several aliases of the module have the same members, one
+declares them, in this order: an alias that spells the members before one that takes them
+from another type (`Maybe<U>`, a generic instance `Res<number>`); then one that adds no nil;
+then the first in the source. A generic alias, and an alias of a namespace or of another
+module, declares no union here. The choice is read from the declarations, so it does not
+depend on which alias is mapped first. An alias whose union is refused refuses every type
+with its members, with the same code.
+
 ## What refuses
 
 | Shape | Code |
@@ -165,9 +187,10 @@ not reproduce on `main` 5accb44: the collect-then-lower run of the whole battery
 232 front tests plus the 47-module corpus, introduced no `TSL-E100` and no changed
 primitive; the failure it recorded is not observable there.)
 
-A union type that IS a collected alias (its alias symbol names a registered alias)
-maps under that name, so the group closes by reference whichever member a signature
-meets first; a union that fails to map rolls back everything registered while it was
+A union of object types whose members, without `undefined` and `null`, are those of a type
+alias of the module is at the declaration of that alias, however it is written
+(revision 1.11, T-P6-154, *The declaration of a union* below), so the group closes by
+reference whichever member a signature meets first; a union that fails to map rolls back everything registered while it was
 in flight (no dangling reference to a half-built member). A union with exactly the
 variants of one named union (`Policy | undefined`, an array literal of variants), or a
 subset of them (a union narrowed by control flow), IS that union; an object type with a
