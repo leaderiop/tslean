@@ -3,9 +3,9 @@ id: T-P6-207
 title: "`x?.[0]` on `T[] | null | undefined` is emitted as an `Option.bind` over a `TsLean.Nilable`, which Lean rejects"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf175-impl-T-P6-207
+claimed_at: 2026-12-25T11:51:37Z
 size: S
 priority: normal
 depends_on: []
