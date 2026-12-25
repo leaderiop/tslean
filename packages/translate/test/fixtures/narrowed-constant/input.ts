@@ -367,6 +367,12 @@ function markedTag(u: Shape): string { return isMarked(u) ? u.k : "none" }
 export const trueMarked = marked(a)
 export const trueMarkedTag = markedTag(b)
 export const liedMarked = marked(b)
+/** The same of a union told apart by a boolean. */
+export type Flag = { readonly ok: true; readonly n: number } | { readonly ok: false; readonly s: string }
+const isMarkedOk = (u: Flag): u is Extract<Flag, { ok: true }> & { readonly mark: number } => (u.ok ? u.n : u.s.length) !== 0
+function markedOk(u: Flag): number { return isMarkedOk(u) ? u.n : 0 }
+export const trueMarkedOk = markedOk({ ok: true, n: 1 })
+export const liedMarkedOk = markedOk({ ok: false, s: "x" })
 
 // A union told apart by `kind` whose members hold a `_tag` of their own (T-P6-158): the field is read on the value narrowed.
 type Kinded = { readonly kind: "p"; readonly _tag: "x" | "y" } | { readonly kind: "q"; readonly _tag: "x" | "z" }
