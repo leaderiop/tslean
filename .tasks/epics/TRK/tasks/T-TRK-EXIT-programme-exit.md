@@ -3,12 +3,12 @@ id: T-TRK-EXIT
 title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
 phase: TRK
 lane: process
-status: in-progress
+status: blocked
 owner: wf137-impl-T-TRK-EXIT
 claimed_at: 2026-12-22T22:14Z
 size: M
 priority: normal
-depends_on: [T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49, T-TRK-50, T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56]
+depends_on: [T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41, T-TRK-42, T-TRK-43, T-TRK-44, T-TRK-45, T-TRK-46, T-TRK-47, T-TRK-48, T-TRK-49, T-TRK-50, T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55, T-TRK-56, T-TRK-57, T-TRK-58]
 human_gate: null
 touches:
   - ".tasks/reports/FINAL.md"
@@ -152,3 +152,12 @@ None. This is a process task; its interface is the report.
 ### 2026-12-25T00:32Z · wf154-impl-T-TRK-EXIT · blocked → in-progress
 - Did: takeover of the claim of `wf137-impl-T-TRK-EXIT` (the `owner` value, the branch and the worktree stay). The unblocking condition holds: T-TRK-51, T-TRK-52, T-TRK-53, T-TRK-54, T-TRK-55 and T-TRK-56 are all `done` on `main`.
 - Next: rebase the branch, re-run every proof command of FINAL.md on the new `main`, write §7 and the HTML report.
+
+### 2026-12-25T01:17Z · wf154-impl-T-TRK-EXIT · in-progress → blocked
+- Did: re-ran the proof commands of all 274 findings on `main` `025382c6a`, and checked the decisions' Verification sections again, reading the code as well as running the recorded searches. The six findings reopened before are closed. Two others have grown back in a spelling that the recorded searches and the guards do not match, so §6(a) applies:
+  - **C02.1** (untyped JSON walks over TSIR in the translator; D-05's first structural gate): `translate/src/stmt.ts:172`, `translate/src/unknown-match.ts:81` and `:119`. Filed as **T-TRK-57**.
+  - **C03.1, C03.4** (facts about built-in members outside the catalogue; D-03): seven tables in front `lower/expr.ts`, `lower/module-init.ts`, `lower/receiver-mutation.ts` and `lower/unknown-uses.ts`, two of them repeated in the translator's `builders.ts`. Filed as **T-TRK-58**.
+- No wrong output is known from either.
+- Blocker: T-TRK-57, T-TRK-58. Unblocking condition: both `done`.
+- Evidence: `.tasks/reports/FINAL.md` on branch `tsl/T-TRK-EXIT-programme-exit`, with every command and its output.
+- Next: after both merge, rebase, re-run the proofs, write the HTML report and hand off for review.
