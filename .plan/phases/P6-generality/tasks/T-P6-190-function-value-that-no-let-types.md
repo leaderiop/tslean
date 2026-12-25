@@ -3,7 +3,7 @@ id: T-P6-190
 title: "A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf174-impl-T-P6-190
 claimed_at: 2026-12-25T11:10Z
 size: S
@@ -135,3 +135,28 @@ An inline callback is accepted there (`[pos(v)].map((n) => h(n))`): its body lif
 - Probes: 3 batches of about 160 throwaway functions and constants at the public interface against Node and the real compiler. The finding above is the only failure (`flatMap`, `toReversed` and `Map#has` are external calls whose stubs the probe does not hold).
 - Deviations: 1, 3 and 4 accepted (deviation 1 is one rule for all function values, and the corpus text is unchanged). 2 accepted while T-P6-209 holds `model-run.ts`; if it is merged before the next handoff, make `carrying` required like every other field, or say why not.
 - Not run, since the outcome is no approval: rebase, package suite, pre-merge gate (§9.2 rule 3).
+
+### 2026-12-25T13:25Z · wf174-impl-T-P6-190 · in-progress → review
+- Did, for the two findings:
+  - [x] **A row's receiver is put where the row wrote it** (`case "libCall"` in `packages/translate/src/expr.ts`). The row is called with a mark in the receiver's place (`ROW_RECEIVER`), and the receiver is joined in where the row wrote the mark, in `fn` as in the arguments; it is ascribed when the row wrote the mark more than once and the receiver leaves its error type open. No argument is searched for the receiver's text or rewritten. The mark holds a NUL, which no Lean text of ours does (`print.ts` escapes it in a string literal, no name has one). A name of the fresh supply was not taken: it can be the start of a source name, the same defect again.
+  - [x] **Rows**: 22 functions and one constant over `steps` and `steps2`. `concat`, `slice` (start, end, start from a call), `filter`, `map` (plain, to functions), an indexed callback, `find`, `some` with `every`, `reduce`, in a carrying `try`; the receiver named by its own argument in `concat`, `slice`, `filter`, `map`; a literal that spells the mark; the controls `fixedPrefixConcat`, `fixedPrefixConcatLet`, `fixedSelfConcat`, `fixedSliceParameter`. The text test pins what `concat` and `slice` write.
+- The note on `carrying`: still optional. T-P6-209 is `claimed` on main and holds `model-run.ts`, so it is not merged.
+- Neighbours looked at: `slice` is the only facade row that writes its receiver twice, no row writes an argument twice, and the optional-chain path binds its payload by name and searches no text.
+- Mutations, each against `function-value-in-place`, `open-function-types` and `facade` with the real compiler: 7 mutants, 7 killed.
+  - the text search restored → "every row agrees with Node …" (`unexpected token; expected ')'`) and the text test
+  - copies never typed → both; a single copy typed too → the text test; the receiver's text split in the arguments too → both
+  - a mark that can be printed (`"receiver"`), no receiver put for a row with no other argument → "every row agrees with Node …"
+  - `opensErrorType` not asked → survived at first; the row `fixedSliceParameter` was added, and the text test kills it (run again with the first mutant, both killed)
+- Acceptance, on the tree rebased onto main f4b9eaac3:
+  - `npx vitest run packages/translate/test/function-value-in-place.test.ts` → exit 0, 4 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: above
+  - `pnpm check`: not run, deferred to the sentinel (§9.2); left unticked
+- Affected tests: `npx vitest run --maxWorkers=4` over 133 files of `packages/translate/test` chosen by name (the earlier list plus array, facade, set, map, string, date, regexp, sort, json), `tests/check-plan.test.ts` and the source guards of §9.2 rule 3 → exit 0, 145 files, 2835 passed.
+- Text of accepted programs: main's translator and this one over the 268 fixture projects of translate, cli, drt and smt differ in `function-value-in-place` and `open-function-types` only.
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-190`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` with the ten static steps of §9.2 rule 3 and `74-corpus-lean` → exit 0.
+- Tree: cf9bd081923ad0715ab1be29e04337f044d65b83 (commit 1da24a608, before this entry). The rebase had no conflict (main moved by plan commits only).
+- hub packages/translate/src/expr.ts: clean (`git merge-tree` with `tsl/T-P6-210-optional-list-of-unknown`).
+- Baseline-only: yes for the runs above (no failure at all); no full check and no package suite (§9.2). Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: a mark in place of the fresh name the review gave as an example (reason above). The earlier ones stand.
+- Open: none. Next: the reviewer runs `packages/translate` once (§9.2 rule 3).
