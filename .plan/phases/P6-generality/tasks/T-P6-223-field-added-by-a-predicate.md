@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -143,3 +143,25 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 - Deviations: 1 (`expr.test.ts`), 3 (`TSL-E512` at `kindsPassed`) and 4 accepted. 2 noted: nothing was copied. T-P6-232 is a separate cause, accepted.
 - Reproduce: the functions above are complete.
 - Baseline-only: n/a. train: no.
+
+### 2026-12-25T18:25Z · wf178-impl-T-P6-223 · in-progress → review (fixes for F4, F5)
+- **One rule for both**, `claimsTag` in `packages/translate/src/expr.ts`: does a type say a tag of a record that the value does not? It now compares the records each type stands for (itself, the variants of a tagged union, the record member of a union of kinds), at any depth, and a function's parameters the other way round (`parameterAt`, rest lists included). Every landing asks it, not only a cast: a value whose conversion would drop such a tag is first taken to the type of the place with the tag checked (`assertedType`, `claimedRead`), or refused.
+- **F4**: `checkHeldRecord` treats a union of kinds as it treats a record (`heldKinds`). The value stays in its stored union where the landing says no more; where it lands at the claimed one, `kindsNarrowing` rebuilds it kind by kind and the record's tag is checked, a false tag being a model failure. A stored record with no tag, or without a field the landing has, is refused at the function. Each form of the finding has a row: calls (`KA`, `KA | undefined`, from `KS | undefined`, from `KS | null | undefined`, through `sameKA`), field, optional field, list, tuple, map, lambda result, assignment, annotated and plain name, conditional passed, tested and returned at `KS`, `h.q`, and the casts.
+- **F5**: a call of a claimed function checks its argument at the parameter the function declares (`takesMore`), and refuses it where the argument has no tag (`fnClaimed`). A function that is cast, named or passed on at the other type is refused: the Lean value has no place for the check. Combined forms: a function of a union of kinds (`takesKinds`, `givesKinds`, `fnKinds`), a union of kinds in a tuple, a map and an optional field (`kaMember`, `kaMap`, `kaHeldOptional`).
+- Same cause, found by the probes and covered: a union of tagged records cast to an arm with another tag inside (`armCast`, a wrong value before), a record cast to a union of kinds (`kaCastRecord`), a field only the claim has in a union of kinds (`kindsOptional`), and an `Effect<S>` cast to `Effect<A>` (`effectCast`, a wrong value before) or claimed to be one (`effectClaimed`, Lean rejected the module). The truth of a `KS | undefined` claimed (`kaMaybeTested`) was a module Lean rejected.
+- **Newly emitted**: a list, a tuple, a map or a record of `KS` claimed to hold `KA`, with the tags checked. **Stricter than Node**: `return isK(x) ? x : false` at `KS` is a model failure for a false tag, and refused from `KB`, because the conditional is a `KA`; `if (isK(x)) return x` keeps the value (`kaReturned`).
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 4 passed; with the `expr.ts` of the reviewed commit, 2 failed. New: 47 functions compared with Node in real Lean, 29 refused.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, no file changed.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Mutations (§7), hand-applied, each against `field-added-by-predicate` and `array-claimed-nils`: first round 38 applied, 30 killed. Of the 8 survivors, 4 were redundant conditions and are removed, 3 got a row (`fnRestFixed`, `unionCast`, `kaCastBeside`), and 1 is equivalent (the stop at two records of one declaration: they say the same tags; it only ends the walk early). Second round, on the code after that: 12 applied, 12 killed. F4: `kinds-arm`, `held-kinds`, `kinds-operand`, `kinds-named`, `kinds-lacked`, `rebuild`, `keep-stored`, `kindsNarrowing`, `kinds-no-step`, `kinds-both`, `kinds-wild`; F5: `fn-params`, `fn-params-direction`, `fn-result`, `rest-elem`, `rest-fixed`, `drops-only-cast`.
+- Probes: about 200 functions in 5 throwaway modules, their arguments generated from the types, each run in Node and in real Lean: no wrong value.
+- Affected tests on the rebased tree: 257 files (every translate test that names a claim, a union, a tag, a cast, a spread, a constant, an option or a narrowing, every translate `*guard*` file, `vitest-projects`) → exit 0, 3698 passed. A first run found that `conversion-point-guard` allows one call of `conversion`, in `emitExpr`; the code was changed to keep that, not the guard.
+- Cheap gates and steps on the rebased tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `check-plan.mjs --touches-diff T-P6-223` → exit 0; the static steps of §9.2 → exit 3 (their pass); steps `71-census-freshness`, `73-assumptions`, `88-census-generality-fresh` → exit 0. The package suite and the corpus report digest were not run: they are the reviewer's pre-merge gate.
+- Hub `packages/translate/src/expr.ts`: clean with T-P6-216 (`git merge-tree`; only `fixtures/README.md` conflicts, append-only, §8).
+- Tree: base 5e062a6d2; after the runs only this entry and the text of the provenance row changed.
+- Baseline-only: n/a (no full check, §9.2). Flakes: none.
+- Regenerated artifacts: unchanged.
+- Deviations: `kindsPassed` is refused with `TSL-E500` and names the field, where it was `TSL-E512`.
+- Open: T-P6-225 and T-P6-232 as before. A cast of a union of kinds in a module constant is T-P6-232's cause.
+- Next: a new kind of type that holds records needs its arm in `claimsTag`.
