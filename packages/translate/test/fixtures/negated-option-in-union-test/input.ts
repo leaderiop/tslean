@@ -112,3 +112,8 @@ export function narrowedLiterals(s: string, i: Text, k: "" | "x" | "y" | null): 
 export function wantedNumber(s: string, i: Text, b: number | null): boolean {
   return !!(s || i || !b)
 }
+export function nilableLeft(b: number | null | undefined): number {
+  const c = b || 5
+  if (c === 5) return 1
+  return 0
+}

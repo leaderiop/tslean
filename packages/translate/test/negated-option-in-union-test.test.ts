@@ -63,6 +63,7 @@ const ROWS: Readonly<Record<string, readonly (readonly Value[])[]>> = {
   landedOption: product([0, 2, NaN], OPT_NUMBER, OPT_STRING),
   narrowedLiterals: product(S, I, [null, "", "x", "y"]),
   wantedNumber: product(S, I, OPT_NUMBER),
+  nilableLeft: product([undefined, ...OPT_NUMBER]),
 }
 /** Functions over an object, which the rows do not build in Lean: they must elaborate, and their text is pinned below. */
 const ELABORATED = ["dateOption", "narrowedRecord"]
@@ -107,6 +108,10 @@ describe("the test of a union value that holds an option's truthiness builds in 
     expect(body("bothNils")).toMatch(/Option\.any \(fun \(present_\d+ : TsLean\.JsString\) => [^\n]*\(TsLean\.Nilable\.val\? b\)/)
     // `n || m` lands `some n`: the payload's type, not the option's (Lean would coerce a pattern to it and accept both).
     expect(body("landedOption")).toMatch(/let or_l_\d+ := \(some n\)\n {4}let c := \(if \(_root_\.Option\.any \(fun \(present_\d+ : TsLean\.JsNum\) => /)
+    // `b || 5` over both nils is read through `val?`: its option holds the result's type.
+    expect(body("nilableLeft")).toMatch(/Option\.any \(fun \(present_\d+ : TsLean\.JsNum\) => \(match present_\d+ with/)
+    // `d instanceof Date` asks the constructor of the union the option holds.
+    expect(body("dateOption")).toMatch(/Option\.any \(fun \(present_\d+ : [\w.]*\bSum_StringOrDate\) => /)
     // A record is truthy whatever it is: the constant test holds of a value Lean keeps at the declared union's type.
     expect(body("narrowedRecord")).toMatch(/Option\.any \(fun present_\d+ => true\) r\)/)
   })
