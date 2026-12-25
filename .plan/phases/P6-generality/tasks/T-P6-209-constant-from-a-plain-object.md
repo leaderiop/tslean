@@ -3,7 +3,7 @@ id: T-P6-209
 title: "A constant read from a string-keyed plain object (`const B = A[\"q\"]`) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf176-impl-T-P6-209
 claimed_at: 2026-12-25T12:26Z
 size: S
@@ -56,7 +56,7 @@ export const B = A["q"]
 - [x] `npx vitest run packages/translate/test/constant-from-plain-object.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for an own key, an absent key and a function that reads
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The `?.` forms on a receiver with both nils (T-P6-207).
@@ -166,3 +166,18 @@ export const B = A["q"]
 - Deviations: none new; no `touches` amendment.
 - Open: none.
 - Next: the reviewer rebases, checks this diff and repeats the gate.
+
+### 2026-12-25T14:40Z · wf176-rev-T-P6-209 · review → done (approved)
+- Verdict: approved, merged under PROTOCOL §9.2. F2 is fixed as asked: `keysDepth` takes the longest key with `maxOf([0, …])`, no `BOUNDED` entry, and nothing else of the code changed since the last review.
+- Tree: rebased without conflict onto 7849b77fc (T-P6-204 included), tree 1bbf01b918d982ba3e6b1238d18da9e23e10b68a. The later commits of `main` change plan files only.
+- Pre-merge gate on that tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 292 files, 4115 passed; RECORDED da95b4ee47096281
+  - `TSL_LEAN_PROBE_CACHE=off npx vitest run` of the task's file, `model-run*`, `mutation-model-run*` and `spread-calls` → exit 0, 699 passed
+  - static steps of §9.2 rule 3 → exit 3 (their pass); source guards `*guard*` → exit 0, 259 passed; the eight listed files (`vitest-projects`, `spread-calls`, …) → exit 0, 312 passed
+  - check-steps 49 to 53, 71-census-freshness, 74, 75, 76, 80-lake-oracle, 81, 86, 88, 89 → exit 0 each
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `gen-lean-tokens`, `gen-lean-grids` `--check` → exit 0 each (R4: nothing to regenerate)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-209`, `check-lean-axioms.mjs TsLean` → exit 0 each; no tracker in the diff
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Mutations: 7 of 7 killed. The spread put back → `spread-calls`; only the first key, only the last key, the object's keys not charged, `sizeRead` without `fr.depth`, the path of `Blocked` cut → `mutation-model-run-exprs`; the `plain` mark ignored → that file and `constant-from-plain-object`. The implementer's survivor (without the `0`) is accepted as equivalent.
+- Probes: 18 more constants equal Node's value in Lean (nested objects, a list in an object, a sum over keys in a function, an inverted object, `Map#size` with a `"size"` key, an optional map, a trimmed key); `{}["valueOf"]` is refused `TSL-E502`, located.
+- Baseline-only: yes (no failure seen). Regenerated artifacts: unchanged. Flakes: none. Deviations: none new.
