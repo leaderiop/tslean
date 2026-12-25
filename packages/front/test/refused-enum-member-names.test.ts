@@ -46,6 +46,12 @@ describe("a refused enum refuses its own uses alone (T-P6-205)", () => {
     expect(outcome(name)).toBe("refused TSL-E114")
   })
 
+  // The refusal is of the alias alone, and refuses too much: T-P6-233.
+  it("reads an alias of the library's `Record` from its written arguments", () => {
+    expect(outcome("AliasKeys")).toBe("refused TSL-E113")
+    expect(outcome("keysAlias")).toBe("extracted")
+  })
+
   it("names the enum, and the member with its enum", () => {
     const messages = extraction.program.diagnostics.map((d) => d.message)
     expect(messages).toContainEqual(expect.stringMatching(/: enum Mixed$/))

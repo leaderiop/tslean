@@ -26,6 +26,8 @@ export type AliasInnerC = Inner.Mixed.C
 
 export type AliasRecord = Kind.Record
 export type AliasInnerMap = Inner.Map
+/** The library's own `Record`, read from its written arguments. */
+export type AliasKeys = Record<"a" | "b", number>
 
 export function one(x: One): boolean { return x === "one" }
 export function oneOption(x: One | undefined): boolean { return x === "one" }
@@ -45,6 +47,7 @@ export function innerUnion(x: Inner.Mixed.C | "z"): boolean { return x === "z" }
 export function innerAlias(x: AliasInnerC): boolean { return x === "ic" }
 
 export function recordAlias(x: AliasRecord): boolean { return x === "record" }
+export function keysAlias(x: AliasKeys): number { return x.a }
 export function innerMapAlias(x: AliasInnerMap): number { return x.length }
 
 export interface HasNum { readonly num: Num }
