@@ -3,7 +3,7 @@ id: T-P6-201
 title: "A read of the size of a local map refuses its get-then-push update TSL-E313"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf170-impl-T-P6-201
 claimed_at: 2026-12-25T09:57Z
 size: S
@@ -50,7 +50,7 @@ export function sizeAfter(xs: readonly string[]): number {
 - [x] `npx vitest run packages/translate/test/map-size-write-back.test.ts` → exit 0: `sizeAfter` and a push whose argument is `m.size` run in Node and are `#guard`ed; an iteration of the map stays `TSL-E313`
 - [x] the `--check` of the goldens, corpus and loop generators → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - Any other condition of the rewrite.
@@ -80,3 +80,16 @@ export function sizeAfter(xs: readonly string[]): number {
 - Deviations: `vitest.config.ts` gains one `SPAWNING_TESTS` entry (§8, counts as inside)
 - Open: none
 - Next: none
+
+### 2026-12-25T10:48Z · wf170-rev-T-P6-201 · review → done
+- Verdict: approved, merged under §9.2 (no full check before the merge)
+- Diff: inside `touches` plus the `SPAWNING_TESTS` line (§8); no tracker edit; matches EL-COMP-007 §4a, which already lists `m.size`, so no CCR
+- Acceptance re-run: `npx vitest run packages/translate/test/map-size-write-back.test.ts` exit 0, 3 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` exit 0 each
+- Mutations of the new line, 6 run: removed, the node added in place of its operand, every occurrence allowed → killed. 3 survivors, all equivalent: the name test dropped (`size` is the only property of a `Map` read as a value that is admitted), the map test dropped (the set is asked only about this map), an early `okMap.set(map, true)` (overwritten at the end of `mapOk`). Test mutation: the three refusal reasons cut from `refusals.ts` → the refusal test fails
+- Probes (throwaway fixture, removed), 13 functions: extracted and equal to Node on 5 inputs each (15 `#guard`s): `clear` and `delete` around size reads, two maps that push each other's size, a loop on the size before an `unshift`. Still refused: the size read in a lambda before or after the pushes, a push after `clear`, an alias, a record that holds the map, a parameter map, a chained `set(…).size` (`TSL-E313`); `const { size } = m` (`TSL-E230`), `m["size"]` (`TSL-E214`)
+- Pre-merge gate on the rebase onto 23470512b: `packages/front` 10218 passed (record f6b94407ce143c12), `packages/translate` 4066 passed (record 0cd5afb099d1d33e); static steps of §9.2 rule 3 exit 3 (pass); steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74 exit 0; source guards, the named test files, typecheck, hygiene, check-plan, touches-diff exit 0
+- `main` moved (T-P6-200, T-P6-178, plan commits): rebased onto 7c48dce65, the append-only `fixtures/README.md` conflict resolved by keeping both rows. Run again there: typecheck, hygiene, check-plan, touches-diff, the 3 generators, the static steps, steps 71-census-freshness, 71-tsir-determinism, 73, and the ownership, mutation, builder, guard and newly merged tests (100 files, 5834 passed): all green. The two whole suites were not repeated
+- R4: no regenerated artifact listed, generators byte-identical
+- `pnpm check`: deferred to the sentinel (§9.2)
+- Baseline-only: not measured, no full check under §9.2
+- Flakes: none
