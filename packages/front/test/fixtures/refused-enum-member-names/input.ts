@@ -19,6 +19,12 @@ export enum Kind { Record = "record", Array = "array" }
 export declare namespace Inner { type Map = string }
 enum Set { A = 1 }
 
+/** Refused enums whose symbol has another declaration too, a namespace before or after the enum. */
+export declare namespace Before { type T = string }
+export enum Before { A = 1, C = "c" }
+export enum After { A = 1, C = "c" }
+export declare namespace After { type T = string }
+
 export interface HasOne { readonly one: One }
 export type AliasOne = One
 export type AliasTwoA = Two.A
@@ -66,3 +72,7 @@ export function mixedMember(x: Mixed.C): boolean { return x === "c" }
 export function mixedNumber(x: Mixed.Named): boolean { return x === 2 }
 export function mixedUnion(x: Mixed.C | "z"): boolean { return x === "z" }
 export function mixedAlias(x: AliasMixedC): boolean { return x === "c" }
+export function before(x: Before): boolean { return x === "c" }
+export function beforeUnion(x: Before.C | "z"): boolean { return x === "z" }
+export function after(x: After): boolean { return x === "c" }
+export function afterUnion(x: After.C | "z"): boolean { return x === "z" }

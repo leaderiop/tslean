@@ -42,6 +42,7 @@ describe("a refused enum refuses its own uses alone (T-P6-205)", () => {
   it.each([
     "Num", "Mixed", "HasNum", "AliasNum", "AliasMixedC", "Set", "AliasSet", "setAlias",
     "num", "numMember", "numOption", "numField", "numAlias", "mixed", "mixedMember", "mixedNumber", "mixedUnion", "mixedAlias",
+    "before", "beforeUnion", "after", "afterUnion",
   ])("refuses %s TSL-E114, as it is of a refused enum", (name) => {
     expect(outcome(name)).toBe("refused TSL-E114")
   })
