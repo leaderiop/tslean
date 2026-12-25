@@ -3,9 +3,9 @@ id: T-P6-205
 title: "A refused enum also refuses the bare names of its members: a one-member enum `L { A = \"l\" }` beside it is refused TSL-E114"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf180-impl-T-P6-205
+claimed_at: 2026-12-25T16:16Z
 size: S
 priority: normal
 depends_on: [T-P6-200]
@@ -13,6 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/types/collect.ts"
   - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/classes.ts"
+  - "packages/front/src/types/context.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/refused-enum-member-names.test.ts"
   - "packages/front/test/fixtures/refused-enum-member-names/**"
   - "fixtures/README.md"
