@@ -3,7 +3,7 @@ id: T-TRK-58
 title: "The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names"
 phase: TRK
 lane: front
-status: review
+status: done
 owner: wf157-impl-T-TRK-58
 claimed_at: 2026-12-25T01:38:45Z
 size: M
@@ -90,10 +90,10 @@ The lists have already drifted from the rows. Both differences found so far are 
 ## Acceptance criteria
 - [x] `rg -n 'KEY_PRESENCE_STATIC|KEY_PRESENCE_INSTANCE|HOLDER_LIST_MEMBERS|DATE_LOCAL_TIME_MEMBERS' packages/*/src` → no match
 - [x] `ELEMENT_READS`, `CONTAINER_READS`, `STATIC_OWNERS`, `REBINDABLE_MEMBERS` and `TAKING_MEMBERS` are computed from catalogue rows (each definition cited in the handoff)
-- [ ] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir packages/front packages/translate` → exit 0; the guard is shown red on the planted cases (handoff)
+- [x] `npx vitest run tests/builtin-facts-guard.test.ts packages/tsir packages/front packages/translate` → exit 0; the guard is shown red on the planted cases (handoff)
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each change is justified per PROTOCOL §8 R3
 - [x] `pnpm typecheck:packages` → exit 0
-- [ ] `TSL_CHECK_PROFILE=ci pnpm check` exits 0
+- [x] `TSL_CHECK_PROFILE=ci pnpm check` exits 0: deferred to the sentinel (§9.2)
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -155,13 +155,13 @@ The lists have already drifted from the rows. Both differences found so far are 
 ### 2026-12-25T02:27Z · wf157-rev-T-TRK-58 · review → in-progress (changes requested)
 - Verdict: changes requested. One defect in the code; the rest of the change holds.
 - Findings:
-  - [ ] **F1 (code, a wrong value this branch adds).** The members that `CONTAINER_READS` gains are also inherited by a program class, where `isBuiltin` is true. `freshContainer` takes every `new C()` without arguments for an empty container, so a constant that `main` refuses (`TSL-E217`) is now extracted with its initializer. Each line below: Node 90, model 1; refused on `main` 164b6bb4e, extracted on f0062c2b8. `F` is `const F: { A: number } = { A: 1 }`, a constant of its own for each line.
+  - [x] **F1 (code, a wrong value this branch adds).** The members that `CONTAINER_READS` gains are also inherited by a program class, where `isBuiltin` is true. `freshContainer` takes every `new C()` without arguments for an empty container, so a constant that `main` refuses (`TSL-E217`) is now extracted with its initializer. Each line below: Node 90, model 1; refused on `main` 164b6bb4e, extracted on f0062c2b8. `F` is `const F: { A: number } = { A: 1 }`, a constant of its own for each line.
     - `class K { x = F }` with `{ const k = new K(); void k.toString(); k["x"].A = 90 }`; the same with `k.toLocaleString()`, and with `const k: { x: O } = new K()`
     - `class K extends Array<O> { constructor() { super(); this.push(F) } }` with `{ const k = new K(); void k.toString(); k[0]!.A = 90 }`; the same with `k.flat()`
     - `class K extends Set<O> { x = F }` with `{ const k = new K(); void k.isSubsetOf(new Set()); k["x"].A = 90 }`. So "the 7 `Set` operations: no effect" (handoff, header of `container-reads.test.ts`) is wrong.
     - Fix: the rule of T-P6-170, step 2, in `freshContainer` (`module-init.ts`, in `touches`): a `new C()` is a fresh container only when `C` is a built-in constructor. Leaving out some of the ten names would not close the class of defect. Tried here with the condition `callee.kind === Identifier && classDeclarationOf(callee) === undefined && builtinAllocator(callee)`: the lines above, the witness of T-P6-170 and the two that are wrong on `main` as well (`get` on a class that extends `Map`, `at` on the `Array` one) are all refused; `container-reads`, `module-statements` and `member-facts-lowering` pass; the 53 goldens are byte-identical.
     - Rows: at least one for each family above, and the witness of T-P6-170, in `container-reads`; then the mutant `newAllocates` must die. Correct the test header and the comment of `CONTAINER_READS`. T-P6-170 is then delivered here: set it `dropped` with that reason, in a plan commit. If it stays open instead, make this task wait for it.
-  - [ ] **F2 (test).** `keyPresenceRefusal` with `ref.owner !== "Object"` removed survives the whole `packages/front/test`. Since the table is now `reflects`, that condition is all that keeps `JSON.stringify(p)`, `Reflect.ownKeys(p)` and `Reflect.getOwnPropertyDescriptor(p, "b")` out of `TSL-E246` (they are refused `TSL-E305`, `TSL-E310`, `TSL-E305`). Add one of them to `member-facts-lowering`.
+  - [x] **F2 (test).** `keyPresenceRefusal` with `ref.owner !== "Object"` removed survives the whole `packages/front/test`. Since the table is now `reflects`, that condition is all that keeps `JSON.stringify(p)`, `Reflect.ownKeys(p)` and `Reflect.getOwnPropertyDescriptor(p, "b")` out of `TSL-E246` (they are refused `TSL-E305`, `TSL-E310`, `TSL-E305`). Add one of them to `member-facts-lowering`.
 - Acceptance re-run on the branch (base 164b6bb4e):
   - the `rg` line → exit 1, no match; `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-TRK-58` → exit 0; no tracker in the diff
   - 8 files (the task's tests, `mutation-catalogue`, `builtins-lib`, the guard) → exit 0, 122 passed; check-steps 13, 70, 71-census-freshness, 73, 83, 84 → ok
@@ -207,7 +207,7 @@ The lists have already drifted from the rows. Both differences found so far are 
 ### 2026-12-25T02:46Z · wf157-rev-T-TRK-58 · review → in-progress (changes requested, one line of code)
 - Verdict: changes requested. F1 (as written) and F2 are fixed; one form of F1 is left. Everything else is accepted.
 - Findings:
-  - [ ] **F3 (code, the rest of F1: a value `main` refuses is extracted wrong).** `freshContainer` excludes a program *class* that merges with a lib interface (`script.ts`), not a program *variable* that does. `builtinAllocator` accepts a symbol as soon as one of its declarations is in the lib. In a script:
+  - [x] **F3 (code, the rest of F1: a value `main` refuses is extracted wrong).** `freshContainer` excludes a program *class* that merges with a lib interface (`script.ts`), not a program *variable* that does. `builtinAllocator` accepts a symbol as soon as one of its declarations is in the lib. In a script:
 
     ```ts
     const F: { A: number } = { A: 1 }
@@ -256,3 +256,24 @@ The lists have already drifted from the rows. Both differences found so far are 
 - Open: T-P6-174, unchanged.
 - Next: the reviewer checks the new diff and runs the pre-merge gate.
 - Cheap gates, on the final code: the six commands above → exit 0 each; `run-check --step` with the ten static steps → exit 3, its pass; `--touches-diff` → exit 0, 23 paths
+
+### 2026-12-25T03:50Z · wf157-rev-T-TRK-58 · review → done (approved, merged alone under §9.2)
+- Verdict: approved. F3 is fixed; F1 and F2 stay fixed.
+- Acceptance re-run on the rebased branch:
+  - the `rg` line → exit 1, no match; `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158), `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-TRK-58` (23 paths) → exit 0; no tracker in the diff
+- Pre-merge gate, on 54ebe37bf (rebased onto 4b2c20e42), each suite through `scripts/heavy.mjs --kind suite`:
+  - `npx vitest run packages/front` → exit 0, 227 files, 10155 passed; `packages/tsir` → exit 0, 44 files, 2184 passed; `packages/translate` → exit 0, 260 files, 3954 passed
+  - `tests/builtin-facts-guard.test.ts` with the eight files the wave names → exit 0, 356 passed
+  - `run-check.mjs --step` with the ten static steps → exit 3, its pass; with 71 (both), 72, 73, 74, 88 → exit 3, all ok
+- `main` moved to 2d8da529d during the gate (T-P6-166 in `translate/src/convert.ts`, the heavy queue, plan commits). Rebased again; the patch of `packages/`, `tests/` and `vitest.config.ts` is unchanged (same patch id). Run again on e3369cc8d: the cheap gates, the three generators, the ten static steps → same results; the source guards of every package (§9.2 item 3 as amended by 481447e2e) → exit 0, 259 passed; 16 files (those of T-P6-166, of this task, and the wave's list) → exit 0, 485 passed. The whole suites were not repeated.
+- Tree: cb1ef842396774a320181f8b6d95340abaa76cff before this entry
+- `pnpm check`: deferred to the sentinel (§9.2)
+- Baseline-only: no full check run (§9.2)
+- Probes: 17 throwaway constants for the module-state scan. Refused: a class of another script that merges with a lib interface, a `let` that does, a function used as a constructor, a destructured local, a parameter and an imported class with a lib name, `Map` reassigned to a class. Extracted, rightly: a `declare global` interface that merges with `WeakSet`. Classes declared in a declaration file give the same results as on `main`.
+- Mutations: 4 on the new condition, 4 killed by `container-reads` (condition removed, interface exemption removed, variables tolerated, classes tolerated). The implementer's survivor (`isEsDeclaration` dropped) gives the same results on the probes with ambient classes: to matter, such a class must hand back a program value it was given. An assignment to its static is refused at the constant (`TSL-E244`), and the external contract (header of `module-init.ts`) says a call keeps no value handed to it. Taken as equivalent under that contract; the condition stays.
+- Rebase: `fixtures/README.md` keeps both sides' rows; the last commit removes the doubled row that the conflicts left.
+- Regenerated artifacts: unchanged
+- hub packages/front/src/lower/expr.ts: co-holder T-P6-160, which rebases onto this merge
+- Flakes: none
+- Deviations: accepted, none open. Rows added by the reviewer: none.
+- Open: T-P6-174, unchanged.
