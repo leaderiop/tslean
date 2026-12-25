@@ -3,7 +3,7 @@ id: T-P6-224
 title: "`T[k]` with `k: \"a\" | \"b\"` on a `const` object literal whose fields are `unknown` is refused TSL-E101"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf179-impl-T-P6-224
 claimed_at: 2026-12-25T22:20Z
 size: S

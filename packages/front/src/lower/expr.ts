@@ -32,7 +32,7 @@ import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
-import { effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
+import { NEVER, effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
 import { RelatedPairs, holdsOpenRecord, noteArgumentNarrowings, openRecordOf, typeKey, type ArgumentNarrowing } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
@@ -592,6 +592,15 @@ function placeSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
   return place.kind === SyntaxKind.Identifier ? certain(() => ctx.adapter.symbolAt(place)) : memberSymbol(ctx, place)
 }
 
+/** The property `name` of the receiver of a member access, its nils left out; `undefined` where its type declares none, and for a
+ * member of a tuple, which the checker lists as a property and which is no field. */
+function receiverProperty(ctx: LowerContext, expression: Node, name: string): SymbolRef | undefined {
+  const receiver = certain(() => ctx.adapter.typeAt(expression))
+  const record = receiver === undefined ? undefined : certain(() => ctx.adapter.nonNullable(receiver))
+  if (record === undefined || certain(() => ctx.adapter.typeFacts(record).has("tuple"))) return undefined
+  return certain(() => ctx.adapter.properties(record)).find((property) => ctx.adapter.symbolName(property) === name)
+}
+
 /** The property the member access `node` reads, by its name (`o.f`, `o?.f`) or by a key the program fixes (`o["f"]`, `o?.[K]`,
  * T-P6-214): the checker narrows both spellings as one place, but has a symbol for a name only, so the key is looked up in the
  * receiver's type, its nils left out. `undefined` for any other node, a key the receiver declares no property at (an element of an
@@ -601,11 +610,17 @@ function memberSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
   if (node.kind !== SyntaxKind.ElementAccessExpression) return undefined
   const view = node as unknown as { readonly expression: Node; readonly argumentExpression: Node }
   const key = constantKeyValue(ctx, view.argumentExpression, 0)
-  if (typeof key === "object") return undefined
-  const receiver = certain(() => ctx.adapter.typeAt(view.expression))
-  const record = receiver === undefined ? undefined : certain(() => ctx.adapter.nonNullable(receiver))
-  if (record === undefined || certain(() => ctx.adapter.typeFacts(record).has("tuple"))) return undefined
-  return certain(() => ctx.adapter.properties(record)).find((property) => ctx.adapter.symbolName(property) === String(key))
+  return typeof key === "object" ? undefined : receiverProperty(ctx, view.expression, String(key))
+}
+
+/** The properties the member access `node` may read: {@link memberSymbol}'s, or each one a key of a union of literals names
+ * (`t[k]` with `k: "a" | "b"`, T-P6-224). */
+function memberSymbols(ctx: LowerContext, node: Node): readonly SymbolRef[] {
+  const one = memberSymbol(ctx, node)
+  if (one !== undefined || node.kind !== SyntaxKind.ElementAccessExpression) return one === undefined ? [] : [one]
+  const view = node as unknown as { readonly expression: Node; readonly argumentExpression: Node }
+  const keys = literalUnionMembers(ctx, view.argumentExpression)
+  return typeof keys === "string" ? [] : keys.flatMap((key) => receiverProperty(ctx, view.expression, String(key)) ?? [])
 }
 
 /** The open record the place `node` reads is declared at, absent or not, alone or beside primitives (T-P6-160). */
@@ -663,12 +678,15 @@ function atOpenRecord(ctx: LowerContext, node: Node, obj: TsirExpr, name: string
 
 /** Is `node` (`o.f`, `o?.["f"]`, {@link memberSymbol}) a read of a property DECLARED as a required `unknown`, the field the type
  * mapper maps to the carrier in a holder record (T-P0-79)? Judged on the property's declaration, without lowering `o`: where `o`'s
- * type is no holder record (an interface, an alias), it is refused TSL-E101 when `o` lowers. */
+ * type is no holder record (an interface, an alias), it is refused TSL-E101 when `o` lowers. A key of a union that names one such
+ * property reads an `unknown` value, whatever the others are ({@link literalUnionKeyedRead}, T-P6-224). */
 function carrierFieldDeclared(ctx: LowerContext, node: Node): boolean {
-  const symbol = memberSymbol(ctx, node)
-  if (symbol === undefined || ctx.adapter.symbolFacts(symbol).has("optional")) return false
-  const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
-  return declared !== undefined && ctx.adapter.typeFacts(declared).has("unknown")
+  const symbols = memberSymbols(ctx, node)
+  return symbols.some((symbol) => {
+    if (ctx.adapter.symbolFacts(symbol).has("optional")) return false
+    const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
+    return declared !== undefined && ctx.adapter.typeFacts(declared).has("unknown")
+  })
 }
 
 /** Is `obj.name` a field the type mapper typed as the `unknown` carrier (a required field typed exactly `unknown` of an
@@ -1408,9 +1426,11 @@ const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor"]
 /** A READ `rec[k]` (T-P6-23) where `rec` names a `const` whose initializer is an object literal with only static keys
  * and `k`'s checker type is a union of string or number literal types, each of which is one of the literal's own keys
  * (`k: keyof typeof rec`, or an alias that spells the same keys): the lookup is total at that type, so it lowers to a match on `k`,
- * one guarded arm per member that reads its field (`k === m₁ ? rec.m₁ : … k === mₙ ? rec.mₙ : (undefined as T)`, the
+ * one guarded arm per member that reads its field (`k === m₁ ? rec.m₁ : … k === mₙ ? rec.mₙ : (undefined as never)`, the
  * fallback a recorded TSL-S4 assumption that fails the model, since the key's type is trusted, not checked), typed as
- * the checker types the access (the arms' field types joined). Spec 007 R-Exact: the
+ * the checker types the access (the arms' field types joined). Where one of the fields is the `unknown` carrier the whole read
+ * is one of it (T-P6-224), and where a test narrowed the read each arm reads what its field holds of that kind
+ * ({@link memberReadType}). Spec 007 R-Exact: the
  * literal's runtime key set is its own keys, and each arm reads a declared field, as `rec["m"]` does.
  *
  * `undefined` when the access is not of that shape at its receiver (not a record, a key the program's constants fix,
@@ -1450,19 +1470,21 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
   if (isDiagnostic(key)) return key
   if (!isTotalPure(key)) return refuse("a key expression that is not a plain read (the match tests it once per arm)")
   const span = ctxSpan(ctx, node)
-  const type = deferredType(typeAt(ctx, node))
+  // A key that may name the carrier makes the whole read the carrier's (`unknown | T` is `unknown`): it is read by the rule of
+  // such a field, at the kind the checker narrowed it to (T-P6-224).
+  const typed = typeAt(ctx, node)
+  const carried = arms.some(({ field }) => carrierField(ctx, obj, field.name)) ? unknownReadType(ctx, node, typed) : undefined
+  if (carried !== undefined && "code" in carried) return carried
+  const type = carried ?? deferredType(typed)
   // The arms in the literal's own key order (the source fixes it; the checker's union order is its type ids').
   arms.sort((a, b) => ownKeys.indexOf(a.field.name) - ownKeys.indexOf(b.field.name))
   // `rec?.[k]`: on an optional receiver each arm is the optional read `rec?.m` (the field's type, or `undefined`); on a
   // receiver that is never absent `?.` reads as `.`, so the arm is the plain read.
   const chained = optionalChain && obj.type.k === "option"
-  const read = (field: TsirField): TsirExpr => ({
-    k: "field",
-    obj,
-    name: field.name,
-    optionalChain: chained,
-    type: chained ? { k: "option", some: field.type, none: "undef" } : field.type,
-    span,
+  // A field that holds no value of the kind the read was narrowed to has no arm: its key reaches the failing fallback.
+  const reads = arms.flatMap(({ field, value }) => {
+    const at = carrierField(ctx, obj, field.name) ? type : memberReadType(ctx, chained ? orUndefined(field.type) : field.type, type)
+    return at === undefined ? [] : [{ value, read: { k: "field", obj, name: field.name, optionalChain: chained, type: at, span } satisfies TsirExpr }]
   })
   // Each test is the comparison `k === m` lowers to (`lowerBinary`): `num` equality on numbers, strict `eq` otherwise (a
   // string-literal key is an enum of its literals, a literal or a `str`, all primitive identity types).
@@ -1478,17 +1500,54 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
   }
   // Every arm is guarded, the last included: nothing in the model checks that the key is a member (a string-literal
   // union is carried as its string, and a narrowing to it, such as a type predicate that lies, inserts no projection).
-  // A key outside the members reads `undefined` in JS (or a prototype member); the model reads that `undefined` as the
-  // access's type under a recorded TSL-S4 assumption, unwrapped like `x!` (`getDM`): a model failure, never another
-  // arm's field (fail-closed, as an exhaustive `switch` ends in a model failure).
+  // A key outside the members reads `undefined` in JS (or a prototype member); the model reads that `undefined` as a
+  // `never` under a recorded TSL-S4 assumption, unwrapped like `x!` (`getDM`): a model failure, never another
+  // arm's field (fail-closed, as an exhaustive `switch` ends in a model failure). A `never` lands at every type, those
+  // that hold `undefined` themselves included (`unknown`, T-P6-224): no value of the read's type stands for the failure.
   const assumption = freshAssumption(ctx, node, "cast", `${what}: the key is assumed one of the literal's own keys (its literal-union type is not checked at runtime), recorded for TSL-S4`)
-  // The unwrap is to the access's present type (an optional receiver's `rec?.[k]` is `T | undefined`: the fallback is
-  // the `T`, which its flow site wraps), so `undefined` is never an `Option` of an `Option`.
-  const present = type.k === "option" ? type.some : type
-  const absent: TsirExpr = { ...libConstUndefined(span), type: { k: "option", some: present, none: "undef" } }
-  let out: TsirExpr = { k: "assumeCast", arg: absent, to: present, assumption, type: present, span }
-  for (const { field, value } of [...arms].reverse()) out = { k: "cond", test: test(value), then: read(field), else: out, type, span }
+  const absent: TsirExpr = { ...libConstUndefined(span), type: { k: "option", some: NEVER, none: "undef" } }
+  let out: TsirExpr = { k: "assumeCast", arg: absent, to: NEVER, assumption, type: NEVER, span }
+  for (const { value, read } of [...reads].reverse()) out = { k: "cond", test: test(value), then: read, else: out, type, span }
   return out
+}
+
+/** The type a field declared `declared` is read at, as one member of a keyed read the checker types `read` (T-P6-224). Where the
+ * read was narrowed to one kind of value, that is the member of `declared` of the same kind (the `string` of a `string |
+ * undefined` after `typeof t[k] === "string"`), which the translator takes out of the field, a wrong narrowing a model failure;
+ * `undefined` where the field holds no value of that kind. Any other read is of the field as it is declared. */
+function memberReadType(ctx: LowerContext, declared: TsirType, read: TsirType): TsirType | undefined {
+  const [kind, ...others] = [...(kindsOf(ctx, read)?.keys() ?? [])]
+  const held = kindsOf(ctx, declared)
+  if (kind === undefined || others.length > 0 || held === undefined) return declared
+  return held.get(kind)
+}
+
+/** The members of a type, by the kind of value each holds, as the run-time tests of the language tell them apart; `undefined`
+ * where the type does not say (the carrier, a function, a map, a refused type). */
+function kindsOf(ctx: LowerContext, type: TsirType): ReadonlyMap<string, TsirType> | undefined {
+  if (isTypeDiagnostic(type)) return undefined
+  const decls = declarations(ctx.types)
+  const held = unaliased(type, decls)
+  if (held.k === "undef" || held.k === "null" || held.k === "array") return new Map([[held.k, held]])
+  const nils = held.k !== "option" ? [] : held.none === "both" ? (["undef", "null"] as const) : [held.none]
+  const members = held.k === "option" ? [held.some] : typeofUnionDeclOf(ctx, held)?.members
+  if (members === undefined) {
+    const kind = memberKindOf(held, (id) => decls.get(id)?.k)
+    return kind === undefined ? undefined : new Map([[kind, held]])
+  }
+  const kinds = new Map<string, TsirType>(nils.map((k) => [k, { k }]))
+  for (const member of members) {
+    const inner = kindsOf(ctx, member)
+    if (inner === undefined) return undefined
+    for (const [kind, of] of inner) kinds.set(kind, of)
+  }
+  return kinds
+}
+
+/** `T | undefined`: an option has one absent value of each nil. */
+function orUndefined(type: TsirType): TsirType {
+  if (type.k !== "option") return type.k === "undef" ? type : { k: "option", some: type, none: "undef" }
+  return type.none === "null" ? { ...type, none: "both" } : type
 }
 
 /** The own keys of an object literal, in source order, when every member is a plain `name: value` or shorthand `name`

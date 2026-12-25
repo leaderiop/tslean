@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirExpr, TsirModule } from "@ts-lean/tsir"
+import { NEVER } from "../src/adapters/effect.ts"
 import { extractProgram } from "../src/extract.ts"
 
 /** T-P6-23: `rec[k]`, where `rec` names a `const` whose initializer is an object literal with only static keys and `k`'s
  * checker type is a union of string (or number) literals each of which is one of the literal's own keys, lowers to a
- * match on `k` (`k === m₁ ? rec.m₁ : … k === mₙ ? rec.mₙ : (undefined as T)`) typed as the checker types the access:
+ * match on `k` (`k === m₁ ? rec.m₁ : … k === mₙ ? rec.mₙ : (undefined as never)`) typed as the checker types the access:
  * every arm is guarded, and a key outside the members (the key type is trusted, never checked: a type predicate that
  * lies narrows a `string` to it) reaches the fallback, `undefined` unwrapped under a recorded TSL-S4 `cast` assumption,
  * a model failure rather than another arm's field. A key whose type admits a value
@@ -49,7 +50,7 @@ function returned(mod: TsirModule, name: string): TsirExpr {
 }
 
 /** The match's arms as `[tested key, field read]`, spans and types dropped; the fallback after the last guarded arm
- * must be the failing assumption (`undefined` as the access's type), never a field read. */
+ * must be the failing assumption (`undefined` as a `never`, T-P6-224), never a field read. */
 function arms(expr: TsirExpr): (readonly [string | number, string])[] {
   const out: (readonly [string | number, string])[] = []
   let at = expr
@@ -61,9 +62,8 @@ function arms(expr: TsirExpr): (readonly [string | number, string])[] {
     at = at.else
   }
   if (at.k !== "assumeCast") throw new Error(`the fallback is not the failing assumption: ${at.k}`)
-  const present = expr.type.k === "option" ? expr.type.some : expr.type
-  expect(at.arg).toMatchObject({ k: "libConst", type: { k: "option", some: present, none: "undef" } })
-  expect(at.to).toEqual(present)
+  expect(at.arg).toMatchObject({ k: "libConst", type: { k: "option", some: NEVER, none: "undef" } })
+  expect(at.to).toEqual(NEVER)
   expect(String(at.assumption)).toMatch(/^a:cast\.\d+$/)
   return out
 }

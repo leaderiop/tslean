@@ -238,6 +238,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/optional-list-of-unknown.test.ts",
   "packages/translate/test/unknown-field-by-key.test.ts",
   "packages/translate/test/reads-of-an-absent-tuple.test.ts",
+  "packages/translate/test/unknown-field-by-union-key.test.ts",
   "packages/translate/test/effect-data-channel.test.ts",
   "packages/translate/test/effect-oracle.test.ts",
   "packages/translate/test/oracle-post-state.test.ts",
