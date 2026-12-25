@@ -872,14 +872,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (optionRight && (expr.l.type.k === "option" || isNilType(expr.l.type)) && expr.type.k === "option") return optionNullish(expr, ctx)
       }
       // `a ?? b` and `a || b` over an optional `a` unwrap it themselves: `a` lands at the `Option` of the result.
-      const consumesOption = (expr.op === "nullish" || expr.op === "or") && expr.l.type.k === "option" && expr.type.k !== "option"
+      const consumed = consumedAt(expr, declResolver(declsOf(ctx)))
       // Operands of `||` / `&&` over values that are not booleans must be values of the result's type, or the
       // expression has no single Lean carrier (`0 || ""`): that refusal is `TSL-E500`, not a missing conversion.
       const valueOperands = expr.op !== "nullish" && !(isBoolType(expr.l.type) && isBoolType(expr.r.type))
       let l: Emission
       let r: Emission
       try {
-        l = emitExpr(expr.l, ctx, consumesOption ? { to: { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } } : {})
+        l = emitExpr(expr.l, ctx, consumed === undefined ? {} : { to: consumed })
         r = emitExpr(expr.r, ctx)
       } catch (error) {
         if (valueOperands && error instanceof TranslatorRefusal && error.code === "TSL-E512") {
@@ -2174,6 +2174,16 @@ function bothOption(type: TsirType, ctx: DeclarationScope): Extract<TsirType, { 
   return resolved.k === "option" && resolved.none === "both" ? resolved : undefined
 }
 
+/** The option `a ?? b` and `a || b` take `a` at when they unwrap it themselves ({@link ConversionOverride.to}): of the result's
+ * present value, with the nils of `a`. `undefined` when `a` lands at its flow site. The reference run of a constant asks the
+ * same question (`model-run.ts`, T-P6-203): a container that lands at the type its place holds is not read there either. */
+export function consumedAt(expr: Extract<TsirExpr, { readonly k: "logic" }>, types: TypeResolver): Extract<TsirType, { readonly k: "option" }> | undefined {
+  if (expr.op === "and") return undefined
+  const left = types.resolve(expr.l.type)
+  if (left.k === "option" && left.none === "both") return { k: "option", some: expr.type.k === "option" ? expr.type.some : expr.type, none: "both" }
+  return expr.l.type.k === "option" && expr.type.k !== "option" ? { k: "option", some: expr.type, none: expr.l.type.none } : undefined
+}
+
 /** `a ?? b` / `a || b` with a `T | null | undefined` left operand (T-P6-56): both nils select `b` (ECMA-262 §13.13.2,
  * §7.1.2), so `a` is read through `TsLean.Nilable.val?` and the expression is emitted as the one over `T | undefined`
  * (`a`'s payload, its absent value `undefined`). `a && b` yields a falsy `a` itself, whichever nil it is: refused. */
@@ -2183,8 +2193,9 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Dec
   // with `a: number | undefined`), which may be a wider union than the operand's own (T-P6-184).
   const resultBoth = bothOption(expr.type, ctx)
   if (resultBoth !== undefined) return refuse("TSL-E500", `\`${expr.op === "or" ? "||" : "??"}\` whose value is \`T | null | undefined\` has no emission`)
-  const payload: TsirType = expr.type.k === "option" ? expr.type.some : expr.type
-  const l = emitExpr(expr.l, ctx, { to: { k: "option", some: payload, none: "both" } })
+  const consumed = consumedAt(expr, declResolver(declsOf(ctx)))!
+  const payload = consumed.some
+  const l = emitExpr(expr.l, ctx, { to: consumed })
   const lOption: Emission = { bindings: l.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(l.doc)})`) }
   const asUndef: TsirType = { k: "option", some: payload, none: "undef" }
   if (expr.op === "nullish") {

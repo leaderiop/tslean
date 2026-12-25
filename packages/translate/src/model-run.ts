@@ -3,10 +3,13 @@ import { BUILTIN_FLOW_FACTS, builtinConstant, declResolver } from "@ts-lean/tsir
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
-import { declaredIndexKeepsOption, siteOf } from "./convert.ts"
-import { namesCarrier } from "./expr.ts"
+import { conversion, declaredIndexKeepsOption, siteOf } from "./convert.ts"
+import { consumedAt, namesCarrier } from "./expr.ts"
+import type { ConversionOverride } from "./expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
+import { TranslatorRefusal } from "./refusal.ts"
+import type { DeclarationScope } from "./scope.ts"
 import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
 import { memberTagOf, typeofUnionOf } from "./typeof-unions.ts"
 import { unionOf, variantOf } from "./unions.ts"
@@ -597,9 +600,8 @@ function strictEquals(a: Value, b: Value): boolean {
 const flowContexts = new WeakMap<ProgramIndex, ProgramFlowContext>()
 const declarationFlows = new WeakMap<TsirFunction | TsirConst, DeclFlows>()
 
-/** The type the value of `e`, a part of the declaration `home`, is converted to (`expr.ts#emitExpr`): the target of its flow
- * site; `undefined` at no site. */
-function landingOf(e: TsirExpr, home: TsirFunction | TsirConst, program: ProgramIndex): TsirType | undefined {
+/** The flow sites of the declaration `home`. */
+function flowsOf(home: TsirFunction | TsirConst, program: ProgramIndex): DeclFlows {
   let flows = declarationFlows.get(home)
   if (flows === undefined) {
     let context = flowContexts.get(program)
@@ -612,7 +614,34 @@ function landingOf(e: TsirExpr, home: TsirFunction | TsirConst, program: Program
     flows = "params" in home ? functionFlows(home, context, BUILTIN_FLOW_FACTS) : constantFlows(home, context, BUILTIN_FLOW_FACTS)
     declarationFlows.set(home, flows)
   }
-  return siteOf(flows, e)?.to
+  return flows
+}
+
+/** The type the value of `e`, a part of the declaration `home`, is converted to (`expr.ts#emitExpr`): the target of its flow
+ * site; `undefined` at no site. */
+function landingOf(e: TsirExpr, home: TsirFunction | TsirConst, program: ProgramIndex): TsirType | undefined {
+  return siteOf(flowsOf(home, program), e)?.to
+}
+
+/** Has a value of type `from`, in the declaration `home`, a conversion to `to` (`convert.ts#conversion`)? A question: no term is
+ * made of the answer, so the scope it is asked in holds no local, and the names it hands out are never read. */
+function converts(from: TsirType, to: TsirType, home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames): boolean {
+  const scope: DeclarationScope = {
+    program,
+    lean,
+    names: { source: home, local: (id) => id, fresh: (base) => base, invented: new Set() },
+    flows: flowsOf(home, program),
+    errName: "ε",
+    backward: null,
+    writtenBack: new Set(),
+    rebindings: new Map(),
+    thrownType: null,
+    resultType: { k: "void" },
+    locals: new Map(),
+    matched: new Map(),
+    clock: null,
+  }
+  return !(conversion(from, to, { rule: "self", path: "", calling: true }, scope) instanceof TranslatorRefusal)
 }
 
 interface Cell {
@@ -828,7 +857,7 @@ class Run {
         this.ev(s.expr, scope, fr)
         return NORMAL
       case "if": {
-        const test = truthy(this.ev(s.cond, scope, fr, true))
+        const test = truthy(this.ev(s.cond, scope, fr, { held: true }))
         const done = this.nested(test ? s.then : s.else, scope, fr)
         this.bind(fr)
         return done
@@ -955,14 +984,15 @@ class Run {
 
   /** The value `v` of a place declared at `declared`, read at the type `at_` the checker narrowed it to. An option read at a type
    * without `undefined` is unwrapped with `getDM`, which fails on `none`; a value declared `unknown` is extracted from its carrier;
-   * a nil or a value of a union is taken to what the read claims ({@link claims}). `held`: see {@link ev}. */
-  narrowed(v: Value, e: TsirExpr, declared: TsirType | undefined, what: string, scope: Scope, held: boolean): Value {
+   * a nil or a value of a union is taken to what the read claims ({@link claims}). `use`: see {@link ev}. */
+  narrowed(v: Value, e: TsirExpr, declared: TsirType | undefined, what: string, scope: Scope, use: ConversionOverride): Value {
+    const held = use.held === true
     const at_ = e.type
     if (declared !== undefined && isUnknownType(declared)) return this.extracted(v, at_, what)
     if (isNil(v) && declared !== undefined && this.types.resolve(declared).k === "option" && !isOptionType(this.types.resolve(at_)) && !isNilType(this.types.resolve(at_))) {
       return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
     }
-    const claimed = declared === undefined || (isNilType(this.types.resolve(at_)) ? this.claimsNil(v, e, declared, scope, held) : this.claims(v, at_, declared, held) && (held || this.claimsContents(v, e, declared, scope)))
+    const claimed = declared === undefined || (isNilType(this.types.resolve(at_)) ? this.claimsNil(v, e, declared, scope, held) : this.claims(v, at_, declared, held) && (held || this.claimsContents(v, e, declared, scope, use)))
     if (!claimed) return fail("unsupported", `${what} (a value narrowed to a type it does not have)`)
     return v
   }
@@ -1001,11 +1031,12 @@ class Run {
 
   /** Whether the contents of `v`, a container of a place declared at `declared`, are what the read `e` claims of them
    * (`expr.ts#claimedContainer`, T-P6-197): not checked where the claim changes no Lean type, and where the value lands at the very
-   * type its place holds. A field the claim adds to a record is not judged: Lean has no such field to read. */
-  claimsContents(v: Value, e: TsirExpr, declared: TsirType, scope: Scope): boolean {
+   * type its place holds, at its flow site or at the one its consumer takes it at. A spread item lands nowhere: its elements do. A
+   * field the claim adds to a record is not judged: Lean has no such field to read. */
+  claimsContents(v: Value, e: TsirExpr, declared: TsirType, scope: Scope, use: ConversionOverride): boolean {
     const [from, read] = [this.present(declared), this.types.resolve(e.type)]
     if (!this.isContainer(from) || this.leanTypeOf(from) === this.leanTypeOf(this.present(read))) return true
-    const to = landingOf(e, scope.home, this.program)
+    const to = use.listed === true ? undefined : (use.to ?? landingOf(e, scope.home, this.program))
     if (to !== undefined && this.leanTypeOf(read.k === "option" ? { ...read, some: from } : from) === this.leanTypeOf(to)) return true
     return this.holds(v, read)
   }
@@ -1073,7 +1104,7 @@ class Run {
    * option itself, whatever the checker narrowed it to but a nil (`expr.ts`, the `eq` form). */
   compared(e: TsirExpr, nil: boolean, scope: Scope, fr: Frame): Value {
     const stored = nil && e.k === "var" && !isNilType(this.types.resolve(e.type)) ? this.stored(e, scope) : undefined
-    return this.ev(stored !== undefined && isOptionType(this.types.resolve(stored)) ? { ...e, type: stored } : e, scope, fr, nil)
+    return this.ev(stored !== undefined && isOptionType(this.types.resolve(stored)) ? { ...e, type: stored } : e, scope, fr, { held: nil })
   }
 
   /** Is each operand of the tested `&&` / `||` `e` tested where it is held (`expr.ts#conditionOf`)? So it is when one is an option
@@ -1090,14 +1121,15 @@ class Run {
   }
 
   /** Has the VALUE of the operand `e` an emission? An `&&` / `||` has none where its left operand does not land
-   * ({@link logicLands}), and a read none where it is narrowed to a {@link mergedMember}. */
+   * ({@link logicLands}) or its right one does not convert to the result ({@link converts}): the checker types `a || b` with an `a`
+   * that is never falsy as `a` alone, whatever `b` is. A read has none where it is narrowed to a {@link mergedMember}. */
   hasValue(e: TsirExpr, scope: Scope): boolean {
     if (e.k !== "logic") {
       const stored = this.stored(e, scope)
       return stored === undefined || !this.mergedMember(this.present(stored), this.present(e.type))
     }
     // A `??` with no value has no emission in a test either (`expr.ts#conditionOf`): the function is refused before it is run.
-    return e.op === "nullish" || (this.logicLands(e) && this.hasValue(e.l, scope) && this.hasValue(e.r, scope))
+    return e.op === "nullish" || (this.logicLands(e) && converts(e.r.type, e.type, scope.home, this.program, this.leanNames()) && this.hasValue(e.l, scope) && this.hasValue(e.r, scope))
   }
 
   /** Is `read` an intersection of a variant of the tagged union `from` with a record the union does not hold? Its value whole has
@@ -1142,8 +1174,11 @@ class Run {
 
   /** The Lean type of `type`, as `expr.ts#tyOf` compares it. */
   leanTypeOf(type: TsirType): string {
-    this.names ??= leanNames(this.program, DEFAULT_LEAN_ROOT)
-    return leanType(type, { decls: this.program.facts.types, names: this.names })
+    return leanType(type, { decls: this.program.facts.types, names: this.leanNames() })
+  }
+
+  leanNames(): LeanNames {
+    return (this.names ??= leanNames(this.program, DEFAULT_LEAN_ROOT))
   }
 
   /** A value of the `unknown` carrier read at the type `at_`: every value at the carrier itself, at a kind only a value the kind's
@@ -1191,9 +1226,10 @@ class Run {
     }
   }
 
-  /** The value of `e`. `held`: the consumer reads it where it is held (its truthiness, its nils, its `typeof` tag), so an option of
-   * a union the checker narrowed stays the option of the declared union (`expr.ts#ConversionOverride.held`). */
-  ev(e: TsirExpr, scope: Scope, fr: Frame, held = false): Value {
+  /** The value of `e`. `use`: what the consumer says of it, as in the emission (`expr.ts#ConversionOverride`). `held`: it reads the
+   * value where it is held (its truthiness, its nils, its `typeof` tag), so an option of a union the checker narrowed stays the
+   * option of the declared union. `to`: it takes the value at a type of its own. `listed`: the value is the item of a spread. */
+  ev(e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride = {}): Value {
     this.tick()
     switch (e.k) {
       case "lit": {
@@ -1212,14 +1248,14 @@ class Run {
         if (ref.startsWith("l:")) {
           const cell = scope.find(ref)
           if (cell === undefined) throw new Undecided(`the unknown local \`${ref}\``)
-          return this.narrowed(cell.v, e, cell.t, `reading \`${idName(ref)}\` at ${at(e)}`, scope, held)
+          return this.narrowed(cell.v, e, cell.t, `reading \`${idName(ref)}\` at ${at(e)}`, scope, use)
         }
         const decl = this.program.declaration(ref)
         if (decl === undefined) throw new Undecided(`the unknown declaration \`${ref}\``)
         if (decl.kind === "function") return this.functionValue(decl.node)
         if (decl.kind !== "constant") throw new Undecided(`the type \`${ref}\` read as a value`)
         this.tick()
-        return this.narrowed(this.constantValue(ref), e, this.program.facts.constants.get(ref), `reading \`${idName(ref)}\` at ${at(e)}`, scope, held)
+        return this.narrowed(this.constantValue(ref), e, this.program.facts.constants.get(ref), `reading \`${idName(ref)}\` at ${at(e)}`, scope, use)
       }
       case "num": {
         const args = e.args.map((a) => this.ev(a, scope, fr))
@@ -1304,19 +1340,20 @@ class Run {
         }
       }
       case "not":
-        return !truthy(this.ev(e.arg, scope, fr, true))
+        return !truthy(this.ev(e.arg, scope, fr, { held: true }))
       case "logic": {
-        const tested = held && e.op !== "nullish" && this.testsHeld(e, scope)
-        const l = this.ev(e.l, scope, fr, tested)
+        const tested = use.held === true && e.op !== "nullish" && this.testsHeld(e, scope)
+        const to = consumedAt(e, this.types)
+        const l = this.ev(e.l, scope, fr, { held: tested, ...(to === undefined ? {} : { to }) })
         const evaluateRight = e.op === "and" ? truthy(l) : e.op === "or" ? !truthy(l) : isNil(l)
-        if (evaluateRight) return this.branch(e.r, scope, fr, tested)
+        if (evaluateRight) return this.branch(e.r, scope, fr, { held: tested })
         // The emission binds the result of the form whenever its right operand binds, whether or not this run reaches it (T-OUT-17
         // review: a 90-operand `||` chain that the first operands decide is a chain of 90 binds in Lean).
         this.skipped(e.r, fr)
         return l
       }
       case "cond": {
-        const test = truthy(this.ev(e.test, scope, fr, true))
+        const test = truthy(this.ev(e.test, scope, fr, { held: true }))
         const before = fr.depth
         const v = this.branch(test ? e.then : e.else, scope, fr)
         if (fr.depth === before) this.skipped(test ? e.else : e.then, fr)
@@ -1334,10 +1371,10 @@ class Run {
         if (v === undefined && !isOptionType(this.types.resolve(e.type)) && !isNilType(this.types.resolve(e.type))) {
           return fail("unsupported", `reading the absent field \`.${e.name}\` at ${at(e)}`)
         }
-        return this.narrowed(v, e, this.stored(e, scope), `reading \`.${e.name}\` at ${at(e)}`, scope, held)
+        return this.narrowed(v, e, this.stored(e, scope), `reading \`.${e.name}\` at ${at(e)}`, scope, use)
       }
       case "index":
-        return this.indexRead(e, scope, fr, true, held)
+        return this.indexRead(e, scope, fr, true, use)
       case "call": return this.callExpr(e, scope, fr)
       case "libCall": return this.libCall(e, scope, fr)
       case "extCall":
@@ -1373,7 +1410,7 @@ class Run {
       case "array": {
         const items: Value[] = []
         for (const item of e.items) {
-          const v = this.ev(item.value, scope, fr)
+          const v = this.ev(item.value, scope, fr, { listed: item.k === "spread" })
           if (item.k === "item") items.push(v)
           else if (isArr(v) || isSet(v)) {
             for (const member of v.a) items.push(member)
@@ -1384,7 +1421,7 @@ class Run {
       case "lambda":
         return { k: "fn", params: e.params, body: e.body, scope, result: e.type.k === "fn" ? e.type.result : undefined }
       case "typeTest": {
-        const v = e.op === "tagEq" ? this.tagged(e.arg, "_tag", scope, fr) : this.ev(e.arg, scope, fr, true)
+        const v = e.op === "tagEq" ? this.tagged(e.arg, "_tag", scope, fr) : this.ev(e.arg, scope, fr, { held: true })
         switch (e.op) {
           case "isUndef": return v === undefined
           case "isNull": return v === null
@@ -1423,7 +1460,7 @@ class Run {
    * is narrowed with `getDM` (`unwrap`), which fails on the absent value. A `const x = a[i]` keeps the option instead. An element
    * of `unknown` values is the carrier, absent or not (T-P6-100). A member of a tuple always exists (`emitTupleRead`): it is read
    * as a place declared at the member's type, so only a member that is an option, or `unknown`, is narrowed (T-P6-111). */
-  indexRead(e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, unwrap: boolean, held = false): Value {
+  indexRead(e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, unwrap: boolean, use: ConversionOverride = {}): Value {
     const obj = this.ev(e.arr, scope, fr)
     if (isNil(obj) && this.types.resolve(e.arr.type).k === "option") return undefined
     const index = this.ev(e.index, scope, fr)
@@ -1444,7 +1481,7 @@ class Run {
     const tuple = tupleOfType(e.arr.type, this.program.facts.types)
     if (tuple !== undefined && isNum(index) && index.k === "int") {
       const member = tuple.elems[Number(index.v)]
-      if (member !== undefined) return this.narrowed(v, e, member, what, scope, held)
+      if (member !== undefined) return this.narrowed(v, e, member, what, scope, use)
     }
     const resolved = this.types.resolve(e.type)
     if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
@@ -1452,7 +1489,7 @@ class Run {
       return fail("unsupported", `${what} is out of range, where its type has no \`undefined\``)
     }
     // An absent element is judged above; a `const x = a[i]` keeps it.
-    return v === undefined ? v : this.narrowed(v, e, this.stored(e, scope), what, scope, held)
+    return v === undefined ? v : this.narrowed(v, e, this.stored(e, scope), what, scope, use)
   }
 
   /** A branch this run does not take: the emission still binds the form's result when the branch binds (a `let r ← if c then … else …`),
@@ -1462,10 +1499,10 @@ class Run {
   }
 
   /** The branch of a short-circuit form, evaluated in a frame of its own when it binds. */
-  branch(e: TsirExpr, scope: Scope, fr: Frame, held = false): Value {
+  branch(e: TsirExpr, scope: Scope, fr: Frame, use: ConversionOverride = {}): Value {
     const inner: Frame = { depth: fr.depth + reference.bindCost }
     this.note(inner.depth)
-    const v = this.ev(e, scope, inner, held)
+    const v = this.ev(e, scope, inner, use)
     if (inner.depth !== fr.depth + reference.bindCost) this.bind(fr)
     return v
   }

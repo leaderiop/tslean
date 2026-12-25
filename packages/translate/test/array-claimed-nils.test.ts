@@ -11,7 +11,8 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-P6-197: a container a written type predicate claims holds something else (`xs: readonly (string | null)[]` as `null[]`, a
  * record, a tuple, a map or a function the same way) never gives the answer of the claim. Each row runs the fixture function in
  * Node and becomes a `#guard` on the emitted Lean, through the real compiler: a model failure exactly where what is read is not
- * what is claimed, and the value Node returns everywhere else. A constant is judged the same way by the reference run. */
+ * what is claimed, and the value Node returns everywhere else. A constant is judged the same way by the reference run: refused
+ * exactly where Lean fails, wherever a value is passed on without a read of it (T-P6-203). */
 
 const DIR = "packages/translate/test/fixtures/array-claimed-nils"
 const REL = `${DIR}/input.ts`

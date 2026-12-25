@@ -12,7 +12,9 @@ import { describe, expect, it } from "vitest"
  *    occurs only in `convert.ts`;
  *  - R2: the conversion API (`conversion(`, `applyConversion(`, and the deleted `coerceValue` / `coerceTo` /
  *    `rebuildRecord`) is referenced only from `convert.ts`, plus exactly one `conversion(` and one
- *    `applyConversion(` call in `expr.ts`, both inside `emitExpr`;
+ *    `applyConversion(` call in `expr.ts`, both inside `emitExpr`, and one `conversion(` in `model-run.ts#converts`: the
+ *    reference run emits nothing, it asks whether an operand of a tested `||` or `&&` has a conversion, as the emission
+ *    then tests each operand where it is held (T-P6-203);
  *  - R3: the flow-site lookup `siteOf(` (the translator's only read of a site's target type) is called only from
  *    `expr.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case), and from
  *    `model-run.ts#landingOf`: the reference run emits nothing, it asks whether the emission checks a read narrowed to a
@@ -128,7 +130,7 @@ const R1_ALLOWED: readonly string[] = [CONVERT]
 
 /** The expected callers of each conversion API name outside `convert.ts`: `file#function` entries, one per call. */
 const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
-  "conversion(": ["expr.ts#emitExpr"],
+  "conversion(": ["expr.ts#emitExpr", "model-run.ts#converts"],
   "applyConversion(": ["expr.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const
@@ -260,8 +262,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   "effect.ts": ["leanKey"],
   // T-P6-111: the reference run asks whether the emitted `let` keeps the option of an index read (a type query on the
   // initialiser, not the conversion API: the run converts nothing), so that the rule has one home. T-P6-180: and where a
-  // read narrowed to a nil lands (R3).
-  "model-run.ts": ["declaredIndexKeepsOption", "siteOf"],
+  // read narrowed to a nil lands (R3). T-P6-203: and whether an operand has a conversion at all (R2), of which it makes nothing.
+  "model-run.ts": ["conversion", "declaredIndexKeepsOption", "siteOf"],
 }
 
 /** Violations of the import closure in one translator source file. */
