@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/funs.ts"
   - "packages/translate/test/optional-element-both-nils.test.ts"
   - "packages/translate/test/fixtures/optional-element-both-nils/**"
   - "fixtures/README.md"
