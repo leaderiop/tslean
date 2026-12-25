@@ -3,7 +3,7 @@ id: T-P6-222
 title: "A constant that reads a long text (`T.length + 1` with 200 units) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf179-impl-T-P6-222
 claimed_at: 2026-12-25T15:02Z
 size: S
@@ -133,3 +133,34 @@ export const textLength = text.length + 1
   - About 60 constants at or near the limits against real Lean and Node (nested `trim`, escapes and control characters in `JSON.stringify`, leading zeros and blanks in `Number` / `parseInt` / `parseFloat`, eight reads of 1200 bytes, comparisons that differ at the last unit, a read under 24 binds and under 12 calls, 14 keys sharing 90 units, eight keys of 1101 digits, all UTF-8 widths and their bounds): each is Node's value or a located refusal, but for F1 and F2.
 - Not run: the rebase, R4, the whole package suites and the rest of the pre-merge gate (§9 step 5, only when approving).
 - Baseline-only: not run (no full check)
+
+### 2026-12-25T18:38Z · wf179-impl-T-P6-222 · in-progress → review
+- F1, fixed by one count of what the kernel does over texts, in `Run.spend` (`model-run.ts`). Its unit is a step along a list of code units, measured at 0.26 thousand heartbeats. `TEXT_BUDGET` is 400000 steps, the work of reading 10000 bytes, about half of the 200000 heartbeats Lean gives a declaration.
+  - `split`: the units compared at each position `splitGo` visits, and one for the position, up to the last match its limit wants (`Run.searches`).
+  - Two keys: 4 steps for each unit they share (`KEY_COST`).
+  - A byte read: 40 steps (`BYTE_COST`).
+- Found while probing F1, the same cause, fixed here:
+  - **A literal of varied characters costs the square of its length.** Every probe and fixture so far used a repeated character, which the kernel evaluates once. One varied literal of 1200 bytes takes 183 thousand heartbeats, and the sum of the lengths of two is rejected by Lean at a count of 2400 bytes of 10000. `jsStringTerm` (`print.ts`) now writes a text past 64 bytes in pieces, `(TsLean.JsString.ofUtf16 ["…", "…"])`; `JsString.ofStrings` decodes them, and `ofStrings_eq` proves it `ofString` of the joined text. The same two constants take 12 and 24 thousand. No corpus text changes.
+  - **A concatenation copies the parts before each part.** 200 parts in 1200 bytes took 35 thousand heartbeats against 12 for a plain text. `Run.join` counts the copies, and they are charged only when the text is read.
+- F2: filed as T-P6-234 (250 parts pass, 300 fail; also in a function).
+- Also filed: T-P6-236. With pieces, `TEXT_LIMIT` (1200) is needed only by an equality, which passes at 4000 units and fails at 4900. The refusal message now says it is the translator's limit, not Lean's.
+- Measured (heartbeats in thousands; Lean 4.34.0): each reading form at 1196 varied bytes 11.5 to 13.8; the two rows not measured then (`at`, `setLoop`) pass in the test. Eight varied texts of 1200: 94. Separator 325 × `a` + `b` over 1200 × `a`, count 399590 of 400000: 93. The four-split constant of the review: 217, rejected.
+- Acceptance:
+  - `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, 76 tests. Texts are varied now. New rows: the count of a separator that matches in part, whole, and up to a limit; Node's value in Lean just below the budget (325); the refusal one unit past it (326) and of the four-split constant, which Lean rejects when it is emitted unchecked; a template of 200 parts.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Gates, on the tree rebased onto cf3989418:
+  - 101 test files (all that name the changed modules, the guards, `verify.test.ts`) through the heavy-run queue → exit 0, 2484 tests
+  - check-steps 70 to 86, 88, 89 → exit 0. Steps 10 to 13, 49 to 53, 60, 65 to 67 passed in the run before it, which stopped at 70 on a word in a comment of `print.ts`, since reworded.
+  - `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-222`, `check-registries`, `check-links`, `check-ccr`, `check-lean-axioms` for `TsLean` and `TsLeanProofs` → exit 0
+- Tree: 6f962e1b3cbecdfef1369bd403b05d1469367d3a before this entry; base cf3989418
+- Regenerated artifacts: `ts-lean verify --gate` → exit 0; the digest and `.reports/tsl/verify/report.json` came out unchanged by this fix.
+- Baseline-only: not run (no full check)
+- Mutations: 31 on `model-run.ts` and `print.ts` (each charge, the skip of a match, the limit, the reset, restore and carry of the copies, both weights, the budget by one, the piece bound, its reset, its unit) → 30 killed by `constant-long-text.test.ts`. The survivor charged the first part of a concatenation, which is always 0, so the branch is deleted. Three mutants of `ofStrings` → `String.lean` no longer compiles. `TEXT_PIECE` = 1e9 → the rejection above.
+- Audit: the program of `kernel-audit.ts` over the compiled `input.ts` fixture printed its summary and no finding.
+- Flakes: none.
+- Deviations:
+  1. Touches +`print.ts`, amended on `main` first (6b6d58027).
+  2. The control "Lean rejects each form at 2000 units" is gone, since Lean computes most of them now. The control of `constant-from-plain-object.test.ts` uses a key of 5000 units.
+  3. The Lean rows take longer with varied texts: the file ran in 328 s at a 1-minute load of 68. The probe cache keeps the result.
+- Next: the reviewer runs the whole suites of `packages/translate` and `packages/cli`.
