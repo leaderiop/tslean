@@ -3,7 +3,7 @@ id: T-P6-160
 title: "Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf159-impl-T-P6-160
 claimed_at: 2026-12-25T02:41Z
 size: M
@@ -117,3 +117,26 @@ Four more type declarations map and no function more is extracted: the six funct
   7. EL-COMP-016 is not updated: T-P6-166 held it.
 - Open: T-P6-178.
 - Next: review under §9.2: the whole suites of `packages/front` and `packages/translate`.
+
+### 2026-12-25T04:25Z · wf159-rev-T-P6-160 · review → in-progress (changes requested)
+- Read at 3ab460868, not rebased. A throwaway fixture was run at this head and at the merge base 7cd2edc98 (`extractTypeValid`, the emitted module, the real Lean). `x = { a: "1" }`, `y = { b: "2" }` are locals, `Loose = { a?: string; b?: string }`, `U = { v: string; a: string } | { v: string; b: number }`.
+- Findings, all defects in the code:
+  - [ ] **F1, regression: programs extracted at the base are refused `TSL-E305`.** `builtTypeAt` looks only at the expression's own type, through options and lists. An object or a tuple around the conditional or the list is typed by the checker with the open record inside it, and then flows into the declared type. Extracted at the base, refused here:
+    - `(c): { p: Loose } => { …; return { p: c ? x : y } }`, and with literal arms `({ p: c ? { a: "1" } : { b: "2" }, n: 1 })`
+    - `(c): readonly [Loose, number] => { …; return [c ? x : y, 1] }`
+    - `(c): { q: { p: Loose } } => { …; return { q: { p: c ? x : y } } }`
+    - `take({ p: c ? x : y })` with `take(h: { p: Loose })`
+    - `(): { ps: readonly Loose[] } => { …; return { ps: [x, y] } }`
+    - `const z: { p: Loose } = { p: c ? x : y }`
+
+    Each needs a row, best in the Node-vs-Lean fixture. Compare the outcomes of every such shape with the base, not only of the seven rows there now.
+  - [ ] **F2, soundness: a generic body reads a field a member leaves out.** `function g<T extends { v: string; a?: string }>(t: T): string { return t.a ?? "none" }` called as `g(x)` with `x: U` is extracted with no `TSL-E305`; so is `ts.map((t) => t.a ?? "none")` over `readonly T[]`. For `{ v: "1", b: 2, a: 5 }`, a value of `U`, Node answers 5 and the emitted `t.a` can be only a string or absent. EL-COMP-007 §6 says these fields are not read. The instance has `T` = the open record, so there is neither a flow nor a narrowed read for the two rules to see: a read of an optional field of an open record needs a rule of its own. A row for the direct read, and one inside a callback.
+  - [ ] **F3: `narrowedOpenRecord` misses a narrowed container.** With `allA(xs): xs is readonly { v: string; a: string }[]`, `allA(xs) ? (xs[0]?.a ?? "") : ""` is extracted and the emitted Lean does not elaborate; the same for `xs.every(isA) ? xs.map((x) => x.a) : []` and for `isH(h): h is { f: { v: string; a: string } }` then `h.f.a`. Lean rejects them, so nothing false is claimed, but the spec bullet promises the refusal. The gap exists at the base for a record with an optional field (`{ v: string; a?: string }`); here compare the stored and the read type at every depth for open records.
+  - [ ] **F4: a row for `noteDeclSite` in `mapUntaggedRecords`,** or the reason it is equivalent: removing the call survives both test files.
+- Not this task's, but file it (PROTOCOL §6 step 5) or fix it with F1: `return ({ a: "d", q: 1, ...(c ? { a, v } : { v, q }) }) as { a: string; v: string }` (the arms as locals) ends the whole extraction with `ts-lean internal error: record slot q not found`. It does so at the base too. `({ a: "d", b: 1, ...x }) as { v: string; a: string }` with `x: U` was `TSL-E103` at the base and reaches the same error here: `recordContext` gives the merge a record without its written field.
+- Sound as claimed: casts and calls (`mk(c) as …`), reads after a predicate, an assertion function or an assignment, map and element reads, `Object.keys`, `entries`, `hasOwn`, `JSON.stringify`, a spread after a field, `===`, rest, wider values and lists into the union, a nested flow.
+- Acceptance: the two test files → exit 0, 14 passed; `tsl-census --corpus generality --check` → exit 0; `--touches-diff` → 28 paths inside; `check-registries`, `check-links`, `check-ccr` → OK; no tracker in the diff.
+- Mutants (own): 7, 6 killed, 1 survived (F4). Killed: the open target's optional slot, the field's name, the list in `buildsOpenRecord`, the count of members, the pair test over adjacent members only, the read's own record.
+- Deviations 1 to 7: accepted, except that "as they did while that union was refused" (*Did*, `expr.ts`) does not hold: F1.
+- Not run: the rebase, R4, the package suites and the static steps, which come with an approval.
+- Next: the implementer, F1 to F4.
