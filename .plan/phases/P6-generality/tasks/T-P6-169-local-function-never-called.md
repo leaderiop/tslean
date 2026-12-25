@@ -3,7 +3,7 @@ id: T-P6-169
 title: "A local function that is never called, or that only throws, leaves a type open in Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf157-impl-T-P6-169
 claimed_at: 2026-12-25T02:18Z
 size: S
@@ -56,7 +56,7 @@ T-P6-163 ascribes the declared type where the result holds only nils; here no ni
 - [x] `npx vitest run packages/translate/test/uncalled-local-function.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A result that holds only nils (T-P6-163).
@@ -174,3 +174,18 @@ T-P6-163 ascribes the declared type where the result holds only nils; here no ni
 - Deviations: no package suite (§9.2, the reviewer's).
 - Open: T-P6-177, T-P6-183.
 - Next: the reviewer rebases (`fixtures/README.md`: keep both rows) and runs `packages/translate` once (§9.2 rule 3).
+
+### 2026-12-25T04:00Z · wf157-rev-T-P6-169 · review → done
+- Verdict: **approved**, merged under §9.2. Findings 1 to 4 of the last review are closed.
+- Acceptance re-run: `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/uncalled-local-function.test.ts` → exit 0, 5 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Mutations: 18 of the reviewer's own (`-t "keeps its text|post-state"`, `TSL_LEAN_PROBE=skip`), 18 killed: the two tests of a string, the `do … while` test, the nil literal and the literal in `eq`, the length and the boolean part of a string, both sides of `logic`, the three parts of the `switch` in `endsInThrow`, the three conditions of `usesFixResult`, the carried `try`, the nil branches, the option of a function.
+- Probes: 271 throwaway functions through the real compiler (a function that only throws, 9 result types in 33 uses, those refused left out; not committed). Lean rejects 4, all one shape: a use inside an operand compared with a nil, `!f(v) === undefined`, `"a" + f(v) === null`, which is emitted without the operand. The text is the same with the `stmt.ts` of the merge base, and the failure is loud. Added to T-P6-177 (d787b3296), not sent back.
+- Rebase onto d787b3296: conflict in `fixtures/README.md` only (append-only, both rows kept). R4: no regenerated artifact listed or changed.
+- Pre-merge gate on the rebased tree (9332b3ac3):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 261 files, 3974 passed (record 09f5a2adb644c100)
+  - the 8 files the wave names and `tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 21 files, 555 passed
+  - `node scripts/run-check.mjs --step 10-plan-lint … 85-extract-callers` → exit 3 (its pass); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0
+  - `node scripts/check-plan.mjs`, `--touches-diff T-P6-169`, `node scripts/check-front-hygiene.mjs`, `pnpm typecheck:packages`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each
+- Baseline-only: yes (no failure at all). Full check: deferred to the sentinel (§9.2).
+- Deviations: accepted. Flakes: none.
+- Open: T-P6-177, T-P6-183.
