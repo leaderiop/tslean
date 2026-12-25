@@ -3,7 +3,7 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
@@ -64,9 +64,9 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 3. A use of the added field through any of them stays refused where it is made.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/container-of-a-claimed-record.test.ts packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the first red before the change, each function run in Node and in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/container-of-a-claimed-record.test.ts packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the first red before the change, each function run in Node and in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -74,3 +74,31 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T23:15Z · wf183-impl-T-P6-225 · in-progress → review
+- Did:
+  - New `packages/translate/src/held-types.ts`, one pass over the program before it is indexed (`translation.ts`). It gives each list, tuple, object, function, conditional and library call the type of what it holds (`[b]` is a `B[]`, `() => b` a `() => B`), and each read of one (`xs[0]`, `o.f`, `f()`, a loop variable, a callback parameter) what it reads. One function of the expression decides (`Holder.expr`). A program without such a claim is returned as it is.
+  - `expr.ts`: a value that lands where an added field is declared is refused from the type it was claimed at (`claimedType`, `lackedField`), at any depth; a `_tag` test of a record without the field is refused.
+  - One owner for the rules both files need: `present`, `namesOf`, `keepsFields`, `valueBranches` and `lackedField` live in `held-types.ts`, and `expr.ts` asks them (its own copies, and its loop over the fields of a landing, are deleted). What stays apart: the pass compares TSIR types, `expr.ts` Lean types, because the Lean names do not exist before the program is indexed.
+  - A claim that adds a field and also changes the type of another (`{ v: number; z: number }` of `{ v: number | undefined }`) holds the record claimed without the added field, checked where the value lands as T-P6-197 does. The draft refused every use of such a value but a direct read of its field. A recursive record with a changed field stays refused, as in T-P6-197.
+- Reconciled: T-P6-244 (`hasProperty`) needed no change. T-P6-216 was tried in a temporary merge: the container tests pass there, with four more functions that read `p?.[0]` and `p?.length` of an optional tuple holding a claimed record, and two that read the added field and are refused. They cannot be in this branch before that task merges.
+- Acceptance:
+  - `npx vitest run packages/translate/test/container-of-a-claimed-record.test.ts packages/translate/test/field-added-by-predicate.test.ts` → exit 0 (part of the affected run below); every function runs in Node and in real Lean, except `placed`, `fromArguments` and `lastOf`, which call an external and are only elaborated. Red before: with the `expr.ts` and `translation.ts` of `main` the 3 tests of the first file fail, and 90 of the 112 functions and constants of `input.ts` are refused
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-225` (15 paths), `gen-tsir-goldens --check`, `gen-loop-examples --check`, `drt-mutation.mjs --check-fresh`, `tsl-census.mjs --corpus generality --check` → exit 0; the 17 static steps of §9.2 with `TSL_PARTIAL_OK=1` → exit 0; the source guards → 14 files, 267 passed; `verify.test.ts -t "exits 0, writes a schema-valid report"` → passed
+- Tests the diff affects: 211 files of `packages/translate/test` by name, on the tree rebased onto 3aa718481 → exit 0, 2889 passed. The package suite is the reviewer's.
+- Probes: about 130 throwaway functions against Node in Lean (late `let`, loops, `push`, `concat`, `toSorted`, `flat`, spreads, branches, reassigned functions, defaults, annotated containers, functions passed to functions, false claims of a tag): no emitted function disagrees with Node, except the one filed below.
+- Mutations: 53 hand-applied, 51 killed by the three test files `container-of-a-claimed-record`, `field-added-by-predicate` and `array-claimed-nils`. Killed: the claim (lacks, tagged union, changed field, inner field, recursion, kinds, tag), the declared record (variant, tag, smaller of two), the reads (direct, map, constant, loop, `yield*`), joined branches and `&&`, tuples and lists, merges (clash, order, optional source, pinned), callbacks (parameters, result, kept elements, no receiver, Effect rows), landings (`lackedField` in a library type, a union of kinds and an inner field; both callers in `expr.ts`), the `_tag` test, the outcomes of added declarations. The 2 survivors were code with no effect (a rest mark and a library case in `sameType`) and are deleted.
+- Tests moved: seven functions of `field-added-by-predicate/refused.ts` are emitted now; five of them stay as rows, or have their form in the new fixture (`intoList`, `spread`, `mixed`, `succeedShared`, `succeedMember`), and `intoField` and `kaBranch` have theirs as `object` and `kindsReturned`. `widerRecord` of `array-claimed-nils` is emitted and has Node-vs-Lean rows (`wideNamed`, `wideGiven`), a false claim included.
+- hub `packages/translate/src/expr.ts`: clean with T-P6-216 (`git merge-tree`: the only conflict is the append-only `fixtures/README.md`)
+- Baseline-only: no full check (§9.2). Regenerated artifacts: unchanged. Flakes: none.
+- Deviations:
+  1. `touches` amended on `main`: +held-types.ts, +translation.ts, -stmt.ts at the claim, then the three files of `array-claimed-nils`.
+  2. The changed field is beyond the letter of *Out of scope*: that line is about a claim T-P6-197 answers; a claim that does both was answered by neither task.
+  3. Code moved out of `expr.ts` to one owner: five private helpers, no import graph change besides the new module. The package suite was left to the reviewer, as the wave prompt says.
+- Open:
+  - T-P6-255 (filed): a claimed rest parameter is called with one list. Silent, and older than this task.
+  - T-P6-241 (already filed): an external whose result type no argument fixes (`Object.values`).
+  - For the reviewer of T-P6-216: merged with `main` at cf2ff3ea0 (T-P6-246), its test "by its type: through aliases…" throws in `scoped-names.ts#factsUnderEmissionNames`, because its hand-built function has no `ownership`. This task plays no part in it.
+- Next: the reviewer runs the pre-merge gate of §9.2.
