@@ -15,6 +15,7 @@ touches:
   - "packages/tsir/test/map-get-form.test.ts"
   - "packages/tsir/test/mutation-forms.test.ts"
   - "packages/translate/test/literal-keyed-lookups.test.ts"
+  - "packages/translate/test/constant-initialiser-17.test.ts"
   - "packages/translate/test/fixtures/literal-keyed-lookups/**"
   - "spec/components/015-jscollections-semantics.md"
   - "spec/README.md"
