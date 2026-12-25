@@ -118,3 +118,8 @@ export function datesLeft(q: Date | null | undefined, a: number | undefined): nu
   if (q || a) return 1
   return 0
 }
+
+// Refused: the model has no truthiness for a `RegExp`.
+export function pattern(q: RegExp | null | undefined, a: RegExp): RegExp {
+  return q || a
+}

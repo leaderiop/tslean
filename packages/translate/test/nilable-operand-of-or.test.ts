@@ -120,10 +120,11 @@ function probe(mod: TsirModule, emitted: string, guards: readonly string[]): str
 }
 
 describe("`||`, `&&` and `??` beside an operand that may be null and undefined (T-P6-184)", () => {
-  it("every function is emitted", async () => {
+  it("every function is emitted, except the one whose left operand has no truthiness test", async () => {
     const declarations = translate([await fixture()]).declarations
-    const statuses = [...declarations].filter(([key]) => key.startsWith("v:")).map(([key, d]) => [key.split("#")[1], d.status])
-    expect(statuses.sort()).toEqual([...Object.keys(ROWS), ...ELABORATED].sort().map((fn) => [fn, "emitted"]))
+    const statuses = [...declarations].filter(([key]) => key.startsWith("v:")).map(([key, d]) => [key.split("#")[1], d.status === "refused" ? d.code : d.status])
+    const expected = [...[...Object.keys(ROWS), ...ELABORATED].map((fn) => [fn, "emitted"]), ["pattern", "TSL-E500"]]
+    expect(statuses.sort()).toEqual(expected.sort())
   })
 
   it("every row agrees with Node, in the real Lean compiler", { timeout: 600000 }, async () => {
