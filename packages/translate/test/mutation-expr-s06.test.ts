@@ -46,6 +46,7 @@ const TYPES: readonly TsirTypeDecl[] = [
   { k: "alias", id: "t:input.ts#Unknown", name: "Unknown", target: { k: "unknown" } } as unknown as TsirTypeDecl,
   { k: "typeofUnion", id: "t:input.ts#Prim", name: "Prim", members: [STR, NUM, BOOL] } as unknown as TsirTypeDecl,
   { k: "typeofUnion", id: "t:input.ts#LitPrim", name: "LitPrim", members: [{ k: "lit", value: "a" }, NUM] } as unknown as TsirTypeDecl,
+  { k: "typeofUnion", id: "t:input.ts#ListPrim", name: "ListPrim", members: [NUM, { k: "array", elem: STR, readonly: true }] } as unknown as TsirTypeDecl,
 ]
 
 const thrower = (name: string, result: TsirType): TsirFunction =>
@@ -209,11 +210,11 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
     expect(negation(type as unknown as TsirType)).toBe("(!true)")
   })
 
-  it("a literal is decided by its value", () => {
-    expect(negation({ k: "lit", value: 0 })).toBe("(!false)")
-    expect(negation({ k: "lit", value: 3 })).toBe("(!true)")
-    expect(negation({ k: "lit", value: "" })).toBe("(!false)")
-    expect(negation({ k: "lit", value: "a" })).toBe("(!true)")
+  // The type may be a false claim (`x is ""`): the value decides (T-P6-191).
+  it("a string or a number literal is tested as a value of its kind, a boolean one is itself", () => {
+    for (const value of [0, 3]) expect(negation({ k: "lit", value })).toBe(`(!${NUM_TRUTH("x")})`)
+    for (const value of ["", "a"]) expect(negation({ k: "lit", value })).toBe("(!(!x.units.isEmpty))")
+    for (const value of [true, false]) expect(negation({ k: "lit", value })).toBe("(!x)")
   })
 
   it("an option is falsy when absent, else as its payload", () => {
@@ -244,7 +245,8 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
 
   it("a typeof union is tested per member, binding the payload only where the test reads it", () => {
     expect(negation(ref("Prim"))).toBe(`(!((fun (x : TsLeanCorpus.Input.Sum_Prim) => match x with | .string v => (!v.units.isEmpty) | .number v => ${NUM_TRUTH("v")} | .boolean v => v) x))`)
-    expect(negation(ref("LitPrim"))).toMatch(/^\(!\(\(fun \(x : [\w.]+\) => match x with \| \.\w+ _ => true \| \.\w+ v => \(match v with .*\) x\)\)$/)
+    expect(negation(ref("LitPrim"))).toBe(`(!((fun (x : TsLeanCorpus.Input.Sum_LitPrim) => match x with | .string v => (!v.units.isEmpty) | .number v => ${NUM_TRUTH("v")}) x))`)
+    expect(negation(ref("ListPrim"))).toBe(`(!((fun (x : TsLeanCorpus.Input.Sum_ListPrim) => match x with | .number v => ${NUM_TRUTH("v")} | .object _ => true) x))`)
   })
 
   it.each([

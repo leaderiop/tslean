@@ -592,7 +592,8 @@ export interface ConversionOverride {
    * target's arity). Default: true. A library callee's argument is `false` (see {@link emitArgs}). */
   readonly calling?: boolean
   /** The consumer reads the operand where it is held (its truthiness, its nils, its `typeof` tag): an option of a union
-   * the checker narrowed stays the option of the declared union, at {@link heldType} (T-P6-97). */
+   * the checker narrowed stays the option of the declared union, at {@link heldType} (T-P6-97). A read narrowed to a nil is
+   * still checked ({@link narrowedPayload}): the consumer answers for the nil from the type (T-P6-191). */
   readonly held?: boolean
   /** The operand is the spread item of an array literal: a set lands as the array of its values in insertion order, and
    * those are converted to the elements of the literal (`[...s, null]` holds options, T-P6-153). */
@@ -607,7 +608,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
   const read = emitExprInner(expr, ctx)
-  const value = override.held === true ? read : narrowedPayload(expr, read, ctx)
+  const value = narrowedPayload(expr, read, override.held === true, ctx)
   const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
   const from: TsirType = elem === undefined ? expr.type : { k: "array", elem, readonly: true }
   const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
@@ -691,9 +692,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const lNil = nilOperandKind(expr.l)
       const rNil = nilOperandKind(expr.r)
       // Comparing a (possibly narrowed-typed) local with a nil constant: test
-      // the Lean option itself instead of unwrapping it first.
+      // the Lean option itself instead of unwrapping it first. A local narrowed to
+      // a nil answers from its type below, so its read is checked (T-P6-191).
       const rawSide = (side: TsirExpr): Emission =>
-        side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
+        side.k === "var" && nilOperandKind(side) === undefined && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
           ? pure(raw(optionRef(String(side.ref), ctx)))
           : emitExpr(side, ctx, { held: lNil !== undefined || rNil !== undefined })
       const l = rawSide(expr.l)
@@ -1348,9 +1350,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // A test of a value whose union the checker narrowed (`typeof x` after an earlier `typeof` test) reads the constructor
       // the value has in the union that holds it: the declared one while it may still be absent (`heldType`, T-P6-97).
-      // A read narrowed to a nil is taken as its value (`narrowedNil`): the type decides the test, so a present value a type
-      // predicate falsely claimed to be the nil is a model failure, not the nil's answer (T-P6-179).
-      const a = emitExpr(expr.arg, ctx, { held: !isNilType(expr.arg.type) })
+      // A present value a type predicate falsely claimed to be a nil is a model failure, not the nil's answer (T-P6-179).
+      const a = emitExpr(expr.arg, ctx, { held: true })
       const held = heldType(expr.arg, ctx)
       // A test of an `unknown` value (T-P0-45) inspects the carrier `TsLean.Unknown` at run time: `typeof x` is its
       // `typeOf` (ECMA-262 §13.5.3, total over the carrier), the others its constructor predicates.
@@ -1562,7 +1563,8 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
     case "bool":
       return term
     case "lit":
-      return typeof type.value === "boolean" ? term : typeof type.value === "number" ? (type.value !== 0 ? "true" : "false") : type.value !== "" ? "true" : "false"
+      // By the value, as its kind is: the type may be a type predicate's claim (`x is ""`), false of the value (T-P6-191).
+      return typeof type.value === "boolean" ? term : truthiness(term, { k: typeof type.value === "number" ? "num" : "str" }, ctx, aliases)
     case "num":
       return `(match ${term} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)`
     case "str":
@@ -1715,15 +1717,19 @@ function heldType(expr: TsirExpr, ctx: DeclarationScope): TsirType {
  * `x: string | Date | null` after `if (x instanceof Date) return`, or of a `u: U | undefined` of a tagged union after
  * `if (u?._tag === "B") return`. An absent value stays absent, each nil its own, and a present one is narrowed as a present
  * read is ({@link presentNarrowing}: the kinds, or the variant through the declared union's `tsAs_<tag>`), a wrong
- * narrowing a model failure, never a wrong value. Any other read is as emitted. */
-function narrowedPayload(expr: TsirExpr, read: Emission, ctx: DeclarationScope): Emission {
+ * narrowing a model failure, never a wrong value. Any other read is as emitted.
+ *
+ * `held`: the consumer tests the option where it is ({@link ConversionOverride.held}), so its payload is not narrowed. A read
+ * narrowed to a nil is checked whatever reads it (T-P6-191): a test of it (`x ? …`, `x === null`, `typeof x`) is decided by
+ * the nil's type, and a present value that a written type predicate claims is the nil would get the nil's answer. */
+function narrowedPayload(expr: TsirExpr, read: Emission, held: boolean, ctx: DeclarationScope): Emission {
   // No place is read: a node the translator synthesises, which carries no recorded type, included.
   const stored = storedType(expr, ctx)
   if (stored === undefined) return read
   const to = declResolver(declsOf(ctx)).resolve(expr.type)
   const base = expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"
   if (to.k === "null" || to.k === "undef") return narrowedNil(expr, stored, read, to.k, base, ctx)
-  if (to.k !== "option") return read
+  if (held || to.k !== "option") return read
   const narrow = presentNarrowing({ ...expr, type: to.some }, "kind", ctx)
   return narrow === undefined ? read : optionOfNarrowed(read, narrow, to.none === "both", base, ctx)
 }

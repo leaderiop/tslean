@@ -35,6 +35,7 @@ const lit = (value: string | number | boolean): TsirExpr => e({ k: "lit", value 
 const TYPES: readonly TsirTypeDecl[] = [
   { k: "typeofUnion", id: "t:input.ts#Prim", name: "Prim", members: [STR, NUM, BOOL] } as unknown as TsirTypeDecl,
   { k: "typeofUnion", id: "t:input.ts#LitPrim", name: "LitPrim", members: [{ k: "lit", value: "a" }, NUM] } as unknown as TsirTypeDecl,
+  { k: "typeofUnion", id: "t:input.ts#ListPrim", name: "ListPrim", members: [NUM, { k: "array", elem: STR, readonly: true }] } as unknown as TsirTypeDecl,
   { k: "typeofUnion", id: "t:input.ts#NS", name: "NS", members: [STR, NUM] } as unknown as TsirTypeDecl,
   { k: "alias", id: "t:input.ts#Name", name: "Name", target: STR } as unknown as TsirTypeDecl,
   { k: "alias", id: "t:input.ts#Flag", name: "Flag", target: BOOL } as unknown as TsirTypeDecl,
@@ -296,8 +297,8 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
   })
 
   it("an arm whose test does not read the payload binds `_`", () => {
-    const all = lines(logic("or", v("n", NUM), lit("a"), ref("LitPrim")))
-    expect(all[1]).toContain(`(match or_l_1 with | .string _ => true | .number v => ${TRUTHY_NUM("v")})`)
+    const all = lines(logic("or", v("n", NUM), v("xs", { k: "array", elem: STR, readonly: true } as TsirType), ref("ListPrim")))
+    expect(all[1]).toContain(`(match or_l_1 with | .number v => ${TRUTHY_NUM("v")} | .object _ => true)`)
   })
 
   it("an optional `a` held as a union variant is tested by its own tag inside the option", () => {

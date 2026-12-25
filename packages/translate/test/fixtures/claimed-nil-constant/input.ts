@@ -1,6 +1,5 @@
 // T-P6-180: module constants whose initialiser casts a union to a member, or reads a value a written type predicate claims is
-// a nil. `lied…`: the emission fails, so the constant is refused. `wrong…`: the emission holds
-// another value than Node's, so it is refused too. `true…`: it is emitted with Node's value.
+// a nil. `lied…`: the emission fails, so the constant is refused. `true…`: it is emitted with Node's value.
 
 export type Shape = { readonly k: "a"; readonly n: number } | { readonly k: "b"; readonly s: string } | { readonly k: "c" }
 type A = Extract<Shape, { k: "a" }>
@@ -123,8 +122,7 @@ export const trueItemNil = itemNil(null)
 export const trueLandHere: string | null = isNull(text) ? text : "none"
 export const liedHere: null = isNull(text) ? text : null
 
-// Read where it is held, a value claimed a nil is not read at all: Lean accepts the constant, with the value of the nil.
-// Its `typeof` checks the claim (T-P6-179).
+// Only tested, a value claimed a nil is checked too (T-P6-179, T-P6-191).
 function heldTest(x: string | null): number { if (isNull(x)) { return x ? 1 : 2 } return 0 }
 function heldNot(x: string | null): boolean { return isNull(x) ? !x : false }
 function heldIs(x: string | null): boolean { return isNull(x) ? x === null : false }
@@ -134,18 +132,21 @@ const isNullPair = (x: string | number | null): x is null => x !== ""
 const maybePair = (x: Text | null): x is string | number | null => x !== true
 /** Tested where it is held, an operand of `||` lands nowhere, though its flow site is the option its place holds. */
 function heldOr(y: Text | null, x: string | number | null): number { if (maybePair(y) && isNullPair(x)) { if (y || x) return 1 } return 0 }
-export const wrongHeldOr = heldOr(null, 1)
+export const liedHeldOr = heldOr(null, 1)
 export const trueHeldOr = heldOr(1, null)
-export const wrongHeldTest = heldTest("q")
+export const liedHeldTest = heldTest("q")
 export const trueHeldTest = heldTest(null)
-export const wrongHeldNot = heldNot("q")
+export const liedHeldNot = heldNot("q")
 export const trueHeldNot = heldNot(null)
-export const wrongHeldIs = heldIs("q")
+export const liedHeldIs = heldIs("q")
 export const trueHeldIs = heldIs(null)
-export const wrongHeldIsUndef = heldIsUndef("q")
+export const liedHeldIsUndef = heldIsUndef("q")
 export const trueHeldIsUndef = heldIsUndef(undefined)
 export const liedHeldTypeof = heldTypeof("q")
 export const trueHeldTypeof = heldTypeof(null)
+/** A claim to a literal is not checked: the value itself is tested. */
+function heldEmpty(x: string): number { const isEmpty = (y: string): y is "" => y !== "k"; return isEmpty(x) ? (x ? 1 : 2) : 0 }
+export const trueHeldEmpty = heldEmpty("q")
 function shown(x: string | null): string { return isNull(x) ? `${x}!` : "none" }
 export const liedShown = shown("q")
 export const trueShown = shown(null)
@@ -189,9 +190,9 @@ export const liedNullishChain = nullishChain("q", "r")
 export const trueNullishChain = nullishChain(null, "r")
 export const liedNullishNil = nullishNil("q")
 export const trueNullishNil = nullishNil(null)
-export const wrongSameOption = sameOption("q", "q")
+export const liedSameOption = sameOption("q", "q")
 export const trueSameOption = sameOption(null, "q")
-export const wrongSameNil = sameNil("q", "r")
+export const liedSameNil = sameNil("q", "r")
 export const trueSameNil = sameNil(null, null)
 export const liedStatement = statement("q")
 export const trueStatement = statement(null)

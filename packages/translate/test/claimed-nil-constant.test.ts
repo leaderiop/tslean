@@ -11,8 +11,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-180: a module constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is
  * refused where it is (`TSL-E502`), and no other one is. The real compiler holds both sides: the constants the reference run
- * lets through elaborate with Node's values, and with the run switched off Lean rejects the ones named `lied…` and gives the ones
- * named `wrong…` (a claimed nil only tested) another value than Node's. */
+ * lets through elaborate with Node's values, and with the run switched off Lean rejects the ones named `lied…`. */
 
 const DIR = "packages/translate/test/fixtures/claimed-nil-constant"
 const REL = `${DIR}/input.ts`
@@ -63,9 +62,9 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 
 const declarationsOf = (mod: TsirModule): ReadonlyMap<string, DeclarationOutcome> => translate([mod]).declarations
 
-/** The module elaborated by the real compiler, then a guard per constant of `names`: it `is` Node's value, or not. */
-const elaborated = (mod: TsirModule, node: Readonly<Record<string, unknown>>, names: readonly string[], is: boolean, name: string) => {
-  const guards = names.map((n) => `#guard ${n} ${is ? "==" : "!="} ${term(node[n], mod.constants.find((c) => c.name === n)!.type, mod)}`)
+/** The module elaborated by the real compiler, then a guard per constant of `names`: it is Node's value. */
+const elaborated = (mod: TsirModule, node: Readonly<Record<string, unknown>>, names: readonly string[], name: string) => {
+  const guards = names.map((n) => `#guard ${n} == ${term(node[n], mod.constants.find((c) => c.name === n)!.type, mod)}`)
   const text = moduleText(mod)
   const unions = [...text.join("\n").matchAll(/^inductive (Union_\S+)/gm)].map((m) => `deriving instance BEq for ${m[1]!}`)
   const lines = [HEADER([mod]), ...text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...unions, ...guards].join("\n").split("\n")
@@ -90,26 +89,25 @@ describe("a constant that casts a union or claims a nil (T-P6-180)", () => {
   it("is refused where the cast or the claim is false, and elaborates with Node's value where it is true or is not checked", { timeout: 900000 }, async () => {
     const mod = await fixture()
     const node = await nodeValues()
-    const [lied, wrong, kept] = ["lied", "wrong", "true"].map((prefix) => Object.keys(node).filter((n) => n.startsWith(prefix))) as [string[], string[], string[]]
-    expect([lied.length, wrong.length, kept.length, Object.keys(node).length]).toEqual([35, 7, 57, 99])
+    const [lied, kept] = ["lied", "true"].map((prefix) => Object.keys(node).filter((n) => n.startsWith(prefix))) as [string[], string[]]
+    expect([lied.length, kept.length, Object.keys(node).length]).toEqual([42, 58, 100])
     const declarations = declarationsOf(mod)
-    const refused = [...lied, ...wrong]
-    for (const n of refused) expect(declarations.get(`v:${REL}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E502", detail: expect.stringMatching(n.includes("Cast") ? CAST : CLAIM) })
-    for (const [id, d] of declarations) if (!refused.includes(id.split("#")[1]!)) expect(d, id).toMatchObject({ status: "emitted" })
+    for (const n of lied) expect(declarations.get(`v:${REL}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E502", detail: expect.stringMatching(n.includes("Cast") ? CAST : CLAIM) })
+    for (const [id, d] of declarations) if (!lied.includes(id.split("#")[1]!)) expect(d, id).toMatchObject({ status: "emitted" })
     // Node reads the value whatever the claim.
-    expect([node["liedCastStr"], node["liedNil"], node["trueLandReturn"], node["wrongHeldTest"]]).toEqual([1, "q", "q", 1])
-    const { outcome } = await elaborated(mod, node, kept, true, "ClaimedNilConstant")
+    expect([node["liedCastStr"], node["liedNil"], node["trueLandReturn"], node["liedHeldTest"]]).toEqual([1, "q", "q", 1])
+    const { outcome } = await elaborated(mod, node, kept, "ClaimedNilConstant")
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })
 
-  it("control: without the reference run Lean rejects the refused constants, or holds another value than Node's", { timeout: 900000 }, async () => {
+  it("control: without the reference run Lean rejects exactly the refused constants", { timeout: 900000 }, async () => {
     const mod = await fixture()
     const node = await nodeValues()
     reference.enabled = false
     expect([...declarationsOf(mod).values()].filter((d) => d.status !== "emitted")).toEqual([])
     const names = Object.keys(node)
-    const { rejected } = await elaborated(mod, node, names.filter((n) => n.startsWith("wrong")), false, "ClaimedNilConstantControl")
+    const { rejected } = await elaborated(mod, node, [], "ClaimedNilConstantControl")
     expect(rejected.sort()).toEqual(names.filter((n) => n.startsWith("lied")).sort())
   })
 
