@@ -3,7 +3,7 @@ id: T-P6-173
 title: "`Array.isArray(xs[0]) ? xs[0].length : 0` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E100"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf161-impl-T-P6-173
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -56,7 +56,7 @@ The refusal is loud and located. The translator already has the emission: a user
 - [x] `npx vitest run packages/front/test/unknown-element-is-array.test.ts packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0, with rows for an element declared `any` that stays refused
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A computed tuple index; the emission in `packages/translate/src/`.
@@ -84,3 +84,19 @@ The refusal is loud and located. The translator already has the emission: a user
 - Deviations: (1) touches +2 by plan commit 8240f3aa9 (the contained-panic sweep must reach each new checker read). (2) An unlimited-sample panic sweep (`PANIC_SAMPLES=100000`) of `unknown-holder-panic` was stopped unfinished after about 19 min; the default sweep is green.
 - Open: the rows declared `any` are refused at their annotation already, so they do not exercise the `unknown` test of the rule; `objectElement` does. With `noUncheckedIndexedAccess` off, an array element read this way is refused TSL-E246, as the `typeof` form is; a tuple member is extracted. A key of a `Record<string, unknown>` narrowed in place is not covered by this rule.
 - Next: review under §9.2.
+
+### 2026-12-25T05:30Z · wf161-rev-T-P6-173 · review → done
+- Did: approved under §9.2. No code or test change by the reviewer.
+- Acceptance: `npx vitest run packages/front/test/unknown-element-is-array.test.ts packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0, 27 passed, before and after the rebase; `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `pnpm check` → deferred to the sentinel (§9.2), not run.
+- Pre-merge gate on the tree rebased onto cf9b755aa: whole `packages/front` suite → exit 0, 10179 passed (record e0ce93c3ac6db2cd); whole `packages/translate` suite → exit 0, 4003 passed (record 93fcaba927456983); `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0 each; steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh → ok; static steps of §9.2 rule 3 → exit 3 (their pass); source guards → 259 passed; the wave's eight extra files → 312 passed.
+- `main` moved (T-P6-172, T-P6-174, T-P6-181): rebased onto e53af5cb1 without a conflict, then 31 files (this task's, those three tasks', the panic sweep, the module-init tests, the guards) → 883 passed; typecheck, the three generators, the static steps and `--touches-diff` again green. The whole suites were not repeated.
+- Tree: dc6f69df347a7377c2fabe1cdd6ef392475bedaa (before this entry); base e53af5cb1.
+- Baseline-only: no failure of any kind in these runs.
+- Probes: 9 hand mutants of the rule against the front test, 8 killed: `any` test inverted, `any` test dropped (`typedElements`), `unknown` test dropped (`objectElement`), member 0 for every key (`secondMember`), literal-key guard dropped (`stringKey`), `array` fact not read (`mapElement`, `computedMember`), the list read-only, no binding in `yieldsUnknownElements`. Survivor: `yieldsUnknownElements` answering yes for every element access. It is asked only for a binding already refused TSL-E100, and rows with typed elements in a callback and a `for…of` do not tell it apart; no reachable input was found where it changes an outcome, but this is an argument, not a proof.
+- Probes at the interface (throwaway): `push`, `pop`, `reverse`, an interior store and a store through an alias or through the returned list are refused TSL-E313 / TSL-E314 / TSL-E101, so the new reads open no mutation of a shared list; rest and optional tuple members stay TSL-E115; an array element of a record field, of a nested list, and a predicate `v is any[]` give Node's values in real Lean.
+- Regenerated artifacts: unchanged.
+- Hub: `packages/front/src/lower/expr.ts`: no conflict on either rebase.
+- Flakes: none.
+- Deviations: (1) the two added touches: accepted, amended on `main` by 8240f3aa9 and needed by the sweep. (2) the unlimited panic sweep stopped unfinished: accepted, no gate asks for it and the default sweep is green.
+- Open: T-P6-188 filed: a shadowed `unknown` parameter narrowed by a `match` is emitted as `x#2_kind_N`, which Lean does not parse; it needs no element read and does not come from this task. Not covered, still refused: `const a = xs[0]` without an annotation, `xs[0][1]`, a spread, `filter`, `xs?.[0]` (TSL-E100 / TSL-E101).
+- Next: nothing for this task.
