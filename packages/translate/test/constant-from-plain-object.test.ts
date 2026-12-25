@@ -31,8 +31,10 @@ function term(v: unknown, type: TsirType): string {
       return `(${type.elems.map((elem, i) => term((v as unknown[])[i], elem)).join(", ")})`
     case "map": {
       const entries = v instanceof Map ? [...(v as Map<string, unknown>)] : Object.entries(v as object)
-      return `(TsLean.JsMap.mk [${entries.map(([k, x]) => `(TsLean.JsKey.str ${term(k, { k: "str" })}, ${term(x, type.value)})`).join(", ")}])`
+      return `(TsLean.JsMap.mk [${entries.map(([k, x]) => `(TsLean.JsKey.${type.key.k} ${term(k, type.key)}, ${term(x, type.value)})`).join(", ")}])`
     }
+    case "set":
+      return `(TsLean.JsSet.mk [${[...(v as Set<unknown>)].map((x) => `TsLean.JsKey.${type.elem.k} ${term(x, type.elem)}`).join(", ")}])`
     case "option":
       if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some)})`
       return v === undefined || v === null ? "none" : `(some ${term(v, type.some)})`
@@ -68,6 +70,9 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     // The headline facts are Node's.
     expect(["own", "absent", "called", "calledAbsent", "chainedNil", "shadowed"].map((name) => exports[name])).toEqual([2, undefined, 2, undefined, 2, 5])
     expect(exports.orderedKeys).toEqual(["0", "2", "10", "4294967294", "b", "a", "01", "4294967295", "-1"])
+    // An ES `Map` counts its entries, a plain object owns the key.
+    expect(["sizeOwn", "sizeOwnIsCount", "sizeNext", "sizeCalled", "sizeIndex", "sizeOfSet"].map((name) => exports[name])).toEqual([2, 1, 2, 2, 8, 3])
+    expect(["objectSize", "objectSizeCalled", "objectSizeAbsent"].map((name) => exports[name])).toEqual([5, 5, undefined])
     expect(await agrees("input", "tsconfig.json", "ConstantFromPlainObject")).toHaveLength(Object.values(exports).filter((v) => typeof v !== "function").length)
   })
 
@@ -90,6 +95,7 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     }
     const model = "has an initialiser that leaves the verified model when the module loads: "
     const unsupported = " leaves the verified model: an operation the model does not support"
+    const erased = " leaves the verified model: a non-integral number, whose value the model erases (at "
     const reads = (name: string): string => `TSL-E502: has an initialiser that reads \`${name}\`, which is not proven to have a value Lean computes: `
     const deep = "its evaluation nests more than 250 steps deep, past what Lean's evaluator reliably handles (`maximum recursion depth has been reached`)"
     const sort = `\`sort()\` at 1:23 (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)${unsupported}`
@@ -111,6 +117,10 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
       outside: expect.stringContaining("TSL-E502: has an initialiser that leaves the verified model"),
       pair: "TSL-E507: uses outside, which the translator refused (TSL-E502)",
       pairLength: "TSL-E507: uses pair, which the translator refused (TSL-E507)",
+      sizeIsEntry: `TSL-E502: ${model}\`<a non-integral number> + <a non-integral number>\`${erased}37:47)`,
+      sizeIndexOut: `TSL-E502: ${model}the assumed cast at 35:93 (\`a:nonNull.1\`) is violated: the value is absent${unsupported}`,
+      sizeOfLongKeys: `TSL-E502: ${model}${deep}`,
+      sizeOfLongMembers: `TSL-E502: ${model}${deep}`,
       longTextLength: `${reads("longText")}${deep}`,
     }
     expect(refused(modules)).toEqual(expected)

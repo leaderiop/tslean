@@ -30,3 +30,13 @@ export const pairLength = pair.length + 1
 export const both = sorted.length + outside
 export const longText = "                                                                                    ".trim()
 export const longTextLength = longText.length + 1
+
+// The `size` of an ES `Map` is its count, never the entry of the key "size".
+export function nth(xs: readonly number[], m: ReadonlyMap<string, number>): number { return xs[m.size]! + 1 }
+export const M = new Map<string, number>([["size", 5], ["b", 2]])
+export const sizeIsEntry = M.size === 5 ? 1 : 0.1 + 0.2
+export const sizeIndexOut = nth([1, 2], new Map([["size", 0], ["c", 3]]))
+export const longKeys = new Map([["kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka", 1], ["kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb", 2]])
+export const sizeOfLongKeys = longKeys.size + 1
+export const longMembers = new Set(["kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka", "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb"])
+export const sizeOfLongMembers = longMembers.size + 1

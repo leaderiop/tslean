@@ -82,3 +82,35 @@ export const trimmedStart = "  a ".trimStart()
 export const trimmedStartLength = trimmedStart.length + 1
 export const trimmedEnd = "  a ".trimEnd()
 export const trimmedEndLength = trimmedEnd.length + 1
+
+// The property `size`: the count of an ES `Map` or `Set`, whatever its keys, and an own property of a plain object.
+export function count(m: ReadonlyMap<string, number>): number { return m.size }
+export function nth(xs: readonly number[], m: ReadonlyMap<string, number>): number { return xs[m.size]! + 1 }
+export function readSize(o: Bag): number | undefined { return o.size }
+export const withSize = new Map<string, number>([["size", 5], ["b", 2]])
+export const withoutSize = new Map<string, number>([["a", 1]])
+export const sizeOwn = withSize.size
+export const sizeOwnIsCount = withSize.size === 2 ? 1 : 0.1 + 0.2
+export const sizeNext = withoutSize.size + 1
+export const sizeInPlace = new Map([["size", 7]]).size + 1
+export const sizeCalled = count(withSize)
+export const sizeCalledWithout = count(withoutSize)
+export const sizeIndex = nth([1, 2, 7], new Map([["size", 0], ["c", 3]]))
+export const sizeOfRepeated = new Map([["size", 1], ["size", 2]]).size + 1
+export const sizeOfEmpty = new Map<string, number>().size + 1
+export const maybeMap: ReadonlyMap<string, number> | undefined = withSize
+export const sizeChained = (maybeMap?.size ?? 0) + 1
+export const numbered = new Map<number, string>([[3, "x"], [1, "y"], [3, "z"]])
+export const sizeNumbered = numbered.size + 1
+export const members = new Set<string>(["size", "b", "size"])
+export const sizeOfSet = members.size + 1
+export const sizeOfMapped = mapped.size + 1
+export const objectWithSize: Bag = { size: 5, b: 2 }
+export const objectSize = objectWithSize.size
+export const objectSizeAt = objectWithSize["size"]
+export const objectSizeNext = (objectWithSize.size ?? 0) + 1
+export const objectSizeCalled = readSize(objectWithSize)
+export const objectSizeAbsent = A.size
+export const objectSizeAbsentCalled = readSize(A)
+export const longKeys = new Map([["kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka", 1], ["kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb", 2]])
+export const sizeOfLongKeys = longKeys.size + 1

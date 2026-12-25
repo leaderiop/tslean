@@ -260,6 +260,30 @@ describe("a property of a string-keyed plain object", () => {
     expect(read(index(global("K", option(plain(NUM))), lit("q"), option(NUM)), [none])).toBe("0 undefined")
     expect(read(index(k, lit(0), option(NUM)))).toBe("undecided: a property read of a plain object by a key that is not a string")
   })
+  it("the type tells an ES `Map` from a plain object: `size` counts its entries, whatever their keys, and it has no other property", () => {
+    const mapT = { k: "map", key: STR, value: NUM } as TsirType
+    const pairs = (...keys: readonly string[]): TsirExpr => arrayOf(...keys.map((key, i) => arrayOf(lit(key), lit(i + 7))))
+    const es = (...keys: readonly string[]): TsirConst => constOf("K", { ...libCall("Map.new:entries", null, pairs(...keys)), type: mapT } as TsirExpr)
+    const m = global("K", mapT)
+    expect(read(field(m, "size"), [es("size", "b")])).toBe(`${B + 2 * BUILD_COST} 2`)
+    expect(read(field(m, "size"), [es("a")])).toBe(`${B + BUILD_COST} 1`)
+    expect(read(field(m, "q"), [es("q")])).toBe("undecided: the member `.q` of a value that is not a record")
+    expect(read(index(m, lit("size"), option(NUM)), [es("size")])).toBe("undecided: an index read of a value that is neither an array, a string nor a record")
+    // A receiver that may be absent.
+    expect(read(field(global("K", option(mapT)), "size", option(NUM), true), [es("size", "b")])).toBe(`${B + 2 * BUILD_COST} 2`)
+    expect(read(field(global("K", option(plain(NUM))), "size", option(NUM), true), [constOf("K", object([["size", lit(5)]]))])).toMatch(/^\d+ 5$/)
+    expect(read(field(k, "size", option(NUM)))).toMatch(/^\d+ undefined$/)
+  })
+  it("the count of a `Map` or a `Set` walks its entries by the longest key", () => {
+    const long = "k".repeat(60)
+    const mapT = { k: "map", key: STR, value: NUM } as TsirType
+    const setT = { k: "set", elem: STR } as TsirType
+    const m = constOf("K", { ...libCall("Map.new:entries", null, arrayOf(arrayOf(lit("a"), lit(1)), arrayOf(lit(long), lit(2)))), type: mapT } as TsirExpr)
+    const s = constOf("K", { ...libCall("Set.new:array", null, arrayOf(lit("a"), lit(long), lit("a"))), type: setT } as TsirExpr)
+    expect(read(field(global("K", mapT), "size"), [m])).toBe(`${2 * ELEMENT_COST + 60 * UNIT_COST} 2`)
+    expect(read(field(global("K", setT), "size"), [s])).toBe(`${2 * ELEMENT_COST + 60 * UNIT_COST} 2`)
+    expect(read(field(global("K", setT), "length"), [s])).toBe("undecided: the member `.length` of a value that is not a record")
+  })
 })
 
 describe("calls", () => {

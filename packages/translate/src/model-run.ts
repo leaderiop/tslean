@@ -1391,7 +1391,10 @@ class Run {
           return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)
         }
         if (e.name === "length" && (isArr(obj) || typeof obj === "string")) return int(BigInt(isArr(obj) ? obj.a.length : obj.length))
-        if (isMap(obj)) return this.ownRead(obj, e.name, e, fr, true)
+        const plain = this.plainObject(obj, e.obj.type)
+        if (plain !== undefined) return this.ownRead(plain, e.name, e, fr, true)
+        // The one property of an ES `Map` or `Set` (`TsLean.JsMap.size`, `TsLean.JsSet.size`): a `Map` holds its entries apart from it.
+        if (e.name === "size" && (isMap(obj) || isSet(obj))) return this.sizeRead(obj, fr)
         if (!isRec(obj)) throw new Undecided(`the member \`.${e.name}\` of a value that is not a record`)
         const v = obj.f.get(e.name)
         if (v === undefined && !isOptionType(this.types.resolve(e.type)) && !isNilType(this.types.resolve(e.type))) {
@@ -1493,9 +1496,10 @@ class Run {
     const what = `the index read at ${at(e)}`
     // `v[k]` of an `unknown` value (`TsLean.Unknown.getProp`): no initialiser the translator emits builds a plain object as the carrier.
     if (isUnknownType(e.arr.type)) throw new Undecided("a property read of an `unknown` value")
-    if (isMap(obj)) {
+    const plain = this.plainObject(obj, e.arr.type)
+    if (plain !== undefined) {
       if (typeof index !== "string") throw new Undecided("a property read of a plain object by a key that is not a string")
-      return this.ownRead(obj, index, e, fr, unwrap)
+      return this.ownRead(plain, index, e, fr, unwrap)
     }
     let v: Value
     if (isArr(obj)) {
@@ -1520,6 +1524,20 @@ class Run {
     }
     // An absent element is judged above; a `const x = a[i]` keeps it.
     return v === undefined ? v : this.narrowed(v, e, this.stored(e, scope), what, scope, use)
+  }
+
+  /** The string-keyed plain object `v` is, read at the type `type` (`expr.ts#plainObjectOf`). An ES `Map` has the same carrier, and
+   * only the type tells them apart: the `map` marked `plain`. */
+  plainObject(v: Value, type: TsirType): MapV | undefined {
+    const held = this.present(type)
+    return isMap(v) && held.k === "map" && held.plain === true ? v : undefined
+  }
+
+  /** `m.size` / `s.size`: the number of entries. Lean builds the whole carrier to count them, and compares its keys to build it. */
+  sizeRead(held: MapV | SetV, fr: Frame): Value {
+    const keys = isMap(held) ? held.e.map(([k]) => k) : held.a
+    this.note(fr.depth + keysDepth(keys, keys.length))
+    return int(BigInt(keys.length))
   }
 
   /** `o[k]` / `o.k` of a string-keyed plain object (`expr.ts#emitPlainObjectRead`, `TsLean.JsMap.ownGetM`): the own value, else
@@ -1598,7 +1616,7 @@ export const OBJECT_PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
   "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
 ])
 
-/** The depth of a walk over the `entries` entries of a plain object that compares or classifies `keys`: Lean builds the whole
+/** The depth of a walk over the `entries` entries of a map or a set that compares or classifies `keys`: Lean builds the whole
  * carrier first, whichever entry answers, and unfolds a key unit by unit. */
 function keysDepth(keys: readonly Value[], entries: number): number {
   return reference.elementCost * entries + reference.unitCost * Math.max(0, ...keys.map((k) => (typeof k === "string" ? k.length : 0)))
