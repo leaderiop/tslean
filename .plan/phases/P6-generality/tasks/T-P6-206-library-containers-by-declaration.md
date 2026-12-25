@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -118,3 +118,22 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
   3. `touches` amended three times on `main`: more than 3 `src` files in all (`origin.ts`, `naming.ts`, `async.ts`) with their tests: estimate miss.
 - Open: T-P6-235 filed: `xs["length"]`, `set["size"]` and an added member read by a string key are extracted as index reads that Lean refuses (no wrong meaning).
 - Next: T-P6-233 reads the containers of an alias through `isLibraryType`.
+
+### 2026-12-25T21:05Z · wf180-rev-T-P6-206 · review → in-progress (changes requested)
+- Reviewed 012d5ce70. The rule of the task (a library type is known by its declaration) holds in every probe: 20 further names of a module (`Generator`, `Error`, `Uint8Array`, `WeakMap`, `PromiseLike`, `Partial`, `Pick`, `Function`, `String`, `Object`, `Symbol`, …) map to what the module declares. The three deviations that change behaviour or scope are accepted. The gap is in `refuseAddedMember`, which the handoff says covers every receiver.
+- Findings:
+  - [ ] **F1 (defect, a wrong meaning is accepted).** A member the program adds to `String` is admitted when the receiver is a union of string literals or a string enum. The TSIR type is a `ref` to an enum declaration, which is not in `LIBRARY_VALUES`, and the fallback asks `adapter.properties(own)`, which lists the apparent members of `String` for such a type, so the added member passes as the value's own. The emitted type is an `abbrev` of `TsLean.JsString`, so the read is Lean's own function, the defect this task closes for `str`:
+    ```ts
+    declare global { interface String { readonly toBool: boolean } }
+    enum E { A = "a", B = "b" }
+    export function lit(x: "a" | "b"): boolean { return x.toBool }              // extracted: `return x.toBool`, TsLean.JsString.toBool
+    export function en(x: E): boolean { return x.toBool }                       // extracted, the same
+    ```
+    Both elaborate in Lean without an error (`#print axioms`: none) and mean `x.length !== 0`. Also extracted: the same read of `x?.toBool`, of a field `x.l.toBool`, of an element in a callback, of a tag `x.k.toBool`, and of a `keyof` value. `x: E.A`, `"a" | 1` narrowed, a template type and `str` are refused already. Decide by what the value is (a primitive has no member of its own, whatever TSIR type holds it), not by a list of TSIR kinds that needs a case for each; keep `x.length` of these receivers extracted (it is). Test each of these forms.
+  - [ ] **F2 (same cause, another position).** A destructuring reads the member without the check: `const { own } = x`, `const { own: q } = x`, `function f({ own }: Rec)`, `xs.map(({ own }) => own)`, `const { r: { own } } = x`, with `x: Rec` and `interface Object { readonly own: number }`, are extracted, while `x.own` is refused TSL-E214. Lean rejects the emitted projection (`Invalid field`), so no wrong meaning was found, but no declaration is refused at its line. For a tagged union the translator refuses (TSL-E500). Apply the one check to the read of a pattern too (`stmt.ts`; amend `touches`, PROTOCOL §6.3). Array, string, `Set` and `Map` receivers of an object pattern are refused TSL-E230 already.
+  - [ ] **F3 (tests).** In `call-flows.ts`, `isMapReference` alone and `keyedSides` alone, each put back to the name of the symbol (`symbolName(typeSymbol(type))`), survive `library-container-names.test.ts`; the two together are killed. Add a row that kills each, or record why it is equivalent. The handoff lists no mutant for these two readers.
+  - [ ] **F4 (comment).** `map-type.ts`, `stringArrayCandidate`: "or a ES match array" → "an ES".
+- Commands: the acceptance line with `string-or-date-union`, `string-or-array-unions` and `tsapi` → exit 0, 354 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each; `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-206`, `pnpm typecheck:packages` → exit 0; no tracker in the diff. The package suite and the pre-merge gate were not run (a bounce, §9 step 2).
+- Mutations (reviewer, `library-container-names`): class rule off, `some` → `every`, the name alone, the array branch without `mapObject`, the alias reader off, `refuseAddedMember` off, `tuple` out of `LIBRARY_VALUES`, `elementArgument` by name, `elementSource` by name → killed. Survivors: F3.
+- Probed and clean: an added overload of a library method (`join(i: number)`, `at(i: "q")`) is an opaque extern; a write to an added member is refused TSL-E314, a method read TSL-E214, `in` TSL-E201.
+- Next: fix F1 to F4, then review.
