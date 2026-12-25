@@ -3,7 +3,7 @@ id: T-P6-152
 title: "A conditional whose arms are a variant of a tagged union, `null` and `undefined` is refused at `U | null | undefined` (TSL-E512)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf152-impl-T-P6-152
 claimed_at: 2026-12-25T00:38Z
 size: S
@@ -49,7 +49,7 @@ export const t = (n: number): U | null | undefined => (n > 0 ? { _tag: "A", a: n
 - [x] `npx vitest run packages/translate/test/nilable-union-conditional.test.ts` → exit 0, red before the fix: Node-vs-Lean rows for the variant and each nil
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The reads of a union narrowed to one variant (T-P6-140).
@@ -71,3 +71,23 @@ export const t = (n: number): U | null | undefined => (n > 0 ? { _tag: "A", a: n
 - Deviations: 1. The claim replaced `packages/translate/src/expr.ts` (hub, held 2/2 by T-P6-134 and T-P6-161) with `packages/front/src/lower/expr.ts` (hub, 1/2), where the defect is.
 - Open: T-P6-166 filed: one variant in a tuple literal at `[U, number]` is refused `TSL-E512`, with or without a conditional. Unchanged from `main` and loud: a conditional between both nils in an `async` arrow or with no declared type is refused `TSL-E103`, and a record at `unknown` is refused `TSL-E512`. Also newly emitted: a number or both nils at `unknown` (row `unknownArgument`).
 - Next: review.
+
+### 2026-12-25T01:34Z · wf152-rev-T-P6-152 · review → done
+- Verdict: approved, merged under §9.2 (merge first, check after).
+- Did: read the diff; tracker diff empty. Added two fixture functions with rows (`variantLast`, `nilableArm`) for two mutants of mine that survived the implementer's tests.
+- Acceptance:
+  - `npx vitest run packages/translate/test/nilable-union-conditional.test.ts` → exit 0, 3 passed (25 functions, all with rows in Node and Lean)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Tree: 54f2cef08ed300a1804c2400546f1a2093111314 before this entry; base 3ff1565f4
+- Pre-merge gate, on the rebased tree at base 97686ac9f: `heavy.mjs --kind suite -- npx vitest run packages/front` 0 (10128 passed, record 63f4bf252df9a5c8), `packages/translate` 0 (3807 passed, record 082bb1bfbcc87319); steps `71-census-freshness 71-tsir-determinism 72-tsir-goldens 73-assumptions 74-corpus-lean 88-census-generality-fresh` ok; the static steps of §9.2 rule 3 ok (exit 3); `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-152`, `gen-tsir-goldens --check`, `gen-loop-examples --check` 0; the 8 guard files of the wave prompt 312 passed.
+- Main moved during the suites: only `packages/front/src/types/collect.ts` outside the plan (T-P6-162). Rebased again; re-ran the 4 test files that name that pass, the task's file and 3 related ones (8 files, 273 passed), the typecheck, front hygiene, the three generators and the static steps: all 0. The whole suites were not repeated.
+- Baseline-only: no full check run (§9.2); no failure in any run
+- Probes: 9 mutants of `nilsAt` / `holdsOnlyNils`, 9 killed after the two rows. Survivors at first: "an option counts as a nil" → `nilableArm` in the type test; "only the then arm of a nested conditional is examined" → `variantLast` in the type test. Both leave the value right. The other 7 (nested then or else at the arm's own type, the arm's type kept, a reference counts as a nil, the guard inverted, only the else arm examined, arms swapped) die on the implementer's tests.
+- Throwaway probe: 29 exported functions, 98 rows in Node and Lean, exit 0. Against `main`'s `expr.ts`: `array`, `assigned`, `calls`, `mapped`, `narrowed`, `parens`, `sat`, `coalesce` and a number or string at `unknown` are newly emitted; nothing emitted on `main` is lost.
+- Regenerated artifacts: unchanged
+- Hub: `packages/front/src/lower/expr.ts`: clean, no active co-holder
+- Flakes: none
+- Deviations: 1. the hub in `touches`: accepted, the wrong type is set in `lowerConditional` and the amendment is on `main`. 2. the nils-only arm is narrowed instead of the arms widened: accepted, the arm holds no variant, so the enclosing type loses nothing.
+- Open: still refused, loudly and as on `main`: both nils under a cast `(c ? null : undefined) as null | undefined` or with no declared type (`TSL-E103`), `void 0` (`TSL-E203`). T-P6-166 is on `main`.
+- Next: none.
