@@ -24,6 +24,7 @@ const product = (...lists: readonly (readonly unknown[])[]): readonly Args[] => 
 const RECORDS = [{ v: undefined }, { v: 1 }, { v: 5 }]
 const TAGGED = ["A", "B", "Q"].flatMap((_tag) => [1, 5].map((v) => ({ _tag, v })))
 const VARIANTS = [undefined, 1, 5].map((v) => ({ _tag: "A", v }))
+const MIXED_VALUES = [...TAGGED, { _tag: "B", v: undefined }]
 const each = (names: string, ...lists: readonly (readonly unknown[])[]): readonly (readonly [string, readonly Args[]])[] => names.split(" ").map((name) => [name, product(...lists)])
 const CASES = new Map<string, readonly Args[]>([
   ...each("field passed returned branch named annotated namedBack orNull orUndefined spread spreadName unionName", RECORDS),
@@ -42,11 +43,75 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("tagChain tagChainTest", [undefined, ...TAGGED]),
   ...each("variantTag variantTagTest variantPassed variantWidened", VARIANTS),
   ...each("length", ["", "ab"]),
+  // F1: the record is rebuilt as the variant claimed.
+  ...each("spreadTag spreadTagTest spreadNamed spreadGiven", TAGGED),
+  ...each("filterTag filterTagTest findTag everyTag elementTag passedList literalFilter", [[], TAGGED, ...TAGGED.map((s) => [s])]),
+  ...each("memberTag memberTagTest", TAGGED.map((s) => [s, 1])),
+  ...each("fieldTag fieldTagTest fieldNamed fieldPassed", TAGGED.map((s) => ({ s }))),
+  ...each("tagPassed tagWidened untaggedPassed changedTag changedTagTest changedPassed changedNamed changedNamedTest literalPassed literalNamed", TAGGED),
+  ...each("eitherTag eitherTagTest eitherPassed changedEither literalOr", TAGGED, TAGGED),
+  ...each("changedChain changedChainTest", [undefined, ...TAGGED]),
+  ...each("deepTag", [[], ...TAGGED.map((s) => [s])].map((list) => ({ h: { list } }))),
+  ...each("kindTagPassed", [true, ...TAGGED]),
+  ...each("booleanTag", [true, false].flatMap((ok) => [1, 5].map((v) => ({ ok, v })))),
+  ...each("sumTagPassed", [...TAGGED, { _tag: 3, v: 1 }]),
+  ...each("optionalPassed optionalSpread", [{ v: 1 }, ...TAGGED]),
+  ...each("untaggedList", [[], ...RECORDS.map((b) => [b])]),
+  // F2: the place holds a union of kinds.
+  ...each("kindField kindNamed kindPassed kindReturnedB kindSpread kindSame", [true, ...RECORDS]),
+  ...each("kindNumber", [true, { v: 1 }, { v: 5 }]),
+  ...each("kindText", ["", ...RECORDS]),
+  ...each("kindAssigned", [true, ...RECORDS], [1, 2]),
+  ...each("kindOption kindOptionTest", [undefined, true, ...RECORDS]),
+  ...each("kindInField", [true, ...RECORDS].map((x) => ({ x }))),
+  ...each("kindTag kindTagTest kindTagNamed kindChangedTag kindUnionTag", [true, ...TAGGED]),
+  ...each("kindFilter", [[], [true, ...TAGGED], [TAGGED[0]]]),
+  ...each("kindsField kindsNamed kindsAll", ["", true, ...RECORDS]),
+  ...each("kindsAssigned", ["", true, ...RECORDS], [1, 2]),
+  // F3: a tagged union claimed with another type of a shared field.
+  ...each("changedUnionTag changedUnionTagTest changedUnionNamed changedUnionNamedTest", MIXED_VALUES),
+  ...each("castPassed", TAGGED),
+  ...each("castList", [[], ...TAGGED.map((s) => [s])]),
+  ...each("castMaybe castPresent", [undefined, ...TAGGED]),
+  ...each("castTrue", VARIANTS),
+])
+
+/** The rows where the claim is false of a value that is rebuilt: a model failure, by what the claim says of the arguments. Every
+ * other row is Node's value. */
+type Fields = { readonly _tag?: unknown; readonly ok?: unknown; readonly v?: unknown }
+const claimed = (x: unknown): boolean => typeof x === "object" && x !== null && (x as Fields).v !== 5
+const wrongTag = (x: unknown): boolean => claimed(x) && (x as Fields)._tag !== "A"
+const noNumber = (x: unknown): boolean => claimed(x) && (x as Fields).v === undefined
+const notA1 = (x: unknown): boolean => wrongTag(x) || noNumber(x)
+const some = (test: (x: unknown) => boolean) => ([xs]: Args): boolean => (xs as Args).some(test)
+const FAILS = new Map<string, (args: Args) => boolean>([
+  ...["spreadTag", "spreadTagTest", "spreadNamed", "tagPassed", "tagWidened", "literalPassed", "literalNamed", "kindTagPassed", "optionalPassed", "optionalSpread", "sumTagPassed"].map((name) => [name, ([s]: Args) => wrongTag(s)] as const),
+  ...["filterTag", "filterTagTest", "literalFilter"].map((name) => [name, some(wrongTag)] as const),
+  ["everyTag", ([xs]) => (xs as Args).every(claimed) && (xs as Args).some(wrongTag)],
+  ...["elementTag", "passedList", "castList"].map((name) => [name, ([xs]: Args) => (xs as readonly Fields[]).some((x) => x._tag !== "A")] as const),
+  ...["memberTag", "memberTagTest"].map((name) => [name, ([p]: Args) => ((p as Args)[0] as Fields)._tag !== "A"] as const),
+  ...["fieldNamed", "fieldPassed"].map((name) => [name, ([h]: Args) => (h as { readonly s: Fields }).s._tag !== "A"] as const),
+  ...["changedPassed", "changedNamed", "changedNamedTest"].map((name) => [name, ([s]: Args) => notA1(s)] as const),
+  ["findTag", ([xs]) => wrongTag((xs as Args).find(claimed))],
+  ["changedChain", ([s]) => s !== undefined && (s as Fields)._tag !== "A"],
+  ["changedChainTest", ([s]) => s !== undefined && (s as Fields)._tag !== "A"],
+  ["eitherPassed", ([s, d]) => claimed(s) && claimed(d) && wrongTag((s as Fields).v === 1 ? s : d)],
+  ["literalOr", ([s]) => wrongTag(s)],
+  ["changedEither", ([s, d]) => claimed(s) && claimed(d) && notA1((s as Fields).v === 1 ? s : d)],
+  ["castPassed", ([s]) => (s as Fields)._tag !== "A"],
+  ["castMaybe", ([s]) => s !== undefined && (s as Fields)._tag !== "A"],
+  ["castPresent", ([s]) => (s as Fields | undefined)?._tag !== "A"],
+  ["deepTag", ([m]) => (m as { readonly h: { readonly list: readonly Fields[] } }).h.list.some((x) => x._tag !== "A")],
+  ["booleanTag", ([s]) => claimed(s) && (s as Fields).ok !== true],
+  ["kindNumber", ([x]) => noNumber(x)],
+  ["kindSame", ([x]) => x === true],
+  ["kindOption", ([x]) => x === true],
+  ["kindFilter", some((x) => typeof x === "object" && (x as Fields)._tag !== "A")],
 ])
 
 /** What each refusal says, by what the function reads. */
 const lacks = (field: string, record: string): string => `the field \`.${field}\` has no emission here: the value is a \`${record}\` where it is stored, and that record declares no \`${field}\``
-const ANOTHER = "a value stored as a `S` that a type predicate claims is another record has no emission as that record"
+const ANOTHER = "a value stored as a `S` that a type predicate claims is of the union `U` has no emission as that union"
 const MIXED = "a value that is a `B` in one branch and another record in the other has no emission"
 const OF_KIND = (kind: string): string => `the field \`.z\` has no emission here: the value is a \`${kind}\`, which has no such field`
 const said = (names: string, detail: string): readonly (readonly [string, string])[] => names.split(" ").map((name) => [name, detail])
@@ -56,8 +121,13 @@ const REFUSALS = new Map<string, string>([
   ...said("passed returned retyped retypedElement intoLocal intoField intoList intoKinds thrown spread constantRecord", lacks("z", "B")),
   ...said("mixed mixedLeft", MIXED),
   ...said("tag tagTest tagPassed tagWidened unionTag unionTagTest unionReturned", lacks("_tag", "B")),
-  ...said("eitherTag", "the field `._tag` has no emission here"),
-  ...said("otherPassed otherWidened otherUnion", ANOTHER),
+  ...said("otherUnion", ANOTHER),
+  ...said("spreadTag spreadTagTest filterTag findTag everyTag listNamed listPassed memberTag fieldTag fieldTagTest fieldNamed fieldPassed resultTag", lacks("_tag", "B")),
+  ...said("changedTag changedTagTest deepTag", lacks("_tag", "B")),
+  ...said("changedPassed changedNamed", "to a type the model has no narrowing to"),
+  ...said("eitherLess", "a value that is a `S` in one branch and another record in the other has no emission"),
+  ...said("kindField kindNamed kindPassed kindLanded", lacks("z", "B")),
+  ...said("kindsPassed", "has no conversion"),
   ...said("ofText", OF_KIND("str")),
   ...said("ofList", OF_KIND("array")),
   ...said("ofOpen ofOpenBranch", "and that record declares no `z`"),
@@ -80,12 +150,14 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
     case "array":
       return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
+    case "tuple":
+      return `(${(v as Args).map((x, i) => term(x, type.elems[i]!, mod)).join(", ")})`
     case "option":
       if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, type.some, mod)})`
       return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
     case "ref": {
       const decl = mod.types.find((t) => t.id === type.decl)
-      if (decl?.k === "typeofUnion") return typeof v === "boolean" ? `(.boolean ${v})` : `(.record ${term(v, decl.members.find((m) => m.k === "ref")!, mod)})`
+      if (decl?.k === "typeofUnion") return typeof v !== "object" ? `(.${typeof v} ${term(v, { k: typeof v === "boolean" ? "bool" : typeof v === "string" ? "str" : "num" }, mod)})` : `(.record ${term(v, decl.members.find((m) => m.k === "ref")!, mod)})`
       if (decl?.k === "record") return `{ ${decl.fields.map((f) => `${f.name} := ${term((v as Record<string, unknown>)[f.name], fieldValueType(f), mod)}`).join(", ")} }`
     }
   }
@@ -94,8 +166,9 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 
 function guard(name: string, args: Args, value: unknown, mod: TsirModule): string {
   const fn = mod.functions.find((f) => f.name === name)!
+  const fails = FAILS.get(name)?.(args) === true
   const call = `(${name} (ε := TsLean.TslValue) ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")})`
-  return `#guard (match ${name === "assignedTry" ? call.replace(" (ε := TsLean.TslValue)", "") : call}.run with | some (.ok v) => v == (${term(value, fn.result, mod)} : type_of% v) | _ => false)`
+  return `#guard (match ${name === "assignedTry" ? call.replace(" (ε := TsLean.TslValue)", "") : call}.run with | ${fails ? "some (.error (.model .unsupported)) => true" : `some (.ok v) => v == (${term(value, fn.result, mod)} : type_of% v)`} | _ => false)`
 }
 
 describe("a field that a type predicate adds to a record (T-P6-223)", () => {
@@ -104,7 +177,7 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: Args) => unknown>
     expect(new Set(CASES.keys())).toEqual(new Set(Object.keys(node)))
     expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
-    const guards = [...CASES].flatMap(([name, rows]) => rows.map((args) => guard(name, args, node[name]!(...args), mod)))
+    const guards = [...CASES].flatMap(([name, rows]) => rows.map((args) => guard(name, args, FAILS.get(name)?.(args) === true ? undefined : node[name]!(...args), mod)))
     const control = guard("tag", [{ _tag: "Q", v: 1 }], "A", mod)
     const text = [HEADER([mod]), moduleText(mod).join("\n"), `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards]
     const outcome = await lean(text.join("\n"), { name: "FieldAdded", runTimeoutMs: 600000 })
@@ -119,7 +192,7 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
     const mod = await fixture(REFUSED)
     const refused = [...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")
     expect(refused.map(([id]) => id.split("#")[1]).sort()).toEqual([...REFUSALS.keys()].sort())
-    for (const [id, d] of refused) expect(d, id).toMatchObject({ code: "TSL-E500", detail: expect.stringContaining(REFUSALS.get(id.split("#")[1]!)!) })
+    for (const [id, d] of refused) expect(d, id).toMatchObject({ code: id.endsWith("#kindsPassed") ? "TSL-E512" : "TSL-E500", detail: expect.stringContaining(REFUSALS.get(id.split("#")[1]!)!) })
     const outcome = await lean([HEADER([mod]), moduleText(mod).join("\n")].join("\n"), { name: "FieldAddedRefused", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -139,5 +212,26 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
     expect(merged(given("w"), b("Extra"))).toContain(lacks("z", "B"))
     expect(merged(given("w"), given("z"), b("Maybe"))).toContain(lacks("z", "B"))
     expect(merged(given("w"), b("Extra"), given("z"))).toContain("{ v := spread_1.v, w := (TsLean.JsNum.int 1), z := (TsLean.JsNum.int 1) }")
+  })
+
+  it("checks the tag a merge of spreads takes from a record claimed to be a variant, and not where a later source gives it", () => {
+    const [span, num, str] = [{ file: "input.ts", start: 0, end: 0, line: 1, column: 1 }, { k: "num" } as const, { k: "str" } as const]
+    const id = (name: string): string => `t:input.ts#${name}`
+    const ref = (name: string): TsirType => ({ k: "ref", decl: id(name) }) as TsirType
+    const rec = (name: string, fields: Readonly<Record<string, TsirType>>): TsirTypeDecl => ({ k: "record", id: id(name), name, exact: true, fields: Object.entries(fields).map(([f, type]) => ({ name: f, type, optional: false })) }) as unknown as TsirTypeDecl
+    const union = (name: string, a: string, b: string): TsirTypeDecl => ({ k: "union", id: id(name), name, tagField: "_tag", variants: [{ tag: "A", record: id(a) }, { tag: "B", record: id(b) }] }) as unknown as TsirTypeDecl
+    const types = [rec("B", { v: num }), rec("S", { _tag: str, v: num }), rec("A", { v: num }), rec("C", { n: num }), union("U", "A", "C"), rec("MA", { v: num, w: num }), rec("MC", { m: num }), union("M", "MA", "MC")]
+    const merged = (stored: string, ...after: readonly ObjectSource[]): string => {
+      const claim = { k: "spread", value: { k: "var", ref: "l:b", type: ref("A"), span } } as unknown as ObjectSource
+      const w = { k: "props", fields: [{ name: "w", value: { k: "lit", value: 1, type: num, span } }] } as unknown as ObjectSource
+      const { outcome, bodyLines } = translateOne({ expr: { k: "spreadMerge", sources: [w, claim, ...after], type: ref("MA"), span } }, { params: { b: ref(stored) }, types })
+      return outcome.status === "emitted" ? bodyLines.join("\n") : outcome.detail
+    }
+    const given = { k: "props", fields: [{ name: "_tag", value: { k: "lit", value: "A", type: str, span } }] } as unknown as ObjectSource
+    const check = 'if b._tag != (TsLean.JsString.ofUtf16 "A") then TsLean.failModel TsLean.ModelError.unsupported'
+    expect(merged("S")).toContain(check)
+    expect(merged("S", given)).not.toContain("failModel")
+    expect(merged("B")).toContain(lacks("_tag", "B"))
+    expect(merged("B", given)).toContain("v := ")
   })
 })

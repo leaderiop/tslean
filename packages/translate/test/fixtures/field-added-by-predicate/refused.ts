@@ -55,7 +55,6 @@ type U = A | { readonly _tag: "B"; readonly v: number | undefined }
 interface S { readonly _tag: string; readonly v: number | undefined }
 const isA = (b: B): b is A => b.v !== 5
 const isU = (b: B): b is U => b.v !== 5
-const isTaggedA = (s: S): s is A => s.v !== 5
 const isTaggedU = (s: S): s is U => s.v !== 5
 const tagOfA = (a: A): string => a._tag
 const tagOfU = (u: U): string => u._tag
@@ -66,9 +65,6 @@ export function tagWidened(b: B): string { return isA(b) ? tagOfU(b) : "" }
 export function unionTag(b: B): string { return isU(b) ? b._tag : "" }
 export function unionTagTest(b: B): boolean { return isU(b) && b._tag === "A" }
 export function unionReturned(b: B): U | null { return isU(b) ? b : null }
-export function eitherTag(s: S, d: S): string { return isTaggedA(s) && isTaggedA(d) ? (s.v === 1 ? s : d)._tag : "" }
-export function otherPassed(s: S): string { return isTaggedA(s) ? tagOfA(s) : "" }
-export function otherWidened(s: S): string { return isTaggedA(s) ? tagOfU(s) : "" }
 export function otherUnion(s: S): string { return isTaggedU(s) ? tagOfU(s) : "" }
 // No record at all, and a record that keeps the keys of another member (T-P6-160): `z` is no key of either.
 export function ofText(s: string): number { const q = (x: string): x is string & { readonly z: number } => true; return q(s) ? s.z : 0 }
@@ -76,3 +72,39 @@ export function ofList(xs: readonly number[]): number { const q = (x: readonly n
 type Open = { readonly date: number; readonly time: number } | { readonly date: number } | { readonly time: number }
 export function ofOpen(o: Open): number { const q = (x: Open): x is Open & { readonly z: number } => true; return q(o) ? o.z : 0 }
 export function ofOpenBranch(o: Open, p: Open, f: boolean): number { const q = (x: Open): x is Open & { readonly z: number } => true; return q(o) && q(p) ? (f ? o : p).z : 0 }
+// The tag of a variant the value is rebuilt as, where the stored record has none: a spread, the contents of a list, a tuple, a record
+// and a function, and a claim that changes a field too.
+type A1 = { readonly _tag: "A"; readonly v: number }
+const isTaggedA = (s: S): s is A => s.v !== 5
+const isA1 = (b: B): b is A1 => b.v !== 5
+const isListA = (xs: readonly B[]): xs is readonly A[] => true
+const isHeldA = (h: { readonly s: B }): h is { readonly s: A } => true
+const lengthOf = (xs: readonly A[]): number => xs.length
+const heldTagOf = (h: { readonly s: A }): string => h.s._tag
+export function spreadTag(b: B): string { if (isA(b)) { const c = { ...b }; return c._tag } return "" }
+export function spreadTagTest(b: B): boolean { if (isA(b)) { const c = { ...b }; return c._tag === "A" } return false }
+export function filterTag(xs: readonly B[]): readonly string[] { return xs.filter(isA).map((x) => x._tag) }
+export function findTag(xs: readonly B[]): string { return xs.find(isA)?._tag ?? "" }
+export function everyTag(xs: readonly B[]): string { let r = ""; if (xs.every(isA)) for (const x of xs) r += x._tag; return r }
+export function listNamed(xs: readonly B[]): string { if (isListA(xs)) { const c = xs; return c[0]?._tag ?? "" } return "" }
+export function listPassed(xs: readonly B[]): number { return isListA(xs) ? lengthOf(xs) : 0 }
+export function memberTag(p: readonly [B, number]): string { const q = (x: readonly [B, number]): x is readonly [A, number] => true; return q(p) ? p[0]._tag : "" }
+export function fieldTag(h: { readonly s: B }): string { return isHeldA(h) ? h.s._tag : "" }
+export function fieldTagTest(h: { readonly s: B }): boolean { return isHeldA(h) ? h.s._tag === "A" : false }
+export function fieldNamed(h: { readonly s: B }): string { if (isHeldA(h)) { const c = h; return c.s._tag } return "" }
+export function fieldPassed(h: { readonly s: B }): string { return isHeldA(h) ? heldTagOf(h) : "" }
+export function resultTag(b: B): string { const f = (): B => b; const q = (x: () => B): x is () => A => true; return q(f) ? f()._tag : "" }
+export function changedTag(b: B): string { return isA1(b) ? b._tag : "" }
+export function changedTagTest(b: B): boolean { return isA1(b) ? b._tag === "A" : false }
+export function changedPassed(b: B): string { return isA1(b) ? tagOfA(b) : "" }
+export function changedNamed(b: B): string { if (isA1(b)) { const c = b; return c._tag } return "" }
+interface Deep<T> { readonly h: { readonly list: readonly T[] } }
+export function deepTag(m: Deep<B>): string { const q = (x: Deep<B>): x is Deep<A> => true; if (q(m)) { const c = m; return c.h.list[0]?._tag ?? "" } return "" }
+export function eitherLess(s: S): string { const a: A = { _tag: "A", v: 1 }; const c = isTaggedA(s) ? s : a; return c._tag }
+// The place holds a union of kinds, and the claim is about its record member.
+export function kindField(x: boolean | B): number { return typeof x !== "boolean" && isExtra(x) ? x.z : 0 }
+export function kindNamed(x: string | B): number { if (typeof x !== "string" && isExtra(x)) { const c = x; return c.z } return 0 }
+export function kindPassed(x: boolean | B): number { return typeof x !== "boolean" && isExtra(x) ? takesExtra(x) : 0 }
+export function kindLanded(x: boolean | B): Extra | null { return typeof x !== "boolean" && isExtra(x) ? x : null }
+const takesKinds = (x: string | Extra): number => (typeof x === "string" ? 3 : x.v ?? 1)
+export function kindsPassed(x: string | boolean | B): number { const q = (y: string | boolean | B): y is string | Extra => typeof y !== "boolean"; return q(x) ? takesKinds(x) : 0 }
