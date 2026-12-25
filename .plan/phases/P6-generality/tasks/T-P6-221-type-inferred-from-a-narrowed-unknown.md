@@ -45,7 +45,7 @@ T-P6-204 records a value at the type of the place it lands at. Here the place is
 - `packages/translate/test/fixtures/unknown-inside-literals/refused.ts`: the rows `inferred`, `rebound` and `typeArgument`; amend `touches` before you edit them
 
 ## Instructions
-1. Red first: each form above, over an element, a name and a parameter.
+1. Red first: each form above, over an element, a name, a parameter and a field (`const y = o.u` with `o: { readonly u: unknown }`, `TSL-E305`; the name of an element is accepted).
 2. The type of the declaration or of the call holds the carrier where the checker's holds the narrowed `{}` of such a read, in one place. A declared annotation is kept.
 3. A use of the name at the narrowed type stays refused.
 

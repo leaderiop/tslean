@@ -39,6 +39,8 @@ list([x, 1])       // list(p: readonly unknown[])  TSL-E101, the same; `[...ys, 
 show({ v: x })     // show(v: unknown)             TSL-E512 "an opaque type has no conversion"; TSL-E305 after a nil test of `x`
 ```
 
+The arguments packed for a rest parameter are such a list (review of T-P6-204). With `rest(...p: readonly unknown[])`, `rest(x, 1)` and an untested `rest(xs[0], 1)` were always refused `TSL-E101`. `rest(xs[0], 1)` after a nil test of `xs[0]` was accepted, with the right value, until T-P6-204: the element was recorded at `{}`, which the check of stored `unknown` values does not see. It is refused like the others now, and this task admits it again.
+
 `show({ v: 1 })`, a tuple `[x, 1]` at `readonly [unknown, unknown]` and `{ v: x }` at `{ readonly v: unknown }` are accepted.
 
 ## Read first
@@ -47,7 +49,7 @@ show({ v: x })     // show(v: unknown)             TSL-E512 "an opaque type has 
 - `packages/translate/src/convert.ts`: the conversion of a record to the carrier
 
 ## Instructions
-1. Red first: each form above, nested, after a nil test and without one.
+1. Red first: each form above, nested, after a nil test and without one. The rest arguments too: an element, a name, a parameter, first and after a fixed parameter.
 2. A member of a literal at an `unknown` place is itself at an `unknown` place. The checker gives it no contextual type, so the rule climbs the literal.
 3. If the text of `TSL-E101` in the spec changes, reserve a CCR in the claim.
 
