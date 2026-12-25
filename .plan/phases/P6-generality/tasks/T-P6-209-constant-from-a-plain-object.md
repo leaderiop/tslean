@@ -3,9 +3,9 @@ id: T-P6-209
 title: "A constant read from a string-keyed plain object (`const B = A[\"q\"]`) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf176-impl-T-P6-209
+claimed_at: 2026-12-25T12:26Z
 size: S
 priority: normal
 depends_on: []
