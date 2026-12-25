@@ -135,7 +135,7 @@ const CPU_BUDGET_MS = HAS_THREAD_CPU ? 75_000 : 150_000
  * with the load (at most 9.2 in the 9 runs at 19 to 23, up to 11.9 above 40).
  *
  * `chain` (T-P6-193) is the module of functions that call each other. Its checker pass takes only half a second of CPU time, too little to compare
- * with, so it has no `cpu` bound: {@link CPU_BUDGET_MS} fails a slowdown there. Growth 3.7 to 4.3 at loads of 48 to 101; round trips 19.33 always.
+ * with, so it has no `cpu` bound: {@link CPU_BUDGET_MS} fails a slowdown there. Growth 3.7 to 4.9 at loads of 34 to 101; round trips 19.33 always.
  *
  * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
  * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
