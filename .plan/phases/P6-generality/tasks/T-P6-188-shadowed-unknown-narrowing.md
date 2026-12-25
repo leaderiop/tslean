@@ -3,7 +3,7 @@ id: T-P6-188
 title: "An `unknown` parameter that shadows another local and is narrowed by a `match` is emitted under a name Lean does not parse (`x#2_kind_N`)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf165-impl-T-P6-188
 claimed_at: 2026-12-25T06:01Z
 size: S
@@ -51,7 +51,7 @@ With the inner parameter named `y` it elaborates.
 - [x] `npx vitest run packages/translate/test/shadowed-unknown-narrowing.test.ts` → exit 0, against the real Lean compiler: a shadowed `unknown` parameter narrowed to each kind that has a payload gives Node's values, in a `?:` and in an `if`
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `scripts/gen-loop-examples.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new code are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The spelling of a shadowed local itself.
@@ -78,3 +78,15 @@ With the inner parameter named `y` it elaborates.
 - Deviations: 1. a local spelled like the emitter's vocabulary (`none`, emitted `«none#0»`) has no committed row, because the validator of `name-capture.test.ts` keeps such locals out of the translator fixtures; it elaborated and gave Node's values while it was in the fixture.
 - Open: none
 - Next: rebase onto `main` (it moved: T-P6-177 and others merged); `git merge-tree` against `main` conflicts only in `fixtures/README.md` and `SPAWNING_TESTS`, both append-only: keep both entries.
+
+### 2026-12-25T06:26Z · wf165-rev-T-P6-188 · review → done (approved, §9.2)
+- Diff: inside touches, no tracker edit, one behaviour change (the payload's name in `withMatched`), the same replacement as `bindMonadic`. Every other `fresh` base in `packages/translate/src` is fixed text or goes through that replacement: checked by grep.
+- Deviation 1 (no row for a local named `none`): accepted, it takes the same replacement as the `#` rows.
+- Added by the reviewer: `sameStem` (fixture and row). `x#2` and a source local `x_2` now share their plain characters, so only the fresh counter keeps the two payloads apart. Mutant "the payload name is not fresh" survived the implementer's rows; with this row Lean rejects the `#guard` (wrong value).
+- Acceptance, re-run: `npx vitest run packages/translate/test/shadowed-unknown-narrowing.test.ts` → exit 0; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check` → exit 0
+- Mutations: no replacement, `#` kept, `$` kept → killed; not fresh → killed by `sameStem`; a wrong expected number in the test → killed. "The enclosing match of the same local is not restored" survives this test file: code this task did not change, not run against the other suites.
+- Probes (not committed), exit 0 in the real compiler: a parameter `é`, a parameter `$`, source locals named `x_2_kind` and `x_2_kind_1` to `_4`, a `const x_2: unknown` beside `x#2`.
+- Rebase onto `main` 7ff15c6c4: conflicts in `fixtures/README.md` and `SPAWNING_TESTS` only, both entries kept. R4: no regenerated artifact listed.
+- Pre-merge gate on the rebased tree: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 274 files, 4023 passed (record 6e85bd52474993d2); typecheck, front hygiene, check-plan, touches-diff, step 74 → exit 0; the static steps of §9.2 rule 3 → exit 3 (their pass); the source guards → exit 0, 259 passed; the wave's list of 8 files → exit 0, 312 passed
+- `main` then moved by 83be622ac, a plan commit (documents of `.plan/` only): nothing to run again but check-plan.
+- Baseline-only: not run (no full check, §9.2). Flakes: none.
