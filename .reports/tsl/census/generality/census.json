@@ -246,9 +246,9 @@
       },
       {
         "code": "TSL-E100",
-        "declarations": 39,
+        "declarations": 38,
         "libraries": {
-          "std-semver@f834d02": 3,
+          "std-semver@f834d02": 2,
           "tempo@e80e7f2": 2,
           "zod@ca42965": 34
         }
@@ -262,9 +262,9 @@
       },
       {
         "code": "TSL-E217",
-        "declarations": 36,
+        "declarations": 37,
         "libraries": {
-          "std-semver@f834d02": 28,
+          "std-semver@f834d02": 29,
           "tempo@e80e7f2": 7,
           "zod@ca42965": 1
         }
@@ -757,29 +757,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E100",
-      "construct": "`any` reached through another declaration",
-      "class": "construct",
-      "declarations": 3,
-      "diagnostics": 3,
-      "libraries": {
-        "std-semver@f834d02": 1,
-        "zod@ca42965": 2
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/is_range.ts#isRange",
-          "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
-        },
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#CustomErrorParams",
-          "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
-        }
-      },
-      "rank": 11
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E214",
       "construct": "object literal without a mapped record type",
       "class": "construct",
@@ -799,7 +776,7 @@
           "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
-      "rank": 12
+      "rank": 11
     },
     {
       "stage": "extract",
@@ -817,7 +794,7 @@
           "message": "This expression form is outside the verified subset: a read of `.groups` of a match array: the model carries the matched substring and the captures, not the array's `index`, `input`, `groups` and `indices` properties"
         }
       },
-      "rank": 13
+      "rank": 12
     },
     {
       "stage": "extract",
@@ -835,7 +812,7 @@
           "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys"
         }
       },
-      "rank": 14
+      "rank": 13
     },
     {
       "stage": "extract",
@@ -853,7 +830,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 15
+      "rank": 14
     },
     {
       "stage": "extract",
@@ -871,7 +848,7 @@
           "message": "Switch fall-through with a non-empty case body: a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-` or `+`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
         }
       },
-      "rank": 16
+      "rank": 15
     },
     {
       "stage": "extract",
@@ -889,7 +866,7 @@
           "message": "Module-level code the model does not run: the namespace errorUtil runs its body when the module loads, and the model does not run it"
         }
       },
-      "rank": 17
+      "rank": 16
     },
     {
       "stage": "extract",
@@ -907,7 +884,7 @@
           "message": "Malformed spec annotation: `//@ts-ignore` — the keyword must be `requires`, `ensures` or `exact`, not `ts-ignore`"
         }
       },
-      "rank": 18
+      "rank": 17
     },
     {
       "stage": "extract",
@@ -925,7 +902,7 @@
           "message": "Spec annotation is not attached to a function: no declaration follows the `//@` block"
         }
       },
-      "rank": 19
+      "rank": 18
     },
     {
       "stage": "extract",
@@ -943,7 +920,7 @@
           "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
         }
       },
-      "rank": 20
+      "rank": 19
     },
     {
       "stage": "extract",
@@ -959,6 +936,24 @@
         "tempo@e80e7f2": {
           "decl": "v:src/common.ts#dayPeriodMap",
           "message": "A value typed `any` cannot be verified: `any` from a declaration file"
+        }
+      },
+      "rank": 20
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E100",
+      "construct": "`any` reached through another declaration",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "zod@ca42965": 2
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/types.ts#CustomErrorParams",
+          "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
         }
       },
       "rank": 21
@@ -1829,6 +1824,23 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
+      "construct": "isRange uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/is_range.ts#isRange",
+          "message": "This declaration depends on a declaration that is not extracted: isRange uses v:semver/is_range.ts#isComparator, and it is refused (TSL-E303)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
       "construct": "isValidIP uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -2331,7 +2343,6 @@
       "tscErrors": 0,
       "projectRefusals": {},
       "anyByOrigin": {
-        "`any` reached through another declaration": 1,
         "implicit `any` of a variable declared without a type <name> an initializer": 2
       },
       "clauseE": {

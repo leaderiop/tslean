@@ -26,7 +26,7 @@ The gate config of each library (`tsconfig.ts-lean.json`: the strict family, the
 |---|---|---|---|---|---|---:|---|---|---|---:|
 | compare-versions@497a7e0 | controls | on | off | off | off / off | 0 | 0 | 0 | noUncheckedIndexedAccess: 3 | 0 |
 | luxon@4262a38 | controls | on | off | off | on / off | 0 | TSL-E007: 1 | 0 | 0 | 0 |
-| std-semver@f834d02 | scored | on | on | on | off / off | 0 | 0 | `any` reached through another declaration: 1; implicit `any` of a variable declared without a type <name> an initializer: 2 | 0 | 0 |
+| std-semver@f834d02 | scored | on | on | on | off / off | 0 | 0 | implicit `any` of a variable declared without a type <name> an initializer: 2 | 0 | 0 |
 | tempo@e80e7f2 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 4 | 0 |
 | zod@ca42965 | scored | on | off | off | off / off | 0 | 0 | A value typed `any` cannot be verified: 23; `any` reached through another declaration: 2; explicit `any`: 9 | noUncheckedIndexedAccess: 1 | 0 |
 
@@ -44,9 +44,9 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | Code | Declarations | std-semver@f834d02 | tempo@e80e7f2 | zod@ca42965 |
 |---|---:|---:|---:|---:|
 | TSL-E213 | 44 | 2 | 1 | 41 |
-| TSL-E100 | 39 | 3 | 2 | 34 |
+| TSL-E100 | 38 | 2 | 2 | 34 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
-| TSL-E217 | 36 | 28 | 7 | 1 |
+| TSL-E217 | 37 | 29 | 7 | 1 |
 | TSL-E244 | 17 | 2 | 3 | 12 |
 | TSL-E103 | 14 | 1 | 4 | 9 |
 | TSL-E214 | 13 | 5 | 7 | 1 |
@@ -92,17 +92,17 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 8 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 5 | 5 | 2 | 0 | 4 | 1 |
 | 9 | extract | TSL-E107 | type <name> depends on the refused class <name> | 5 | 5 | 1 | 0 | 0 | 5 |
 | 10 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
-| 11 | extract | TSL-E100 | `any` reached through another declaration | 3 | 3 | 2 | 1 | 0 | 2 |
-| 12 | extract | TSL-E214 | object literal without a mapped record type | 3 | 3 | 2 | 2 | 1 | 0 |
-| 13 | extract | TSL-E214 | a read of `<name>` of a match array | 3 | 3 | 1 | 3 | 0 | 0 |
-| 14 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 3 | 3 | 1 | 0 | 3 | 0 |
-| 15 | extract | TSL-E215 | an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here | 3 | 3 | 1 | 0 | 3 | 0 |
-| 16 | extract | TSL-E235 | a switch case label must be a string, boolean, null or integer literal | 3 | 3 | 1 | 3 | 0 | 0 |
-| 17 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
-| 18 | extract | TSL-E260 | `<name>` | 3 | 3 | 1 | 0 | 3 | 0 |
-| 19 | extract | TSL-E261 | no declaration follows the `<name>` block | 3 | 3 | 1 | 0 | 3 | 0 |
-| 20 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 3 | 3 | 1 | 3 | 0 | 0 |
-| 21 | extract | TSL-E100 | `any` from a declaration file | 2 | 2 | 1 | 0 | 2 | 0 |
+| 11 | extract | TSL-E214 | object literal without a mapped record type | 3 | 3 | 2 | 2 | 1 | 0 |
+| 12 | extract | TSL-E214 | a read of `<name>` of a match array | 3 | 3 | 1 | 3 | 0 | 0 |
+| 13 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 3 | 3 | 1 | 0 | 3 | 0 |
+| 14 | extract | TSL-E215 | an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here | 3 | 3 | 1 | 0 | 3 | 0 |
+| 15 | extract | TSL-E235 | a switch case label must be a string, boolean, null or integer literal | 3 | 3 | 1 | 3 | 0 | 0 |
+| 16 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
+| 17 | extract | TSL-E260 | `<name>` | 3 | 3 | 1 | 0 | 3 | 0 |
+| 18 | extract | TSL-E261 | no declaration follows the `<name>` block | 3 | 3 | 1 | 0 | 3 | 0 |
+| 19 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 3 | 3 | 1 | 3 | 0 | 0 |
+| 20 | extract | TSL-E100 | `any` from a declaration file | 2 | 2 | 1 | 0 | 2 | 0 |
+| 21 | extract | TSL-E100 | `any` reached through another declaration | 2 | 2 | 1 | 0 | 0 | 2 |
 | 22 | extract | TSL-E100 | implicit `any` of a variable declared without a type <name> an initializer | 2 | 2 | 1 | 2 | 0 | 0 |
 | 23 | extract | TSL-E103 | union of intersection members | 2 | 2 | 1 | 0 | 0 | 2 |
 | 24 | extract | TSL-E103 | union of primitive members | 2 | 2 | 1 | 0 | 0 | 2 |
@@ -173,6 +173,7 @@ None.
 | extract | TSL-E217 | handleLessThanOrEqualOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | handleTildeOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | increment uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | isRange uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | isValidIP uses <decl>, and it is refused | 1 | 1 | 1 | 0 | 0 | 1 |
 | extract | TSL-E217 | lessOrEqual uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | lessThan uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
