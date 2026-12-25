@@ -3,7 +3,7 @@ id: T-P6-199
 title: "A call that omits a required parameter of type `void` is refused"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf169-impl-T-P6-199
 claimed_at: 2026-12-25T08:23Z
 size: S
@@ -47,7 +47,7 @@ export function omittedVoid(): number { return required(4) }
 - [x] `npx vitest run packages/translate/test/omitted-undefined-argument.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A type argument that makes a required parameter `void` where the front end refuses the instance.
@@ -80,3 +80,19 @@ export function omittedVoid(): number { return required(4) }
 - Deviations: 1. rebase conflict in `fixtures/README.md` (append-only) with T-P6-197: both rows kept.
 - Open: none. TypeScript also lets a call omit `x: number | void`; the front end refuses the callee itself (TSL-E103), so it never reaches this rule. `f<void>()` for a required `x: T` is a TypeScript error (TS2554).
 - Next: the reviewer runs the pre-merge gate of §9.2 rule 3.
+
+### 2026-12-25T08:40Z · wf169-rev-T-P6-199 · review → done · approved (§9.2)
+- Diff: one condition in `omittedArguments` and its comments, the task's test and fixture, one provenance row; inside `touches`, no tracker edit. The two deviations are accepted: both rows of `fixtures/README.md` are there, and the refusal is pinned by the hand-cut TSIR calls the task asked for.
+- Independent probes at the public interface (throwaway fixture, Node against the real Lean compiler, removed): an omitted `void` of a generic function alias at `void` (`Fn<void>`), of a generic function, nested, before a rest and before a default parameter, of an optional function value, of a `void` returned as it is, of `undefined | void`, in a closure, and of a callee whose throw is caught: 13 functions, all emitted, every value Node's. A record-field callee and an array-mutating callee are refused by the front end, so they do not reach the rule.
+- Mutations: 7 of the code, 6 killed by `omitted-undefined-argument.test.ts`: `void` dropped; `undef` dropped; `void` passes `none`; `null` accepted; every non-option accepted; only the first omitted parameter padded. Survivor: the declared type read instead of the resolved one in this condition (code from before this task); no row reaches it, the front end hands over the aliases `Nothing` and `Empty` already expanded. 1 of the test (the argument not cut): fails, as it must.
+- Pre-merge gate on the tree rebased onto dd523b230:
+  - `npx vitest run packages/translate/test/omitted-undefined-argument.test.ts packages/translate/test/omitted-optional-argument.test.ts` → exit 0, 10 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4056 passed, 282 files (record dbf87f5a05b1b2a8)
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check` → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-199` → exit 0 each
+  - static steps of §9.2 rule 3 → exit 3 (its pass); steps 53, 71-census-freshness, 74, 75-lake-corpus → exit 0 each
+  - source guards → exit 0, 259 passed; the eight named cross-package files → exit 0, 312 passed
+  - `pnpm check`: not run, deferred to the sentinel (§9.2)
+- Regenerated artifacts (R4): none listed, none changed. Hub `packages/translate/src/expr.ts`: no other active holder.
+- Baseline-only: not measured (no full check, §9.2). Flakes: none.
+- After the gate `main` moved by plan commits only (fa1eafbd3, a `touches` line of T-P6-200); nothing of the gate can change.
