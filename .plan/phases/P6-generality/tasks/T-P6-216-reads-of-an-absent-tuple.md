@@ -17,6 +17,13 @@ touches:
   - "packages/front/test/fixtures/reads-of-an-absent-tuple/**"
   - "packages/translate/test/reads-of-an-absent-tuple.test.ts"
   - "packages/translate/test/fixtures/reads-of-an-absent-tuple/**"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/fixtures/tuples/refused.ts"
+  - "packages/translate/test/optional-element-both-nils.test.ts"
+  - "packages/translate/test/fixtures/optional-element-both-nils/refused.ts"
+  - "packages/front/test/optional-list-of-unknown.test.ts"
+  - "packages/front/test/fixtures/optional-list-of-unknown/refused.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
