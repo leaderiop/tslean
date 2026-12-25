@@ -385,7 +385,8 @@ function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolea
  * narrowed it to (T-P0-45, review F8): the operand of `typeof`, an operand of `===` / `!==` whose other operand is `null`
  * or `undefined`, or a value taken where the context accepts any value (an argument of `Array.isArray`, of a parameter
  * typed `unknown` or `any` such as a user predicate's or `includes` on a list of `unknown`, a value returned from a
- * function whose result is `unknown`). Parentheses are looked through. Any other read (a return at the narrowed type, a
+ * function whose result is `unknown`, a member of a literal or an arm of a conditional that lands at `unknown`, T-P6-204).
+ * Parentheses are looked through. Any other read (a return at the narrowed type, a
  * binding, an argument of a typed parameter, a numeric or string operand) is a value read. */
 function inspectionOperand(ctx: LowerContext, node: Node): boolean {
   let site = node
@@ -3088,7 +3089,7 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
     if (resolved === undefined) return refuseType(ctx, typed)
     type = resolved
   } else {
-    type = [thenBranch.type, elseBranch.type].reduce((t, branch) => carrierLifted(t, branch) ?? t, typed.type)
+    type = typed.type
   }
   return landsIf(landed !== undefined, { k: "cond", test, then: nilsAt(thenBranch, type), else: nilsAt(elseBranch, type), type, span: ctxSpan(ctx, node) })
 }
@@ -3106,37 +3107,6 @@ function nilsAt(arm: TsirExpr, type: TsirType): TsirExpr {
 function holdsOnlyNils(e: TsirExpr): boolean {
   return e.k === "cond" ? holdsOnlyNils(e.then) && holdsOnlyNils(e.else) : e.type.k === "null" || e.type.k === "undef"
 }
-
-/** The checker's type of a conditional, `typed`, with the carrier where the branch's own lowered type `branch` holds
- * it (T-P6-74): `starOne ? [key, child] : undefined` with `child: unknown` narrowed to `object` is typed by the checker
- * `[string, object] | undefined`, yet its `then` branch is the tuple literal of the carrier ({@link carrierSlots}), so
- * the conditional holds the carrier there, never the narrowed record. `undefined` when `branch` is not `typed` (or its
- * option's `some`) with only carrier positions differing, or when nothing differs: the checker's type stands. */
-function carrierLifted(typed: TsirType, branch: TsirType): TsirType | undefined {
-  let changed = false
-  const lift = (c: TsirType, b: TsirType): TsirType | undefined => {
-    if (isUnknownType(b)) {
-      if (isUnknownType(c)) return c
-      if (c.k !== "ref") return undefined
-      changed = true
-      return b
-    }
-    if (c.k === "tuple" && b.k === "tuple" && c.elems.length === b.elems.length) {
-      const elems: TsirType[] = []
-      for (let i = 0; i < c.elems.length; i += 1) {
-        const elem = lift(c.elems[i]!, b.elems[i]!)
-        if (elem === undefined) return undefined
-        elems.push(elem)
-      }
-      return { ...c, elems }
-    }
-    return JSON.stringify(c) === JSON.stringify(b) ? c : undefined
-  }
-  const lifted = typed.k === "option" && branch.k !== "option" ? mapSome(typed, lift(typed.some, branch)) : lift(typed, branch)
-  return changed ? lifted : undefined
-}
-
-const mapSome = (option: Extract<TsirType, { readonly k: "option" }>, some: TsirType | undefined): TsirType | undefined => (some === undefined ? undefined : { ...option, some })
 
 // Runtime SyntaxKind values of the object-literal member forms (the unstable
 // declarations do not export them).
@@ -4393,7 +4363,7 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   // non-nullish list constituent, and its flow site converts it `some …`
   // (D-02 Decision 8c, T-FLOW-35).
   const contextual = "type" in typed ? undefined : (fromEntriesLiteralType(ctx, node) ?? emptyFromEntriesTupleType(ctx, view.elements, items) ?? literalListContext(contextualType(ctx, node)))
-  const type = "type" in typed ? carrierSlots(ctx, node, typed.type, items) : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
+  const type = "type" in typed ? typed.type : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "array", items, type, span: ctxSpan(ctx, node) }
 }
@@ -4447,29 +4417,6 @@ function emptyFromEntriesUnknownType(ctx: LowerContext, call: Node): TypeAt | un
   const contextual = contextualType(ctx, site)
   if (contextual === undefined || !isUnknownType(contextual)) return undefined
   return { type: { k: "map", key: { k: "str" }, value: UNKNOWN_TYPE, plain: true } }
-}
-
-/** A tuple literal's checker type with each element that holds an `unknown` value in an `unknown` slot typed as the
- * carrier (T-P6-74): in `[key, child]` at a `readonly [string, unknown]` slot, with `child: unknown` narrowed to `object`
- * by `typeof child === "object" && child !== null`, the checker types the element by the narrowing (`object`, the empty
- * record), yet the lowered read of `child` is the carrier itself (`TsLean.Unknown`, the narrowing does not convert it)
- * and the slot takes the carrier: the literal is typed by what it holds, so no value flows into the narrowed record (a
- * flow `nonRecordFlow` refuses, TSL-E305). Only an element whose lowered item is the carrier and whose slot in the
- * literal's contextual tuple (nullish constituents stripped) is the carrier, and whose checker type is a record (the
- * narrowing's image), changes; every other literal keeps the checker's type. */
-function carrierSlots(ctx: LowerContext, node: Node, type: TsirType, items: readonly ArrayItem[]): TsirType {
-  if (type.k !== "tuple" || type.elems.length !== items.length) return type
-  const stored = (i: number): boolean => {
-    const item = items[i]!
-    return item.k === "item" && isUnknownType(item.value.type) && type.elems[i]!.k === "ref"
-  }
-  if (!type.elems.some((_, i) => stored(i))) return type
-  let contextual = contextualType(ctx, node)
-  while (contextual !== undefined && contextual.k === "option") contextual = contextual.some
-  if (contextual === undefined) return type
-  const slots = typeResolverOf(ctx).resolve(contextual)
-  if (slots.k !== "tuple" || slots.elems.length !== items.length) return type
-  return { ...type, elems: type.elems.map((elem, i) => (stored(i) && isUnknownType(slots.elems[i]!) ? UNKNOWN_TYPE : elem)) }
 }
 
 /** The type of a tuple literal holding `Object.fromEntries([])` in an `unknown` slot (T-P6-74:
