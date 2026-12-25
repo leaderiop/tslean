@@ -309,7 +309,7 @@ function containsStmtKind(root: readonly TsirStmt[] | TsirExpr, kinds: ReadonlyS
 }
 
 /** `while`, `for (;;)` and `do … while` are `TsLean.Loop.run`, which Lean does not reduce; a `for…of` is a fold over the
- * collection, which it does (T-OUT-15 measured both with `rfl`). */
+ * collection, which it does (T-OUT-15 measured both). */
 const LOOP_KINDS: ReadonlySet<string> = new Set(["loop"])
 
 /** T-OUT-18 (C10.15): the constant of the same module, declared AFTER `constant`, that its initialiser reads while the
@@ -407,7 +407,7 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
  * deterministic function of its operands, with no randomness or I/O, and is modelled by a `TsLean` row (a clock read is not:
  * a constant that reaches one, `Date.now` or `new Date()`, is refused before, {@link emitConstant}, T-P6-60), so in a
  * callee it is judged exactly as when the same call is written directly in the initialiser: the reference run
- * ({@link checkConstant}, T-OUT-17) decides whether the run stays inside the model, and Lean's `rfl` checks it completes.
+ * ({@link checkConstant}, T-OUT-17) decides whether the run stays inside the model, and Lean's proof checks it completes.
  * A write a form performs (`sort` of a parameter) is a parameter write, refused on its own (`mutatesParams`). A library
  * call with no facade form (`form: null`: an adapter operation, such as the Effect library's) has no row and no value
  * Lean can compute; an opaque external (`Math.random`, an unmodelled member) is an `extCall`, judged by
@@ -449,7 +449,7 @@ function firstExternal(start: string, program: ProgramIndex): string | null {
  *    external and no library call without a facade form (no value Lean can hold; a pure facade form such as `Math.floor`
  *    or `reduce` is judged by the reference run, as in the initialiser, T-OUT-19), no write into a parameter, not recursive and loop-free (a
  *    `partial_fixpoint` and a `Loop.run` are not reduced by Lean, which checks that the computation
- *    completes: the `rfl` proof in the `def`);
+ *    completes: the proof in the `def`);
  *  - declared BEFORE the constant, when it is a declaration of the same module: the callee is evaluated at the
  *    constant's place in the load, and a `const` function, or a constant, declared later is still in its temporal dead
  *    zone (a `ReferenceError`), while the translator orders callee-first and would give a value. A hoisted `function`
@@ -491,7 +491,7 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
       const external = program.reachesExternal(ref.target) ? firstExternal(ref.target, program) : null
       if (external !== null) return `it calls ${name}, which reaches an external library operation that has no model: \`${external}\` (it has no value Lean can compute)`
       if (program.throws(ref.target) || fn.throws !== null || fn.effects.throws) return `it calls ${name}, which may throw (JavaScript fails to load the module when an initialiser throws)`
-      // A pure facade form is no blocker (T-OUT-19): the reference run and `rfl` judge it, as in the initialiser itself.
+      // A pure facade form is no blocker (T-OUT-19): the reference run and Lean judge it, as in the initialiser itself.
       const unmodelled = unmodelledLibraryCall(fn)
       if (unmodelled !== null) return `it calls ${name}, which uses the library call \`${unmodelled}\`, which has no facade form (it has no value Lean can compute)`
       if (fn.effects.async) return `it calls ${name}, which is asynchronous`
@@ -513,10 +513,11 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
 /** A module constant: `def NAME : T := <pure term>`. An initialiser that needs bindings (a call of a module function,
  * an operation that is a `JsResult`) is a value only when it is total and pure (T-OUT-15, {@link evaluationBlocker})
  * and its run stays inside the verified model (T-OUT-17, {@link checkConstant}): the `def` then evaluates the
- * `JsResult Empty` computation and extracts its value (`Option.get` of the run), and Lean checks, by evaluation (`rfl`
- * proves the run is `some`), that the computation completes normally; every other binding initialiser is refused
- * (`TSL-E502`), naming why. The reference run refuses, located at the constant, what Lean's `rfl` would reject
- * (`0.1 + 0.2`, `Math.floor(1.5)`, a product past 2^53 - 1, a loop past Lean's recursion depth), which used to make the
+ * `JsResult Empty` computation and extracts its value (`Option.get` of the run), and Lean checks, by evaluation, that
+ * the computation completes normally (the run is `some`). The kernel evaluates it (`by decide +kernel`, which adds no axiom):
+ * the elaborator (`rfl`) stops at its recursion limit, at a text of some 100 units (T-P6-222). Every other binding initialiser
+ * is refused (`TSL-E502`), naming why. The reference run refuses, located at the constant, what that proof would reject
+ * (`0.1 + 0.2`, `Math.floor(1.5)`, a product past 2^53 - 1, a text past `model-run.ts#TEXT_LIMIT`), which used to make the
  * whole module fail to elaborate; it never supplies the value, so a disagreement with Lean stays loud. */
 export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ConstantEmission {
   const names = lean.forDeclaration(constant.id as string)
@@ -543,7 +544,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // The computation runs in `JsResult Empty`: a function that never throws is generic in `ε`, so the calls unify with it.
   // A name of `ε` in the type or the emission (a function-typed value) would be unbound there.
   if ([type, ...emitted.bindings, print(emitted.doc)].some((t) => t.includes("ε"))) refusal("its type or emission holds a function (a value of it is not a closed computation)")
-  // The computation must complete inside the verified model (T-OUT-17): Lean checks it with the `rfl` below, and a computation
+  // The computation must complete inside the verified model (T-OUT-17): Lean checks it with the proof below, and a computation
   // that does not makes the whole module fail to elaborate, where every other uncoverable constant is a located refusal.
   const verdict = checkConstant(source, program)
   if (verdict.k === "fails") refuse("TSL-E502", `has an initialiser that leaves the verified model when the module loads: ${verdict.why}`)

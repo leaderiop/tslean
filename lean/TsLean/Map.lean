@@ -229,8 +229,8 @@ def insertByIndex (p : JsKey × α) : List (JsKey × α) → List (JsKey × α)
   | q :: rest => if indexLe p q then p :: q :: rest else q :: insertByIndex p rest
 
 /-- The entries ascending by index, entries of one index in their given order. An insertion sort, by structural
-recursion: the module constants of a plain object are evaluated by Lean's elaborator (`rfl`), which does not unfold the
-well-founded recursion of `List.mergeSort` (T-P6-209). Linear on a list that is already in order. -/
+recursion: the proof of a module constant evaluates it, and the well-founded recursion of `List.mergeSort` does not
+always reduce there (T-P6-209). Linear on a list that is already in order. -/
 def sortByIndex (es : List (JsKey × α)) : List (JsKey × α) := es.foldr insertByIndex []
 
 /-- [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1) of a plain object's entries: the array-index entries ascending by

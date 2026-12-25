@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, maxOf, programFlowContext, recordOf } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -17,10 +17,10 @@ import { unknownExtractor } from "./unknown-match.ts"
 
 /** The reference run of a module constant (T-OUT-17, C10.14).
  *
- * A constant whose initialiser needs bindings is emitted as `(Option.get (run) rfl)` (T-OUT-15): Lean evaluates the
- * `JsResult Empty` computation and the `rfl` proof exists only when it completes with a value. A computation that leaves
- * the verified model (`1 - 0.2`: a non-integral operand; `2 ** 60` through a product: an unsafe integer; `x / 0`), or that
- * Lean's evaluator cannot finish (a recursion depth of a few hundred steps), made the WHOLE module fail to elaborate, where
+ * A constant whose initialiser needs bindings is emitted as `(Option.get (run) (by decide +kernel))` (T-OUT-15, T-P6-222):
+ * Lean's kernel evaluates the `JsResult Empty` computation and the proof exists only when it completes with a value. A
+ * computation that leaves the verified model (`1 - 0.2`: a non-integral operand; `2 ** 60` through a product: an unsafe
+ * integer; `x / 0`), or that the kernel cannot finish (a text of 2000 bytes), makes the WHOLE module fail to elaborate, where
  * every other uncoverable constant is a located refusal. This module is the translator's own reference evaluation of the
  * initialiser, over the TSIR, with the numeric rows of `lean/TsLean/Num.lean` (EL-COMP-006) and the library rows of
  * `TsLean.Array` / `JsString` / `JsSet` / `JsMap` that the facade forms emit (`facade.ts`); it answers with a {@link Verdict}:
@@ -28,7 +28,7 @@ import { unknownExtractor } from "./unknown-match.ts"
  *  - `completes`: every operation it ran is inside the model and the run is shallow enough for Lean to finish it;
  *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`, `signOfZero`,
  *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), a uncaught `throw`, or more nesting than
- *    {@link DEPTH_BUDGET} (an estimate of the depth Lean's evaluator reliably handles, calibrated on `rfl` probes);
+ *    {@link DEPTH_BUDGET}, or it reads a text past {@link TEXT_LIMIT} or more text than {@link TEXT_BUDGET};
  *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted
  *    only when it is PROVEN to complete;
  *  - `blocked`: the run reads a constant whose own run fails or is undecided (T-P6-209). When that constant is refused, so is
@@ -37,13 +37,14 @@ import { unknownExtractor } from "./unknown-match.ts"
  *
  * It decides whether to emit and never what is emitted: the value Lean holds is still the one Lean computes. A divergence
  * between this evaluation and Lean's therefore stays loud, never a different value: when this run says `completes` and Lean
- * disagrees, Lean's `rfl` still fails (the pre-T-OUT-17 behaviour); when it says `fails` and Lean would have completed, the
+ * disagrees, Lean's proof still fails (the pre-T-OUT-17 behaviour); when it says `fails` and Lean would have completed, the
  * constant is refused without need (`constant-initialiser-17.test.ts` holds the Node-vs-real-Lean rows of both sides).
  * The JavaScript semantics it follows for everything but the numeric and library rows are ECMA-262's, as the translation
  * claims (`expr.ts`, `stmt.ts`). */
 
 export type Verdict =
-  | { readonly k: "completes"; readonly depth: number }
+  /** `text`: what the run read of texts, as {@link TEXT_BUDGET} counts it. */
+  | { readonly k: "completes"; readonly depth: number; readonly text: number }
   | { readonly k: "fails"; readonly why: string }
   | { readonly k: "undecided"; readonly why: string }
   /** `reads`: the constants on the path to the one that has no value, by id, the one read first; `why`: that one's reason. */
@@ -53,30 +54,37 @@ export type Verdict =
  * The depth estimate
  * ------------------------------------------------------------------ */
 
-/** What Lean's `rfl` evaluation of the emitted `do` block costs in recursion depth, in units, measured with probes of the
- * emitted shapes (`constant-initialiser-17.test.ts`, the depth family; 1250 constants, 150 of them rejected by Lean): a
+/** What an evaluation of the emitted `do` block by Lean's ELABORATOR (`rfl`, the proof until T-P6-222) costs in recursion
+ * depth, in units, measured with probes of the emitted shapes (`constant-initialiser-17.test.ts`, the depth family; 1250 constants, 150 of them rejected by Lean): a
  * chain of `n` sequential binds, a `for…of` over `n` elements, `map`/`filter` over `n` elements, nested loops and `n`
  * nested calls hit `maximum recursion depth has been reached` between 516 and 538 units of the weights below, but a
  * function mixing nested conditionals, loops and many locals failed at 360 (the smallest estimate Lean rejected in all the
  * probes), so the estimate is a heuristic with a spread of a third. The estimate counts the persistent chain of a block
  * (each bind adds to the depth of everything after it), the nesting of calls and loops (additive along the nesting path)
  * and nothing for sequential statements that finish. {@link DEPTH_BUDGET} is 0.7 of the smallest rejected estimate: a
- * refusal is possible well below Lean's real limit, an emission was never above it in any probe. */
+ * refusal is possible well below Lean's real limit, an emission was never above it in any probe. The kernel, which evaluates
+ * the proof since T-P6-222, goes far deeper (a `for…of` over 2000 elements passes), but takes longer than linear time over
+ * nested loops and long maps: the budget stays until it is measured on that time (T-P6-NEXT). */
 export const BIND_COST = 9
 export const FRAME_COST = 9
 export const ELEMENT_COST = 8
 export const BUILD_COST = 16
-/** Per code unit of a string Lean must unfold to compare or trim: a read of a plain object by a key of 120 units, and a `trim` of
- * 120 units, are rejected in a block of their own, one of 100 units is computed (T-P6-209). */
-export const UNIT_COST = 3
 export const DEPTH_BUDGET = 250
+/** The longest text a run may read, in bytes of its UTF-8 encoding: the kernel unfolds a literal byte by byte. In a block of its own
+ * a literal of 1600 bytes is computed and one of 1800 is `(kernel) deep recursion detected`, in every form that reads one and
+ * whatever its characters are (T-P6-222). No `maxRecDepth` is raised in the emission: the kernel replay of the audit
+ * (`packages/cli/src/lean/kernel-audit.ts`) has the default one. */
+export const TEXT_LIMIT = 1200
+/** The most text one run may read: the bytes of each text, and the code units two keys share from their start wherever they are
+ * compared. It bounds the time: about a third of a millisecond each on an idle machine, whatever the form (T-P6-222). */
+export const TEXT_BUDGET = 10_000
 /** The most operations one run may perform (a run is shallow, so this only stops a pathological fan-out). */
 export const STEP_BUDGET = 200_000
 
 /** Test-only: the control of `constant-initialiser-17.test.ts`. With `enabled` false {@link checkConstant} answers
  * `completes` for everything, which is the emission before T-OUT-17: the test elaborates it in real Lean to prove every
  * refusal of the run is a computation Lean does fail, and every emission one it completes. Never set outside tests. */
-export const reference = { enabled: true, budget: DEPTH_BUDGET, letCost: 0, bindCost: BIND_COST, frameCost: FRAME_COST, elementCost: ELEMENT_COST, buildCost: BUILD_COST, unitCost: UNIT_COST }
+export const reference = { enabled: true, budget: DEPTH_BUDGET, letCost: 0, bindCost: BIND_COST, frameCost: FRAME_COST, elementCost: ELEMENT_COST, buildCost: BUILD_COST, textLimit: TEXT_LIMIT, textBudget: TEXT_BUDGET }
 
 /* ------------------------------------------------------------------ *
  * The numeric model (lean/TsLean/Num.lean, EL-COMP-006)
@@ -411,14 +419,13 @@ interface Fn {
   readonly result: TsirType | undefined
 }
 /* `lean/TsLean/Global.lean` (T-P6-18): `parseInt`, `parseFloat` and `Number(s)` (`StringToNumber`) over the exact
- * decimal, mirrored definition by definition so the verdict is the one Lean's `rfl` reaches. Lean's elaborator does not
- * compute a power whose exponent exceeds 256 (`exponent … exceeds the threshold 256`): it unfolds `Nat.pow` instead, a
- * recursion as deep as the exponent (`2 ^ 1024` reaches the maximum recursion depth; `10 ^ 399` at the top level still
- * finishes). A power `10^k` with `k > 256` that the definition would compute is therefore a verdict `fails` here (a margin:
- * the constant is refused, located, `TSL-E502`, where Lean might have finished). The four fixed bounds are numerals in
- * `Global.lean` and need no power. The digit and white-space scans recurse once per code unit (measured: a `parseInt` of
- * 80 digits, a `Number` of 80 digits and a `parseFloat` of 100 fail at the top level, 60 / 60 / 80 finish), so the call
- * charges `ELEMENT_COST` per code unit of its argument. */
+ * decimal, mirrored definition by definition so the verdict is the one an evaluation by Lean's elaborator reaches (`rfl`, the
+ * proof until T-P6-222; the kernel goes further, T-P6-NEXT). The elaborator does not compute a power whose exponent exceeds
+ * 256 (`exponent … exceeds the threshold 256`): it unfolds `Nat.pow` instead, a recursion as deep as the exponent (`2 ^ 1024`
+ * reaches the maximum recursion depth; `10 ^ 399` at the top level still finishes). A power `10^k` with `k > 256` that the
+ * definition would compute is therefore a verdict `fails` here (a margin: the constant is refused, located, `TSL-E502`, where
+ * Lean might have finished). The four fixed bounds are numerals in `Global.lean` and need no power. The digit and white-space
+ * scans read the whole argument, once (`Run.read`). */
 
 /** The largest exponent Lean's elaborator evaluates in `b ^ k` (its `exponentiation` threshold). */
 export const LEAN_POW_THRESHOLD = 256n
@@ -573,6 +580,33 @@ const EXTRACTS: Readonly<Record<string, (v: Value) => boolean>> = {
   "TsLean.Unknown.asObj": isRec,
   "TsLean.Unknown.asNull": (v) => v === null,
   "TsLean.Unknown.asUndef": (v) => v === undefined,
+}
+
+/** The bytes of the UTF-8 encoding of a text, which is what a Lean literal holds. */
+function utf8Length(text: string): number {
+  let bytes = 0
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i)
+    // Half of a surrogate pair: two of the four bytes.
+    bytes += unit < 0x80 ? 1 : unit < 0x800 || (unit >= 0xd800 && unit <= 0xdfff) ? 2 : 3
+  }
+  return bytes
+}
+
+/** How many code units two texts share from their start: what a comparison of the two reads before it answers. */
+function sharedPrefix(a: string, b: string): number {
+  let i = 0
+  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  return i
+}
+
+/** The texts a value holds, at any depth. */
+function textsOf(v: Value): readonly string[] {
+  if (typeof v === "string") return [v]
+  if (isArr(v) || isSet(v)) return v.a.flatMap(textsOf)
+  if (isRec(v)) return [...v.f.values()].flatMap(textsOf)
+  if (isMap(v)) return v.e.flat().flatMap(textsOf)
+  return []
 }
 
 /** ECMA-262 ToBoolean (`expr.ts#truthiness`): a non-integral number is truthy, `0` and `NaN` are falsy. */
@@ -759,7 +793,7 @@ function blockedBy(error: unknown): { readonly reads: readonly string[]; readonl
   throw error
 }
 
-type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
+type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value; readonly text: number } | { readonly state: "blocked"; readonly reads: readonly string[]; readonly why: string }>
 
 class Run {
   readonly program: ProgramIndex
@@ -769,6 +803,9 @@ class Run {
   names: LeanNames | undefined
   steps = 0
   peak = 0
+  text = 0
+  /** The constants, and the maps and sets by their keys, whose text the run has counted: the kernel evaluates each once. */
+  counted = new Set<unknown>()
 
   constructor(program: ProgramIndex, constants: Constants) {
     this.program = program
@@ -784,7 +821,51 @@ class Run {
 
   note(depth: number): void {
     if (depth > this.peak) this.peak = depth
-    if (depth > reference.budget) throw new Fail(`its evaluation nests more than ${reference.budget} steps deep, past what Lean's evaluator reliably handles (\`maximum recursion depth has been reached\`)`)
+    if (depth > reference.budget) throw new Fail(`its evaluation nests more than ${reference.budget} steps deep, the most the translator leaves to Lean's evaluator`)
+  }
+
+  /* An operation that depends on what a text is says so here; one that only passes a text on (a field, an element, an argument, a
+   * part of a concatenation) does not, and Lean leaves it unevaluated. */
+
+  /** The run reads the text `v`, if it is one. */
+  read(v: Value): void {
+    if (typeof v !== "string") return
+    const bytes = utf8Length(v)
+    if (bytes > reference.textLimit) throw new Fail(`it reads a text of ${bytes} bytes, where Lean's kernel evaluates a text of at most ${reference.textLimit} bytes`)
+    this.spend(bytes)
+  }
+
+  spend(text: number): void {
+    this.text += text
+    if (this.text > reference.textBudget) throw new Fail(`it reads more text than the translator leaves to Lean's kernel in one constant (${reference.textBudget} bytes)`)
+  }
+
+  /** The run tests the truth of `v`: of a text, its length. */
+  test(v: Value): boolean {
+    this.read(v)
+    return truthy(v)
+  }
+
+  /** The run compares `a` and `b`: with a nil on either side, no text is read. */
+  compares(a: Value, b: Value): void {
+    if (isNil(a) || isNil(b)) return
+    for (const text of [...textsOf(a), ...textsOf(b)]) this.read(text)
+  }
+
+  /** The run reads the map or the set `held`, for its entry of the key `sought` when there is one. Lean builds the carrier whole
+   * first, whichever entry answers, comparing each key with those before it. */
+  keyed(held: MapV | SetV, sought?: Value): void {
+    const texts = (isMap(held) ? held.e.map(([k]) => k) : held.a).filter((k) => typeof k === "string")
+    if (!this.counted.has(held)) {
+      this.counted.add(held)
+      texts.forEach((text, i) => {
+        this.read(text)
+        for (let j = 0; j < i; j++) this.spend(sharedPrefix(texts[j]!, text))
+      })
+    }
+    if (typeof sought !== "string") return
+    this.read(sought)
+    for (const text of texts) this.spend(sharedPrefix(text, sought))
   }
 
   /** One monadic bind in the chain of `fr`: everything after it is nested one level deeper. */
@@ -798,22 +879,33 @@ class Run {
   constantValue(id: string): Value {
     const known = this.constants.get(id)
     if (known !== undefined) {
-      if (known.state === "done") return known.value
+      if (known.state === "done") {
+        if (!this.counted.has(id)) this.spend(known.text)
+        this.counted.add(id)
+        return known.value
+      }
       throw known.state === "running" ? new Undecided(`\`${idName(id)}\` is read while it is being evaluated`) : new Blocked([id, ...known.reads], known.why)
     }
     const decl = this.program.declaration(id)
     if (decl === undefined || decl.kind !== "constant") throw new Undecided(`\`${id}\` is not a constant of the program`)
     this.constants.set(id, { state: "running" })
+    // A constant is its own run: its depth is not this run's (it was evaluated, to completion, when the module loaded), and the text
+    // it reads is counted from none, so that whether it completes does not depend on its reader. The reader's proof evaluates it again.
+    const [text, counted] = [this.text, this.counted]
+    this.text = 0
+    this.counted = new Set()
     try {
-      // A constant is its own run: its depth is not this run's (it was evaluated, to completion, when the module loaded).
       const value = this.ev(decl.node.value, new Scope(null, decl.node), { depth: 0 })
-      this.constants.set(id, { state: "done", value })
-      return value
+      this.constants.set(id, { state: "done", value, text: this.text })
     } catch (error) {
       const blocked = blockedBy(error)
       this.constants.set(id, { state: "blocked", ...blocked })
       throw new Blocked([id, ...blocked.reads], blocked.why)
+    } finally {
+      this.text = text
+      this.counted = counted
     }
+    return this.constantValue(id)
   }
 
   functionValue(fn: TsirFunction): Fn {
@@ -882,7 +974,7 @@ class Run {
         this.ev(s.expr, scope, fr)
         return NORMAL
       case "if": {
-        const test = truthy(this.ev(s.cond, scope, fr, { held: true }))
+        const test = this.test(this.ev(s.cond, scope, fr, { held: true }))
         const done = this.nested(test ? s.then : s.else, scope, fr)
         this.bind(fr)
         return done
@@ -891,7 +983,11 @@ class Run {
         const subject = this.ev(s.scrutinee, scope, fr)
         let chosen: readonly TsirStmt[] | null = null
         for (const c of s.cases) {
-          if (c.match.values.some((label) => strictEquals(subject, label === null ? null : typeof label === "number" ? numberOf(label) : label))) {
+          if (c.match.values.some((label) => {
+            const value = label === null ? null : typeof label === "number" ? numberOf(label) : label
+            this.compares(subject, value)
+            return strictEquals(subject, value)
+          })) {
             chosen = c.body
             break
           }
@@ -909,6 +1005,7 @@ class Run {
       case "forOf": {
         const iterable = this.ev(s.iterable, scope, fr)
         const items = isArr(iterable) ? iterable.a : isSet(iterable) ? iterable.a : undefined
+        if (isSet(iterable)) this.keyed(iterable)
         if (items === undefined) throw new Undecided("`for…of` over a value that is neither an array nor a set")
         if (s.label !== null && labelledJumpFromNestedLoop(s.body, s.label, false)) {
           throw new Fail("a `for…of` left by a labelled `break`/`continue` of a nested loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
@@ -1339,6 +1436,7 @@ class Run {
         const r = this.compared(e.r, nil, scope, fr)
         try {
           if (isNum(l) && isNum(r)) this.bind(fr)
+          this.compares(l, r)
           const same = strictEquals(l, r)
           return e.negate ? !same : same
         } catch (error) {
@@ -1353,6 +1451,7 @@ class Run {
         const r = this.ev(e.r, scope, fr)
         const [a, b] = e.op === "gt" || e.op === "ge" ? [r, l] : [l, r]
         const strict = e.op === "lt" || e.op === "gt"
+        this.compares(a, b)
         if (typeof a === "string" && typeof b === "string") return strict ? a < b : a <= b
         this.bind(fr)
         const toNum = (v: Value): Num => {
@@ -1371,12 +1470,12 @@ class Run {
         }
       }
       case "not":
-        return !truthy(this.ev(e.arg, scope, fr, { held: true }))
+        return !this.test(this.ev(e.arg, scope, fr, { held: true }))
       case "logic": {
         const tested = use.held === true && e.op !== "nullish" && this.testsHeld(e, scope)
         const to = consumedAt(e, this.types)
         const l = this.ev(e.l, scope, fr, { held: tested, ...(to === undefined ? {} : { to }) })
-        const evaluateRight = e.op === "and" ? truthy(l) : e.op === "or" ? !truthy(l) : isNil(l)
+        const evaluateRight = e.op === "and" ? this.test(l) : e.op === "or" ? !this.test(l) : isNil(l)
         if (evaluateRight) return this.branch(e.r, scope, fr, { held: tested })
         // The emission binds the result of the form whenever its right operand binds, whether or not this run reaches it (T-OUT-17
         // review: a 90-operand `||` chain that the first operands decide is a chain of 90 binds in Lean).
@@ -1384,7 +1483,7 @@ class Run {
         return l
       }
       case "cond": {
-        const test = truthy(this.ev(e.test, scope, fr, { held: true }))
+        const test = this.test(this.ev(e.test, scope, fr, { held: true }))
         const before = fr.depth
         const v = this.branch(test ? e.then : e.else, scope, fr)
         if (fr.depth === before) this.skipped(test ? e.else : e.then, fr)
@@ -1396,6 +1495,7 @@ class Run {
           if (e.optionalChain || this.types.resolve(e.obj.type).k === "option") return undefined
           return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)
         }
+        this.read(obj)
         if (e.name === "length" && (isArr(obj) || typeof obj === "string")) return int(BigInt(isArr(obj) ? obj.a.length : obj.length))
         const plain = this.plainObject(obj, e.obj.type)
         if (plain !== undefined) return this.ownRead(plain, e.name, e, fr, true)
@@ -1437,7 +1537,7 @@ class Run {
               if (isNil(v)) continue
               if (!isRec(v)) throw new Undecided("a spread of a value that is not a record")
               for (const [k, x] of v.f) f.set(k, x)
-            } else apply(truthy(this.ev(source.test, scope, fr)) ? source.then : source.else)
+            } else apply(this.test(this.ev(source.test, scope, fr)) ? source.then : source.else)
           }
         }
         apply(e.sources)
@@ -1449,6 +1549,7 @@ class Run {
           const v = this.ev(item.value, scope, fr, { listed: item.k === "spread" })
           if (item.k === "item") items.push(v)
           else if (isArr(v) || isSet(v)) {
+            if (isSet(v)) this.keyed(v)
             for (const member of v.a) items.push(member)
           } else throw new Undecided("a spread of a value that is neither an array nor a set")
         }
@@ -1512,6 +1613,7 @@ class Run {
     if (isArr(obj)) {
       v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.a.length) ? obj.a[Number(index.v)] : undefined
     } else if (typeof obj === "string") {
+      this.read(obj)
       v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.length) ? obj[Number(index.v)] : undefined
     } else if (isRec(obj) && typeof index === "string") {
       v = obj.f.get(index)
@@ -1542,16 +1644,18 @@ class Run {
 
   /** `m.size` / `s.size`: the number of entries. Lean builds the whole carrier to count them, and compares its keys to build it. */
   sizeRead(held: MapV | SetV, fr: Frame): Value {
-    const keys = isMap(held) ? held.e.map(([k]) => k) : held.a
-    this.note(fr.depth + keysDepth(keys, keys.length))
-    return int(BigInt(keys.length))
+    const entries = isMap(held) ? held.e.length : held.a.length
+    this.note(fr.depth + reference.elementCost * entries)
+    this.keyed(held)
+    return int(BigInt(entries))
   }
 
   /** `o[k]` / `o.k` of a string-keyed plain object (`expr.ts#emitPlainObjectRead`, `TsLean.JsMap.ownGetM`): the own value, else
    * `undefined`, a model failure for a key the object inherits from `Object.prototype`. Read at a type that is no option (`unwrap`)
    * a key it does not own fails, and so does an own nil at a type without one. */
   ownRead(o: MapV, key: string, e: TsirExpr, fr: Frame, unwrap: boolean): Value {
-    this.note(fr.depth + keysDepth([...o.e.map(([k]) => k), key], o.e.length))
+    this.note(fr.depth + reference.elementCost * o.e.length)
+    this.keyed(o, key)
     this.bind(fr)
     const own = o.e.find(([k]) => k === key)
     if (own === undefined && OBJECT_PROTOTYPE_KEYS.has(key)) {
@@ -1622,12 +1726,6 @@ export const OBJECT_PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
   "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
   "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
 ])
-
-/** The depth of a walk over the `entries` entries of a map or a set that compares or classifies `keys`: Lean builds the whole
- * carrier first, whichever entry answers, and unfolds a key unit by unit. */
-function keysDepth(keys: readonly Value[], entries: number): number {
-  return reference.elementCost * entries + reference.unitCost * maxOf([0, ...keys.map((k) => (typeof k === "string" ? k.length : 0))])
-}
 
 /** `JsKey.sameValueZeroM`: numbers by SameValueZero (two `frac` fail), strings and booleans exactly. */
 function keyEq(a: Value, b: Value): boolean {
@@ -1733,7 +1831,7 @@ const mapRow = (withIndex: boolean): ReferenceRow => (call) => {
 
 const filterRow = (withIndex: boolean): ReferenceRow => (call) => {
   const out: Value[] = []
-  call.each(call.callback(), call.list(), reference.buildCost, withIndex, (x) => [x], (r, x) => { if (truthy(r)) out.push(x); return false })
+  call.each(call.callback(), call.list(), reference.buildCost, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) out.push(x); return false })
   const type = call.run.types.resolve(call.type)
   const list = type.k === "option" ? call.run.types.resolve(type.some) : type
   // A discarded `o?.xs.filter(p)` is no list.
@@ -1743,19 +1841,19 @@ const filterRow = (withIndex: boolean): ReferenceRow => (call) => {
 
 const findRow = (withIndex: boolean): ReferenceRow => (call) => {
   let found: Value = undefined
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r, x) => { if (truthy(r)) { found = call.claimed(x, call.type); return true } return false })
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r, x) => { if (call.run.test(r)) { found = call.claimed(x, call.type); return true } return false })
   return found
 }
 
 const someRow = (withIndex: boolean): ReferenceRow => (call) => {
   let hit = false
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (truthy(r)) { hit = true; return true } return false })
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (call.run.test(r)) { hit = true; return true } return false })
   return hit
 }
 
 const everyRow = (withIndex: boolean): ReferenceRow => (call) => {
   let all = true
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (!truthy(r)) { all = false; return true } return false })
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r) => { if (!call.run.test(r)) { all = false; return true } return false })
   return all
 }
 
@@ -1822,9 +1920,9 @@ function searchNumber(call: ReferenceCall, same: (y: Num, x: Num) => boolean): n
   return -1
 }
 
-// `mergeSortWith` / `List.mergeSort` recurse by well-founded recursion, which `rfl` does not unfold: measured with real
-// Lean, every `sort()` (numbers or strings, even of an empty array) fails, and `sort(cmp)` is reduced only for the
-// lists `toSorted` answers without a merge (zero or one element).
+// `mergeSortWith` / `List.mergeSort` recurse by well-founded recursion. The kernel does not reduce `sort(cmp)` but for the lists
+// `toSorted` answers without a merge (zero or one element). It does reduce `sort()`, which `rfl`, the proof until T-P6-222,
+// did not (T-P6-NEXT).
 
 const sortDefaultRow = (member: "sort" | "toSorted"): ReferenceRow => (call) =>
   fail("unsupported", `\`${member}()\` at ${call.where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
@@ -1843,6 +1941,8 @@ function splitRow(call: ReferenceCall): Value {
   if (limit === undefined) throw new Undecided("a `split` limit that is not a number")
   if (limit === 0n) return arr([])
   if (sep === undefined) return arr([s])
+  call.run.read(s)
+  call.run.read(sep)
   if (typeof sep !== "string") throw new Undecided("a `split` separator that is not a string")
   return arr(s.split(sep, Number(limit)))
 }
@@ -1855,6 +1955,7 @@ function stringAtRow(call: ReferenceCall): Value {
   if (i.k === "frac") return fail("nonIntegral", `\`at(<a non-integral number>)\` at ${call.where}`)
   if (i.k === "pinf" || i.k === "ninf") return undefined
   const n = i.k === "nan" ? 0n : i.v
+  call.run.read(s)
   const k = n < 0n ? BigInt(s.length) + n : n
   return k >= 0n && k < BigInt(s.length) ? s[Number(k)] : undefined
 }
@@ -1875,6 +1976,7 @@ function setHasRow(call: ReferenceCall): Value {
   const set = call.receiver
   if (!isSet(set)) throw new Undecided("`has` on a value that is not a set")
   const key = call.args[0]
+  call.run.keyed(set, key)
   for (let i = 0; i < set.a.length; i++) {
     call.nest(reference.elementCost * (i + 1))
     if (keyEq(set.a[i], key)) return true
@@ -1903,6 +2005,7 @@ function setCopyRow(call: ReferenceCall): Value {
 function mapGetRow(call: ReferenceCall): Value {
   const map = call.receiver
   if (!isMap(map)) throw new Undecided("`get` on a value that is not a map")
+  call.run.keyed(map, call.args[0])
   for (let i = 0; i < map.e.length; i++) {
     call.nest(reference.elementCost * (i + 1))
     const [key, value] = map.e[i]!
@@ -1921,7 +2024,8 @@ function mapCopyRow(call: ReferenceCall): Value {
 function ownEntriesRow(call: ReferenceCall): Value {
   const o = call.args[0]
   if (!isMap(o)) throw new Undecided("`Object.entries` of a value that is not a plain object")
-  call.nest(keysDepth(o.e.map(([k]) => k), o.e.length))
+  call.nest(reference.elementCost * o.e.length)
+  call.run.keyed(o)
   return arr(o.e.map(([k, v]) => arr([k, v])))
 }
 
@@ -1934,7 +2038,8 @@ function arrayIndex(key: Value): number | undefined {
 function fromEntriesRow(call: ReferenceCall): Value {
   const built = mapOfPairs(call, "`Object.fromEntries`")
   if (built.e.some(([k]) => typeof k !== "string")) throw new Undecided("`Object.fromEntries` of an entry whose key is not a string")
-  call.nest(keysDepth(built.e.map(([k]) => k), built.e.length))
+  call.nest(reference.elementCost * built.e.length)
+  call.run.keyed(built)
   const indices = built.e.filter(([k]) => arrayIndex(k) !== undefined).sort(([a], [b]) => arrayIndex(a)! - arrayIndex(b)!)
   return { k: "map", e: [...indices, ...built.e.filter(([k]) => arrayIndex(k) === undefined)] }
 }
@@ -1943,7 +2048,7 @@ function fromEntriesRow(call: ReferenceCall): Value {
 const trimRow = (member: "trim" | "trimStart" | "trimEnd"): ReferenceRow => (call) => {
   const s = call.receiver
   if (typeof s !== "string") throw new Undecided(`\`${member}\` on a value that is not a string`)
-  call.nest(reference.unitCost * s.length)
+  call.run.read(s)
   return s[member]()
 }
 
@@ -1971,7 +2076,10 @@ function mapOfPairs(call: ReferenceCall, form: string): MapV {
 function stringifyRow(call: ReferenceCall): Value {
   const encode = (v: Value, depth: number): string => {
     if (v === null || v === undefined) return "null"
-    if (typeof v === "string") return JSON.stringify(v)
+    if (typeof v === "string") {
+      call.run.read(v)
+      return JSON.stringify(v)
+    }
     if (typeof v === "boolean") return v ? "true" : "false"
     if (isNum(v)) return v.k === "nan" || v.k === "pinf" || v.k === "ninf" ? "null" : toJsString(v, `\`JSON.stringify\` at ${call.where}`)
     if (isArr(v)) {
@@ -1993,14 +2101,14 @@ function parseIntRow(call: ReferenceCall): Value {
   const [s, radix] = call.args
   if (typeof s !== "string") throw new Undecided("`parseInt` of a value that is not a string")
   if (radix !== undefined && !isNum(radix)) throw new Undecided("a `parseInt` radix that is not a number")
-  call.nest(reference.elementCost * s.length)
+  call.run.read(s)
   return parseIntM(s, radix, `\`parseInt\` at ${call.where}`)
 }
 
 function parseFloatRow(call: ReferenceCall): Value {
   const s = call.args[0]
   if (typeof s !== "string") throw new Undecided("`parseFloat` of a value that is not a string")
-  call.nest(reference.elementCost * s.length)
+  call.run.read(s)
   return parseFloatM(s, `\`parseFloat\` at ${call.where}`)
 }
 
@@ -2015,7 +2123,7 @@ function toStringRow(call: ReferenceCall): Value {
 function toNumberRow(call: ReferenceCall): Value {
   const a = call.args[0]
   if (typeof a === "string") {
-    call.nest(reference.elementCost * a.length)
+    call.run.read(a)
     return stringToNumberM(a, `\`Number\` at ${call.where}`)
   }
   if (typeof a === "boolean") return int(a ? 1n : 0n)
@@ -2025,7 +2133,7 @@ function toNumberRow(call: ReferenceCall): Value {
 
 function toBooleanRow(call: ReferenceCall): Value {
   const a = call.args[0]
-  if (typeof a === "string") return a.length !== 0
+  if (typeof a === "string") return call.run.test(a)
   if (typeof a === "boolean") return a
   if (isNum(a)) return a.k === "int" ? a.v !== 0n : a.k !== "nan"
   throw new Undecided("`Boolean` of a value that is not a number, a string or a boolean")
@@ -2033,7 +2141,7 @@ function toBooleanRow(call: ReferenceCall): Value {
 
 /** The reference evaluation of every call form (D-03: a closed table, exhaustive at compile time). A form added to
  * `FORM_IDS` fails `tsc` here until it is decided: a row, or `noReference` (never a row that answers `undefined` for a
- * form nobody modelled, which would be a `completes` verdict for a constant whose `rfl` Lean cannot finish). */
+ * form nobody modelled, which would be a `completes` verdict for a constant whose proof Lean cannot finish). */
 export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } = {
   "Array.map": mapRow(false),
   "Array.map:idx": mapRow(true),
@@ -2141,7 +2249,7 @@ export interface Evaluation {
 
 /** The reference evaluation of the initialiser of `constant` (see the header). */
 export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluation {
-  if (!reference.enabled) return { verdict: { k: "completes", depth: 0 } }
+  if (!reference.enabled) return { verdict: { k: "completes", depth: 0, text: 0 } }
   let constants = RUNS.get(program)
   if (constants === undefined) {
     constants = new Map()
@@ -2152,8 +2260,8 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
   constants.set(id, { state: "running" })
   try {
     const value = run.ev(constant.value, new Scope(null, constant), { depth: 0 })
-    constants.set(id, { state: "done", value })
-    return { verdict: { k: "completes", depth: run.peak }, value }
+    constants.set(id, { state: "done", value, text: run.text })
+    return { verdict: { k: "completes", depth: run.peak, text: run.text }, value }
   } catch (error) {
     constants.set(id, { state: "blocked", ...blockedBy(error) })
     if (error instanceof Fail) return { verdict: { k: "fails", why: error.why } }
