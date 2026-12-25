@@ -3,7 +3,7 @@ id: T-P6-209
 title: "A constant read from a string-keyed plain object (`const B = A[\"q\"]`) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf176-impl-T-P6-209
 claimed_at: 2026-12-25T12:26Z
 size: S
@@ -53,9 +53,9 @@ export const B = A["q"]
 3. An existing theorem on `ownGetM` keeps its statement. A change under `lean/TsLean/` regenerates what PROTOCOL §7's generator map names.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/constant-from-plain-object.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for an own key, an absent key and a function that reads
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/constant-from-plain-object.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for an own key, an absent key and a function that reads
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -63,3 +63,34 @@ export const B = A["q"]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T13:17Z · wf176-impl-T-P6-209 · in-progress → review
+- Did: the red forms (own, absent, `.q`, a receiver with nils, a function that reads) all fail for one reason that is not the read: `rfl` does unfold `ownGetM`; it does not unfold `JsMap.fromEntries`, whose `ownKeyOrder` was `List.mergeSort`, a well-founded recursion. Two causes, two fixes:
+  - `lean/TsLean/Map.lean`: `ownKeyOrder` sorts by `sortByIndex`, a stable insertion sort by structural recursion (linear on an ordered list), with `sortByIndex_perm`, `sortByIndex_pairwise`, `sortByIndex_of_pairwise`. No existing theorem statement changed; the proofs of `ownKeyOrder_idem` and `fromEntries_nil` did.
+  - The reference run answered `completes` for a constant that reads one it cannot evaluate, assuming that one is refused. It is not when it is a pure term (`fromEntries`, `["b", "a"].sort()`, `trim`): the reader was emitted unchecked (`X.length + 1` over a sorted list failed in Lean the same way). `model-run.ts` answers a new verdict `blocked` with the path; `funs.ts` hands the refusal to `translation.ts#withUnprovenReads`, which refuses the reader `TSL-E502` unless the link refuses it already or a constant on its path was refused (then `TSL-E507`, as before).
+  - So that no reader Lean computes is lost, `model-run.ts` has rows for `Object.fromEntries`, `Object.entries`, `trim`, `trimStart`, `trimEnd` and for the own-property read, inherited keys included; `UNIT_COST` charges the units of a key or a trimmed text.
+- Acceptance:
+  - `npx vitest run packages/translate/test/constant-from-plain-object.test.ts` → exit 0, 6 passed. Red before the fix: the same forms, elaborated on the base, gave 11 "Application type mismatch" (own, dot, absent, chained, orElse, sum, viaTemplate, same, word, called, calledAbsent).
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates (rebased tree): `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `gen-loop-examples --check`, `gen-lean-tokens --check`, `node scripts/check-lean-axioms.mjs TsLean`, `check-plan --touches-diff T-P6-209` → exit 0 each.
+- Rebased tree: 24 files (the task's, `constant-*`, `model-run*`, `mutation-model-run*`, plain objects, trim, translation, `tests/vitest-projects.test.ts`) → exit 0, 881 passed.
+- Before the last rebase (the later diff is the condition of `withUnprovenReads` and test rows): 118 test files that hold constants, entries or `TSL-E502` → 1625 passed; check-steps 49, 50, 51, 52, 53, 71-census-freshness, 74, 75, 76, 80-lake-oracle, 81, 86, 88, 89 and the static steps 10 to 13, 60, 70, 82 to 85 → passed. `gen-lean-grids --check` → exit 0.
+- Tree: the parent commit's tree c40fc84b7b56671c4b4ace5fc949aab31fa0aa32; base f4b9eaac3
+- Baseline-only: yes (no failure seen)
+- Probes: 42 hand-applied mutants, all killed on the final code, after 4 survived a first round. Mutation → killing test:
+  - `ownRead` (inherited key judged before the own one, or never; `unwrap` or the option type ignored; an absent value let through; either bind or the depth note dropped; keys of the object, or the key read, not charged; a key that is not a string; the call from a field read) → `mutation-model-run-exprs`
+  - `keysDepth`, the depth of `fromEntries`/`entries`/`trim*`, their refusals, the index bound, the index pattern, the index order, a repeated key → `mutation-model-run-library`
+  - the path of `Blocked` (known state, fresh state), a throw → `mutation-model-run-exprs`; `blocked` answered as `completes`, `UNIT_COST` 0, no `unproven` in `funs.ts` → `constant-from-plain-object`
+  - `withUnprovenReads` (link refusal ignored, path ignored, no sort, no second link) → `constant-from-plain-object`
+  - `Map.lean` (`indexLe` swapped, `mergeSort` back, insertion in the wrong place) → `constant-from-plain-object` (the library or the constants fail to build)
+  - First-round survivors: the object's own keys not charged, no sort, and the reader's own link refusal ignored each got a row; the link test on the path was redundant (`link` closes over references) and is removed.
+- Regenerated artifacts: unchanged
+- Flakes: none. Two of my batches (12 check-steps in one command, 182 test files) ran into their time limit without a result; both were run again in smaller parts, as listed.
+- Evidence: the commits of the branch
+- Deviations:
+  1. `touches` amended on `main` before the edits: `funs.ts`, `translation.ts` and four model-run tests. Three of those tests pinned what is fixed here (a read of a constant with no value completes; the five forms have no row).
+  2. The budget is kept: an object of more than 15 keys, or with a key of more than 77 units, has readers refused `TSL-E502`, though Lean computes some of them (about 30 keys, 100 units). Same margin as `new Map([…])`.
+  3. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8).
+- Open: T-P6-222 filed (a constant that reads a text of 120 units or more is emitted and rejected by Lean; an older gap, of another cause). The filing script stopped before its commit once; the edits stayed uncommitted in the primary checkout until the commit under the lock right after.
+- Next: the reviewer runs the whole `packages/translate` suite once.
