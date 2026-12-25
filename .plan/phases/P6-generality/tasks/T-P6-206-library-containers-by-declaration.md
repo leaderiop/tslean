@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -192,3 +192,25 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - hub packages/front/src/lower/expr.ts: clean with T-P6-215 (`git merge-tree`; `fixtures/README.md` conflicts, append-only).
 - Baseline-only: no (F5).
 - Next: fix F5, run `packages/translate/test/field-added-by-predicate.test.ts` with the task's files, then review.
+
+### 2026-12-25T21:40Z · wf180-impl-T-P6-206 · in-progress → review
+- Did (finding of the review of b4554ed0d):
+  - [x] **F5.** `ownsMember` answers for an intersection: it has the members any of its constituents has. The comment says so. A declared member of `string & Z`, a union of literals `& Z`, a list, a tuple, a `Set`, a record and a union of records is extracted (11 rows; three declare it under the name of an added member, `own`); `.length` stays extracted (2 rows); an added member of `String`, `Array`, `ReadonlySet` and `Object` on each is refused TSL-E214 (9 rows). `intersectionParts` is in the panic rows, which cover these refusals too.
+  - The new contained read is reached in the panic sweep by `scoreOf` in `branded-string-intersection/input.ts`. That target runs after `class-member-kinds`; the same declaration in `panic-survivors` took the other reads of `ownsMember` out of that later target's sweep. `touches` amended on `main`.
+- Acceptance:
+  - `npx vitest run packages/front/test/lower-panic packages/front/test/branded-string packages/front/test/library-container packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 7 files, 579 passed
+  - `types`, `string-or-date-union`, `string-or-array-unions`, `tsapi`, `class-member-kinds`, `refused-class-record-row`, `unknown-field-by-key`, `panic-survivors` (front) → exit 0, 232 passed
+  - the `*narrow*` files of `packages/translate/test` → 16 files, 55 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each, nothing changed
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-206` → exit 0. The static steps of §9.2 rule 3 with `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `88-census-generality-fresh` → exit 0; `71-census-freshness` → exit 0. The guards → exit 0, 259 passed. The digest of the corpus report → exit 0.
+- Mutations → killing test (`library-container-names` unless said): the intersection branch off → `textDeclared` and 9 more, and the panic row of `intersectionParts`; `some` → `every` → `textDeclared` and 9 more; an intersection owns every member → `textBothExtra` and 8 more; `certain` off `intersectionParts` → `lower-panic`, "every contained read of the swept files is certain" (it survives `library-container-names`).
+- Probes: 36 further functions with no added member (patterns, a `Map`, a plain object, a number, a `Date`, a function, an option, a cast, an intersection parameter, a class with an accessor, a filter's callback, a generic): each outcome is that of `main`.
+- Tree: `HEAD^{tree}` b1b27691b0d851b69b1d662544a279221f725201 before this entry; base b5a2cf518.
+- Baseline-only: no failure left.
+- Regenerated artifacts: unchanged.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-215 (`git merge-tree`; only `fixtures/README.md` conflicts, append-only).
+- Flakes: none.
+- Deviations: 1. The front suite was not run again: this round adds one branch and deletes nothing (§9.2 rule 1); it is the reviewer's.
+- Open: T-P6-244 filed (critical path, the translator, the same on `main`): a member claimed of a union of literals is emitted as the model's own projection (`x.toBool` is `TsLean.JsString.toBool`), because the refusal of T-P6-223 lists TSIR kinds. `litDeclared` and `setDeclared` here are extracted and reach it.
+- Next: review.
