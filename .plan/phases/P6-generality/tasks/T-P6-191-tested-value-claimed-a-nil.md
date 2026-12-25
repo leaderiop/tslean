@@ -18,6 +18,8 @@ touches:
   - "packages/translate/test/fixtures/tested-claimed-nil/**"
   - "packages/translate/test/claimed-nil-constant.test.ts"
   - "packages/translate/test/fixtures/claimed-nil-constant/**"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
