@@ -3,7 +3,7 @@ id: T-P6-190
 title: "A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf174-impl-T-P6-190
 claimed_at: 2026-12-25T11:10Z
 size: S
@@ -115,3 +115,23 @@ An inline callback is accepted there (`[pos(v)].map((n) => h(n))`): its body lif
   3. Touches amended twice on main before the edits: `scope.ts`, `open-functions.ts` (new), `declaration-scope.test.ts`, `open-function-types/input.ts`.
 - Open: none. No limit found was left.
 - Next: the reviewer runs `packages/translate` once (§9.2 rule 3).
+
+### 2026-12-25T13:13Z · wf174-rev-T-P6-190 · review → in-progress (changes requested)
+- Verdict: one defect in the code, a regression of programs Lean accepted on main. Everything else holds.
+- [ ] **The receiver's two copies are found by a text search in the row's arguments** (`packages/translate/src/expr.ts`, `case "libCall"`, `copied` and `a.replaceAll(receiverTerm, …)`). `written` also holds the text of the user's own arguments, so a constant whose name starts with the receiver's is cut in two: `(fs : T)2`, no Lean syntax. Accepted on main, rejected on this branch:
+
+  ```ts
+  export const fs = [increment]
+  export const fs2 = [increment, increment]
+  export function concatAccepted(v: number): number { return applyAll(fs.concat(fs2), v) }
+  export function concatLet(v: number): number { const xs: readonly Unary[] = fs.concat(fs2); return applyAll(xs, v) }
+  ```
+
+  Rejected on both, by the same cut: `applyAll(fs.filter((g) => fs2.length > 1), v)`, `fs.map((g) => g(fs2.length)).length`; also on this branch `fs.concat(fs2).length`, `fs.slice(fs2.length).length`. The search also counts a receiver that only an argument mentions, which is no copy the row wrote.
+  Asked: decide it from the copies the row itself writes, and never search or rewrite the text of an argument. For example call the row with a fresh name in the receiver's place, as the optional chain above does with `payload`, and put the receiver, ascribed when the row wrote it more than once, where the row wrote that name (in `fn` too). Tried here as a throwaway patch (not committed): all the programs above are accepted and agree with Node, `gen-corpus-lean --check` stays byte-identical, and `function-value-in-place` and `open-function-types` pass.
+- [ ] Rows for the finding in the fixture: `concat`, `slice`, `filter` and `map` on a constant whose name is a prefix of another one named in the argument, or in the callback, and a receiver that its own argument names (`fs.concat(fs)`); the mutant that restores the text search is killed.
+- Acceptance re-run on 59f727572: `npx vitest run --maxWorkers=4` over `function-value-in-place`, `open-function-types`, `declaration-scope`, `uncalled-local-function` → exit 0, 19 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-190`, `pnpm typecheck:packages` → exit 0 each; tracker diff empty.
+- Mutations of the reviewer: 13 run, 13 killed (the ascription in place, the left of `??`, the parentheses, `carrying` in a lambda, in a plain `try` and in the finalizer, one copy, the result in `handsFunctionOn`, constants, tuples, `carriedOpen`, the declared error of an argument, `Empty`).
+- Probes: 3 batches of about 160 throwaway functions and constants at the public interface against Node and the real compiler. The finding above is the only failure (`flatMap`, `toReversed` and `Map#has` are external calls whose stubs the probe does not hold).
+- Deviations: 1, 3 and 4 accepted (deviation 1 is one rule for all function values, and the corpus text is unchanged). 2 accepted while T-P6-209 holds `model-run.ts`; if it is merged before the next handoff, make `carrying` required like every other field, or say why not.
+- Not run, since the outcome is no approval: rebase, package suite, pre-merge gate (§9.2 rule 3).
