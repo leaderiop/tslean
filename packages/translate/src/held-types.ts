@@ -153,8 +153,7 @@ function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeD
   if (x.k === "map" && y.k === "map") return all([x.key, x.value], [y.key, y.value])
   if (x.k === "tuple" && y.k === "tuple") return all(x.elems, y.elems)
   if (x.k === "option" && y.k === "option") return x.none === y.none && all([x.some], [y.some])
-  if (x.k === "fn" && y.k === "fn") return x.rest === y.rest && all([...x.params, x.result], [...y.params, y.result])
-  if (x.k === "lib" && y.k === "lib") return x.model === y.model && all(x.args, y.args)
+  if (x.k === "fn" && y.k === "fn") return all([...x.params, x.result], [...y.params, y.result])
   return JSON.stringify(x) === JSON.stringify(y)
 }
 
