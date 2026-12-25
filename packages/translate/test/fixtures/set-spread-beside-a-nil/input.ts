@@ -62,5 +62,9 @@ export function unknownList(): string { const a: readonly unknown[] = [null, ...
 export function mixed(): string { const a: readonly (number | string)[] = [...NUMS, "x", ...STRS]; return kinds(a) }
 export function same(): string { const a = [0, ...NUMS]; return nums(a) }
 
+// Only the spread of a set lists values: an array beside it is spread as it is, and a set that is an item stays a set.
+export function besideArray(): string { const list: readonly number[] = [9, 8]; const a = [...list, ...NUMS, null]; return nums(a) }
+export function setItems(): string { const a = [NUMS, NONE]; let out = ""; for (const s of a) out += `${s.size},`; return out }
+
 export const CONST: readonly (number | null)[] = [...new Set<number>([4, 4, 5]), null]
 export const CONST_LENGTH: number = CONST.length

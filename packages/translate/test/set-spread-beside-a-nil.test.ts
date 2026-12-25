@@ -19,7 +19,7 @@ const moduleAt = async (path: string): Promise<TsirModule> => (await extracted).
 const LISTED = [
   "nullLast", "nullFirst", "undefLast", "undefFirst", "bothLast", "bothFirst", "around", "strings", "flags", "parameter", "aliased", "literals", "inline",
   "declaredNull", "declaredUndef", "declaredBoth", "declaredAlone", "argument", "returned",
-  "unknownNull", "unknownNullFirst", "unknownUndef", "unknownUndefLast", "unknownBoth", "unknownBothFirst", "unknownList", "mixed", "same",
+  "unknownNull", "unknownNullFirst", "unknownUndef", "unknownUndefLast", "unknownBoth", "unknownBothFirst", "unknownList", "mixed", "same", "besideArray", "setItems",
 ]
 
 describe("a `Set` spread in an array literal of wider elements (T-P6-153)", () => {
