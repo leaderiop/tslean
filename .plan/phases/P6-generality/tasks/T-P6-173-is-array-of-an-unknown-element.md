@@ -3,9 +3,9 @@ id: T-P6-173
 title: "`Array.isArray(xs[0]) ? xs[0].length : 0` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E100"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf161-impl-T-P6-173
+claimed_at: 2026-12-25T04:03Z
 size: S
 priority: normal
 depends_on: [T-P6-149]
