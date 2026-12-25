@@ -38,17 +38,22 @@ function sourceFiles(directory: string): string[] {
 }
 
 /** Blank out comments (keeping offsets and newlines) so prose that NAMES the
- * banned idiom does not trip the guard; string literals are kept. */
+ * banned idiom does not trip the guard; string literals are kept. The code of a
+ * template's `${…}` is code again, templates nested in it included (T-TRK-57: a
+ * nested one flipped the state, and comments were read as code after it). */
 export function withoutComments(source: string): string {
   let out = ""
   let i = 0
   let quote: string | null = null
+  /** Of each template whose `${…}` is open, innermost last: the braces open in that code. */
+  const holes: number[] = []
   while (i < source.length) {
     const c = source[i]!
     const next = source[i + 1]
     if (quote !== null) {
       out += c
       if (c === "\\") { out += next ?? ""; i += 2; continue }
+      if (quote === "`" && c === "$" && next === "{") { out += next; holes.push(0); quote = null; i += 2; continue }
       if (c === quote) quote = null
       i += 1
     } else if (c === '"' || c === "'" || c === "`") {
@@ -62,6 +67,11 @@ export function withoutComments(source: string): string {
       out += "  "
       i += 2
     } else {
+      if (holes.length > 0 && c === "{") holes[holes.length - 1]! += 1
+      if (holes.length > 0 && c === "}") {
+        if (holes[holes.length - 1] === 0) { holes.pop(); quote = "`" }
+        else holes[holes.length - 1]! -= 1
+      }
       out += c
       i += 1
     }
@@ -76,10 +86,21 @@ const RULES: ReadonlyArray<readonly [string, RegExp]> = [
   ["`Object.values` / `Object.entries` over a TSIR node", /\bObject\.(?:values|entries)\(\s*(?:expr|node|arg|statement|stmt|item|e|s)\s*\)/g],
 ]
 
+/** T-TRK-57 (D-05, Verification): the translator walks TSIR as untyped JSON in one file, `program.ts`. The rule above wants the
+ * closing bracket right after a name of its list, so three walks came back unseen, under a cast (`Object.entries(node as
+ * Record<string, unknown>)`) and under a short name (`Object.entries(o)`). Here the argument is anything under a cast, a
+ * name of one or two letters, or a usual name of a node. */
+const TRANSLATOR = "packages/translate/src/"
+const TRANSLATOR_EXEMPT = "packages/translate/src/program.ts"
+const TRANSLATOR_RULES: typeof RULES = [
+  ["`Object.keys` / `values` / `entries` over a TSIR node in the translator (only `program.ts` may)", /\bObject\.(?:keys|values|entries)\(\s*(?:[^()\n]*\bas\b|\(\s*[^()\n]*\bas\b|(?:[A-Za-z_$][\w$]?|expr|node|arg|statement|stmt|item|value|view|part|child|entry|place|body)!?\s*\))/g],
+]
+
 export function violationsIn(file: string, source: string): string[] {
   const stripped = withoutComments(source)
   const found: string[] = []
-  for (const [label, pattern] of RULES) {
+  const rules = file.startsWith(TRANSLATOR) && file !== TRANSLATOR_EXEMPT ? [...RULES, ...TRANSLATOR_RULES] : RULES
+  for (const [label, pattern] of rules) {
     for (const match of stripped.matchAll(pattern)) {
       const line = stripped.slice(0, match.index ?? 0).split("\n").length
       found.push(`${file}:${line}: ${label}: ${match[0]}`)
@@ -133,5 +154,35 @@ describe("no hand-rolled TSIR walk remains (T-P0-38)", () => {
     expect(violationsIn("x.ts", old).length).toBeGreaterThanOrEqual(2)
     expect(violationsIn("x.ts", `// "k" in item is banned\n/* nestedBlocks */\nconst a = 1`)).toEqual([])
     expect(violationsIn("x.ts", "function nestedBlocks() {}").length).toBe(1)
+  })
+
+  it.each([
+    ["stmt.ts `names`", `return Object.entries(node as Record<string, unknown>).some(([key, v]) => key !== "span" && names(v, id))`],
+    ["unknown-match.ts `writes`", `return Object.entries(o).some(([key, v]) => key !== "span" && key !== "type" && writes(v, id))`],
+    ["unknown-match.ts `readsNarrowed`", `return Object.entries(o).some(([key, v]) => key !== "span" && key !== "type" && readsNarrowed(v, id, extractor))`],
+    ["`Object.keys` of a node", "for (const key of Object.keys(node)) visit(node[key])"],
+    ["`Object.values` under a bracketed cast", "Object.values((stmt as unknown) as Fields)"],
+    ["a node of a usual name", "Object.values(view)"],
+  ])("the translator's rule flags %s, in every file but program.ts (T-TRK-57)", (_label, line) => {
+    const inTranslator = violationsIn("packages/translate/src/x.ts", line).filter((v) => v.includes("in the translator"))
+    expect(inTranslator).toHaveLength(1)
+    for (const elsewhere of ["packages/translate/src/program.ts", "packages/front/src/x.ts"]) {
+      expect(violationsIn(elsewhere, line).filter((v) => v.includes("in the translator")), elsewhere).toEqual([])
+    }
+  })
+
+  it("comments are found after a nested template and inside its code, and its text is kept (T-TRK-57)", () => {
+    const nested = "const a = `x${b ? `// y${{ k: 1 }.k}` : \"\"}z // kept` // gone\nconst c = `${{ k: 1 }.k /* gone */}`"
+    const stripped = withoutComments(nested)
+    expect(stripped).toHaveLength(nested.length)
+    expect(stripped).not.toContain("gone")
+    expect(stripped).toContain("z // kept`")
+    expect(stripped).toContain("`// y${{ k: 1 }.k}`")
+  })
+
+  it("the translator's rule leaves tables and files alone (T-TRK-57)", () => {
+    for (const line of ["Object.entries(rows)", "Object.values(FACADE).flatMap((row) => row.names)", "Object.entries(oracle.files)", "// Object.entries(o)"]) {
+      expect(violationsIn("packages/translate/src/x.ts", line), line).toEqual([])
+    }
   })
 })

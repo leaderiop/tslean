@@ -1,4 +1,4 @@
-import { pushAll, stmtParts, unaliased } from "@ts-lean/tsir"
+import { pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
@@ -14,7 +14,7 @@ import { carrierGuard, readsNarrowed, withMatched } from "./unknown-match.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import { flatLadderFits } from "./funs.ts"
-import { thrownErrName, withPost, writeBacksOf } from "./backward-mode.ts"
+import { placeRootId, thrownErrName, withPost, writeBacksOf } from "./backward-mode.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 
 const NUM: TsirType = { k: "num" }
@@ -148,12 +148,12 @@ type Written = "written" | "leaves" | "open" | "read"
 
 function written(id: string, stmts: readonly TsirStmt[]): Written {
   for (const stmt of stmts) {
-    if (!names(stmt, id)) {
+    if (!mentionsLocal([stmt], id)) {
       if (!completesNormally([stmt])) return "leaves"
       continue
     }
-    if (stmt.k === "assign" && stmt.target.k === "local" && String(stmt.target.local) === id && !names(stmt.value, id)) return "written"
-    if (stmt.k === "if" && !names(stmt.cond, id)) {
+    if (stmt.k === "assign" && stmt.target.k === "local" && String(stmt.target.local) === id && !mentionsLocal(stmt.value, id)) return "written"
+    if (stmt.k === "if" && !mentionsLocal(stmt.cond, id)) {
       const t = written(id, stmt.then)
       const e = written(id, stmt.else)
       if (t === "read" || e === "read") return "read"
@@ -167,13 +167,39 @@ function written(id: string, stmts: readonly TsirStmt[]): Written {
   return "open"
 }
 
-/** Does `node` (a statement or an expression, lambdas included) name the local `id` anywhere? Any string field
- * equal to the id counts, so an unrelated string that spells it only makes the answer more conservative. */
-function names(node: unknown, id: string): boolean {
-  if (node === id) return true
-  if (node === null || typeof node !== "object") return false
-  if (Array.isArray(node)) return node.some((n) => names(n, id))
-  return Object.entries(node as Record<string, unknown>).some(([key, v]) => key !== "span" && names(v, id))
+/** Does `node` (a list of statements, or an expression; lambdas included) name the local `id` anywhere: a read, a call of it,
+ * an assignment at or below it, a binder (`let`, `for...of`, `catch`, a lambda's parameter), a lambda's capture? The switch
+ * has no default, so a new kind of statement does not compile until it says whether it holds a local's id. */
+export function mentionsLocal(node: TsirExpr | readonly TsirStmt[], id: string): boolean {
+  let found = false
+  const visitor = {
+    stmt: (s: TsirStmt): void => { if (stmtNames(s, id)) found = true },
+    expr: (e: TsirExpr): void => { if (exprNames(e, id)) found = true },
+  }
+  if (Array.isArray(node)) walkStmts(node as readonly TsirStmt[], visitor)
+  else walkExpr(node as TsirExpr, visitor)
+  return found
+}
+
+/** Does the statement itself name the local, outside its expressions and nested blocks (`mentionsLocal` walks those)? */
+function stmtNames(s: TsirStmt, id: string): boolean {
+  switch (s.k) {
+    case "let": return s.id === id
+    case "assign": return placeRootId(s.target) === id
+    case "forOf": return s.binding === id
+    case "try": return s.catchBinding === id
+    case "expr": case "if": case "switch": case "loop": case "break": case "continue": case "return": case "throw": case "genBlock": return false
+  }
+}
+
+/** Does the expression itself name the local, outside its operands? */
+function exprNames(e: TsirExpr, id: string): boolean {
+  switch (e.k) {
+    case "var": return e.ref === id
+    case "call": return e.callee === id
+    case "lambda": return e.params.some((p) => p.id === id) || e.captures.some((c) => c === id)
+    default: return false
+  }
 }
 
 export function renderDoc(doc: LeanDoc): string {

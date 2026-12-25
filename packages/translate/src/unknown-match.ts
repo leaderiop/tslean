@@ -1,5 +1,5 @@
-import { isUnknownType } from "@ts-lean/tsir"
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { isUnknownType, walkExpr, walkStmts } from "@ts-lean/tsir"
+import type { TsirConst, TsirExpr, TsirFunction, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { builtinConstant } from "@ts-lean/tsir/builtins"
 import { placeRootId } from "./backward-mode.ts"
 import type { DeclarationScope } from "./scope.ts"
@@ -73,17 +73,20 @@ function matchable(e: TsirExpr, ctx: DeclarationScope): string | undefined {
   const id = String(e.ref)
   const declared = ctx.locals.get(id)
   if (declared === undefined || !isUnknownType(declared)) return undefined
-  if (ctx.writtenBack.has(id) || writes(ctx.names.source, id)) return undefined
+  if (ctx.writtenBack.has(id) || assignsLocal(ctx.names.source, id)) return undefined
   return id
 }
 
-/** Does `node` (any TSIR node, lambdas included) assign a place rooted at the local `id`? */
-function writes(node: unknown, id: string): boolean {
-  if (node === null || typeof node !== "object") return false
-  if (Array.isArray(node)) return node.some((n) => writes(n, id))
-  const o = node as Record<string, unknown>
-  if (o["k"] === "assign" && typeof o["target"] === "object" && o["target"] !== null && placeRootId(o["target"] as never) === id) return true
-  return Object.entries(o).some(([key, v]) => key !== "span" && key !== "type" && writes(v, id))
+/** Does the declaration (its body and its specs, or a constant's value; lambdas included) assign a place rooted at the local
+ * `id`? */
+export function assignsLocal(declaration: TsirFunction | TsirConst, id: string): boolean {
+  let found = false
+  const visitor = { stmt: (s: TsirStmt): void => { if (s.k === "assign" && placeRootId(s.target) === id) found = true } }
+  if ("body" in declaration) {
+    walkStmts(declaration.body, visitor)
+    for (const spec of [...(declaration.specs?.requires ?? []), ...(declaration.specs?.ensures ?? [])]) walkExpr(spec, visitor)
+  } else walkExpr(declaration.value, visitor)
+  return found
 }
 
 /** A nil constant (`null`, `undefined`): an operand with no bindings of its own, so the test is the constructor alone (an
@@ -115,16 +118,14 @@ export function carrierGuard(test: TsirExpr, ctx: DeclarationScope): CarrierGuar
   return undefined
 }
 
-/** Does `node` read the local `id` at a kind whose extractor is `extractor` (a read the match would replace)? */
-export function readsNarrowed(node: unknown, id: string, extractor: string): boolean {
-  if (node === null || typeof node !== "object") return false
-  if (Array.isArray(node)) return node.some((n) => readsNarrowed(n, id, extractor))
-  const o = node as Record<string, unknown>
-  if (o["k"] === "var" && String(o["ref"]) === id) {
-    const type = o["type"] as TsirType | undefined
-    return type !== undefined && !isUnknownType(type) && unknownExtractor(type) === extractor
-  }
-  return Object.entries(o).some(([key, v]) => key !== "span" && key !== "type" && readsNarrowed(v, id, extractor))
+/** Does `node` (a branch: a list of statements, or an expression) read the local `id` at a kind whose extractor is
+ * `extractor` (a read the match would replace)? */
+export function readsNarrowed(node: TsirExpr | readonly TsirStmt[], id: string, extractor: string): boolean {
+  let found = false
+  const visitor = { expr: (e: TsirExpr): void => { if (e.k === "var" && e.ref === id && unknownExtractor(e.type) === extractor) found = true } }
+  if (Array.isArray(node)) walkStmts(node as readonly TsirStmt[], visitor)
+  else walkExpr(node as TsirExpr, visitor)
+  return found
 }
 
 /** What a read of a matched local at the arm's kind is: the arm's payload name (`null` for a unit constructor, whose read
