@@ -3,7 +3,7 @@ id: T-P6-194
 title: "The TSIR of a string enum holds its member names, not its values: the codec rejects every real value of `enum Color { Red = \"red\" }`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf168-impl-T-P6-194
 claimed_at: 2026-12-25T06:58Z
 size: S
@@ -77,3 +77,14 @@ export function size(s: ReadonlySet<Color>): number { return s.size }
 - Deviations: 1. The claim left `spec/components/005-tsir-v0.md` out of `touches` because T-P6-160 held it, and was made on the rest; an amendment put it back after T-P6-160 merged, before the file was edited. 2. `touches` += `literal-node-text.test.ts` (in the claim) and `union-keyed-maps.test.ts` (amendment): both pinned names.
 - Open: none
 - Next: nothing depends on the order of `members`; a declared enum keeps the source order, a synthesized one is sorted.
+
+### 2026-12-25T07:42Z · wf168-rev-T-P6-194 · review → in-progress
+- Verdict: changes requested (reviewed at bd968de27, base 9e8c58af0). One defect in the code; the rest is accepted.
+- [ ] **A string enum declared in two parts loses the values of all parts but the last.** Pass 3 of `collectTypeDecls` (`packages/front/src/types/collect.ts`) builds `values` for one declaration statement, and `declareType` of the second statement replaces the first under the same id. For `export enum Merge { A = "a1" }` and `export enum Merge { B = "b1" }` (one TypeScript enum, accepted by the checker) `members` is `["b1"]`: `valueCodec.encode("a1", Merge)` throws `expected a member of Merge, got "a1"`, and `encode(new Set(["a1"]), ReadonlySet<Merge>)` throws `key "a1" is outside the key type`. That is the symptom of this task, so the Goal and the new sentence of EL-COMP-005 §3 ("`members` are the strings a value of the type may be") do not hold. `main` loses the first part too (`["B"]`); it is no regression. Two parts of an interface already give one record of both.
+  Wanted: the declaration holds the values of every part, in source order, each once.
+- [ ] **Tests for it** in `string-enum-values`: both parts' values in `members`, their round trip alone and in a set, and a value that both parts hold kept once. An enum of which one part holds a number stays `TSL-E114` at its uses, whichever part comes first (it does today: keep it, and pin both orders). Mutant to kill: the values of one part alone.
+- Acceptance re-run: `npx vitest run` of the four changed test files → exit 0, 56 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → 0 each. Cheap gates: `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-194`, `check-registries`, `check-links`, `check-ccr` → 0 each. Tracker diff empty.
+- Mutations (reviewer): members reversed; first value dropped; names appended to the values; only a value written as a string literal taken; a number taken as its text → 5 of 5 killed by `string-enum-values.test.ts`.
+- Probes that hold: a lone surrogate, the empty string, escapes, a value from a `const`, a parenthesised value, a one-member enum, an enum as the tag of a union, an enum beside a union of the same literals (each its own declaration). A template or `"x" + "y"` value is refused `TSL-E114`.
+- Deviations 1 and 2 of the implementer: accepted (both amendments are on `main` before the edits they cover; the two tests pinned names).
+- Not run: the pre-merge gate (§9.2 rule 3), which belongs to an approval.
