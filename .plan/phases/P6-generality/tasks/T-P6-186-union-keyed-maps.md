@@ -3,7 +3,7 @@ id: T-P6-186
 title: "A map keyed by a union of string literals or a string enum is refused TSL-E113"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf165-impl-T-P6-186
 claimed_at: 2026-12-25T06:00Z
 size: S
@@ -57,9 +57,9 @@ The row of `TSL-E113` in spec 008 already tells the user to key by "a string-lit
 3. Run the generators of §7; a corpus or census change is listed in the handoff.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/union-keyed-maps.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/union-keyed-maps.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -67,3 +67,26 @@ The row of `TSL-E113` in spec 008 already tells the user to key by "a string-lit
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T06:28Z · wf165-impl-T-P6-186 · in-progress → review
+- Did: `packages/front/src/types/naming.ts`: `isEsMapKey` (a map key of its own, or a reference to an `enum` declaration), read by the alias spelling of `Map`/`ReadonlyMap`; `packages/front/src/types/structural.ts`: the `Map` branch of `mapObject` reads it. No translator, codec or form change was needed. The other users of `isMapKey` do not change: the `Record` branch of `mapObject`, the `Record` alias spelling (`type R = Record<"a" | "b", V>` stays `TSL-E113`: it is a record, not a map; a checker-typed one is a record already) and the index signature (its key is `string` wherever it maps).
+- Readers of the key type (instruction 2): `get`, the constructors (`conversionKind`) and `set`/`delete`/iteration (`setKey`, which gives `JsKey.str` to a reference) are rows run in Node and `#guard`ed; the codec and the oracle key form is `KeyKind.strIn [members]` (asserted). `m.has` is an opaque external and `[...m]` is `TSL-E512`, both as over `string` keys. The get-then-push rewrite takes a key of a primitive type only: `TSL-E313`, a row here, filed as T-P6-195.
+- `collection-constructors-annotated`: its refusal block pinned the lifted limit; `refusals.ts` became `keyed.ts` and its three functions are now extracted rows.
+- Acceptance:
+  - `npx vitest run packages/translate/test/union-keyed-maps.test.ts` → exit 0, 10 passed
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical; `gen-loop-examples.mjs --check` → exit 0
+  - 16 test files (the task's two, `collection-constructors`, `literal-keyed-{lookups,collections}`, `map-get-interpreted`, `tuples`, `variant-in-map`, front `types`, `set-of-nils`, `receiver-mutation`, those using `lower-panic-sweep`, `tests/vitest-projects`) with `--maxWorkers=4` → exit 0, 585 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-186`, spec `check-registries`/`check-links`/`check-ccr` → exit 0 each
+  - check-steps `71-census-freshness`, `71-tsir-determinism`, `88-census-generality-fresh` → exit 0 each; the ten static steps of §9.2 rule 3 → exit 3 (its pass)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+  - These ran before the last rebase, which brought in T-P6-188 only (`translate/src/unknown-match.ts` and its test); the task tests were run again on the rebased tree.
+- Tree: 7a737c5c8b23801519eec44aef337bc4cae3fab0 before this entry; base 5c89d7143902e924e3f29fb9aced628055a624c8
+- Baseline-only: not run (§9.2)
+- Probes: 6 mutations, 6 killed, all by `union-keyed-maps.test.ts` unless named: `isEsMapKey` without the enum → the Node rows; every reference admitted → `mixedKey`, and `types.test.ts` "refuses a non-primitive map key"; only an enum admitted → the Node rows; alias spelling back to `isMapKey` → the fixture's `t:` outcomes (survived first; the assertion was added); the alias of a `Record` admits an enum → `Fields`; `mapObject` back to `isMapKey` → the Node rows.
+- Regenerated artifacts: unchanged; no census change
+- Hubs: none held
+- Flakes: none
+- Evidence: this branch
+- Deviations: (1) touches amended on `main` before the edit of each: `naming.ts` (`isMapKey` and the alias spelling live there), the annotated-constructor fixtures, spec 015 and 016 (each stated the lifted limit). (2) the `SPAWNING_TESTS` entry of the new test.
+- Open: T-P6-194 (critical-path, older than this task): the TSIR of a TypeScript string enum holds its member names, not its values, so the codec rejects every real value of `enum Color { Red = "red" }`, now as a map's key too, as already alone and in a set. Emitted Lean is not affected. T-P6-195: get-then-push over an enum key.
+- Next: the reviewer runs the pre-merge gate of §9.2 (suites of `packages/front` and `packages/translate`).
