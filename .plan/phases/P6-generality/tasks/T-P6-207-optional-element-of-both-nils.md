@@ -3,7 +3,7 @@ id: T-P6-207
 title: "`x?.[0]` on `T[] | null | undefined` is emitted as an `Option.bind` over a `TsLean.Nilable`, which Lean rejects"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf175-impl-T-P6-207
 claimed_at: 2026-12-25T11:51:37Z
 size: S
@@ -48,7 +48,7 @@ is emitted as `Option.bind x (fun present_1 => TsLean.Array.getIndex present_1 �
 - [x] `npx vitest run packages/translate/test/optional-element-both-nils.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for `null`, `undefined`, an empty and a filled receiver
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The reference run of a constant (T-P6-203).
@@ -79,3 +79,22 @@ is emitted as `Option.bind x (fun present_1 => TsLean.Array.getIndex present_1 �
 - Regenerated artifacts: unchanged. Baseline-only: yes. Flakes: none.
 - Deviations: `touches` + `packages/translate/src/funs.ts`, amended on `main` before the edit (second cause above). The wave prompt spoke of a reviewer's change request; there was none, this is the first implementation. "An array of `unknown`" of instruction 1 has no TypeScript row, because the front refuses it; the emission is tested on a hand-built TSIR.
 - Open: filed T-P6-209 (a constant read from a plain object, `A["q"]`, is rejected by Lean's `rfl`, with or without a chain), T-P6-210 (`xs?.[0]` on `unknown[] | undefined` is refused by the front), T-P6-211 (`Option.bind` written without `_root_`). All loud.
+
+### 2026-12-25T12:25Z · wf175-rev-T-P6-207 · review → done
+- Verdict: approved, merged under PROTOCOL §9.2. Base `e844d50dd`; `main` had not moved, so no rebase was needed. No tracker edit; `--touches-diff T-P6-207` → exit 0.
+- Diff: the index and the plain-object read take the receiver through `chainOption`, as calls and tags do; no special case. The deviations are accepted: `funs.ts` was amended on `main` first, and the parentheses are needed by the constants of the goal.
+- Red first: the test with `main`'s `expr.ts` and `funs.ts` → exit 1.
+- Probe (uncommitted, 34 functions, 7 constants, Node against Lean): aliases, `x![0]`, a nested plain object, a local assigned, `switch`, template, literals, a loop, a key read through `?.`, `x?.[x.length - 1]`, a `filter` before the index. Every row that ran agrees with Node. Refused, located: `x?.y` of a field of both nils, elements of both nils, `(x ?? y)?.[0]`, `(x || y)?.[0]`. Not judged: `m.get(k)?.[0]` on a map whose values hold both nils becomes an external of `Map#get`, which the probe does not declare.
+- Mutants, 12 of my own: 10 killed by the submitted test, 2 survived. Both were missing rows, added here (§9.2 rule 2), and both now die:
+  - `chainOption` drops the receiver's bindings → `ofLists`, `ofBags` (the receiver is a call that can throw)
+  - `chainPayload` leaves the payload's alias unresolved → the alias test, which now also spells the payload through an alias
+- Acceptance: the task's test → exit 0, 7 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files.
+- Pre-merge gate, on the final sources:
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4081 passed, 288 files
+  - check-steps 71-census-freshness, 74, 75, 88 → exit 0; the ten static steps → exit 3 (its pass)
+  - every guard and the eight files named by the wave → exit 0, 571 passed, 21 files
+  - `typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `drt-mutation --check-fresh` → exit 0
+- `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- R4: the task lists no regenerated artifact; the corpus is byte-identical.
+- hub `packages/translate/src/expr.ts`: conflict with T-P6-190, which lands second and resolves it as written above.
+- Baseline-only: yes. Flakes: none.
