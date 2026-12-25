@@ -3278,7 +3278,7 @@ function emitChainedTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, 
     return refuse("TSL-E500", `a read \`t?.[${k}]\` of a member that holds \`null\` has no emission: \`null\` and the \`undefined\` of an absent tuple would become one value`)
   }
   const present = chainOption(arr, expr.arr.type, types)
-  const projection = `(fun t => ${tupleProjection("t", k, tuple.elems.length)})`
+  const projection = `(fun o => ${tupleProjection("o", k, tuple.elems.length)})`
   const read = member.k === "option" ? `(_root_.Option.bind ${arg(present.doc)} ${projection})` : `(_root_.Option.map ${projection} ${arg(present.doc)})`
   return emitAbsentableRead(expr, { bindings: present.bindings, doc: raw(read) }, ctx, unwrap)
 }

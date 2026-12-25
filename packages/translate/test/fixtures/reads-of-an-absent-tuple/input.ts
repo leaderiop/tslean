@@ -61,7 +61,7 @@ export function absentHere(t: N<P>): string | undefined { return t?.[0] === unde
 
 // A member that is a function: a use of one says nothing of the type of the other.
 type F = (n: number) => number
-export function functions(some: boolean): number { const t: readonly [F, F] | undefined = some ? [(n) => n, (n) => n] : undefined; const f = t?.[0]; return f === undefined ? -1 : f(3) }
+export function functions(there: boolean): number { const t: readonly [F, F] | undefined = there ? [(n) => n, (n) => n] : undefined; const f = t?.[0]; return f === undefined ? -1 : f(3) }
 
 // A member that is `unknown`: the carrier, absent or not.
 export function unknownUndefined(t: U | undefined): unknown { return t?.[1] }

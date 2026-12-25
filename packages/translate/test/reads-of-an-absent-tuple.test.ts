@@ -262,20 +262,20 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
       return outcome.status === "refused" ? outcome.detail : /^def f .*\n +do\n([^]*?)(?=\n\S|\n*(?![^]))/m.exec(Object.values(out.files).find((f) => f.includes("def f "))!)![1]!.split("\n").map((l) => l.trim()).join("; ")
     }
     for (const type of [option(tuple(str!, num!)), option(ref("Pair")), ref("Maybe")]) {
-      expect(bodyOf(type, read(type, 1, option(num!)))).toBe("return (_root_.Option.map (fun t => t.2) t)")
-      expect(bodyOf(type, read(type, -0, option(str!)))).toBe("return (_root_.Option.map (fun t => t.1) t)")
+      expect(bodyOf(type, read(type, 1, option(num!)))).toBe("return (_root_.Option.map (fun o => o.2) t)")
+      expect(bodyOf(type, read(type, -0, option(str!)))).toBe("return (_root_.Option.map (fun o => o.1) t)")
       expect(bodyOf(type, length(type))).toBe("return (_root_.Option.map (fun _ => (TsLean.JsNum.int 2)) t)")
       expect(bodyOf(type, read(type, 2, option(num!)))).toBe("a tuple read at index 2 is outside the 2 members of the tuple")
     }
-    expect(bodyOf(ref("Held"), read(ref("Held"), 0, unknown!))).toBe("return ((_root_.Option.map (fun t => t.1) t).getD TsLean.Unknown.undef)")
+    expect(bodyOf(ref("Held"), read(ref("Held"), 0, unknown!))).toBe("return ((_root_.Option.map (fun o => o.1) t).getD TsLean.Unknown.undef)")
     // A member that may itself be `undefined`, or hold `null`, through an alias.
     const members = option(tuple(ref("Some"), ref("Null")))
-    expect(bodyOf(members, read(members, 0, option(str!)))).toBe("return (_root_.Option.bind t (fun t => t.1))")
+    expect(bodyOf(members, read(members, 0, option(str!)))).toBe("return (_root_.Option.bind t (fun o => o.1))")
     expect(bodyOf(members, read(members, 1, option(str!, "both")))).toContain("a read `t?.[1]` of a member that holds `null` has no emission")
     // Read at the member's own type, which no `undefined` has: the absent tuple is a model failure; a name keeps the option until it is read.
     const [pair, FAIL] = [option(tuple(str!, num!)), "(TsLean.failModel TsLean.ModelError.unsupported)"]
-    expect(bodyOf(pair, read(pair, 1, num!))).toBe(`let idx_some_1 ← (_root_.Option.map (fun t => t.2) t).getDM ${FAIL}; return idx_some_1`)
-    expect(bodyOf(pair, read(pair, 1, num!), true)).toBe(`let x := (_root_.Option.map (fun t => t.2) t); let x_some_1 ← x.getDM ${FAIL}; return x_some_1`)
+    expect(bodyOf(pair, read(pair, 1, num!))).toBe(`let idx_some_1 ← (_root_.Option.map (fun o => o.2) t).getDM ${FAIL}; return idx_some_1`)
+    expect(bodyOf(pair, read(pair, 1, num!), true)).toBe(`let x := (_root_.Option.map (fun o => o.2) t); let x_some_1 ← x.getDM ${FAIL}; return x_some_1`)
     // A member whose only value is `null` (the front end refuses the read, whose type would be `null | undefined`).
     const nulls = option(tuple({ k: "null" }, num!))
     expect(bodyOf(nulls, read(nulls, 0, option({ k: "null" })))).toContain("a read `t?.[0]` of a member that holds `null` has no emission")
