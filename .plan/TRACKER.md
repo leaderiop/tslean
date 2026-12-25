@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 28 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 525 |
+| `done` | 526 |
 | `dropped` | 18 |
 | **total** | **586** |
 
@@ -631,7 +631,7 @@ Sizes: S = 247, M = 256, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-155](phases/P6-generality/tasks/T-P6-155-void-element-read-has-two-absent-values.md) | An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node | translate | S | ★ | T-P6-138 |  | `todo` | — |
 | [T-P6-156](phases/P6-generality/tasks/T-P6-156-undefined-initialiser-of-an-optional-local.md) | `const x: number \| undefined = undefined` emits `let x := none`, whose type Lean cannot infer | translate | S |  | T-P6-138 |  | `todo` | — |
 | [T-P6-157](phases/P6-generality/tasks/T-P6-157-queue-waits-for-memory.md) | The heavy-run queue starts a run only when the machine has memory for it | process | S | ★ | T-P6-136 |  | `done` | wf149-impl-T-P6-157 |
-| [T-P6-158](phases/P6-generality/tasks/T-P6-158-tag-test-of-another-discriminant.md) | `k._tag === "q"` on a union discriminated by another field (`kind`) compares the `kind`, a wrong value | translate | S | ★ | T-P6-145 |  | `claimed` | wf152-impl-T-P6-158 |
+| [T-P6-158](phases/P6-generality/tasks/T-P6-158-tag-test-of-another-discriminant.md) | `k._tag === "q"` on a union discriminated by another field (`kind`) compares the `kind`, a wrong value | translate | S | ★ | T-P6-145 |  | `done` | wf152-impl-T-P6-158 |
 | [T-P6-159](phases/P6-generality/tasks/T-P6-159-facade-import-cycle.md) | 29 test files of `packages/translate` do not load: `builders.ts` reads `FACADE` through an import cycle before it exists | translate | S | ★ | — |  | `done` | wf150-impl-T-P6-159 |
 | [T-P6-160](phases/P6-generality/tasks/T-P6-160-records-with-no-tag.md) | Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103` | front | M |  | T-P6-109 |  | `todo` | — |
 | [T-P6-161](phases/P6-generality/tasks/T-P6-161-find-that-narrows-a-union.md) | `xs.find(claims)` with a type predicate gives the claimed variant's tag, a wrong value; a data field of the result is rejected by Lean | translate | S | ★ | T-P6-145 |  | `todo` | — |
