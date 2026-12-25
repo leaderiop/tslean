@@ -25308,7 +25308,7 @@
       "step": "audit"
     },
     {
-      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2851 declarations ok",
+      "detail": "956 theorems in TsLeanProofs, 956 PROVEN, 0 UNPROVEN; kernel replay of 2852 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -25347,7 +25347,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -25398,7 +25397,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -25442,7 +25440,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -25476,7 +25473,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26447,11 +26443,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -26479,7 +26471,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26513,7 +26504,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26545,7 +26535,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26578,7 +26567,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26610,7 +26598,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26643,7 +26630,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26676,7 +26662,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26726,7 +26711,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26759,7 +26743,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26810,7 +26793,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26844,7 +26826,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -26885,8 +26866,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -28284,8 +28263,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -28732,8 +28709,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -28763,7 +28738,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -28795,8 +28769,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -28836,8 +28808,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -28876,11 +28846,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -28908,11 +28874,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -28942,7 +28904,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -28975,8 +28936,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -29008,8 +28967,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -29041,8 +28998,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -29073,8 +29028,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -29106,8 +29059,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -29139,8 +29090,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -29377,11 +29326,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/EvaluatorKernels.lean",
@@ -29408,8 +29353,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -29466,7 +29409,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29500,8 +29442,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -29520,8 +29460,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -29592,7 +29530,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29623,7 +29560,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29654,7 +29590,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29685,7 +29620,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29716,7 +29650,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29756,7 +29689,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29856,7 +29788,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -29896,7 +29827,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30414,11 +30344,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30432,11 +30358,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30450,11 +30372,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30468,11 +30386,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/FieldPathProject.lean",
@@ -30487,8 +30401,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -30505,7 +30417,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -30569,7 +30480,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30652,7 +30562,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30702,7 +30611,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30759,7 +30667,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30791,7 +30698,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30823,7 +30729,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30856,7 +30761,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30906,7 +30810,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30955,7 +30858,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -30987,7 +30889,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31020,7 +30921,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31070,7 +30970,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31254,11 +31153,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -31285,11 +31180,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -31316,11 +31207,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -31555,7 +31442,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31601,7 +31487,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -31618,7 +31503,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -31660,7 +31544,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31687,7 +31570,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31764,7 +31646,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31791,7 +31672,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31880,7 +31760,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31949,7 +31828,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -31980,7 +31858,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -32000,7 +31877,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -32035,7 +31911,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -32053,7 +31928,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -32097,8 +31971,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -32125,11 +31997,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -32212,11 +32080,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -32244,11 +32108,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -32276,11 +32136,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -32309,8 +32165,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -32341,7 +32195,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -32382,8 +32235,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -32414,7 +32265,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -32939,8 +32789,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -32970,7 +32818,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -33001,8 +32848,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -33224,7 +33069,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -33265,7 +33109,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -33322,7 +33165,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -33546,7 +33388,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -33619,8 +33460,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -33681,7 +33520,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -34408,7 +34246,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -34545,7 +34382,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -37020,8 +36856,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37051,8 +36885,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37082,8 +36914,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37113,8 +36943,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37144,8 +36972,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37175,8 +37001,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37206,8 +37030,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37237,8 +37059,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37268,8 +37088,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37299,7 +37117,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -37330,8 +37147,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37361,8 +37176,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37401,7 +37214,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -37432,8 +37244,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37463,8 +37273,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37494,8 +37302,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37525,8 +37331,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37556,7 +37360,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -37587,8 +37390,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37618,8 +37419,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37649,8 +37448,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37680,8 +37477,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37711,8 +37506,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37742,8 +37535,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37773,7 +37564,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -37804,8 +37594,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37835,8 +37623,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37866,8 +37652,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37897,8 +37681,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -37957,8 +37739,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -38181,8 +37961,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38199,8 +37977,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38217,8 +37993,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38235,8 +38009,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38253,8 +38025,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38271,8 +38041,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38289,8 +38057,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38307,8 +38073,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38325,8 +38089,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38343,8 +38105,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38361,8 +38121,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38379,8 +38137,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38397,8 +38153,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38415,8 +38169,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38433,8 +38185,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38451,8 +38201,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38469,8 +38217,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -38487,8 +38233,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -39164,7 +38908,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -39266,7 +39009,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -40101,7 +39843,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -40120,11 +39861,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LabelLattice.lean",
@@ -40138,11 +39875,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LabelLattice.lean",
@@ -40156,11 +39889,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LabelLattice.lean",
@@ -40174,11 +39903,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/LabelLattice.lean",
@@ -40607,7 +40332,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -40925,7 +40649,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -41068,7 +40791,6 @@
         "a:trust-28"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -42119,7 +41841,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -42812,7 +42533,6 @@
         "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -42849,7 +42569,6 @@
         "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -42883,7 +42602,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -42917,7 +42635,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43013,7 +42730,6 @@
         "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43047,7 +42763,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43080,7 +42795,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43114,7 +42828,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43148,8 +42861,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -43183,7 +42894,6 @@
         "a:trust-29"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43217,7 +42927,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43623,7 +43332,6 @@
         "s:apps/matcher-union.ts#eq.ref"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43657,7 +43365,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43690,7 +43397,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43724,7 +43430,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -43757,7 +43462,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -44531,7 +44235,6 @@
         "a:trust-36"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -44575,7 +44278,6 @@
         "a:trust-36"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -44619,7 +44321,6 @@
         "a:trust-36"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -44665,7 +44366,6 @@
         "a:trust-35"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -44711,7 +44411,6 @@
         "a:trust-35"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -44765,8 +44464,6 @@
         "a:trust-35"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -44803,7 +44500,6 @@
         "a:trust-35"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -44866,8 +44562,6 @@
         "a:trust-35"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -44996,7 +44690,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45016,7 +44709,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45047,7 +44739,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45080,7 +44771,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45235,7 +44925,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45267,7 +44956,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45298,7 +44986,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45329,7 +45016,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45361,7 +45047,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45434,7 +45119,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -45479,8 +45163,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -46462,7 +46144,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46495,7 +46176,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46528,7 +46208,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46561,7 +46240,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46594,7 +46272,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46627,7 +46304,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46722,7 +46398,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46755,7 +46430,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46788,7 +46462,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46830,7 +46503,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46863,7 +46535,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46896,7 +46567,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46938,7 +46608,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -46971,7 +46640,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47066,7 +46734,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47099,7 +46766,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47132,7 +46798,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47165,7 +46830,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47198,7 +46862,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47231,7 +46894,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47273,7 +46935,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47306,7 +46967,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47339,7 +46999,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47372,7 +47031,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47405,7 +47063,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47438,7 +47095,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47471,7 +47127,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47504,7 +47159,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47537,7 +47191,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47579,7 +47232,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47612,7 +47264,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47645,7 +47296,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47687,7 +47337,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47720,7 +47369,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47758,8 +47406,6 @@
         "a:trust-44"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -47797,7 +47443,6 @@
         "a:trust-44"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47829,7 +47474,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47884,8 +47528,6 @@
         "a:trust-44"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -47923,7 +47565,6 @@
         "a:trust-44"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -47955,7 +47596,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48037,8 +47677,6 @@
         "a:trust-44"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -48074,7 +47712,6 @@
         "a:trust-44"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48106,7 +47743,6 @@
         "a:trust-40"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48138,7 +47774,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48203,7 +47838,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48268,8 +47902,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -48308,8 +47940,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -48340,7 +47970,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48388,8 +48017,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -48420,7 +48047,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48479,7 +48105,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48516,7 +48141,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48552,8 +48176,6 @@
         "a:trust-45"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -48591,7 +48213,6 @@
         "a:trust-45"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48623,7 +48244,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48652,8 +48272,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -48779,7 +48397,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -48799,7 +48416,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -51160,8 +50776,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -51578,11 +51192,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -52539,7 +52149,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52577,8 +52186,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -52610,7 +52217,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52643,7 +52249,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52676,7 +52281,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52710,7 +52314,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52805,7 +52408,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52840,7 +52442,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52903,7 +52504,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52941,7 +52541,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -52974,7 +52573,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -53008,7 +52606,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -53089,8 +52686,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -53118,11 +52713,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/RulePolicyMutual.lean",
@@ -53148,11 +52739,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/RulePolicyMutual.lean",
@@ -53178,11 +52765,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/RulePolicyMutual.lean",
@@ -53208,11 +52791,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/RulePolicyMutual.lean",
@@ -53238,11 +52817,7 @@
         "a:realm.8",
         "s:apps/schema-alias-widening.ts#describeRole.role"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -53270,11 +52845,7 @@
         "a:realm.8",
         "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -53302,11 +52873,7 @@
         "a:realm.8",
         "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -53335,11 +52902,7 @@
         "a:realm.8",
         "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -53368,11 +52931,7 @@
         "a:realm.8",
         "s:apps/schema-struct-widening.ts#describeObligation.o"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -53419,8 +52978,6 @@
         "s:apps/schema-struct-widening.ts#describeSignature.s"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53460,8 +53017,6 @@
         "s:apps/schema-struct-widening.ts#describeSignature.s"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53501,8 +53056,6 @@
         "s:apps/schema-struct-widening.ts#describeSignature.s"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53563,8 +53116,6 @@
         "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53597,8 +53148,6 @@
         "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53631,8 +53180,6 @@
         "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53665,8 +53212,6 @@
         "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53699,8 +53244,6 @@
         "s:apps/schema-union-widening.ts#isPathRef.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53761,8 +53304,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53795,8 +53336,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53829,8 +53368,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53863,8 +53400,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53897,8 +53432,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53931,8 +53464,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53965,8 +53496,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -53999,8 +53528,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -54033,8 +53560,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -54067,8 +53592,6 @@
         "s:apps/schema-union-widening.ts#refText.ref"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -54171,7 +53694,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54180,7 +53702,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 65,
+      "line": 62,
       "name": "TsLeanProofs.SecurityLabel.add_str_mem",
       "statement": "∀ (s : TsLean.JsSet) (v c : TsLean.JsString),\n  TsLean.JsKey.str c ∈ (s.add (TsLean.JsKey.str v)).entries ↔ TsLean.JsKey.str c ∈ s.entries ∨ c = v",
       "status": "PROVEN"
@@ -54202,7 +53724,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54246,7 +53767,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 195,
+      "line": 192,
       "name": "TsLeanProofs.SecurityLabel.compareLabels_equal",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i : Int),\n  a.level = TsLean.JsNum.int i →\n    b.level = TsLean.JsNum.int i →\n      (∀ (y : TsLean.JsString), y ∈ b.compartments → y ∈ a.compartments) →\n        (∀ (y : TsLean.JsString), y ∈ a.compartments → y ∈ b.compartments) →\n          TsLeanCorpus.Apps.SecurityLabel.compareLabels a b = pure (TsLean.JsString.ofUtf16 \"Equal\")",
       "status": "PROVEN"
@@ -54266,7 +53787,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54277,7 +53797,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 103,
+      "line": 100,
       "name": "TsLeanProofs.SecurityLabel.covers_eq",
       "statement": "∀ {ε : Type} (wider narrower : List TsLean.JsString),\n  TsLeanCorpus.Apps.SecurityLabel.covers wider narrower = pure (narrower.all fun c => decide (c ∈ wider))",
       "status": "PROVEN"
@@ -54317,7 +53837,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 137,
+      "line": 134,
       "name": "TsLeanProofs.SecurityLabel.covers_of_not_subset",
       "statement": "∀ {ε : Type} (wider narrower : List TsLean.JsString),\n  (¬∀ (y : TsLean.JsString), y ∈ narrower → y ∈ wider) →\n    TsLeanCorpus.Apps.SecurityLabel.covers wider narrower = pure false",
       "status": "PROVEN"
@@ -54337,7 +53857,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54357,7 +53876,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 118,
+      "line": 115,
       "name": "TsLeanProofs.SecurityLabel.covers_of_subset",
       "statement": "∀ {ε : Type} (wider narrower : List TsLean.JsString),\n  (∀ (y : TsLean.JsString), y ∈ narrower → y ∈ wider) →\n    TsLeanCorpus.Apps.SecurityLabel.covers wider narrower = pure true",
       "status": "PROVEN"
@@ -54374,7 +53893,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 94,
+      "line": 91,
       "name": "TsLeanProofs.SecurityLabel.everyM_pure",
       "statement": "∀ {ε α : Type} (xs : List α) (f : α → Bool), TsLean.Array.everyM (fun c => pure (f c)) xs = pure (xs.all f)",
       "status": "PROVEN"
@@ -54391,7 +53910,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 327,
+      "line": 324,
       "name": "TsLeanProofs.SecurityLabel.filterM_pure",
       "statement": "∀ {ε α : Type} (xs : List α) (q : α → Bool), TsLean.Array.filterM (fun x => pure (q x)) xs = pure (List.filter q xs)",
       "status": "PROVEN"
@@ -54400,7 +53919,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54409,7 +53927,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 78,
+      "line": 75,
       "name": "TsLeanProofs.SecurityLabel.foldl_add_str_mem",
       "statement": "∀ (xs : List TsLean.JsString) (s : TsLean.JsSet) (c : TsLean.JsString),\n  TsLean.JsKey.str c ∈ (List.foldl TsLean.JsSet.add s (List.map TsLean.JsKey.str xs)).entries ↔\n    TsLean.JsKey.str c ∈ s.entries ∨ c ∈ xs",
       "status": "PROVEN"
@@ -54418,7 +53936,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54427,7 +53944,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 86,
+      "line": 83,
       "name": "TsLeanProofs.SecurityLabel.has_ofValues_str",
       "statement": "∀ (wider : List TsLean.JsString) (c : TsLean.JsString),\n  (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str wider)).has (TsLean.JsKey.str c) = decide (c ∈ wider)",
       "status": "PROVEN"
@@ -54436,7 +53953,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54445,7 +53961,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 60,
+      "line": 57,
       "name": "TsLeanProofs.SecurityLabel.has_str_iff",
       "statement": "∀ (s : TsLean.JsSet) (c : TsLean.JsString), s.has (TsLean.JsKey.str c) = true ↔ TsLean.JsKey.str c ∈ s.entries",
       "status": "PROVEN"
@@ -54495,7 +54011,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 255,
+      "line": 252,
       "name": "TsLeanProofs.SecurityLabel.join_dominates_left",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i j : Int),\n  a.level = TsLean.JsNum.int i →\n    b.level = TsLean.JsNum.int j →\n      (do\n          let m ← TsLeanCorpus.Apps.SecurityLabel.join a b\n          TsLeanCorpus.Apps.SecurityLabel.labelDominates m a) =\n        pure true",
       "status": "PROVEN"
@@ -54545,7 +54061,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 268,
+      "line": 265,
       "name": "TsLeanProofs.SecurityLabel.join_dominates_right",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i j : Int),\n  a.level = TsLean.JsNum.int i →\n    b.level = TsLean.JsNum.int j →\n      (do\n          let m ← TsLeanCorpus.Apps.SecurityLabel.join a b\n          TsLeanCorpus.Apps.SecurityLabel.labelDominates m b) =\n        pure true",
       "status": "PROVEN"
@@ -54593,7 +54109,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 242,
+      "line": 239,
       "name": "TsLeanProofs.SecurityLabel.join_eq",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i j : Int),\n  a.level = TsLean.JsNum.int i →\n    b.level = TsLean.JsNum.int j →\n      TsLeanCorpus.Apps.SecurityLabel.join a b =\n        pure\n          { compartments := TsLeanProofs.SecurityLabel.dedupStrings (a.compartments ++ b.compartments),\n            level := TsLean.JsNum.int (if i ≤ j then j else i) }",
       "status": "PROVEN"
@@ -54640,7 +54156,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 314,
+      "line": 311,
       "name": "TsLeanProofs.SecurityLabel.join_frac_level_fails",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (j : Int),\n  a.level = TsLean.JsNum.frac →\n    b.level = TsLean.JsNum.int j →\n      TsLeanCorpus.Apps.SecurityLabel.join a b = TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
@@ -54662,7 +54178,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54682,7 +54197,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 299,
+      "line": 296,
       "name": "TsLeanProofs.SecurityLabel.join_nan_level_not_dominates",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel),\n  a.level = TsLean.JsNum.nan →\n    (do\n        let m ← TsLeanCorpus.Apps.SecurityLabel.join a b\n        TsLeanCorpus.Apps.SecurityLabel.labelDominates m a) =\n      pure false",
       "status": "PROVEN"
@@ -54703,7 +54218,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54714,7 +54228,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 286,
+      "line": 283,
       "name": "TsLeanProofs.SecurityLabel.join_witness",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SecurityLabel.join { compartments := [TsLean.JsString.ofUtf16 \"A\"], level := TsLean.JsNum.int 2 }\n      { compartments := [TsLean.JsString.ofUtf16 \"B\"], level := TsLean.JsNum.int 1 } =\n    pure { compartments := [TsLean.JsString.ofUtf16 \"A\", TsLean.JsString.ofUtf16 \"B\"], level := TsLean.JsNum.int 2 }",
       "status": "PROVEN"
@@ -54734,7 +54248,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54745,7 +54258,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 184,
+      "line": 181,
       "name": "TsLeanProofs.SecurityLabel.labelDominates_nan_level",
       "statement": "∀ {ε : Type} (cs : List TsLean.JsString),\n  TsLeanCorpus.Apps.SecurityLabel.labelDominates { compartments := cs, level := TsLean.JsNum.nan }\n      { compartments := cs, level := TsLean.JsNum.nan } =\n    pure false",
       "status": "PROVEN"
@@ -54794,7 +54307,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 152,
+      "line": 149,
       "name": "TsLeanProofs.SecurityLabel.labelDominates_of_dominates",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel),\n  TsLeanProofs.SecurityLabel.LevelGe a b →\n    (∀ (y : TsLean.JsString), y ∈ b.compartments → y ∈ a.compartments) →\n      TsLeanCorpus.Apps.SecurityLabel.labelDominates a b = pure true",
       "status": "PROVEN"
@@ -54835,7 +54348,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 173,
+      "line": 170,
       "name": "TsLeanProofs.SecurityLabel.labelDominates_refl",
       "statement": "∀ {ε : Type} (a : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i : Int),\n  a.level = TsLean.JsNum.int i → TsLeanCorpus.Apps.SecurityLabel.labelDominates a a = pure true",
       "status": "PROVEN"
@@ -54851,7 +54364,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 232,
+      "line": 229,
       "name": "TsLeanProofs.SecurityLabel.max_int",
       "statement": "∀ {ε : Type} (i j : Int),\n  TsLean.Math.max [TsLean.JsNum.int i, TsLean.JsNum.int j] = pure (TsLean.JsNum.int (if i ≤ j then j else i))",
       "status": "PROVEN"
@@ -54872,7 +54385,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -54900,7 +54412,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 335,
+      "line": 332,
       "name": "TsLeanProofs.SecurityLabel.meet_eq",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i j : Int),\n  a.level = TsLean.JsNum.int i →\n    b.level = TsLean.JsNum.int j →\n      TsLeanCorpus.Apps.SecurityLabel.meet a b =\n        pure\n          {\n            compartments :=\n              TsLeanProofs.SecurityLabel.dedupStrings\n                (List.filter (fun c => decide (c ∈ b.compartments)) a.compartments),\n            level := TsLean.JsNum.int (if i ≤ j then i else j) }",
       "status": "PROVEN"
@@ -54950,7 +54462,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 349,
+      "line": 346,
       "name": "TsLeanProofs.SecurityLabel.meet_lower_bound_left",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i j : Int),\n  a.level = TsLean.JsNum.int i →\n    b.level = TsLean.JsNum.int j →\n      (do\n          let m ← TsLeanCorpus.Apps.SecurityLabel.meet a b\n          TsLeanCorpus.Apps.SecurityLabel.labelDominates a m) =\n        pure true",
       "status": "PROVEN"
@@ -55000,7 +54512,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 361,
+      "line": 358,
       "name": "TsLeanProofs.SecurityLabel.meet_lower_bound_right",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (i j : Int),\n  a.level = TsLean.JsNum.int i →\n    b.level = TsLean.JsNum.int j →\n      (do\n          let m ← TsLeanCorpus.Apps.SecurityLabel.meet a b\n          TsLeanCorpus.Apps.SecurityLabel.labelDominates b m) =\n        pure true",
       "status": "PROVEN"
@@ -55009,7 +54521,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55018,7 +54529,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 215,
+      "line": 212,
       "name": "TsLeanProofs.SecurityLabel.mem_dedupStrings",
       "statement": "∀ (xs : List TsLean.JsString) (c : TsLean.JsString), c ∈ TsLeanProofs.SecurityLabel.dedupStrings xs ↔ c ∈ xs",
       "status": "PROVEN"
@@ -55034,7 +54545,7 @@
       "file": "proof/TsLeanProofs/SecurityLabel.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 237,
+      "line": 234,
       "name": "TsLeanProofs.SecurityLabel.min_int",
       "statement": "∀ {ε : Type} (i j : Int),\n  TsLean.Math.min [TsLean.JsNum.int i, TsLean.JsNum.int j] = pure (TsLean.JsNum.int (if i ≤ j then i else j))",
       "status": "PROVEN"
@@ -55043,8 +54554,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -55072,7 +54581,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55100,7 +54608,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 127,
+      "line": 124,
       "name": "TsLeanProofs.SecurityLabel.subset_of_covers",
       "statement": "∀ {ε : Type} (wider narrower : List TsLean.JsString),\n  TsLeanCorpus.Apps.SecurityLabel.covers wider narrower = pure true → ∀ (y : TsLean.JsString), y ∈ narrower → y ∈ wider",
       "status": "PROVEN"
@@ -55126,7 +54634,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55181,8 +54688,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -55219,8 +54724,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -55257,8 +54760,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -55449,7 +54950,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55531,11 +55031,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -55564,7 +55060,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55594,11 +55089,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -55639,7 +55130,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55683,7 +55173,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55716,7 +55205,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55760,7 +55248,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -55804,7 +55291,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -56841,8 +56327,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -56874,8 +56358,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -56907,8 +56389,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -56939,8 +56419,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -56972,8 +56450,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -57005,8 +56481,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
@@ -57035,11 +56509,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -57094,11 +56564,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -57181,11 +56647,7 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [
         "model-fault"
       ],
@@ -57246,7 +56708,6 @@
         "a:trust-28"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57291,7 +56752,6 @@
         "a:trust-28"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57600,7 +57060,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57617,11 +57076,7 @@
     {
       "about": [],
       "assumptions": [],
-      "axioms": [
-        "Classical.choice",
-        "Quot.sound",
-        "propext"
-      ],
+      "axioms": [],
       "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/VisibleFields.lean",
@@ -57662,7 +57117,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57680,7 +57134,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57698,7 +57151,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57716,7 +57168,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -57733,7 +57184,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57751,8 +57201,6 @@
       "about": [],
       "assumptions": [],
       "axioms": [
-        "Classical.choice",
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [],
@@ -57842,7 +57290,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -57873,7 +57320,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
@@ -58024,7 +57470,6 @@
         "a:realm.8"
       ],
       "axioms": [
-        "Classical.choice",
         "Quot.sound",
         "propext"
       ],
