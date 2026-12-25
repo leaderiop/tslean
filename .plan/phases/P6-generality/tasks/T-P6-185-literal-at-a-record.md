@@ -3,7 +3,7 @@ id: T-P6-185
 title: "An object literal at a `Record<string, V>` is refused (TSL-E512)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf167-impl-T-P6-185
 claimed_at: 2026-12-25T06:10Z
 size: M
@@ -88,3 +88,14 @@ export const lit = (n: number): Record<string, number> => ({ k: n })
 - Deviations: 1. `convert.ts` left the touches at the claim. 2. Added by §6.3 amendments: `packages/front/test/lower-expr.test.ts`, the generality census, `qadi.json` (after T-P6-160, which held it, was done). 3. `vitest.config.ts`: one `SPAWNING_TESTS` entry. 4. Instruction 2 asks for the last value of a repeated key: TypeScript refuses a repeated key (TS1117), so no row can hold one; `Object.fromEntries` keeps the last value at the first place.
 - Open, each refused loudly: a call the checker types by the literal (`ns.map((x) => ({ k: x }))` at `Record<string, number>[]`, `new Map([["k", { a: n }]])` at a map of records), `{ k: n } as const`, and a spread of a literal in such a literal, `TSL-E512`. Not filed.
 - Next: the reviewer runs the `packages/front` and `packages/translate` suites once.
+
+### 2026-12-25T08:26Z · wf167-rev-T-P6-185 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **1 (blocking).** `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 1 on the rebased tree: `packages/tsir/test/walk-guard.test.ts` rejects `"k" in body` in `landedFunctionType` (`packages/front/src/lower/expr.ts:3613`), a banned structural discriminator (T-P0-38). It passes alone with `main`'s `expr.ts`. Tell the two bodies apart by `Array.isArray(body)`; do not add an exemption to the guard. Run the whole guard line above before review.
+  - [ ] **2.** A function with literals of different keys stays refused, `TSL-E103`, though the position demands the map: `const f: (x: number) => Record<string, number> = (x) => (x > 0 ? { k: x } : { l: x })`, also with `{}`, and with a block of two `return`s. The checker's own type of the lambda is then a union with no TSIR type, and `landedFunctionType` needs `own.k === "fn"`. Spec 008 and CCR-EL-391 say that a function that holds such a literal takes the type its position demands. Either type the lambda by its parameters and the demanded result there (with rows in `input.ts`, Node against Lean), or state the limit in both spec entries and pin it with a row in `refused.ts`.
+- Approved otherwise. Read against Instructions 1 to 3; deviations 1 to 4 accepted: TS1117 also refuses a repeated key written `[K]` with a constant `K`, reproduced.
+- Added by the reviewer: `asConstAngle` in `refused.ts` (`<const>{ k: n }`), which kills the mutant that ignores a `<const>` assertion.
+- Probes: about 140 throwaway functions, extracted and translated here and with `main`'s `expr.ts`: none emitted on `main` is refused here. The 18 of the first set and the 27 of the second that emit and compare were run in Node and in Lean, no difference (number-literal keys `0x10` and `1e21`, the array-index bound 4294967294, unicode keys, a literal at `??`, union variants, nils, spreads, generic calls); a few emitted ones (`Box<R>`, an enum value, a promise, an opaque `Object.entries`) and the third set were compared by outcome only. A value that may hold an unseen key stays `TSL-E305` in every holder.
+- Mutations: 30 of the reviewer's own, 25 killed at once, 1 by the added row. 4 survivors, none with a reachable input found: a doubly nested option, a demanded type with an embedded diagnostic, any index signature instead of a string one, a refused `Object.fromEntries` call.
+- Pre-merge gate on the tree rebased onto `979787435` (code tree of commit `f33572e60`): `packages/front` → exit 0, 10210 passed (record 184e73d873f916c0); `packages/translate` → exit 0, 4050 passed (record 4634a5aecf2d19c1); the static steps of §9.2 → exit 0; steps 53, 71 (both), 72, 73, 74, 86, 88, 89 → exit 0; typecheck, hygiene, check-plan, touches-diff, registries, links, ccr, drt `--check-fresh` → exit 0; the 8 extra test files → exit 0, 312 passed; the guards → exit 1 (finding 1). R4: both censuses are fresh, nothing to regenerate.
+- Next: the implementer fixes 1 and 2; the next review runs the guards, the task's tests, the mutants of `landedFunctionType` and the two suites again.
