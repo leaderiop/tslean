@@ -15,10 +15,15 @@ touches:
   - "packages/translate/test/variant-in-tuple.test.ts"
   - "packages/translate/test/fixtures/variant-in-tuple/**"
   - "fixtures/README.md"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/convert.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-386                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-166 — a variant of a tagged union in a tuple literal
