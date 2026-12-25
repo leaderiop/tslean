@@ -3,7 +3,7 @@ id: T-P6-191
 title: "A present value a false predicate claims is a nil is tested as that nil, not by its value"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf165-impl-T-P6-191
 claimed_at: 2026-12-25T06:00Z
 size: S
@@ -57,9 +57,9 @@ The emission reads such an operand where it is held (`{ held: true }`), so `narr
 2. Test the value the place holds, or check the claim as `narrowedNil` does. Make `Run.claimsNil` follow the choice: where the emission gives Node's answer, the constant is emitted again.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/tested-claimed-nil.test.ts packages/translate/test/claimed-nil-constant.test.ts` → exit 0, every row run in Node and in the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/tested-claimed-nil.test.ts packages/translate/test/claimed-nil-constant.test.ts` → exit 0, every row run in Node and in the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -67,3 +67,33 @@ The emission reads such an operand where it is held (`{ held: true }`), so `narr
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T06:26Z · wf165-impl-T-P6-191 · in-progress → review
+- Did:
+  - `expr.ts#narrowedPayload` checks a read narrowed to a nil whatever reads it: `held` now only keeps the payload of an option from being narrowed. One rule for truthiness, `===` / `!==`, `typeof`, an operand of a tested `&&` / `||`, a loop test and a `switch`, for a local, a field, a tuple member, an array element and a unit of a string. A false claim is a model failure where it is read; the exception of T-P6-179 in `typeTest` is gone. The `eq` form no longer reads a local claimed a nil as the raw option.
+  - Chosen: check the claim, not test the stored value. `x === y` with a claimed `x` has no emission at the declared type for a record or a `T | null | undefined`, so testing the value would have needed the check there anyway.
+  - Same defect, second cause: `truthiness` folded a string or number literal type to a constant, so `isEmpty(x) ? (x ? 1 : 2) : 0` with `(x: string): x is ""` gave 2 for `"q"` (Node 1); the same for `x is 0`, an option, a local and a `filter` at the literal, `x || y` and `x as ""`. A literal is now tested by its value, as its kind is.
+  - `Run.claimsNil` needed no change of behaviour (comment only): a constant with a false claim stays `TSL-E502`, and Lean now rejects each of them. The 7 `wrong…` constants are renamed `lied…`.
+- Red first: before the change a probe over every function of the fixture gave 134 wrong values in 532 calls; after it, none.
+- Sweep for other places: reads through `unknown`, casts, `? :`, `??`, closures, claims of one nil out of two, of a kind and of a literal were probed. Left as they were, because they are loud: `x || y` and `x && y` as a VALUE with a claimed nil on the left (`TSL-E500`) and `x as null` (`TSL-E512`), pinned by a test.
+- Acceptance, on the branch rebased onto `7ff15c6c4`:
+  - `npx vitest run packages/translate/test/tested-claimed-nil.test.ts packages/translate/test/claimed-nil-constant.test.ts` → exit 0, 6 passed (run with the affected files below)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below, 9 of 9 killed
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates, rebased tree: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `gen-loop-examples.mjs --check`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-191` → each exit 0. The ten static steps of §9.2 rule 3 → exit 3 (its pass).
+- Affected tests: 127 files (all `mutation-expr-s*`, `mutation-stmt*`, `mutation-model-run*`, every `*guard*`, the narrowing, nil, literal, union, loop and similar files, `tests/vitest-projects`) → exit 0, 1967 passed. The package suite was not run (§9.2 rule 1).
+- Mutants (T = `tested-claimed-nil`, S = `mutation-expr-s06`):
+  - no nil checked when held → T; `null` not checked when held → T; `undefined` not checked when held → T
+  - the payload of a held option narrowed → `truthiness-of-narrowed-unions`, `value-of-narrowed-unions`, `typeof-of-narrowed-option`
+  - `eq` reads a claimed local raw → T
+  - string literal folded → T, S; number literal folded → T, S
+  - `typeTest` operand not held → `value-of-narrowed-unions`, `typeof-of-narrowed-option`
+  - `claimsNil`: a held read judged by its landing → `claimed-nil-constant`
+- Regenerated artifacts: unchanged. Baseline-only: yes (no failure). Flakes: none.
+- Deviations:
+  1. `touches` + `mutation-expr-s06.test.ts`, `mutation-expr-s07.test.ts` (plan commit `7ff15c6c4`): three tests pinned the folded literal. The arm that binds `_` is now covered by a union with an array member.
+  2. The literal case is beyond the title; it is the same silent wrong value and one line, so it was not filed apart.
+  3. The rebase stopped on `fixtures/README.md` (append-only; all rows kept).
+- hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with `tsl/T-P6-184-nilable-operand`). That branch has uncommitted work in `landedTest` / `valueLogic`, which this one does not touch.
+- Open: none. / Next: T-P6-184's `kindTruthiness` tests a literal as its kind for one form; `truthiness` now does so everywhere, so it may become unnecessary.
