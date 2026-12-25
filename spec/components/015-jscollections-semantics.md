@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-12-25): CCR-EL-389 — T-P6-181 (ADR-EL-012) judges the element type of `Set.has`, the key type of `Map.get` and `Map.new:entries`, and their arguments, by the kind of their Lean carrier (§2, §3): a string, number or boolean literal, a union of string literals and a string enum are read as their kind. Until now `has` and `get` over such a type were opaque externals and `new Map(entries)` was TSL-E205. No modelled operation changes. |
 > | Change History | 1.8 (2026-12-22): CCR-EL-354 — T-P2-138 (ADR-EL-012) names the call form of `m.get(k)` on a `Map` or `ReadonlyMap` (§2): `Map.get`, emitted as `TsLean.JsMap.get` over string and boolean keys and the fallible `TsLean.JsMap.getM` over number keys (§1), a stored `undefined` and an absent key joined into one option. Until now the call was an opaque external. A map whose values may be `null` keeps the opaque external, and so does a map keyed by a literal type. No modelled operation changes. |
 > | Change History | 1.7 (2026-12-18): CCR-EL-342 — T-P6-46 (ADR-EL-001, ADR-EL-009) adds the call forms of a string-keyed plain object (§5; a `Record<string, V>` or a string index signature, the TSIR `map` marked `plain`, T-P2-158): `Object.entries(o)` is `Object.entries:record` (`TsLean.JsMap.ownEntries`, the own `[key, value]` pairs, ECMA-262 §20.1.2.5) and `Object.fromEntries(xs)` over an array of `[string, V]` pairs is `Object.fromEntries:record` (`TsLean.JsMap.fromEntries`, §20.1.2.7: a later duplicate key overwrites the value at the first key's position). The carrier keeps its own keys in [[OwnPropertyKeys]] order (§10.1.11.1: array-index names first, ascending, then creation order), which `fromEntries` establishes and `ownEntries` reads (`ownKeyOrder_idem`, `fromEntries_ordered`). A key that is not a string, an iterable that is not an array and a value of another type keep the opaque external; an ES `Map` is never routed through these forms. |
 > | Change History | 1.6 (2026-12-16): CCR-EL-319 — T-P0-77 names the call form of the `in` operator over the carrier `TsLean.Unknown` (§5; EL-COMP-008 `TSL-E201`): `k in v`, where `v` is a local read typed `unknown` that the checker narrowed to an object and `k` is a string, is `Reflect.has:unknown` (`TsLean.Unknown.hasProperty`, ECMA-262 §13.10.1 and §28.1.9), a model failure where the carrier erased the answer; a source `Reflect.has(v, k)` call stays realm-refused `TSL-E310`; the other rows are unchanged. |
@@ -72,15 +73,20 @@ the `Map` rows:
 
 | Form | Source | Emission |
 | --- | --- | --- |
-| `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` keyed by strings, numbers or booleans whose values are never `null`, `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined` |
+| `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind (string, number or boolean, below) and whose values are never `null`, `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined` |
 | `Map.new` | `new Map()` | `JsMap.empty` |
 | `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` of the constructed map's key and value types | `JsMap.copy m` |
-| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples of the constructed map's key and value types, `K` a string, number or boolean | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
+| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples, `V` the constructed map's value type, `K` of the kind of its key type (string, number or boolean, below) | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
+
+The **kind** of a type is that of the Lean value that carries it: a string literal, a union of
+string literals and a string enum are strings, a number literal is a number, a boolean literal
+is a boolean, and aliases are followed (T-P6-181). An option, a union of several kinds, a
+record or a `bigint` has none.
 
 `m.get(k)` (ECMA-262 §24.1.3.6) answers the value stored at the key, or `undefined`. JavaScript
 has one `undefined`, so a stored `undefined` and an absent key are the same result. A value
-that may be `null` would make `null` and the absent `undefined` one Lean value: that call, and
-one on a map keyed by a literal type, stays an opaque external (T-P2-138). The array or record
+that may be `null` would make `null` and the absent `undefined` one Lean value: that call
+stays an opaque external (T-P2-138). The array or record
 returned is the stored one: writing it in place is governed by EL-COMP-007 §4a (*The write-back
 of a map entry*), which the form does not change.
 
@@ -95,7 +101,8 @@ Every other argument is refused **TSL-E205** (EL-COMP-008) with a detail that na
 kind: a string (iterating one, code units or code points, is EL-COMP-012's decision), an
 iterator or other non-array iterable (a `Set`, a `Map` as entries, `m.keys()`), an
 undefined, null or optional argument, a non-`[K, V]` array, or a mismatched element type
-(an argument whose key or value type differs from the constructed map's). A `tsir/0.2`
+(an argument whose key or value type differs from the constructed map's; the keys of an
+entries array differ when their kind does). A `tsir/0.2`
 document is decoded by the same rules (EL-COMP-005 §8.2).
 
 ## 3. `Set`
@@ -107,8 +114,8 @@ duplicated value, `add` on a present value is a no-op that preserves order,
 follow §2's rows, and mutation is modeled as functional updates under
 ADR-EL-012. Set union/intersection/difference (ES2024) are refused in v0 (§6).
 
-`s.has(v)` on a `Set` or `ReadonlySet` of strings or booleans is a translator
-row onto `JsSet.has` with the argument wrapped in the key the element type
+`s.has(v)` on a `Set` or `ReadonlySet` whose element type has the kind string or
+boolean (§2), `v` of the same kind, is a translator row onto `JsSet.has` with the argument wrapped in the key the element type
 names (`JsKey.str`/`JsKey.bool`); over numbers it is the fallible `JsSet.hasM`
 (§1). A set of another element type (records: identity-keyed, EL-COMP-007
 R-Identity; unions) keeps the opaque external (T-P2-22).

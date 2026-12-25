@@ -312,8 +312,17 @@ describe("the string, Math and Set.has forms (T-P2-63)", () => {
     for (const elem of [str, num, bool]) expect(has(set(elem), elem)).toBe("Set.has")
     expect(has(null, num)).toBe("refused: the receiver is not a set value")
     expect(has(arr(num), num)).toBe("refused: the receiver is not a set value")
-    expect(has(set(lit(1)), num)).toBe("refused: a `Set.prototype.has` over an element type that is not string, number or boolean")
-    expect(has(set(num), lit(1))).toBe("refused: a `Set.prototype.has` argument of another kind than the element type")
+    // a literal is its kind, as the element type and as the argument (T-P6-181)
+    for (const [value, kind] of [[1, num], ["a", str], [true, bool]] as const) {
+      expect(has(set(lit(value)), lit(value))).toBe("Set.has")
+      expect(has(set(lit(value)), kind)).toBe("Set.has")
+      expect(has(set(kind), lit(value))).toBe("Set.has")
+    }
+    const color = ref("t:a.ts#Color")
+    const enums: TypeResolver = { resolve: (t) => t, enumerates: (t) => t === color }
+    expect(formById("Set.has").accepts(recv(set(color), [str]), enums)).toBeUndefined()
+    expect(has(set(ref("t:a.ts#R")), ref("t:a.ts#R"))).toBe("refused: a `Set.prototype.has` over an element type that is not string, number or boolean")
+    expect(has(set(lit(1)), lit("1"))).toBe("refused: a `Set.prototype.has` argument of another kind than the element type")
     expect(has(set(bool), str)).toBe("refused: a `Set.prototype.has` argument of another kind than the element type")
     expect(formById("Set.has").accepts(recv(set(num), []), identity)).toBe("a `Set.prototype.has` argument of another kind than the element type")
   })
@@ -365,6 +374,13 @@ describe("the Map and Set constructor forms (T-P2-63)", () => {
     expect(newMap(arr(str))).toBe("refused: a mismatched element type: the array's elements are not [key, value] tuples")
     expect(newMap(arr(tuple(str, str)))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
     expect(newMap(arr(tuple(num, num)))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
+    // the keys are compared by their Lean carrier (T-P6-181), the values by their type
+    for (const [value, kind] of [[1, num], ["a", str], [true, bool]] as const) {
+      expect(newMap(arr(tuple(lit(value), num)), map(lit(value), num))).toBe("Map.new:entries")
+      expect(newMap(arr(tuple(lit(value), num)), map(kind, num))).toBe("Map.new:entries")
+      expect(newMap(arr(tuple(lit(value), str)), map(lit(value), num))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
+    }
+    expect(newMap(arr(tuple(lit("1"), num)), map(lit(1), num))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
     const rec = ref("t:a.ts#R")
     expect(newMap(arr(tuple(rec, num)), map(rec, num))).toBe("refused: a Map key type that is not string, number or boolean (the entries form builds `JsKey`s)")
     expect(newMap(arr(tuple(str, num)), map(rec, num))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")

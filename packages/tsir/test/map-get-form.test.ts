@@ -44,6 +44,15 @@ describe("the Map.get form (T-P2-138)", () => {
     expect(get(map(str, num), [ref("t:a.ts#Color")], opt(num))).toBe("Map.get")
   })
 
+  it("is selected for a key type that is a literal or a string enum, read as its kind (T-P6-181)", () => {
+    const lit = (value: string | number | boolean): TsirType => ({ k: "lit", value })
+    for (const [key, kind, other] of [[lit("a"), str, num], [lit(1), num, str], [lit(true), bool, str], [ref("t:a.ts#Color"), str, bool]] as const) {
+      expect(get(map(key, num), [key], opt(num)), JSON.stringify(key)).toBe("Map.get")
+      expect(get(map(key, num), [kind], opt(num)), JSON.stringify(key)).toBe("Map.get")
+      expect(get(map(key, num), [other], opt(num)), JSON.stringify(key)).toBe(KIND)
+    }
+  })
+
   it("over values `V | undefined` the result is that one option (an alias of it too)", () => {
     expect(get(map(str, opt(num)), [str], opt(num))).toBe("Map.get")
     expect(get(map(str, ref("t:a.ts#Maybe")), [str], opt(num))).toBe("Map.get")
@@ -59,7 +68,8 @@ describe("the Map.get form (T-P2-138)", () => {
   it("refuses a receiver that is not a map, another key type, another argument kind and an argument count that is not one", () => {
     expect(get(null, [str], opt(num))).toBe("the receiver is not a map value")
     expect(get({ k: "set", elem: str }, [str], opt(num))).toBe("the receiver is not a map value")
-    expect(get(map({ k: "lit", value: "a" }, num), [{ k: "lit", value: "a" }], opt(num))).toBe(KEY)
+    expect(get(map({ k: "bigint" }, num), [{ k: "bigint" }], opt(num))).toBe(KEY)
+    expect(get(map(ref("t:a.ts#R"), num), [ref("t:a.ts#R")], opt(num))).toBe(KEY)
     expect(get(map(str, num), [num], opt(num))).toBe(KIND)
     expect(get(map(num, num), [opt(num)], opt(num))).toBe(KIND)
     expect(formById("Map.get").accepts({ receiver: map(str, num), args: [], result: opt(num) }, types)).toBe(KIND)

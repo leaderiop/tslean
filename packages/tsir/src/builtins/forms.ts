@@ -511,29 +511,31 @@ function sameSetElement(source: TsirType, result: TsirType, types: TypeResolver)
 
 const NOT_A_MAP = "a mismatched element type: the constructed Map's key or value type is not one the model represents (a Map key or value that maps to no TSIR type)"
 const NOT_A_SET = "a mismatched element type: the constructed Set's element type is not one the model represents (an element that maps to no TSIR type)"
-const MAP_KEY_KINDS: ReadonlySet<string> = new Set(["str", "num", "bool"])
 
-/** Whether `arg` is an array of `[K, V]` tuples of the constructed map's own key and value types, with a key kind the
- * facade wraps (`JsKey`): `"ok"` or the reason. */
+/** Whether `arg` is an array of `[K, V]` tuples whose keys are carried as the constructed map's (`conversionKind`: a kind
+ * the facade wraps in a `JsKey`, a literal of it included, T-P6-181) and whose values are of its value type: `"ok"` or
+ * `"mismatch"`. */
 function entriesOf(arg: TsirType, result: Extract<TsirType, { readonly k: "map" }>, types: TypeResolver): "ok" | "mismatch" {
   const source = types.resolve(arg)
   if (source.k !== "array") return "mismatch"
   const entry = types.resolve(source.elem)
   if (entry.k !== "tuple" || entry.elems.length !== 2) return "mismatch"
-  if (!sameType(entry.elems[0]!, result.key, types) || !sameType(entry.elems[1]!, result.value, types)) return "mismatch"
-  return MAP_KEY_KINDS.has(types.resolve(result.key).k) ? "ok" : "mismatch"
+  if (!sameType(entry.elems[1]!, result.value, types)) return "mismatch"
+  const kind = conversionKind(result.key, types)
+  return kind !== undefined && conversionKind(entry.elems[0]!, types) === kind ? "ok" : "mismatch"
 }
 
 /** Why a `Map#get` call is not the `Map.get` form, or `undefined` (T-P2-138). The key is one the facade wraps (`JsKey`) and
- * the argument a value of that kind (a literal of it or a string enum included: the same Lean carrier). The result is
- * the value type or `undefined`, one option: a value `V | undefined` has one absent value in JavaScript, so its option is
- * the result (the emitter joins the two), and a value holding `null` stays opaque (`null` and the absent `undefined`
- * would become one value). */
+ * the argument a value of that kind (in both places a literal or a string enum included: the same Lean carrier,
+ * T-P6-181). The result is the value type or `undefined`, one option: a value `V | undefined` has one absent value in
+ * JavaScript, so its option is the result (the emitter joins the two), and a value holding `null` stays opaque (`null`
+ * and the absent `undefined` would become one value). */
 function mapGetRejection(call: FormCall, types: TypeResolver): string | undefined {
   const map = call.receiver === null ? undefined : types.resolve(call.receiver)
   if (map === undefined || map.k !== "map") return "the receiver is not a map value"
-  if (!MAP_KEY_KINDS.has(map.key.k)) return "a `Map.prototype.get` over a key type that is not string, number or boolean"
-  if (call.args[0] === undefined || conversionKind(call.args[0], types) !== map.key.k) return "a `Map.prototype.get` argument of another kind than the key type"
+  const kind = conversionKind(map.key, types)
+  if (kind === undefined) return "a `Map.prototype.get` over a key type that is not string, number or boolean"
+  if (call.args[0] === undefined || conversionKind(call.args[0], types) !== kind) return "a `Map.prototype.get` argument of another kind than the key type"
   const value = types.resolve(map.value)
   if (value.k === "option" && value.none !== "undef") return "a `Map.prototype.get` over values that may be `null` (`null` and the absent `undefined` would become one value)"
   const result = types.resolve(call.result)
@@ -580,7 +582,7 @@ function mapConstructorRejection(arg: TsirType, result: Extract<TsirType, { read
   if (source.k === "array") {
     const entry = types.resolve(source.elem)
     if (entry.k !== "tuple" || entry.elems.length !== 2) return "a mismatched element type: the array's elements are not [key, value] tuples"
-    if (!MAP_KEY_KINDS.has(types.resolve(result.key).k) && sameType(entry.elems[0]!, result.key, types)) return "a Map key type that is not string, number or boolean (the entries form builds `JsKey`s)"
+    if (conversionKind(result.key, types) === undefined && sameType(entry.elems[0]!, result.key, types)) return "a Map key type that is not string, number or boolean (the entries form builds `JsKey`s)"
     return "a mismatched element type: the entries' key or value type differs from the constructed Map's"
   }
   return `${constructorArgKind(source)}: \`new Map\` is modelled for no argument, a Map of the same key and value types, or an array of [key, value] tuples`
@@ -1216,14 +1218,16 @@ const FORMS: Record<FormId, CallForm> = {
   "globalThis.String": conversionForm("globalThis.String", "String"),
   "globalThis.Number": conversionForm("globalThis.Number", "Number"),
   "globalThis.Boolean": conversionForm("globalThis.Boolean", "Boolean"),
+  // `s.has(v)` (ECMA-262 §24.2.3.7): the element type and the argument are judged by their Lean carrier, a literal or a
+  // string enum as its kind (T-P6-181).
   "Set.has": {
     id: "Set.has",
     args: { min: 1, max: 1 },
-    accepts: (call) => {
+    accepts: (call, types) => {
       if (call.receiver === null || call.receiver.k !== "set") return "the receiver is not a set value"
-      const kind = call.receiver.elem.k
-      if (kind !== "str" && kind !== "num" && kind !== "bool") return "a `Set.prototype.has` over an element type that is not string, number or boolean"
-      return call.args[0]?.k === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
+      const kind = conversionKind(call.receiver.elem, types)
+      if (kind === undefined) return "a `Set.prototype.has` over an element type that is not string, number or boolean"
+      return call.args[0] !== undefined && conversionKind(call.args[0], types) === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
     },
   },
   // `m.get(k)` (ECMA-262 §24.1.3.6; T-P2-138): the value stored at the entry with key `k` (SameValueZero), or `undefined`.
