@@ -16,6 +16,11 @@ touches:
   - "packages/front/test/fixtures/element-of-narrowed-unknown/**"
   - "packages/translate/test/element-of-narrowed-unknown.test.ts"
   - "packages/translate/test/fixtures/element-of-narrowed-unknown/**"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/test/unknown-element-is-array.test.ts"
+  - "packages/front/test/fixtures/unknown-element-is-array/input.ts"
+  - "packages/front/test/fixtures/unknown-element-is-array/refused.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
