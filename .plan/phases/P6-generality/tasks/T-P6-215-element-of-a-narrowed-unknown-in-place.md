@@ -1,0 +1,58 @@
+---
+id: T-P6-215
+title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value given to a parameter typed `unknown`"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/element-of-narrowed-unknown.test.ts"
+  - "packages/front/test/fixtures/element-of-narrowed-unknown/**"
+  - "packages/translate/test/element-of-narrowed-unknown.test.ts"
+  - "packages/translate/test/fixtures/element-of-narrowed-unknown/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-215 — element of a narrowed unknown in place
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf176-impl-T-P6-210: found by the probe of that task, with no `?.` in play unless said. Loud: a located refusal.
+
+## Goal
+An element of an `unknown` value that `Array.isArray` narrowed is an `unknown` value wherever it is used.
+
+## Why
+```ts
+function show(v: unknown): string { return typeof v === "string" ? v : typeof v }
+export function read(v: unknown): string { return Array.isArray(v) ? show(v[0]) : "no" }
+```
+is refused: "`any` reached through another declaration". The same for `e.v[0]` and `xs[0][0]`. The checker narrows to `any[]`, whose element it types `any`; the front takes the narrowed list for a list of `unknown` values, and an element of it only in some positions (`v[0] === null` is accepted).
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `unknownReadType`, `narrowedUnknownElement`, `carrierFieldDeclared`, `lowerElementAccess`
+- `packages/front/test/fixtures/unknown-element-is-array/refused.ts`: what is refused on purpose (an element declared `any`)
+
+## Instructions
+1. Red first: a local, a parameter, a field and an element, each narrowed, whose element is passed, bound, returned and tested.
+2. Type the element by the receiver, a list of `unknown` values, not by the position. An element declared `any` keeps its refusal.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The reads of a list and of a record field through `?.` (T-P6-210).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
