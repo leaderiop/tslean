@@ -106,17 +106,18 @@ describe("what stays refused (T-P6-160)", () => {
 
   it("a member or a field refused for itself keeps its code", async () => {
     const e = await extracted()
-    refused(e, ["badField", "SymbolUnion"], "TSL-E102")
+    refused(e, ["badField", "SymbolUnion", "BadFieldUnion"], "TSL-E102")
+    refused(e, ["LoneNameUnion"], "TSL-E100")
     refused(e, ["inheritedName", "AccessorUnion"], "TSL-E310")
     expect(messages(e, "inheritedName")).toContain("`Object.prototype` has a member of that name")
   })
 
   it("a field a member leaves out, into a type that declares it: TSL-E305 at every depth", async () => {
     const e = await extracted()
-    const flows = ["intoRecord", "intoList", "intoFunction", "intoVariant", "intoMember", "intoLibrary", "throughUnion"]
+    const flows = ["intoRecord", "intoList", "intoFunction", "intoVariant", "intoMember", "intoSome", "intoLibrary", "throughUnion"]
     refused(e, flows, "TSL-E305")
     for (const name of flows) expect(messages(e, name), name).toContain("a member of the value's union does not declare the field")
-    expect(outcome(e, "intoNarrower")).toMatchObject({ status: "extracted" })
+    for (const name of ["intoNarrower", "fromChoice", "fromExact"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
   })
 
   it("a wider value at a member that leaves a field out: TSL-E305; at the member of every field, and a literal, none", async () => {
@@ -129,9 +130,10 @@ describe("what stays refused (T-P6-160)", () => {
 
   it("a read the checker narrowed to a member, by an assignment or a predicate: TSL-E305; the `in` operator: TSL-E201", async () => {
     const e = await extracted()
-    const reads = ["assigned", "parameter", "optionalParameter", "besideParameter", "fieldRead", "optionalFieldRead", "elementRead", "indexRead", "lambdaRead", "tupleRead", "constantRead"]
+    const reads = ["assigned", "parameter", "optionalParameter", "besideParameter", "fieldRead", "optionalFieldRead", "elementRead", "indexRead", "lambdaRead", "tupleRead", "constantRead", "chainedField", "chainedElement"]
     refused(e, reads, "TSL-E305")
     for (const name of reads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
+    expect(outcome(e, "exactRead")).toMatchObject({ status: "extracted" })
     refused(e, ["presence"], "TSL-E201")
   })
 })

@@ -59,6 +59,15 @@ export interface WithSymbol {
   readonly a: string
 }
 export type SymbolUnion = WithSymbol | { b: string }
+export interface WithBadField {
+  readonly s: symbol
+}
+export type BadFieldUnion = WithBadField | { b: string }
+type LoneName = { readonly [K in "\uD800"]: string }
+export interface WithLoneName extends LoneName {
+  readonly a: string
+}
+export type LoneNameUnion = WithLoneName | { b: string }
 
 // A field a member leaves out is never read at the type another gives it: TSL-E305.
 export interface Both {
@@ -75,6 +84,11 @@ export const intoLibrary = (x: StyleObj): readonly Both[] => Array.of<Both>(x)
 export const throughUnion = (x: string | StyleObj): string | Both => x
 export const intoNarrower = (x: { v: string; a: string } | { v: string; b: string }): { v: string } => x
 export const intoWider = (x: { a: string } | { b: string }): { a: string } | { b: string } | { c: string } => x
+export const intoSome = (x: StyleObj): { date: S; time: S } | { date: S } => x as { date: S; time: S } | { date: S }
+/** The choice is typed by its literals: another open record of the same fields. */
+export const fromChoice = (b: boolean): StyleObj => (b ? { date: "full" } : { time: "long" })
+/** An optional field of a record that is no such union is that field. */
+export const fromExact = (x: { date?: S; n: number }): { date?: S } => x
 
 // A wider value at each member: TSL-E305 where the member leaves a field out.
 export const fromDate = (x: { date: S }): StyleObj => x
@@ -103,4 +117,13 @@ export const lambdaRead = (xs: readonly StyleObj[]): readonly string[] => xs.map
 export const tupleRead = (t: readonly [StyleObj, string]): string => (isDate(t[0]) ? t[0].date : "")
 const HELD: StyleObj = { date: "full" }
 export const constantRead = (): string => (isDate(HELD) ? HELD.date : "")
+const isDateOrNone = (x: StyleObj | undefined): x is { date: S } | undefined => true
+export const chainedField = (h?: { readonly f: StyleObj }): string => (isDateOrNone(h?.f) ? (h?.f?.date ?? "") : "")
+export const chainedElement = (xs?: readonly StyleObj[]): string => (isDateOrNone(xs?.[0]) ? (xs?.[0]?.date ?? "") : "")
+/** A record that is no such union, narrowed by a predicate: not this rule's. */
+interface Dated {
+  readonly date: S
+}
+const isDated = (x: Both): x is Dated => x.date !== undefined
+export const exactRead = (x: Both): boolean => (isDated(x) ? x.date === "full" : false)
 export const presence = (x: StyleObj): boolean => "date" in x
