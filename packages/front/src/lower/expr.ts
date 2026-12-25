@@ -494,7 +494,11 @@ function declaredTypeOf(ctx: LowerContext, node: Node, shorthand?: Node): TsirTy
   // At a shorthand property `{ x }` the symbol at the name is the PROPERTY, typed as the narrowed value: the local's
   // own symbol is the shorthand's value symbol.
   const symbol = certain(() => (shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)))
-  if (symbol === undefined) return undefined
+  return symbol === undefined ? undefined : declaredSymbolType(ctx, symbol, node)
+}
+
+/** The type `symbol` is declared at, mapped at `node`; `undefined` where it has no TSIR shape. */
+function declaredSymbolType(ctx: LowerContext, symbol: SymbolRef, node: Node): TsirType | undefined {
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   if (declared === undefined) return undefined
   const mapped = mapType(ctx.types, declared, node, 0)
@@ -557,36 +561,56 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (accessor !== undefined) return accessor
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
   if (dataMember !== undefined) return dataMember
-  // The carrier field of a holder record (T-P0-79, `frame.value` of `{ readonly value: unknown; … }`) is read like a
-  // local declared `unknown`: at the kind the checker narrowed it to, through a `?.` too (T-P6-210).
+  // A property of a string-keyed plain object (T-P2-158) is read through its index signature: with
+  // `noUncheckedIndexedAccess` off the checker types `m.k` as the value, as it types `m[k]`, so the read follows the
+  // element read's rule (T-P6-27).
+  if (plainObjectReceiver(ctx, obj) && !flagEvidence(ctx).indexReads) {
+    const type = deferredType(typeAt(ctx, node))
+    const read = uncheckedIndexReadType(ctx, node, obj, type, () => useTakesAbsent(ctx, node))
+    if (read !== type && "code" in read) return read
+    return { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
+  }
+  return lowerFieldRead(ctx, node, view.expression, obj, name, optionalChain)
+}
+
+/** The read `node` of the field `name` of a record, `obj` the lowered `receiver`: the one rule of `o.f`, `o?.f`, `o["f"]` and
+ * `o?.["f"]` (T-P6-214). A field that is the `unknown` carrier (T-P0-79, `frame.value` of `{ readonly value: unknown; … }`) is
+ * read like a local declared `unknown`, at the kind the checker narrowed it to, through a `?.` too (T-P6-210). Any other field is
+ * read at the checker's type of it. */
+function lowerFieldRead(ctx: LowerContext, node: Node, receiver: Node, obj: TsirExpr, name: string, optionalChain: boolean): Lowered {
   if (carrierField(ctx, obj, name)) {
     const read = unknownReadType(ctx, node, typeAt(ctx, node))
     return "code" in read ? read : { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
   const type = deferredType(typeAt(ctx, node))
-  // A property of a string-keyed plain object (T-P2-158) is read through its index signature: with
-  // `noUncheckedIndexedAccess` off the checker types `m.k` as the value, as it types `m[k]`, so the read follows the
-  // element read's rule (T-P6-27).
-  if (plainObjectReceiver(ctx, obj) && !flagEvidence(ctx).indexReads) {
-    const read = uncheckedIndexReadType(ctx, node, obj, type, () => useTakesAbsent(ctx, node))
-    if (read !== type && "code" in read) return read
-    return { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
-  }
-  return { k: "field", obj: atOpenRecord(ctx, view.expression, obj, name, type), name, optionalChain, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
+  return { k: "field", obj: atOpenRecord(ctx, receiver, obj, name, type), name, optionalChain, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
 }
 
-/** The node whose symbol declares the place `node` reads (parentheses skipped): a name, or the property of `o.f` and `o?.f`. */
-function placeName(node: Node): Node | undefined {
+/** The symbol that declares the place `node` reads (parentheses skipped): a name's, or a member's ({@link memberSymbol}). */
+function placeSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
   const place = stripParens(node)
-  if (place.kind === SyntaxKind.Identifier) return place
-  if (place.kind !== SyntaxKind.PropertyAccessExpression) return undefined
-  return (place as unknown as { readonly name: Node }).name
+  return place.kind === SyntaxKind.Identifier ? certain(() => ctx.adapter.symbolAt(place)) : memberSymbol(ctx, place)
+}
+
+/** The property the member access `node` reads, by its name (`o.f`, `o?.f`) or by a key the program fixes (`o["f"]`, `o?.[K]`,
+ * T-P6-214): the checker narrows both spellings as one place, but has a symbol for a name only, so the key is looked up in the
+ * receiver's type, its nils left out. `undefined` for any other node, and for a key the receiver declares no property at (an
+ * element of an array). */
+function memberSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
+  if (node.kind === SyntaxKind.PropertyAccessExpression) return certain(() => ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name))
+  if (node.kind !== SyntaxKind.ElementAccessExpression) return undefined
+  const view = node as unknown as { readonly expression: Node; readonly argumentExpression: Node }
+  const key = constantKeyValue(ctx, view.argumentExpression, 0)
+  if (typeof key === "object") return undefined
+  const receiver = certain(() => ctx.adapter.typeAt(view.expression))
+  const present = receiver === undefined ? undefined : certain(() => ctx.adapter.nonNullable(receiver))
+  return present === undefined ? undefined : certain(() => ctx.adapter.properties(present)).find((property) => ctx.adapter.symbolName(property) === String(key))
 }
 
 /** The open record the place `node` reads is declared at, absent or not, alone or beside primitives (T-P6-160). */
 function declaredOpenRecord(ctx: LowerContext, node: Node): ReturnType<typeof openRecordOf> {
-  const place = placeName(node)
-  const declared = place === undefined ? undefined : declaredTypeOf(ctx, place)
+  const place = placeSymbol(ctx, node)
+  const declared = place === undefined ? undefined : declaredSymbolType(ctx, place, node)
   return declared === undefined ? undefined : openRecordOf(declared, declarations(ctx.types))
 }
 
@@ -636,11 +660,11 @@ function atOpenRecord(ctx: LowerContext, node: Node, obj: TsirExpr, name: string
   return typeKey(held) === typeKey(read) ? { ...obj, type: { k: "ref", decl: open.id } } : obj
 }
 
-/** Is `node` (`o.f`, `o?.f`) a read of a property DECLARED as a required `unknown`, the field the type mapper maps to
+/** Is `node` (`o.f`, `o?.["f"]`, {@link memberSymbol}) a read of a property DECLARED as a required `unknown`, the field the type mapper maps to
  * the carrier in a holder record (T-P0-79)? Judged on the property's declaration, without lowering `o`: where `o`'s
  * type is no holder record (an interface, an alias), it is refused TSL-E101 when `o` lowers. */
 function carrierFieldDeclared(ctx: LowerContext, node: Node): boolean {
-  const symbol = certain(() => ctx.adapter.symbolAt((node as unknown as { name: Node }).name))
+  const symbol = memberSymbol(ctx, node)
   if (symbol === undefined || ctx.adapter.symbolFacts(symbol).has("optional")) return false
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   return declared !== undefined && ctx.adapter.typeFacts(declared).has("unknown")
@@ -784,9 +808,7 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const name = recordElementKey(ctx, node, arr, view.argumentExpression, READ_KEY_ALSO)
   if (name !== undefined) {
     if (typeof name !== "string") return name
-    const optionalChain = view.questionDotToken !== undefined
-    const type = deferredType(typeAt(ctx, node))
-    return { k: "field", obj: atOpenRecord(ctx, view.expression, arr, name, type), name, optionalChain, type, span: ctxSpan(ctx, node) }
+    return lowerFieldRead(ctx, node, view.expression, arr, name, view.questionDotToken !== undefined)
   }
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index
@@ -1938,21 +1960,21 @@ function yieldsUnknownElements(ctx: LowerContext, receiver: Node): boolean {
     const checker = certain(() => ctx.adapter.typeAt(receiver))
     return declared !== undefined && isUnknownType(declared) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
   }
-  // The carrier field of a holder record narrowed to an array (`frame.value` after `Array.isArray(frame.value)`, T-P0-79).
-  if (receiver.kind === SyntaxKind.PropertyAccessExpression) {
+  // The carrier field of a holder record (`frame.value` after `Array.isArray(frame.value)`, T-P0-79; `frame["value"]`,
+  // T-P6-214), or an element declared `unknown` (`xs[0]` after `Array.isArray(xs[0])`, T-P6-173), narrowed to an array.
+  if (receiver.kind === SyntaxKind.PropertyAccessExpression || receiver.kind === SyntaxKind.ElementAccessExpression) {
     const checker = certain(() => ctx.adapter.typeAt(receiver))
-    return carrierFieldDeclared(ctx, receiver) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
+    if (carrierFieldDeclared(ctx, receiver) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true) return true
+    return receiver.kind === SyntaxKind.ElementAccessExpression && narrowedUnknownElement(ctx, receiver)
   }
-  // An element declared `unknown` narrowed to an array (`xs[0]` after `Array.isArray(xs[0])`, T-P6-173).
-  if (receiver.kind === SyntaxKind.ElementAccessExpression) return narrowedUnknownElement(ctx, receiver)
   if (receiver.kind !== SyntaxKind.CallExpression) return false
   const call = receiver as unknown as { expression: Node; arguments: readonly Node[] }
   const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)
   const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
   if (ref === undefined || ref.owner !== "Object" || ref.member !== "values" || ref.placement !== "static" || call.arguments.length !== 1) return false
   const operand = call.arguments[0]!
-  // `Object.values(frame.value)` of a holder record's carrier field (T-P0-79).
-  if (operand.kind === SyntaxKind.PropertyAccessExpression) return carrierFieldDeclared(ctx, operand)
+  // `Object.values(frame.value)` of a holder record's carrier field (T-P0-79), by its name or by a key (T-P6-214).
+  if (operand.kind === SyntaxKind.PropertyAccessExpression || operand.kind === SyntaxKind.ElementAccessExpression) return carrierFieldDeclared(ctx, operand)
   if (operand.kind !== SyntaxKind.Identifier || localOf(ctx, operand) === undefined) return false
   const declared = declaredTypeOf(ctx, operand)
   return declared !== undefined && isUnknownType(declared)
@@ -2669,8 +2691,7 @@ function lowerInOfUnknown(ctx: LowerContext, node: Node, left: Node, right: Node
 function lowerInOfUntagged(ctx: LowerContext, node: Node, left: Node, right: Node): Lowered | undefined {
   const name = constantKeyValue(ctx, left, 0)
   if (typeof name !== "string") return undefined
-  const place = placeName(right)
-  const symbol = place === undefined ? undefined : certain(() => ctx.adapter.symbolAt(place))
+  const symbol = placeSymbol(ctx, right)
   const declared = symbol === undefined ? certain(() => ctx.adapter.typeAt(right)) : certain(() => ctx.adapter.typeOfSymbol(symbol))
   if (declared === undefined) return undefined
   const mapped = mapType(ctx.types, declared, right, 0)
@@ -2682,7 +2703,7 @@ function lowerInOfUntagged(ctx: LowerContext, node: Node, left: Node, right: Nod
   const object = lowerExpr(ctx, right)
   if (isDiagnostic(object)) return object
   const span = ctxSpan(ctx, node)
-  const obj: TsirExpr = place === undefined ? object : { ...object, type: { k: "ref", decl: open.id } }
+  const obj: TsirExpr = symbol === undefined ? object : { ...object, type: { k: "ref", decl: open.id } }
   const field: TsirExpr = { k: "field", obj, name, optionalChain: false, type: fieldValueType(slot), span }
   return { k: "eq", strict: true, negate: true, l: field, r: libConstUndefined(span), type: { k: "bool" }, span }
 }

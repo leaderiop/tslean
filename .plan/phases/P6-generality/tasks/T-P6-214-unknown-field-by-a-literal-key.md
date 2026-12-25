@@ -3,7 +3,7 @@ id: T-P6-214
 title: "`e[\"v\"]` of a field declared `unknown` is refused after a test where `e.v` is accepted"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf177-impl-T-P6-214
 claimed_at: 2026-12-25T14:14:12Z
 size: S
