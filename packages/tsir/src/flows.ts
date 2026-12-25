@@ -36,7 +36,7 @@ export type FlowRule =
   | "castTo" // assumeCast.arg → its `to` when it differs from `type` (a second, check-only site on the same value)
   | "slot" // ExprField.value of object / spreadUpdate / spreadMerge-props → the record slot (optional slot: Option T)
   | "element" // ArrayItem "item".value → element (tuple: position); ArrayItem "spread".value → the array type itself
-  | "parameter" // call.args → same-program / local function value params; libCall / extCall args → LibraryFlowFacts or an opaque site
+  | "parameter" // call.args → same-program / local function value params; a port operation's args → its own function type; other libCall / extCall args → LibraryFlowFacts or an opaque site
 
 /** Whether the left operand of a `logic` node is a flow site (`self` rule, target the node's own `type`; T-FLOW-32,
  * C01.26, D-02). `a || b` and `a ?? b` yield `a` itself when it is truthy / present, so it always lands at the result.
@@ -348,7 +348,7 @@ export interface LibraryFlowFacts {
   parameterTypes(call: Extract<TsirExpr, { k: "libCall" | "extCall" }>, types?: TypeTable): readonly (TsirType | undefined)[] | undefined
 }
 
-/** Every library call opaque (the translator's behaviour today). */
+/** Every library call opaque. A port operation is no library call: its type is the program's own ({@link PORT_OPERATION_MODEL}). */
 export const NO_LIBRARY_FACTS: LibraryFlowFacts = { parameterTypes: () => undefined }
 
 export interface ProgramFlowContext {
@@ -461,6 +461,18 @@ function typeKey(type: unknown, ignoreReadonly: boolean): string {
 /** The library model of `Effect<A, E, R>` (`pkg:effect/Effect#Effect`, the Effect adapter's `EFFECT_TYPE`, which this package
  *  cannot import): the type of an `Effect.gen` block's lambda result. */
 const EFFECT_TYPE_MODEL = "pkg:effect/Effect#Effect"
+
+/** The model of a port operation call `port.op(args)` (`pkg:effect/Context#Service.op`, the Effect adapter's `PORT_OP`, which this
+ *  package cannot import). The operation is a value of the program: the `receiver` is the function called, and its type is the
+ *  signature, so no library fact is asked for it (T-P6-240). */
+const PORT_OPERATION_MODEL = "pkg:effect/Context#Service.op"
+
+/** The type the argument `index` of a call of `fn` lands at, the arguments as JavaScript passes them: from the rest parameter on, an
+ *  element of its list. `undefined` past the end of the signature. */
+function argumentTarget(fn: FunctionType, index: number): TsirType | undefined {
+  const { fixed, elem } = restSplit(fn)
+  return fixed[index] ?? elem
+}
 
 type Entry = Readonly<Record<string, unknown>>
 
@@ -655,7 +667,7 @@ class Enumeration {
 
   private parameter(kind: string | undefined, entry: Entry, index: number, facts: readonly (TsirType | undefined)[] | undefined): readonly Pending[] {
     if (kind === "libCall" || kind === "extCall") {
-      const to = facts?.[index]
+      const to = kind === "libCall" && entry.model === PORT_OPERATION_MODEL ? this.operationParameter(entry.receiver as TsirExpr | null, index) : facts?.[index]
       if (to !== undefined) return [{ k: "site", to, rule: "parameter", checkOnly: false }]
       return [{ k: "opaque", callee: (kind === "libCall" ? entry.model : entry.ext) as LibModelId | ExternalId, index }]
     }
@@ -676,6 +688,13 @@ class Enumeration {
     }
     const to = params[index]
     return to === undefined ? [] : [{ k: "site", to, rule: "parameter", checkOnly: false }]
+  }
+
+  /** The type the argument `index` of a port operation lands at: the parameter of the operation, a function value. `undefined` for an
+   *  operation that is not there or no function (no front end writes one): its arguments stay opaque. */
+  private operationParameter(operation: TsirExpr | null, index: number): TsirType | undefined {
+    const fn = operation === null ? undefined : this.shape(operation.type)
+    return fn?.k === "fn" ? argumentTarget(fn, index) : undefined
   }
 
   /** The type behind `type`, aliases resolved; a `ref` to a declaration stays a `ref`. */

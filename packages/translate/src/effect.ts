@@ -1,10 +1,10 @@
-import { recordOf, unaliased } from "@ts-lean/tsir"
+import { recordOf, restSplit, unaliased } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { emitExpr, indentBlock, tyOf } from "./expr.ts"
 import { emitStmts, renderDoc, unreachableEnd } from "./stmt.ts"
-import { leanKey } from "./convert.ts"
+import { applyConversion, conversion, leanKey } from "./convert.ts"
 import { rebindStatements } from "./builders.ts"
 import { ident, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
@@ -279,6 +279,27 @@ function operand(expr: TsirExpr | undefined, what: string, ctx: DeclarationScope
 
 const ascribed = (term: string, type: TsirType, ctx: DeclarationScope): string => `(${term} : ${tyOf(type, ctx)})`
 
+/** The arguments of a port operation of type `type`, as its Lean function takes them (T-P6-240). Each argument of the call is
+ * converted at its flow site (`flows.ts#parameter`). JavaScript passes the arguments one by one, and TSIR keeps them so; the Lean
+ * function takes every parameter it declares: an omitted one is `undefined` at the parameter's type, and the arguments from a rest
+ * parameter on are its list. A function of no parameter takes `()`. */
+function operationArguments(args: readonly TsirExpr[], type: TsirType, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly terms: readonly string[] } {
+  const fn = unaliased(type, ctx.program.facts.types)
+  if (fn.k !== "fn") return refuse("TSL-E500", "a port operation whose value is no function has no emission (EL-COMP-011 §10)")
+  const { fixed, elem } = restSplit(fn)
+  if (elem === undefined && args.length > fixed.length) return refuse("TSL-E500", `a port operation of ${fixed.length} parameters called with ${args.length} arguments has no emission (EL-COMP-011 §10)`)
+  const given = args.map((a) => emitExpr(a, ctx))
+  const omitted = fixed.slice(args.length).map((to, k): Emission => {
+    const converted = conversion({ k: "undef" }, to, { rule: "parameter", path: `the omitted argument ${args.length + k + 1} of the port operation`, calling: true }, ctx)
+    if (converted instanceof TranslatorRefusal) throw converted
+    return applyConversion({ bindings: [], doc: raw("()") }, converted, ctx)
+  })
+  const passed = [...given.slice(0, fixed.length), ...omitted].map((e) => print(paren(e.doc)))
+  const list = elem === undefined ? [] : [`[${given.slice(fixed.length).map((e) => print(e.doc)).join(", ")}]`]
+  const terms = [...passed, ...list]
+  return { bindings: given.flatMap((e) => e.bindings), terms: terms.length === 0 ? ["()"] : terms }
+}
+
 /** Every Effect row of EL-COMP-011 §4, §5, §7 the front-end lowers to a `pkg:effect/…` library call (§10). */
 export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, ctx: DeclarationScope): Emission {
   const row = expr.model.slice("pkg:effect/".length)
@@ -289,8 +310,8 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
     case "Effect#succeed":
     case "Effect#fail": {
       if (args.length !== 1) return refuse("TSL-E500", `\`Effect.${row.slice(7)}\` takes one argument (EL-COMP-011 §4)`)
-      // The argument lands in the row's channel (`A` of `succeed`, `E` of `fail`) as it is: no flow site converts a
-      // library call's argument, so a value of another Lean type (a variant record into its `_tag` union, under
+      // The argument lands in the row's channel (`A` of `succeed`, `E` of `fail`) as it is: no flow site converts the
+      // argument of a row, so a value of another Lean type (a variant record into its `_tag` union, under
       // `Effect.fail<Fault>({ … })`) has no emission in v0, refused, never a term Lean rejects.
       const { A: okType, E: errType } = channelsOf(expr.type, `\`Effect.${row.slice(7)}\``, ctx)
       const slot = row === "Effect#succeed" ? okType : errType
@@ -411,11 +432,11 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       if (!isEffectScope(ctx)) return refuse("TSL-E500", "a port operation outside an `Effect.gen` block or a row's callback has no emission (EL-COMP-011 §3)")
       if (expr.receiver === null) return refuse("TSL-E500", "a port operation without its operation value has no emission (EL-COMP-011 §10)")
       const receiver = emitExpr(expr.receiver, ctx)
-      const operands = args.map((a) => emitExpr(a, ctx))
-      const applied = [print(paren(receiver.doc)), ...(operands.length === 0 ? ["()"] : operands.map((o) => print(paren(o.doc))))].join(" ")
+      const operands = operationArguments(args, expr.receiver.type, ctx)
+      const applied = [print(paren(receiver.doc)), ...operands.terms].join(" ")
       const name = ctx.names.fresh("op")
       lifted++
-      return { bindings: [...receiver.bindings, ...operands.flatMap((o) => o.bindings), `let ${name} ← ${LIB}.liftJs (${applied})`], doc: ident(name) }
+      return { bindings: [...receiver.bindings, ...operands.bindings, `let ${name} ← ${LIB}.liftJs (${applied})`], doc: ident(name) }
     }
     default:
       return refuse("TSL-E500", `the Effect row \`${expr.model}\` has no emission (EL-COMP-011 §4)`)

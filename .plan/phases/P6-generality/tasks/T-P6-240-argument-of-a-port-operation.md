@@ -3,7 +3,7 @@ id: T-P6-240
 title: "The argument of a port operation (`port.op(x)`) is not converted to the type the operation takes: Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf183-impl-T-P6-240
 claimed_at: 2026-12-25T21:50Z
 size: S

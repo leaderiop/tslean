@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.43 |
+> | Revision | 1.44 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.44 (2026-12-25): CCR-EL-399 — T-P6-240 (TSL-C3; D-02; EL-COMP-011 revision 1.17) gives an argument of a port operation (`libCall pkg:effect/Context#Service.op`) a `parameter` site in §6.1: the parameter of the operation, whose type is that of the call's receiver. No change of the format |
 > | Change History | 1.43 (2026-12-25): CCR-EL-392 — T-P6-194 (TSL-C3) states in §3 that the `members` of an `enum` are values, for a TypeScript string enum too. No change of the format |
 > | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; ADR-EL-001; EL-COMP-018 revision 1.9, EL-COMP-007 revision 1.42 §6) gives `exact` of a `record` declaration its meaning in §3: `false` for the one record that records with no tag map to. No format change: the field was there and always `true`. |
 > | Change History | 1.41 (2026-12-25): CCR-EL-384 — T-P6-155 (TSL-C3; ADR-EL-001) states in §4 what `void` beside `undefined` is: the type `undef`, never an option of `void`. No change of the format |
@@ -557,7 +558,8 @@ enclosing context:
 | | a `spread` item of an `array` | the array type |
 | `parameter` | `call.args`, callee `v:` | the declared parameter of the program's function (or of a function-valued constant) |
 | | `call.args`, callee `l:` | `params[i]` of the local's `fn` type |
-| | `libCall.args`, `extCall.args` | `LibraryFlowFacts.parameterTypes(call)[i]`; an argument the facts do not type is an **opaque site** |
+| | `libCall.args` of a port operation (`pkg:effect/Context#Service.op`, EL-COMP-011 §10) | `params[i]` of the `fn` type of the call's `receiver`, the operation called; from a rest parameter on, the element of its list (the arguments are the call's own, not packed); an **opaque site** when there is none |
+| | any other `libCall.args`, `extCall.args` | `LibraryFlowFacts.parameterTypes(call)[i]`; an argument the facts do not type is an **opaque site** |
 
 An argument past the end of a signature (an omitted optional parameter) has no
 site. A `spreadMerge` `spread` value, `when` test and the receiver of a call are
@@ -595,7 +597,8 @@ type.
 argument, the type the model calls it at (a callback argument: its `fn` calling
 type), instantiated with the call's receiver, argument and result types. An
 argument without a type, and every argument when the call is opaque, is an
-opaque site. `NO_LIBRARY_FACTS` makes every library and external call opaque;
+opaque site. `NO_LIBRARY_FACTS` makes every library and external call opaque. A port
+operation asks no fact: its type is in the program, so its sites are the same;
 an external's Lean signature follows the call site, so an `extCall` argument is
 never converted.
 
