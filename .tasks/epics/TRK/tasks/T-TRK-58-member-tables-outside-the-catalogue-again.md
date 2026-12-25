@@ -28,6 +28,7 @@ touches:
   - "packages/translate/test/container-reads.test.ts"
   - "packages/translate/test/fixtures/container-reads/**"
   - "fixtures/README.md"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
 kpis: []
 adrs: []
 evidence: []
