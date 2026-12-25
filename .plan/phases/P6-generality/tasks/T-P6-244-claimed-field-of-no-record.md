@@ -3,7 +3,7 @@ id: T-P6-244
 title: "A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool`"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf183-impl-T-P6-244
 claimed_at: 2026-12-25T21:50:46Z
 size: S
@@ -47,9 +47,9 @@ T-P6-223 refuses this for the kinds `str`, `num`, `bool`, `bigint`, `lit` and `a
 2. Turn the rule round: a projection is emitted only for a receiver whose Lean type is a structure that declares the field, or for a property the model gives the type (`length`, `size`). Every other read is refused `TSL-E500`. Do not add kinds to the list.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the new rows red before the fix
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the new rows red before the fix
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -57,3 +57,28 @@ T-P6-223 refuses this for the kinds `str`, `num`, `bool`, `bigint`, `lit` and `a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T22:17Z · wf183-impl-T-P6-244 · in-progress → review
+- Did: `packages/translate/src/expr.ts`. The list of kinds is gone. New `hasProperty(type, name)`: a record for the fields it declares, a text, a union of texts and an array for `length`, a set and a map for `size`, nothing else. The `field` case asks it of the present type of the receiver, so a plain read and one through `?.` have one rule; everything else is refused `TSL-E500`. The `length` row is chosen from the same resolved type (an alias of an array gave Lean's `List.length`). `emitIndex` has the same rule for the other spelling (`x["z"]`, `x[0]` of a `Set`): only a text and an array are read by a key, at a number. New `typeName` for the message. No emitted text of the corpus changes.
+- Neighbours probed, all covered: a union of literals, one literal, a string enum, a const enum, a number, a bigint, a boolean, a `Date`, a `Set`, an interface that extends one, an array; alone, through `?.` with each nil, in a test, a conditional receiver, a closure, a loop, after `asserts`, by a string key and by a number key. Silent before the fix: `toBool` of every union of literals and enum. The others were rejected by Lean, `length` of a number, a bigint and a boolean included (the old list let that name through).
+- Acceptance:
+  - `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 5 passed. With the `expr.ts` of `main`: exit 1, 36 of the 38 new functions of refused.ts are emitted (`litOfText` and `oneTruth` were refused by the old list), and the TSIR test fails too
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `gen-tsir-goldens --check` → 0; `gen-loop-examples --check` → 0; `node scripts/run-check.mjs --step` of 10 11 12 13 65 66 67 74 77 79 82 83 84 85 86 → 3 (the pass of a partial run); `node scripts/tsl-census.mjs --corpus generality --check` → 0; `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → 0
+- Tests the diff affects: 154 files run by name (`mutation-expr-s01` to `s10`, the other `mutation-*` of expr, stmt, emit and model-run, the index, tuple, date, set, map, record, literal, effect, nilable, unknown and narrowing files, the source guards) → exit 0, 2288 passed. The whole package suite is the reviewer's (§9.2).
+- Probes: 24 hand-applied mutants, 24 killed, all by `field-added-by-predicate.test.ts`. "refused" = the test of refused.ts, "Node" = the test of input.ts, "TSIR" = the test of an alias and a package type.
+  - no property check → refused, TSIR; no record case → Node, refused
+  - `size`: no set → Node; no map → Node; any type → refused
+  - `length`: any type → refused; any name → refused, TSIR; no text → Node; no array → Node, refused, TSIR; no literal → Node; a number literal too → refused; no enum → Node; any ref or opaque → refused
+  - key: no check → refused; receiver unchecked → refused; key unchecked → refused; no text → Node; no array → Node, refused (two of these survived the first run, and `setMember`, `setMemberChain` and `textElementClaimed` were added for them)
+  - `length` row from the unresolved type, plain → TSIR; chained → TSIR
+  - message: package origin → TSIR; declared name → refused; opaque → refused, TSIR; the key → refused
+- hub packages/translate/src/expr.ts: clean (`git merge-tree --write-tree` with `tsl/T-P6-216-reads-of-an-absent-tuple` → exit 0)
+- Baseline-only: no full check run (§9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1. The key reads are beyond the letter of instruction 2: the same claimed field in its other spelling. 2. A read the front end still emits for T-P6-235 (`xs["length"]`, `set["size"]`) and T-P6-228 (`x[0]` of a literal text) is now a located refusal in place of a module Lean rejects; both tasks stay open for the emission itself.
+- Open: T-P6-251, a record that a predicate claims is a text (`{ length: number }` tested by `x is string`): every use of the value, not a field of it, has the wrong type. Loud in Lean.
+- Next: the reviewer runs the pre-merge gate of §9.2.
