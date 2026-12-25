@@ -1,6 +1,6 @@
 ---
 id: T-P6-215
-title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value given to a parameter typed `unknown`"
+title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value"
 phase: P6
 lane: front
 status: todo
@@ -35,7 +35,7 @@ An element of an `unknown` value that `Array.isArray` narrowed is an `unknown` v
 function show(v: unknown): string { return typeof v === "string" ? v : typeof v }
 export function read(v: unknown): string { return Array.isArray(v) ? show(v[0]) : "no" }
 ```
-is refused: "`any` reached through another declaration". The same for `e.v[0]` and `xs[0][0]`. The checker narrows to `any[]`, whose element it types `any`; the front takes the narrowed list for a list of `unknown` values, and an element of it only in some positions (`v[0] === null` is accepted).
+is refused: "`any` reached through another declaration". The same for `e.v[0]` and `xs[0][0]`. The checker narrows to `any[]`, whose element it types `any`; the front takes the narrowed list for a list of `unknown` values (its length, a `for…of` over it and its callbacks are accepted), but not an element read of it: `v[0] === null` is refused too.
 
 ## Read first
 - `packages/front/src/lower/expr.ts`: `unknownReadType`, `narrowedUnknownElement`, `carrierFieldDeclared`, `lowerElementAccess`
@@ -43,7 +43,7 @@ is refused: "`any` reached through another declaration". The same for `e.v[0]` a
 
 ## Instructions
 1. Red first: a local, a parameter, a field and an element, each narrowed, whose element is passed, bound, returned and tested.
-2. Type the element by the receiver, a list of `unknown` values, not by the position. An element declared `any` keeps its refusal.
+2. Type the element by the receiver, a list of `unknown` values. An element declared `any` keeps its refusal.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form of instruction 1 that is admitted
