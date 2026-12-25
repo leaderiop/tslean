@@ -256,7 +256,7 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
     const bodyOf = (type: TsirType, value: TsirExpr, bound = false): string => {
       const name = { k: "var", ref: "l:x", type: value.type, span }
       const body = bound ? [{ k: "let", id: "l:x", name: "x", mutable: false, type: value.type, init: value, span }, { k: "return", value: name, span }] : [{ k: "return", value, span }]
-      const fn = { id: "v:a.ts#f", name: "f", params: [{ id: "l:t", name: "t", type }], result: value.type, throws: null, effects: { mutatesParams: [], reads: [], writes: [], throws: [] }, body, span, exported: true }
+      const fn = { id: "v:a.ts#f", name: "f", typeParams: [], params: [{ id: "l:t", name: "t", type }], result: value.type, throws: null, effects: { mutatesParams: [], reads: [], writes: [], throws: [] }, ownership: null, body, span, specs: null, exported: true }
       const out = translate([{ path: "a.ts", imports: [], types, functions: [fn], constants: [], externals: [] } as unknown as TsirModule])
       const outcome = out.declarations.get("v:a.ts#f")!
       return outcome.status === "refused" ? outcome.detail : /^def f .*\n +do\n([^]*?)(?=\n\S|\n*(?![^]))/m.exec(Object.values(out.files).find((f) => f.includes("def f "))!)![1]!.split("\n").map((l) => l.trim()).join("; ")
