@@ -83,14 +83,14 @@
       "problem": null,
       "declarations": 220,
       "extracted": 64,
-      "typeOnly": 19,
+      "typeOnly": 23,
       "reexport": 72,
-      "refused": 65,
+      "refused": 61,
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
-        "endToEnd": 69,
-        "rate": 0.4662,
+        "endToEnd": 71,
+        "rate": 0.4797,
         "reexports": 72,
         "values": {
           "declarations": 123,
@@ -102,10 +102,10 @@
         },
         "types": {
           "declarations": 25,
-          "typeOnly": 19,
-          "translated": 5,
-          "endToEnd": 5,
-          "refused": 6
+          "typeOnly": 23,
+          "translated": 7,
+          "endToEnd": 7,
+          "refused": 2
         }
       },
       "verifyAgrees": true,
@@ -118,7 +118,7 @@
           "realm.8": 37
         }
       },
-      "errorDiagnostics": 69,
+      "errorDiagnostics": 65,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
@@ -127,8 +127,8 @@
           "refused": 0
         },
         "types": {
-          "typeOnly": 19,
-          "emitted": 5,
+          "typeOnly": 23,
+          "emitted": 7,
           "refused": 0
         },
         "valueRate": 1
@@ -140,14 +140,14 @@
       "problem": null,
       "declarations": 303,
       "extracted": 6,
-      "typeOnly": 108,
+      "typeOnly": 110,
       "reexport": 15,
-      "refused": 174,
+      "refused": 172,
       "tslC3": {
         "definition": "H-15",
         "declarations": 288,
-        "endToEnd": 21,
-        "rate": 0.0729,
+        "endToEnd": 22,
+        "rate": 0.0764,
         "reexports": 15,
         "values": {
           "declarations": 92,
@@ -159,10 +159,10 @@
         },
         "types": {
           "declarations": 196,
-          "typeOnly": 109,
-          "translated": 16,
-          "endToEnd": 16,
-          "refused": 87
+          "typeOnly": 111,
+          "translated": 17,
+          "endToEnd": 17,
+          "refused": 85
         }
       },
       "verifyAgrees": true,
@@ -175,7 +175,7 @@
           "realm.8": 0
         }
       },
-      "errorDiagnostics": 213,
+      "errorDiagnostics": 211,
       "unattributedDiagnostics": 0,
       "translation": {
         "values": {
@@ -184,8 +184,8 @@
           "refused": 0
         },
         "types": {
-          "typeOnly": 108,
-          "emitted": 15,
+          "typeOnly": 110,
+          "emitted": 16,
           "refused": 0
         },
         "valueRate": 1
@@ -197,24 +197,24 @@
     "measured": 3,
     "declarations": 637,
     "extracted": 97,
-    "typeOnly": 135,
+    "typeOnly": 141,
     "reexport": 112,
-    "refused": 293,
+    "refused": 287,
     "values": {
       "extracted": 97,
       "emitted": 97,
       "refused": 0
     },
     "types": {
-      "typeOnly": 135,
-      "emitted": 23,
+      "typeOnly": 141,
+      "emitted": 26,
       "refused": 0
     },
     "tslC3": {
       "definition": "H-15",
       "declarations": 525,
-      "endToEnd": 120,
-      "rate": 0.2286,
+      "endToEnd": 123,
+      "rate": 0.2343,
       "reexports": 112,
       "values": {
         "declarations": 296,
@@ -226,10 +226,10 @@
       },
       "types": {
         "declarations": 229,
-        "typeOnly": 136,
-        "translated": 24,
-        "endToEnd": 24,
-        "refused": 93
+        "typeOnly": 142,
+        "translated": 27,
+        "endToEnd": 27,
+        "refused": 87
       }
     },
     "endToEndLibraries": 3,
@@ -280,10 +280,10 @@
       },
       {
         "code": "TSL-E103",
-        "declarations": 15,
+        "declarations": 14,
         "libraries": {
           "std-semver@f834d02": 1,
-          "tempo@e80e7f2": 5,
+          "tempo@e80e7f2": 4,
           "zod@ca42965": 9
         }
       },
@@ -294,14 +294,6 @@
           "std-semver@f834d02": 5,
           "tempo@e80e7f2": 8,
           "zod@ca42965": 1
-        }
-      },
-      {
-        "code": "TSL-E117",
-        "declarations": 12,
-        "libraries": {
-          "tempo@e80e7f2": 9,
-          "zod@ca42965": 3
         }
       },
       {
@@ -328,10 +320,10 @@
       },
       {
         "code": "TSL-E205",
-        "declarations": 7,
+        "declarations": 8,
         "libraries": {
           "std-semver@f834d02": 5,
-          "tempo@e80e7f2": 1,
+          "tempo@e80e7f2": 2,
           "zod@ca42965": 1
         }
       },
@@ -357,6 +349,20 @@
         "libraries": {
           "tempo@e80e7f2": 2,
           "zod@ca42965": 3
+        }
+      },
+      {
+        "code": "TSL-E201",
+        "declarations": 4,
+        "libraries": {
+          "tempo@e80e7f2": 4
+        }
+      },
+      {
+        "code": "TSL-E215",
+        "declarations": 4,
+        "libraries": {
+          "tempo@e80e7f2": 4
         }
       },
       {
@@ -396,13 +402,6 @@
         }
       },
       {
-        "code": "TSL-E201",
-        "declarations": 2,
-        "libraries": {
-          "tempo@e80e7f2": 2
-        }
-      },
-      {
         "code": "TSL-E231",
         "declarations": 2,
         "libraries": {
@@ -424,10 +423,10 @@
         }
       },
       {
-        "code": "TSL-E215",
+        "code": "TSL-E117",
         "declarations": 1,
         "libraries": {
-          "tempo@e80e7f2": 1
+          "zod@ca42965": 1
         }
       },
       {
@@ -541,29 +540,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E117",
-      "construct": "union mixes literal and object members",
-      "class": "construct",
-      "declarations": 12,
-      "diagnostics": 12,
-      "libraries": {
-        "tempo@e80e7f2": 9,
-        "zod@ca42965": 3
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "t:src/types.ts#Format",
-          "message": "This union mixes literal and object members: union mixes literal and object members"
-        },
-        "zod@ca42965": {
-          "decl": "t:src/ZodError.ts#StringValidation",
-          "message": "This union mixes literal and object members: union mixes literal and object members"
-        }
-      },
-      "rank": 4
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E244",
       "construct": "<name> holds module state that the initializer of <name>, which is not extracted",
       "class": "consequence",
@@ -595,35 +571,7 @@
           "message": "A value typed `any` cannot be verified: explicit `any`"
         }
       },
-      "rank": 5
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E103",
-      "construct": "no common literal tag property",
-      "class": "construct",
-      "declarations": 8,
-      "diagnostics": 8,
-      "libraries": {
-        "std-semver@f834d02": 1,
-        "tempo@e80e7f2": 4,
-        "zod@ca42965": 3
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/parse_range.ts#parseOperatorRanges",
-          "message": "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)"
-        },
-        "tempo@e80e7f2": {
-          "decl": "t:src/diff.ts#DiffOptions",
-          "message": "interface DiffOptions is refused, field skip: The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)"
-        },
-        "zod@ca42965": {
-          "decl": "t:src/types.ts#BuiltIn",
-          "message": "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)"
-        }
-      },
-      "rank": 6
+      "rank": 4
     },
     {
       "stage": "extract",
@@ -641,17 +589,46 @@
           "message": "Generic declaration is outside the verified subset: DIRTY is generic — no monomorphic call site resolved a type-argument tuple (a type argument is not inferable or does not map to a verified type)"
         }
       },
-      "rank": 7
+      "rank": 5
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E103",
+      "construct": "no common literal tag property",
+      "class": "construct",
+      "declarations": 7,
+      "diagnostics": 7,
+      "libraries": {
+        "std-semver@f834d02": 1,
+        "tempo@e80e7f2": 3,
+        "zod@ca42965": 3
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#parseOperatorRanges",
+          "message": "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member); `Comparator[]` is no record"
+        },
+        "tempo@e80e7f2": {
+          "decl": "t:src/diff.ts#DiffOptions",
+          "message": "interface DiffOptions is refused, field skip: The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member); `(keyof Duration)[]` is no record"
+        },
+        "zod@ca42965": {
+          "decl": "t:src/types.ts#BuiltIn",
+          "message": "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member); no field tells `(...args: any[]) => any` and `new (...args: any[]) => any` apart: neither requires one the other does not declare"
+        }
+      },
+      "rank": 6
     },
     {
       "stage": "extract",
       "code": "TSL-E205",
       "construct": "new RegExp",
       "class": "construct",
-      "declarations": 6,
-      "diagnostics": 6,
+      "declarations": 7,
+      "diagnostics": 7,
       "libraries": {
         "std-semver@f834d02": 5,
+        "tempo@e80e7f2": 1,
         "zod@ca42965": 1
       },
       "examples": {
@@ -659,12 +636,16 @@
           "decl": "v:semver/_shared.ts#COMPARATOR_REGEXP",
           "message": "Constructor call is outside the registry: new RegExp: RegExp.literal expects 2 argument(s)"
         },
+        "tempo@e80e7f2": {
+          "decl": "v:src/parts.ts#parts",
+          "message": "Constructor call is outside the registry: new RegExp: a pattern or flags that are not the literal's text"
+        },
         "zod@ca42965": {
           "decl": "v:src/types.ts#dateRegex",
           "message": "Constructor call is outside the registry: new RegExp: RegExp.literal expects 2 argument(s)"
         }
       },
-      "rank": 8
+      "rank": 7
     },
     {
       "stage": "extract",
@@ -709,7 +690,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
         }
       },
-      "rank": 9
+      "rank": 8
     },
     {
       "stage": "extract",
@@ -727,7 +708,7 @@
           "message": "Class types are outside the verified subset: type AnyZodObject depends on the refused class ZodObject (t:src/types.ts#ZodObject)"
         }
       },
-      "rank": 10
+      "rank": 9
     },
     {
       "stage": "extract",
@@ -750,7 +731,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: optional field `precision` also admits null"
         }
       },
-      "rank": 11
+      "rank": 10
     },
     {
       "stage": "extract",
@@ -773,7 +754,7 @@
           "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
-      "rank": 12
+      "rank": 11
     },
     {
       "stage": "extract",
@@ -796,6 +777,24 @@
           "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
         }
       }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E201",
+      "construct": "`in` operator",
+      "class": "construct",
+      "declarations": 4,
+      "diagnostics": 4,
+      "libraries": {
+        "tempo@e80e7f2": 4
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#getOffsetFormat",
+          "message": "The `in` operator is outside the verified subset: `in` operator"
+        }
+      },
+      "rank": 12
     },
     {
       "stage": "extract",
@@ -858,6 +857,24 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E215",
+      "construct": "an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here",
+      "class": "construct",
+      "declarations": 3,
+      "diagnostics": 3,
+      "libraries": {
+        "tempo@e80e7f2": 3
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/format.ts#format",
+          "message": "Assignment or update whose value is used, or on a non-number place: an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
+        }
+      },
+      "rank": 16
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E235",
       "construct": "a switch case label must be a string, boolean, null or integer literal",
       "class": "construct",
@@ -872,7 +889,7 @@
           "message": "Switch fall-through with a non-empty case body: a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-` or `+`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
         }
       },
-      "rank": 16
+      "rank": 17
     },
     {
       "stage": "extract",
@@ -890,7 +907,7 @@
           "message": "Module-level code the model does not run: the namespace errorUtil runs its body when the module loads, and the model does not run it"
         }
       },
-      "rank": 17
+      "rank": 18
     },
     {
       "stage": "extract",
@@ -908,7 +925,7 @@
           "message": "Malformed spec annotation: `//@ts-ignore` — the keyword must be `requires`, `ensures` or `exact`, not `ts-ignore`"
         }
       },
-      "rank": 18
+      "rank": 19
     },
     {
       "stage": "extract",
@@ -926,7 +943,7 @@
           "message": "Spec annotation is not attached to a function: no declaration follows the `//@` block"
         }
       },
-      "rank": 19
+      "rank": 20
     },
     {
       "stage": "extract",
@@ -944,7 +961,7 @@
           "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
         }
       },
-      "rank": 20
+      "rank": 21
     },
     {
       "stage": "extract",
@@ -962,7 +979,7 @@
           "message": "A value typed `any` cannot be verified: `any` from a declaration file"
         }
       },
-      "rank": 21
+      "rank": 22
     },
     {
       "stage": "extract",
@@ -980,7 +997,7 @@
           "message": "A value typed `any` cannot be verified: implicit `any` of a variable declared without a type or an initializer"
         }
       },
-      "rank": 22
+      "rank": 23
     },
     {
       "stage": "extract",
@@ -998,7 +1015,7 @@
           "message": "interface ParseContext is refused, field common: The union is not discriminated: ZodCustomIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidArgumentsIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidDateIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidEnumValueIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidIntersectionTypesIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidLiteralIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidReturnTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidStringIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionDiscriminatorIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionIssue & { fatal?: boolean | undefined; message: string; } | ZodNotFiniteIssue & { fatal?: boolean | undefined; message: string; } | ZodNotMultipleOfIssue & { fatal?: boolean | undefined; message: string; } | ZodTooBigIssue & { fatal?: boolean | undefined; message: string; } | ZodTooSmallIssue & { fatal?: boolean | undefined; message: string; } | ZodUnrecognizedKeysIssue & { fatal?: boolean | undefined; message: string; }"
         }
       },
-      "rank": 23
+      "rank": 24
     },
     {
       "stage": "extract",
@@ -1016,7 +1033,7 @@
           "message": "interface ZodInvalidUnionDiscriminatorIssue is refused, field options: The union is not discriminated: string | number | bigint | symbol | false | true"
         }
       },
-      "rank": 24
+      "rank": 25
     },
     {
       "stage": "extract",
@@ -1034,7 +1051,7 @@
           "message": "This intersection is not a merge of object types: intersection with a non-object member"
         }
       },
-      "rank": 25
+      "rank": 26
     },
     {
       "stage": "extract",
@@ -1052,7 +1069,7 @@
           "message": "Class is outside the v0 record+methods shape: class ParseStatus member is a mutable field (value): a write to it mutates the instance (TSL-E311), which a record value does not model"
         }
       },
-      "rank": 26
+      "rank": 27
     },
     {
       "stage": "extract",
@@ -1068,24 +1085,6 @@
         "zod@ca42965": {
           "decl": "t:src/ZodError.ts#ZodError",
           "message": "Generic declaration is outside the verified subset: class ZodError is generic — monomorphization lands in T-P0-19 (its type parameter default T = any does not make it instantiable)"
-        }
-      },
-      "rank": 27
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E201",
-      "construct": "`in` operator",
-      "class": "construct",
-      "declarations": 2,
-      "diagnostics": 2,
-      "libraries": {
-        "tempo@e80e7f2": 2
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#validate",
-          "message": "The `in` operator is outside the verified subset: `in` operator"
         }
       },
       "rank": 28
@@ -1362,6 +1361,24 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E117",
+      "construct": "union mixes literal and object members",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/helpers/typeAliases.ts#Scalars",
+          "message": "This union mixes literal and object members: union mixes literal and object members"
+        }
+      },
+      "rank": 44
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E205",
       "construct": "new Intl.DateTimeFormat",
       "class": "construct",
@@ -1376,7 +1393,7 @@
           "message": "Constructor call is outside the registry: new Intl.DateTimeFormat"
         }
       },
-      "rank": 44
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1394,7 +1411,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 45
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1412,7 +1429,7 @@
           "message": "This expression form is outside the verified subset: `new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8, T-P6-54)"
         }
       },
-      "rank": 46
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1430,7 +1447,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 47
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1448,7 +1465,7 @@
           "message": "This expression form is outside the verified subset: line 44: `addDay`, which reads the host clock, is called in a loop: every iteration is a new read, and one place in the program names one read (H-18, T-P6-60)"
         }
       },
-      "rank": 48
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1466,7 +1483,7 @@
           "message": "This expression form is outside the verified subset: unsupported expression form (SyntaxKind 231)"
         }
       },
-      "rank": 49
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1484,7 +1501,7 @@
           "message": "Assignment or update whose value is used, or on a non-number place: `++`/`--` whose value is used here: only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
         }
       },
-      "rank": 50
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -2114,7 +2131,7 @@
           "message": "Implicit ToString of a non-primitive operand: the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first"
         }
       },
-      "rank": 51
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -2132,7 +2149,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 52
+      "rank": 53
     },
     {
       "stage": "extract",
@@ -2150,7 +2167,7 @@
           "message": "This statement form is outside the verified subset: function createZodEnum is overloaded: 2 call signatures and an implementation (lines 4166-4174); an overload set with type parameters is outside v0"
         }
       },
-      "rank": 53
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -2185,7 +2202,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 54
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -2203,7 +2220,7 @@
           "message": "A regular expression uses a construct the modelled engine does not carry: a lookbehind assertion, at offset 1 of `/(?<=[<>=~^])(\\s+)/g`"
         }
       },
-      "rank": 55
+      "rank": 56
     },
     {
       "stage": "extract",
@@ -2221,7 +2238,7 @@
           "message": "A closure mutates a captured local, or the capture is observed through another path: the lambda assigns the captured local \"d\" (line 25): JS mutates the shared binding, the model would mutate a copy inside the callback"
         }
       },
-      "rank": 56
+      "rank": 57
     },
     {
       "stage": "extract",
@@ -2239,7 +2256,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Array#push` mutates its receiver, the local `values`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 57
+      "rank": 58
     },
     {
       "stage": "extract",
@@ -2257,7 +2274,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 58
+      "rank": 59
     }
   ],
   "typeInput": [
