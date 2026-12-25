@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -182,3 +182,39 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 - Deviation accepted: `kindsPassed` at `TSL-E500`. `return isK(x) ? x : false` as a model failure for a false tag: accepted. T-P6-225 and T-P6-232 are separate causes.
 - Next rebase: `fixtures/README.md` conflicts with T-P6-214, append-only.
 - Baseline-only: n/a. train: no.
+
+### 2026-12-25T19:18Z · wf182-impl-T-P6-223 · in-progress → review (fixes for F6, F7)
+- **One rule for every value without a flow site**, in `packages/translate/src/expr.ts#emitExpr`: it lands at its own type. Before, it had no landing, and `checkHeldRecord` returned with no check. A caller that says nothing now gets the check, so the type cannot be left out by accident. A consumer that lets the value land nowhere says so: `ConversionOverride.lands: false`, five places, listed below. `Effect.succeed`, `Effect.fail` and an untyped library argument needed no code of their own; `effect.ts` and `library-args.ts` are unchanged.
+- Why a default and not a required argument: `emitExpr` is exported by a §8.1 hub held shared with T-P6-216, so its signature may not change (rule 2), and a caller in `funs.ts` belongs to T-P6-222. The default is also the stronger form: the call that says nothing is the checked one.
+- **F6, F7**: every form of the findings gives Node's value, a model failure for a false tag, or a refusal at the function. A branch of two records (`Effect.succeed(t ? b : a)` with a stored `B` and a true `A`) is refused by the rule for two branches, as at any landing.
+- **Same cause, also covered**: `switch (x)` over a `KS` claimed `KA` (Lean rejected the module; `switched`), and the argument of a port operation (`portPassed`, `portTag`, `portAdded`).
+- **Callers of `emitExpr` in `packages/translate/src`, and the verdict for each** (lines of this tree):
+  - `effect.ts` 205 (`yield*`), 277 (`operand`: `succeed`, `fail`, and the effect of `map`, `flatMap`, `catch`, `catchTag`, `result`, `option`, `all`), 414 (arguments of a port operation): no site, now their own type. 413 (the operation itself): the same; it is a read of a field of the port. 261, 269, 316 (bodies of a callback and of `sync`): they have the site of the lambda's result, right before.
+  - `expr.ts` `emitArgs` (756, 1174, 1245, 1328, 3791): a parameter site where one is declared; without one, now its own type. This was F7.
+  - `lands: false`: the receiver of a field read (1044: `storedReceiver` answers for the field), the base of a spread (1372) and of a merge (1653: `requireField` and `checkedTags` answer), the left operand of a logic (`emitLeft`: only a `&&` can be without a site there, and it is only tested), an expression statement (`stmt.ts` 228: dropped).
+  - `held: true` (794, 1484, 1802, `emitTest`): a nil, a `typeof`, a truth. Not checked, as before (`kept` is "named").
+  - Always at a site: branches and right operands (616, 617, 924, 941, 980, 981, 2590, 2624, 2625, 2641), fields and items (1350, 1373, 1393, 1641, 3216), the body of a lambda (1440), a cast (1554), `stmt.ts` 886, 899, 944, 951, the value of a constant (`funs.ts` 532).
+  - Own type, and no record can be claimed there, or the claim is already taken away: parts of a text (764), operands of `===` and of `<` (794, 3480, 3481), an index and a key (2984, 3133), a condition of a merge (1663), a synthesised node (`stmt.ts` 126, 1131; 1454). 562 and 575 read the stored type. 1009, 1015, 1461, 1473, 1476 and 3925 read a tag of a value whose claim `storedReceiver` or `tagFieldComparison` has replaced. 919 and 923 are the left operand of a `??`, at its site. Receivers of a call or an index (1244, 1323, 2983, 3132, 3189, 3798, 3845) are containers: `claimedContainer` checks them with or without a landing. 2784 is a chain of booleans or of options, each at its site. 3540 and 3882 are the same expression again. The scrutinee of a `switch` (`stmt.ts` 1118) is own type, new.
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 4 passed; without the default landing (the rule of the reviewed commit), 2 failed. New: 19 functions compared with Node in real Lean (the computations are run in both; the external is declared as the list of its arguments), 15 refused ones.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files identical.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Mutations (§7), hand-applied, against `field-added-by-predicate`:
+  - `own-type` (no default landing) → killed by `succeed*`, `fail*`, `of*`;
+  - `lands-exempt` (the exemption ignored) → `both`, `dropped`, `eitherField`, `spread`; one by one: `field-receiver` → `eitherField`, `spread-update` → `spread`, `kindSpread`, `spread-merge` → the two rows written in TSIR, `and-left` → `both`, `discard` → `dropped`;
+  - `named-kept` (a held value checked) → `nilTested`, `kindOptionTest`.
+  - Two conditions survived the first round and are removed as redundant: `held` in the default, and `&&` alone in `emitLeft`. 8 applied on the final code, 8 killed (`port*` has the mutant `own-type`; its rows were added after the round and share the rule).
+- Probes: about 160 functions in 7 throwaway modules, their arguments generated from the types, each emitted one run in Node and in real Lean (effects, externals, throws, tests, statements, ports): no wrong value.
+- Affected tests: 140 files (claims, casts, spreads, effects, externals, `mutation-expr-s*`, every translate and root `*guard*` file, `vitest-projects`) → exit 0, 2175 passed. After them only the port rows and the provenance text changed; the task test, `vitest-projects` and `conversion-point-guard` were run again → exit 0. I started a selection of 291 files first, which was nearly the whole package, and stopped it before it gave a result.
+- Cheap gates and steps: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `check-plan.mjs --touches-diff T-P6-223` → exit 0; the 17 static steps of §9.2 → exit 3 (their pass); steps `71-census-freshness`, `73-assumptions`, `88-census-generality-fresh` → exit 0. The package suite and the corpus report digest were not run: they are the reviewer's pre-merge gate.
+- Hub `packages/translate/src/expr.ts`: clean with T-P6-216 (`git merge-tree`; `fixtures/README.md` and the `SPAWNING_TESTS` list of `vitest.config.ts` conflict, append-only, §8).
+- Tree: 3b33864cc24b763d7c9096f9f359ad38b868ec75 (base 443f188df); after it only this entry.
+- Baseline-only: n/a (no full check, §9.2). Flakes: none.
+- Regenerated artifacts: unchanged.
+- Deviations: `effect.ts` was added to `touches` on `main` and given back, since nothing in it changed. Two duplicates of the provenance row, left by a rebase, are removed.
+- Open, each loud, none new here:
+  - **T-P6-237** (filed): an alias of an Effect type is an Effect of the alias, refused `TSL-E512`.
+  - **T-P6-240** (filed): the argument of a port operation is not converted to the type the operation takes; Lean rejects the module.
+  - **T-P6-208** (extended): a cast to an alias that is a variant gets another record, so `Array.of(s as A)` is a module Lean rejects, and `Effect.succeed(s as A)` is refused.
+  - T-P6-225 and T-P6-232 as before.
+- Next: a new consumer that takes a value apart passes `lands: false` and checks what it takes.
