@@ -3,7 +3,7 @@ id: T-P6-178
 title: "The `in` operator on records with no tag (tempo's `styleParts`)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf169-impl-T-P6-178
 claimed_at: 2026-12-25T08:24Z
 size: M
@@ -99,3 +99,18 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
   5. Still refused: `in` at a type parameter (`TSL-E201`); a narrowed element (`xs[0].date`), a destructuring of a narrowed value, and the narrowed value at a member's own type (`TSL-E305`).
 - Open: none.
 - Next: review under §9.2: the whole suites of `packages/front` and `packages/translate`.
+
+### 2026-12-25T09:29Z · wf169-rev-T-P6-178 · review → in-progress (changes requested)
+- Reviewed: 40e965f1b, base b8c81461f (main had not moved). Full check: not run (§9.2). Pre-merge gate and cheap gates: not run, the outcome is no approval.
+- Findings:
+  - [ ] **F1 (soundness, code).** `wholeAtOpenRecord` (`packages/front/src/lower/expr.ts`) also widens the operand of an object spread: the checker gives `x` in `{ ...x }` the contextual type of the literal, so the read is lowered at the open record, while the `spreadUpdate` keeps the narrowed type. No reader refuses the pair, and main refused it. Two results, both run in Node and in Lean:
+    1. **A wrong value, silently.** With `type U = { a: number; t: number } | { b: number } | { c: number }`, `const isBC = (x: U): x is { b: number } | { c: number } => true`, `function make(): U { return { a: 1, t: 2 } }` and `const hasA = (x: U): boolean => "a" in x`: `function s1(): boolean { const x: U = make(); if (isBC(x)) { return hasA({ ...x }) } return false }` is `true` in Node and `false` in Lean. The emitted `({ x with } : Untagged B C)` drops `a` and `t`, and the conversion back writes `a := none`. The same for `{ ...(x) }`, `{ ...{ ...x } }` and `return { ...x }`. EL-COMP-007 §6 says that a wrong narrowing is a model failure, never a value.
+    2. **Lean that does not typecheck, with a correct narrowing.** `function s7(): U { const x: U = { b: 1 }; return { ...x } }`, and `"date" in x ? { ...x } : x` returned at `StyleObj` for a local, an absent-or-not parameter and a field `h.f`: `Option JsNum` where `JsNum` is expected. With main's source `{ ...x }` after an assignment is `TSL-E305`; now the front end extracts it.
+    - Fix that I tried: `wholeAtOpenRecord` returns `type` when the parent of `node`, past parentheses and conditionals, is a SpreadAssignment (kind 305 at run time). Then `s1`, `s2`, `{ ...(k ? x : x) }`, `{ ...{ ...x } }` and `s7` are `TSL-E305`, `{ ...(x as U) }` and `{ ...x }` of a value not narrowed stay extracted and agree with Node, and the four presence-test and record-union files pass (45 tests). Typing the merge at the open record as well is the other way, if it covers `{ ...x, w: 3 }`.
+  - [ ] **F2 (rows).** Rows for F1: the wrong predicate with a spread; `{ ...x }` after an assignment and after `in`; under parentheses, a conditional and a nested spread; and the value not narrowed, which stays admitted. Each kills the mutant that removes the new condition.
+  - [ ] **F3 (spec).** EL-COMP-007 §6, *Where the context asks for the union itself*, names the spread as the exception (or as what is modelled).
+- Accepted: the five deviations. Diff against Deliverables and Out of scope, touches (`--touches-diff` from the worktree: 20 paths, all inside) and the empty tracker diff are as they should be. The object-prototype names stay `TSL-E310`, so `"valueOf" in x` is no hole.
+- Acceptance re-run: the two test files and `untagged-record-union` (front) → exit 0, 43 passed; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+- Mutants: 14 of my own on `lowerInOfUntagged`, `atOpenRecord`, `wholeAtOpenRecord`, `undeclaredRead`, `presenceTested`, `openRecordOf` and the reliance, 14 killed.
+- Probes: about 80 functions against Node. Apart from F1 every one agrees or is refused, among them `as`, `satisfies`, conditionals, `??`, `!`, lambdas, fields, lists, rest, reassignment and aliases of a wrongly narrowed value.
+- Next: the implementer fixes F1 to F3; the next review repeats §9 steps 1 to 4 for the new diff and runs the §9.2 gate.
