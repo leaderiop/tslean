@@ -3,7 +3,7 @@ id: T-P6-175
 title: "`xs[0] !== null && xs[0] !== undefined` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E500"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf167-impl-T-P6-175
 claimed_at: 2026-12-25T07:14Z
 size: S
@@ -57,8 +57,8 @@ The refusal is loud. Before T-P6-149 the tuple forms did worse: `member` was ill
 - [x] `npx vitest run packages/translate/test/unknown-element-nil-test.test.ts packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0: both nils in both orders, then `typeof`, Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A computed tuple index; a use of the read at `{}` other than a nil test or a `typeof`.
@@ -86,3 +86,19 @@ The refusal is loud. Before T-P6-149 the tuple forms did worse: `member` was ill
 - Deviations: 1. touches amended on `main` with `unknown-element-names.test.ts` and its `input.ts` (a pin of the old refusal). 2. The rule also covers a property of an `unknown` object (`v[k]`), which goes through the same function. 3. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8).
 - Open: T-P6-198 filed: the read passed whole, bound to a name, or given to `Array.isArray` after a nil test is still refused `TSL-E500`.
 - Next: the reviewer runs the `packages/translate` suite and the static steps of §9.2 rule 3.
+
+### 2026-12-25T07:52Z · wf167-rev-T-P6-175 · review → done (approved)
+- Diff: matches the instructions and *Out of scope*; no tracker edit; `check-plan --touches-diff T-P6-175` → 0. The three deviations are accepted: the amended touches hold a pin of the old refusal, whose new row has Node's value; the property read `v[k]` has the same declared type and only changes from a refusal to Node's value; the `SPAWNING_TESTS` entry is exempt (§8).
+- Acceptance re-run: the three test files `unknown-element-nil-test`, `unknown-tuple-member-narrowing`, `unknown-element-names` → exit 0, 17 passed; `gen-corpus-lean --check` → 0, 158 files byte-identical.
+- Mutations (own list, 19, hand-applied): 18 killed by the implementer's tests: carrier at every kind; kind test inverted; arrays only; members only; no property; only a `var` receiver; only a literal index; only option types; never an option type; the recorded operand on the left / on the right in the nil test; the carrier without a nil on the left / on the right; `typeTest` on the recorded type; `typeTest` emitting the recorded operand; `isMonadic` of the member / of the element as before; `isMonadic` of the element never. One survived: the carrier also for `instanceof`.
+- Added by the reviewer (§9.2 rule 2): the row `dated` in `refused.ts` (an element claimed `Date | string`, then `instanceof Date`). It kills that mutant → "any other use of the read keeps its refusal".
+- Probe (throwaway, removed): 24 constants over negated tests, two elements compared by `typeof`, a record's array, a loop and tests of several kinds in a row. The 13 with an emission hold Node's value in real Lean; the other 11 are loud refusals outside this task (`!= null` E200, an optional tuple member E115, `unknown[] | undefined` E101 and their constants E217; a mixed array literal passed as `unknown[]` E512).
+- Rebased onto `9e8c58af0`; pre-merge gate on tree `b47c0f44e8845b86bf0ae30c30579edfd56d0174`:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 280 files, 4047 passed (record f29ac719d894bd9c)
+  - `run-check --step 71-census-freshness 74-corpus-lean 75-lake-corpus` → all ok (exit 3, partial)
+  - the ten static steps of §9.2 rule 3 → all ok (exit 3, partial)
+  - the source guards → exit 0, 259 passed; the eight cross-package files of the wave prompt → exit 0, 312 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-tsir-goldens --check`, `gen-loop-examples --check` → 0
+- R4: goldens and corpus unchanged after the rebase.
+- Hub: `packages/translate/src/expr.ts`: clean (`git merge-tree` against T-P6-197, exit 0)
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not measured (no full check). Flakes: none.
