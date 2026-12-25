@@ -68,7 +68,7 @@ The checker infers a type predicate for the callback (or reads the written `u is
 ### 2026-12-25T00:29Z · wf148-impl-T-P6-134 · in-progress → review
 - Did:
   - `packages/translate/src/expr.ts`: `predicateNarrowing` replaces `predicatePayload`/`presentPayloads`. The row still runs the callback once per element and keeps the receiver's elements; `elementNarrowing` then takes each kept element to the narrowed type: nils removed (one or both of `T | null | undefined`), narrowed to a nil, a kind of a union of primitive members (`typeofNarrowing`), a variant (`variantNarrowing`), a payload inside an option that stays, and the declared union of some variants (`variantsNarrowing`, new). An element a false predicate kept is a model failure. Any other narrowing is `TSL-E500`.
-  - `find` had the same defect (measured: 7 fixture functions rejected by Lean), so `Array.find` and `Array.find:idx` declare `predicateNarrows` in `facade.ts` too. `findLast` is an external typed at the call's own result and does not have it.
+  - `find` had the same defect (measured: `firstText`, `firstTextAt`, `firstTextOf`, `firstA`, `firstDate`, `firstOr`, `firstPresentText`, `liedFind` rejected by Lean), so `Array.find` and `Array.find:idx` declare `predicateNarrows` in `facade.ts` too. `findLast` is an external typed at the call's own result and does not have it.
   - On an optional chain, `o?.xs.find((u): u is undefined => …)` checks the found value as well.
 - Acceptance, on the tree rebased onto b6324eced:
   - `npx vitest run packages/translate/test/narrowing-filters.test.ts` → exit 0, 3 passed. Every fixture function has rows, run in Node and `#guard`ed in the real Lean compiler, each case of instruction 1 inferred and written; false predicates; two controls; six refusals.
@@ -76,7 +76,7 @@ The checker infers a type predicate for the callback (or reads the written `u is
   - Mutants: below.
   - `npx vitest run packages/translate`: NOT run, the reviewer's pre-merge gate (§9.2).
   - `pnpm check` exits 0: deferred to the sentinel (§9.2).
-- Red first: on `main`'s translator, Lean rejected 35 or more of the fixture's functions ("Type mismatch", "Application type mismatch").
+- Red first: on `main`'s translator, Lean rejected about 40 functions of the first draft of the fixture ("Type mismatch", "Application type mismatch").
 - Affected tests: 38 files, 641 passed, exit 0 (`filter`/`find`/chain/`mutation-expr-*`/`facade`/`conversion-point-guard`/unions, `tests/translate-form-guard`, `tests/vitest-projects`). The first run of this set, on an earlier commit, had 6 failures: one real regression of mine, fixed (a PURE row on a chain, `o?.m.get(k)`, lost its `Option.join`), two rows of `mutation-expr-s06` that pinned the ill-typed list, the missing `SPAWNING_TESTS` entry.
 - Cheap gates, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-134` (12 paths), `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`. Check-steps (exit 3, the partial pass): 10, 11, 12, 13, 60, 70, 74, 82, 83, 84, 85, 86, 89.
 - Tree: 594a1b8749fee52321cb1c752ae82021288da4d8 before this entry; base 087663149 (only plan commits since the runs above).
