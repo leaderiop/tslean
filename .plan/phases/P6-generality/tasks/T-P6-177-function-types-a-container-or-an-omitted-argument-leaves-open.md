@@ -3,7 +3,7 @@ id: T-P6-177
 title: "An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf161-impl-T-P6-177
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -72,7 +72,7 @@ An arithmetic or relational operand (`f(v) + 1 === undefined`, `f(v) < 3 === nul
 - [x] `npx vitest run packages/translate/test/open-function-types.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A local whose own type is a function that nothing calls or that only throws (T-P6-169).
@@ -131,3 +131,15 @@ One finding, in the code (§9.2 rule 2: a code defect goes back, however small).
 - Baseline-only: yes for the runs above (no failure); no full check and no package suite (§9.2).
 - Regenerated artifacts: unchanged. Hubs: none held. Flakes: none. Deviations: none new.
 - Next: the reviewer rebases onto main (T-P6-187 is in `expr.ts`) and repeats the pre-merge gate.
+
+### 2026-12-25T06:08Z · wf161-rev-T-P6-177 · review → done (approved)
+- Diff since the last review: the two lines of the finding. `maxOf` (`packages/tsir/src/bulk.ts`) gives what `Math.max(...items)` gives, `-Infinity` for none included. Inside touches, no tracker edit. No deviation is new; the rest was approved in the review above.
+- Mutations of `namesDropped`, by hand (`TSL_LEAN_PROBE=skip`), 6 of 6 killed: the spread put back → `spread-calls.test.ts` "every call that still spreads an array is listed as bounded"; the result negated, `<=` for `<`, `false` for `i < taken`, the parameters of the value not read, a callback taken for no call → `open-function-types.test.ts` "the local carries its declared type, …".
+- Pre-merge gate (§9.2 rule 3). First rebase, onto 4c72ef16d (T-P6-187 in): `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4019 passed, 272 files, record cdf88c00c82abeff.
+- `main` moved during the suite (T-P6-180: `model-run.ts`, the reference run of constants, which does not read `stmt.ts`). Rebased again, onto d97cb97a0, tree 68bcf3a61872bc7addb563b52fbcbc3a3431ae08; the whole suite was not repeated. On that tree:
+  - `npx vitest run` over `open-function-types`, `uncalled-local-function`, `claimed-nil-constant` and `narrowed-constant` → exit 0, 13 passed (the first two are the task's acceptance and its neighbour, the others the constants of T-P6-180)
+  - the source guards → exit 0, 259 passed (T-P6-180's `conversion-point-guard.test.ts` included); the pin list of the wave → exit 0, 312 passed, 8 files
+  - the ten static steps → exit 3 (their pass); steps 74-corpus-lean and 75-lake-corpus → exit 0
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-177` → exit 0 each
+- Rebase conflicts: `fixtures/README.md` (twice) and the `SPAWNING_TESTS` list of `vitest.config.ts` (once), both append-only: every entry kept. R4: no regenerated artifact listed. Hubs: none held.
+- Baseline-only: yes (no failure in any run above). `pnpm check`: not run, deferred to the sentinel (§9.2). Flakes: none.
