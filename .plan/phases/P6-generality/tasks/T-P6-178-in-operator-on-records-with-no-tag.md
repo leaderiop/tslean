@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/ownership/exact.ts"
+  - "packages/front/test/untagged-record-union.test.ts"
+  - "packages/front/test/fixtures/untagged-record-union/input.ts"
   - "packages/front/test/untagged-presence-test.test.ts"
   - "packages/front/test/fixtures/untagged-presence-test/**"
   - "packages/translate/test/untagged-presence-test.test.ts"
