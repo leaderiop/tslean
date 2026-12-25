@@ -12,7 +12,7 @@ import { leanType } from "./types.ts"
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).
  *
- * Internal to the translator: never exported from the package. Every field is required, so an emission
+ * Internal to the translator: never exported from the package. Every field but `carrying` is required, so an emission
  * cannot silently fall back to a default (a scope without the program made every callee local and
  * unqualified, with no error). The only constructor is {@link declarationScope}, which derives every field from
  * the program and the declaration's names; `funs.ts` (`emitFunction`, `emitConstant`) calls it, and a lambda's
@@ -60,8 +60,9 @@ export interface DeclarationScope {
   readonly clock: ClockScope | null
   /** Whether the statements emitted are a block of a `try` that carries locals (T-P2-33): its steps run at the error type
    * `ε × σ`, and a call that hands a function on names its own, `ε` (T-P6-190). A lambda's body is no such block: it runs at
-   * the error type of the place the lambda lands in. */
-  readonly carrying: boolean
+   * the error type of the place the lambda lands in. Absent (the one optional field): a declaration starts in no such block,
+   * and only the emission of a `try` says otherwise. */
+  readonly carrying?: boolean
 }
 
 /** The clock parameter of a function and the supply of its sites (`lean/TsLean/Lib/Clock.lean`). */
@@ -141,7 +142,7 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     // is a value, and a function its initialiser holds in place (`[(n) => n].length`) runs at the empty one (T-P6-190).
     const typed = (err: string): string => leanType(constant.type, { decls: program.facts.types, names: lean, err })
     const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε"
-    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null, carrying: false }
+    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
@@ -171,6 +172,5 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     flows: functionFlows(fn, flowContext, BUILTIN_FLOW_FACTS),
     matched: new Map(),
     clock: program.clockReaders.has(fn.id as string) ? clockScope(names) : null,
-    carrying: false,
   }
 }

@@ -92,10 +92,6 @@ describe("declarationScope derives every field from the program and the declarat
     expect(s.errName).toBe("ε")
   })
 
-  it("no declaration starts in a block of a carrying `try`", () => {
-    expect([scopeOf(plain).s.carrying, scopeOf(constant).s.carrying]).toEqual([false, false])
-  })
-
   it("a module constant: the empty error type, forward, a void result, its own flow sites", () => {
     const { s } = scopeOf(constant)
     expect(s.errName).toBe("_root_.Empty")

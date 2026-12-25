@@ -237,6 +237,12 @@ function emitLeft(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declara
   return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : emitExpr)(expr.l, ctx, override)
 }
 
+/** The function type `type` with the result of the function type `to`. */
+function resultOf(type: TsirType, to: TsirType, ctx: DeclarationScope): TsirType {
+  const [own, at] = [unaliased(type, declsOf(ctx)), unaliased(to, declsOf(ctx))]
+  return own.k === "fn" && at.k === "fn" ? { ...own, result: at.result } : type
+}
+
 /** `e` at the Lean type of `type`. */
 const ascribed = (e: Emission, type: TsirType, ctx: DeclarationScope): Emission => ({ bindings: e.bindings, doc: raw(`(${render(e.doc)} : ${tyOf(type, ctx)})`) })
 
@@ -680,6 +686,9 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   const converted = conversion(from, to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
   const landed = applyConversion(typed, converted, ctx)
+  // A callback of a library call that only throws names no result type, and the row's result has it: it is written at its own
+  // parameters and the result it lands at (T-P6-190).
+  if (override.calling === false && onlyThrows(expr, ctx)) return ascribed(landed, resultOf(expr.type, to, ctx), ctx)
   // The adapter of a function (to the arity of its place) names no type of the place either.
   return typed === emitted || converted.k === "identity" ? landed : ascribed(landed, to, ctx)
 }
@@ -3361,13 +3370,6 @@ function emitSettledCall(applied: string, base: string, argumentBindings: readon
   return { bindings: [...argumentBindings, binding], doc: ident(result) }
 }
 
-/** The type of a callback as a library row takes it: its own parameters, and the result it lands at. */
-function callbackType(callback: TsirExpr, ctx: DeclarationScope): TsirType {
-  const own = unaliased(callback.type, declsOf(ctx))
-  const at = unaliased(siteOf(ctx.flows, callback)?.to ?? own, declsOf(ctx))
-  return own.k === "fn" && at.k === "fn" ? { ...own, result: at.result } : own
-}
-
 function emitArgs(
   args: readonly TsirExpr[],
   ctx: DeclarationScope,
@@ -3382,13 +3384,12 @@ function emitArgs(
   // Left-to-right binding order is the JS evaluation order (task
   // instruction 1): each argument's bindings land before the next
   // argument's, even when the final term could reorder them.
-  // A callback of a library call that only throws names no result type, and the row's result has it (T-P6-190).
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
   args.forEach((a) => {
     const emitted = emitExpr(a, ctx, override)
     pushAll(bindings, emitted.bindings)
-    argDocs.push(callee === "library" && onlyThrows(a, ctx) ? ascribed(emitted, callbackType(a, ctx), ctx).doc : emitted.doc)
+    argDocs.push(emitted.doc)
   })
   return { bindings, argDocs }
 }

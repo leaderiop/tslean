@@ -62,11 +62,12 @@ export function holdsFunction(type: TsirType, ctx: DeclarationScope): boolean {
     case "option":
       return holdsFunction(t.some, ctx)
     case "array":
+    case "set":
       return holdsFunction(t.elem, ctx)
     case "tuple":
       return t.elems.some((elem) => holdsFunction(elem, ctx))
     case "map":
-      return holdsFunction(t.value, ctx)
+      return holdsFunction(t.key, ctx) || holdsFunction(t.value, ctx)
     default:
       return false
   }
