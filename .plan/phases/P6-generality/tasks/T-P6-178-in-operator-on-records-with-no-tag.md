@@ -121,8 +121,8 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
   - **F2.** Front: `spreadByPredicate`, `spreadAfterTest`, `spreadAssigned`, `spreadField`, `spreadBeside`, `spreadInParens`, `spreadConditional`, `spreadNested`, `spreadSatisfies`, `spreadNonNull`, `spreadOperand` refused, with the message of the narrowed read; `spreadWhole`, `spreadCast` extracted. Node against Lean: `spreadWhole`, `spreadPassed`, and `spreadCast` under a wrong predicate.
   - **F3.** EL-COMP-007 §6 names the object spread as the exception (still revision 1.44, CCR-EL-394, not merged yet).
 - Mutants, by hand, against the front test file, 10 of 10 killed (mutation → first row that fails): the call to `isSpread` removed → `spreadByPredicate`; `SpreadAssignment` answers false → `spreadByPredicate`; always a spread → `passedOn`, `spreadCast`; parentheses not skipped → `spreadInParens`; no wrapper → `spreadConditional`; `as` as a wrapper → `spreadCast`; without `satisfies` → `spreadSatisfies`; without `!` → `spreadNonNull`; without the conditional → `spreadConditional`; without the binary operator → `spreadOperand`.
-- Each row under the first mutant: nine of the eleven refused rows are extracted. `spreadNonNull` and `spreadOperand` stay `TSL-E305` there, by another rule (R-Exact, the widening of the literal), and only their message fails. Seven more forms of `!` and `??` were tried and none was extracted wrongly without the two cases: they keep the rule whole, they close no known hole.
-- Probe (28 functions at the reviewer's `U`, extraction only): also refused are `id(x)` passed and returned, `x ?? y` and `k ? x : { ...x }` as arguments, `[...[x]]`, `y = { ...x }` and `{ f: { ...x } }`.
+- Each row under the first mutant: nine of the eleven refused rows are extracted. `spreadNonNull` and `spreadOperand` stay `TSL-E305` there, by another rule (R-Exact, the widening of the literal), and only their message fails. Twelve more forms of `!` and `??` were tried and none was extracted wrongly without the two cases: they keep the rule whole, they close no known hole.
+- Probe (25 functions at the reviewer's `U`, extraction only): also refused are `id(x)` passed and returned, `x ?? y` and `k ? x : { ...x }` as arguments, `[...[x]]`, `y = { ...x }` and `{ f: { ...x } }`.
 - Acceptance, final tree:
   - `npx vitest run packages/front/test/untagged-presence-test.test.ts packages/translate/test/untagged-presence-test.test.ts` → exit 0, within the 67-file run below.
   - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, no change of the census: TSL-C3 stays 124/525.
@@ -130,7 +130,7 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
   - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
 - Affected tests: the 65 front and translate files that name `TSL-E201`, `TSL-E305`, `untagged`, `spreadUpdate` or `spreadMerge` (the `*panic*` files left out), `tests/vitest-projects`, `tests/check-plan` → exit 0, 67 files, 5141 passed.
 - Cheap gates and steps, each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-178`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `drt-mutation --check-fresh`; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`, `88-census-generality-fresh`.
-- Tree: d9a422993fbaa95e4912000ba5c454c595c7fd3d (base b8c81461f, main has not moved); since then only this entry.
+- Tree: d9a422993fbaa95e4912000ba5c454c595c7fd3d (base b8c81461f; main has moved to 9c4b1e26f, T-P6-198, and this branch is not rebased: the reviewer rebases at §9.2 step 3); since then only this entry.
 - Baseline-only: n/a (no full check, §9.2).
 - Flakes: none.
 - Deviations: `{ ...(y ?? x) }` with `y` at the whole union and `x` narrowed is refused, though its literal is typed as the union. Main refuses it too.
