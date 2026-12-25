@@ -80,3 +80,8 @@ export function dollar($v$: unknown): string {
   if (typeof $v$ === "string") return $v$
   return "?"
 }
+
+// `x#2` and `x_2` have the same plain characters: each read is still its own local's payload.
+export function sameStem(x: unknown, x_2: unknown): string[] {
+  return Array.isArray(x) ? x.map((x) => (typeof x === "string" ? (typeof x_2 === "string" ? x + x_2 : "!") : "?")) : []
+}

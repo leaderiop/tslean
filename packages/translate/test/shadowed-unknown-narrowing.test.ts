@@ -44,6 +44,7 @@ const CASES: Readonly<Record<string, Case>> = {
   outer: { rows: [["o", VALUES], ["", []], [1, VALUES]], result: list(str), args: [leanUnknown, list(leanUnknown)] },
   block: { rows: [["o", "i"], ["o", 1], [1, "i"]], result: str },
   dollar: one(VALUES, str),
+  sameStem: { rows: [[VALUES, "z"], [VALUES, 1], ["ab", "z"]], result: list(str) },
 }
 
 describe("a narrowed `unknown` local whose Lean name needs guillemets (T-P6-188)", () => {
