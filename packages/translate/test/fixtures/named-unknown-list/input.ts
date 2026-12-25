@@ -56,3 +56,9 @@ export const SHORTHAND_STR = shorthand(["ab"])
 function annotated(xs: unknown[]): number { if (xs[0] !== null && xs[0] !== undefined) { const x: {} = xs[0]; if (Array.isArray(x)) return x.length } return -1 }
 export const ANNOTATED = annotated([["a", "b"], ["c"]])
 export const ANNOTATED_STR = annotated(["ab"])
+
+// A name the checker narrowed to `object` is no list: it is read at the carrier.
+function objects(xs: unknown[]): string { if (xs[0] !== undefined) { const x = xs[0]; if (typeof x === "object") return show(x) } return "other" }
+export const OBJECTS = objects([["a"], ["b"]])
+export const OBJECTS_NUL = objects([null, 1])
+export const OBJECTS_STR = objects(["a"])

@@ -2,6 +2,9 @@
 
 function isStrings(v: unknown): v is string[] { return Array.isArray(v) && v.every((e) => typeof e === "string") }
 export function strings(xs: unknown[]): number { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; if (isStrings(x)) return x.length } return -1 }
+// A list of elements with no type in the model is no list of `unknown` values.
+function isSymbols(v: unknown): v is symbol[] { return Array.isArray(v) }
+export function symbols(xs: unknown[]): number { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; if (isSymbols(x)) return x.length } return -1 }
 // A `let` keeps the type it is declared at.
 export function mutable(xs: unknown[]): number { if (xs[0] !== null && xs[0] !== undefined) { let x = xs[0]; if (Array.isArray(x)) return x.length; if (xs[1] !== null && xs[1] !== undefined) x = xs[1] } return -1 }
 // A parameter and a call's result hold no `unknown` element.

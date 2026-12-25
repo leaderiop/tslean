@@ -36,7 +36,7 @@ describe("a name of an `unknown` element that is a list (T-P6-202)", () => {
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
     expect([node["NAMED"], node["NAMED_EMPTY"], node["NAMED_STR"], node["MEMBER"], node["FIRST"], node["WHOLE"]]).toEqual([2, 0, -1, 2, "a", "object"])
     const guards = mod.constants.map(({ name }) => `#guard decide (${name} = ${term(node[name])})`)
-    expect(guards.length).toBe(36)
+    expect(guards.length).toBe(39)
     const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name: "NamedUnknownList" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -45,8 +45,8 @@ describe("a name of an `unknown` element that is a list (T-P6-202)", () => {
   it("every other name is read at the type it was, and refused", async () => {
     const mod = await fixture(`${DIR}/refused.ts`)
     const { declarations } = translate([mod])
-    const exported = mod.functions.filter(({ name }) => name !== "isStrings" && name !== "make")
-    expect(exported.map(({ name }) => name).sort()).toEqual(["elementOfOther", "mutable", "parameter", "rebound", "result", "strings"])
+    const exported = mod.functions.filter(({ name }) => !name.startsWith("is") && name !== "make")
+    expect(exported.map(({ name }) => name).sort()).toEqual(["elementOfOther", "mutable", "parameter", "rebound", "result", "strings", "symbols"])
     for (const fn of exported) {
       expect(declarations.get(fn.id as string), fn.name).toMatchObject({
         status: "refused",
