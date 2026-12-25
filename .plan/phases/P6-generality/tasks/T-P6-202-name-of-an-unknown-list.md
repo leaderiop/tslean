@@ -3,9 +3,9 @@ id: T-P6-202
 title: "The length of a list named from an `unknown` element after a nil test (`const x = xs[0]; if (Array.isArray(x)) return x.length`) is refused TSL-E500"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf170-impl-T-P6-202
+claimed_at: 2026-12-25T10:41Z
 size: S
 priority: normal
 depends_on: [T-P6-198]
