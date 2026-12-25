@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/fixtures/optional-list-of-unknown/**"
   - "packages/translate/test/optional-list-of-unknown.test.ts"
   - "packages/translate/test/optional-element-both-nils.test.ts"
+  - ".reports/tsl/census/qadi.json"
   - "packages/translate/test/fixtures/optional-list-of-unknown/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
