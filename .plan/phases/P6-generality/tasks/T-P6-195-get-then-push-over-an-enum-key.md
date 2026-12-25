@@ -3,7 +3,7 @@ id: T-P6-195
 title: "The get-then-push update of a local map keyed by a union of string literals or a string enum is refused TSL-E313"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf169-impl-T-P6-195
 claimed_at: 2026-12-25T08:23Z
 size: S
@@ -53,7 +53,7 @@ export function grouped(xs: readonly AB[]): Map<AB, AB[]> {
 - [x] `npx vitest run packages/translate/test/union-keyed-maps.test.ts` → exit 0: `grouped` moves from the refusals to a row run in Node and `#guard`ed
 - [x] the `--check` of the goldens, corpus and loop generators → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - Any other condition of the rewrite.
@@ -85,3 +85,16 @@ export function grouped(xs: readonly AB[]): Map<AB, AB[]> {
 - Deviations: none
 - Open: T-P6-201 filed: `m.size` beside a write-back refuses the map, although EL-COMP-007 §4a lists it as admitted. It is so on `main` with a `string` key too.
 - Next: accepting any reference as a key (not only an enum) was not tried as a mutant: a map key is only a string, a number, a boolean, a literal or an enum (`isEsMapKey`), and a branded string and `string | number` were probed and are refused earlier (`TSL-E108`, `TSL-E113`).
+
+### 2026-12-25T09:00Z · wf169-rev-T-P6-195 · review → done (approved, merged under §9.2)
+- Diff: inside `touches` (`--touches-diff` exit 0), trackers untouched, no other condition of the rewrite changed. `isPrimitiveKey` admits what `isEsMapKey` adds, an enum declaration, whose values are strings.
+- Acceptance, re-run: `npx vitest run packages/translate/test/union-keyed-maps.test.ts` exit 0, 10 passed; the goldens, corpus and loop generators `--check` exit 0 each; `pnpm check` deferred to the sentinel (§9.2).
+- Mutations, over `union-keyed-maps` and `local-builder-rebinding`, 7 run, 5 killed: an empty table in the first pass alone (4 fail); in the plan pass alone (4); `&&` for `||` (7); `!assigned.has(get.key)` dropped (2, `regrouped` among them); `unshift` not recognised (7). 2 survivors, equivalent on every reachable input: any declaration as a key, and no test of the key at all, because `isEsMapKey` refuses the map of any other key before this pass.
+- Probes (throwaway, removed): an enum and a union imported from another file, their aliases, a `keyof` key, a key narrowed to one literal, the test written `!== undefined` with a two-element push: extracted, 15 `#guard`s agree with Node. The entry kept in another local, a shared array `set` into the map, and `h.length` read beside the push: `TSL-E313`.
+- Pre-merge gate:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` exit 0, 10215 passed (record 0a20025909764a3f), on base dd523b230; T-P6-199, merged meanwhile, changes only `packages/translate`, so it was not repeated
+  - after the rebase onto e1ce4a9be: the same for `packages/translate` exit 0, 4056 passed (record 9a5440c7b9ebd831); generators `--check` (R4: nothing to regenerate); spec checks; the static steps of §9.2 rule 3 with 53, 74 and 79; the source guards; exit 0 each
+  - before the rebase: steps 71 (both), 72, 73 and 88, and the 8 extra test files of the wave prompt (312 passed), exit 0 each
+- Baseline-only: not measured, no full check under §9.2
+- Hub: no active task on `main` lists `lower/module.ts` or EL-COMP-007 beside this one
+- Flakes: none · Regenerated artifacts: unchanged · Findings: none
