@@ -30,6 +30,7 @@ import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTy
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { unaliased } from "@ts-lean/tsir"
 import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./effect.ts"
+import { handsFunctionOn, holdsFunction, onlyThrows, opensErrorType } from "./open-functions.ts"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
  * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
@@ -216,6 +217,37 @@ function bindMonadic(base: string, doc: string, ctx: DeclarationScope): { readon
   return { binding: `let ${name} ← ${doc}`, name }
 }
 
+/** The value of an operand that is only read: tested, compared, measured, or taken apart (a tuple). No place gives it a type,
+ * so one whose functions leave theirs open carries it (T-P6-190, {@link typedFunctions}); any other is as emitted. */
+const emitOperand = (expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission => emitExpr(expr, ctx, { ...override, read: true })
+
+/** The value `e` of `expr`, before any conversion of it, at its own type when that leaves the error type of its functions
+ * open. A value with bindings is held by a name of that type: a reader that is decided statically drops the value and keeps
+ * the bindings. */
+function typedFunctions(expr: TsirExpr, e: Emission, ctx: DeclarationScope): Emission {
+  if (!holdsFunction(expr.type, ctx) || !opensErrorType(expr, ctx)) return e
+  if (e.bindings.length === 0) return ascribed(e, expr.type, ctx)
+  const held = ctx.names.fresh("held")
+  return { bindings: [...e.bindings, `let ${held} : ${tyOf(expr.type, ctx)} := ${render(e.doc)}`], doc: ident(held) }
+}
+
+/** The left operand of `??`. Lean reads it before the right one: where only the right one's functions have their type, a
+ * use of the value could give the left one's another first (T-P6-190). */
+function emitLeft(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+  return (expr.op === "nullish" && !opensErrorType(expr.r, ctx) ? emitOperand : emitExpr)(expr.l, ctx, override)
+}
+
+/** `e` at the Lean type of `type`. */
+const ascribed = (e: Emission, type: TsirType, ctx: DeclarationScope): Emission => ({ bindings: e.bindings, doc: raw(`(${render(e.doc)} : ${tyOf(type, ctx)})`) })
+
+/** The application of `expr`, a call that can fail. In a block of a carrying `try`, whose steps run at the error type
+ * `ε × σ`, one that takes a function or gives one back runs at `ε`, the error type every function has, and the block lifts
+ * it like any other step (T-P6-190): Lean would otherwise ask for the function at the block's own. An external call has no
+ * place in a `try` (TSL-E239). */
+function atDeclaredError(expr: Extract<TsirExpr, { readonly k: "call" | "libCall" }>, applied: string, ctx: DeclarationScope): string {
+  return ctx.carrying && handsFunctionOn(expr, ctx) ? `(${applied} : TsLean.JsResult ${ctx.errName} _)` : applied
+}
+
 /** A numeric literal as a `JsNum` term (lean/TsLean/Num.lean): an integral
  * value is `JsNum.int n` (decimal digits, so `1e21` is not printed as
  * `1e+21`); `NaN` / `±Infinity` are the constants `nan` / `posInf` / `negInf`;
@@ -288,23 +320,8 @@ function localType(id: string, ctx: DeclarationScope): TsirType | undefined {
  * declared type under the enclosing function's error type (T-FLOW-17). Anything else is the plain reference. */
 function optionRef(id: string, ctx: DeclarationScope): string {
   const declared = id.startsWith("v:") ? ctx.program.facts.constants.get(id) : undefined
-  if (declared === undefined || !holdsFunction(declared, declResolver(declsOf(ctx)))) return ctx.lean.ref(id)
+  if (declared === undefined || !holdsFunction(declared, ctx)) return ctx.lean.ref(id)
   return `(${ctx.lean.ref(id)} : ${tyOf(declared, ctx)})`
-}
-
-/** Does `type` hold a function type (so that its Lean type mentions an error type)? Aliases are followed; a record or union
- * declaration is not entered (its shape fixes the error type). */
-function holdsFunction(type: TsirType, types: TypeResolver): boolean {
-  const resolved = types.resolve(type)
-  switch (resolved.k) {
-    case "fn": return true
-    case "option": return holdsFunction(resolved.some, types)
-    case "array": return holdsFunction(resolved.elem, types)
-    case "set": return holdsFunction(resolved.elem, types)
-    case "map": return holdsFunction(resolved.key, types) || holdsFunction(resolved.value, types)
-    case "tuple": return resolved.elems.some((e) => holdsFunction(e, types))
-    default: return false
-  }
 }
 
 /** Does a call of `id` apply a value of an `Option` type (aliases followed)? Keyed by the DECLARED type of the callee,
@@ -627,6 +644,8 @@ export interface ConversionOverride {
   /** The operand is the spread item of an array literal: a set lands as the array of its values in insertion order, and
    * those are converted to the elements of the literal (`[...s, null]` holds options, T-P6-153). */
   readonly listed?: boolean
+  /** The consumer gives the operand no type ({@link emitOperand}). */
+  readonly read?: boolean
 }
 
 /** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
@@ -651,7 +670,8 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
   const from: TsirType = elem === undefined ? expr.type : { k: "array", elem, readonly: true }
   const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
-  if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return emitted
+  const typed = override.read === true ? typedFunctions(expr, emitted, ctx) : emitted
+  if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
   // A library callee's argument is the exception ({@link emitArgs}).
   const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
@@ -659,7 +679,9 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   if (heldNilLands(expr, to, ctx)) return read
   const converted = conversion(from, to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
-  return applyConversion(emitted, converted, ctx)
+  const landed = applyConversion(typed, converted, ctx)
+  // The adapter of a function (to the arity of its place) names no type of the place either.
+  return typed === emitted || converted.k === "identity" ? landed : ascribed(landed, to, ctx)
 }
 
 function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
@@ -733,7 +755,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const rawSide = (side: TsirExpr): Emission =>
         side.k === "var" && nilOperandKind(side) === undefined && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
           ? pure(raw(optionRef(String(side.ref), ctx)))
-          : emitExpr(side, ctx, { held: lNil !== undefined || rNil !== undefined })
+          : emitOperand(side, ctx, { held: lNil !== undefined || rNil !== undefined })
       // The other operand of a nil test, when it reads an `unknown` element or member, is the carrier (T-P6-175).
       const left = rNil === undefined ? expr.l : testedCarrier(expr.l, ctx)
       const right = lNil === undefined ? expr.r : testedCarrier(expr.r, ctx)
@@ -879,7 +901,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       let l: Emission
       let r: Emission
       try {
-        l = emitExpr(expr.l, ctx, consumed === undefined ? {} : { to: consumed })
+        l = emitLeft(expr, ctx, consumed === undefined ? {} : { to: consumed })
         r = emitExpr(expr.r, ctx)
       } catch (error) {
         if (valueOperands && error instanceof TranslatorRefusal && error.code === "TSL-E512") {
@@ -977,7 +999,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (mapReceiver(expr.obj.type, ctx) && expr.name !== "size") {
         return refuse("TSL-E500", `\`.${expr.name}\` of an ES \`Map\` value has no emission: a \`Map\` holds its entries apart from its properties, and its only property read is \`size\``)
       }
-      const obj = member ?? emitExpr(expr.obj, ctx)
+      const obj = member ?? emitOperand(expr.obj, ctx)
       // A receiver that may be absent. The receiver's type decides, not the spelling: a `?.` on a receiver the checker
       // narrowed to present reads a Lean value that is no `Option`, so it is the plain read (T-P6-145).
       const receiverType = declResolver(declsOf(ctx)).resolve(expr.obj.type)
@@ -1136,7 +1158,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // Inside a backward function a forward call that can throw carries the function's post-state on its throw.
       const lifted = ctx.backward !== null && callee.startsWith("v:") && ctx.program.throws(callee)
-      const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : effectLift !== null ? effectLift(applied) : applied, ctx)
+      // A function held by a local, or whose error type is fixed, runs at an error type of its own already.
+      const own = callee.startsWith("l:") || ctx.program.fixedError(callee)
+      const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : effectLift !== null ? effectLift(applied) : own ? applied : atDeclaredError(expr, applied, ctx), ctx)
       const result = claimedResult(calleeDeclared, expr.type, ctx)?.(bound.name)
       const checked = result === undefined ? undefined : bindMonadic(`${name}_result`, result, ctx)
       return { bindings: [...bindings, ...calleeBindings, bound.binding, ...(checked === undefined ? [] : [checked.binding])], doc: ident((checked ?? bound).name) }
@@ -1209,14 +1233,19 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const relation = resultType.k !== "option" ? "unit" : wraps ? "wrap" : "flatten"
         // `o?.ys.filter(x => x !== undefined)`: the member's own result is the type predicate's `W[]`, narrowed as below
         const narrowing = predicateNarrowing(form, receiverType, memberResult, elementOption, ctx)
-        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined, narrowing)
+        return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args, run: (applied) => atDeclaredError(expr, applied, ctx) }, payload, relation, ctx, elementOption !== undefined, narrowing)
       }
-      const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
+      const receiverTerm = receiver === null ? null : arg(receiver.doc)
+      const { fn: rowFn, monadic, args: written } = rowCall(receiverTerm)
+      // A row that writes its receiver twice (the absent end of `slice` is its length) has two terms, and the type of one is not
+      // that of the other: each carries it.
+      const copied = receiverTerm !== null && opensErrorType(expr.receiver!, ctx) && written.filter((a) => a.includes(receiverTerm)).length > 1
+      const all = copied ? written.map((a) => a.replaceAll(receiverTerm, () => arg(ascribed(receiver!, expr.receiver!.type, ctx).doc))) : written
       const fn = FACADE[form].annotateResult === true ? `(${rowFn} : ${tyOf(rowResult, ctx)})` : rowFn
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
       if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? fn : `(${applied})`), elementOption) }
-      const bound = bindMonadic(fn.split(".").pop() ?? "lib", applied, ctx)
+      const bound = bindMonadic(fn.split(".").pop() ?? "lib", atDeclaredError(expr, applied, ctx), ctx)
       const value = flattenOption(ident(bound.name), elementOption)
       const narrowing = predicateNarrowing(form, receiverType, resultType, elementOption, ctx)
       if (narrowing !== undefined) {
@@ -1333,7 +1362,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       expr.params.forEach((p) => locals.set(String(p.id), p.type))
       const result = expr.type.k === "fn" ? expr.type.result : undefined
       // A lambda's `return` is its own; its `throw` still carries the post-state its enclosing backward function has.
-      const inner: DeclarationScope = { ...ctx, locals, resultType: result ?? ctx.resultType, backward: ctx.backward === null ? null : { ...ctx.backward, returns: false } }
+      const inner: DeclarationScope = { ...ctx, carrying: false, locals, resultType: result ?? ctx.resultType, backward: ctx.backward === null ? null : { ...ctx.backward, returns: false } }
       const lines: string[] = []
       if (Array.isArray(expr.body)) {
         // A parameter the body reassigns is a mutable local (a Lean
@@ -1398,7 +1427,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A present value a type predicate falsely claimed to be a nil is a model failure, not the nil's answer (T-P6-179).
       // `instanceof` is not among the tests of the carrier read at `{}` (T-P6-175, T-P6-198): it keeps its refusal.
       const tested = expr.op === "instanceof" ? expr.arg : testedCarrier(expr.arg, ctx)
-      const a = emitExpr(tested, ctx, { held: true })
+      const a = emitOperand(tested, ctx, { held: true })
       const held = heldType(expr.arg, ctx)
       // A test of an `unknown` value (T-P0-45) inspects the carrier `TsLean.Unknown` at run time: `typeof x` is its
       // `typeOf` (ECMA-262 §13.5.3, total over the carrier), the others its constructor predicates.
@@ -1712,7 +1741,7 @@ export function emitTest(expr: TsirExpr, ctx: DeclarationScope, override: Conver
  * test, `!`), not an operand of the condition form. */
 function conditionOf(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride, outer: boolean): Emission {
   const asValue = (): Emission => {
-    const e = emitExpr(expr, ctx, { ...override, held: true })
+    const e = emitOperand(expr, ctx, { ...override, held: true })
     const test = testDoc(e.doc, heldType(expr, ctx), ctx)
     // An identifier is a name the value's own bindings bind by `←` (a source variable is emitted `raw`): a fallible
     // `&&` / `||` VALUE over a union (`let and_N ← if …`) may get its type from Lean only after the condition is
@@ -2165,7 +2194,7 @@ function someVariants(stored: TsirType, to: TsirType, base: string, ctx: Declara
  * element read `xs[i]` over `(W | undefined)[]` is already `Option W`, T-BLT-15): an absent `a` and an absent `b` are
  * one `none`, never `some none`. `b`'s bindings run inside the `none` arm only. */
 function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission {
-  return nullishOf(emitExpr(expr.l, ctx), emitExpr(expr.r, ctx), expr.type, ctx)
+  return nullishOf(emitLeft(expr, ctx), emitExpr(expr.r, ctx), expr.type, ctx)
 }
 
 /** The resolved type when `type` is `T | null | undefined` (the option whose `none` is `both`, T-P6-56). */
@@ -2254,14 +2283,16 @@ function memberTest(term: string, union: NonNullable<ReturnType<typeof typeofUni
  *
  * The `match` carries its type when an operand is a compound term (T-P6-192): a chain (`_root_.Option.map (fun o => o.a) p`)
  * is an untyped projection, and inside another term (`o?.a ?? p?.a ?? ""`, `(o?.a ?? null) === null`) nothing else gave Lean
- * the type to look `a` up in. Two names or constants need none, and keep their text. */
+ * the type to look `a` up in. Two names or constants need none, and keep their text, unless they hold functions, whose type
+ * may still be open (T-P6-190). An operand of several lines is in parentheses: what follows its last line stands left of
+ * the arm, where Lean ends the arm. */
 function nullishOf(l: Emission, r: Emission, type: TsirType, ctx: DeclarationScope): Emission {
   const v = ctx.names.fresh("present")
   const [some, nil] = bothOption(type, ctx) !== undefined ? ["TsLean.Nilable.val", "_"] : ["some", "none"]
   if (r.bindings.length === 0) {
     const [left, right] = [render(l.doc), render(r.doc)]
-    const typed = /\s/.test(`${left}${right}`) ? ` : ${tyOf(type, ctx)}` : ""
-    return { bindings: l.bindings, doc: raw(`(match ${left} with | ${some} ${v} => ${some} ${v} | ${nil} => ${right}${typed})`) }
+    const typed = /\s/.test(`${left}${right}`) || holdsFunction(type, ctx) ? ` : ${tyOf(type, ctx)}` : ""
+    return { bindings: l.bindings, doc: raw(`(match ${left} with | ${some} ${v} => ${some} ${v} | ${nil} => ${right.includes("\n") ? arg(r.doc) : right}${typed})`) }
   }
   const bound = bindMonadic("nullish", "", ctx)
   return {
@@ -2762,7 +2793,7 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
     return refuse("TSL-E500", "a tuple read at a computed index (`t[i]`) has no emission: the members have different types, so the read has no single element type (a literal index reads a member)")
   }
   if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
-  const arr = emitExpr(expr.arr, ctx)
+  const arr = emitOperand(expr.arr, ctx)
   const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
   if (readsCarrierMember(expr, declsOf(ctx))) return carrierAt({ bindings: arr.bindings, doc: read }, expr.type, ctx)
   if (!tupleReadNarrows(expr, declsOf(ctx))) return presentNarrowed(expr, { bindings: arr.bindings, doc: read }, ctx)
@@ -3106,13 +3137,15 @@ function neverNullish(type: TsirType, ctx: DeclarationScope): boolean {
 /** The list a `for…of` iterates (ECMA-262 §14.7.5): an array's elements, a
  * set's values in insertion order, a string's code points (§22.1.5) or a
  * map's entries in insertion order (§24.1.5), each a `[key, value]` pair
- * (T-P2-36). Any other iterable (a tuple, an option) has no emission. */
-export function iterableList(expr: TsirExpr, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly text: string } {
+ * (T-P2-36). Any other iterable (a tuple, an option) has no emission. `open`: nothing in the loop gives the functions it
+ * holds their type, so it carries its own (T-P6-190). */
+export function iterableList(expr: TsirExpr, ctx: DeclarationScope, open = false): { readonly bindings: readonly string[]; readonly text: string } {
   const type = expr.type
   if (type.k !== "array" && type.k !== "set" && type.k !== "str" && type.k !== "map") {
     return refuse("TSL-E500", `\`for…of\` over a \`${type.k}\` value has no emission (arrays, sets, strings and maps only)`)
   }
-  const e = emitExpr(expr, ctx)
+  const read = emitExpr(expr, ctx)
+  const e = open ? ascribed(read, type, ctx) : read
   const text = type.k === "set" ? setValues(arg(e.doc), type.elem) : type.k === "str" ? codePoints(arg(e.doc)) : type.k === "map" ? mapEntries(arg(e.doc), type.key) : render(e.doc)
   return { bindings: e.bindings, text }
 }
@@ -3217,7 +3250,8 @@ function refuseChainOfBothNils(result: TsirType, construct: string): void {
 function emitOptionalChainCall(
   receiver: Emission,
   argumentBindings: readonly string[],
-  call: { readonly fn: string; readonly monadic: boolean; readonly args: readonly string[] },
+  /** `run`: the application as the block binds it, where that is not as written ({@link atDeclaredError}). */
+  call: { readonly fn: string; readonly monadic: boolean; readonly args: readonly string[]; readonly run?: (applied: string) => string },
   payload: string,
   result: "wrap" | "flatten" | "unit",
   ctx: DeclarationScope,
@@ -3238,7 +3272,7 @@ function emitOptionalChainCall(
   const own = call.monadic ? value : term
   const plain = joined ? `(_root_.Option.join ${own})` : own
   const kept = narrowing !== undefined ? ctx.names.fresh("present") : undefined
-  const run = call.monadic ? [`let ${result === "unit" && kept === undefined ? "_" : value} ← ${applied}`, ...(kept !== undefined ? [`let ${kept} ← ${narrowing!(plain)}`] : [])] : []
+  const run = call.monadic ? [`let ${result === "unit" && kept === undefined ? "_" : value} ← ${call.run?.(applied) ?? applied}`, ...(kept !== undefined ? [`let ${kept} ← ${narrowing!(plain)}`] : [])] : []
   const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${kept ?? plain})` : `pure ${kept ?? plain}`
   return {
     bindings: [
@@ -3327,6 +3361,13 @@ function emitSettledCall(applied: string, base: string, argumentBindings: readon
   return { bindings: [...argumentBindings, binding], doc: ident(result) }
 }
 
+/** The type of a callback as a library row takes it: its own parameters, and the result it lands at. */
+function callbackType(callback: TsirExpr, ctx: DeclarationScope): TsirType {
+  const own = unaliased(callback.type, declsOf(ctx))
+  const at = unaliased(siteOf(ctx.flows, callback)?.to ?? own, declsOf(ctx))
+  return own.k === "fn" && at.k === "fn" ? { ...own, result: at.result } : own
+}
+
 function emitArgs(
   args: readonly TsirExpr[],
   ctx: DeclarationScope,
@@ -3341,12 +3382,13 @@ function emitArgs(
   // Left-to-right binding order is the JS evaluation order (task
   // instruction 1): each argument's bindings land before the next
   // argument's, even when the final term could reorder them.
+  // A callback of a library call that only throws names no result type, and the row's result has it (T-P6-190).
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
   args.forEach((a) => {
     const emitted = emitExpr(a, ctx, override)
     pushAll(bindings, emitted.bindings)
-    argDocs.push(emitted.doc)
+    argDocs.push(callee === "library" && onlyThrows(a, ctx) ? ascribed(emitted, callbackType(a, ctx), ctx).doc : emitted.doc)
   })
   return { bindings, argDocs }
 }

@@ -87,9 +87,18 @@ describe("declarationScope derives every field from the program and the declarat
     expect(s.errName).toBe(`(ε × ${s.backward?.postType})`)
   })
 
-  it("a module constant: ε, forward, a void result, its own flow sites", () => {
-    const { s } = scopeOf(constant)
+  it("a module constant whose type holds a function: ε, which its own type binds", () => {
+    const { s } = scopeOf({ ...constant, type: { k: "array", elem: { k: "fn", params: [NUM], result: NUM }, readonly: false } } as unknown as TsirConst)
     expect(s.errName).toBe("ε")
+  })
+
+  it("no declaration starts in a block of a carrying `try`", () => {
+    expect([scopeOf(plain).s.carrying, scopeOf(constant).s.carrying]).toEqual([false, false])
+  })
+
+  it("a module constant: the empty error type, forward, a void result, its own flow sites", () => {
+    const { s } = scopeOf(constant)
+    expect(s.errName).toBe("_root_.Empty")
     expect(s.backward).toBeNull()
     expect(s.thrownType).toBeNull()
     expect(s.resultType).toEqual({ k: "void" })

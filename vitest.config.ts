@@ -111,6 +111,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/nilable-operand-of-or.test.ts",
   "packages/translate/test/untyped-chain-in-nullish.test.ts",
   "packages/translate/test/optional-chain-in-union-test.test.ts",
+  "packages/translate/test/function-value-in-place.test.ts",
   "packages/translate/test/open-function-types.test.ts",
   "packages/translate/test/shadowed-unknown-narrowing.test.ts",
   "packages/translate/test/record-member-codec.test.ts",

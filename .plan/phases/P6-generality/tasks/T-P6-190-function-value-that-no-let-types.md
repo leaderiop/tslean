@@ -3,7 +3,7 @@ id: T-P6-190
 title: "A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf174-impl-T-P6-190
 claimed_at: 2026-12-25T11:10Z
 size: S

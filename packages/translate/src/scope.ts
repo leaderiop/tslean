@@ -58,6 +58,10 @@ export interface DeclarationScope {
   /** The clock of a function that reads the host clock (T-P6-60, H-18): `null` for every other declaration. A lambda's
    * scope shares it, but no lambda reads it (`emitFunction` refuses the function, `clockUseProblem`). */
   readonly clock: ClockScope | null
+  /** Whether the statements emitted are a block of a `try` that carries locals (T-P2-33): its steps run at the error type
+   * `ε × σ`, and a call that hands a function on names its own, `ε` (T-P6-190). A lambda's body is no such block: it runs at
+   * the error type of the place the lambda lands in. */
+  readonly carrying: boolean
 }
 
 /** The clock parameter of a function and the supply of its sites (`lean/TsLean/Lib/Clock.lean`). */
@@ -112,6 +116,9 @@ export function writtenBackOf(fn: TsirFunction, program: ProgramIndex): Set<stri
   return writtenBack
 }
 
+/** The error type of a constant that holds no function: the one its initialiser is run at (`emitConstant`). */
+const NO_ERROR = "_root_.Empty"
+
 /** The one constructor of a {@link DeclarationScope} (T-FLOW-37, D-05 Decision 6): every field is derived from the
  * program, the speller and the declaration's names (`names.source` is the function or constant emitted), so no caller
  * can leave one out or set it inconsistently.
@@ -119,8 +126,9 @@ export function writtenBackOf(fn: TsirFunction, program: ProgramIndex): Set<stri
  * - A function: its error type (`errorTypeOf` over the program's closure), its mode (`backwardModeOf`: in backward
  *   mode the throw channel carries the mutated parameters' post-state, `E × P`), the locals its backward calls write
  *   back to, its declared thrown type, its result type and its flow sites.
- * - A module constant: `ε`, or `TsLean.TslValue` when it meets a function-typed record field (T-OUT-11); forward; a
- *   `void` result (a constant has no enclosing function to `return` from); its flow sites.
+ * - A module constant: `ε` (`Empty` when its type holds no function, T-P6-190), or `TsLean.TslValue` when it meets a
+ *   function-typed record field (T-OUT-11); forward; a `void` result (a constant has no enclosing function to `return`
+ *   from); its flow sites.
  *
  * It hands out a fresh name only for the clock parameter of a function that reads the clock (T-P6-60); building any other
  * scope does not move the declaration's fresh supply.
@@ -129,8 +137,11 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
   const source = names.source
   if (!("params" in source)) {
     const constant = source as TsirConst
-    const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : "ε"
-    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null }
+    // Lean binds `ε` where the constant's own type names it. A constant that holds no function has no error type to bind: it
+    // is a value, and a function its initialiser holds in place (`[(n) => n].length`) runs at the empty one (T-P6-190).
+    const typed = (err: string): string => leanType(constant.type, { decls: program.facts.types, names: lean, err })
+    const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : typed("ε") === typed(NO_ERROR) ? NO_ERROR : "ε"
+    return { program, lean, names, errName, backward: null, writtenBack: new Set(), rebindings: new Map(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS), matched: new Map(), clock: null, carrying: false }
   }
   const fn = source as TsirFunction
   const mode = backwardModeOf(fn)
@@ -160,5 +171,6 @@ export function declarationScope(names: DeclarationNames, program: ProgramIndex,
     flows: functionFlows(fn, flowContext, BUILTIN_FLOW_FACTS),
     matched: new Map(),
     clock: program.clockReaders.has(fn.id as string) ? clockScope(names) : null,
+    carrying: false,
   }
 }

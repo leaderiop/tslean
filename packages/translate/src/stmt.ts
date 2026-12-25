@@ -7,6 +7,7 @@ import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
 import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -219,6 +220,14 @@ function discardedBindings(e: Emission): readonly string[] {
   const reads = e.bindings.join("\n").match(new RegExp(`(?<![A-Za-z0-9_'.])${value}(?![A-Za-z0-9_'])`, "g")) ?? []
   if (reads.length !== 1) return e.bindings
   return e.bindings.map((b, i) => (i === at ? b.replace(head, "let _$1") : b))
+}
+
+/** An expression statement. A discarded library call that gives functions back leaves their type open (T-P6-190): its value
+ * is held at its type. */
+function discarded(expr: TsirExpr, ctx: DeclarationScope): readonly string[] {
+  const e = emitExpr(expr, ctx)
+  const open = e.bindings.length > 0 && holdsFunction(expr.type, ctx) && opensErrorType(expr, ctx) && presentBranchesOf(expr, ctx).some((value) => value.k !== "call")
+  return open ? [...e.bindings, `let _ : ${tyOf(expr.type, ctx)} := ${renderDoc(e.doc)}`] : discardedBindings(e)
 }
 
 /** Split multi-line strings into physical lines. */
@@ -469,11 +478,6 @@ function opensPayload(from: TsirType, to: TsirType, ctx: DeclarationScope): bool
   return src.k === "fn" && dst.k === "fn" && opensPayload(src.result, dst.result, ctx)
 }
 
-/** The `return` statements of a body, those of the lambdas it holds left out. */
-function returnsOf(body: readonly TsirStmt[]): readonly Extract<TsirStmt, { readonly k: "return" }>[] {
-  return body.flatMap((s) => (s.k === "return" ? [s] : stmtParts(s).flatMap((part) => (Array.isArray(part) ? returnsOf(part as readonly TsirStmt[]) : []))))
-}
-
 /** Whether the emitted value of `expr`, landed at `to`, holds only nils where `to` has a payload type, so that nothing in it
  * names that type (T-P6-156, T-P6-163): a nil, an array whose every item is such a value, a conditional whose two branches
  * are, a function that returns nothing else. One value of a known type fixes them all. */
@@ -499,106 +503,6 @@ function holdsOnlyNils(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): boo
       const returns = returnsOf(expr.body as readonly TsirStmt[])
       return returns.length > 0 && returns.every((s) => (s.value === null ? isOptionType(result) : holdsOnlyNils(s.value, result, ctx)))
     }
-    default:
-      return false
-  }
-}
-
-/** The values `expr` may be: itself, or those of the branches of a conditional. */
-function branchesOf(expr: TsirExpr): readonly TsirExpr[] {
-  return expr.k === "cond" ? [...branchesOf(expr.then), ...branchesOf(expr.else)] : [expr]
-}
-
-/** The same through type assertions, each of which emits its operand unchanged. */
-function assertedBranchesOf(expr: TsirExpr): readonly TsirExpr[] {
-  return branchesOf(expr).flatMap((e) => (e.k === "assumeCast" ? assertedBranchesOf(e.arg) : [e]))
-}
-
-/** Whether every end of a body is a `throw`, so that no element of its `do` block names the block's type. A body whose
- * result is a value has no other end when it has no `return` ({@link unreachableEnd} names no type either). */
-function endsInThrow(stmts: readonly TsirStmt[]): boolean {
-  const last = stmts.at(-1)
-  switch (last?.k) {
-    case "throw":
-      return true
-    case "if":
-      return endsInThrow(last.then) && endsInThrow(last.else)
-    case "switch":
-      return last.default !== null && endsInThrow(last.default) && last.cases.every((c) => endsInThrow(c.body))
-    case "try":
-      return last.handler === null ? endsInThrow(last.body) : endsInThrow(last.body) && endsInThrow(last.handler)
-    default:
-      return false
-  }
-}
-
-/** Whether `expr` is a function that only throws: its text names no result type (T-P6-169). */
-function onlyThrows(expr: TsirExpr, ctx: DeclarationScope): boolean {
-  if (expr.k !== "lambda" || !Array.isArray(expr.body)) return false
-  const type = unaliased(expr.type, declsOf(ctx))
-  const body = expr.body as readonly TsirStmt[]
-  return type.k === "fn" && returnsOf(body).length === 0 && (!isNilType(type.result) || endsInThrow(body))
-}
-
-/** Whether a value of the type holds a function in Lean's own types, so that an ascription would name the function's type. A
- * record or a union names the types of its fields. */
-function holdsFunction(type: TsirType, ctx: DeclarationScope): boolean {
-  const t = unaliased(type, declsOf(ctx))
-  switch (t.k) {
-    case "fn":
-      return true
-    case "option":
-      return holdsFunction(t.some, ctx)
-    case "array":
-      return holdsFunction(t.elem, ctx)
-    case "tuple":
-      return t.elems.some((elem) => holdsFunction(elem, ctx))
-    case "map":
-      return holdsFunction(t.value, ctx)
-    default:
-      return false
-  }
-}
-
-/** The values `expr` may be, through type assertions; a nil names no function type and is left out. */
-const presentBranchesOf = (expr: TsirExpr, ctx: DeclarationScope): readonly TsirExpr[] =>
-  assertedBranchesOf(expr).filter((e) => !isNilType(unaliased(e.type, declsOf(ctx))))
-
-/** The values a lambda returns. */
-function returnedBy(lambda: Extract<TsirExpr, { readonly k: "lambda" }>): readonly TsirExpr[] {
-  if (!Array.isArray(lambda.body)) return [lambda.body as TsirExpr]
-  return returnsOf(lambda.body as readonly TsirStmt[]).flatMap((s) => (s.value === null ? [] : [s.value]))
-}
-
-/** The values whose functions the result of a library call holds: its receiver and arguments, and for a callback what it
- * returns. */
-function libCallSources(call: Extract<TsirExpr, { readonly k: "libCall" }>, ctx: DeclarationScope): readonly TsirExpr[] {
-  const operands = call.receiver === null ? call.args : [call.receiver, ...call.args]
-  return operands.flatMap((e) => (e.k === "lambda" ? returnedBy(e) : [e])).filter((e) => holdsFunction(e.type, ctx))
-}
-
-/** Whether the text of `expr` leaves the error type of a function it holds open, for a use to fix: a lambda, a module
- * function generic in its error type, or what a local function returns, also in an array, a tuple or the result of a
- * library call. Any other value has a type of its own (a parameter, a field, a module function whose error type is fixed),
- * which need not be the one an ascription would name; another local is judged at its own `let`. */
-function opensErrorType(expr: TsirExpr, ctx: DeclarationScope): boolean {
-  const all = (values: readonly TsirExpr[]): boolean => values.length > 0 && values.every((v) => opensErrorType(v, ctx))
-  const values = presentBranchesOf(expr, ctx)
-  if (values.length !== 1 || values[0] !== expr) return all(values)
-  switch (expr.k) {
-    case "lambda":
-      return true
-    case "var":
-      return ctx.program.declaration(String(expr.ref))?.kind === "function" && !ctx.program.fixedError(String(expr.ref))
-    case "call":
-      return String(expr.callee).startsWith("l:")
-    case "array": {
-      const holders = expr.items.map((item) => item.value).filter((value) => holdsFunction(value.type, ctx))
-      // The items of an array share one type, the members of a tuple do not.
-      return unaliased(expr.type, declsOf(ctx)).k === "tuple" ? holders.some((value) => opensErrorType(value, ctx)) : all(holders)
-    }
-    case "libCall":
-      return all(libCallSources(expr, ctx))
     default:
       return false
   }
@@ -658,6 +562,8 @@ interface FunctionUses {
   /** The error types it is used at, in source order: that of the declaration, that of a block of a carrying `try` (the types
    * of the locals it carries), or that of a closure another local holds. */
   readonly errorTypes: ReadonlySet<string>
+  /** A `try` carries it, or a copy, before a use has given it the declared error type. */
+  readonly carriedOpen: boolean
 }
 
 const DECLARED_ERROR = "declared"
@@ -680,6 +586,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
   const errorTypes = new Set<string>()
   let landed = false
   let called = false
+  let carriedOpen = false
   const isCopy = (e: TsirExpr): boolean => assertedBranchesOf(e).some((v) => v.k === "var" && copies.has(String(v.ref)))
   const oneFunction = (type: TsirType): boolean => {
     const t = unaliased(type, declsOf(ctx))
@@ -722,6 +629,8 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
         break
       case "try": {
         const carried = outerWrites([s], ctx)
+        // The state of the `try` reads the types of the locals it carries where no use has given them yet.
+        if ([...parts].some((part) => carried.includes(ctx.lean.local(part))) && !errorTypes.has(DECLARED_ERROR)) carriedOpen = true
         return within(stmtParts(s), carried.length > 0 ? carriedError(carried.map(mangleIdent), ctx) : DECLARED_ERROR, at)
       }
     }
@@ -738,10 +647,9 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
           if (!holdsFunction(e.type, ctx)) called = true
           if (copies.has(callee)) calls.push(e.args)
         }
-        // A function whose error type is fixed takes functions at that type, also in a block of a carrying `try`.
-        const taken = ctx.program.declaration(callee) !== undefined && ctx.program.fixedError(callee) ? DECLARED_ERROR : at
-        e.args.forEach((arg) => lands(arg, taken))
-        return within(exprParts(e), at, taken)
+        // A call takes functions at the declared error type, also in a block of a carrying `try`.
+        e.args.forEach((arg) => lands(arg, DECLARED_ERROR))
+        return within(exprParts(e), at, DECLARED_ERROR)
       }
       case "extCall":
         e.args.forEach((arg) => lands(arg, at))
@@ -750,7 +658,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
         for (const arg of e.args) {
           const type = unaliased(arg.type, declsOf(ctx))
           if (type.k !== "fn" || !isPart(arg)) continue
-          errorTypes.add(at)
+          errorTypes.add(DECLARED_ERROR)
           if (!holdsFunction(type.result, ctx)) called = true
           if (isCopy(arg)) calls.push(null)
         }
@@ -759,7 +667,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
           landed = true
           errorTypes.add(DECLARED_ERROR)
         }
-        return within(exprParts(e), at, at)
+        return within(exprParts(e), at, DECLARED_ERROR)
       case "object":
       case "spreadUpdate":
         e.fields.forEach((f) => lands(f.value, DECLARED_ERROR))
@@ -768,7 +676,7 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
     within(exprParts(e), at, closure)
   }
   block(rest, flow.frame.carry === null ? DECLARED_ERROR : carriedError(flow.frame.carry.names, ctx))
-  return { landed, called, calls, errorTypes }
+  return { landed, called, calls, errorTypes, carriedOpen }
 }
 
 /** Whether a call names the type of each parameter that every value of a local function drops. A nil names none, and an
@@ -784,8 +692,9 @@ function namesDropped(values: readonly TsirExpr[], type: TsirType, uses: Functio
   return fn.params.every((param, i) => i < taken || uses.calls.some((args) => args === null || (args[i] !== undefined && !holdsOnlyNils(args[i], param, ctx) && !holdsFunction(args[i].type, ctx))))
 }
 
-/** Whether the text of one of `values` has the declaration's own error type: it throws, or uses a function that has it (a
- * module function whose error type is fixed, a local of the enclosing scope). What a call gives is judged at its function. */
+/** Whether the text of one of `values` has the declaration's own error type: it throws, takes a function, or uses one
+ * that has it (a module function whose error type is fixed, a local of the enclosing scope, a field). What a call gives is
+ * judged at its function. */
 function hasDeclaredError(values: readonly TsirExpr[], ctx: DeclarationScope): boolean {
   let found = false
   const names = (ref: string): boolean => {
@@ -794,7 +703,9 @@ function hasDeclaredError(values: readonly TsirExpr[], ctx: DeclarationScope): b
   }
   const visitor = {
     stmt: (s: TsirStmt): void => { if (s.k === "throw") found = true },
-    expr: (e: TsirExpr): void => { if ((e.k === "var" && names(String(e.ref))) || (e.k === "call" && names(String(e.callee)))) found = true },
+    expr: (e: TsirExpr): void => {
+      if (e.k === "var" ? names(String(e.ref)) : e.k === "call" ? names(String(e.callee)) : e.k === "lambda" ? e.params.some((p) => holdsFunction(p.type, ctx)) : e.k === "field" && holdsFunction(e.type, ctx)) found = true
+    },
   }
   for (const value of values) if (value.k !== "call") walkExpr(value, visitor)
   return found
@@ -930,6 +841,7 @@ function leavesFunctionOpen(stmt: Extract<TsirStmt, { readonly k: "let" }>, init
   const values = presentBranchesOf(init, ctx)
   if (!holdsFunction(stmt.type, ctx) || !opensErrorType(init, ctx)) return false
   const uses = functionUses(String(stmt.id), rest, ctx, flow)
+  if (uses.carriedOpen) return true
   const namesParameters = uses.landed || namesDropped(values, stmt.type, uses, ctx)
   if (values.every((v) => onlyThrows(v, ctx))) return flow.frame.carry !== null || !usesFixResult(String(stmt.id), rest, ctx) || !namesParameters
   const first = [...uses.errorTypes].find((at) => at !== CLOSURE_ERROR) ?? DECLARED_ERROR
@@ -987,7 +899,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
     }
     case "expr":
       // A discarded value: only its (fallible) bindings have an effect.
-      return discardedBindings(emitExpr(stmt.expr, ctx))
+      return discarded(stmt.expr, ctx)
     case "if": {
       const ladder = ladderOf(stmt)
       if (flatChains.enabled && ladder.rungs.length >= FLAT_CHAIN_MIN && flow.frame.carry === null) return emitLadder(ladder, ctx, flow)
@@ -1441,8 +1353,17 @@ function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, ne
   })
 }
 
+/** Whether nothing in a `for…of` gives the functions its iterable holds their type: no local holds it, and it is judged as
+ * one that only the loop reads (T-P6-190). */
+function iteratesOpen(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: DeclarationScope, flow: Flow): boolean {
+  const { type, span } = stmt.iterable
+  const id = `${stmt.binding}#iterated` as const
+  const held = { k: "let", id, name: id, mutable: false, type, init: stmt.iterable } as const
+  return leavesFunctionOpen(held, stmt.iterable, ctx, flow, [{ ...stmt, iterable: { k: "var", ref: id, type, span } }])
+}
+
 function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
-  const iterable = iterableList(stmt.iterable, ctx)
+  const iterable = iterableList(stmt.iterable, ctx, iteratesOpen(stmt, ctx, flow))
   const name = ctx.lean.local(String(stmt.binding))
   const elem = iterableElem(stmt.iterable.type)
   if (elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
@@ -1526,16 +1447,17 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   const rebind = (from: string | null): readonly string[] => carry === null
     ? []
     : [...names.map((v, i) => `let mut ${v} := ${from === null ? v : projection(from, i, names.length)}`), carry.tag]
-  const bodyLines = [...rebind(null), ...emitBlock(stmt.body, ctx, inner).lines]
+  const within: DeclarationScope = { ...ctx, carrying: carry !== null }
+  const bodyLines = [...rebind(null), ...emitBlock(stmt.body, within, inner).lines]
   // The catch binding is a local of the handler's scope; its type is the
   // thrown value's, which no narrowing reads.
   const handlerLines = stmt.handler === null ? null : scoped(ctx, () => {
     if (stmt.catchBinding !== null) ctx.locals.delete(String(stmt.catchBinding))
-    return [...rebind(`${base}_s`), ...emitIn(stmt.handler ?? [], ctx, inner).lines]
+    return [...rebind(`${base}_s`), ...emitIn(stmt.handler ?? [], within, inner).lines]
   })
   // A block that always leaves (`return`/`throw`/jump) needs no closing term.
   const closed = (lines: readonly string[], stmts: readonly TsirStmt[], end: string): readonly string[] => (completesNormally(stmts) ? [...lines, end] : lines)
-  const finalizerLines = stmt.finalizer === null ? null : [...rebind(`${base}_s`), ...emitBlock(stmt.finalizer, ctx, { ...flow, frame: newFrame("finally", null, "()", null, carry) }).lines]
+  const finalizerLines = stmt.finalizer === null ? null : [...rebind(`${base}_s`), ...emitBlock(stmt.finalizer, within, { ...flow, frame: newFrame("finally", null, "()", null, carry) }).lines]
   const withCtl = frame.escapes.size > 0
   // (a carrying block's outcome type is written at the call, `typed`)
   const end = carry !== null ? `pure (${withCtl ? "TsLean.Loop.Ctl.normal" : "()"}, ${state})` : withCtl ? `pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl ${flow.retType})` : "pure ()"

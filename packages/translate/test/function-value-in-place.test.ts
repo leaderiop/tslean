@@ -1,0 +1,155 @@
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P6-190: a function no local holds carries its type where it is read (measured, tested, indexed, iterated, discarded),
+ * and in a block of a `try` that carries locals a call that takes a function, or gives one back, runs at the declared error
+ * type. Every row runs the fixture function in Node and becomes a `#guard` on the emitted Lean (the value, or that it
+ * throws), through the real compiler. */
+
+const DIR = "packages/translate/test/fixtures/function-value-in-place"
+const REL = `${DIR}/input.ts`
+
+type Js = (...args: readonly unknown[]) => unknown
+
+const NUMBERS = [0, 1, 2, 7]
+
+const num = (v: unknown): string => `(TsLean.JsNum.int ${v as number})`
+
+/** An argument of the type, in Node and in Lean: the identity (or `true`) for a function, a present option above 1. */
+function argument(type: TsirType, n: number): readonly [unknown, string] {
+  switch (type.k) {
+    case "fn":
+      return type.result.k === "bool" ? [() => true, "(fun _ => pure true)"] : [(x: unknown) => x, "(fun n => pure n)"]
+    case "array": {
+      const [js, text] = argument(type.elem, n)
+      return [[js], `[${text}]`]
+    }
+    case "option": {
+      const [js, text] = argument(type.some, n)
+      return n > 1 ? [js, `(some ${text})`] : [undefined, "none"]
+    }
+    case "ref":
+      return [{ run: (x: unknown) => x }, "{ run := (fun n => pure n) }"]
+    default:
+      return [n, num(n)]
+  }
+}
+
+type Observed = { readonly value: unknown } | { readonly thrown: true }
+
+/** What the function does in Node; a function it returns is called with 5, of an array of them the length is read. */
+function observe(fn: Js, args: readonly unknown[]): Observed {
+  try {
+    const value = fn(...args)
+    return { value: typeof value === "function" ? (value as Js)(5) : Array.isArray(value) ? value.length : value }
+  } catch {
+    return { thrown: true }
+  }
+}
+
+interface Fixture {
+  readonly mod: TsirModule
+  readonly text: string
+  readonly js: Readonly<Record<string, unknown>>
+  /** The exported functions. */
+  readonly names: readonly string[]
+}
+
+async function fixture(): Promise<Fixture> {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
+  const mod = program.modules.find((m) => m.path === REL) as TsirModule
+  const js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
+  return { mod, text: moduleText(mod).join("\n"), js, names: Object.keys(js).filter((name) => typeof js[name] === "function") }
+}
+
+/** The text of one declaration. */
+function declaration(text: string, name: string): string {
+  const found = new RegExp(`^def ${name} [\\s\\S]*?(?=^(?:def|end|theorem|partial_fixpoint) ?|(?![\\s\\S]))`, "m").exec(text)
+  if (found === null) throw new Error(`no declaration ${name}`)
+  return found[0]
+}
+
+function guardFor({ mod, text }: Fixture, name: string, n: number, node: Observed): string {
+  const fn = mod.functions.find((f) => f.name === name)!
+  const applied = [name, ...fn.params.map((p) => argument(p.type, n)[1])].join(" ")
+  const call = fn.result.k === "fn" ? `(${applied}) >>= fun g => g (TsLean.JsNum.int 5)` : fn.result.k === "array" ? `(${applied}) >>= fun g => pure (TsLean.Array.length g)` : applied
+  const error = /: TsLean\.JsResult (\S+) /.exec(declaration(text, name).split("\n")[0]!)![1]!
+  const arm = "thrown" in node ? "| some (.error _) => true" : `| some (.ok v) => v == ${num(node.value)}`
+  return `#guard (match ((${call} : TsLean.JsResult ${error === "ε" ? "TsLean.TslValue" : error} TsLean.JsNum)).run with ${arm} | _ => false)`
+}
+
+const observed = ({ mod, js }: Fixture, name: string, n: number): Observed =>
+  observe(js[name] as Js, mod.functions.find((f) => f.name === name)!.params.map((p) => argument(p.type, n)[0]))
+
+const probe = ({ mod, text }: Fixture, guards: readonly string[]): string =>
+  [HEADER([mod]), text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
+
+describe("a function value that no `let` types (T-P6-190)", () => {
+  it("every row agrees with Node in the real Lean compiler, for every function and constant of the fixture", { timeout: 900000 }, async () => {
+    const f = await fixture()
+    expect(f.names.length).toBeGreaterThan(160)
+    const rows = f.names.flatMap((name) => NUMBERS.map((n) => ({ name, n, node: observed(f, name, n) })))
+    // Both outcomes occur, so neither arm of the guard is idle.
+    expect(new Set(rows.map((row) => "thrown" in row.node))).toEqual(new Set([true, false]))
+    const constants = Object.entries(f.js).filter(([, value]) => typeof value === "number" || typeof value === "boolean")
+    expect(constants).toHaveLength(7)
+    const guards = [
+      ...rows.map((row) => guardFor(f, row.name, row.n, row.node)),
+      ...constants.map(([name, value]) => `#guard ${name} == ${typeof value === "number" ? num(value) : String(value)}`),
+    ]
+    const outcome = await lean(probe(f, guards), { name: "FunctionValueInPlaceProbe" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("control: guards with a wrong outcome are rejected by the same probe", { timeout: 900000 }, async () => {
+    const f = await fixture()
+    const wrong = [guardFor(f, "inPlace", 7, { value: 2 }), guardFor(f, "passed", 0, { value: 0 }), guardFor(f, "carriedFunction", 0, { thrown: true }), "#guard cLen == TsLean.JsNum.int 2"]
+    const outcome = await lean(probe(f, wrong), { name: "FunctionValueInPlaceControl" })
+    expect(outcome.status).not.toBe(0)
+    expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(4)
+  })
+
+  it("a value read in place carries its type, once for each time it is written, and a value a use types keeps its text", async () => {
+    const { text } = await fixture()
+    const FNS = "(List (TsLean.JsNum → TsLean.JsResult ε TsLean.JsNum))"
+    const INCREMENT = `${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}.increment`
+    const LIST = `(TsLean.List.ofArray [${INCREMENT}])`
+    expect(declaration(text, "incInPlace")).toContain(`return (TsLean.Array.length (${LIST} : ${FNS}))`)
+    expect(declaration(text, "slicedDropped").replaceAll(/_\d+/g, "_N")).toContain(`let slice_N ← TsLean.Array.slice (${LIST} : ${FNS}) (TsLean.JsNum.int 0) (TsLean.Array.length (${LIST} : ${FNS}))\n    let _ : ${FNS} := slice_N\n`)
+    // A name holds the value of a binding: the comparison with `undefined` is decided from the type and drops the value.
+    expect(declaration(text, "assertedIdx")).toMatch(/let held_\d+ : \(TsLean\.JsNum → TsLean\.JsResult ε TsLean\.JsNum\) := nonNull_\d+\n/)
+    // A constant that holds no function has no error type to bind.
+    expect(declaration(text, "cInc")).toContain("TsLean.JsResult _root_.Empty TsLean.JsNum")
+    expect(declaration(text, "fixedConstants")).toContain("TsLean.JsResult ε TsLean.JsNum")
+    // The controls: a loop or a callback that takes the function, a parameter, a `let`.
+    const untyped = (name: string, local: string): void => expect(declaration(text, name), name).not.toMatch(new RegExp(`let (?:mut )?${local} : `))
+    for (const name of ["fixedIterCalled", "fixedPassedLen", "fixedNzIndex", "fixedAdderArr", "fixedMapGet", "fixedThrowerToProgram", "fixedExprStmt"]) expect(declaration(text, name).split("\n").slice(1).join("\n"), name).not.toContain("JsResult")
+    for (const name of ["tryAfterMapped", "fixedCarriedUsedBefore", "fixedFieldNumber"]) untyped(name, "f")
+    for (const name of ["tupleUncalled", "nullishLeftOpen"]) untyped(name, "g")
+    expect(declaration(text, "fixedOrLeftOpen")).toMatch(/let or_l_\d+ := TsLean\.Array\.getIndex/)
+    for (const name of ["fixedExprStmt", "fixedDiscardedParameter", "fixedDiscardedCall"]) untyped(name, "_")
+    // A result of numbers needs no type, whatever it was made from; an operand that lands as it is carries its type once.
+    expect(declaration(text, "fixedCalledInPlace")).not.toContain("held_")
+    expect(declaration(text, "nullishLeftOpen").match(/ : \(Option \(/g)).toHaveLength(1)
+    expect(declaration(text, "fixedCalledInPlace").match(/JsResult ε TsLean\.JsNum\)/g)).toHaveLength(1)
+  })
+
+  it("in a block of a carrying `try` a call that hands a function on names the declared error type, and no other call does", async () => {
+    const { text } = await fixture()
+    const named = (name: string, error = "TsLean.TslValue"): number => declaration(text, name).split(` : TsLean.JsResult ${error} _)`).length - 1
+    const calls = {
+      passed: 1, mapped: 1, fixedAdderLocal: 2, twiceIn: 1, finallyFn: 1, handlerFn: 1, loopInTry: 1, nestedTry: 2, chainIn: 1,
+      // A function whose error type is fixed, a local's own, a call outside the `try`, a lambda's body, a `try` that carries nothing.
+      fixedPassedPos: 0, fixedParamCalled: 0, fixedPlainCall: 0, fixedLocalHandsOutside: 0, fixedLocalHandsOn: 0, fixedInnerPlainOnly: 0, ownParameter: 0,
+    }
+    expect(Object.fromEntries(Object.keys(calls).map((name) => [name, named(name)]))).toEqual(calls)
+    expect(declaration(text, "declaredError")).toMatch(/← \(\S+\.apply h v : TsLean\.JsResult \S+\.Record_Failure _\)/)
+  })
+})

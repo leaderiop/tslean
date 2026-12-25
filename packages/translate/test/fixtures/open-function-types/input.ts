@@ -458,7 +458,7 @@ export function tryAndAfterCopied(v: number): number {
   return f(r)
 }
 
-export function tryAndAfterInline(v: number): number {
+export function fixedTryAfterInline(v: number): number {
   let r = 0
   const f = (n: number): number => n
   try { r = 1; r = [positive(v)].map((k) => f(k)).length } catch { return r }
@@ -841,7 +841,7 @@ export function fixedTryOnly(v: number): number {
   return r
 }
 
-export function fixedTryArgument(v: number): number {
+export function tryArgument(v: number): number {
   let r = 0
   const f = (n: number): number => n
   try { r = 1; r = f(positive(v)); r = apply(f, r) } catch { return r }
