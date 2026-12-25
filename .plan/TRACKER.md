@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 35 |
-| `claimed` | 8 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 576 |
+| `done` | 577 |
 | `dropped` | 20 |
 | **total** | **647** |
 
@@ -677,7 +677,7 @@ Sizes: S = 297, M = 267, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-201](phases/P6-generality/tasks/T-P6-201-map-size-beside-a-write-back.md) | A read of the size of a local map refuses its get-then-push update TSL-E313 | front | S |  | T-P6-195 |  | `done` | wf170-impl-T-P6-201 |
 | [T-P6-202](phases/P6-generality/tasks/T-P6-202-name-of-an-unknown-list.md) | The length of a list named from an `unknown` element after a nil test (`const x = xs[0]; if (Array.isArray(x)) return x.length`) is refused TSL-E500 | front | S |  | T-P6-198 |  | `done` | wf170-impl-T-P6-202 |
 | [T-P6-203](phases/P6-generality/tasks/T-P6-203-constant-from-a-claimed-list.md) | A module constant that reads `xs ?? d` where a false predicate claims `xs` is refused TSL-E502, although the emitted function is right | translate | S |  | T-P6-197 |  | `done` | wf172-impl-T-P6-203 |
-| [T-P6-204](phases/P6-generality/tasks/T-P6-204-unknown-inside-a-literal.md) | An `unknown` value that lands inside an object literal, a tuple literal or a ternary at an `unknown` place is refused | front | M |  | T-P6-202 |  | `claimed` | wf173-impl-T-P6-204 |
+| [T-P6-204](phases/P6-generality/tasks/T-P6-204-unknown-inside-a-literal.md) | An `unknown` value that lands inside an object literal, a tuple literal or a ternary at an `unknown` place is refused | front | M |  | T-P6-202 |  | `done` | wf173-impl-T-P6-204 |
 | [T-P6-205](phases/P6-generality/tasks/T-P6-205-refused-enum-member-names.md) | A refused enum also refuses the bare names of its members: a one-member enum `L { A = "l" }` beside it is refused TSL-E114 | front | S |  | T-P6-200 |  | `todo` | — |
 | [T-P6-206](phases/P6-generality/tasks/T-P6-206-library-containers-by-declaration.md) | An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set` | front | M | ★ | T-P6-205 |  | `todo` | — |
 | [T-P6-207](phases/P6-generality/tasks/T-P6-207-optional-element-of-both-nils.md) | `x?.[0]` on `T[] \| null \| undefined` is emitted as an `Option.bind` over a `TsLean.Nilable`, which Lean rejects | translate | S |  | — |  | `done` | wf175-impl-T-P6-207 |
