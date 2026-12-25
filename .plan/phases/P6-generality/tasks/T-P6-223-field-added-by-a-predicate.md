@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -50,9 +50,9 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 3. An open record that keeps its other keys (T-P6-160) is another case: say whether it has the field.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -60,3 +60,29 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T15:04Z · wf178-impl-T-P6-223 · in-progress → review
+- Did:
+  - `packages/translate/src/expr.ts`: one rule over what the stored record declares, `heldRecord`: the record the Lean value is where a predicate claims it is more. A place holds the record of its declared type; a conditional, `&&`, `||`, `??` and a cast hold what their branches hold. Every use asks it. A field it does not declare is refused (`storedReceiver`, and `requireField` for the base of a spread, a merge of spreads and a `_tag` test). A value that lands where such a field is declared is refused (`checkHeldRecord`, in `emitExpr`). A name holds the stored record (`namedType`), and a value assigned to that name lands at it (`assignedType`).
+  - `packages/translate/src/stmt.ts`: the `let` and the assignment to a local ask those two.
+  - `packages/translate/test/mutation-expr-s03.test.ts`: one row pinned `s.foo` of a string as a projection, which Lean rejects: it is the refusal now. The record `R` of that file declares the `length` its rows read.
+  - New: `field-added-by-predicate.test.ts` and its fixtures (one module of functions compared with Node, one of refused functions), a provenance row, a `SPAWNING_TESTS` entry.
+- **Silent wrong value on `main`, fixed here.** The task says "loud, never a wrong value". That is false when the added field is a tag: the Lean record of a variant leaves its tag out, so `b is A` with `A = { _tag: "A"; v }` and `b: { v }` has one Lean type before and after the claim, and `b._tag` was the constant "A" where Node gives `undefined`; so was a call `tagOf(b)`. Also `s._tag === "A"` was `true` for any `s: { _tag: string; v }` claimed to be an `A`. The first two are refused, and the last reads the tag the record holds. Rows `tag`, `tagPassed`, `tagWidened` (refused) and `tagTest` (`_tag: "Q"`).
+- Instruction 3: an open record (T-P6-160) has the fields of all its members, each optional, and no other key. A field of a member is in the record (`TSL-E305` or the declared field, as before); a field a predicate adds is not, although the front-end types the receiver as the open record itself. Rows `ofOpen`, `ofOpenBranch`.
+- Newly emitted: `b.v` after a claim that `b` is a tagged union (`besideTag`, `unionName`), refused before.
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 3 passed; with `main`'s `expr.ts` and `stmt.ts`, 3 failed. Both modules elaborate in real Lean, and a control guard with the claimed tag is rejected.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, no file changed.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Mutations (§7), on the final tree: 48 applied, 48 killed, each by `field-added-by-predicate`, `array-claimed-nils`, `mutation-expr-s03` or `untagged-record-union`. They remove or invert every guard, branch and fallback of the diff. Three survived the first round and got a row each: the claimed-names filter of `checkHeldRecord` (`variantWidened`), its call in `namedType` (`retypedElement`), the stored type of an optional tag (`optionalTagTest` with no tag).
+- Affected tests on the final tree: 41 files → exit 0, 830 passed (task, claims, `mutation-expr-s*`, constants, `model-run*`, `tests/vitest-projects`, every `*guard*` file). One rebase earlier (before T-P6-220): 125 files, 1479 passed, 1 failed (`vitest-projects` (d), fixed by the `SPAWNING_TESTS` entry).
+- Cheap gates and steps: `pnpm typecheck:packages`, `check-front-hygiene`, `gen-loop-examples --check`, `drt-mutation --check-fresh` → exit 0; the ten static steps of §9.2 → exit 3 (their pass). Before the rebase: `gen-tsir-goldens --check`, steps `71-census-freshness`, `73-assumptions`, `74-corpus-lean`, `88-census-generality-fresh` → exit 0. `check-plan.mjs --touches-diff T-P6-223` → exit 0.
+- Hub `packages/translate/src/expr.ts`: clean with T-P6-210 (`git merge-tree`; only `fixtures/README.md` conflicts, append-only, §8).
+- Tree: a7ac474ac3e8d32c9f70624c4fb5913f35a713f4 (base 0f58da142); after it only this entry.
+- Baseline-only: n/a (no full check, §9.2). Flakes: none.
+- Regenerated artifacts: unchanged.
+- Deviations:
+  1. `touches` amended twice on `main` before the edits: `stmt.ts` (a name given to the value hides the stored record otherwise) and `mutation-expr-s03.test.ts`.
+  2. **Three shapes that Lean accepted are refused now**: `[b]`, `() => b` and `xs.map((x) => (isExtra(x) ? x : null))` where nothing reads the added field. The value lands at an element or a result typed with the field. Filed as **T-P6-225**.
+- Open: T-P6-225. An array claimed to hold such records (`xs.every(isExtra)`, `filter`, `find`) keeps its refusal of T-P6-197.
+- Next: a new consumer of a record value asks `heldRecord`, or goes through `emitExpr` with a landing type.
