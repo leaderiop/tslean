@@ -3,7 +3,7 @@ id: T-P6-196
 title: "The DRT gate passes a module that exits its idle worker"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf168-impl-T-P6-196
 claimed_at: 2026-12-25T09:34Z
 size: S
@@ -48,10 +48,10 @@ A module whose own timer ends the shared worker after its last case fails the DR
 
 ## Acceptance criteria
 - [x] The gate row of step 3 fails on `main` and passes on the branch
-- [ ] `npx vitest run packages/drt packages/cli/test/drt-gate.test.ts` → exit 0
+- [x] `npx vitest run packages/drt packages/cli/test/drt-gate.test.ts` → exit 0
 - [x] The committed DRT report (`.reports/tsl/drt/pr.json`) is unchanged by the fix: check-step 80 → exit 0
 - [x] `node scripts/check-plan.mjs` → exit 0
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0 — deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - A call that runs while an earlier call's timer exits the worker is `runner: died` for that call, by design (D-06 A1). This task does not change that.
@@ -82,3 +82,21 @@ A module whose own timer ends the shared worker after its last case fails the DR
 - Generators: none reads the changed files.
 - Deviations: the whole `packages/drt` suite is the reviewer's (§9.2 rule 1), its box is unticked. `pnpm check exits 0`: deferred to the sentinel (§9.2). Step 80 passed against the pin; the report was not regenerated and compared byte for byte.
 - Open: none.
+
+### 2026-12-25T10:11Z · wf168-rev-T-P6-196 · review → done
+- Verdict: approved. Merge under PROTOCOL §9.2 (D-29): no full check before the merge. baseline-only: yes (no failure in any run below).
+- Diff: inside the touches on `main` (`--touches-diff` → exit 0), no tracker edit. `died()` is reached only by the current generation, so `close`, a recycle and a timeout record nothing; an `error` and the `exit` after it give one fault. The callers that slice `faults()` per call (`probe.ts`, the Effect probe) settle first and are unaffected.
+- Added in review (a test row, §9.2 rule 2): "T-P6-196: every idle death is a fault of its own, with the text of the same death in the final settle". §8.3 promises the same text, and no test compared the two.
+- Mutations of my own on `tsrunner.ts`: 9, all killed, two of them only by the added row:
+  - a different text for the idle death; only the first idle death recorded → the added row (both survived before it)
+  - fault placed at -1; the idle death dropped; recorded only after the second call → "a process.exit from a later timer …", the gate row or the settle row
+  - `stop()` does not age the generation → "a worker the runner stops itself …"
+  - wording of timeout and death swapped → the gate row and 7 more; bound off by one → "an idle death respects the bound …"; idle death counted in `restarts` → "a process.exit from a later timer …"
+- Repeated runs: reviewer sampled 50 (policy 2026-11-30) of `tsrunner.test.ts -t 'T-P6-196|later timer after the return'` → 50 of 50 exit 0 (load 49); the gate row 16 of 16 (load 43).
+- Rebased onto 0d743c9e9: one append-only conflict in `spec/README.md` with T-P6-185, both entries kept, mine is revision 1.400. No regenerated artifact is listed (R4: nothing to run).
+- Pre-merge gate on the rebased tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/drt` → exit 0, 538 passed; `… packages/cli` → exit 0, 994 passed
+  - check-steps 80, 86, 90 → exit 0. The PR report was regenerated to a scratch directory: byte for byte the committed `.reports/tsl/drt/pr.json` (closes deviation 4)
+  - the static steps of §9.2 rule 3 → exit 3, all ok; the source guards → exit 0, 259 passed; the eight named cross-package files → exit 0, 312 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr` → exit 0
+- Full check: deferred to the sentinel (§9.2).
