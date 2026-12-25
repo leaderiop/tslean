@@ -33,7 +33,7 @@ Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 - `packages/front/src/lower/expr.ts`: 2/2 (T-P6-160, T-P6-173)
 - `packages/translate/src/expr.ts`: 0/2
-- `packages/tsir/src/builtins/forms.ts`: 0/2
+- `packages/tsir/src/builtins/forms.ts`: 1/2 (T-P6-181)
 - `packages/translate/src/facade.ts`: 0/2
 
 ## 3. External waits

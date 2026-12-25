@@ -3,9 +3,9 @@ id: T-P6-181
 title: "`has` on a set, `get` on a map and `new Map(entries)` keyed by a literal or a literal union have no form"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf161-impl-T-P6-181
+claimed_at: 2026-12-25T04:03Z
 size: S
 priority: normal
 depends_on: [T-P6-171]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-389                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-181 — lookups in a collection keyed by a literal type
