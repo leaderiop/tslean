@@ -490,7 +490,7 @@ function classNarrowing(declared: UnionDecl, useType: TsirType, ctx: Declaration
   const variantRecord = decls.get(variant.record)
   if (record?.k !== "record" || variantRecord?.k !== "record") return undefined
   const data = record.fields.filter((f) => f.name !== declared.tagField)
-  const same = (a: (typeof data)[number], b: (typeof data)[number]): boolean => a.optional === b.optional && tyOf(a.type, ctx) === tyOf(b.type, ctx) && !claimsTag(b.type, a.type, ctx)
+  const same = (a: (typeof data)[number], b: (typeof data)[number]): boolean => a.optional === b.optional && tyOf(a.type, ctx) === tyOf(b.type, ctx)
   if (data.length !== variantRecord.fields.length) return undefined
   if (!data.every((f) => variantRecord.fields.some((g) => g.name === f.name && same(f, g)))) return undefined
   return { tag: variant.tag, asFn: asFnName(ctx.lean, declared, variant.tag), asRecord: { decl: record, tagField: declared.tagField } }
@@ -550,7 +550,7 @@ function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, c
   if (m === undefined) return undefined
   const own = m.variantRecord.fields.find((f) => f.name === expr.name)
   const typed = m.record.fields.find((f) => f.name === expr.name)
-  if (own === undefined || typed === undefined || own.optional !== typed.optional || tyOf(own.type, ctx) !== tyOf(typed.type, ctx) || claimsTag(own.type, typed.type, ctx)) {
+  if (own === undefined || typed === undefined || own.optional !== typed.optional || tyOf(own.type, ctx) !== tyOf(typed.type, ctx)) {
     return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and the member holds no field \`${expr.name}\` of the narrowed record's optionality and type`)
   }
   if (obj.k === "var") return narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx)
@@ -681,8 +681,8 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
   const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
   const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to
-  const own = checkHeldRecord(expr, landing, override.named === true ? "named" : override.held === true || site?.rule === "self" ? "operand" : undefined, ctx)
-  if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx) && !claimsTag(claim.held, landing, ctx)) return read
+  const own = checkHeldRecord(expr, landing, override.named === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
+  if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
   const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
   // A cast rebuilds the value as the type it asserts, and a tag it asserts is checked as one a type predicate claims.
   const cast = own.rebuild === undefined && override.assumed !== undefined && landing !== undefined && claimsTag(own.type, landing, ctx) ? presentType(landing, ctx) : undefined
@@ -1637,7 +1637,6 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         // The tags of the result this source decides: it has the field, and no later one gives it.
         const given = new Set(sources.slice(index + 1).flatMap((later) => (later.k === "props" ? later.fields.map((f) => f.name) : later.k === "spread" ? [...fieldNames(later.value.type, ctx)] : [])))
         const tags = [...recordTags(expr.type, ctx).keys()].filter((name) => !given.has(name) && fieldNames(source.value.type, ctx).has(name))
-        for (const name of tags) requireField(source.value, name, ctx)
         const e = checkedTags(emitExpr(source.value, ctx), heldRecord(source.value, ctx), expr.type, tags, ctx)
         pushAll(bindings, e.bindings)
         if (e.doc.k === "ident") {
@@ -2134,7 +2133,7 @@ function requireField(obj: TsirExpr, name: string, ctx: DeclarationScope): void 
 /** How the value `expr` lands at `to` where a type predicate claims it is more than the record it is stored as ({@link heldRecord}):
  * the type it is converted from, after `rebuild`. Refused at a type with a field that the stored record does not declare. Where a tag
  * that only the claim says decides what lands, the value is rebuilt as the record claimed, the tag checked ({@link elementNarrowing});
- * anywhere else it is the record it is. `kept`: at the type it is read at, the value is only named or tested, or is a branch of a
+ * anywhere else it is the record it is. `kept`: at the type it is read at, the value is only named, or is a branch of a
  * larger expression, whose own landing decides. */
 function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: "named" | "operand" | undefined, ctx: DeclarationScope): { readonly type: TsirType; readonly rebuild?: (read: Emission) => Emission } {
   const type = expr.type
@@ -2153,7 +2152,7 @@ function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: "named"
     if (lacked !== undefined) refuseField(lacked, held, ctx)
   }
   const union = unionOf(claimed, declsOf(ctx))
-  const says = union === undefined ? [...claimedTags(held, claimed, ctx).keys()] : [union.tagField].filter((name) => !recordTags(held, ctx).has(name))
+  const says = union === undefined ? [...claimedTags(held, claimed, ctx).keys()] : [union.tagField]
   if (landing.some((record) => says.some((name) => recordTags(record, ctx).has(name)))) {
     if (union !== undefined) refuse("TSL-E500", `a value stored as a \`${recordOf(held, declsOf(ctx))!.name}\` that a type predicate claims is of the union \`${union.name}\` has no emission as that union`)
     return { type, rebuild: (value) => claimedRead(expr, value, held, ctx) }
@@ -2208,7 +2207,7 @@ function storedReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx: D
   if (recordOf(stored, decls) === undefined || recordsOf(present, decls).length === 0) return expr
   if (!fieldNames(stored, ctx).has(expr.name)) return refuseField(expr.name, stored, ctx)
   if (claimed.k === "option") return claimedRecord(stored, present, ctx) === undefined ? expr : { ...expr, obj: { ...expr.obj, type: { ...claimed, some: stored } } }
-  return sameHeldType(stored, claimed, ctx) && recordMember(presentStored(expr.obj, ctx)!, claimed, ctx) === undefined ? expr : { ...expr, obj: { ...expr.obj, type: stored } }
+  return sameHeldType(stored, claimed, ctx) ? expr : { ...expr, obj: { ...expr.obj, type: stored } }
 }
 
 /** Does a read narrowed to a nil land at the very option its place holds (`return y` at `number | null`, an operand of
@@ -3821,7 +3820,7 @@ function tagFieldComparison(expr: Extract<TsirExpr, { readonly k: "typeTest" }>,
   const option = expr.arg.type.k === "option" ? expr.arg.type : undefined
   const present = option?.some ?? expr.arg.type
   const union = unionOf(present, decls) ?? variantOf(present, decls)?.union
-  const stored = heldRecord(expr.arg, ctx) ?? (option === undefined ? claimedPlace(expr.arg, ctx) : undefined)
+  const stored = heldRecord(expr.arg, ctx) ?? claimedPlace(expr.arg, ctx)
   if (stored === undefined && (union === undefined || union.tagField === "_tag")) return undefined
   const str: TsirType = { k: "str" }
   const held = fieldTypeOf(stored ?? present, "_tag", ctx) ?? str

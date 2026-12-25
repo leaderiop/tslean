@@ -108,3 +108,20 @@ export function kindPassed(x: boolean | B): number { return typeof x !== "boolea
 export function kindLanded(x: boolean | B): Extra | null { return typeof x !== "boolean" && isExtra(x) ? x : null }
 const takesKinds = (x: string | Extra): number => (typeof x === "string" ? 3 : x.v ?? 1)
 export function kindsPassed(x: string | boolean | B): number { const q = (y: string | boolean | B): y is string | Extra => typeof y !== "boolean"; return q(x) ? takesKinds(x) : 0 }
+export function mapTag(m: ReadonlyMap<string, B>): string { const q = (x: ReadonlyMap<string, B>): x is ReadonlyMap<string, A> => true; return q(m) ? m.get("k")?._tag ?? "" : "" }
+export function resultNamed(b: B): string { const f = (): B => b; const q = (x: () => B): x is () => A => true; if (q(f)) { const g = f; return g()._tag } return "" }
+// Inside a variant of a union that is narrowed, and between two records that hold themselves.
+type V = { readonly _tag: "X"; readonly b: B } | { readonly _tag: "Y"; readonly n: number }
+const isVA = (u: V): u is { readonly _tag: "X"; readonly b: A } => u._tag === "X"
+const isVMore = (u: V): u is { readonly _tag: "X"; readonly b: A; readonly z: number } => u._tag === "X"
+export function variantInside(u: V): string { return isVA(u) ? u.b._tag : "" }
+export function variantInsideNamed(u: V): string { if (isVA(u)) { const c = u; return c.b._tag } return "" }
+export function memberInside(u: V): string { return isVMore(u) ? u.b._tag : "" }
+type VA = { readonly _tag: "X"; readonly b: A } | { readonly _tag: "Y"; readonly n: number }
+const isWholeVA = (u: V): u is VA => true
+const insideOf = (u: VA): string => (u._tag === "X" ? u.b._tag : "")
+export function unionInside(u: V): string { return isWholeVA(u) ? insideOf(u) : "" }
+export function unionInsideNamed(u: V): string { if (isWholeVA(u) && u._tag === "X") { const c = u; return c.b._tag } return "" }
+interface Tree { readonly v: number; readonly kids: readonly Tree[] }
+interface Bush { readonly v: number; readonly kids: readonly Bush[] }
+export function castRecursive(t: Tree): Bush { return t as Bush }

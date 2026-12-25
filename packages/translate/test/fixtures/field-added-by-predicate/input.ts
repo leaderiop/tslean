@@ -172,3 +172,9 @@ export function castList(xs: readonly S[]): string { return firstTag(xs as reado
 export function castMaybe(s: S | undefined): string { const c = s as A | undefined; return c?._tag ?? "none" }
 export function castPresent(s: S | undefined): string { return tagOf(s as A) }
 export function castTrue(a: A): string { return tagOfU(a as U) }
+export function literalOrRight(s: S, d: S): string { return tagOfU(!isLiteral(s) ? { _tag: "A", v: d.v } : s) }
+export function testedOr(s: S, d: S): number { const q = (x: S): x is Literal => x.v !== 5; return q(s) ? (s || d ? 1 : 2) : 2 }
+export function testedMaybe(s: S | undefined, d: S): number { const q = (x: S | undefined): x is A | undefined => true; return q(s) && (s || d.v === 1) ? 1 : 2 }
+// A literal that tells no union apart decides nothing: a false claim of it changes no value.
+export interface Plain { readonly mode: string; readonly v: number | undefined }
+export function plainLiteral(xs: readonly Plain[]): readonly string[] { const q = (x: Plain): x is { readonly mode: "on"; readonly v: number | undefined } => x.v !== 5; return xs.filter(q).map((x) => x.mode) }
