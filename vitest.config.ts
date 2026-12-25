@@ -188,6 +188,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/narrowed-nilable-variant.test.ts",
   "packages/translate/test/narrowed-to-nil.test.ts",
   "packages/translate/test/narrowing-filters.test.ts",
+  "packages/translate/test/narrowing-find.test.ts",
   "packages/translate/test/nested-option.test.ts",
   "packages/translate/test/nilable-assertions.test.ts",
   "packages/translate/test/nilable-chain-calls.test.ts",

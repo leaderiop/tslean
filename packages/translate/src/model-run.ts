@@ -5,6 +5,7 @@ import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, Tsi
 import type { ProgramIndex } from "./program.ts"
 import { declaredIndexKeepsOption } from "./convert.ts"
 import { isNilType, isOptionType, readsCarrierElement, tupleOfType } from "./types.ts"
+import { variantOf } from "./unions.ts"
 import { unknownExtractor } from "./unknown-match.ts"
 
 /** The reference run of a module constant (T-OUT-17, C10.14).
@@ -933,6 +934,36 @@ class Run {
     return v
   }
 
+  /** Whether `v` is a value of the Lean type of `type`: its nil, its kind, its tag. A type that says no more than another of
+   * the same Lean type (`"a"` of `"a" | "b"`) is not told apart from it: Lean holds the same value at both. */
+  holds(v: Value, type: TsirType): boolean {
+    const t = this.types.resolve(type)
+    switch (t.k) {
+      case "option":
+        if (v === undefined) return t.none !== "null"
+        if (v === null) return t.none !== "undef"
+        return this.holds(v, t.some)
+      case "undef":
+      case "void": return v === undefined
+      case "null": return v === null
+      // The `unknown` carrier holds every value; no other opaque type has an emission.
+      case "opaque": return true
+      case "str": return typeof v === "string"
+      case "num": return isNum(v)
+      case "bool": return typeof v === "boolean"
+      case "array": return isArr(v)
+      case "ref": {
+        const decl = this.program.facts.types.get(t.decl)
+        if (decl?.k === "typeofUnion") return decl.members.some((m) => this.holds(v, m))
+        if (decl?.k === "union") return isRec(v) && decl.variants.some((variant) => variant.tag === v.f.get(decl.tagField))
+        if (decl?.k !== "record") return !isNil(v)
+        const variant = variantOf(t, this.program.facts.types)
+        return isRec(v) && (variant === undefined || v.f.get(variant.union.tagField) === variant.tag)
+      }
+      default: return !isNil(v)
+    }
+  }
+
   ev(e: TsirExpr, scope: Scope, fr: Frame): Value {
     this.tick()
     switch (e.k) {
@@ -1232,7 +1263,7 @@ class Run {
     // `form` is a `FormId` by its type; a module that skipped the schema may still hold another id, which has no row either.
     const row: ReferenceRow | Undecidable = REFERENCE[form] ?? noReference(form)
     if (typeof row !== "function") throw new Undecided(row.undecidable)
-    return row(new ReferenceCall(this, form, receiver, args, fr, at(e)))
+    return row(new ReferenceCall(this, form, receiver, args, fr, at(e), e.type))
   }
 }
 
@@ -1256,14 +1287,23 @@ class ReferenceCall {
   readonly fr: Frame
   /** The source position, for the message of a failure. */
   readonly where: string
+  /** The type of the call: on an optional chain, with the chain's `undefined`. */
+  readonly type: TsirType
 
-  constructor(run: Run, form: FormId, receiver: Value, args: readonly Value[], fr: Frame, where: string) {
+  constructor(run: Run, form: FormId, receiver: Value, args: readonly Value[], fr: Frame, where: string, type: TsirType) {
     this.run = run
     this.form = form
     this.receiver = receiver
     this.args = args
     this.fr = fr
     this.where = where
+    this.type = type
+  }
+
+  /** `v`, an element a callback kept, at the `type` the call gives it: when the callback is a type predicate the emission
+   * narrows it (`expr.ts#predicateNarrowing`), and a claim that is false of it fails (T-P6-161). */
+  claimed(v: Value, type: TsirType): Value {
+    return this.run.holds(v, type) ? v : fail("unsupported", `an element kept by the type predicate of \`${this.form}\` at ${this.where} (narrowed to a type it does not have)`)
   }
 
   /** The elements of the receiver, an array. */
@@ -1332,12 +1372,16 @@ const mapRow = (withIndex: boolean): ReferenceRow => (call) => {
 const filterRow = (withIndex: boolean): ReferenceRow => (call) => {
   const out: Value[] = []
   call.each(call.callback(), call.list(), reference.buildCost, withIndex, (x) => [x], (r, x) => { if (truthy(r)) out.push(x); return false })
+  const type = call.run.types.resolve(call.type)
+  const list = type.k === "option" ? call.run.types.resolve(type.some) : type
+  // A discarded `o?.xs.filter(p)` is no list.
+  if (list.k === "array") for (const x of out) call.claimed(x, list.elem)
   return arr(out)
 }
 
 const findRow = (withIndex: boolean): ReferenceRow => (call) => {
   let found: Value = undefined
-  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r, x) => { if (truthy(r)) { found = x; return true } return false })
+  call.each(call.callback(), call.list(), reference.elementCost, withIndex, (x) => [x], (r, x) => { if (truthy(r)) { found = call.claimed(x, call.type); return true } return false })
   return found
 }
 
