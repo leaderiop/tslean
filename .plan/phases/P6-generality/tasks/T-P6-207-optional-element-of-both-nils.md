@@ -3,7 +3,7 @@ id: T-P6-207
 title: "`x?.[0]` on `T[] | null | undefined` is emitted as an `Option.bind` over a `TsLean.Nilable`, which Lean rejects"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf175-impl-T-P6-207
 claimed_at: 2026-12-25T11:51:37Z
 size: S
@@ -45,9 +45,9 @@ is emitted as `Option.bind x (fun present_1 => TsLean.Array.getIndex present_1 �
 3. Refuse, located, a form whose value would keep the two nils apart; never emit an ill-typed term.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/optional-element-both-nils.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for `null`, `undefined`, an empty and a filled receiver
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/optional-element-both-nils.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for `null`, `undefined`, an empty and a filled receiver
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -55,3 +55,27 @@ is emitted as `Option.bind x (fun present_1 => TsLean.Array.getIndex present_1 �
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T12:04Z · wf175-impl-T-P6-207 · in-progress → review
+- Did: every link of an optional chain reads its receiver through one rule, `chainOption` (`val?` of a `TsLean.Nilable`), which the calls and the tags already used. The index and the property of a plain object did not; the field had its own copy, now gone. The payload is found by `chainPayload`, so aliases are followed (the tuple refusal too).
+- Forms probed at both nils (about 110 functions, `noUncheckedIndexedAccess` on and off; probe not committed):
+  - ill-typed before, right now: `x?.[i]` of an array and a string in every position of `input.ts`; `x?.[k]`, `x?.["k"]` and `x?.k` of a string-keyed plain object.
+  - already right: `?.f`, `?.length`, `?.size`, `?.f[0]`, `?._tag`, a method call.
+  - refused, located (`TSL-E500`), unchanged: an element, a value or a field that is itself `null`; a member of a tuple.
+  - refused by the front, whatever the nils: `f?.()`, `x?.f()` of a function field, an element of `unknown[]` under any nil (filed, T-P6-210).
+- Second cause inside the goal: `const A = XS?.[0]` was emitted as `pure TsLean.Array.getIndex XS_some 0`, three arguments of `pure` ("Function expected"). `funs.ts` parenthesises the value of a constant's computation, for every value that is an application, at one nil too.
+- Red first: the final test on the unfixed sources → exit 1, 6 of 7 failed, `Application type mismatch` and `Function expected`. The seventh is the refusals.
+- Acceptance:
+  - `npx vitest run packages/translate/test/optional-element-both-nils.test.ts` → exit 0, 7 passed. Each function has Node-vs-Lean rows for `null`, `undefined`, an empty and a filled receiver, except where the type or the assertion excludes one; 9 constants
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Mutants, 10 of 10 killed by the new test:
+  - the raw carrier read by the index, by the plain object, by the field; `chainOption` inverted; the constant's value without parentheses → the Node-vs-Lean rows
+  - aliases not followed for the index's payload, for its receiver, for the plain object → the alias test; for the tuple's receiver, for its refusal → the refusal test
+- Affected tests: 66 translate files (`mutation-expr-s*`, constants, nils, chains, indexes, maps, tuples, `model-run`, guards), `--maxWorkers=4` → exit 0, 892 passed. The guards of every package → passed; in that run `tests/vitest-projects.test.ts` (d) asked for the new file in `SPAWNING_TESTS`; added, re-run with the new test → exit 0, 14 passed. The package suite was not run (§9.2 rule 1).
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-207`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh` → exit 0; the ten static steps and step 74 → exit 3 (its pass).
+- hub `packages/translate/src/expr.ts`: conflict with T-P6-190 (claimed, at `4f6fce2f0`), one hunk of this task, the receiver in `emitIndex`. Whoever lands second keeps both: `const arr = chainOption(holdsFunction(expr.type, ctx) ? emitExpr(expr.arr, ctx) : emitOperand(expr.arr, ctx), expr.arr.type, types)`. The two other hunks come from `main` (T-P6-203).
+- Regenerated artifacts: unchanged. Baseline-only: yes. Flakes: none.
+- Deviations: `touches` + `packages/translate/src/funs.ts`, amended on `main` before the edit (second cause above). The wave prompt spoke of a reviewer's change request; there was none, this is the first implementation. "An array of `unknown`" of instruction 1 has no TypeScript row, because the front refuses it; the emission is tested on a hand-built TSIR.
+- Open: filed T-P6-209 (a constant read from a plain object, `A["q"]`, is rejected by Lean's `rfl`, with or without a chain), T-P6-210 (`xs?.[0]` on `unknown[] | undefined` is refused by the front), T-P6-211 (`Option.bind` written without `_root_`). All loud.
