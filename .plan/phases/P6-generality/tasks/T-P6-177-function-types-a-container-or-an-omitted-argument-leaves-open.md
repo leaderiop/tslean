@@ -3,9 +3,9 @@ id: T-P6-177
 title: "An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf161-impl-T-P6-177
+claimed_at: 2026-12-25T04:03Z
 size: S
 priority: normal
 depends_on: [T-P6-169]
