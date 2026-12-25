@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/translate/test/void-element-reads.test.ts"
   - "packages/translate/test/fixtures/void-element-reads/**"
+  - "packages/translate/test/void-discards-option-void.test.ts"
   - "fixtures/README.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
