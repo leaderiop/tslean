@@ -381,6 +381,10 @@ describe("the Map and Set constructor forms (T-P2-63)", () => {
       expect(newMap(arr(tuple(lit(value), str)), map(lit(value), num))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
     }
     expect(newMap(arr(tuple(lit("1"), num)), map(lit(1), num))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
+    // a string enum is its kind on either side, read through the resolver (T-P6-181)
+    const color = ref("t:a.ts#Color")
+    const enums: TypeResolver = { resolve: (t) => t, enumerates: (t) => t === color }
+    for (const [entry, key] of [[color, color], [str, color], [color, str]] as const) expect(newMap(arr(tuple(entry, num)), map(key, num), enums)).toBe("Map.new:entries")
     const rec = ref("t:a.ts#R")
     expect(newMap(arr(tuple(rec, num)), map(rec, num))).toBe("refused: a Map key type that is not string, number or boolean (the entries form builds `JsKey`s)")
     expect(newMap(arr(tuple(str, num)), map(rec, num))).toBe("refused: a mismatched element type: the entries' key or value type differs from the constructed Map's")
