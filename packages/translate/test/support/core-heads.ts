@@ -73,9 +73,14 @@ export function besideDeclarations(translation: Translation, path: string): stri
   return lines.join("\n")
 }
 
-/** The names of {@link besideDeclarations} an enclosing module could declare: read with one component, not vocabulary. */
-export const capturableTypeNames = (translation: Translation, path: string): readonly string[] =>
-  freeNames(besideDeclarations(translation, path)).filter((name) => !EMITTER_VOCABULARY.has(name))
+/** The names of {@link besideDeclarations} an enclosing module could declare: read with one component, not vocabulary, and
+ * not a type the module declares itself. Lean looks in the module's own namespace first, so that one is never captured
+ * (T-P6-242: a type that is being declared, where a field has the name of the root namespace). */
+export function capturableTypeNames(translation: Translation, path: string): readonly string[] {
+  const prefix = `${translation.modules.get(path)!.lean}.`
+  const own = new Set([...translation.declarations.values()].filter((d) => d.module === path && d.kind === "type" && d.status === "emitted").map((d) => (d as { readonly lean: string }).lean.slice(prefix.length)))
+  return freeNames(besideDeclarations(translation, path)).filter((name) => !EMITTER_VOCABULARY.has(name) && !own.has(name))
+}
 
 /** A string or template literal of a TypeScript source, each `${…}` as {@link HOLE}. */
 interface Literal {

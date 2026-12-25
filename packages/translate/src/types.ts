@@ -42,7 +42,18 @@ export interface TypeContext {
   /** Override the Lean text of a `ref` (used to name a record by its
    * canonical shape, `shapes.ts`). Absent: `LeanNames.ref` by declaration kind. */
   readonly refLean?: (declId: string) => string
+  /** The local names in scope where the type is written: the fields of the structure declared before this one
+   * (`shapes.ts#structureFields`, T-P6-242). A name of the type that one of them captures is written so that it does not.
+   * Absent: none. */
+  readonly captured?: ReadonlySet<string>
 }
+
+/** Does a local name of `captured` take the global `name` over? Lean reads a dotted name whose first component is a local
+ * as projections of that local. */
+const isCaptured = (name: string, captured: ReadonlySet<string> | undefined): boolean => captured?.has(name.split(".", 1)[0]!) ?? false
+
+/** The global `name` where the names of `captured` are local: itself, or from the root when one of them captures it. */
+export const globalName = (name: string, captured: ReadonlySet<string> | undefined): string => (isCaptured(name, captured) ? `_root_.${name}` : name)
 
 const SCALARS: Readonly<Record<string, string>> = {
   num: "TsLean.JsNum",
@@ -57,50 +68,54 @@ const SCALARS: Readonly<Record<string, string>> = {
 /** Lean type text for `type`; compound types are parenthesized so the text
  * can be an application argument. */
 export function leanType(type: TsirType, ctx: TypeContext): string {
+  const global = (name: string): string => globalName(name, ctx.captured)
   const scalar = SCALARS[type.k]
-  if (scalar !== undefined) return scalar
+  if (scalar !== undefined) return global(scalar)
   switch (type.k) {
     case "lit":
-      return typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool"
+      return global(typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool")
     case "ref": {
       if (ctx.refLean !== undefined) return ctx.refLean(type.decl)
       const decl = ctx.decls?.get(type.decl) ?? ctx.program?.get(type.decl)
-      return ctx.names.ref(type.decl, decl?.k)
+      const ref = ctx.names.ref(type.decl, decl?.k)
+      // A type that is still being declared (a recursive one) is itself a local, which `_root_` does not reach. The
+      // declarations of the module are in scope by their own names.
+      return isCaptured(ref, ctx.captured) && ctx.decls?.has(type.decl) === true ? ctx.names.site(type.decl, decl?.k) : global(ref)
     }
     case "array":
-      return `(List ${leanType(type.elem, ctx)})`
+      return `(${global("List")} ${leanType(type.elem, ctx)})`
     case "tuple":
-      return type.elems.length === 0 ? "Unit" : `(${type.elems.map((e) => leanType(e, ctx)).join(" × ")})`
+      return type.elems.length === 0 ? global("Unit") : `(${type.elems.map((e) => leanType(e, ctx)).join(" × ")})`
     case "option":
       // One `none` stands for one absent value; `null === undefined` is false,
       // so a type holding both is the three-case `TsLean.Nilable` (`undef`, `null`, `val`; T-P6-56,
       // `lean/TsLean/Nullish.lean`), never an `Option`.
-      if (type.none === "both") return `(TsLean.Nilable ${leanType(type.some, ctx)})`
-      return `(Option ${leanType(type.some, ctx)})`
+      if (type.none === "both") return `(${global("TsLean.Nilable")} ${leanType(type.some, ctx)})`
+      return `(${global("Option")} ${leanType(type.some, ctx)})`
     case "map":
-      return `(TsLean.JsMap ${leanType(type.value, ctx)})`
+      return `(${global("TsLean.JsMap")} ${leanType(type.value, ctx)})`
     case "set":
-      return "TsLean.JsSet"
+      return global("TsLean.JsSet")
     case "fn": {
-      const err = ctx.err ?? "TsLean.TslValue"
+      const err = global(ctx.err ?? "TsLean.TslValue")
       // A function of no parameter is a function of `Unit`, like the lambda
       // `fun () => do …` that builds one (T-P2-38): a bare `JsResult` value
       // would be computed where the function is created.
-      const params = type.params.length === 0 ? ["Unit"] : type.params.map((p) => leanType(p, ctx))
-      return `(${[...params, `TsLean.JsResult ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
+      const params = type.params.length === 0 ? [global("Unit")] : type.params.map((p) => leanType(p, ctx))
+      return `(${[...params, `${global("TsLean.JsResult")} ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
     }
     case "lib": {
       // The Effect adapter's types (T-P5-03b, EL-COMP-011 §2, §4, §10): `Effect<A, E, R>` is `EffM R E A`, a `never`
       // channel is `Empty` (`Unit` in the requirement position), `Result<A, E>` is the adapter's `Either E A` and
       // `Option<A>` Lean's `Option A`. Every other library type stays the uninterpreted `TsLean.TslValue`.
-      return effectLeanType(type, ctx) ?? "TsLean.TslValue"
+      return effectLeanType(type, ctx) ?? global("TsLean.TslValue")
     }
     default:
       // A regular-expression value (T-P6-07): the modelled `TsLean.RegExp` (`lean/TsLean/Regex.lean`).
-      if (isRegExpValueType(type)) return "TsLean.RegExp"
+      if (isRegExpValueType(type)) return global("TsLean.RegExp")
       // A `Date` object (T-P6-52, realm.7): the time-value cell `TsLean.JsDate.Cell` (`lean/TsLean/Lib/Date.lean`).
-      if (isDateValueType(type)) return "TsLean.JsDate.Cell"
-      return isUnknownType(type) ? "TsLean.Unknown" : "TsLean.TslValue"
+      if (isDateValueType(type)) return global("TsLean.JsDate.Cell")
+      return global(isUnknownType(type) ? "TsLean.Unknown" : "TsLean.TslValue")
   }
 }
 
@@ -117,17 +132,18 @@ export const isNeverType = (type: TsirType): boolean => type.k === "lib" && type
 
 /** The Lean type of an Effect adapter type (T-P5-03b, EL-COMP-011 §2, §4, §10); `undefined` for another library type. */
 function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: TypeContext): string | undefined {
+  const global = (name: string): string => globalName(name, ctx.captured)
   const channel = (t: TsirType, never: string): string => (isNeverType(t) ? never : leanType(t, ctx))
   if (type.model === NEVER_MODEL && type.args.length === 0) return EMPTY_TYPE
   if (type.model === EFFECT_MODEL && type.args.length === 3) {
     const [a, e, r] = type.args as readonly [TsirType, TsirType, TsirType]
-    return `(TsLean.Lib.Effect.EffM ${channel(r, "Unit")} ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
+    return `(${global("TsLean.Lib.Effect.EffM")} ${channel(r, global("Unit"))} ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
   }
   if (type.model === "pkg:effect/Result#Result" && type.args.length === 2) {
     const [a, e] = type.args as readonly [TsirType, TsirType]
-    return `(TsLean.Lib.Effect.Either ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
+    return `(${global("TsLean.Lib.Effect.Either")} ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
   }
-  if (type.model === "pkg:effect/Option#Option" && type.args.length === 1) return `(Option ${channel(type.args[0]!, EMPTY_TYPE)})`
+  if (type.model === "pkg:effect/Option#Option" && type.args.length === 1) return `(${global("Option")} ${channel(type.args[0]!, EMPTY_TYPE)})`
   return undefined
 }
 

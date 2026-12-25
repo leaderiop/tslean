@@ -1,8 +1,8 @@
 import { isDateMember, isUnknownType, pushAll, typeTable } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
-import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirField, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
-import { leanType } from "./types.ts"
+import { globalName, leanType } from "./types.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { TypeDecls } from "./types.ts"
@@ -47,19 +47,49 @@ export interface RecordShape {
 
 type RecordDecl = Extract<TsirTypeDecl, { k: "record" }>
 
+/** One field of a `structure`, as it is declared. */
+interface StructureField {
+  /** The name of the field in the source. */
+  readonly name: string
+  readonly type: string
+  /** The declaration, without its indentation: `<name> : <type>`. */
+  readonly line: string
+}
+
+/** The fields of a `structure` in the order they are declared, with their types: the ONE writer of a structure's fields,
+ * of a shape's and of a nominal record's.
+ *
+ * A field of a Lean structure is a local name in the types of the fields after it, so a field named `Option`, `List`,
+ * `TsLean` or like the root namespace captures the type of a later field (T-P6-242). `typeOf` is given the names that are
+ * local where the type stands and writes around them (`TypeContext.captured`): a library name from `_root_`. Neither the
+ * reference to a recursive type nor `_root_` itself has such a spelling, so a field named like the root namespace, and
+ * after it one named `_root_`, is declared after the others: it captures nothing there. The order of its fields is no
+ * part of a TS type, and nothing the translation emits reads a structure by position. */
+export function structureFields(fields: readonly TsirField[], root: string, typeOf: (type: TsirType, captured: ReadonlySet<string>) => string): readonly StructureField[] {
+  const rank = (field: TsirField): number => [root, "_root_"].indexOf(field.name) + 1
+  const captured = new Set<string>()
+  return [...fields].sort((a, b) => rank(a) - rank(b)).map((field) => {
+    const base = typeOf(field.type, captured)
+    const type = field.optional && field.type.k !== "option" ? `(${globalName("Option", captured)} ${base})` : base
+    captured.add(field.name)
+    return { name: field.name, type, line: `${mangleIdent(field.name)} : ${type}` }
+  })
+}
+
 class NotCanonical extends Error {}
 
-function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack: readonly string[], sink: Map<string, RecordShape>): string {
+function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack: readonly string[], sink: Map<string, RecordShape>, captured: ReadonlySet<string>): string {
   return leanType(type, {
     decls,
     names,
+    captured,
     err: "TsLean.TslValue",
     refLean: (id) => {
       const decl = decls.get(id)
       if (decl === undefined) throw new NotCanonical()
       switch (decl.k) {
         case "enum":
-          return "TsLean.JsString"
+          return globalName("TsLean.JsString", captured)
         case "union":
         case "typeofUnion":
           // A union is a nominal inductive (`unions.ts`, `typeof-unions.ts`): a record that
@@ -67,12 +97,12 @@ function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack
           throw new NotCanonical()
         case "alias":
           if (stack.includes(id)) throw new NotCanonical()
-          return canonicalType(decl.target, decls, names, [...stack, id], sink)
+          return canonicalType(decl.target, decls, names, [...stack, id], sink, captured)
         case "record": {
           if (stack.includes(id)) throw new NotCanonical()
           const shape = shapeOfRecord(decl, decls, names, [...stack, id], sink)
           if (shape === undefined) throw new NotCanonical()
-          return shape.qualified
+          return globalName(shape.qualified, captured)
         }
       }
     },
@@ -125,15 +155,12 @@ export function shapeOfRecord(
 ): RecordShape | undefined {
   try {
     const fields = [...decl.fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    const rendered = fields.map((f) => {
-      const base = canonicalType(f.type, decls, names, stack, sink)
-      return { name: f.name, type: f.optional && f.type.k !== "option" ? `(Option ${base})` : base }
-    })
+    const rendered = structureFields(fields, names.root, (type, captured) => canonicalType(type, decls, names, stack, sink, captured))
     const key = rendered.map((f) => `${JSON.stringify(f.name)}:${f.type}`).join(";")
     const hash = createHash("sha256").update(key).digest("hex").slice(0, 8)
     const stem = fields.map((f) => f.name.replaceAll(/[^a-zA-Z0-9]/g, "")).join("_").slice(0, 40)
     const name = stem === "" ? `Shape_empty_${hash}` : `Shape_${stem}_${hash}`
-    const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${mangleIdent(f.name)} : ${f.type}`)]
+    const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${f.line}`)]
     if (fields.length === 0) lines.push("  unit : Unit := ()")
     if (fields.every((f) => derivable(f.type, decls))) lines.push(`  ${DERIVING_CLAUSE}`)
     const existing = sink.get(name)
@@ -146,7 +173,9 @@ export function shapeOfRecord(
       }
       return existing
     }
-    const deps = [...key.matchAll(new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
+    // Read from the types alone: the name of a field may be any text, the name of a shape too.
+    const reference = new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g")
+    const deps = rendered.flatMap((f) => [...f.type.matchAll(reference)].map((m) => m[1]!))
     const shape: RecordShape = { name, qualified: `${names.shapes}.${name}`, lines, deps: [...new Set(deps)].sort() }
     sink.set(name, shape)
     return shape

@@ -3,7 +3,7 @@ id: T-P6-242
 title: "A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf185-impl-T-P6-242
 claimed_at: 2026-12-25T23:39Z
 size: S

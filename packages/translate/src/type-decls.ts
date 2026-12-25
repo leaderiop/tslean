@@ -3,10 +3,9 @@ import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
-import { mangleIdent } from "./names.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
-import { derivable, shapeOfRecord } from "./shapes.ts"
+import { derivable, shapeOfRecord, structureFields } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
@@ -56,11 +55,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
 
   const structureLines = (decl: Extract<TsirTypeDecl, { k: "record" }>, indent: string, derive: boolean): string[] => {
     const out = [`${indent}structure ${names.site(decl.id, "record")} where`]
-    for (const field of decl.fields) {
-      const base = leanType(field.type, tctx)
-      const type = field.optional && field.type.k !== "option" ? `(Option ${base})` : base
-      out.push(`${indent}  ${mangleIdent(field.name)} : ${type}`)
-    }
+    for (const field of structureFields(decl.fields, names.root, (type, captured) => leanType(type, { ...tctx, captured }))) out.push(`${indent}  ${field.line}`)
     if (decl.fields.length === 0) out.push(`${indent}  unit : Unit := ()`)
     if (derive && decl.fields.every((f) => derivable(f.type, decls))) out.push(`${indent}  ${DERIVING_CLAUSE}`)
     return out
