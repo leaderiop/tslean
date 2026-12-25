@@ -16,10 +16,12 @@ touches:
   - "packages/translate/test/never-nil-comparison.test.ts"
   - "packages/translate/test/fixtures/never-nil-comparison/**"
   - "fixtures/README.md"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-396
 ---
 
 # T-P6-183 — a nil comparison and a negation at types that have none
