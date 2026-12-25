@@ -30,6 +30,7 @@ touches:
   - "packages/front/test/fixtures/string-or-array-unions/edge.ts"
   - "packages/front/test/fixtures/string-or-date-union/own-type.ts"
   - "packages/front/test/fixtures/string-or-date-union/own-generic.ts"
+  - "packages/front/test/fixtures/branded-string-intersection/input.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
