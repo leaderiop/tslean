@@ -3,7 +3,7 @@ id: T-P6-169
 title: "A local function that is never called, or that only throws, leaves a type open in Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf157-impl-T-P6-169
 claimed_at: 2026-12-25T02:18Z
 size: S
@@ -108,3 +108,29 @@ T-P6-163 ascribes the declared type where the result holds only nils; here no ni
 - Deviations: 1 (an ascription too many on uses the rule does not list) and 2 (`for` initialiser): accepted, the meaning and the corpus are unchanged. 3 (package suite): the reviewer runs it when approving.
 - Not run: the package suite, the pre-merge gate and the rebase (§9 step 5, only when approving).
 - Next: fix 1 to 5, decide 6, hand off again.
+
+### 2026-12-25T03:18Z · wf157-impl-T-P6-169 · in-progress → review
+- Did, by finding:
+  - [x] 1. `leavesFunctionOpen` leaves the nil branches out. Rows `uncalledOrUndefined`, `uncalledOrNull`, `uncalledUndefinedOr`, `uncalledDeclaredOption`, `uncalledModuleOrUndefined`, `throwsOrUndefined`, `throwsOrUndefinedUncalled`.
+  - [x] 2. `assertedBranchesOf` looks through type assertions, in the value of the local and where `usesFixErrorType` follows a copy or a landing. Rows `uncalledAsserted`, `uncalledAssertedModule`, `uncalledAssertedOption`, `uncalledAssertedCopy`, `throwsAsserted`; `fixedAsserted`, `fixedAssertedCopy`, `fixedAssertedArgument` keep their text. `usesFixResult` does not follow an assertion (deviation 1 of the first handoff).
+  - [x] 3. A boolean part of a string fixes nothing. Rows `throwsBooleanConcatenated`, `throwsBooleanTemplate`, `throwsOptionConcatenated`; `fixedThrowsNumberConcatenated`, `fixedThrowsBigintConcatenated` keep their text.
+  - [x] 4. The rule is removed instead of narrowed: an assignment to the local fixes nothing. A lambda that holds only nils is one open value; one that returns a function that only throws, or an array of functions, is another that Lean rejects (`throwsReassignedCurried`). Rows `throwsReassignedNil`, `throwsReassignedNils`. Cost: `fixedThrowsReassigned` is now `throwsReassignedNamed`, with a type Lean did not need.
+  - [x] 5. `"bigint"`: rows `fixedThrowsNegatedBigint`, `fixedThrowsBigintConcatenated`. `spreadUpdate`: row `fixedSpreadField`. `extCall`: a new test in TSIR (no TypeScript I tried reaches an external that takes a function), also run through Lean. `!isNilType(src) &&`: removed; without it a nil only lands at an option of nil, which has the same text either way. `eq`: not counted, because Lean rejects `f(v) === g(v)` when both only throw (row `throwsEqualOther`); rows `throwsEqualLocal` and `throwsEqualToLocal` pin each side. `f(v) === v` on numbers is a `num` node and keeps its text.
+  - [x] 6. Added to T-P6-177 on main (4a3aa89fb): the returned function, the destructured one, and the call in and after a `try`, which an ascription also fixes.
+- Red first: with the `stmt.ts` of main, Lean rejects 68 of the 71 fixture functions that now carry a type, and none of the 47 `fixed…` controls. The 3 it accepts are `throwsReassignedNamed`, `throwsEqualLocal` and `throwsEqualToLocal`. With this branch it rejects none of the 118.
+- Acceptance:
+  - `npx vitest run packages/translate/test/uncalled-local-function.test.ts` → exit 0, 5 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below
+  - `pnpm check`: not run, deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-169`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 11-dod-table 12-fixture-types 13-idiom-freeze 60-typecheck-packages 70-front-hygiene 82-lean-seam 83-builtin-ids 84-translate-imports 85-extract-callers 74-corpus-lean` → exit 0.
+- Affected tests: `npx vitest run --maxWorkers=4` over the 105 files of `packages/translate/test` named after stmt, expr, emit, backward, local, nil, lambda, loop, try, callback, option, model-run, function, effect, record or oracle, with `tests/vitest-projects.test.ts`, `tests/check-plan.test.ts` and `packages/tsir/test/walk-guard.test.ts` → exit 0, 108 files, 2285 passed.
+- Tree: 85c7761cd23af66f70d50e7acc1f09c8b27b3a9c (commit c59a20aee, before this entry; base 685fdec93, not rebased).
+- Baseline-only: yes for the runs above (no failure at all); no full check was run.
+- Probes: 23 mutants of the changed rules and of finding 5 (`-t "keeps its text|post-state"`, `TSL_LEAN_PROBE=skip`). 20 were killed at once. Two survivors got a row that kills them: "any type but boolean" in a concatenation (`throwsOptionConcatenated`) and the right operand of `eq` always counted (`throwsEqualToLocal`). The third, a guard for a value with no branch left, was dead code (`holdsOnlyNils` answers first) and is removed. The unchanged rules were not mutated again. The list is not committed.
+- Also probed: about 90 throwaway functions through the real compiler, with this `stmt.ts` and main's: none that Lean accepted on main is rejected now.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations: 1. The three functions above, and an optional function that only throws and is tested against `undefined` before its call, get an ascription Lean did not need; the meaning is the same and no corpus text changes. 2. No package suite (§9.2, the reviewer's).
+- Open: T-P6-177.
+- Next: the reviewer rebases and runs `packages/translate` once (§9.2 rule 3).
