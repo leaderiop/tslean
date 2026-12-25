@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 29 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 553 |
+| `done` | 554 |
 | `dropped` | 20 |
 | **total** | **620** |
 
@@ -657,7 +657,7 @@ Sizes: S = 277, M = 260, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-181](phases/P6-generality/tasks/T-P6-181-literal-keyed-lookups.md) | `has` on a set, `get` on a map and `new Map(entries)` keyed by a literal or a literal union have no form | translate | S |  | T-P6-171 |  | `done` | wf161-impl-T-P6-181 |
 | [T-P6-182](phases/P6-generality/tasks/T-P6-182-negated-option-in-union-test.md) | A tested `\|\|` chain over a union of primitive members whose right operand negates an option does not elaborate | translate | S |  | — |  | `done` | wf162-impl-T-P6-182 |
 | [T-P6-183](phases/P6-generality/tasks/T-P6-183-nil-comparison-and-negation-at-types-that-have-none.md) | A function or a Date compared with undefined or null, and `-x` of a value that is no number, are emitted and rejected by Lean | translate | S |  | — |  | `todo` | — |
-| [T-P6-184](phases/P6-generality/tasks/T-P6-184-nilable-operand-of-or.md) | `a \|\| b` with a `T \| null \| undefined` operand is emitted, and Lean rejects the function | translate | S |  | T-P6-182 |  | `claimed` | wf163-impl-T-P6-184 |
+| [T-P6-184](phases/P6-generality/tasks/T-P6-184-nilable-operand-of-or.md) | `a \|\| b` with a `T \| null \| undefined` operand is emitted, and Lean rejects the function | translate | S |  | T-P6-182 |  | `done` | wf163-impl-T-P6-184 |
 | [T-P6-185](phases/P6-generality/tasks/T-P6-185-literal-at-a-record.md) | An object literal at a `Record<string, V>` is refused (TSL-E512) | front | M |  | T-P6-176 |  | `claimed` | wf167-impl-T-P6-185 |
 | [T-P6-186](phases/P6-generality/tasks/T-P6-186-union-keyed-maps.md) | A map keyed by a union of string literals or a string enum is refused TSL-E113 | front | S |  | T-P6-181 |  | `claimed` | wf165-impl-T-P6-186 |
 | [T-P6-187](phases/P6-generality/tasks/T-P6-187-optional-chain-in-union-test.md) | The test of a union value that holds an optional chain (`i \|\| !o?.a`) does not elaborate | translate | S |  | T-P6-182 |  | `done` | wf163-impl-T-P6-187 |
