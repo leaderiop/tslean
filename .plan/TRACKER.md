@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 32 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 548 |
+| `done` | 549 |
 | `dropped` | 19 |
 | **total** | **616** |
 
@@ -652,7 +652,7 @@ Sizes: S = 274, M = 259, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-176](phases/P6-generality/tasks/T-P6-176-variant-in-a-map.md) | A `Map` built from entries of one variant is refused at a map of the union (TSL-E512) | translate | S |  | T-P6-166 |  | `done` | wf161-impl-T-P6-176 |
 | [T-P6-177](phases/P6-generality/tasks/T-P6-177-function-types-a-container-or-an-omitted-argument-leaves-open.md) | An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean | translate | S |  | T-P6-169 |  | `claimed` | wf161-impl-T-P6-177 |
 | [T-P6-178](phases/P6-generality/tasks/T-P6-178-in-operator-on-records-with-no-tag.md) | The `in` operator on records with no tag (tempo's `styleParts`) | front | M |  | T-P6-160 |  | `todo` | — |
-| [T-P6-179](phases/P6-generality/tasks/T-P6-179-typeof-of-a-falsely-narrowed-option.md) | typeof of an option a false predicate narrowed answers by the claimed type, not by the value | translate | S | ★ | T-P6-172 |  | `claimed` | wf164-impl-T-P6-179 |
+| [T-P6-179](phases/P6-generality/tasks/T-P6-179-typeof-of-a-falsely-narrowed-option.md) | typeof of an option a false predicate narrowed answers by the claimed type, not by the value | translate | S | ★ | T-P6-172 |  | `done` | wf164-impl-T-P6-179 |
 | [T-P6-180](phases/P6-generality/tasks/T-P6-180-false-nil-claim-or-cast-in-a-constant.md) | A constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is emitted and Lean rejects the module | translate | S |  | T-P6-172 |  | `claimed` | wf164-impl-T-P6-180 |
 | [T-P6-181](phases/P6-generality/tasks/T-P6-181-literal-keyed-lookups.md) | `has` on a set, `get` on a map and `new Map(entries)` keyed by a literal or a literal union have no form | translate | S |  | T-P6-171 |  | `done` | wf161-impl-T-P6-181 |
 | [T-P6-182](phases/P6-generality/tasks/T-P6-182-negated-option-in-union-test.md) | A tested `\|\|` chain over a union of primitive members whose right operand negates an option does not elaborate | translate | S |  | — |  | `done` | wf162-impl-T-P6-182 |
