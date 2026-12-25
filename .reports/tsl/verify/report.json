@@ -5698,12 +5698,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -5867,12 +5867,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -5918,12 +5918,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -6004,12 +6004,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -6121,12 +6121,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -6167,12 +6167,12 @@
         "t:apps/matcher-union.ts#MatcherGte",
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -6213,178 +6213,29 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/matcher-union.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:cast.1@apps/matcher-union.ts",
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/matcher-union.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordLiteralRefᵤ002Daf1ad33ac32d",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:cast.1@apps/matcher-union.ts",
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/matcher-union.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:cast.1@apps/matcher-union.ts",
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/matcher-union.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:cast.1@apps/matcher-union.ts",
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/matcher-union.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:cast.1@apps/matcher-union.ts",
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
       "deps": [
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75"
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+      "id": "t:apps/matcher-union.ts#ValueRef",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "opaques": [],
-      "span": null,
+      "span": {
+        "column": 1,
+        "end": 2654,
+        "file": "apps/matcher-union.ts",
+        "line": 45,
+        "start": 2611
+      },
       "theorems": [
         {
           "name": "TsLeanProofs.MatcherUnion.eq_def",
@@ -6417,7 +6268,7 @@
       ],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19",
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef",
         "status": "translated"
       }
     },
@@ -6433,31 +6284,147 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E103"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
-      "id": "t:apps/matcher-union.ts#ValueRef",
+      "id": "t:apps/matcher-union.ts#ValueRefActionRef",
       "kind": "type",
-      "modelFault": "not-determined",
+      "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 2654,
-        "file": "apps/matcher-union.ts",
-        "line": 45,
-        "start": 2611
-      },
+      "span": null,
       "theorems": [],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1@apps/matcher-union.ts",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#ValueRefLiteralRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1@apps/matcher-union.ts",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#ValueRefResourceRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1@apps/matcher-union.ts",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:cast.1@apps/matcher-union.ts",
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/matcher-union.ts#ValueRefSubjectRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/matcher-union.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef",
+        "status": "translated"
       }
     },
     {
@@ -10249,198 +10216,29 @@
         "a:realm.8"
       ],
       "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/schema-union-widening.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
-          "status": "PROVEN"
-        }
-      ],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordActionRefᵤ002D2d9b305be449",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/schema-union-widening.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
-          "status": "PROVEN"
-        }
-      ],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordLiteralRefᵤ002Daf1ad33ac32d",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/schema-union-widening.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
-          "status": "PROVEN"
-        }
-      ],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordResourceRefᵤ002D376040968c75",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/schema-union-widening.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
-          "status": "PROVEN"
-        }
-      ],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectIdRefᵤ002D2d9b305be449",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
-      "deps": [],
-      "extraction": {
-        "codes": [],
-        "status": "extracted"
-      },
-      "id": "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-      "kind": "type",
-      "modelFault": "none",
-      "module": "apps/schema-union-widening.ts",
-      "opaques": [],
-      "span": null,
-      "theorems": [
-        {
-          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
-          "status": "PROVEN"
-        }
-      ],
-      "translation": {
-        "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectRefᵤ002D376040968c75",
-        "status": "translated"
-      }
-    },
-    {
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:realm.7",
-        "a:realm.8"
-      ],
-      "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75"
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
         "status": "extracted"
       },
-      "id": "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+      "id": "t:apps/schema-union-widening.ts#ValueRef",
       "kind": "type",
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
-      "span": null,
+      "span": {
+        "column": 1,
+        "end": 1557,
+        "file": "apps/schema-union-widening.ts",
+        "line": 28,
+        "start": 1514
+      },
       "theorems": [
         {
           "name": "TsLeanProofs.SchemaUnionWidening.action_eq",
@@ -10525,7 +10323,7 @@
       ],
       "translation": {
         "codes": [],
-        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728",
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef",
         "status": "translated"
       }
     },
@@ -10540,31 +10338,168 @@
         "a:realm.7",
         "a:realm.8"
       ],
-      "build": "not-reached",
+      "build": "built",
       "deps": [],
       "extraction": {
-        "codes": [
-          "TSL-E103"
-        ],
-        "status": "refused"
+        "codes": [],
+        "status": "extracted"
       },
-      "id": "t:apps/schema-union-widening.ts#ValueRef",
+      "id": "t:apps/schema-union-widening.ts#ValueRefActionRef",
       "kind": "type",
-      "modelFault": "not-determined",
+      "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "opaques": [],
-      "span": {
-        "column": 1,
-        "end": 1557,
-        "file": "apps/schema-union-widening.ts",
-        "line": 28,
-        "start": 1514
-      },
-      "theorems": [],
+      "span": null,
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
+          "status": "PROVEN"
+        }
+      ],
       "translation": {
         "codes": [],
-        "lean": null,
-        "status": "not-reached"
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
+          "status": "PROVEN"
+        }
+      ],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
+          "status": "PROVEN"
+        }
+      ],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
+          "status": "PROVEN"
+        }
+      ],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/schema-union-widening.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [
+        {
+          "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
+          "status": "PROVEN"
+        }
+      ],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef",
+        "status": "translated"
       }
     },
     {
@@ -18046,12 +17981,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18128,12 +18063,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18202,12 +18137,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18255,12 +18190,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18337,12 +18272,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18408,12 +18343,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18470,12 +18405,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18553,12 +18488,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18606,12 +18541,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18696,12 +18631,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18771,12 +18706,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -18824,12 +18759,12 @@
         "t:apps/matcher-union.ts#MatcherLt",
         "t:apps/matcher-union.ts#MatcherNeq",
         "t:apps/matcher-union.ts#MatcherSomeMatch",
-        "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
-        "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+        "t:apps/matcher-union.ts#ValueRef",
+        "t:apps/matcher-union.ts#ValueRefActionRef",
+        "t:apps/matcher-union.ts#ValueRefLiteralRef",
+        "t:apps/matcher-union.ts#ValueRefResourceRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
+        "t:apps/matcher-union.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -22469,12 +22404,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -22526,12 +22461,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -22590,12 +22525,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -22647,12 +22582,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -22731,12 +22666,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -22787,12 +22722,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -22843,12 +22778,12 @@
       ],
       "build": "built",
       "deps": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728"
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef"
       ],
       "extraction": {
         "codes": [],
@@ -25225,7 +25160,7 @@
       },
       {
         "path": "apps/matcher-union.ts",
-        "tsirHash": "452ef47b6b7bc2fc4644fb3cf29fc2d342d0ed9c68a1d9cc76ebbf4204fe3cef"
+        "tsirHash": "c6d78beaa93933dc817ac615748e436167d4deeace255cbbc8e98878f6b59383"
       },
       {
         "path": "apps/number-guard-erasure.ts",
@@ -25297,7 +25232,7 @@
       },
       {
         "path": "apps/schema-union-widening.ts",
-        "tsirHash": "da0c759f93e19992602cc6606fe481d448a59437d94498af4ed2f2b76d74ecef"
+        "tsirHash": "463520aee9cf24c78127af040e6cdd6eb69726e96977311664752b68f449bb8a"
       },
       {
         "path": "apps/security-label.ts",
@@ -25344,18 +25279,18 @@
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.17",
-    "tsirSchemaVersion": "tsir/0.17"
+    "tsirProducedVersion": "tsir/0.18",
+    "tsirSchemaVersion": "tsir/0.18"
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 52 modules in fixtures/apps, 335 declaration outcomes (10 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 52 modules in fixtures/apps, 335 declaration outcomes (8 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "52 modules (TSIR tsir/0.17, strict decoder), 399 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "52 modules (TSIR tsir/0.18, strict decoder), 399 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -25381,10 +25316,10 @@
   ],
   "summary": {
     "built": 399,
-    "declarations": 409,
+    "declarations": 407,
     "declarationsWithProvenTheorems": 255,
     "extracted": 399,
-    "extractionRefused": 10,
+    "extractionRefused": 8,
     "proven": 956,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
@@ -42773,7 +42708,7 @@
       "about": [
         "t:apps/matcher-union.ts#Matcher",
         "t:apps/matcher-union.ts#MatcherEq",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+        "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq"
       ],
       "assumptions": [
@@ -42796,7 +42731,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 64,
+      "line": 63,
       "name": "TsLeanProofs.MatcherUnion.eq_def",
       "statement": "∀ {ε : Type} (ref : TsLeanProofs.MatcherUnion.ValueRef),\n  TsLeanCorpus.Apps.MatcherUnion.eq ref = pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Eq { ref := ref })",
       "status": "PROVEN"
@@ -42826,7 +42761,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 77,
+      "line": 76,
       "name": "TsLeanProofs.MatcherUnion.everyMatch_def",
       "statement": "∀ {ε : Type} (m : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  TsLeanCorpus.Apps.MatcherUnion.everyMatch m =\n    pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.EveryMatch { matcher := m })",
       "status": "PROVEN"
@@ -42852,7 +42787,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 67,
+      "line": 66,
       "name": "TsLeanProofs.MatcherUnion.exists_def",
       "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.MatcherUnion.exists = pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Exists { })",
       "status": "PROVEN"
@@ -42860,7 +42795,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+        "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq",
         "v:apps/matcher-union.ts#fieldMatchField"
       ],
@@ -42888,7 +42823,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 128,
+      "line": 127,
       "name": "TsLeanProofs.MatcherUnion.fieldMatchField_eq",
       "statement": "∀ {ε : Type} (ref : TsLeanProofs.MatcherUnion.ValueRef),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.eq ref\n      TsLeanCorpus.Apps.MatcherUnion.fieldMatchField m) =\n    pure (TsLean.JsString.ofUtf16 \"\")",
       "status": "PROVEN"
@@ -42896,7 +42831,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+        "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq",
         "v:apps/matcher-union.ts#fieldMatch",
         "v:apps/matcher-union.ts#fieldMatchField"
@@ -42925,7 +42860,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 134,
+      "line": 133,
       "name": "TsLeanProofs.MatcherUnion.fieldMatchField_nested",
       "statement": "∀ {ε : Type} (ref : TsLeanProofs.MatcherUnion.ValueRef),\n  (do\n      let i ← TsLeanCorpus.Apps.MatcherUnion.eq ref\n      let b ← TsLeanCorpus.Apps.MatcherUnion.fieldMatch (TsLean.JsString.ofUtf16 \"b\") i\n      let a ← TsLeanCorpus.Apps.MatcherUnion.fieldMatch (TsLean.JsString.ofUtf16 \"a\") b\n      TsLeanCorpus.Apps.MatcherUnion.fieldMatchField a) =\n    pure (TsLean.JsString.ofUtf16 \"a\")",
       "status": "PROVEN"
@@ -42959,7 +42894,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 118,
+      "line": 117,
       "name": "TsLeanProofs.MatcherUnion.fieldMatchField_rec",
       "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch),\n  TsLeanCorpus.Apps.MatcherUnion.fieldMatchField (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.FieldMatch r) =\n    pure r.field",
       "status": "PROVEN"
@@ -42993,7 +42928,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 123,
+      "line": 122,
       "name": "TsLeanProofs.MatcherUnion.fieldMatchField_roundtrip",
       "statement": "∀ {ε : Type} (field : TsLean.JsString) (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.fieldMatch field inner\n      TsLeanCorpus.Apps.MatcherUnion.fieldMatchField m) =\n    pure field",
       "status": "PROVEN"
@@ -43023,7 +42958,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 71,
+      "line": 70,
       "name": "TsLeanProofs.MatcherUnion.fieldMatch_def",
       "statement": "∀ {ε : Type} (f : TsLean.JsString) (m : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  TsLeanCorpus.Apps.MatcherUnion.fieldMatch f m =\n    pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.FieldMatch { field := f, matcher := m })",
       "status": "PROVEN"
@@ -43053,7 +42988,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 69,
+      "line": 68,
       "name": "TsLeanProofs.MatcherUnion.gte_def",
       "statement": "∀ {ε : Type} (v : TsLean.JsNum),\n  TsLeanCorpus.Apps.MatcherUnion.gte v = pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Gte { value := v })",
       "status": "PROVEN"
@@ -43061,7 +42996,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+        "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq",
         "v:apps/matcher-union.ts#isLeafMatcher"
       ],
@@ -43089,7 +43024,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 82,
+      "line": 81,
       "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_eq",
       "statement": "∀ {ε : Type} (ref : TsLeanProofs.MatcherUnion.ValueRef),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.eq ref\n      TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher m) =\n    pure true",
       "status": "PROVEN"
@@ -43123,7 +43058,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 111,
+      "line": 110,
       "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_everyMatch",
       "statement": "∀ {ε : Type} (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.everyMatch inner\n      TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher m) =\n    pure false",
       "status": "PROVEN"
@@ -43156,7 +43091,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 87,
+      "line": 86,
       "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_exists",
       "statement": "∀ {ε : Type},\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.exists\n      TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher m) =\n    pure true",
       "status": "PROVEN"
@@ -43190,7 +43125,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 102,
+      "line": 101,
       "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_fieldMatch",
       "statement": "∀ {ε : Type} (field : TsLean.JsString) (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.fieldMatch field inner\n      TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher m) =\n    pure false",
       "status": "PROVEN"
@@ -43224,7 +43159,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 97,
+      "line": 96,
       "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_fieldMatch_rec",
       "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch),\n  TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.FieldMatch r) = pure false",
       "status": "PROVEN"
@@ -43259,7 +43194,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 92,
+      "line": 91,
       "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_gte",
       "statement": "∀ {ε : Type} (v : TsLean.JsNum),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.gte v\n      TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher m) =\n    pure true",
       "status": "PROVEN"
@@ -43293,7 +43228,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 106,
+      "line": 105,
       "name": "TsLeanProofs.MatcherUnion.isLeafMatcher_someMatch",
       "statement": "∀ {ε : Type} (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.someMatch inner\n      TsLeanCorpus.Apps.MatcherUnion.isLeafMatcher m) =\n    pure false",
       "status": "PROVEN"
@@ -43301,7 +43236,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+        "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq",
         "v:apps/matcher-union.ts#matcherDepth"
       ],
@@ -43329,7 +43264,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 152,
+      "line": 151,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_eq",
       "statement": "∀ {ε : Type} (ref : TsLeanProofs.MatcherUnion.ValueRef),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.eq ref\n      TsLeanCorpus.Apps.MatcherUnion.matcherDepth m) =\n    pure (TsLean.JsNum.int 0)",
       "status": "PROVEN"
@@ -43363,7 +43298,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 191,
+      "line": 190,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_everyMatch",
       "statement": "∀ {ε : Type} (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.everyMatch inner\n      TsLeanCorpus.Apps.MatcherUnion.matcherDepth m) =\n    do\n    let d ← TsLeanCorpus.Apps.MatcherUnion.matcherDepth inner\n    (TsLean.JsNum.int 1).add d",
       "status": "PROVEN"
@@ -43397,7 +43332,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 171,
+      "line": 170,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_everyMatch_rec",
       "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEveryMatch),\n  TsLeanCorpus.Apps.MatcherUnion.matcherDepth (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.EveryMatch r) = do\n    let d ← TsLeanCorpus.Apps.MatcherUnion.matcherDepth r.matcher\n    (TsLean.JsNum.int 1).add d",
       "status": "PROVEN"
@@ -43431,7 +43366,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 177,
+      "line": 176,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_fieldMatch",
       "statement": "∀ {ε : Type} (field : TsLean.JsString) (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.fieldMatch field inner\n      TsLeanCorpus.Apps.MatcherUnion.matcherDepth m) =\n    do\n    let d ← TsLeanCorpus.Apps.MatcherUnion.matcherDepth inner\n    (TsLean.JsNum.int 1).add d",
       "status": "PROVEN"
@@ -43465,7 +43400,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 158,
+      "line": 157,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_fieldMatch_rec",
       "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherFieldMatch),\n  TsLeanCorpus.Apps.MatcherUnion.matcherDepth (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.FieldMatch r) = do\n    let d ← TsLeanCorpus.Apps.MatcherUnion.matcherDepth r.matcher\n    (TsLean.JsNum.int 1).add d",
       "status": "PROVEN"
@@ -43523,7 +43458,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 145,
+      "line": 144,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_leaf",
       "statement": "∀ {ε : Type} (m : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  m.tsTag ≠ TsLean.JsString.ofUtf16 \"FieldMatch\" →\n    m.tsTag ≠ TsLean.JsString.ofUtf16 \"SomeMatch\" →\n      m.tsTag ≠ TsLean.JsString.ofUtf16 \"EveryMatch\" →\n        TsLeanCorpus.Apps.MatcherUnion.matcherDepth m = pure (TsLean.JsNum.int 0)",
       "status": "PROVEN"
@@ -43557,7 +43492,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 184,
+      "line": 183,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_someMatch",
       "statement": "∀ {ε : Type} (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.someMatch inner\n      TsLeanCorpus.Apps.MatcherUnion.matcherDepth m) =\n    do\n    let d ← TsLeanCorpus.Apps.MatcherUnion.matcherDepth inner\n    (TsLean.JsNum.int 1).add d",
       "status": "PROVEN"
@@ -43591,7 +43526,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 165,
+      "line": 164,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_someMatch_rec",
       "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherSomeMatch),\n  TsLeanCorpus.Apps.MatcherUnion.matcherDepth (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.SomeMatch r) = do\n    let d ← TsLeanCorpus.Apps.MatcherUnion.matcherDepth r.matcher\n    (TsLean.JsNum.int 1).add d",
       "status": "PROVEN"
@@ -43624,7 +43559,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 198,
+      "line": 197,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_step_int",
       "statement": "∀ {ε : Type} {d : Int},\n  TsLean.JsNum.safeInt d →\n    TsLean.JsNum.safeInt (1 + d) → (TsLean.JsNum.int 1).add (TsLean.JsNum.int d) = pure (TsLean.JsNum.int (1 + d))",
       "status": "PROVEN"
@@ -43632,7 +43567,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+        "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq",
         "v:apps/matcher-union.ts#everyMatch",
         "v:apps/matcher-union.ts#fieldMatch",
@@ -43663,7 +43598,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 204,
+      "line": 203,
       "name": "TsLeanProofs.MatcherUnion.matcherDepth_three_layers",
       "statement": "∀ {ε : Type} (ref : TsLeanProofs.MatcherUnion.ValueRef),\n  (do\n      let l ← TsLeanCorpus.Apps.MatcherUnion.eq ref\n      let e ← TsLeanCorpus.Apps.MatcherUnion.everyMatch l\n      let s ← TsLeanCorpus.Apps.MatcherUnion.someMatch e\n      let f ← TsLeanCorpus.Apps.MatcherUnion.fieldMatch (TsLean.JsString.ofUtf16 \"a\") s\n      TsLeanCorpus.Apps.MatcherUnion.matcherDepth f) =\n    pure (TsLean.JsNum.int 3)",
       "status": "PROVEN"
@@ -43671,7 +43606,7 @@
     {
       "about": [
         "t:apps/matcher-union.ts#Matcher",
-        "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+        "t:apps/matcher-union.ts#ValueRef",
         "v:apps/matcher-union.ts#eq",
         "v:apps/matcher-union.ts#matcherKind"
       ],
@@ -43699,7 +43634,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 227,
+      "line": 226,
       "name": "TsLeanProofs.MatcherUnion.matcherKind_eq",
       "statement": "∀ {ε : Type} (ref : TsLeanProofs.MatcherUnion.ValueRef),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.eq ref\n      TsLeanCorpus.Apps.MatcherUnion.matcherKind m) =\n    pure (TsLean.JsString.ofUtf16 \"eq\")",
       "status": "PROVEN"
@@ -43733,7 +43668,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 243,
+      "line": 242,
       "name": "TsLeanProofs.MatcherUnion.matcherKind_everyMatch",
       "statement": "∀ {ε : Type} (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.everyMatch inner\n      TsLeanCorpus.Apps.MatcherUnion.matcherKind m) =\n    pure (TsLean.JsString.ofUtf16 \"every\")",
       "status": "PROVEN"
@@ -43766,7 +43701,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 232,
+      "line": 231,
       "name": "TsLeanProofs.MatcherUnion.matcherKind_exists",
       "statement": "∀ {ε : Type},\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.exists\n      TsLeanCorpus.Apps.MatcherUnion.matcherKind m) =\n    pure (TsLean.JsString.ofUtf16 \"exists\")",
       "status": "PROVEN"
@@ -43800,7 +43735,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 237,
+      "line": 236,
       "name": "TsLeanProofs.MatcherUnion.matcherKind_fieldMatch",
       "statement": "∀ {ε : Type} (field : TsLean.JsString) (inner : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  (do\n      let m ← TsLeanCorpus.Apps.MatcherUnion.fieldMatch field inner\n      TsLeanCorpus.Apps.MatcherUnion.matcherKind m) =\n    pure (TsLean.JsString.ofUtf16 \"field\")",
       "status": "PROVEN"
@@ -43833,7 +43768,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 249,
+      "line": 248,
       "name": "TsLeanProofs.MatcherUnion.matcherKind_total",
       "statement": "∀ {ε : Type} (m : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  ∃ k, TsLeanCorpus.Apps.MatcherUnion.matcherKind m = pure k",
       "status": "PROVEN"
@@ -43863,7 +43798,7 @@
       "file": "proof/TsLeanProofs/MatcherUnion.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 74,
+      "line": 73,
       "name": "TsLeanProofs.MatcherUnion.someMatch_def",
       "statement": "∀ {ε : Type} (m : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher),\n  TsLeanCorpus.Apps.MatcherUnion.someMatch m =\n    pure (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.SomeMatch { matcher := m })",
       "status": "PROVEN"
@@ -53584,7 +53519,7 @@
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#action"
       ],
       "assumptions": [
@@ -53605,14 +53540,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 55,
+      "line": 53,
       "name": "TsLeanProofs.SchemaUnionWidening.action_eq",
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ActionRef\n        { })",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ActionRef { })",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#action",
         "v:apps/schema-union-widening.ts#isPathRef"
       ],
@@ -53639,14 +53574,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 119,
+      "line": 117,
       "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_action",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure false",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#isPathRef",
         "v:apps/schema-union-widening.ts#literal"
       ],
@@ -53673,14 +53608,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 123,
+      "line": 121,
       "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_literal",
       "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure false",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#isPathRef",
         "v:apps/schema-union-widening.ts#resource"
       ],
@@ -53707,14 +53642,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 111,
+      "line": 109,
       "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_resource",
       "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure true",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#isPathRef",
         "v:apps/schema-union-widening.ts#subject"
       ],
@@ -53741,14 +53676,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 107,
+      "line": 105,
       "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subject",
       "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure true",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#isPathRef",
         "v:apps/schema-union-widening.ts#subjectId"
       ],
@@ -53775,14 +53710,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 115,
+      "line": 113,
       "name": "TsLeanProofs.SchemaUnionWidening.isPathRef_subjectId",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId >>= TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef = pure false",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#literal"
       ],
       "assumptions": [
@@ -53803,15 +53738,15 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 59,
+      "line": 57,
       "name": "TsLeanProofs.SchemaUnionWidening.literal_eq",
-      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.LiteralRef\n        { value := v })",
+      "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.LiteralRef { value := v })",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#RecordActionRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefActionRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
       "assumptions": [
@@ -53837,15 +53772,15 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 76,
+      "line": 74,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_ActionRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordActionRefᵤ002D2d9b305be449),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ActionRef\n        r) =\n    pure (TsLean.JsString.ofUtf16 \"action\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ActionRef r) =\n    pure (TsLean.JsString.ofUtf16 \"action\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#RecordLiteralRef-af1ad33ac32d",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
       "assumptions": [
@@ -53871,15 +53806,15 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 79,
+      "line": 77,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_LiteralRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordLiteralRefᵤ002Daf1ad33ac32d),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.LiteralRef\n        r) =\n    pure (TsLean.JsString.ofUtf16 \"literal\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.LiteralRef r) =\n    pure (TsLean.JsString.ofUtf16 \"literal\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#RecordResourceRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefResourceRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
       "assumptions": [
@@ -53905,15 +53840,15 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 72,
+      "line": 70,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_ResourceRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordResourceRefᵤ002D376040968c75),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ResourceRef\n        r) =\n    pure ((TsLean.JsString.ofUtf16 \"resource.\").append r.path)",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ResourceRef r) =\n    pure ((TsLean.JsString.ofUtf16 \"resource.\").append r.path)",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#RecordSubjectIdRef-2d9b305be449",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
       "assumptions": [
@@ -53939,15 +53874,15 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 69,
+      "line": 67,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectIdRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectIdRefᵤ002D2d9b305be449),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectIdRef\n        r) =\n    pure (TsLean.JsString.ofUtf16 \"subject.id\")",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectIdRef r) =\n    pure (TsLean.JsString.ofUtf16 \"subject.id\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#RecordSubjectRef-376040968c75",
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
+        "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
         "v:apps/schema-union-widening.ts#refText"
       ],
       "assumptions": [
@@ -53973,14 +53908,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 65,
+      "line": 63,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_SubjectRef",
-      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_RecordSubjectRefᵤ002D376040968c75),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectRef\n        r) =\n    pure ((TsLean.JsString.ofUtf16 \"subject.\").append r.path)",
+      "statement": "∀ {ε : Type} (r : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef),\n  TsLeanCorpus.Apps.SchemaUnionWidening.refText (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectRef r) =\n    pure ((TsLean.JsString.ofUtf16 \"subject.\").append r.path)",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#action",
         "v:apps/schema-union-widening.ts#refText"
       ],
@@ -54007,14 +53942,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 99,
+      "line": 97,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_action",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.action >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure (TsLean.JsString.ofUtf16 \"action\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#literal",
         "v:apps/schema-union-widening.ts#refText"
       ],
@@ -54041,14 +53976,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 103,
+      "line": 101,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_literal",
       "statement": "∀ {ε : Type} (v : TsLean.Unknown),\n  TsLeanCorpus.Apps.SchemaUnionWidening.literal v >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure (TsLean.JsString.ofUtf16 \"literal\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#refText",
         "v:apps/schema-union-widening.ts#resource"
       ],
@@ -54075,14 +54010,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 94,
+      "line": 92,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_resource",
       "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure ((TsLean.JsString.ofUtf16 \"resource.\").append p)",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#refText",
         "v:apps/schema-union-widening.ts#subject"
       ],
@@ -54109,14 +54044,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 85,
+      "line": 83,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_subject",
       "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure ((TsLean.JsString.ofUtf16 \"subject.\").append p)",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#refText",
         "v:apps/schema-union-widening.ts#subjectId"
       ],
@@ -54143,14 +54078,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 90,
+      "line": 88,
       "name": "TsLeanProofs.SchemaUnionWidening.refText_subjectId",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId >>= TsLeanCorpus.Apps.SchemaUnionWidening.refText =\n    pure (TsLean.JsString.ofUtf16 \"subject.id\")",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#resource"
       ],
       "assumptions": [
@@ -54171,14 +54106,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 51,
+      "line": 49,
       "name": "TsLeanProofs.SchemaUnionWidening.resource_eq",
-      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.ResourceRef\n        { path := p })",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.resource p =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.ResourceRef { path := p })",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#subjectId"
       ],
       "assumptions": [
@@ -54199,14 +54134,14 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 47,
+      "line": 45,
       "name": "TsLeanProofs.SchemaUnionWidening.subjectId_eq",
-      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectIdRef\n        { })",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.SchemaUnionWidening.subjectId =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectIdRef { })",
       "status": "PROVEN"
     },
     {
       "about": [
-        "t:apps/schema-union-widening.ts#UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728",
+        "t:apps/schema-union-widening.ts#ValueRef",
         "v:apps/schema-union-widening.ts#subject"
       ],
       "assumptions": [
@@ -54227,9 +54162,9 @@
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 43,
+      "line": 41,
       "name": "TsLeanProofs.SchemaUnionWidening.subject_eq",
-      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p =\n    pure\n      (TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.SubjectRef\n        { path := p })",
+      "statement": "∀ {ε : Type} (p : TsLean.JsString),\n  TsLeanCorpus.Apps.SchemaUnionWidening.subject p =\n    pure (TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.SubjectRef { path := p })",
       "status": "PROVEN"
     },
     {

@@ -95,7 +95,7 @@
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "452ef47b6b7bc2fc4644fb3cf29fc2d342d0ed9c68a1d9cc76ebbf4204fe3cef"
+      "tsirHash": "c6d78beaa93933dc817ac615748e436167d4deeace255cbbc8e98878f6b59383"
     },
     {
       "path": "apps/number-guard-erasure.ts",
@@ -167,7 +167,7 @@
     },
     {
       "path": "apps/schema-union-widening.ts",
-      "tsirHash": "da0c759f93e19992602cc6606fe481d448a59437d94498af4ed2f2b76d74ecef"
+      "tsirHash": "463520aee9cf24c78127af040e6cdd6eb69726e96977311664752b68f449bb8a"
     },
     {
       "path": "apps/security-label.ts",
@@ -2319,51 +2319,51 @@
     },
     {
       "key": "v:apps/matcher-union.ts#eq",
-      "reason": "no oracle: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#everyMatch",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#exists",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#fieldMatch",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#fieldMatchField",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#gte",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#isLeafMatcher",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#lt",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#matcherDepth",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#matcherKind",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#neq",
-      "reason": "no oracle: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/matcher-union.ts#someMatch",
-      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/permission-provenance.ts#visit",
@@ -2403,11 +2403,11 @@
     },
     {
       "key": "v:apps/schema-union-widening.ts#action",
-      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/schema-union-widening.ts#isPathRef",
-      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/schema-union-widening.ts#literal",
@@ -2415,19 +2415,19 @@
     },
     {
       "key": "v:apps/schema-union-widening.ts#refText",
-      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/schema-union-widening.ts#resource",
-      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/schema-union-widening.ts#subject",
-      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/schema-union-widening.ts#subjectId",
-      "reason": "no oracle: type UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: variant LiteralRef of UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRef-452eca6cd728 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
+      "reason": "no oracle: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)"
     },
     {
       "key": "v:apps/security-label.ts#covers",
