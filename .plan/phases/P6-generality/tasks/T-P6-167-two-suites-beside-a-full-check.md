@@ -16,6 +16,7 @@ touches:
   - "scripts/check-steps/README.md"
   - "tests/heavy-queue.test.ts"
   - "tests/check-slots.test.ts"
+  - "tests/suite-record.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
