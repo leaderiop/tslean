@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/typeof-of-narrowed-option.test.ts"
+  - "packages/translate/test/narrowed-to-nil.test.ts"
   - "packages/translate/test/fixtures/typeof-of-narrowed-option/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
