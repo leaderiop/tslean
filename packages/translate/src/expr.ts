@@ -2893,7 +2893,8 @@ function emitOptionalChainCall(
   }
   const bound = bindMonadic("chain", "", ctx)
   const value = ctx.names.fresh("res")
-  const plain = call.monadic ? (joined ? `(_root_.Option.join ${value})` : value) : term
+  const own = call.monadic ? value : term
+  const plain = joined ? `(_root_.Option.join ${own})` : own
   const kept = narrowing !== undefined ? ctx.names.fresh("present") : undefined
   const run = call.monadic ? [`let ${result === "unit" && kept === undefined ? "_" : value} ← ${applied}`, ...(kept !== undefined ? [`let ${kept} ← ${narrowing!(plain)}`] : [])] : []
   const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${kept ?? plain})` : `pure ${kept ?? plain}`
