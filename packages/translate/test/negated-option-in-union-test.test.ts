@@ -105,6 +105,8 @@ describe("the test of a union value that holds an option's truthiness builds in 
     expect(body("f")).toMatch(/Option\.any \(fun \(present_\d+ : TsLean\.JsString\) => \(!present_\d+\.units\.isEmpty\)\) b\)/)
     expect(body("numberOption")).toMatch(/Option\.any \(fun \(present_\d+ : TsLean\.JsNum\) => \(match present_\d+ with/)
     expect(body("bothNils")).toMatch(/Option\.any \(fun \(present_\d+ : TsLean\.JsString\) => [^\n]*\(TsLean\.Nilable\.val\? b\)/)
+    // `n || m` lands `some n`: the payload's type, not the option's (Lean would coerce a pattern to it and accept both).
+    expect(body("landedOption")).toMatch(/let or_l_\d+ := \(some n\)\n {4}let c := \(if \(_root_\.Option\.any \(fun \(present_\d+ : TsLean\.JsNum\) => /)
     // A record is truthy whatever it is: the constant test holds of a value Lean keeps at the declared union's type.
     expect(body("narrowedRecord")).toMatch(/Option\.any \(fun present_\d+ => true\) r\)/)
   })
