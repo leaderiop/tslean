@@ -812,12 +812,11 @@ function narrowedUnknownElement(ctx: LowerContext, node: Node): boolean {
  * (`const x = xs[0]; if (Array.isArray(x)) return x.length`, T-P6-202)? An earlier nil test of the element leaves the name
  * the declared type `{}`, but it holds the element, so the read is its list. A `let` may hold a value of `{}` instead. */
 function narrowedUnknownName(ctx: LowerContext, node: Node, shorthand: Node | undefined): boolean {
-  if (!narrowedToAnyList(ctx, node)) return false
   const symbol = certain(() => (shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)))
   const initializer = constInitializerOf(ctx, symbol)
   if ("why" in initializer) return false
   const element = stripParens(initializer.node)
-  return element.kind === SyntaxKind.ElementAccessExpression && readsUnknownElement(ctx, element)
+  return element.kind === SyntaxKind.ElementAccessExpression && narrowedToAnyList(ctx, node) && readsUnknownElement(ctx, element)
 }
 
 /** Does the checker type `node` as an array of `any`, what `Array.isArray` narrows an `unknown` value to? */

@@ -42,3 +42,10 @@ export const elementLength = (xs: readonly unknown[]): number => (Array.isArray(
 export const memberHasNull = (t: readonly [unknown, string]): boolean => Array.isArray(t[0]) && t[0].some((x) => x === null)
 
 export const objectMember = (t: readonly [object, unknown]): number => (Array.isArray(t[0]) ? t[0].length : -1)
+
+// T-P6-202: a `const` bound to an element of `unknown[]` after a nil test, narrowed by `Array.isArray` where it is read.
+export const namedElementLength = (xs: readonly unknown[]): number => {
+  if (xs[0] === null || xs[0] === undefined) return -2
+  const x = xs[0]
+  return Array.isArray(x) ? x.length : -1
+}
