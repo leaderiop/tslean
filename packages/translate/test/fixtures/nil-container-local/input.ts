@@ -169,12 +169,23 @@ export function functionThrows(v: number): boolean {
   }
 }
 
-export function functionOnlyThrows(v: number): number {
-  const x = (): void => {
-    throw new Error("always")
+export function functionNoReturn(v: number): boolean {
+  const x: (n: number) => number | undefined = (n) => {
+    if (n > 1) throw new Error("more than one")
   }
-  if (v > 1) x()
-  return v
+  return x(v) === undefined
+}
+
+export function functionSwitch(v: number): number {
+  const x = (n: number): (number | undefined)[] => {
+    switch (n) {
+      case 1:
+        return [undefined]
+      default:
+        return [undefined, undefined]
+    }
+  }
+  return x(v).length
 }
 
 // The local is declared in a `try` that carries `t`: the errors of `x` still reach the handler with the value of `t`.
@@ -260,4 +271,11 @@ export function fixedVoidReturn(v: number): number {
   }
   x()
   return v
+}
+
+export function fixedOnlyThrows(v: number): number | undefined {
+  const x = (): number | undefined => {
+    throw new Error("always")
+  }
+  return v > 1 ? x() : v
 }

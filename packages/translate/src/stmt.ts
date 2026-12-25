@@ -468,10 +468,10 @@ function holdsOnlyNils(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): boo
       if (type.k !== "fn") return false
       const result = type.result
       if (!Array.isArray(expr.body)) return holdsOnlyNils(expr.body as TsirExpr, result, ctx)
-      const body = expr.body as readonly TsirStmt[]
-      // The end of a body gives the `()` of a `void` result, a bare nil or a failure at any other ({@link unreachableEnd}).
-      if (isNilType(result) && completesNormally(body)) return false
-      return returnsOf(body).every((s) => (s.value === null ? isOptionType(result) : holdsOnlyNils(s.value, result, ctx)))
+      // A body with no `return` gives no value at an option: it only throws, or its result is `void`. The end of a body that
+      // has one gives a bare nil there too ({@link unreachableEnd}).
+      const returns = returnsOf(expr.body as readonly TsirStmt[])
+      return returns.length > 0 && returns.every((s) => (s.value === null ? isOptionType(result) : holdsOnlyNils(s.value, result, ctx)))
     }
     default:
       return false

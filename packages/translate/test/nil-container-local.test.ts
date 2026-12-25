@@ -44,7 +44,8 @@ const ROWS: Rows = {
   functionFallsOff: [[1], [2]],
   functionInnerReturn: [[7]],
   functionThrows: [[1], [2]],
-  functionOnlyThrows: [[1]],
+  functionNoReturn: [[1]],
+  functionSwitch: [[1], [2]],
   functionInTry: [[1], [2]],
   fixedArray: [[7]],
   fixedSpread: [[[undefined], [7]]],
@@ -57,6 +58,7 @@ const ROWS: Rows = {
   fixedParameter: [[7]],
   fixedVoidEnd: [[1]],
   fixedVoidReturn: [[7]],
+  fixedOnlyThrows: [[1]],
 }
 
 /** The Lean term of a value at a TSIR type. */
@@ -69,6 +71,8 @@ function term(v: unknown, type: TsirType): string {
     case "undef":
     case "null":
       return "()"
+    case "option":
+      return `(some ${term(v, type.some)})`
     case "array":
       return `[${(v as unknown[]).map((x) => term(x, type.elem)).join(", ")}]`
   }
