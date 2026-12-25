@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 28 |
-| `claimed` | 7 |
+| `todo` | 27 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -622,7 +622,7 @@ Sizes: S = 256, M = 257, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-146](phases/P6-generality/tasks/T-P6-146-set-of-effect-values-codec.md) | `mentionsEffect` does not look inside a set's element or a map's key, unlike `mentionsUnknown`, `mentionsRegExp` and `mentionsDate` | translate | S |  | T-P6-143 |  | `done` | wf147-impl-T-P6-146 |
 | [T-P6-147](phases/P6-generality/tasks/T-P6-147-object-prototype-field-of-a-union-or-intersection.md) | A union or an intersection with an optional field of an Object.prototype name, mapped at its use, still reads it as absent | front | S | ★ | T-P6-108, T-P6-144 |  | `done` | wf151-impl-T-P6-147 |
 | [T-P6-148](phases/P6-generality/tasks/T-P6-148-named-default-export-class.md) | The record of `export default class C` has the id `#default`, and its members look for `#C` | front | S |  | T-P6-130 |  | `done` | wf149-impl-T-P6-148 |
-| [T-P6-149](phases/P6-generality/tasks/T-P6-149-unknown-tuple-member-narrowed-at-the-read.md) | A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === "string" ? t[0].length : 0` emits ill-typed Lean | translate | S |  | T-P6-111 |  | `todo` | — |
+| [T-P6-149](phases/P6-generality/tasks/T-P6-149-unknown-tuple-member-narrowed-at-the-read.md) | A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === "string" ? t[0].length : 0` emits ill-typed Lean | translate | S |  | T-P6-111 |  | `claimed` | wf153-impl-T-P6-149 |
 | [T-P6-150](phases/P6-generality/tasks/T-P6-150-unbuilt-class-initialiser.md) | A field initialiser of a class without a constructor function is carried by no row, and the state it writes stands | front | S | ★ | T-P6-130 |  | `done` | wf148-impl-T-P6-150 |
 | [T-P6-151](phases/P6-generality/tasks/T-P6-151-spec-instance-into-optional-member.md) | EL-COMP-007 §6 states that exactness does not excuse a member an instance finds on its prototype | front | S |  | T-P6-110, T-P6-141 |  | `done` | wf151-impl-T-P6-151 |
 | [T-P6-152](phases/P6-generality/tasks/T-P6-152-conditional-of-one-variant-and-both-nils.md) | A conditional whose arms are a variant of a tagged union, `null` and `undefined` is refused at `U \| null \| undefined` (TSL-E512) | translate | S |  | T-P6-139, T-P6-140 |  | `done` | wf152-impl-T-P6-152 |
