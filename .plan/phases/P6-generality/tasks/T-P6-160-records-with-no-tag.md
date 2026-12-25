@@ -19,6 +19,8 @@ touches:
   - "packages/front/test/fixtures/literal-tag-unions/input.ts"
   - "packages/front/test/fixtures/primitive-or-record-union/input.ts"
   - ".reports/tsl/census/qadi.json"
+  - "packages/front/test/mono-defaults.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
   - "packages/front/test/untagged-record-union.test.ts"
   - "packages/front/test/fixtures/untagged-record-union/**"
   - "packages/translate/test/untagged-record-union.test.ts"
