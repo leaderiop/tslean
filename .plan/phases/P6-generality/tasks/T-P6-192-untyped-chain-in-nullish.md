@@ -3,9 +3,9 @@ id: T-P6-192
 title: "`(o?.n ?? 0) || i` at a union, and `o?.a ?? p?.a ?? d`, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf167-impl-T-P6-192
+claimed_at: 2026-12-25T06:40Z
 size: S
 priority: normal
 depends_on: [T-P6-187]
