@@ -14,6 +14,12 @@ touches:
   - "packages/translate/src/model-run.ts"
   - "packages/translate/test/constant-long-text.test.ts"
   - "packages/translate/test/fixtures/constant-long-text/**"
+  - "packages/translate/src/funs.ts"
+  - "lean/TsLean/String.lean"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/translate/test/mutation-stmt-constants.test.ts"
+  - "packages/translate/test/constant-initialiser-17.test.ts"
+  - "packages/translate/test/constant-from-plain-object.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
