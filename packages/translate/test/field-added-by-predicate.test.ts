@@ -102,7 +102,7 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("takesList", [[], TAGGED, ...TAGGED.map((s) => [s])]),
   ...each("takesKinds givesKinds", KINDS),
   // F6 and F7: an argument at no flow site.
-  ...each("succeedMapped succeedTest succeedYielded succeedInCallback succeedNamed succeedAll failCaught failYielded ofTagged ofSecond", TAGGED),
+  ...each("succeedMapped succeedTest succeedYielded succeedInCallback succeedNamed succeedAll failCaught failYielded portPassed ofTagged ofSecond", TAGGED),
   ...each("succeedField", TAGGED.map((q) => ({ q }))),
   ...each("succeedMaybe ofMaybe", [undefined, ...TAGGED]),
   ...each("succeedKinds ofKinds switched", KINDS),
@@ -158,7 +158,7 @@ const FAILS = new Map<string, (args: Args) => boolean>([
   ...["kaCastList", "takesList"].map((name) => [name, some(untagged)] as const),
   ["kaDeep", ([x]) => x !== true && untagged((x as { readonly s: unknown }).s)],
   ["takesMaybe", ([s, t]) => t === true && untagged(s)],
-  ...["succeedMapped", "succeedTest", "succeedYielded", "succeedInCallback", "succeedNamed", "succeedMaybe", "succeedKinds", "succeedAll", "failCaught", "failYielded", "ofTagged", "ofSecond", "ofMaybe", "ofKinds", "switched"].map((name) => [name, ([x]: Args) => wrongTag(x)] as const),
+  ...["succeedMapped", "succeedTest", "succeedYielded", "succeedInCallback", "succeedNamed", "succeedMaybe", "succeedKinds", "succeedAll", "failCaught", "failYielded", "portPassed", "ofTagged", "ofSecond", "ofMaybe", "ofKinds", "switched"].map((name) => [name, ([x]: Args) => wrongTag(x)] as const),
   ["succeedField", ([h]) => wrongTag((h as { readonly q: unknown }).q)],
 ])
 
@@ -186,8 +186,8 @@ const REFUSALS = new Map<string, string>([
   ...said("kindField kindNamed kindPassed kindLanded", lacks("z", "B")),
   ...said("kindsPassed kindsOptional", lacks("z", "B")),
   ...said("kaPassed kaNamed kaAnnotated kaAssigned kaBranch kaInField kaHeld kaFilter kaMember kaCast kaCastNamed kaCastRecord fnClaimed", lacks("_tag", "B")),
-  ...said("succeedAdded succeedShared succeedMember failAdded ofAdded", lacks("z", "B")),
-  ...said("succeedTag succeedYielded succeedInCallback succeedNamed succeedEither succeedKinds failTag ofTag", lacks("_tag", "B")),
+  ...said("succeedAdded succeedShared succeedMember failAdded portAdded ofAdded", lacks("z", "B")),
+  ...said("succeedTag succeedYielded succeedInCallback succeedNamed succeedEither succeedKinds failTag portTag ofTag", lacks("_tag", "B")),
   ...said("fnCast fnCastTagged fnNamed fnSecond fnKinds fnMapped fnResult fnRest fnRestInto fnRestFixed", "a function that a type predicate or a cast takes to a type the model has no narrowing to"),
   ...said("armCast", "which is not the same Lean type as `VS`'s own variant record"),
   ...said("variantCast effectCast effectClaimed", "to a type the model has no narrowing to"),
@@ -199,7 +199,7 @@ const REFUSALS = new Map<string, string>([
 
 const fixture = async (path: string): Promise<TsirModule> => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted" && !o.decl.endsWith("#LabelsTag"))).toEqual([])
   return program.modules.find((m) => m.path === path) as TsirModule
 }
 
@@ -237,6 +237,10 @@ const outcomeIs = (run: string, expected: Expected): string => {
   return `(match ${run}.run with | ${arm} | _ => false)`
 }
 
+/** The port of `portPassed`, which answers with the tag it is given: always "A" for a value of the type its parameter has. */
+const SERVICES = '{ «test/Labels» := { label := fun _ => pure (TsLean.Lib.Effect.succeed (TsLean.JsString.ofUtf16 "A")) } }'
+const provided = (node: Readonly<Record<string, unknown>>, computation: unknown): unknown => Effect.provideService(computation as Effect.Effect<unknown, unknown, unknown>, node["LabelsTag"] as never, { label: (a: { readonly _tag: string }) => Effect.succeed(a._tag) } as never)
+
 /** A row as a `#guard`: `value` is Node's answer. A computation is run in both, and a false claim fails its construction or its run. */
 function guard(name: string, args: Args, node: () => unknown, mod: TsirModule, text: string): string {
   const fn = mod.functions.find((f) => f.name === name)!
@@ -247,7 +251,7 @@ function guard(name: string, args: Args, node: () => unknown, mod: TsirModule, t
   const [success, failure] = fn.result.args as readonly [TsirType, TsirType]
   const exit = fails ? undefined : Effect.runSyncExit(node() as Effect.Effect<unknown, unknown>)
   const expected: Expected = exit === undefined ? "model failure" : exit._tag === "Success" ? { ok: term(exit.value, success, mod) } : { failed: term((exit.cause.reasons[0] as { readonly error?: unknown }).error, failure, mod) }
-  return `#guard (match ${call}.run with | some (.ok computation) => ${outcomeIs("(computation ())", expected)} | some (.error (.model .unsupported)) => ${fails} | _ => false)`
+  return `#guard (match ${call}.run with | some (.ok computation) => ${outcomeIs(`(computation ${name === "portPassed" ? SERVICES : "()"})`, expected)} | some (.error (.model .unsupported)) => ${fails} | _ => false)`
 }
 
 /** The externals the module calls, each on the values it is given: `Array.of` is the list of its arguments. */
@@ -266,10 +270,10 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
   it("is no obstacle to a use of what the stored record declares: Node's value, in the real Lean compiler", { timeout: 900000 }, async () => {
     const mod = await fixture(REL)
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: Args) => unknown>
-    expect(new Set(CASES.keys())).toEqual(new Set(Object.keys(node)))
+    expect(new Set(CASES.keys())).toEqual(new Set(Object.keys(node).filter((name) => name !== "LabelsTag")))
     expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
     const emitted = moduleText(mod).join("\n")
-    const guards = [...CASES].flatMap(([name, rows]) => rows.map((args) => guard(name, args, () => node[name]!(...args), mod, emitted)))
+    const guards = [...CASES].flatMap(([name, rows]) => rows.map((args) => guard(name, args, () => (name === "portPassed" ? provided(node, node[name]!(...args)) : node[name]!(...args)), mod, emitted)))
     const control = guard("tag", [{ _tag: "Q", v: 1 }], () => "A", mod, emitted)
     const text = [header(mod), externals(mod), emitted, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards]
     const outcome = await lean(text.join("\n"), { name: "FieldAdded", runTimeoutMs: 600000 })

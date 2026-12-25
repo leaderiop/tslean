@@ -1,6 +1,6 @@
 /** T-P6-223: a type predicate adds a field to a record, and the function uses only what the record it is stored as declares: each
  * is emitted, and gives Node's value. A predicate is false of the value 5, and its claim is false of every other. */
-import { Effect } from "effect"
+import { Context, Effect } from "effect"
 export interface B { readonly v: number | undefined }
 interface Extra { readonly v: number | undefined; readonly z: number }
 const isAdded = (b: B): b is B & { readonly z: number } => b.v !== 5
@@ -257,6 +257,9 @@ export function succeedKinds(x: KS): Effect.Effect<string> { return isKA(x) ? Ef
 export function succeedAll(s: S): Effect.Effect<string> { return isA(s) ? Effect.map(Effect.all([Effect.succeed(s), Effect.succeed(1)]), (p) => tagOf(p[0])) : Effect.succeed("none") }
 export function failCaught(s: S): Effect.Effect<string> { if (isA(s)) { const e: Effect.Effect<string, A> = Effect.fail(s); return Effect.catch(e, (a) => Effect.succeed(tagOf(a))) } return Effect.succeed("none") }
 export function failYielded(s: S): Effect.Effect<string, A> { return Effect.gen(function* () { if (isA(s)) { yield* Effect.fail(s) } return "none" }) }
+interface Labels { readonly label: (a: A) => Effect.Effect<string> }
+export const LabelsTag = Context.Service<Labels>("test/Labels")
+export function portPassed(s: S): Effect.Effect<string, never, Labels> { return Effect.gen(function* () { const labels = yield* LabelsTag; if (isA(s)) return yield* labels.label(s); return "none" }) }
 // F7: the argument of a library call whose parameters no table types.
 export function ofTagged(s: S): string { return isA(s) ? Array.of(s)[0]?._tag ?? "x" : "none" }
 export function ofSecond(s: S): string { const a: A = { _tag: "A", v: 2 }; return isA(s) ? Array.of(a, s)[1]?._tag ?? "x" : "none" }

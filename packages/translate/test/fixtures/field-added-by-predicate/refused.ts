@@ -1,6 +1,6 @@
 /** T-P6-223: each exported function uses a field that a type predicate adds to a record, and that the record its value is stored as
  * does not declare: refused, whatever reads it. `kept` is emitted beside them. */
-import { Effect } from "effect"
+import { Context, Effect } from "effect"
 interface B { readonly v: number | undefined }
 interface Extra { readonly v: number | undefined; readonly z: number }
 const isAdded = (b: B): b is B & { readonly z: number } => b.v !== 5
@@ -182,5 +182,9 @@ export function succeedKinds(x: KB): Effect.Effect<string> { return isKA(x) ? Ef
 export function succeedMember(x: KB): Effect.Effect<number> { return typeof x !== "boolean" && isExtra(x) ? Effect.map(Effect.succeed(x), (y) => y.v ?? 1) : Effect.succeed(0) }
 export function failTag(b: B): Effect.Effect<never, A> | null { return isTagged(b) ? Effect.fail(b) : null }
 export function failAdded(b: B): Effect.Effect<never, Extra> | null { return isExtra(b) ? Effect.fail(b) : null }
+interface Labels { readonly label: (a: A) => Effect.Effect<string>; readonly size: (x: Extra) => Effect.Effect<string> }
+export const LabelsTag = Context.Service<Labels>("test/Labels")
+export function portTag(b: B): Effect.Effect<string, never, Labels> { return Effect.gen(function* () { const labels = yield* LabelsTag; if (isTagged(b)) return yield* labels.label(b); return "" }) }
+export function portAdded(b: B): Effect.Effect<string, never, Labels> { return Effect.gen(function* () { const labels = yield* LabelsTag; if (isExtra(b)) return yield* labels.size(b); return "" }) }
 export function ofAdded(b: B): number { return isExtra(b) ? Array.of(b)[0]?.z ?? 1 : 0 }
 export function ofTag(b: B): string { return isTagged(b) ? Array.of(b)[0]?._tag ?? "x" : "" }
