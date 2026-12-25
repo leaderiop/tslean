@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -191,7 +191,7 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 - **Callers of `emitExpr` in `packages/translate/src`, and the verdict for each** (lines of this tree). Which ones meet a value without a site was also measured, by a line logged from `emitExpr` over 130 test files:
   - `effect.ts` 205 (`yield*`), 277 (`operand`: `succeed`, `fail`, and the effect of `map`, `flatMap`, `catch`, `catchTag`, `result`, `option`, `all`), 414 (arguments of a port operation): no site, now their own type. 413 (the operation itself): the same; it is a read of a field of the port. 261, 269, 316 (bodies of a callback and of `sync`): they have the site of the lambda's result, right before.
   - `expr.ts` `emitArgs` (756, 1174, 1245, 1328, 3791): a parameter site where one is declared; without one, now its own type. This was F7.
-  - `lands: false`: the receiver of a field read (1044: `storedReceiver` answers for the field), the base of a spread (1372) and of a merge (1653: `requireField` and `checkedTags` answer), the left operand of a logic (`emitLeft`: only a `&&` can be without a site there, and it is only tested), an expression statement (`stmt.ts` 228: dropped).
+  - `lands: false`: the receiver of a field read (1044: `storedReceiver` answers for the field), the base of a spread (1372) and of a merge (1653: `requireField` and `checkedTags` answer), the left operand of a logic (`emitLeft`: only a `&&` can be without a site there; corrected 20:23Z: it is tested, and its falsy value is yielded, F8), an expression statement (`stmt.ts` 228: dropped).
   - `held: true` (794, 1484, 1802, `emitTest`): a nil, a `typeof`, a truth. Not checked, as before (`kept` is "named").
   - Always at a site: branches and right operands (616, 617, 924, 941, 980, 981, 2590, 2624, 2625, 2641), items (1393, 3216), the body of a lambda (1440), a cast (1554), a returned value (`stmt.ts` 944), the value of a constant (`funs.ts` 532). At one but for a case that holds no claimed record: a field (1350, 1373, 1641; the tag of a union has no slot, and is a text or a boolean), a `let` and an assignment (`stmt.ts` 886, 899; the update of a local builder), a `throw` (`stmt.ts` 951; own type where no thrown type is declared).
   - Own type, and no record can be claimed there, or the claim is already taken away: parts of a text (764), operands of `===` and of `<` (794, 3480, 3481), an index and a key (2984, 3133), a condition of a merge (1663), a synthesised node (`stmt.ts` 126, 1131; 1454). 562 and 575 read the stored type. 1009, 1015, 1461, 1473, 1476 and 3925 read a tag of a value whose claim `storedReceiver` or `tagFieldComparison` has replaced. 919 and 923 are the left operand of a `??`, at its site. Receivers of a call or an index (1244, 1323, 2983, 3132, 3189, 3798, 3845) are containers: `claimedContainer` checks them with or without a landing. 2784 is a chain of booleans, or of options at their site. 3540 and 3882 are the same expression again. The scrutinee of a `switch` (`stmt.ts` 1118) is own type, new.
@@ -234,3 +234,29 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 - Reviewer mutants: 8 applied, 8 killed (the default landing narrowed three ways: not for an option, not for a union of kinds, only for a name; the left operand always landing; its override dropped; the receiver, the spread base and the dropped value landing).
 - Deviations accepted: `effect.ts` given back; the default instead of a required argument (§8.1 rule 2). T-P6-237, T-P6-240 and the extension of T-P6-208 are other causes.
 - Baseline-only: n/a. train: no.
+
+### 2026-12-25T20:23Z · wf182-impl-T-P6-223 · in-progress → review (fixes for F8, F9)
+- **Corrected**: the sentence of the entry of 19:18Z about `emitLeft` ("it is only tested") was false, and is marked there. The comments of `emitLeft` and `ConversionOverride.lands` say what is true now.
+- **F8**, `packages/translate/src/expr.ts`. `a && b` yields `a` only when it is falsy: a nil, `false`, `""`, a zero or `NaN`. Where the left operand is held at another Lean type than the result, `falsyLogic` reads it once as an option of the result, its falsy value or none when it is truthy, and `b` runs in the latter case only. No tag and no added field is asked of the left operand. A kind the claimed union lacks (`false` of a `string | boolean | S` claimed `string | A`) is a model failure. Any other `&&` keeps its text.
+- The same fact is in `valueBranches`: the left operand of a `&&` gives no record. So the two-branch rule no longer looks at it. **Newly emitted**, with Node's value: `s && a0`, `d && s` and `d && b` with a claim on one side only (`andAfter`, `andBefore`, `andAlways`; `andBeforeAdded` was the refused row `mixedLeft`).
+- **F9**: a value of two records is refused wherever it is one Lean value. `stmt.ts#discarded` asks it when a binding names the dropped value (`namedType`); a dropped value that no binding holds stays emitted (`droppedPure`).
+- Same cause, found by the probes and covered: such a value as a condition, under `!`, `typeof` and `=== undefined` (`held: true`) was a module Lean rejected too (`testedBranch`, `comparedBranch`).
+- As at the other landings, the right operand of `x && x` lands at the union claimed, so a false tag is a model failure where the right operand is reached, also in a dropped `x && x;`. From a stored record with no tag it is refused (`andUntagged`).
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 4 passed (run in the affected tests below). New: 20 functions compared with Node in real Lean, 7 refused.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files identical.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Mutations (§7), hand-applied, against `field-added-by-predicate` unless another file is named:
+  - F8: `falsy-off` → the `&&` rows; `falsy-always` and `falsy-flow` (also for a left operand at a flow site) → `mixed-logical-condition`, `truthiness` and four more files; `left-lands` → `both`; `left-branch` → `andAfter`, `andAlways`, `andBefore`, `andBeforeAdded`; `nil-arm` → `andMaybe`; `record-arm` → `andAfter`; `fail-kind` → `andLackedKind`; `fail-arm`, `fail-arm-always`, `lacks-kind`, `truth-inverted` → killed; `pure-right` (the right operand run always) → `andMaybe`, seen in a failing run of the test on that text; `underscore` → the check for unused names.
+  - F9: `drop-named` → `droppedBranch`; `drop-all` → `droppedPure`; `drop-lands` → `dropped`, `droppedPure`; `one-record` → `testedBranch`, `comparedBranch`.
+  - One condition survived the first round (the same question for `lands: false`) and is removed as redundant: each of those consumers asks it. `falsyPart`'s refusal of a kind with no truth has no killing test: every kind a union can hold has one.
+- Probes: about 120 functions in 2 throwaway modules (every form of F8 and F9, unions with a literal, `0 | 1`, `bigint`, `Date`, `null`, loops, callbacks, names, fields, elements, lists, chains), arguments generated from the types. Each emitted one was run in Node and in real Lean: no wrong value. The first module was also run with the sources of 84ab27577: every function refused now and emitted there was rejected by Lean there.
+- Affected tests on the rebased tree: 260 files (translate tests of claims, logics, conditions, unions, statements, `mutation-*`, every `*guard*` file, `vitest-projects`) → exit 0, 4036 passed.
+- Cheap gates and steps on the rebased tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `check-plan.mjs --touches-diff T-P6-223` → exit 0; the 17 static steps of §9.2 → exit 3 (their pass); steps `71-census-freshness`, `73-assumptions`, `88-census-generality-fresh` → exit 0. The package suite and the corpus report digest were not run: they are the reviewer's pre-merge gate.
+- Hub `packages/translate/src/expr.ts`: clean with T-P6-216, T-P6-215 and T-P6-206 (`git merge-tree`; only `fixtures/README.md` conflicts, append-only, §8).
+- Tree: 25b5de04c6424bc8d2a9fc84e1281e1b77724714 (base fd28af378); after it only this entry.
+- Baseline-only: n/a (no full check, §9.2). Flakes: none.
+- Regenerated artifacts: unchanged.
+- Deviations: none.
+- Open, a located refusal with or without a claim, not of this task: a `&&` whose two operands have different types (`s && "x"`, `x && y` with a `y` the checker narrowed) has no single carrier. `falsyLogic` could emit it. T-P6-225, T-P6-232, T-P6-237, T-P6-240 and T-P6-208 as before.
+- Next: a new consumer that reads a value as one Lean value without a landing asks `heldRecord`.
