@@ -91,3 +91,27 @@ export const chainOfAbsent = (x?: Nil): boolean => (isAOrNone(x) ? x?.n === unde
 /** A wider value at a member: the test would answer for a field the value has and its type does not. */
 export const wide = (y: { date: S; other: number }): boolean => tested(y)
 export const wider = (y: { time: S }): boolean => tested(y)
+
+// An object spread has the keys of the narrowed value only, so the checker's literal reads the narrowing: TSL-E305.
+const timed = (x: StyleObj): boolean => "time" in x
+/** The predicate is wrong for `{ date, time }`: Node keeps `time`, and the narrowed literal would drop it. */
+export const spreadByPredicate = (x: StyleObj): boolean => (isDate(x) ? timed({ ...x }) : false)
+export const spreadAfterTest = (x: StyleObj): StyleObj => ("date" in x ? { ...x } : x)
+export function spreadAssigned(): StyleObj {
+  const x: StyleObj = { date: "full" }
+  return { ...x }
+}
+export const spreadField = (h: { f: StyleObj }): StyleObj => ("date" in h.f ? { ...h.f } : h.f)
+export const spreadBeside = (x: StyleObj): StyleObj => ("date" in x ? { ...x, date: "long" } : x)
+export const spreadInParens = (x: StyleObj): StyleObj => ("date" in x ? { ...((x)) } : x)
+export const spreadNested = (x: StyleObj): StyleObj => ("date" in x ? { ...{ ...x } } : x)
+export const spreadSatisfies = (x: StyleObj): StyleObj => ("date" in x ? { ...(x satisfies StyleObj) } : x)
+/** Narrowed to records with no tag that are no single member: the union's record flows into theirs, so only the spread's own
+ * rule refuses it. */
+export type Three = { a: number; t: number } | { b: number } | { c: number }
+export const spreadConditional = (x: Three, k: boolean): Three => ("a" in x ? x : { ...(k ? x : x) })
+export const spreadNonNull = (x: Three): Three => ("a" in x ? x : { ...x! })
+export const spreadOperand = (x: Three, y?: { b: number } | { c: number }): Three => ("a" in x ? x : { ...(y ?? x) })
+/** Not narrowed, or typed as the union by a cast: the literal is the union's. */
+export const spreadWhole = (x: StyleObj): StyleObj => ({ ...x })
+export const spreadCast = (x: StyleObj): StyleObj => ("date" in x ? { ...(x as StyleObj) } : x)

@@ -105,6 +105,15 @@ describe("what stays refused (T-P6-178)", () => {
     for (const name of reads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
   })
 
+  it("the narrowed value in an object spread, whose literal has the keys of the member only: TSL-E305", async () => {
+    const e = await extracted()
+    const spreads = ["spreadByPredicate", "spreadAfterTest", "spreadAssigned", "spreadField", "spreadBeside", "spreadInParens", "spreadConditional", "spreadNested", "spreadSatisfies", "spreadNonNull", "spreadOperand"]
+    refused(e, spreads, "TSL-E305")
+    for (const name of spreads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
+    // Control: the value not narrowed, and the one a cast types as the union.
+    for (const name of ["spreadWhole", "spreadCast"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
+  })
+
   it("a read that is not the union's field, or does not say that it is present: TSL-E305", async () => {
     refused(await extracted(), ["optionalRead", "narrowerField", "addedField"], "TSL-E305")
   })

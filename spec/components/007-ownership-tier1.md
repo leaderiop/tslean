@@ -9,7 +9,7 @@
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.44 (2026-12-25): CCR-EL-394 — T-P6-178 (TSL-C3; EL-COMP-018 revision 1.10) admits in §6 *Records with no tag* the presence test `"date" in x` and the read of the field it, an assignment or a type predicate narrows, each with a located `a:realm.6` reliance unless the value is exact. The narrowed value itself stays `TSL-E305`. |
+> | Change History | 1.44 (2026-12-25): CCR-EL-394 — T-P6-178 (TSL-C3; EL-COMP-018 revision 1.10) admits in §6 *Records with no tag* the presence test `"date" in x` and the read of the field it, an assignment or a type predicate narrows, each with a located `a:realm.6` reliance unless the value is exact. The narrowed value itself stays `TSL-E305`, in an object spread too. |
 > | Change History | 1.43 (2026-12-25): CCR-EL-393 — T-P6-195 (TSL-C3) admits in §4a, *The write-back of a map entry*, a key of a string enum or of a union of string literals beside a key of a primitive type. |
 > | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; EL-COMP-005 revision 1.42 §3, EL-COMP-018 revision 1.9) adds §6 *Records with no tag*: a field that a member of such a union leaves out is never read at the type another member gives it, `TSL-E305`. |
 > | Change History | 1.41 (2026-12-25): CCR-EL-383 — T-P6-147 (TSL-C1; ADR-EL-005) states in §10 the rule of T-P6-144 and T-P6-147: a record field with the name of an `Object.prototype` member that is optional or admits `undefined` is refused `TSL-E310`, whatever type spells it. |
@@ -746,12 +746,16 @@ So its optional fields are read only as the presence test below says, and what e
   Below a value the walk follows a record into the variant its tag names, as the variant injection does, so an open record at
   a field of a variant is found too; so is there a value that is not an object record (an array at `{ length: number }`).
   Exactness does not excuse it. Another open record that leaves the field optional says no more, and is no such type;
-* a value that the checker narrowed to a member, or to some members, read whole at a local, a constant, a field, an element or
-  a local function's result declared at the union: by `in`, by an assignment (`const x: StyleObj = { date: "full" }`) or by a
-  type predicate. The model does not hold which member the value is. Where the context asks for the union itself (`f(x)` with
-  `f: (x: StyleObj) => …`) nothing reads the narrowing, and the value is the union's. The declared type and the type read are compared at
-  every depth, so a predicate on what holds the union is found at the read of the holder (`xs is readonly { date: S }[]`,
-  `xs.every(isDate)`, `h is { f: { date: S } }`);
+* a value that the checker narrowed to a member, or to some members, read whole at a local, a constant, a field, an element
+  or a local function's result declared at the union: by `in`, by an assignment (`const x: StyleObj = { date: "full" }`) or
+  by a type predicate. The model does not hold which member the value is. Where the context asks for the union itself
+  (`f(x)` with `f: (x: StyleObj) => …`) nothing reads the narrowing, and the value is the union's. An object spread is the
+  exception: `{ ...x }` stays refused after a narrowing, whatever its context asks for, also through parentheses,
+  `satisfies`, `!`, `c ? x : y`, `x ?? y` and an inner spread. The checker types the literal from the narrowed `x`, so it
+  would keep that member's keys only, where Node copies every key. `{ ...x }` of a value not narrowed, and
+  `{ ...(x as StyleObj) }`, are the union's. The declared type and the type read are compared at every depth, so a predicate
+  on what holds the union is found at the read of the holder (`xs is readonly { date: S }[]`, `xs.every(isDate)`,
+  `h is { f: { date: S } }`);
 * a read of such a field itself, absent or not. The checker allows it in a generic body only,
   `<T extends { date?: S }>(t: T) => t.date`, whose instance at the union reads the open record. The instance is refused, and
   a caller of it with it (`TSL-E217`).

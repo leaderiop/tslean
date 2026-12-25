@@ -126,3 +126,15 @@ export type Nested = { on: { readonly n: number } } | { off: { readonly n: numbe
 export function record(x: Nested): number {
   return "on" in x ? x.on.n : x.off.n
 }
+/** A spread of the value not narrowed, or typed as the union by a cast, keeps every key; one of a narrowed value is refused
+ * (`packages/front/test/untagged-presence-test.test.ts`). */
+export function spreadWhole(x: StyleObj): StyleObj {
+  return { ...x }
+}
+export function spreadPassed(x: StyleObj): boolean {
+  return hasDate({ ...x })
+}
+const saysDate = (x: StyleObj): x is { date: Style } => true
+export function spreadCast(x: StyleObj): string {
+  return saysDate(x) ? both({ ...(x as StyleObj) }) : "no"
+}

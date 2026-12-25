@@ -26,7 +26,7 @@ const BOUNDS = [{ value: "a", min: 1 }, { value: "", max: 2 }, { value: "c", max
 const each = (fns: readonly string[], values: readonly unknown[]): Row[] => fns.flatMap((fn) => values.map((x) => ({ fn, args: [x] })))
 
 const ROWS: readonly Row[] = [
-  ...each(["hasDate", "lacksDate", "either", "both", "inElse", "byKey", "byConstantKey", "passedOn", "passedFormat"], STYLES),
+  ...each(["hasDate", "lacksDate", "either", "both", "inElse", "byKey", "byConstantKey", "passedOn", "passedFormat", "spreadWhole", "spreadPassed", "spreadCast"], STYLES),
   ...each(["offsetFormat"], ["ZZ", "full", "", ...STYLES]),
   ...each(["styles"], ["long", ...STYLES]),
   ...each(["numbers", "common"], BOUNDS),
@@ -97,7 +97,7 @@ describe("the `in` operator on records with no tag agrees with Node in the real 
   it("every row agrees with Node, and every function of the fixture has a row", { timeout: 900000 }, async () => {
     const e = await fixture()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: unknown[]) => unknown>
-    expect(new Set([...ROWS.map((r) => r.fn), "make"])).toEqual(new Set(e.mod.functions.map((f) => f.name)))
+    expect(new Set([...ROWS.map((r) => r.fn), "make", "saysDate"])).toEqual(new Set(e.mod.functions.map((f) => f.name)))
     const outcome = await lean(probe(e, ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))), { name: "UntaggedPresenceTestProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

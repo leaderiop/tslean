@@ -592,14 +592,34 @@ function declaredOpenRecord(ctx: LowerContext, node: Node): ReturnType<typeof op
 
 /** The type of the whole read `node`, which the checker types `type`: the open record its place is declared at (records with no
  * tag, T-P6-160) where the checker narrowed it to a member and the context takes the union itself, so that nothing reads the
- * narrowing: `f(x)` with `f: (x: StyleObj) => …` after `const x: StyleObj = { date }` (T-P6-178). Else `type`. */
+ * narrowing: `f(x)` with `f: (x: StyleObj) => …` after `const x: StyleObj = { date }` (T-P6-178). Else `type`, as for the
+ * value an object spread takes ({@link isSpread}). */
 function wholeAtOpenRecord(ctx: LowerContext, node: Node, type: TsirType): TsirType {
   const decls = declarations(ctx.types)
   const record = isTypeDiagnostic(type) ? undefined : recordOf(type, decls)
   const open = record === undefined ? undefined : declaredOpenRecord(ctx, node)
-  if (record === undefined || open === undefined || open.id === record.id) return type
+  if (record === undefined || open === undefined || open.id === record.id || isSpread(ctx, node)) return type
   const context = contextualType(ctx, node)
   return context !== undefined && openRecordOf(context, decls)?.id === open.id ? { k: "ref", decl: open.id } : type
+}
+
+/** Is the value of `node` what an object spread takes: `{ ...x }`, also under parentheses, `satisfies`, `!`, a conditional or
+ * an operator that gives an operand's value? The checker gives `x` there the contextual type of the literal, but it types the
+ * literal from the narrowed `x`, so the narrowing is read: the literal has the keys of the member only (T-P6-178). An `as`
+ * types the value anew and ends the search. */
+function isSpread(ctx: LowerContext, node: Node): boolean {
+  const { parent } = useOf(ctx, node)
+  switch (parent?.kind) {
+    case SyntaxKind.SpreadAssignment:
+      return true
+    case SyntaxKind.SatisfiesExpression:
+    case SyntaxKind.NonNullExpression:
+    case SyntaxKind.ConditionalExpression:
+    case SyntaxKind.BinaryExpression:
+      return isSpread(ctx, parent)
+    default:
+      return false
+  }
 }
 
 /** The receiver `obj` of a read `node.name` typed `read`, at the open record the place is declared at (records with no tag,
