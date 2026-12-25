@@ -3,7 +3,7 @@ id: T-P6-211
 title: "`xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf176-impl-T-P6-211
 claimed_at: 2026-12-25T20:51:20Z
 size: S
@@ -92,3 +92,19 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
   3. The change was drafted in a detached worktree while the hub `expr.ts` was full, and applied to the branch after the claim.
 - Open: the source check cannot judge a head that is itself a `${…}` or a name joined from two literals; it is found where a corpus or fixture program emits it, as the fifth mutant shows. No bare name of that kind is known.
 - Next: review.
+
+### 2026-12-25T21:11Z · wf176-rev-T-P6-211 · review → in-progress (changes requested)
+- Verdict: changes requested. One defect in the code, of the cause this task fixes, and the hole in the guard that hides it. The rest of the diff is right.
+- Findings:
+  - [ ] **F1. `Repr` and `BEq` are captured as `Except` was.** `type-decls.ts`, `shapes.ts` and `typeof-unions.ts` write `deriving Repr, BEq`; the first and the last write it in the namespace of a module. With `outer.ts` = `export function Repr(n: number): number { return n + 1 }` and `outer/inner.ts` = `import { Repr } from "../outer.ts"; export function f(x: string | number): number { return typeof x === "string" ? Repr(1) : x }`, Lean rejects the module: "No deriving handlers have been implemented for class `Repr`". The same for `BEq`; the control (`Rep`) builds. A record that holds the union (`structure … deriving Repr, BEq`) fails too. Add both names to `EMITTER_VOCABULARY` (no corpus text changes; writing them from `_root_` would change `Shapes.lean`), or say why another way is better. Add both to `core-heads/outer.ts`, with a `typeof` union and a record that holds it in `outer/inner.ts`, and run it in Lean. Update the pin in `mutation-names-lean-names.test.ts`.
+  - [ ] **F2. The guard for a name with one component reads the codecs only.** `freeCodecNames` looks at no type declaration, and `name-capture.test.ts` `checkModule` checks only functions and constants, so nothing reports F1: `deriving Repr, BEq, Hashable` in `typeof-unions.ts` passes `core-name-guard.test.ts`. Check every part of a module file that no other test checks (structures, inductives with their helpers, abbreviations, `deriving`), in the corpus and in the fixtures, and show that the mutant dies. The comment of `freeCodecNames` that sends the reader to `name-capture.test.ts` for "the other declarations" is then to be corrected.
+- Not a finding: the oracle files write `Empty`, `String` and `IO` with one component, but they are in `<Root>.Oracle.…`, which no module can declare in (`layoutProblems` refuses the path). A scan of the emitted text of every translator fixture finds no other free name with one component.
+- Filed: T-P6-242, a field named `Option`, `List`, `Bool`, `Int` or `TsLean` captures the type of the next field in its structure. Another cause (a binder of the structure), older than this task.
+- Commands on 73d0d2eb8:
+  - `npx vitest run` on `cross-module-ref`, `core-name-guard`, `name-capture`, `mutation-names-lean-names`, `mutation-expr-s07`, `nested-option` → exit 0, 6 files, 115 passed
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `drt-mutation.mjs --check-fresh` → exit 0; `check-plan.mjs --touches-diff T-P6-211` → 16 paths, all inside; `check-front-hygiene.mjs` → ok; tracker diff empty
+  - `pnpm typecheck:packages`: not judged, its one error was in a probe file of the reviewer, since removed. The pre-merge gate was not run (no approval).
+- Mutants on `core-name-guard.test.ts`: 9 run, 7 killed: `Option.bind` bare, `Option.getDM` bare, `Except` out of the vocabulary, another result type in the decoder, `Pure.pure` in the decoder, `Empty.elim` bare, `Except.toOption` bare. Survivors: `deriving …, Hashable` (F2), and another name for `Empty` in the oracle (no capture possible there; the build of the oracle judges the name).
+- Deviations 1 to 3 of the implementer: accepted. `--check-fresh` and `--check` confirm that the corpus text does not change.
+- Baseline-only: not measured (no full check, §9.2)
+- Next: the implementer fixes F1 and F2. The next review repeats §9 steps 1 to 4 for the new diff, then the gate.
