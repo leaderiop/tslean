@@ -3,7 +3,7 @@ id: T-P6-161
 title: "`xs.find(claims)` with a type predicate gives the claimed variant's tag, a wrong value; a data field of the result is rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf153-impl-T-P6-161
 claimed_at: 2026-12-25T00:31Z
 size: S
@@ -105,3 +105,19 @@ export function kind(xs: readonly (string | number)[]): number { const f = xs.fi
   5. A false claim inside one Lean type (`x is "a"` of `"a" | "b"`) is not narrowed: the value read is Node's (`literal`, `literalIs`).
 - Open: `find` over elements that may be `null` stays refused, as before (`nulls`, `boths`), also when the predicate removes the `null`. A local a false predicate narrowed to another variant is still not checked by the reference run (`Run.narrowed` knows only nils and `unknown`): read in the code, not measured; it can only make Lean reject the constant, never give a value.
 - Next: the reviewer's gate: `packages/translate` whole, step 74, the static steps.
+
+### 2026-12-25T01:38Z · wf153-rev-T-P6-161 · review → in-progress (changes requested)
+- Findings:
+  - [ ] **F1 (code, `packages/translate/src/model-run.ts`, `Run.holds`).** A false claim to a literal type or to a union of string literals is still accepted, so Lean rejects the whole module: the failure instruction 4 set out to remove. `holds` has no `lit` case (the `default` answers `!isNil(v)`), and an `enum` declaration goes through `decl?.k !== "record"` to the same answer. Over `ks: readonly (string | number | boolean)[] = [1, "e1", true]` with `type E = "e1" | "e2"`, each of these is `emitted`; for the first three (and for `x is 1` over `(string | number)[]`) the real compiler's `rfl` error was read, the rest of its output was cut:
+    - `ks.find((x): x is "e1" => x === 1)`; `ks.find((x): x is 1 => x === "e1")`; `ks.find((x): x is true => x === "e1")`
+    - `ks.find((x): x is E => x === 1)`, and the same two claims through `filter(…).length`
+    - `ks.find((x): x is "e1" | 1 => x === true)` (a literal member of a `typeofUnion`)
+    - over `(string | number | undefined)[]`: `filter((x): x is "e1" => x === 1)`, `filter((x): x is "e1" | undefined => x === 1)`
+  - Suggested fix, tried and reverted by the reviewer: `case "lit"` compares the kind of `v` with the kind of `t.value` (`isNum` for a number); an `enum` declaration holds a string. Not the literal itself: one Lean type stays one (`literal` must stay emitted). With it all the constants above are refused, the true claims stay emitted, the probe module elaborates, and `narrowing-find.test.ts` passes.
+  - [ ] **F2 (tests).** Add those constants to `constants.ts` (the count of 19 changes), with a true claim beside them (`ks.find((x): x is E => x === "e1")`, a true `x is "e1"`), and show that removing the `lit` case, removing the `enum` case and dropping the number branch of `lit` are each killed. The mutant "another declaration (an enum)" of the entry above was killed for an `undefined` element only.
+- Checked, no finding: no tracker in the diff; `check-plan.mjs --touches-diff T-P6-161` exit 0; deviations 1 to 5 accepted. In 26 more probe constants the emitted ones elaborate in Lean and no true claim was refused by the new check: boolean tag, `null` and `undefined` elements, map, tuple, nested array, `:idx`, record.
+- Commands: `npx vitest run packages/translate/test/narrowing-find.test.ts` → exit 0, 6 passed; `gen-corpus-lean.mjs --check` → exit 0; `gen-loop-examples.mjs --check` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrowing-filters.test.ts` → exit 0 (a first run failed on the reviewer's own unclassified probe file, since removed).
+- Mutations (reviewer, on `model-run.ts`): 10 applied, 10 killed by `narrowing-find.test.ts`, unmutated baseline green: `find` unchecked; `filter` unchecked; its chain option not followed; each nil always held; option payload, record tag, union tags, array unchecked; `some` → `every` over a `typeof` union.
+- Not run: `npx vitest run packages/translate` whole and the pre-merge gate (approval only, §9 step 5).
+- Baseline-only: no full check run (§9.2).
+- Next: the implementer fixes F1 and F2; the next review covers the new diff, then the pre-merge gate.
