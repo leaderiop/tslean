@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 34 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 575 |
+| `done` | 576 |
 | `dropped` | 20 |
 | **total** | **646** |
 
@@ -663,7 +663,7 @@ Sizes: S = 297, M = 266, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-187](phases/P6-generality/tasks/T-P6-187-optional-chain-in-union-test.md) | The test of a union value that holds an optional chain (`i \|\| !o?.a`) does not elaborate | translate | S |  | T-P6-182 |  | `done` | wf163-impl-T-P6-187 |
 | [T-P6-188](phases/P6-generality/tasks/T-P6-188-shadowed-unknown-narrowing.md) | An `unknown` parameter that shadows another local and is narrowed by a `match` is emitted under a name Lean does not parse (`x#2_kind_N`) | translate | S |  | — |  | `done` | wf165-impl-T-P6-188 |
 | [T-P6-189](phases/P6-generality/tasks/T-P6-189-tests-of-a-false-nil-claim.md) | `=== null` and the truthiness of a value a false predicate claimed to be a nil answer by the claim | translate | S | ★ | T-P6-179 |  | `dropped` | — |
-| [T-P6-190](phases/P6-generality/tasks/T-P6-190-function-value-that-no-let-types.md) | A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean | translate | S |  | T-P6-177 |  | `claimed` | wf174-impl-T-P6-190 |
+| [T-P6-190](phases/P6-generality/tasks/T-P6-190-function-value-that-no-let-types.md) | A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean | translate | S |  | T-P6-177 |  | `done` | wf174-impl-T-P6-190 |
 | [T-P6-191](phases/P6-generality/tasks/T-P6-191-tested-value-claimed-a-nil.md) | A present value a false predicate claims is a nil is tested as that nil, not by its value | translate | S | ★ | T-P6-179, T-P6-180 |  | `done` | wf165-impl-T-P6-191 |
 | [T-P6-192](phases/P6-generality/tasks/T-P6-192-untyped-chain-in-nullish.md) | `(o?.n ?? 0) \|\| i` at a union, and `o?.a ?? p?.a ?? d`, are emitted and rejected by Lean | translate | S |  | T-P6-187 |  | `done` | wf167-impl-T-P6-192 |
 | [T-P6-193](phases/P6-generality/tasks/T-P6-193-load-flaky-test-files.md) | Four test files fail again and again under load | process | M |  | — |  | `done` | wf166-impl-T-P6-193 |
