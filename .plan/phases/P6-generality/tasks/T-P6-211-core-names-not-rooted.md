@@ -163,3 +163,4 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
 - Regenerated artifacts: unchanged. Tracker diff on the branch: empty.
 - Baseline-only: not measured (no full check, §9.2)
 - Flakes: none
+- After the gate `main` moved by plan commits only (task files and trackers): rebased, `check-plan.mjs` → exit 0; nothing else re-run.
