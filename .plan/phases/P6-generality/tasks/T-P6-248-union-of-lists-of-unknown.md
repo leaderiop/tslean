@@ -1,0 +1,61 @@
+---
+id: T-P6-248
+title: "`Array.isArray` on a read that may give a field declared `unknown` or another one leaves a union of lists, and is refused"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-215, T-P6-224]
+human_gate: null
+touches:
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/union-of-lists-of-unknown.test.ts"
+  - "packages/front/test/fixtures/union-of-lists-of-unknown/**"
+  - "packages/front/test/unknown-field-by-union-key.test.ts"
+  - "packages/front/test/fixtures/unknown-field-by-union-key/refused.ts"
+  - "packages/translate/test/union-of-lists-of-unknown.test.ts"
+  - "packages/translate/test/fixtures/union-of-lists-of-unknown/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-248 — a union of lists that `Array.isArray` leaves
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf179-impl-T-P6-224: found by the probe of that task. Loud: a located refusal.
+
+## Goal
+A value of the carrier that `Array.isArray` found to be a list is read as a list of `unknown`, whatever union of lists the checker makes of it.
+
+## Why
+```ts
+export function size(k: "a" | "b", v: unknown, s: string): number {
+  const t: { readonly a: unknown; readonly b: string } = { a: v, b: s }
+  return Array.isArray(t[k]) ? t[k].length : 0
+}
+```
+is refused TSL-E101 ("the object of the property read `.length`"), and `t[k].map(…)` TSL-E100. The checker narrows each member of the union by itself: `any[] | (string & any[])` with `b: string`, `any[] | string[]` with `b: string[]`, `any[] | unknown[]` with `b: unknown[]`. With `b: readonly unknown[]` it gives `any[]`, and the read is admitted (T-P6-224). `unknownReadType` and `narrowedToAnyList` ask for one array type and no union.
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `unknownReadType`, `narrowedToAnyList`, `literalUnionKeyedRead`, `memberReadType`
+
+## Instructions
+1. Red first: the three member types above, each with `.length`, an element, a callback and `for…of`.
+2. Every part of the union must be a list, one of them `any[]`; `string & any[]` has no value. A user predicate that names other lists (`v is number[]`) stays refused.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/union-of-lists-of-unknown.test.ts packages/translate/test/union-of-lists-of-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A field whose value has no conversion into the carrier (a record, a union of primitives): T-P6-218.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
