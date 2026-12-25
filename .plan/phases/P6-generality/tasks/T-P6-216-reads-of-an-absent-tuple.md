@@ -3,7 +3,7 @@ id: T-P6-216
 title: "Reads of a tuple that are refused: `t?.[1]`, `t?.length`, and `t.length` where a member is `unknown`"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf177-impl-T-P6-216
 claimed_at: 2026-12-25T16:59:36Z
 size: S
@@ -112,3 +112,21 @@ is refused: `member` TSL-E500 "a read `t?.[k]` of an optional tuple has no emiss
 - Probes: about 60 throwaway functions at each nil against Node in Lean (chains of two links, narrowing by `typeof`, a tag, `length` and truthiness, `for…of`, `some` / `every`, closures, functions in tuples, optional parameters, generics, mutation through a member): every emitted one that was run agrees with Node, the others are refused with a location; a false claim about a `null` tuple is TSL-E502 at the constant.
 - Pre-merge gate on the rebased tree (base 55b09d472): `typecheck:packages`, `check-front-hygiene`, `check-plan`, goldens (53), corpus (158), loop examples, `drt-mutation --check-fresh` → exit 0; the static steps of §9.2 rule 3 and 53, 71 (two), 72, 73, 75, 88 → all passed; source guards 13 files, 259 passed; the wave's extra files 8 files, 312 passed; `verify.test.ts` digest → passed; `packages/front` → 238 files, 10357 passed (record d24063e7ef2a2d9c); `packages/translate` → **exit 1**, 298 of 299 files, 4213 of 4214 tests.
 - Not merged.
+
+### 2026-12-25T21:41Z · wf177-impl-T-P6-216 · in-progress → review
+- Did (commit fe9db2d52):
+  - F1: `emitChainedTupleRead` writes the projection as `(fun o => o.1)`, with the closed binder a field projection uses; `CLOSED_BINDERS` is unchanged. The texts pinned in `reads-of-an-absent-tuple.test.ts` follow.
+  - F2: the parameter of `functions` in the fixture is `there`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/name-capture.test.ts packages/translate/test/reads-of-an-absent-tuple.test.ts packages/front/test/reads-of-an-absent-tuple.test.ts` → exit 0, 21 passed (the Node-vs-Lean rows included)
+  - `gen-tsir-goldens.mjs --check` (53), `gen-corpus-lean.mjs --check` (158), `gen-loop-examples.mjs --check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-216` (28 paths), `drt-mutation.mjs --check-fresh` → exit 0; `TSL_PARTIAL_OK=1 run-check.mjs --step` 12, 71-census-freshness, 74-corpus-lean, 77, 79, 82, 83, 84, 85, 86, 88-census-generality-fresh → exit 0, all passed.
+- Affected tests: the translator tests that walk a tree of fixtures (`eq-audit`, `frac-search`, `lean-names`, `oracle`, `recursive`, `typed-walks`), `tuples`, `optional-element-both-nils`, `mutation-expr-s03`, `optional-list-of-unknown` (front) and the source guards → exit 0, 23 files, 560 passed.
+- Mutation: the binder back to `t` → `name-capture.test.ts` and `reads-of-an-absent-tuple.test.ts` both fail (one test each).
+- Tree: e7bb60c4bb6bbe5e6d7d5bae87e5e9392b5531a3 before this entry; not rebased (`main` has only plan commits since the base 55b09d472)
+- Baseline-only: yes
+- hub `packages/translate/src/expr.ts`: clean with T-P6-211
+- Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: the whole suite of `packages/translate` was not run again; it is the reviewer's (§9.2 rule 3).
+- Open: F2 is avoided in the fixture, not fixed at its cause: `withEmissionNames` leaves the old id in `ownership.borrowedLocals`, so `name-capture.test.ts` reports any fixture with a borrowed local named by an emitter word. No code of `packages/translate/src` reads that list, so no emitted Lean is affected. Not filed; `scoped-names.ts` is outside the touches.
