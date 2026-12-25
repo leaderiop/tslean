@@ -158,7 +158,7 @@ export function utf8Length(text: string): number {
 }
 
 /** The longest `String` literal of a text, in bytes of its UTF-8 encoding. Lean's kernel takes the square of a literal's length to
- * evaluate it (`lean/TsLean/String.lean`, `ofStrings`): 0.13 thousand heartbeats times the square, of the 200 thousand a declaration
+ * compute it (`lean/TsLean/String.lean`, `ofStrings`): 0.13 thousand heartbeats times the square, of the 200 thousand a declaration
  * has, so a literal of 1200 bytes alone would take nearly all of them, and 19 pieces of 64 take a twentieth of that. */
 export const TEXT_PIECE = 64
 
