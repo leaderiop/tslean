@@ -210,6 +210,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/tested-claimed-nil.test.ts",
   "packages/translate/test/array-claimed-nils.test.ts",
   "packages/translate/test/field-added-by-predicate.test.ts",
+  "packages/translate/test/port-operation-argument.test.ts",
   "packages/translate/test/narrowed-to-some-variants.test.ts",
   "packages/translate/test/variant-in-map.test.ts",
   "packages/translate/test/literal-at-a-record.test.ts",
