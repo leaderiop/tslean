@@ -509,6 +509,11 @@ function branchesOf(expr: TsirExpr): readonly TsirExpr[] {
   return expr.k === "cond" ? [...branchesOf(expr.then), ...branchesOf(expr.else)] : [expr]
 }
 
+/** The same through type assertions, each of which emits its operand unchanged. */
+function assertedBranchesOf(expr: TsirExpr): readonly TsirExpr[] {
+  return branchesOf(expr).flatMap((e) => (e.k === "assumeCast" ? assertedBranchesOf(e.arg) : [e]))
+}
+
 /** Whether every end of a body is a `throw`, so that no element of its `do` block names the block's type. A body whose
  * result is a value has no other end when it has no `return` ({@link unreachableEnd} names no type either). */
 function endsInThrow(stmts: readonly TsirStmt[]): boolean {
@@ -549,7 +554,7 @@ function opensErrorType(expr: TsirExpr, ctx: DeclarationScope): boolean {
 function landsAsIs(from: TsirType, to: TsirType, ctx: DeclarationScope): boolean {
   const src = unaliased(from, declsOf(ctx))
   const dst = unaliased(to, declsOf(ctx))
-  return JSON.stringify(src) === JSON.stringify(dst) || (dst.k === "option" && !isNilType(src) && landsAsIs(src, dst.some, ctx))
+  return JSON.stringify(src) === JSON.stringify(dst) || (dst.k === "option" && landsAsIs(src, dst.some, ctx))
 }
 
 /** Whether a use in `rest` fixes the error type of the local function `id`, and the parameters its value drops: a call, or a
@@ -560,10 +565,10 @@ function usesFixErrorType(id: string, rest: readonly TsirStmt[], ctx: Declaratio
   const functions = new Set([id])
   const isFunction = (e: TsirExpr): boolean => e.k === "var" && functions.has(String(e.ref))
   let fixed = false
-  const lands = (value: TsirExpr): void => { if (branchesOf(value).some(isFunction)) fixed = true }
+  const lands = (value: TsirExpr): void => { if (assertedBranchesOf(value).some(isFunction)) fixed = true }
   walkStmts(rest, {
     stmt: (s) => {
-      if (s.k === "let" && s.init !== null && branchesOf(s.init).some(isFunction)) functions.add(String(s.id))
+      if (s.k === "let" && s.init !== null && assertedBranchesOf(s.init).some(isFunction)) functions.add(String(s.id))
       else if (s.k === "assign" || (s.k === "return" && s.value !== null && own.has(s.value))) lands(s.value!)
     },
     expr: (e) => {
@@ -581,7 +586,7 @@ function usesFixErrorType(id: string, rest: readonly TsirStmt[], ctx: Declaratio
  *
  * The value of a call fixes the type at the declaration's own `return` (a lambda's result may be open too), at a parameter
  * of a module function and at an operand of a primitive type. In a `try` that carries locals the block has an error type of
- * its own, which Lean would give to the function: a use there fixes nothing. */
+ * its own, which Lean would give to the function: a use there fixes nothing. Nor does another function assigned to the local: its result may be as open. */
 function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationScope): boolean {
   const source = ctx.names.source
   const own = ownReturns(ctx)
@@ -615,10 +620,6 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
         case "return":
           if (s.value !== null && own.has(s.value) && "params" in source) fix(s.value, (type) => landsAsIs(type, source.result, ctx))
           return
-        case "assign":
-          // Another function assigned to the local names the result, unless it only throws too.
-          if (s.target.k === "local" && functions.has(String(s.target.local)) && s.value.k === "lambda" && !onlyThrows(s.value, ctx)) fixes++
-          return
         case "loop":
           // The test of a `while` or a `for` is emitted under a `!`, that of a `do … while` is not.
           if (s.cond !== null && s.kind !== "doWhile") operand(s.cond)
@@ -633,7 +634,8 @@ function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationSc
         case "num":
           return e.args.forEach(operand)
         case "strConcat":
-          return e.parts.forEach(operand)
+          // A boolean part is the test of an `if`.
+          return e.parts.forEach((part) => fix(part, (type) => primitive(type) && unaliased(type, declsOf(ctx)).k !== "bool"))
         case "rel":
           operand(e.l)
           return operand(e.r)
@@ -668,7 +670,8 @@ function ownReturns(ctx: DeclarationScope): ReadonlySet<TsirExpr | null> {
 function leavesFunctionOpen(stmt: Extract<TsirStmt, { readonly k: "let" }>, init: TsirExpr, ctx: DeclarationScope, flow: Flow, rest: readonly TsirStmt[]): boolean {
   const type = unaliased(stmt.type, declsOf(ctx))
   if (unaliased(type.k === "option" ? type.some : type, declsOf(ctx)).k !== "fn") return false
-  const values = branchesOf(init)
+  // A nil branch names no function type.
+  const values = assertedBranchesOf(init).filter((v) => !isNilType(unaliased(v.type, declsOf(ctx))))
   if (values.every((v) => onlyThrows(v, ctx))) return flow.frame.carry !== null || !usesFixResult(String(stmt.id), rest, ctx)
   return values.every((v) => opensErrorType(v, ctx)) && !usesFixErrorType(String(stmt.id), rest, ctx)
 }

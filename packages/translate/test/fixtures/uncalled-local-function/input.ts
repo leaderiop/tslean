@@ -22,6 +22,8 @@ function adder(a: number): (b: number) => number {
   return (b) => a + b
 }
 
+type Unary = (n: number) => number
+
 interface Operation {
   readonly run: (n: number) => number
 }
@@ -140,6 +142,52 @@ export function uncalledSibling(v: number): number {
 
 function sizeOf(xs: number[]): number {
   return xs.length
+}
+
+export function uncalledOrUndefined(v: number): boolean {
+  const f = v > 1 ? (n: number): number => n : undefined
+  return f === undefined
+}
+
+export function uncalledOrNull(v: number): boolean {
+  const f = v > 1 ? (n: number): number => n : null
+  return f === null
+}
+
+export function uncalledUndefinedOr(v: number): boolean {
+  const f = v > 1 ? undefined : (n: number): number => n
+  return f === undefined
+}
+
+export function uncalledDeclaredOption(v: number): boolean {
+  const f: Unary | undefined = v > 1 ? (n) => n : undefined
+  return f === undefined
+}
+
+export function uncalledModuleOrUndefined(v: number): boolean {
+  const f = v > 1 ? increment : undefined
+  return f === undefined
+}
+
+export function uncalledAsserted(v: number): number {
+  const f = ((n: number): number => n) as Unary
+  return v
+}
+
+export function uncalledAssertedModule(v: number): number {
+  const f = increment as Unary
+  return v
+}
+
+export function uncalledAssertedOption(v: number): number {
+  const f = (v > 1 ? (n: number): number => n : undefined) as Unary | undefined
+  return v
+}
+
+export function uncalledAssertedCopy(v: number): number {
+  const f = (n: number): number => n
+  const g = f as Unary
+  return v
 }
 
 // The function only throws.
@@ -367,6 +415,84 @@ export function throwsReturnedInTryCopied(v: number): number {
   }
 }
 
+export function throwsOrUndefined(v: number): number {
+  const f = v > 1 ? (n: number): number[] => { throw new Error("x") } : undefined
+  if (f !== undefined) f(v)
+  return v
+}
+
+export function throwsOrUndefinedUncalled(v: number): number {
+  const f = v > 1 ? (n: number): number[] => { throw new Error("x") } : undefined
+  return v
+}
+
+export function throwsAsserted(v: number): number {
+  const f = ((n: number): number => { throw new Error("x") }) as Unary
+  f(v)
+  return v
+}
+
+export function throwsBooleanConcatenated(v: number): string {
+  const f = (n: number): boolean => { throw new Error("x") }
+  return "b" + f(v)
+}
+
+export function throwsBooleanTemplate(v: number): string {
+  const f = (n: number): boolean => { throw new Error("x") }
+  return `b${f(v)}`
+}
+
+export function throwsOptionConcatenated(v: number): string {
+  const f = (n: number): boolean | undefined => { throw new Error("x") }
+  return "b" + f(v)
+}
+
+export function throwsReassignedNil(v: number): number {
+  let f = (n: number): number | undefined => { throw new Error("x") }
+  if (v > 1) f = (n: number): number | undefined => undefined
+  f(v)
+  return v
+}
+
+export function throwsReassignedNils(v: number): number {
+  let f = (n: number): (number | undefined)[] => { throw new Error("x") }
+  if (v > 1) f = (n: number): (number | undefined)[] => [undefined]
+  f(v)
+  return v
+}
+
+export function throwsReassignedCurried(v: number): number {
+  let f = (n: number): Unary => { throw new Error("x") }
+  if (v > 1) f = (n: number) => (m: number): number => { throw new Error("x") }
+  f(v)
+  return v
+}
+
+export function throwsReassignedNamed(v: number): number {
+  let f = (n: number): number => { throw new Error("x") }
+  if (v > 1) f = (n: number): number => n
+  f(v)
+  return v
+}
+
+export function throwsEqualOther(v: number): boolean {
+  const f = (n: number): boolean => { throw new Error("x") }
+  const g = (n: number): boolean => { throw new Error("x") }
+  return f(v) === g(v)
+}
+
+export function throwsEqualLocal(v: number): boolean {
+  const f = (n: number): boolean => { throw new Error("x") }
+  const b = v > 1
+  return f(v) === b
+}
+
+export function throwsEqualToLocal(v: number): boolean {
+  const f = (n: number): boolean => { throw new Error("x") }
+  const b = v > 1
+  return b === f(v)
+}
+
 // A use gives the type: the text has no ascription.
 export function fixedCalled(v: number): number {
   const f = (n: number): number => n + 1
@@ -515,13 +641,6 @@ export function fixedThrowsHandedOn(v: number): number {
   return apply(f, v)
 }
 
-export function fixedThrowsReassigned(v: number): number {
-  let f = (n: number): number => { throw new Error("x") }
-  if (v > 1) f = (n: number): number => n
-  f(v)
-  return v
-}
-
 export function fixedThrowsVoidEnd(v: number): number {
   const f = (n: number): void => { if (n > 1) throw new Error("x") }
   f(v)
@@ -606,4 +725,48 @@ export function fixedConditionalThrows(v: number): number {
 export function fixedConditionalParameter(h: (n: number) => number, v: number): number {
   const f = v > 1 ? h : (n: number): number => n
   return v
+}
+
+export function fixedOrUndefined(v: number): number {
+  const f = v > 1 ? (n: number): number => n : undefined
+  return f === undefined ? v : f(v)
+}
+
+export function fixedAsserted(v: number): number {
+  const f = ((n: number): number => n) as Unary
+  return f(v)
+}
+
+export function fixedAssertedCopy(v: number): number {
+  const f = (n: number): number => n
+  const g = f as Unary
+  return g(v)
+}
+
+export function fixedAssertedArgument(v: number): number {
+  const f = (n: number): number => n
+  return apply(f as Unary, v)
+}
+
+export function fixedSpreadField(v: number): number {
+  const o: Operation = { run: increment }
+  const f = (n: number): number => n
+  const p: Operation = { ...o, run: f }
+  return v
+}
+
+export function fixedThrowsNegatedBigint(v: number): number {
+  const f = (n: number): bigint => { throw new Error("x") }
+  const r = -f(v)
+  return v
+}
+
+export function fixedThrowsBigintConcatenated(v: number): string {
+  const f = (n: number): bigint => { throw new Error("x") }
+  return "a" + f(v)
+}
+
+export function fixedThrowsNumberConcatenated(v: number): string {
+  const f = (n: number): number => { throw new Error("x") }
+  return "a" + f(v)
 }

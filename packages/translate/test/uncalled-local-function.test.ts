@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
+import { externalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { COUNTER, FN, NUM, REL as BACKWARD_REL, STR, TYPES, assign, at, call, e, field, fn, lambda, let_, lit, local, num, ret, sub, thr } from "./support/backward-module.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -117,6 +118,17 @@ describe("a local function no use of which fixes its type (T-P6-169)", () => {
     ])
     // A copy has the type of the function it copies.
     expect([...ascribed(text, "uncalledCopied", "g"), ...ascribed(text, "uncalledCopied", "h")]).toEqual([undefined, undefined])
+  })
+
+  // No TypeScript here reaches an external that takes a function, so this is written in TSIR.
+  it("a function handed to an external keeps its text", { timeout: 900000 }, async () => {
+    const mod = moduleOf(BACKWARD_REL, { functions: [fn("handedOn", [], NUM, [let_("f", FN, lambda([], [ret(lit(1))], [])), ret(e("extCall", NUM, { ext: "x:pkg:lib#run", args: [local("f", FN)] }))])] })
+    const text = moduleText(mod).join("\n")
+    expect(ascribed(text, "handedOn")).toEqual([undefined])
+    const external = ["namespace TsLeanCorpus.External", externalSignature("x:pkg:lib#run", [FN], NUM).decl, "end TsLeanCorpus.External"]
+    const outcome = await lean([HEADER([mod]), ...external, text].join("\n"), { name: "UncalledLocalFunctionExternal" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
   })
 
   // The front-end refuses a function that writes its parameter, so these are written in TSIR.
