@@ -132,11 +132,13 @@ describe("emission shapes", () => {
   })
 
   it("emits optional chaining as Option.map over the projection", () => {
-    const o: TsirType = { k: "option", none: "undef", some: X.type }
+    const r: TsirType = { k: "ref", decl: "t:input.ts#R" }
+    const types = [{ k: "record", id: "t:input.ts#R", name: "R", exact: true, fields: [{ name: "next", type: NUM, optional: false }] }] as never
+    const o: TsirType = { k: "option", none: "undef", some: r }
     const e = expr({ k: "field", obj: expr({ k: "var", ref: "l:o", type: o }), name: "next", optionalChain: true })
-    expect(translated(e, { params: { o } })).toBe("return (_root_.Option.map (fun o => o.next) o)")
+    expect(translated(e, { types, params: { o } })).toBe("return (_root_.Option.map (fun o => o.next) o)")
     // A receiver that is no option (the checker narrowed it to present) is read plainly (T-P6-145).
-    expect(text(expr({ k: "field", obj: X, name: "next", optionalChain: true }))).toBe("return x.next")
+    expect(translated(expr({ k: "field", obj: expr({ k: "var", ref: "l:r", type: r }), name: "next", optionalChain: true }), { types, params: { r } })).toBe("return r.next")
   })
 
   it("emits optional chaining over an optional field as Option.bind with the option FIRST (Lean core argument order)", () => {
