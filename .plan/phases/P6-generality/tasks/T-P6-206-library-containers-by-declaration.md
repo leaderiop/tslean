@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -70,10 +70,10 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 4. An interface a script merges with the library's (`interface Set<T> { extra: number }` in a script) has declarations of both. Decide it, and test it.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/library-container-names.test.ts packages/front/test/types.test.ts packages/front/test/lower-panic.test.ts` → exit 0, the first one red before the fix
-- [ ] No reader compares the name of a type with a library name without its declaration (`rg`, the list in the handoff)
-- [ ] The goldens and corpus checks exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/library-container-names.test.ts packages/front/test/types.test.ts packages/front/test/lower-panic.test.ts` → exit 0, the first one red before the fix
+- [x] No reader compares the name of a type with a library name without its declaration (`rg`, the list in the handoff)
+- [x] The goldens and corpus checks exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -81,3 +81,40 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T19:35Z · wf180-impl-T-P6-206 · in-progress → review
+- Did:
+  - The adapter query `referenceName` (any type's name) is gone. `libraryTypeName(type)` answers only for a type the library declares, and `isLibraryType(symbol)` is the same question of a symbol. Both call one function of `tsapi.ts`, `declaredByLibrary`. `isEsLibraryPath` moved there from `origin.ts`, which re-exports it.
+  - A script's **interface** that merges with the library's leaves the type the library's (instruction 4). A **class** that merges with an interface-only type (`declare class ReadonlyMap<K, V>`) makes values of its own, so the type is the program's: it was extracted as the ES map, and is refused now.
+  - A member the program adds to a library type is refused TSL-E214 where it is read (`refuseAddedMember`, `expr.ts`). Before, `x.isEmpty` after `interface Array<T> { isEmpty: boolean }` was emitted as Lean's own `List.isEmpty`, a wrong meaning accepted. It covers every receiver: a primitive, a list, a tuple, a `Set`, and a record or a plain object through `interface Object`.
+  - The `Record` branch of `mapObject` is deleted. The checker names the symbol of `Record<K, V>` `__type`, so only a program's `interface Record<K, V>` ever reached it (instruction 3: the library's `Record` maps as before, tested).
+- Readers of a type's name (`rg -n "libraryTypeName|isLibraryType|symbolName" packages/front/src`):
+  - `structural.ts` `mapObject`; `map-type.ts` the array branch, `stringArrayCandidate`, `dateCandidate`; `call-flows.ts` `elementArgument`, `elementSource`, `keyedSides`, `isMapReference`; `expr.ts` `elementwiseTarget`, `signatureParts`; `async.ts` `isEsPromise`, `isEsPromiseLike`: `libraryTypeName`.
+  - `naming.ts` `mapAliasTargetNode`: `isLibraryType`. `libTypeFor` takes the symbol's name as the label of an opaque id and compares nothing.
+  - By declaration already, not changed: `brand.ts` (Effect's `Brand`), `promiseAllCall`, `builtinAllocator`, `esGlobalName`, `classes.ts` (`isEsGlobalAt`).
+  - `RegExp`, `Date` and the match arrays also need that no program augments them (`isEsLibRegExp`, EL-COMP-007 realm.7), as before.
+- Acceptance:
+  - `npx vitest run packages/front/test/library-container-names.test.ts` → red before the fix: 34 of its first 60 rows; exit 0 now, 80 passed
+  - `types.test.ts`, `lower-panic.test.ts` and every other front file: in the suite below
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 238 files, 10432 passed (record 258ba72607098880)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each, nothing changed
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Gates (rebased tree, after T-P6-214): `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-206` → exit 0. The static steps of §9.2 rule 3 with `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `88-census-generality-fresh` → exit 0. `71-census-freshness` → exit 0. `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 259 passed. 12 translate and cli files (container-reads, unions, dates, regex, async) → exit 0, 49 passed. The digest of the corpus report was not run.
+- Mutations → killing test (`library-container-names` unless said):
+  - the name alone → `setSize takes a record`; `some` → `every` → `in a script and by declare global`; class rule off → `setSize is refused TSL-E118`; class rule for any class, or for any value → `a class of the library itself, and a value of the program …`
+  - array branch without the program's `ReadonlyArray` → `arrayLength is refused TSL-E104`; `readonly` lost → `the library's own stay the library's`
+  - alias reader by `isEsDeclaration`, or off → `SetAlias is refused TSL-E118`; `isEsPromise` for any library type → `only the library's Promise …`; each half of `isEsPromiseLike` → `the empty list an async function returns …`
+  - `refuseAddedMember` off → `script.ts setExtra`; library kinds only, or the own-property test for all kinds → `script.ts setExtra`; option not unwrapped → `arrayOptionExtra`; undeclared member → `tupleLength`; library member → `the library's own stay …`; own-property test off → `taggedField`; `certain` off `symbolAt`, `typeAt`, `nonNullable` → `a panic at every …`
+  - `dateCandidate` off → `the library's own stay …`; `RegExp`, match arrays without `isEsLibRegExp` → `a regular expression and a match array …`; the same for `Date` → `string-or-date-union`; `elementwiseTarget` off → `libraryIterable`; `signatureParts` off → `libraryPromise`; the label → `a member-less type is labelled …`
+  - Survivors, equivalent: the record-field test of `refuseAddedMember` (it only saves queries: the own-property test gives the same answer); `certain` off `properties` (a miss refuses; `lower-panic`'s scan requires the wrap); the rollback of `mapDateMember` (not changed here: a library `Date` maps or fails before it declares a record).
+- Tree: `HEAD^{tree}` daeff7c664fc34c6f5339bae588ea495130141bb before this entry; base ff030e89c; `main` has only plan commits since.
+- Baseline-only: no failure left.
+- Regenerated artifacts: unchanged.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-215 (`git merge-tree`; only `fixtures/README.md` conflicts, append-only).
+- Flakes: `71-census-freshness` failed once at a 1-minute load of 42 to 67: a worker of the replay gave no result, for `CustomPredicate.ts` in the first replay and `Resource.ts` in the second, no other module moved. Alone at load 24: exit 0, fresh.
+- Deviations:
+  1. Two tests pinned the refusal by name: `string | Date` and `string | RegExpMatchArray` with a type of the module were TSL-E103. They have a record member now, as `string | X` has for any other record (T-P6-108). Rows changed in `string-or-date-union.test.ts` and `string-or-array-unions.test.ts`.
+  2. The front suite was run although the wave prompt leaves suites to the reviewer: §7 exception (c) applies (a deleted branch, readers moved to a new query), and §9.2 rule 1 keeps it.
+  3. `touches` amended three times on `main`: more than 3 `src` files in all (`origin.ts`, `naming.ts`, `async.ts`) with their tests: estimate miss.
+- Open: T-P6-235 filed: `xs["length"]`, `set["size"]` and an added member read by a string key are extracted as index reads that Lean refuses (no wrong meaning).
+- Next: T-P6-233 reads the containers of an alias through `isLibraryType`.
