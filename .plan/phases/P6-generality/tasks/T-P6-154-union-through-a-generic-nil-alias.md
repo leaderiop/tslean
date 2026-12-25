@@ -3,16 +3,18 @@ id: T-P6-154
 title: "A union reached through a generic alias of a nil (`type M = Maybe<U>`) is a second declaration, and `v.n ?? d` at it is refused (TSL-E512)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf171-impl-T-P6-154
+claimed_at: 2026-12-25T10:10Z
 size: S
 priority: normal
 depends_on: [T-P6-139]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
   - "packages/front/test/generic-nil-alias.test.ts"
+  - "packages/front/test/fixtures/generic-nil-alias/**"
   - "packages/translate/test/generic-nil-alias.test.ts"
   - "packages/translate/test/fixtures/generic-nil-alias/**"
   - "fixtures/README.md"
