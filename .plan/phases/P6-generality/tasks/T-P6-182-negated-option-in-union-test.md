@@ -21,6 +21,7 @@ touches:
   - "packages/translate/test/option-truthiness-if.test.ts"
   - "packages/translate/test/truthiness-of-narrowed-unions.test.ts"
   - "packages/translate/test/truthiness.test.ts"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
