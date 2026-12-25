@@ -99,6 +99,7 @@ is emitted as `TsLean.JsString.length t.1`, and Lean rejects the module (`t.fst 
   - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-149`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each
   - the static steps of §9.2 rule 3 → exit 3 (their pass); check-steps `74-corpus-lean` and `88-census-generality-fresh` → exit 0
   - `pnpm check` → deferred to the sentinel (§9.2)
+- `main` moved: T-P6-155 (shared hub `expr.ts`) merged first. Second rebase onto 023ef5d5f: one conflict, append-only `fixtures/README.md`, both rows kept; `expr.ts` clean. Run again on that tree: the whole `packages/translate` suite → exit 0, 259 files, 3950 passed (record 7a15f257b7eb0a10), and every other line of *Gate* with the same result, except check-step 88, which was not repeated (this task leaves the census unchanged; T-P6-155 had its own gate). Commits after it are plan files only.
 - Deviations of the implementer: 1 to 4 accepted. `Array.isArray(t[0])` in place is T-P6-173.
 - Regenerated artifacts (R4): none listed, none changed
 - Baseline-only: no full run (§9.2)
