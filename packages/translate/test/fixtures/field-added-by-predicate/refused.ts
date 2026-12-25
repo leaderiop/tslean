@@ -49,7 +49,6 @@ export const ofConstant: number = isExtra(K) ? K.z : 0
 export const constantRecord: Extra | null = isExtra(K) ? K : null
 // One branch is the record, and the other is not.
 export function mixed(b: B, d: Extra): number { const c = isExtra(b) ? b : d; return c.v ?? 0 }
-export function mixedLeft(b: B, d: Extra | undefined): number { if (isExtra(b)) { const c = d && b; return c?.v ?? 0 } return 0 }
 // The tag of a variant, or of a tagged union.
 type A = { readonly _tag: "A"; readonly v: number | undefined }
 type U = A | { readonly _tag: "B"; readonly v: number | undefined }
@@ -188,3 +187,14 @@ export function portTag(b: B): Effect.Effect<string, never, Labels> { return Eff
 export function portAdded(b: B): Effect.Effect<string, never, Labels> { return Effect.gen(function* () { const labels = yield* LabelsTag; if (isExtra(b)) return yield* labels.size(b); return "" }) }
 export function ofAdded(b: B): number { return isExtra(b) ? Array.of(b)[0]?.z ?? 1 : 0 }
 export function ofTag(b: B): string { return isTagged(b) ? Array.of(b)[0]?._tag ?? "x" : "" }
+// A value of two records that lands nowhere is still one Lean value: dropped by a statement that binds it, tested, compared, and the
+// left operand of a `&&`.
+const isMaybeTagged = (s: S | undefined): s is A | undefined => s === undefined || s.v !== 5
+const given: A = { _tag: "A", v: 7 }
+export function droppedBranch(s: S | undefined): number { if (isMaybeTagged(s)) { s ? s : given; return 1 } return 0 }
+export function droppedOr(s: S | undefined): number { if (isMaybeTagged(s)) { s || given; return 1 } return 0 }
+export function droppedNested(s: S | undefined, t: boolean): number { if (isMaybeTagged(s)) { t && (s ? s : given); return 1 } return 0 }
+export function testedBranch(s: S | undefined): number { if (isMaybeTagged(s)) { if (s ? s : given) return 1; return 2 } return 0 }
+export function comparedBranch(s: S | undefined): number { if (isMaybeTagged(s)) { return (s ? s : given) === undefined ? 1 : 2 } return 0 }
+export function andLeftBranch(s: S | undefined, d: A | undefined, t: boolean): string { if (isMaybeTagged(s)) { const c = (t ? s : d) && given; return c?._tag ?? "u" } return "" }
+export function andUntagged(x: KB): string { return isKA(x) ? kindTag(x && x) : "" }

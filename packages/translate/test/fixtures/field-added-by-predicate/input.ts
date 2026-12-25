@@ -269,3 +269,30 @@ export function switched(x: KS): number { if (isKA(x)) { switch (x) { case true:
 // A value that lands nowhere is not checked: one that is dropped, or only asked for its nil or its truth.
 export function dropped(b: B): number { if (isExtra(b)) { b; return b.v ?? 1 } return 0 }
 export function nilTested(b: B | undefined): number { return isMaybe(b) ? (b === undefined ? 1 : !b ? 2 : 3) : 0 }
+// F8: `a && b` yields `a` only when it is falsy: the nil, `false`, "", 0 or NaN, and never the record, so nothing is asked of its tag there.
+const isText = (y: string | S): y is string | A => typeof y === "string" || y.v !== 5
+const isNumber = (y: number | S): y is number | A => typeof y === "number" || y.v !== 5
+const textTag = (y: string | A): string => (typeof y === "string" ? "t" + y : y._tag)
+const positive = (n: number): boolean => { if (n === 9) throw new Error("x"); return n > 0 }
+const given: A = { _tag: "A", v: 7 }
+export function andKinds(x: KS): string { if (isKA(x)) { const c = x && x; return kaTag(c) } return "none" }
+export function andText(x: string | S): string { if (isText(x)) { const c = x && x; return textTag(c) } return "none" }
+export function andNumber(x: number | S): string { if (isNumber(x)) { const c = x && x; return typeof c === "number" ? (c === 0 ? "zero" : "n") : c._tag } return "none" }
+export function andMaybe(x: KS | undefined): string { if (isMaybeKA(x)) { const c = x && x; return kaTagOr(c) } return "none" }
+export function andThrice(x: KS): string { if (isKA(x)) { const c = x && x && x; return kaTag(c) } return "none" }
+export function andPassed(x: KS): string { return isKA(x) ? kaTag(x && x) : "none" }
+export function andReturned(x: KS): KS { if (isKA(x)) return x && x; return false }
+export function andReturnedBranch(x: KS): KS { return isKA(x) ? x && x : false }
+export function andSucceed(x: KS): Effect.Effect<string> { return isKA(x) ? Effect.map(Effect.succeed(x && x), (y) => kaTag(y)) : Effect.succeed("none") }
+export function andDropped(x: KS): number { if (isKA(x)) { x && x; return 1 } return 0 }
+export function andTested(x: KS): number { return isKA(x) ? (x && x ? 1 : 2) : 0 }
+export function andFallible(x: KS, y: KS, n: number): string { return isKA(x) && isKA(y) ? kaTag(x && (positive(n) ? y : x)) : "none" }
+export function andFalseKind(x: string | boolean | S): string { const q = (y: string | boolean | S): y is string | A => true; if (q(x)) { const c = x && x; return textTag(c) } return "none" }
+export function andLackedKind(x: string | boolean | S, d: string | A): string { const q = (y: string | boolean | S): y is string | A => true; if (q(x)) { const c = x && d; return textTag(c) } return "none" }
+export function andAfter(s: S | undefined): string { if (isMaybeA(s)) { const c = s && given; return c?._tag ?? "u" } return "none" }
+export function andBefore(d: A | undefined, s: S): string { if (isA(s)) { const c = d && s; return c?._tag ?? "u" } return "none" }
+export function andBeforeAdded(d: Extra | undefined, b: B): number { if (isExtra(b)) { const c = d && b; return c?.v ?? 0 } return 9 }
+export function andAlways(s: S): string { if (isA(s)) { const c = s && given; return c._tag } return "none" }
+// F9: a dropped value of two records is no Lean value where neither arm is bound.
+export function droppedPure(s: S, n: number): number { if (isA(s)) { n > 0 ? s : given; positive(n) ? s : given; return 1 } return 0 }
+export function droppedOne(s: S | undefined, d: S): number { if (isMaybeA(s) && isA(d)) { s ? s : d; return 1 } return 0 }

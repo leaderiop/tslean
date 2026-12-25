@@ -235,7 +235,8 @@ function typedFunctions(expr: TsirExpr, e: Emission, ctx: DeclarationScope): Emi
   return { bindings: [...e.bindings, `let ${held} : ${tyOf(expr.type, ctx)} := ${render(e.doc)}`], doc: ident(held) }
 }
 
-/** The left operand of a `&&`, a `||` or a `??`. It lands at its flow site; one of a `&&` that has none is only tested (`logicLeftFlows`).
+/** The left operand of a `&&`, a `||` or a `??`. It lands at its flow site. One of a `&&` that has none (`logicLeftFlows`) lands nowhere
+ * as a whole: it is tested as it is held, and only what is falsy of it is yielded, at the type of the result ({@link falsyLogic}).
  * Lean reads the one of a `??` before the right one: where only the right one's functions have their type, a use of the value could
  * give the left one's another first (T-P6-190). */
 function emitLeft(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
@@ -656,9 +657,11 @@ export interface ConversionOverride {
    * those are converted to the elements of the literal (`[...s, null]` holds options, T-P6-153). */
   readonly listed?: boolean
   /** `false`: the value lands nowhere, and its consumer answers for what it takes of it. It reads one field, or the fields a spread
-   * needs, from the record the value is stored as, and checks each itself ({@link storedReceiver}, {@link checkedTags}); or it asks only
-   * for the truth of the left operand of a `&&` that never yields it. Any other value lands somewhere, at its own type when no place
-   * gives one, so a caller of {@link emitExpr} that says nothing gets the check. */
+   * needs, from the record the value is stored as, and checks each itself ({@link storedReceiver}, {@link checkedTags}); or it is a `&&`,
+   * which yields only what is falsy of its left operand, and no record is ({@link falsyLogic}); or it is a statement that drops
+   * the value. Each asks itself that the branches of the value are one record, where it is one Lean value ({@link heldRecord}). Any
+   * other value lands somewhere, at its own type when no place gives one, so a caller of {@link emitExpr} that says nothing gets the
+   * check. */
   readonly lands?: false
   /** The consumer gives the operand no type ({@link emitOperand}). */
   readonly read?: boolean
@@ -690,6 +693,8 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
   // At no flow site (an argument of a row of the Effect adapter, or of a call the catalogue does not type): its own type.
   const landing = override.to ?? (override.local === undefined ? undefined : assignedType(override.local, site?.to, ctx)) ?? site?.to ?? (override.lands === false ? undefined : expr.type)
   const own = checkHeldRecord(expr, landing, override.named === true || override.held === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
+  // A value that is only tested or compared is still one Lean value: its branches are one record.
+  if (override.held === true && valueBranches(expr) !== undefined) heldRecord(expr, ctx)
   if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
   const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
   // A tag that only the place says: a cast asserts it, or the parameter of a function a type predicate or a cast claims takes less.
@@ -2079,9 +2084,10 @@ function landingRecords(at: TsirType, ctx: DeclarationScope): readonly TsirType[
   return members.flatMap((m) => recordsOf(presentType(m, ctx), declsOf(ctx)).map((r): TsirType => ({ k: "ref", decl: r.id })))
 }
 
-/** The expressions one of which gives the value of `expr`: `undefined` for one that is none of its own operands. */
+/** The expressions one of which gives the record that is the value of `expr`: `undefined` for one that is none of its own operands. The
+ * left operand of a `&&` gives none: it is yielded when it is falsy, and a record is truthy (ECMA-262 §7.1.2). */
 function valueBranches(expr: TsirExpr): readonly TsirExpr[] | undefined {
-  return expr.k === "cond" ? [expr.then, expr.else] : expr.k === "logic" ? [expr.l, expr.r] : expr.k === "assumeCast" ? [expr.arg] : undefined
+  return expr.k === "cond" ? [expr.then, expr.else] : expr.k === "logic" ? (expr.op === "and" ? [expr.r] : [expr.l, expr.r]) : expr.k === "assumeCast" ? [expr.arg] : undefined
 }
 
 /** The record the Lean value is where a type predicate claims the present value is more (T-P6-223): `B` for `b: B` after
@@ -2090,8 +2096,8 @@ function valueBranches(expr: TsirExpr): readonly TsirExpr[] | undefined {
  * does not declare is not there ({@link requireField}), a value that lands where one is declared has no emission
  * ({@link checkHeldRecord}), and a name given to the value holds this record ({@link namedType}).
  *
- * A place holds the record its declared type names. A conditional, `&&`, `||`, `??` and a cast hold what their branches hold, which is
- * then one record: refused otherwise. `undefined` for a value that is the record its type names, and for one whose claim changes a field
+ * A place holds the record its declared type names. A conditional, `&&`, `||`, `??` and a cast hold what their branches hold
+ * ({@link valueBranches}), which is then one record: refused otherwise. `undefined` for a value that is the record its type names, and for one whose claim changes a field
  * it does have, which is checked where it is read ({@link claimedContainer}). */
 function heldRecord(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
   const claimed = presentType(expr.type, ctx)
@@ -2826,6 +2832,11 @@ function valueLogic(
   if (expr.op === "and" && tyOf(landed, ctx) !== tyOf(expr.type, ctx)) {
     return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
+  // A left operand with no flow site is held as its place stores it, which a type predicate may claim is more (T-P6-223).
+  if (expr.op === "and" && !logicLeftFlows(expr)) {
+    const [held, result] = [heldAs(expr.l, expr.l.type, ctx), heldAs(expr, expr.type, ctx)]
+    if (!sameLeanType(held, result, ctx)) return falsyLogic(l, held, r, result, ctx)
+  }
   // The binding is tested in the shape it landed in, not its TSIR type's (`landedTest`): `c || p` / `c && p` with a
   // `boolean` `c` and an optional result bind `some c` (T-BLT-32, T-FLOW-32), `n || p` binds `some n` (C01.26), `c || n`
   // binds `.boolean c` of a `Sum` (T-FLOW-32 F3), and the optional `a` of `a || b` binds `Option` of the result (F4).
@@ -2851,6 +2862,53 @@ function valueLogic(
   const leftLines = optionL ? [`${left}.getDM (${NARROW_FAIL})`] : [`pure ${left}`]
   const [thenLines, elseLines] = expr.op === "or" ? [leftLines, rLines] : [rLines, leftLines]
   return { bindings: [...bindings, ...conditionalBinding(bound, test, thenLines, elseLines)], doc: ident(bound.name) }
+}
+
+/** `a && b` where `a` is held at another Lean type, `held`, than the result, `result` (T-P6-223). It yields `a` only when it is falsy
+ * (ECMA-262 §13.13.1): the nil of an option, `false`, `""`, a zero or `NaN`. So `a` is read once as an option of the result, its falsy
+ * value or none when it is truthy, and `b` runs in the latter case only. A record is truthy: none is yielded, and what a type predicate
+ * claims of one is asked of no value here. A kind that `result` lacks is held by a false claim only: a model failure. */
+function falsyLogic(l: Emission, held: TsirType, r: Emission, result: TsirType, ctx: DeclarationScope): Emission {
+  const type = tyOf(result, ctx)
+  const falsy = ctx.names.fresh("and_l")
+  const bindings = [...l.bindings, `let ${falsy} : _root_.Option ${arg(raw(type))} ← ${falsyPart(arg(l.doc), held, result, ctx)}`]
+  if (r.bindings.length === 0) return { bindings, doc: raw(`(_root_.Option.getD ${falsy} ${arg(r.doc)})`) }
+  const [bound, present] = [ctx.names.fresh("and"), ctx.names.fresh("present")]
+  return {
+    bindings: [
+      ...bindings,
+      `let ${bound} : ${type} ← match ${falsy} with`,
+      `  | some ${present} => pure ${present}`,
+      "  | none => do",
+      ...indentBlock([...r.bindings, `pure ${arg(r.doc)}`], 4),
+    ],
+    doc: ident(bound),
+  }
+}
+
+/** The step that gives `value`, held at `held`, as an option of `result`: the value when it is falsy, none when it is truthy
+ * ({@link falsyLogic}). */
+function falsyPart(value: string, held: TsirType, result: TsirType, ctx: DeclarationScope): string {
+  const [decls, at] = [declsOf(ctx), declResolver(declsOf(ctx)).resolve(held)]
+  const [from, into] = [typeofUnionOf(presentType(held, ctx), decls), typeofUnionOf(presentType(result, ctx), decls)]
+  const optional = at.k === "option"
+  const v = ctx.names.fresh("falsy")
+  const pattern = (inner: string): string => (optional ? `some (${inner})` : inner)
+  const claimed = into === undefined ? [] : memberTags(into, decls)
+  const own = from === undefined ? [] : memberTags(from, decls)
+  const kinds = own.flatMap((tag, i) => {
+    if (!claimed.includes(tag)) return []
+    const truth = truthiness(v, from!.members[i]!, ctx) ?? refuse("TSL-E500", `the truthiness of a \`${tag}\` value is not decided by its static type`)
+    const ctor = pattern(`${typeofCtorName(ctx.lean, from!, tag)} ${truth === "true" ? "_" : v}`)
+    return [`  | ${ctor} => pure ${truth === "true" ? "none" : `(if ${truth} then none else some (${pattern(`${typeofCtorName(ctx.lean, into!, tag)} ${v}`)}))`}`]
+  })
+  return [
+    `match ${value} with`,
+    ...(optional ? ["  | none => pure (some none)"] : []),
+    ...kinds,
+    // The payload is a record, or one of the kinds the claim leaves out.
+    ...(from === undefined ? ["  | _ => pure none"] : own.some((tag) => !claimed.includes(tag)) ? [`  | _ => ${NARROW_FAIL}`] : []),
+  ].join("\n")
 }
 
 /** The truthiness test of the left operand of a value-returning `||` / `&&`, read in the shape the left operand LANDED in

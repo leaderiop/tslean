@@ -108,6 +108,21 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("succeedKinds ofKinds switched", KINDS),
   ...each("dropped", RECORDS),
   ...each("nilTested", [undefined, ...RECORDS]),
+  // F8: the left operand of a `&&`.
+  ...each("andKinds andThrice andPassed andReturned andReturnedBranch andSucceed andDropped andTested", KINDS),
+  ...each("andText", ["", "ab", ...TAGGED]),
+  ...each("andNumber", [0, NaN, 1, ...TAGGED]),
+  ...each("andMaybe", [undefined, ...KINDS]),
+  ...each("andFallible", KINDS, KINDS, [0, 1]),
+  ...each("andFalseKind", ["", "ab", false, ...TAGGED]),
+  ...each("andLackedKind", ["", "ab", false, ...TAGGED], ["cd", ...VARIANTS]),
+  ...each("andAfter", [undefined, ...TAGGED]),
+  ...each("andBefore", [undefined, ...VARIANTS], TAGGED),
+  ...each("andBeforeAdded", [undefined, { v: 1, z: 2 }], RECORDS),
+  ...each("andAlways", TAGGED),
+  // F9: a dropped value.
+  ...each("droppedPure", TAGGED, [0, 1]),
+  ...each("droppedOne", [undefined, ...TAGGED], TAGGED),
 ])
 
 /** The rows where the claim is false of a value that is rebuilt: a model failure, by what the claim says of the arguments. Every
@@ -115,6 +130,7 @@ const CASES = new Map<string, readonly Args[]>([
 type Fields = { readonly _tag?: unknown; readonly ok?: unknown; readonly v?: unknown }
 const claimed = (x: unknown): boolean => typeof x === "object" && x !== null && (x as Fields).v !== 5
 const wrongTag = (x: unknown): boolean => claimed(x) && (x as Fields)._tag !== "A"
+const claims = (x: unknown): boolean => typeof x === "boolean" || claimed(x)
 const noNumber = (x: unknown): boolean => claimed(x) && (x as Fields).v === undefined
 const notA1 = (x: unknown): boolean => wrongTag(x) || noNumber(x)
 const untagged = (x: unknown): boolean => typeof x === "object" && x !== null && (x as Fields)._tag !== "A"
@@ -159,6 +175,12 @@ const FAILS = new Map<string, (args: Args) => boolean>([
   ["kaDeep", ([x]) => x !== true && untagged((x as { readonly s: unknown }).s)],
   ["takesMaybe", ([s, t]) => t === true && untagged(s)],
   ...["succeedMapped", "succeedTest", "succeedYielded", "succeedInCallback", "succeedNamed", "succeedMaybe", "succeedKinds", "succeedAll", "failCaught", "failYielded", "portPassed", "ofTagged", "ofSecond", "ofMaybe", "ofKinds", "switched"].map((name) => [name, ([x]: Args) => wrongTag(x)] as const),
+  // The right operand lands at the union claimed.
+  ...["andKinds", "andText", "andNumber", "andMaybe", "andThrice", "andPassed", "andReturned", "andReturnedBranch", "andSucceed", "andDropped"].map((name) => [name, ([x]: Args) => wrongTag(x)] as const),
+  ["andFallible", ([x, y, n]) => claims(x) && claims(y) && x !== false && wrongTag(n === 1 ? y : x)],
+  ["andFalseKind", ([x]) => x === false || untagged(x)],
+  // A kind the union claimed lacks. The tag of a record is asked of no value: it is not yielded.
+  ["andLackedKind", ([x]) => x === false],
   ["succeedField", ([h]) => wrongTag((h as { readonly q: unknown }).q)],
 ])
 
@@ -173,7 +195,7 @@ const REFUSALS = new Map<string, string>([
   ...said("parameter namedRecord local nested nestedClaim element member loop chain asserted unknownField optionalField besideAnother byKey destructured closure", lacks("z", "B")),
   ...said("named namedElement assigned orNull either ofConstant", lacks("z", "B")),
   ...said("passed returned retyped retypedElement intoLocal intoField intoList intoKinds thrown spread constantRecord", lacks("z", "B")),
-  ...said("mixed mixedLeft", MIXED),
+  ...said("mixed", MIXED),
   ...said("tag tagTest tagPassed tagWidened unionTag unionTagTest unionReturned", lacks("_tag", "B")),
   ...said("otherUnion", ANOTHER),
   ...said("spreadTag spreadTagTest filterTag findTag everyTag listNamed listPassed memberTag fieldTag fieldTagTest fieldNamed fieldPassed resultTag mapTag", lacks("_tag", "B")),
@@ -182,10 +204,10 @@ const REFUSALS = new Map<string, string>([
   ...said("unionInside", "with the same Lean record"),
   ...said("unionInsideNamed variantInside variantInsideNamed", "which is not the same Lean type as `V`'s own variant record"),
   ...said("changedPassed changedNamed resultNamed", "to a type the model has no narrowing to"),
-  ...said("eitherLess", "a value that is a `S` in one branch and another record in the other has no emission"),
+  ...said("eitherLess droppedBranch droppedOr droppedNested testedBranch comparedBranch andLeftBranch", "a value that is a `S` in one branch and another record in the other has no emission"),
   ...said("kindField kindNamed kindPassed kindLanded", lacks("z", "B")),
   ...said("kindsPassed kindsOptional", lacks("z", "B")),
-  ...said("kaPassed kaNamed kaAnnotated kaAssigned kaBranch kaInField kaHeld kaFilter kaMember kaCast kaCastNamed kaCastRecord fnClaimed", lacks("_tag", "B")),
+  ...said("kaPassed kaNamed kaAnnotated kaAssigned kaBranch kaInField kaHeld kaFilter kaMember kaCast kaCastNamed kaCastRecord andUntagged fnClaimed", lacks("_tag", "B")),
   ...said("succeedAdded succeedShared succeedMember failAdded portAdded ofAdded", lacks("z", "B")),
   ...said("succeedTag succeedYielded succeedInCallback succeedNamed succeedEither succeedKinds failTag portTag ofTag", lacks("_tag", "B")),
   ...said("fnCast fnCastTagged fnNamed fnSecond fnKinds fnMapped fnResult fnRest fnRestInto fnRestFixed", "a function that a type predicate or a cast takes to a type the model has no narrowing to"),
@@ -207,7 +229,7 @@ const fixture = async (path: string): Promise<TsirModule> => {
 function term(v: unknown, type: TsirType, mod: TsirModule): string {
   switch (type.k) {
     case "num":
-      return `(TsLean.JsNum.int (${v as number}))`
+      return Number.isNaN(v) ? "TsLean.JsNum.nan" : `(TsLean.JsNum.int (${v as number}))`
     case "bool":
       return String(v)
     case "str":
@@ -279,6 +301,8 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
     const outcome = await lean(text.join("\n"), { name: "FieldAdded", runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
+    // The arm of a kind that is always truthy names nothing.
+    expect(outcome.output).not.toContain("`falsy")
     // Control: the tag the claim names is not the answer.
     const rejected = await lean([...text.slice(0, 4), control].join("\n"), { name: "FieldAddedControl", runTimeoutMs: 600000 })
     expect(rejected.output).toContain("did not evaluate to `true`")
