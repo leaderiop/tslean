@@ -5,7 +5,7 @@ export type N<T> = T | null | undefined
 export interface R { readonly v: unknown; readonly n: number }
 export interface Outer { readonly inner: R; readonly maybe?: R }
 export type Style = { readonly date: string } | { readonly time: string }
-export interface Styled { readonly style: Style; readonly pair: readonly [Style, number] }
+export interface Styled { readonly style: Style }
 const K = "v"
 
 function show(v: unknown): string { return v === undefined ? "undefined" : v === null ? "null" : typeof v === "string" ? v : typeof v }
@@ -51,8 +51,8 @@ export function ofElement(es: readonly R[]): string { return es[0]?.["v"] !== un
 // The other type a declared field carries: records with no tag, narrowed by `in` and read through either spelling.
 export function styled(s: Styled): string { return "date" in s["style"] ? s["style"].date : s["style"].time }
 export function styledByKeys(s: Styled): string { return "date" in s["style"] ? s["style"]["date"] : s["style"]["time"] }
-export function pairStyled(s: Styled): string { return "date" in s["pair"][0] ? s["pair"][0].date : s["pair"][0]["time"] }
-export function styledWhole(s: Styled): string { return "date" in s["style"] ? styled({ style: s["style"], pair: s.pair }) : "time" }
+function dated(s: Style): boolean { return "date" in s }
+export function styledWhole(s: Styled): boolean { return "date" in s["style"] ? dated(s["style"]) : false }
 
 // Computed by a constant.
 export const OF_LIST = size({ v: [1, 2], n: 0 })

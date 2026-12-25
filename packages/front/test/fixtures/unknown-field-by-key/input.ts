@@ -61,9 +61,8 @@ export const numeric = (e: { readonly 0: unknown }): string[] => (Array.isArray(
 
 // The type a field is declared at: records with no tag, tested by `in` at a field spelled by a key.
 export type Style = { readonly date: string } | { readonly time: string }
-export interface Styled { readonly style: Style; readonly pair: readonly [Style, number] }
+export interface Styled { readonly style: Style }
 const whole = (s: Style): boolean => "date" in s
 export const styleByKey = (s: Styled): boolean => "date" in s["style"]
 export const styleRead = (s: Styled): string => ("date" in s["style"] ? s["style"].date : "")
 export const stylePassed = (s: Styled): boolean => ("date" in s["style"] ? whole(s["style"]) : false)
-export const styleMember = (s: Styled): boolean => "date" in s["pair"][0]

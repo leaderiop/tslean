@@ -32,10 +32,10 @@ const ROWS: readonly Rows[] = [
   { fns: ["chainUndefined", "chainNull", "chainNotUndefined", "chainNotNull", "chainPresent", "chainSize", "chainMapped", "chainText", "chainAbsent"], values: RECORDS },
   { fns: ["nested", "nestedChain"], values: [...RECORDS.map((inner) => ({ inner })), ...RECORDS.map((maybe) => ({ inner: record("i"), maybe }))] },
   { fns: ["ofElement"], values: [[], ...RECORDS.map((r) => [r])] },
-  { fns: ["styled", "styledByKeys", "styledWhole", "pairStyled"], values: STYLES.flatMap((style) => STYLES.map((other) => ({ style, pair: [other, 1] }))) },
+  { fns: ["styled", "styledByKeys", "styledWhole"], values: STYLES.map((style) => ({ style })) },
 ]
 /** Functions that only show a value. */
-const HELPERS = ["show"]
+const HELPERS = ["show", "dated"]
 
 interface Emitted {
   readonly mod: TsirModule
@@ -67,8 +67,6 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return text(v as string)
     case "undef":
       return "()"
-    case "tuple":
-      return `(${type.elems.map((x, i) => term((v as readonly unknown[])[i], x, mod)).join(", ")})`
     case "array":
       return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
     case "option":

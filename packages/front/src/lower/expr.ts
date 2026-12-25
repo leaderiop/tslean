@@ -594,8 +594,8 @@ function placeSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
 
 /** The property the member access `node` reads, by its name (`o.f`, `o?.f`) or by a key the program fixes (`o["f"]`, `o?.[K]`,
  * T-P6-214): the checker narrows both spellings as one place, but has a symbol for a name only, so the key is looked up in the
- * receiver's type, its nils left out. `undefined` for any other node, and for a key the receiver declares no property at (an
- * element of an array). */
+ * receiver's type, its nils left out. `undefined` for any other node, a key the receiver declares no property at (an element of an
+ * array), and a member of a tuple, which the checker lists as a property and which is no field. */
 function memberSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
   if (node.kind === SyntaxKind.PropertyAccessExpression) return certain(() => ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name))
   if (node.kind !== SyntaxKind.ElementAccessExpression) return undefined
@@ -603,8 +603,9 @@ function memberSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
   const key = constantKeyValue(ctx, view.argumentExpression, 0)
   if (typeof key === "object") return undefined
   const receiver = certain(() => ctx.adapter.typeAt(view.expression))
-  const present = receiver === undefined ? undefined : certain(() => ctx.adapter.nonNullable(receiver))
-  return present === undefined ? undefined : certain(() => ctx.adapter.properties(present)).find((property) => ctx.adapter.symbolName(property) === String(key))
+  const record = receiver === undefined ? undefined : certain(() => ctx.adapter.nonNullable(receiver))
+  if (record === undefined || certain(() => ctx.adapter.typeFacts(record).has("tuple"))) return undefined
+  return certain(() => ctx.adapter.properties(record)).find((property) => ctx.adapter.symbolName(property) === String(key))
 }
 
 /** The open record the place `node` reads is declared at, absent or not, alone or beside primitives (T-P6-160). */
@@ -652,7 +653,7 @@ function isSpread(ctx: LowerContext, node: Node): boolean {
  * the present field: the translator unwraps it, and a wrong narrowing is a model failure. Any other receiver, one
  * that may be absent (`x?.f`), and a read at another type than the field's, is returned as it is (`narrowedOpenRecord`, `ownership/exact.ts`, refuses it). */
 function atOpenRecord(ctx: LowerContext, node: Node, obj: TsirExpr, name: string, read: TsirType): TsirExpr {
-  if (isTypeDiagnostic(obj.type) || isTypeDiagnostic(read) || obj.type.k === "option") return obj
+  if (isTypeDiagnostic(obj.type) || isTypeDiagnostic(read) || recordOf(obj.type, declarations(ctx.types)) === undefined) return obj
   const open = declaredOpenRecord(ctx, node)
   const slot = open?.fields.find((field) => field.name === name)
   if (open === undefined || slot === undefined) return obj
@@ -660,8 +661,8 @@ function atOpenRecord(ctx: LowerContext, node: Node, obj: TsirExpr, name: string
   return typeKey(held) === typeKey(read) ? { ...obj, type: { k: "ref", decl: open.id } } : obj
 }
 
-/** Is `node` (`o.f`, `o?.["f"]`, {@link memberSymbol}) a read of a property DECLARED as a required `unknown`, the field the type mapper maps to
- * the carrier in a holder record (T-P0-79)? Judged on the property's declaration, without lowering `o`: where `o`'s
+/** Is `node` (`o.f`, `o?.["f"]`, {@link memberSymbol}) a read of a property DECLARED as a required `unknown`, the field the type
+ * mapper maps to the carrier in a holder record (T-P0-79)? Judged on the property's declaration, without lowering `o`: where `o`'s
  * type is no holder record (an interface, an alias), it is refused TSL-E101 when `o` lowers. */
 function carrierFieldDeclared(ctx: LowerContext, node: Node): boolean {
   const symbol = memberSymbol(ctx, node)
@@ -1960,12 +1961,13 @@ function yieldsUnknownElements(ctx: LowerContext, receiver: Node): boolean {
     const checker = certain(() => ctx.adapter.typeAt(receiver))
     return declared !== undefined && isUnknownType(declared) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
   }
-  // The carrier field of a holder record (`frame.value` after `Array.isArray(frame.value)`, T-P0-79; `frame["value"]`,
-  // T-P6-214), or an element declared `unknown` (`xs[0]` after `Array.isArray(xs[0])`, T-P6-173), narrowed to an array.
+  // An element declared `unknown` narrowed to an array (`xs[0]` after `Array.isArray(xs[0])`, T-P6-173).
+  if (receiver.kind === SyntaxKind.ElementAccessExpression && narrowedUnknownElement(ctx, receiver)) return true
+  // The carrier field of a holder record narrowed to an array (`frame.value` after `Array.isArray(frame.value)`, T-P0-79), by its
+  // name or by a key (`frame["value"]`, T-P6-214).
   if (receiver.kind === SyntaxKind.PropertyAccessExpression || receiver.kind === SyntaxKind.ElementAccessExpression) {
     const checker = certain(() => ctx.adapter.typeAt(receiver))
-    if (carrierFieldDeclared(ctx, receiver) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true) return true
-    return receiver.kind === SyntaxKind.ElementAccessExpression && narrowedUnknownElement(ctx, receiver)
+    return carrierFieldDeclared(ctx, receiver) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
   }
   if (receiver.kind !== SyntaxKind.CallExpression) return false
   const call = receiver as unknown as { expression: Node; arguments: readonly Node[] }
