@@ -18,10 +18,18 @@ touches:
   - "packages/translate/test/generic-nil-alias.test.ts"
   - "packages/translate/test/fixtures/generic-nil-alias/**"
   - "fixtures/README.md"
+  - "packages/front/test/lower-panic.test.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "proof/TsLeanProofs/SchemaUnionWidening.lean"
+  - "proof/TsLeanProofs/MatcherUnion.lean"
+  - ".reports/tsl/drt/mutation.json"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-397                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-154 — a union through a generic alias of a nil
