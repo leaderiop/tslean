@@ -3,7 +3,7 @@ id: T-P6-149
 title: "A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === \"string\" ? t[0].length : 0` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf153-impl-T-P6-149
 claimed_at: 2026-12-25T02:12Z
 size: S
@@ -51,8 +51,8 @@ is emitted as `TsLean.JsString.length t.1`, and Lean rejects the module (`t.fst 
 - [x] `npx vitest run packages/translate/test/typeof-value-in-constants.test.ts` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `npx vitest run packages/translate` → exit 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or deferred to the sentinel, §9.2)
+- [x] `npx vitest run packages/translate` → exit 0
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A computed tuple index; an optional tuple member (`[string, unknown?]`, refused by the front end).
@@ -86,3 +86,21 @@ is emitted as `TsLean.JsString.length t.1`, and Lean rejects the module (`t.fst 
 - Deviations: 1. the row for a list uses a predicate `v is unknown[]`: `Array.isArray(t[0])` read in place is refused by the front end (TSL-E100), and so is `Array.isArray(xs[0])`; filed as T-P6-173. 2. `fixtures/README.md` added to the touches in the claim commit.
 - Open: a literal `["ab"]` at `[unknown]`, and `[["a", "b"], "c"]` at `[[string, unknown], string]`, have no conversion (TSL-E512; T-P6-74 models only the direct members of a tuple of two or more). Loud, not of this task; the fixture passes a value already typed `unknown` there.
 - Next: the reviewer runs the translate suite and merges (§9.2).
+
+### 2026-12-25T02:35Z · wf153-rev-T-P6-149 · review → done (approved)
+- Did: read the diff against the Deliverables, Out of scope and the touches on `main`; tracker diff empty. Rebased onto 365c78e22 without a conflict; everything under *Gate* ran on that tree.
+- Added by the reviewer (§9.2 rule 2): the function `tagged` in `refused.ts` and its row in "is refused at a type the carrier has no extraction for". `t[0] !== undefined && typeof t[0] === "number"` reads the member at `{} | null`. `main` emitted the constant `false` for the second test, so `tagged([3, "a"])` was "no" in Lean and "num" in Node: a wrong value, not only the ill-typed module that *Why* describes. This task makes it a loud refusal.
+- Probes: 12 further functions (`switch (typeof t[0])`, `||`, `for…of`, `filter`, template, `=== "go"`, `=== 3`, nested tests, a carrier landing) → what is emitted equals Node in the real Lean compiler. A read after a nil test, or after `typeof … === "object"`, is refused, as for an element of `unknown[]`; on `main` the tuple forms were refused, ill-typed or, as above, wrong. None of the probed functions that was right on `main` is refused now.
+- Mutations (hand-applied to `expr.ts`, 8 of 8 killed by `unknown-tuple-member-narrowing.test.ts`): an option type falls through → "is refused at a type" (only by the new row `tagged`); the clause of `isMonadic` dropped → "binds only at a kind"; an un-narrowed read binds → the same; `unaliased` dropped → the same; the bindings of the receiver dropped → "every constant" and the control; member 0 for every index → 3 tests; a nil type falls through → the control; the failure of `carrierAt` replaced by a default → "every constant" and the control.
+- Gate, on the rebased tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 258 files, 3945 passed (record 051e2e48ac839a3e)
+  - `npx vitest run` of `unknown-tuple-member-narrowing` and `typeof-value-in-constants` → exit 0
+  - the 8 cross-package files of the wave prompt (`tests/vitest-projects.test.ts` … `packages/front/test/adapter-effect.test.ts`) → exit 0, 312 passed
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-149`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each
+  - the static steps of §9.2 rule 3 → exit 3 (their pass); check-steps `74-corpus-lean` and `88-census-generality-fresh` → exit 0
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Deviations of the implementer: 1 to 4 accepted. `Array.isArray(t[0])` in place is T-P6-173.
+- Regenerated artifacts (R4): none listed, none changed
+- Baseline-only: no full run (§9.2)
+- Flakes: none
+- Follow-up: T-P6-175 (a nil test narrows an element of `unknown` values, and its next read is refused), filed on `main`.
