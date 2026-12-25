@@ -3,7 +3,7 @@ id: T-P6-224
 title: "`T[k]` with `k: \"a\" | \"b\"` on a `const` object literal whose fields are `unknown` is refused TSL-E101"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf179-impl-T-P6-224
 claimed_at: 2026-12-25T22:20Z
 size: S
@@ -82,3 +82,22 @@ is refused: "an `unknown` value used as the operand of a cast". `literalUnionKey
 - Deviations: 1. `touches` +`literal-union-keyed-record-access.test.ts` in the claim commit: it pins the type of the failing arm. 2. The draft was written on T-P6-215's unmerged branch while the hub was full, then moved to `main` when T-P6-215 was blocked; nothing of T-P6-215 is in the diff. T-P6-215 changes the callers of `carrierFieldDeclared` and will meet this change on its rebase; the draft passed these tests there.
 - Open: T-P6-247 filed (a field named `0` read after a test is bound as `let 0_some_3`, which Lean rejects; older, any spelling). T-P6-248 filed (`Array.isArray(t[k])` beside a `string` or a mutable list leaves a union of lists, refused; rows `mixedSize`, `mixedMapped` in `refused.ts`). A field with no conversion into the carrier (a record, a `Date`, a function, a union of primitives) beside an `unknown` one stays TSL-E512, as where such a value is passed at `unknown`; T-P6-218 has the record.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-25T22:40Z · wf179-rev-T-P6-224 · review → in-progress (changes requested)
+- Verdict: changes requested. Every form of the Goal (a field declared `unknown`) is right; the arm rule this diff adds is general for one kind only.
+- [ ] **F1. `memberReadType` narrows an arm only when the read has exactly ONE kind** (`others.length > 0` → the declared type). A test that leaves several kinds is still refused by the translator with the same error the single-kind arms had (TSL-E512, "`T | undefined` → … has no conversion"), where `t.a` is admitted. The handoff does not say so. Refused, with `k: "a" | "b"` on a `const` literal:
+  - `{ a: string | undefined; b: number }`: `t[k] !== undefined ? t[k] : "none"` (`str | undefined → StringOrNumber`)
+  - `{ a: string | number | undefined; b: number }`: the same test
+  - `{ a: string | number | boolean; b: string }`: `typeof t[k] !== "boolean" ? t[k] : "none"`
+  - `{ a: string | null | undefined; b: string | undefined }`, and both fields `string | null | undefined`: `t[k] !== undefined ? t[k] : "u"`
+
+  Same cause, so it belongs here (quality rule), not in a new task. The rule is the intersection of the kinds the field holds with the kinds of the read: all held kinds kept → declared; none → no arm; one → that member; every kind of the read → the read's type; one present kind and a nil → an option of it. A throwaway prototype of exactly this in `memberReadType` admits all five, 408 Node-vs-Lean rows pass, and the tests of this task and of T-P6-23 stay green (43 passed). A strict subset of several non-nil kinds that is not the read's whole set has no declaration to name: decide it (name the union, or a located refusal) and state it in the handoff.
+- [ ] **F2.** Add Node-vs-Lean rows for these forms (translate) and arm-type rows (front), and kill a mutant of each case of the intersection. The doc comments of `memberReadType` and `literalUnionKeyedRead` ("narrowed to one kind of value") change with the rule.
+- [ ] **F3 (minor).** Replacing `unaliased(type, decls)` by `type` in `kindsOf` survives. An alias of `string | undefined` and of `string` gives the same TSIR either way (the type mapper resolves it): add a row that needs the call, or say why it stays.
+- Acceptance re-run on the branch rebased onto 52408dd5f: the two task test files with `literal-union-keyed-record-access` → exit 0, 40 passed; `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158), `gen-loop-examples --check` → exit 0.
+- Gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-224` (12 paths) → exit 0; steps 10, 12, 70, 73, 74, 82, 84 → exit 0. No tracker in the diff. The pre-merge gate was not run (not approving).
+- Probes: 360 Node-vs-Lean rows on forms the fixture does not have (`switch (typeof t[k])`, a template, an element read, `satisfies`, three keys of three types, `??`, `!`, a lying predicate, enum and boolean literals, a record beside a number) → exit 0. Each `unknown` form still refused is refused for `t.a` too (`as string`, `=== 2`, `filter`, `Record<K, unknown>`, an asserted optional receiver).
+- Mutations: 12 applied, 9 killed (fallback at the read's type, off-kind arm kept, no narrowing, carrier rule on every field, carrier declaration on every field, `null` option under `?.`, optional field, arm order, no option under `?.`). Survivors: F3, and two guards of `receiverProperty` (tuple, `nonNullable`) that this diff only moved from T-P6-214.
+- Deviations: 1, 2, 3 and 5 accepted. 4 (a field with no conversion into the carrier stays TSL-E512) accepted: it is refused wherever such a value is passed at `unknown`.
+- Baseline-only: not judged (no full check, §9.2).
+- Next: the implementer closes F1 to F3; the next review repeats steps 1 to 4 for the new diff, then runs the pre-merge gate.
