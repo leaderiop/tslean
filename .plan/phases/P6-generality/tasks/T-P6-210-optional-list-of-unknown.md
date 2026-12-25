@@ -3,7 +3,7 @@ id: T-P6-210
 title: "`xs?.[0]` on `unknown[] | undefined` is refused TSL-E101 where `xs[0]` on `unknown[]` is accepted"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf176-impl-T-P6-210
 claimed_at: 2026-12-25T12:26:55Z
 size: S
@@ -55,7 +55,7 @@ is refused: "an `unknown` value used as the object of an element read". The `ind
 - [x] `npx vitest run packages/front/test/optional-list-of-unknown.test.ts packages/translate/test/optional-list-of-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each nil, an empty list, an element `null` and an element `undefined`
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The `?.` forms on a receiver with both nils (T-P6-207).
@@ -94,3 +94,22 @@ is refused: "an `unknown` value used as the object of an element read". The `ind
   2. The work waited about three hours for T-P6-154, which held the census file.
   3. The wave prompt spoke of a reviewer's change request; there was none, this is the first implementation.
 - Open: filed T-P6-213 (`d[k]` of a `Record<string, unknown>`), T-P6-214 (`e["v"]` after a test), T-P6-215 (`v[0]` after `Array.isArray(v)`), T-P6-216 (tuples under `?.`, and the length of a tuple that holds `unknown`), T-P6-217 (`return xs[0]` as `unknown` with `noUncheckedIndexedAccess` off). All loud, all refused with no nil too, except the tuple member. `xs ?? []` and `xs!` over `unknown` values stay refused, as `TSL-E101` states.
+
+### 2026-12-25T16:59Z · wf176-rev-T-P6-210 · review → done (approved, §9.2)
+- Diff read against Deliverables, Out of scope and the instructions: one rule (`presentType`) for elements, tuple members, lengths and fields, and one emission of an absent `unknown` field. Tracker diff empty; `check-plan.mjs --touches-diff T-P6-210` → exit 0. Rebased onto `main` `cbb0ba48b` without a conflict.
+- Deviations judged: (1) the touches were amended on `main`, and the translator edit is needed (mutants M8 to M11 below fail in Lean or against Node); (2) the T-P0-46 pins were conservative by their own text, and the reads they held now have Node-vs-Lean rows; (3) the census was replayed by step 71, byte-identical.
+- Acceptance, re-run on the rebased tree: the two test files and `unknown-passthrough-params.test.ts` → exit 0, 84 passed; `gen-tsir-goldens.mjs --check` → exit 0.
+- Independent mutants: 13 of 13 killed.
+  - `unknown-uses.ts`: M1 option not looked through; M2 element with no shape check; M3 field with no shape check; M4 length of a tuple; M5 payload alias kept; M12 no record arm; M13 any name on a list
+  - front `expr.ts`: M6 `carrierField` ignores the option; M7 `carrierFieldDeclared` false under `?.`
+  - translate `expr.ts`: M8 absent record as `null`; M9 carrier arm for every field; M10 kind not extracted; M11 bindings dropped
+- Throwaway probes (not committed), about 80 forms; those that extract were run in Node and `#guard`ed in Lean, except the reads of a tagged union and of the record that holds one, a returned closure and an `async` function, whose Lean was only elaborated (my harness had no term for their values): `includes`, `map`, `some`, `filter`, `slice`, `at` under `?.`, conditional receivers, `switch (typeof r?.v)`, every narrowed kind, stored in a record, a union with and without a tag, a nested record, an optional list field, four constants. No wrong value among the rows. Every chained form that stays refused is refused with no nil too, or has its known located `TSL-E500` (a tuple member: T-P6-216; a `null` field read through a chain). `xs?.includes(v)` of two objects is a model failure, as `xs.includes(v)` is.
+- R4: no regenerated artifact changes (goldens, corpus, loop examples `--check` → exit 0; digest test → exit 0).
+- Pre-merge gate on the rebased tree:
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `drt-mutation.mjs --check-fresh` → exit 0
+  - the static steps of §9.2 rule 3 → exit 3 (its pass); steps 71 (both), 72, 73, 75, 88 → exit 0
+  - the source guards → exit 0; the eight named test files of the wave prompt → exit 0
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 10286 passed
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0; `heavy: RECORDED npx vitest run packages/translate → exit 0, 4126 passed (4126), files 295 passed (295); record d6f3959ccb6f24a3, tree de1a55fd71d0c686, 467 s, ended 2026-12-25T16:58:50.324Z`
+- `main` moved during the gate by one plan-only commit (`73c61b73d`): nothing to run again.
+- Full check: deferred to the sentinel (§9.2). Baseline-only: yes. Flakes: none.
