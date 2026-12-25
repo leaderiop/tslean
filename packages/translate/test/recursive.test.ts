@@ -193,8 +193,11 @@ describe("array methods with a callback use the monadic facade (T-P0-29)", () =>
     const m = mod(P, [node], [fn(P, "names", [["t", NODE]], listOfStr, [{ k: "return", value: call("lib:es/ReadonlyArray#prototype.map", listOfStr) }])])
     expect(funText(m)).toContain("TsLean.Array.mapM (fun (r : TsLeanCorpus.M.Record_Node) => do")
     expect(funText(m)).toMatch(/\) t\.kids\n/)
+    // A `filter` by no type predicate is typed at its receiver's elements: another element type is a narrowing (T-P6-134).
+    const listOfNode = { k: "array", elem: NODE, readonly: false } as TsirType
     for (const [model, fnName] of [["filter", "filterM"], ["some", "someM"], ["every", "everyM"]] as const) {
-      const one = mod(P, [node], [fn(P, "f", [["t", NODE]], model === "filter" ? listOfStr : { k: "bool" }, [{ k: "return", value: call(`lib:es/Array#prototype.${model}`, model === "filter" ? listOfStr : { k: "bool" }) }])])
+      const result = model === "filter" ? listOfNode : ({ k: "bool" } as TsirType)
+      const one = mod(P, [node], [fn(P, "f", [["t", NODE]], result, [{ k: "return", value: call(`lib:es/Array#prototype.${model}`, result) }])])
       expect(funText(one)).toContain(`TsLean.Array.${fnName} (fun`)
     }
   })
