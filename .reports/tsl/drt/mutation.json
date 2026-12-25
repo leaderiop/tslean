@@ -3,7 +3,7 @@
   "profile": "pr",
   "seed": 1592606800,
   "casesPerFunction": 200,
-  "corpus": "0336e74997149a24",
+  "corpus": "6d6f888669230b27",
   "postState": {
     "program": "synthetic",
     "targets": {
@@ -23236,8 +23236,8 @@
       "op": "str-eq-negate",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 101,
-      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
-      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) != (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
+      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
+      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) != (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
@@ -23258,8 +23258,8 @@
       "op": "str-eq-negate",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 101,
-      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
-      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) != (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
+      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
+      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) != (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
@@ -23280,8 +23280,8 @@
       "op": "drop-left-or",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 101,
-      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
-      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
+      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
+      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
@@ -23302,8 +23302,8 @@
       "op": "drop-right-or",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 101,
-      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
-      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")))",
+      "original": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) || ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")))",
+      "mutated": "return (((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")))",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
@@ -23324,8 +23324,8 @@
       "op": "if-negate",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 107,
-      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) then",
-      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\"))) then",
+      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\")) then",
+      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectRef\"))) then",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
@@ -23346,8 +23346,8 @@
       "op": "if-negate",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 111,
-      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectIdRef\")) then",
-      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectIdRef\"))) then",
+      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectIdRef\")) then",
+      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"SubjectIdRef\"))) then",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
@@ -23368,8 +23368,8 @@
       "op": "if-negate",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 114,
-      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")) then",
-      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\"))) then",
+      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\")) then",
+      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ResourceRef\"))) then",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
@@ -23390,8 +23390,8 @@
       "op": "if-negate",
       "file": "lean/TsLeanCorpus/Apps/SchemaUnionWidening.lean",
       "line": 118,
-      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ActionRef\")) then",
-      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_UnionSubjectIdRefActionRefSubjectRefResourceRefLiteralRefᵤ002D452eca6cd728.tsTag ref) == (TsLean.JsString.ofUtf16 \"ActionRef\"))) then",
+      "original": "if ((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ActionRef\")) then",
+      "mutated": "if ¬(((TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef.tsTag ref) == (TsLean.JsString.ofUtf16 \"ActionRef\"))) then",
       "status": "uncompared",
       "modules": [
         "apps/schema-union-widening.ts"
