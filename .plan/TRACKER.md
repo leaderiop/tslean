@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 24 |
-| `claimed` | 11 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 561 |
+| `done` | 562 |
 | `dropped` | 20 |
 | **total** | **624** |
 
@@ -670,7 +670,7 @@ Sizes: S = 281, M = 260, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-194](phases/P6-generality/tasks/T-P6-194-string-enum-members-are-values.md) | The TSIR of a string enum holds its member names, not its values: the codec rejects every real value of `enum Color { Red = "red" }` | front | S | ★ | T-P6-186 |  | `done` | wf168-impl-T-P6-194 |
 | [T-P6-195](phases/P6-generality/tasks/T-P6-195-get-then-push-over-an-enum-key.md) | The get-then-push update of a local map keyed by a union of string literals or a string enum is refused TSL-E313 | front | S |  | T-P6-186 |  | `claimed` | wf169-impl-T-P6-195 |
 | [T-P6-196](phases/P6-generality/tasks/T-P6-196-idle-worker-exit-passes-the-gate.md) | The DRT gate passes a module that exits its idle worker | drt | S | ★ | T-P6-193 |  | `todo` | — |
-| [T-P6-197](phases/P6-generality/tasks/T-P6-197-loop-over-an-array-claimed-nils.md) | A loop over an array a false predicate claims holds only nils reads each element as that nil | translate | S | ★ | T-P6-191 |  | `claimed` | wf168-impl-T-P6-197 |
+| [T-P6-197](phases/P6-generality/tasks/T-P6-197-loop-over-an-array-claimed-nils.md) | A loop over an array a false predicate claims holds only nils reads each element as that nil | translate | S | ★ | T-P6-191 |  | `done` | wf168-impl-T-P6-197 |
 | [T-P6-198](phases/P6-generality/tasks/T-P6-198-unknown-element-after-a-nil-test.md) | An element of `unknown[]` or a tuple member of type `unknown`, passed whole, bound to a name or given to `Array.isArray` after a nil test of it, is refused TSL-E500 | translate | S |  | T-P6-175 |  | `todo` | — |
 | [T-P6-199](phases/P6-generality/tasks/T-P6-199-omitted-required-void-argument.md) | A call that omits a required parameter of type `void` is refused | translate | S |  | T-P6-165 |  | `claimed` | wf169-impl-T-P6-199 |
 | [T-P6-200](phases/P6-generality/tasks/T-P6-200-merged-enum-with-a-refused-part.md) | A string enum declared in two parts, one of which holds `1e999`, is extracted at its uses with the values of the other part alone | front | S |  | T-P6-194 |  | `claimed` | wf169-impl-T-P6-200 |
