@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -214,3 +214,24 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Deviations: 1. The front suite was not run again: this round adds one branch and deletes nothing (§9.2 rule 1); it is the reviewer's.
 - Open: T-P6-244 filed (critical path, the translator, the same on `main`): a member claimed of a union of literals is emitted as the model's own projection (`x.toBool` is `TsLean.JsString.toBool`), because the refusal of T-P6-223 lists TSIR kinds. `litDeclared` and `setDeclared` here are extracted and reach it.
 - Next: review.
+
+### 2026-12-25T21:49Z · wf180-rev-T-P6-206 · review → in-progress (changes requested)
+- Reviewed 5ec561e40 (base b5a2cf518, the head of `main`). F5 is fixed as asked. One defect of the same function is left.
+- Findings:
+  - [ ] **F6 (defect, a wrong meaning is accepted).** An added member is admitted when the claimed type is an interface of the program that **extends** the library's type. `ownsMember` reads `adapter.properties(part)`, which lists the inherited members too, so what the program adds to `String` passes as declared by the interface:
+    ```ts
+    declare global { interface String { readonly toBool: boolean } }
+    interface MyStrZ extends String { readonly z: number }
+    const isLitS = (x: "a" | "b"): x is ("a" | "b") & MyStrZ => x === "a"
+    export function a3(x: "a" | "b"): boolean { return isLitS(x) ? x.toBool : false }  // extracted, and emitted: `if isLitS_2 then x.toBool else false`
+    ```
+    The value is `TsLean.JsString`, so this is `TsLean.JsString.toBool`: the defect this task closes. Extracted too: `x.toBool` on `string & MyStrZ` (also with `?.`), `x.based` there (`String extends Based`), `x.isEmpty` on `readonly number[] & MyArrZ`, on `MyArrZ` alone (`x is MyArrZ`), on a generic `G<number>` with `G<T> extends ReadonlyArray<T>`, and on `GG<T> extends G<T>`, and `x.own` on `Lit & RO` with `RO extends Object`. The translator refuses the `str` and `array` ones (T-P6-223), not the unions of literals. `main` extracts the same; T-P6-244 would refuse the emission, but the question "does the program's type declare it?" is this task's.
+    The general rule: an object has the members its own declaration has, and those a type it extends has by the same rule; from a library type it extends it inherits no added member. A redeclared member (`interface MyStrR extends String { readonly toBool: true }`) is its own, also through a second interface.
+    Tried here, then reverted: a query `baseTypes` in the adapter (`getBaseTypes()` of the target of a reference, or of the type itself: a reference such as `G<number>` answers nothing on its own), and in `ownsMember`, with `property` the one named `name` in `properties(part)`: no property → no; no base type, or the parent symbol of `property` is the symbol of `part` → yes; else `bases.some((base) => ownsMember(ctx, base, name))`. Every form above is then refused TSL-E214; `x.z`, `x.length`, `x.toBool` of `MyStrR` and of an interface that extends it stay extracted; `library-container-names`, `class-member-kinds`, `refused-class-record-row` and `field-added-by-predicate` pass (221). The parent symbol alone is not enough: `based` has the parent `Based`, which is no type of the library.
+    Add rows for each form (refused and extracted), the new contained reads in the panic rows and in the sweep, and the mutants: base walk off, redeclaration test off, target of a reference not taken.
+- Commands: `library-container-names`, `types`, `lower-panic`, `string-or-array-unions`, `string-or-date-union`, `tsapi`, `field-added-by-predicate` → exit 0, 434 passed; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-206` → exit 0; no tracker in the diff; `rg referenceName packages/front/src` → a local variable of `map-type.ts` alone. The suite and the pre-merge gate were not run (a bounce, §9 step 2).
+- Mutations (reviewer, `library-container-names`), all killed: the intersection branch off (11 rows), `some` → `every` (10), an intersection owns every member (14), the library test of `ownsMember` off (8), the intersection fact not tested (61).
+- Probes: 47 functions, with the outcome on `main` beside each. Besides F6: `string & {}`, `string & Object`, `string & (String & Z)`, `string & (Z | W)` with an added member are refused; `interface … extends` of `Error`, `Date`, `RegExp`, `Set`, `Object` and `Array` as a parameter, and classes that extend them, are refused by their own codes, as on `main`.
+- Deviations: both accepted (the suite left to the reviewer, §9.2 rule 1; the panic declaration in `branded-string-intersection`, amended on `main`).
+- Baseline-only: no failure seen.
+- Next: fix F6, then review.
