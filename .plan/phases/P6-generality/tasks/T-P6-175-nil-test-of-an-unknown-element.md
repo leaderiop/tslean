@@ -3,7 +3,7 @@ id: T-P6-175
 title: "`xs[0] !== null && xs[0] !== undefined` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E500"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: wf167-impl-T-P6-175
 claimed_at: 2026-12-25T07:14Z
 size: S
@@ -54,9 +54,9 @@ The refusal is loud. Before T-P6-149 the tuple forms did worse: `member` was ill
 3. Any other use of the read at `{}` keeps its refusal. Move the function `tagged` of the fixture of T-P6-149 to a row with a value.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/unknown-element-nil-test.test.ts packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0: both nils in both orders, then `typeof`, Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/translate/test/unknown-element-nil-test.test.ts packages/translate/test/unknown-tuple-member-narrowing.test.ts` → exit 0: both nils in both orders, then `typeof`, Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `npx vitest run packages/translate` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
@@ -65,3 +65,24 @@ The refusal is loud. Before T-P6-149 the tuple forms did worse: `member` was ill
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T07:29Z · wf167-impl-T-P6-175 · in-progress → review
+- Did: `packages/translate/src/expr.ts`: new `testedCarrier`. The operand of a nil test (`===` / `!==` against a nil, on either side; the TSIR forms `isNull` / `isUndef`) and of a `typeof`, when it reads an `unknown` element, tuple member or property at a type that is no kind of the carrier, is typed at the carrier. It binds nothing (a property read keeps its own `getProp`). `isMonadic` agrees. A read at a kind (a nil included) is still extracted and checked, so a false claim of a nil stays a model failure (T-P6-191). New test and fixture `unknown-element-nil-test`; `tagged` left `refused.ts` of T-P6-149 and is a row there; `refusedTypeof` of T-P6-100 is now the row `undefThenTag` with Node's value.
+- Red first: `member`, `element` and `tagged` were refused `TSL-E500` (`an unknown element read at option has no narrowing of the carrier`) before the change; the mutant `no carrier` below is that state.
+- Acceptance:
+  - `npx vitest run packages/translate/test/unknown-element-nil-test.test.ts packages/translate/test/unknown-tuple-member-narrowing.test.ts packages/translate/test/unknown-element-names.test.ts` → exit 0, 17 passed (the third file by the amended touches)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `npx vitest run packages/translate` → not run: the reviewer's suite (§9.2)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Affected tests: `npx vitest run --maxWorkers=4` over `unknown*`, `array-of-nils-into-unknown`, `shadowed-unknown-narrowing`, `tuples`, `tested-claimed-nil`, `typeof-value-in-constants`, `typeof-of-narrowed-option`, `present-index-narrowing`, `mutation-expr-s01` to `s10` and seven files of `tests/` (33 files) → exit 1, 482 passed, 1 failed: the pin of `refusedTypeof` in `unknown-element-names`. Only that test and its fixture changed after it, and the file then passed (above).
+- Gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `check-plan` → 0; `check-plan --touches-diff T-P6-175` → 0; `gen-loop-examples --check` → 0; `run-check --step 74-corpus-lean 75-lake-corpus 12-fixture-types 13-idiom-freeze 82-lean-seam 83-builtin-ids 84-translate-imports 85-extract-callers` → all passed; `tsl-census --corpus generality --check` → 0.
+- Tree: `57d68e9db3598c31a9e44f1d0732eceb58dfabae` before this entry; base `abe8edc11`
+- Baseline-only: not measured (no full check, §9.2)
+- Probes: 15 mutants of the new code, 15 killed. In `unknown-element-nil-test` or `unknown-tuple-member-narrowing`: no carrier; no member; no element; left operand never / always; right operand never / always; no `typeof`; no `isNull`; no `isUndef`; every test operator (`Array.isArray` too); `isMonadic` of the member and of the element as before. Two survived the first run and got rows: the carrier also at a kind → "has an emission everywhere, and the read binds nothing" (`claimedNull`); any index read → "every constant holds Node's value" (`TYPED`).
+- Regenerated artifacts: unchanged
+- Hub: `packages/translate/src/expr.ts` shared 2/2 with T-P6-197: clean (`git merge-tree` exit 0)
+- Flakes: none
+- Evidence: the commits of this branch
+- Deviations: 1. touches amended on `main` with `unknown-element-names.test.ts` and its `input.ts` (a pin of the old refusal). 2. The rule also covers a property of an `unknown` object (`v[k]`), which goes through the same function. 3. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8).
+- Open: T-P6-198 filed: the read passed whole, bound to a name, or given to `Array.isArray` after a nil test is still refused `TSL-E500`.
+- Next: the reviewer runs the `packages/translate` suite and the static steps of §9.2 rule 3.
