@@ -30,11 +30,14 @@ touches:
   - "packages/translate/test/mutation-model-run-stmts.test.ts"
   - "packages/translate/test/model-run.test.ts"
   - "packages/translate/test/fixtures/constant-from-plain-object/**"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "packages/translate/test/es-global-functions.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-398
 ---
 
 # T-P6-222 — the reference run does not charge the units of a text Lean unfolds
