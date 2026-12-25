@@ -3,7 +3,7 @@ id: T-P6-195
 title: "The get-then-push update of a local map keyed by a union of string literals or a string enum is refused TSL-E313"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf169-impl-T-P6-195
 claimed_at: 2026-12-25T08:23Z
 size: S
@@ -50,9 +50,9 @@ export function grouped(xs: readonly AB[]): Map<AB, AB[]> {
 - `mapGetOf` and `desugarMapWriteBacks` in `packages/front/src/lower/receiver-mutation.ts` (it has no declaration table today), their caller in `packages/front/src/lower/module.ts`; EL-COMP-007 §4a
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/union-keyed-maps.test.ts` → exit 0: `grouped` moves from the refusals to a row run in Node and `#guard`ed
-- [ ] the `--check` of the goldens, corpus and loop generators → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/union-keyed-maps.test.ts` → exit 0: `grouped` moves from the refusals to a row run in Node and `#guard`ed
+- [x] the `--check` of the goldens, corpus and loop generators → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -60,3 +60,28 @@ export function grouped(xs: readonly AB[]): Map<AB, AB[]> {
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T08:30Z · wf169-impl-T-P6-195 · in-progress → review
+- Did: `receiver-mutation.ts`: `mapGetOf` takes the program's declarations and accepts a key that is an enum declaration (`isPrimitiveKey`: a union of string literals or a string enum, whose values are strings) beside a primitive; `module.ts` passes `declarations(ctx.types)`. Fixture rows `grouped`, `entriesGrouped`, `groupedColors` (`unshift`), `groupedWide` (an enum key into a `Map<string, …>`), and a fourth wrong row in the control. The former refusal `grouped` (over pairs) is now the row `entriesGrouped`; `regrouped` (the key is assigned) stays `TSL-E313`. EL-COMP-007 revision 1.43 §4a, CCR-EL-393.
+- Acceptance:
+  - `npx vitest run packages/translate/test/union-keyed-maps.test.ts` exit 0, 10 passed
+  - `gen-tsir-goldens.mjs --check` exit 0 (53 identical); `gen-corpus-lean.mjs --check` exit 0 (158 identical); `gen-loop-examples.mjs --check` exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-195`, `check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs`: exit 0 each
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`: exit 0 each
+  - `npx vitest run --maxWorkers=4` over the `receiver-mutation`, `map-get-ownership`, `ownership-integration`, `t-trk-49-map-read`, `external-and-callback-mutation` (front) and `local-builder-rebinding`, `lambda-builders`, `fresh-shapes` (translate) tests: exit 0, 323 passed
+  - these runs were made before the last rebase, which brought in plan commits only
+- Tree: 61280261b8b98ef3bd912fb719dfc00084819915 (before this entry); base dd523b230317e8d275bafea1752497d8d5f9fef3
+- Baseline-only: not measured, no full check under §9.2
+- Probes: 5 mutations, 5 killed, each alone:
+  - the enum branch removed → `every row agrees with Node` and 3 more of `union-keyed-maps`
+  - its test inverted (`!== "enum"`) → the same 4
+  - an empty declaration table at the call in `module.ts` → the same 4
+  - `isPrimitiveType` removed → 3 of `local-builder-rebinding` (`union-keyed-maps` alone does not kill it)
+  - `!assigned.has(get.key)` removed → `regrouped is refused TSL-E313`
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: none
+- Deviations: none
+- Open: T-P6-201 filed: `m.size` beside a write-back refuses the map, although EL-COMP-007 §4a lists it as admitted. It is so on `main` with a `string` key too.
+- Next: accepting any reference as a key (not only an enum) was not tried as a mutant: a map key is only a string, a number, a boolean, a literal or an enum (`isEsMapKey`), and a branded string and `string | number` were probed and are refused earlier (`TSL-E108`, `TSL-E113`).
