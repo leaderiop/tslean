@@ -3,9 +3,9 @@ id: T-P6-161
 title: "`xs.find(claims)` with a type predicate gives the claimed variant's tag, a wrong value; a data field of the result is rejected by Lean"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf153-impl-T-P6-161
+claimed_at: 2026-12-25T00:31Z
 size: S
 priority: critical-path
 depends_on: [T-P6-145]
