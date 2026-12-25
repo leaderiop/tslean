@@ -3,7 +3,7 @@ id: T-P6-172
 title: "A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf158-impl-T-P6-172
 claimed_at: 2026-12-25T02:27Z
 size: S
@@ -53,9 +53,9 @@ T-P6-161 added `Run.holds` for the elements of a `filter` and a `find`; a local,
 2. Check the value read against the type the read is narrowed to, where the emission narrows it. A tag read of a narrowed value reads the stored tag and does not fail.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0, against the real Lean compiler, with constants whose predicate is true
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0, against the real Lean compiler, with constants whose predicate is true
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -63,3 +63,22 @@ T-P6-161 added `Run.holds` for the elements of a `filter` and a `find`; a local,
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T03:10Z · wf158-impl-T-P6-172 · in-progress → review
+- Did: `Run.claims` (`packages/translate/src/model-run.ts`) checks the value of a local, a `for…of` element, a constant, a field, a tuple member and an array element against the type the read is narrowed to: a kind or kinds, one variant, some variants, an intersection with a variant, and one nil of a `T | null | undefined`. It follows the emission where nothing is narrowed: a tag read or `_tag` test takes the stored tag (`tagged`), and truthiness, nil and `typeof` tests of an option read it where it is held (`held`, `compared`, `testsHeld`). New `narrowed-constant.test.ts` and its fixture (47 constants refused, 94 emitted), provenance row, `SPAWNING_TESTS` entry.
+- Red first: on the unchanged source the first version of the fixture had 17 constants emitted that Lean rejected (locals, fields, array elements, options; one variant, some variants, kinds). Tuple members were not measured red then: their literals were refused (T-P6-166's subject), so the fixture builds the pair in a function. The control test now holds the red for all four places: with the reference run off, Lean rejects exactly the 47 refused constants.
+- Acceptance:
+  - `npx vitest run packages/translate/test/narrowed-constant.test.ts` → exit 0, 2 passed, real Lean compiler; the emitted constants are `#guard`ed with Node's values
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - hand-applied mutants → all killed, see Probes
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Gates (final tree): the task test, 20 more translate files (model-run, model-run-forms, constant-*, mutation-model-run-*, mutation-stmt-constants, typeof-value-in-constants, unknown-elements-in-constants, narrowing-find, narrowing-filters, narrowed-to-some-variants, narrowed-to-nil) and `tests/vitest-projects.test.ts` → exit 0, 22 files, 849 passed; `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `--touches-diff T-P6-172` 0; `gen-loop-examples --check` 0; the ten static steps of §9.2 rule 3 → exit 3 (their pass).
+- Tree: 08933deec7e1 (before this entry); base cfc0301f9
+- Baseline-only: yes for what was run (no failure); no package suite was run, it is the reviewer's
+- Probes: one mutant per new guard and argument, each inverted or removed. Final list: 56 killed, 0 survive (55 in the full run from a green baseline; `index undefined` survived it and is killed by the added `trueElementLetOption`; the `set` arm of `for…of` survived too and was removed, the front refuses a set whose elements could be narrowed, `TSL-E205`/`TSL-E304`). An earlier batch of 18 is not counted: its baseline was red.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the control test
+- Deviations: 1. a false claim to a nil is not judged (`claims`): the emission fails it only where it does not land at the declared option, which needs the flow site → T-P6-180. 2. A false cast of a union (`u as A`, `x as string`) has the same symptom and is not a predicate read → T-P6-180.
+- Open: T-P6-179 (critical-path, not caused here): `typeof x === "string"` of an option a false predicate claimed to one kind is `true` in Lean where Node says `false`, a silent wrong value of `expr.ts`, in functions as in constants. The run answers as Node, so such a constant is still emitted with the wrong value; the fixture holds no row for it.
+- Next: `testsHeld` mirrors when a `&&` / `||` value has an emission (`expr.ts#valueLogic`). A change there shows in the control test.
