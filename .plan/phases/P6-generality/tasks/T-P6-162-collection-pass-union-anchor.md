@@ -3,9 +3,9 @@ id: T-P6-162
 title: "The collection pass still looks for the union of a refused `Object.prototype` field, which no longer reaches it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf153-impl-T-P6-162
+claimed_at: 2026-12-25T00:31Z
 size: S
 priority: normal
 depends_on: [T-P6-147, T-P6-148]
