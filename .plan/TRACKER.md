@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 44 |
-| `claimed` | 7 |
+| `todo` | 43 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -684,7 +684,7 @@ Sizes: S = 311, M = 270, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-208](phases/P6-generality/tasks/T-P6-208-result-annotated-with-a-variant.md) | A function whose result is annotated with a type alias that is a variant of a union gets another record than the variant, and a return of its call as the union is rejected by Lean | front | S |  | — |  | `todo` | — |
 | [T-P6-209](phases/P6-generality/tasks/T-P6-209-constant-from-a-plain-object.md) | A constant read from a string-keyed plain object (`const B = A["q"]`) is emitted and rejected by Lean | translate | S |  | — |  | `done` | wf176-impl-T-P6-209 |
 | [T-P6-210](phases/P6-generality/tasks/T-P6-210-optional-list-of-unknown.md) | `xs?.[0]` on `unknown[] \| undefined` is refused TSL-E101 where `xs[0]` on `unknown[]` is accepted | front | S |  | — |  | `done` | wf176-impl-T-P6-210 |
-| [T-P6-211](phases/P6-generality/tasks/T-P6-211-core-names-not-rooted.md) | `xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it | translate | S |  | — |  | `todo` | — |
+| [T-P6-211](phases/P6-generality/tasks/T-P6-211-core-names-not-rooted.md) | `xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it | translate | S |  | — |  | `claimed` | wf176-impl-T-P6-211 |
 | [T-P6-212](phases/P6-generality/tasks/T-P6-212-schema-union-text-mapper.md) | The text mapper of an Effect `Schema.Union` constant (`mapSchemaUnionMembers`) is no longer reached: delete it, or name the type that needs it | front | S |  | T-P6-154 |  | `todo` | — |
 | [T-P6-213](phases/P6-generality/tasks/T-P6-213-read-of-a-record-of-unknown.md) | A property read of a `Record<string, unknown>` (`d[k]`, `d.q`) is refused TSL-E101 | front | S |  | — |  | `todo` | — |
 | [T-P6-214](phases/P6-generality/tasks/T-P6-214-unknown-field-by-a-literal-key.md) | `e["v"]` of a field declared `unknown` is refused after a test where `e.v` is accepted | front | S |  | — |  | `done` | wf177-impl-T-P6-214 |

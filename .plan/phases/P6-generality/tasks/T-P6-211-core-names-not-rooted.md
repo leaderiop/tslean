@@ -3,9 +3,9 @@ id: T-P6-211
 title: "`xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf176-impl-T-P6-211
+claimed_at: 2026-12-25T20:51:20Z
 size: S
 priority: normal
 depends_on: []
@@ -13,12 +13,15 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/facade.ts"
+  - "packages/translate/src/lean-names.ts"
+  - "packages/translate/test/core-name-guard.test.ts"
+  - "packages/translate/test/support/core-heads.ts"
+  - "packages/translate/test/name-capture.test.ts"
   - "packages/translate/test/cross-module-ref.test.ts"
   - "packages/translate/test/fixtures/cross-module-ref/core-heads/**"
   - "packages/translate/test/mutation-expr-s07.test.ts"
-  - "lean/TsLeanCorpus/**"
-  - "packages/cli/test/golden/corpus.report.digest.json"
-  - ".reports/tsl/drt/mutation.json"
+  - "packages/translate/test/mutation-names-lean-names.test.ts"
+  - "packages/translate/test/nested-option.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
