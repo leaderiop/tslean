@@ -51,6 +51,7 @@ const ROWS: readonly Row[] = [
   ...each(["subUnion", "twice"], KINDS),
   ...each(["textsOf", "firstTextOf"], [u, ...TEXTS.map((us) => ({ us }))]),
   ...each(["firstPresentTextOf"], [u, ...TEXT_OPTIONS.map((us) => ({ us }))]),
+  ...each(["firstAbsentOf"], [u, ...OPTIONS.map((us) => ({ us }))]),
   ...each(["discardedOf"], [u, { us: ["a", 1] }]),
   ...each(["kept"], [[], [["a"], [], ["b", "c"]]]),
   ...each(["dates", "notDates", "firstDate"], DATES),
@@ -58,6 +59,7 @@ const ROWS: readonly Row[] = [
   ...each(["points", "pointsWritten"], POINTS),
   ...each(["as", "asWritten", "bs", "notB", "notBList", "notBWritten", "ownRecord", "firstA", "firstNotB"], SHAPES),
   ...each(["oks"], [[], [{ ok: true, v: 1 }, { ok: false, e: "x" }, { ok: true, v: 2 }]]),
+  ...each(["again"], [[], [{ k: "y", s: "" }, { k: "x", n: 1 }]]),
   ...each(["notY"], [[], [{ k: "x", n: 1 }, { k: "y", s: "" }, { k: "z", b: true }]]),
   ...each(["present", "absent", "firstPresent", "firstAbsent"], OPTIONS),
   ...each(["presentText", "presentUnion", "notNumber", "firstPresentText", "firstNotUndefined"], TEXT_OPTIONS),
@@ -78,6 +80,8 @@ const ROWS: readonly Row[] = [
   lied("liedPresent", [1]),
   ...each(["liedAbsent"], [[u, 3]]),
   lied("liedAbsent", [u, 1]),
+  ...each(["liedAbsentOf"], [u, { us: [3, u] }]),
+  lied("liedAbsentOf", { us: [1] }),
   ...each(["liedNotNull"], [[u, 1]]),
   lied("liedNotNull", [1, null]),
 ]
@@ -161,6 +165,8 @@ describe("a filter or find that narrows its elements (T-P6-134)", () => {
     const outcome = await lean(probe(e, ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))), { name: "NarrowingFiltersProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
+    // One kind or variant is one application of its function, with no block around it.
+    expect(e.text).toMatch(/mapM \(fun kept_\d+ => \(\S+\.tsAs_a kept_\d+\)\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\) filterM_/)
   })
 
   it("control: a guard claiming another list, and one claiming that a false predicate returns, are rejected by the same probe", { timeout: 900000 }, async () => {
@@ -179,6 +185,6 @@ describe("a filter or find that narrows its elements (T-P6-134)", () => {
     const outcomeOf = (fn: string): unknown => translation.declarations.get(`v:${DIR}/refused.ts#${fn}`)
     const none = expect.stringContaining("narrows the elements to a type the model has no narrowing to")
     expect(outcomeOf("intersection")).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("an intersection of its `a` member with a record the union does not hold") })
-    for (const fn of ["literalField", "member", "memberFound", "otherField", "otherRecord"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: none })
+    for (const fn of ["literalField", "member", "memberFound", "otherField", "otherRecord", "recursive"]) expect(outcomeOf(fn), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: none })
   })
 })

@@ -1874,12 +1874,12 @@ function elementNarrowing(from: TsirType, to: TsirType, ctx: DeclarationScope): 
 
 /** The function from a value of the tagged union `declared` to the option of the union `to` of some of its variants
  * (`u.k !== "b"`): each kept variant rebuilt with `to`'s constructor, `none` for the others. `undefined` when `to` is no
- * tagged union whose variants are all `declared`'s, each the same Lean record (a record holds every field of the member but
- * the tag, so the two unions then have one tag field). */
+ * tagged union whose variants are all `declared`'s, each of one canonical shape in both (each union has variant records of
+ * its own; a record holds every field of the member but the tag, so the two unions then have one tag field). */
 function variantsNarrowing(declared: UnionDecl, to: TsirType, ctx: DeclarationScope): string | undefined {
   const target = unionOf(to, declsOf(ctx))
   if (target === undefined) return undefined
-  const own = (v: UnionDecl["variants"][number]): boolean => declared.variants.some((d) => d.tag === v.tag && (d.record === v.record || sameShape(d.record, v.record, ctx)))
+  const own = (v: UnionDecl["variants"][number]): boolean => declared.variants.some((d) => d.tag === v.tag && sameShape(d.record, v.record, ctx))
   if (!target.variants.every(own)) return undefined
   const arms = target.variants.map((v) => `| ${ctorName(ctx.lean, declared, v.tag)} v => some (${ctorName(ctx.lean, target, v.tag)} v)`)
   // A wildcard arm only for the variants the target lacks: Lean rejects a redundant alternative.
@@ -2894,8 +2894,8 @@ function emitOptionalChainCall(
   const bound = bindMonadic("chain", "", ctx)
   const value = ctx.names.fresh("res")
   const plain = call.monadic ? (joined ? `(_root_.Option.join ${value})` : value) : term
-  const kept = narrowing !== undefined && result !== "unit" ? ctx.names.fresh("present") : undefined
-  const run = call.monadic ? [`let ${result === "unit" ? "_" : value} ← ${applied}`, ...(kept !== undefined ? [`let ${kept} ← ${narrowing!(plain)}`] : [])] : []
+  const kept = narrowing !== undefined ? ctx.names.fresh("present") : undefined
+  const run = call.monadic ? [`let ${result === "unit" && kept === undefined ? "_" : value} ← ${applied}`, ...(kept !== undefined ? [`let ${kept} ← ${narrowing!(plain)}`] : [])] : []
   const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${kept ?? plain})` : `pure ${kept ?? plain}`
   return {
     bindings: [

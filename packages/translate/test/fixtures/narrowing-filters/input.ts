@@ -9,6 +9,9 @@ export type Shape =
 /** Two of the three variants, declared: a tagged union of its own in the model. */
 export type NotB = Extract<Shape, { k: "a" | "c" }>
 export type Tri = { readonly k: "x"; readonly n: number } | { readonly k: "y"; readonly s: string } | { readonly k: "z"; readonly b: boolean }
+export type Two = { readonly k: "x"; readonly n: number } | { readonly k: "y"; readonly s: string }
+/** Every variant of `Two`, declared again. */
+export type Again = Extract<Two, { k: "x" }> | Extract<Two, { k: "y" }>
 export type Flag = { readonly ok: true; readonly v: number } | { readonly ok: false; readonly e: string }
 
 // A union of primitives.
@@ -48,6 +51,7 @@ export function bs(us: readonly Shape[]): Extract<Shape, { k: "b" }>[] { return 
 export function notB(us: readonly Shape[]): number { return us.filter((u) => u.k !== "b").length }
 export interface OwnA { readonly k: "a"; readonly n: number }
 export function ownRecord(us: readonly Shape[]): OwnA[] { return us.filter((u): u is OwnA => u.k === "a") }
+export function again(us: readonly Two[]): Again[] { return us.filter((u): u is Again => u.k === "x") }
 export function notY(us: readonly Tri[]) { return us.filter((u) => u.k !== "y") }
 export function oks(us: readonly Flag[]): number[] { return us.filter((u) => u.ok).map((u) => u.v) }
 
@@ -77,6 +81,7 @@ export function firstPresentText(us: readonly (string | number | undefined)[]): 
 export function firstTextOf(o: { readonly us: readonly (string | number)[] } | undefined): string | undefined { return o?.us.find((u) => typeof u === "string") }
 export function firstPresentTextOf(o: { readonly us: readonly (string | number | undefined)[] } | undefined): string | undefined { return o?.us.find((u) => typeof u === "string") }
 export function discardedOf(o: { readonly us: readonly (string | number)[] } | undefined): number { o?.us.filter((u) => typeof u === "string"); return 1 }
+export function firstAbsentOf(o: { readonly us: readonly (number | undefined)[] } | undefined): undefined { return o?.us.find((u): u is undefined => u === undefined) }
 export function firstOr(us: readonly (string | number)[]): string { return us.find((u) => typeof u === "string") ?? "none" }
 export function firstNotUndefined(us: readonly (string | number | undefined)[]): string | number | undefined { return us.find((u) => u !== undefined) }
 
@@ -86,6 +91,7 @@ export function liedA(us: readonly Shape[]): Extract<Shape, { k: "a" }>[] { retu
 export function liedPresent(us: readonly (string | number | undefined)[]): string[] { return us.filter((u): u is string => u !== 3) }
 export function liedNotB(us: readonly Shape[]): NotB[] { return us.filter((u): u is NotB => u.k !== "a") }
 export function liedAbsent(us: readonly (number | undefined)[]): undefined[] { return us.filter((u): u is undefined => u !== 3) }
+export function liedAbsentOf(o: { readonly us: readonly (number | undefined)[] } | undefined): undefined { return o?.us.find((u): u is undefined => u !== 3) }
 export function liedNotNull(us: readonly (number | null | undefined)[]): (number | undefined)[] { return us.filter((u): u is number | undefined => us.length > 0) }
 export function liedFind(us: readonly (string | number)[]): string | undefined { return us.find((u): u is string => u !== "") }
 
