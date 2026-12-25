@@ -594,6 +594,9 @@ export interface ConversionOverride {
   /** The consumer reads the operand where it is held (its truthiness, its nils, its `typeof` tag): an option of a union
    * the checker narrowed stays the option of the declared union, at {@link heldType} (T-P6-97). */
   readonly held?: boolean
+  /** The operand is the spread item of an array literal: a set lands as the array of its values in insertion order, and
+   * those are converted to the elements of the literal (`[...s, null]` holds options, T-P6-153). */
+  readonly listed?: boolean
 }
 
 /** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
@@ -604,7 +607,10 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
   const read = emitExprInner(expr, ctx)
-  const emitted = override.held === true ? read : narrowedPayload(expr, read, ctx)
+  const value = override.held === true ? read : narrowedPayload(expr, read, ctx)
+  const elem = override.listed === true && expr.type.k === "set" ? expr.type.elem : undefined
+  const from: TsirType = elem === undefined ? expr.type : { k: "array", elem, readonly: true }
+  const emitted = elem === undefined ? value : { bindings: value.bindings, doc: raw(setValues(arg(value.doc), elem)) }
   // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
   // builder, emitted from the call itself, is the builder's value and lands nowhere else.
   const site = ctx.rebindings.has(expr) ? undefined : siteOf(ctx.flows, takenReadOf(expr)?.call ?? expr)
@@ -614,7 +620,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
   const to = override.to ?? site.to
   if (heldNilLands(expr, to, ctx)) return read
-  const converted = conversion(expr.type, to, at, ctx)
+  const converted = conversion(from, to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
   return applyConversion(emitted, converted, ctx)
 }
@@ -1256,14 +1262,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         run = []
       }
       for (const item of expr.items) {
-        // `[...set]` takes the set's values itself (below): the set is not converted to the array type.
-        const e = emitExpr(item.value, ctx, item.k === "spread" && item.value.type.k === "set" ? { to: item.value.type } : {})
+        const e = emitExpr(item.value, ctx, { listed: item.k === "spread" })
         pushAll(bindings, e.bindings)
         if (item.k === "spread") {
           if (run.length > 0) flush()
-          // `[...set]` iterates the set's values in insertion order: the
-          // spread contributes a `List` of the set's elements, not the set.
-          segments.push(item.value.type.k === "set" ? setSpread(arg(e.doc), item.value.type.elem, item.value, expr.type, ctx) : arg(e.doc))
+          segments.push(arg(e.doc))
         } else {
           run.push(render(e.doc))
         }
@@ -2855,15 +2858,6 @@ function mapEntries(map: string, key: TsirType): string {
  * `setKey(T)` builds, so the other constructors cannot occur. */
 function setValues(set: string, elem: TsirType): string {
   return `(_root_.List.filterMap (fun k => match k with | ${setKey(elem)} x => some x | _ => none) (TsLean.JsSet.values ${set}))`
-}
-
-/** The set spread `[...set]` as a segment of an array literal of type `literal`: the set's values, converted to the elements
- * of the literal (`[...s, null]` holds options) as a spread array is (T-P6-153). A pair with no conversion is refused. */
-function setSpread(set: string, elem: TsirType, value: TsirExpr, literal: TsirType, ctx: DeclarationScope): string {
-  const at: ConversionSite = { rule: "element", path: siteOf(ctx.flows, value)?.path ?? "items" }
-  const converted = conversion({ k: "array", elem, readonly: true }, literal, at, ctx)
-  if (converted instanceof TranslatorRefusal) throw converted
-  return arg(applyConversion(pure(raw(setValues(set, elem))), converted, ctx).doc)
 }
 
 /** The built-in `length` row for a receiver type: the array row, or the string
