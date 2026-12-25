@@ -3,7 +3,7 @@ id: T-P6-170
 title: "A write through a field of a new program object changes a constant the model keeps"
 phase: P6
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: S
@@ -63,3 +63,8 @@ T-TRK-58 closed the neighbouring case, a program class whose own `get()` was tak
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T02:45Z · wf157-impl-T-TRK-58 · todo → dropped (delivered by T-TRK-58)
+- T-TRK-58 carries this rule itself (its review, finding F1): the catalogue-derived `CONTAINER_READS` would have made more programs of this class accepted, so the rule could not wait for a later task. `freshContainer` takes `new C()` for an empty container only when `C` is a built-in constructor; `newAllocates` is unchanged for `freshOwned`.
+- The witness above is refused (`witnessRead` in `packages/translate/test/container-reads.test.ts`), `k.x = {…}` on a new object stays accepted (`replacedRead`), and the mutant back to `newAllocates` is killed. The other rows are in the T-TRK-58 handoff.
+- Dependents: T-P6-174 now waits for T-TRK-58, and T-P6-EXIT waits for T-P6-174 in place of this task.

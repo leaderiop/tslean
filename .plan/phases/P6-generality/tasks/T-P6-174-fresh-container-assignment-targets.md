@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-170]
+depends_on: [T-TRK-58]
 human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
@@ -41,7 +41,7 @@ export const f = (n: number): number => F.A + n
 
 `containerUse` takes an element access of the container for a read unless it is the left side of a binary assignment. In a pattern or a for-of head its parent is something else, so the stored constant is not seen and the container still counts as fresh.
 
-T-P6-170 is the neighbouring case (what a new program object holds); it does not touch this function.
+T-P6-170 is the neighbouring case (what a new program object holds); it is delivered in T-TRK-58, with its rows in `container-reads.test.ts`, and does not touch this function.
 
 ## Read first
 - `containerUse`, `freshContents`, `writesTarget` in `packages/front/src/lower/module-init.ts`
@@ -52,7 +52,7 @@ T-P6-170 is the neighbouring case (what a new program object holds); it does not
 3. Controls that are refused today and stay so: `c["push"](F)`, a method of the literal that stores through `this`, a callback that stores through its array argument.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/fresh-container-targets.test.ts packages/translate/test/fresh-object-fields.test.ts packages/translate/test/module-statements.test.ts packages/translate/test/container-reads.test.ts` → exit 0; the witnesses are refused, a read `c[k]` and a store `c[k] = {…}` stay accepted
+- [ ] `npx vitest run packages/translate/test/fresh-container-targets.test.ts packages/translate/test/module-statements.test.ts packages/translate/test/container-reads.test.ts` → exit 0; the witnesses are refused, a read `c[k]` and a store `c[k] = {…}` stay accepted
 - [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
 - [ ] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
