@@ -3,7 +3,7 @@ id: T-P6-211
 title: "`xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf176-impl-T-P6-211
 claimed_at: 2026-12-25T20:51:20Z
 size: S
@@ -49,9 +49,9 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
 3. The corpus text changes (three files hold the form today): regenerate the corpus and the digest, and follow D-22 M1 to M5 for the DRT mutation report.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/cross-module-ref.test.ts` → exit 0, red before the fix
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node scripts/drt-mutation.mjs --check-fresh` → exit 0 after regeneration; the digest's claims part is unchanged (PROTOCOL §8 R3)
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/cross-module-ref.test.ts` → exit 0, red before the fix
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `node scripts/drt-mutation.mjs --check-fresh` → exit 0 after regeneration; the digest's claims part is unchanged (PROTOCOL §8 R3)
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -59,3 +59,36 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T21:02Z · wf176-impl-T-P6-211 · in-progress → review
+- Did:
+  - `expr.ts` `emitIndex` writes `_root_.Option.bind`; the `Reflect.has:unknown` row of `facade.ts` writes `_root_.Option.getDM`. The source scan finds no third dotted name.
+  - `lean-names.ts`: `Except` joins `EMITTER_VOCABULARY`. The codecs write it with one component, so a module `outer.ts` that declares `Except` captured it in the codecs of `outer/inner.ts` ("Application type mismatch", measured). The rule for a name with one component is T-P2-40's: the declaration is renamed. No emitted text changes.
+  - The guard, `core-name-guard.test.ts` with `support/core-heads.ts`. It holds no list of core names: it rejects every dotted name whose head has the shape of a module's namespace component, in the literals of `packages/translate/src/**` (TypeScript's scanner, substitutions included) and in the emitted corpus; the fixtures are checked in `name-capture.test.ts`. It also checks that each unqualified name a codec reads is vocabulary.
+  - `core-heads` fixture: the element read of a list and of a text, `k in v`, and `outer.ts` with `outer/inner.ts`.
+  - Pins of the old text updated: `mutation-expr-s07`, `nested-option`; `mutation-names-lean-names` pins the vocabulary.
+- Acceptance:
+  - `npx vitest run --maxWorkers=4` on 43 files, `cross-module-ref.test.ts` included (the task's tests, `mutation-expr-s*`, the tests of names, facade and codecs, the `*guard*` files) → exit 0, 944 passed. Before the source changes, the two `core-heads` tests of `cross-module-ref` failed; with the two heads rooted and `Except` not yet vocabulary, the Lean one still failed.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `node scripts/drt-mutation.mjs --check-fresh` → exit 0, corpus 6d6f888669230b27
+  - `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → 1 passed (the digest is unchanged)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-211` (16 paths, all inside), `gen-tsir-goldens --check`, `gen-loop-examples --check` → exit 0 each
+  - `node scripts/run-check.mjs --step` with the 17 static steps of §9.2 rule 3 → exit 3 (its pass), 17 ok
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Tree: one commit on `main` b8642438e, then this entry. The 43 files and the gates ran before a rebase over one commit that changes only a task file; the digest test and the mutants ran after it.
+- Baseline-only: not measured (no full check, §9.2)
+- Probes: 19 mutants run, 19 killed, 0 survivors.
+  - `Option.bind` bare; `Option.getDM` bare as `fn`; the same in `names` → "no literal of the translator's sources …" (the first two also → both `core-heads` tests, Lean included)
+  - `_root_.Option.${combinator}` bare → the literals test and the corpus test
+  - `"Option" + ".join"` (joined from two literals) → `name-capture` "over every translator fixture"
+  - `Except` out of the vocabulary → "a name with one component …", and the `core-heads` Lean test
+  - the guard itself: the property-name exemption off, the form-id exemption for any function or any text, backticks kept, `.lean` kept, substitutions lost, regular expressions not rescanned, comments kept, quoted names kept, locals ignored → "the source check …" or "the emitted-text check …"
+- Hub: `expr.ts` with T-P6-216: clean (`git merge-tree`, before that rebase). `facade.ts`: no co-holder.
+- Regenerated artifacts: unchanged
+- Flakes: `nested-option.test.ts` "every row agrees with Node" failed once in a run of 6 files right after the draft moved to a `main` with a changed `lean/TsLean`; the assertion printed the warnings of the `lake build` it had started. It passed alone (load 52) and in the 43-file run (load 21 at its end). The load of the failing run was not recorded.
+- Evidence: none
+- Deviations:
+  1. Instruction 3 (regenerate the corpus, the digest and the DRT report) did not apply: the corpus holds no bare head today, so those paths left the touches in the claim.
+  2. The claim added `lean-names.ts`, the guard and three test files to the touches.
+  3. The change was drafted in a detached worktree while the hub `expr.ts` was full, and applied to the branch after the claim.
+- Open: the source check cannot judge a head that is itself a `${…}` or a name joined from two literals; it is found where a corpus or fixture program emits it, as the fifth mutant shows. No bare name of that kind is known.
+- Next: review.
