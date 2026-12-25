@@ -827,19 +827,16 @@ export function mapAliasTargetNode(
     const typeName = reference.typeName
     const refSymbol = typeName === undefined ? undefined : certain(() => ctx.adapter.symbolAt(typeName))
     const refName = refSymbol === undefined ? undefined : ctx.adapter.symbolName(refSymbol)
-    // Only the module's top-level enum is keyed by its name (T-P6-66): `Tones.Level` is not the refused top-level `Level`.
-    if (refName !== undefined && caches(ctx).refusedEnums.has(refName) && isOwnTopLevel(ctx, refSymbol!)) {
-      return typeDiagnostic(ctx, "TSL-E114", at, `enum ${refName}`)
-    }
-    // The name keys declared types only: an enum member (`Kind.Point`) shares its name with no declaration (T-P6-05).
     // Only a top-level declaration of the module is keyed by its name (T-P6-66): `NS.Point` is not the module's `Point`.
-    if (refName !== undefined && caches(ctx).ids.has(refName) && !ctx.adapter.symbolFacts(refSymbol!).has("enumMember") && isOwnTopLevel(ctx, refSymbol!)) {
+    if (refName !== undefined && caches(ctx).ids.has(refName) && isOwnTopLevel(ctx, refSymbol!)) {
       return { k: "ref", decl: caches(ctx).ids.get(refName)! }
     }
+    // The library's containers, never a declaration of the program that shares a name with one: a member of an enum
+    // (`Kind.Record`), an alias of a namespace (T-P6-205).
     if (
-      refName === "Map" || refName === "ReadonlyMap" || refName === "Set" ||
+      (refName === "Map" || refName === "ReadonlyMap" || refName === "Set" ||
       refName === "ReadonlySet" || refName === "Record" || refName === "Array" ||
-      refName === "ReadonlyArray"
+      refName === "ReadonlyArray") && isEsDeclaration(ctx.adapter, refSymbol!)
     ) {
       const members = reference.typeArguments === undefined
         ? undefined

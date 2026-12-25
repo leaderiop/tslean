@@ -347,27 +347,37 @@ function ownerCollection(ctx: TypeMapContext, file: SourceFile): OwnerCollection
 const topLevelStatementsOf = new WeakMap<SourceFile, ReadonlySet<Node>>()
 
 /** Whether `symbol` is declared by a top-level statement of the module whose types this context collects (T-P6-66). Its name
- * caches (`ids`, `aliases`, `refusedEnums`, `namedAliases`, `unreadable`) are filled from those statements only, so a symbol
+ * caches (`ids`, `aliases`, `namedAliases`, `unreadable`) are filled from those statements only, so a symbol
  * declared only inside a namespace or a function of the module, or in another module, is never one of their entries,
- * whatever name it shares with one: keyed by declaration, not name. An enum member is judged by its enum: the checker gives
- * it the enum of the file that declares it, without the parts of other files, so a part another file adds to an enum of the
- * module counts as the module's (`enumParts`, T-P6-200). */
+ * whatever name it shares with one: keyed by declaration, not name. An enum member is declared by no statement, so it is
+ * never one either (its enum may be refused: `refusedEnumUse`). */
 export function isOwnTopLevel(ctx: TypeMapContext, symbol: SymbolRef): boolean {
-  const adapter = ctx.adapter
-  const owner = adapter.symbolFacts(symbol).has("enumMember") ? certain(() => adapter.parentSymbol(symbol)) : symbol
-  if (owner === undefined) return false
   let statements = topLevelStatementsOf.get(ctx.sourceFile)
   if (statements === undefined) topLevelStatementsOf.set(ctx.sourceFile, (statements = new Set(ctx.sourceFile.statements ?? [])))
   const own = statements
-  const enumParts = caches(ctx).enumParts
-  return certain(() => adapter.declarationsOf(owner)).some((declaration) => own.has(declaration) || enumParts.has(declaration))
+  return certain(() => ctx.adapter.declarationsOf(symbol)).some((declaration) => own.has(declaration))
+}
+
+/** The refusal of a type whose symbol is an enum the collection refused, or a member of one (T-P6-205): decided by the enum's
+ * declaration, so another enum, or a member of another, that shares a name is not met. The checker gives a type of a
+ * one-member enum the member as its symbol, and gives a member the enum of the file that declares it, without the parts of
+ * other files: `refusedEnums` holds every part. */
+export function refusedEnumUse(ctx: TypeMapContext, symbol: SymbolRef, at: Node): Diagnostic | undefined {
+  const { adapter } = ctx
+  const refused = caches(ctx).refusedEnums
+  if (refused.size === 0) return undefined
+  const member = adapter.symbolFacts(symbol).has("enumMember")
+  const owner = member ? certain(() => adapter.parentSymbol(symbol)) : symbol
+  if (owner === undefined || !certain(() => adapter.declarationsOf(owner)).some((declaration) => refused.has(declaration))) return undefined
+  const name = adapter.symbolName(owner)
+  return typeDiagnostic(ctx, "TSL-E114", at, member ? `enum member ${name}.${adapter.symbolName(symbol)}` : `enum ${name}`)
 }
 
 /** Whether a name-cache entry for `name` is the declaration of `symbol` (T-P6-66): the name is cached, and the symbol is the
  * module's top-level declaration it was cached from. A name no cache holds asks the checker nothing. */
 export function ownsNameKey(ctx: TypeMapContext, name: string, symbol: SymbolRef): boolean {
   const cached = caches(ctx)
-  if (!cached.ids.has(name) && !cached.aliases.has(name) && !cached.refusedEnums.has(name) && !cached.namedAliases.has(name)) return false
+  if (!cached.ids.has(name) && !cached.aliases.has(name) && !cached.namedAliases.has(name)) return false
   return isOwnTopLevel(ctx, symbol)
 }
 

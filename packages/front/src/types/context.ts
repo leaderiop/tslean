@@ -262,13 +262,11 @@ class TypeMapCaches {
    * recursive union/interface group closes by declaration reference
    * whichever member is met first. */
   readonly namedAliases: Set<string> = new JournaledSet<string>(this.#journal)
-  /** Enum names refused at collection (non-string members): mapping a
-   * value of the enum type re-refuses with TSL-E114 at the field site. Holds the
-   * enum name, its bare member names and its qualified `Enum.Member` keys (T-CHK-26). */
-  readonly refusedEnums: Set<string> = new JournaledSet<string>(this.#journal)
-  /** Every part of the module's enums, those another file declares included (T-P6-200): two scripts, or a `declare module`
-   * block, can each declare a part of one enum, and `isOwnTopLevel` takes each for the module's enum. */
-  readonly enumParts: Set<Node> = new JournaledSet<Node>(this.#journal)
+  /** The declarations of the enums the collection refused, every part of each, those another file declares included (T-P6-200:
+   * two scripts, or a `declare module` block, can each declare a part of one enum). A type of the enum or of one of its
+   * members re-refuses with TSL-E114 wherever it is met (`refusedEnumUse`). Declarations, never names: another enum may have a
+   * member, or be, of the same name (T-P6-205). */
+  readonly refusedEnums: Set<Node> = new JournaledSet<Node>(this.#journal)
   /** Names of the declarations the collection set aside after a contained checker panic (T-CHK-13): every reference to one,
    * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
    * and is never mapped around the hole. Empty unless a panic was contained, so the hot path reads nothing extra. */

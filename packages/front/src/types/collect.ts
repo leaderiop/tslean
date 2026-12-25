@@ -13,7 +13,7 @@ import { caches, checkpointTypeMap, declarationSpan, declareType, noteDeclSite, 
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
-import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyNameOf, propertyShape, typeRefs } from "./naming.ts"
+import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropertyName, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyOf, symbolKeyRefusal, literalValue, mapAliasTargetNode, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyShape, typeRefs } from "./naming.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
@@ -51,7 +51,7 @@ export function collectTypeDecls(
         for (const id of refusedClaims) caches(ctx).unclaimableUnions.add(id)
         continue
       }
-      for (const { statement, file, panic } of aside.values()) refuseUnreadableDeclaration(ctx, statement, file, panic)
+      for (const declaration of aside.values()) refuseUnreadableDeclaration(ctx, declaration)
       return collected
     } catch (error) {
       const culprit = progress.current
@@ -66,13 +66,18 @@ export function collectTypeDecls(
 
 /** The declaration the collection is working on, so a panic out of a pass names the one to set aside. */
 interface CollectProgress {
-  current: { readonly statement: Node; readonly file: SourceFile } | undefined
+  current: WorkedOn | undefined
+}
+
+interface WorkedOn {
+  readonly statement: Node
+  readonly file: SourceFile
+  /** The parts of an enum, once they are read. */
+  readonly parts?: readonly Node[] | undefined
 }
 
 /** A declaration the collection set aside, and the contained panic that did it. */
-interface SetAside {
-  readonly statement: Node
-  readonly file: SourceFile
+interface SetAside extends WorkedOn {
   readonly panic: CheckerPanicError
 }
 
@@ -92,7 +97,7 @@ const declarationKey = (statement: Node, file: SourceFile): string => `${file.fi
  * with it (`surfaceTypeRefusals`). The infinite literal is `TSL-E218`; any other contained panic is `TSL-E241` naming the query.
  * A later reference to the name resolves to the refusal (the `aliases` entry every published refusal leaves), so a type that
  * only names the set-aside declaration is refused with it and never maps around it. */
-function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file: SourceFile, panic: CheckerPanicError): void {
+function refuseUnreadableDeclaration(ctx: TypeMapContext, { statement, file, parts, panic }: SetAside): void {
   const name = (statement as unknown as { readonly name?: { readonly text?: unknown } }).name?.text
   const label = typeof name === "string" ? name : "this declaration"
   const literal = panic instanceof InfiniteLiteralTypeError ? firstNonFiniteLiteral(statement) : undefined
@@ -107,19 +112,34 @@ function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file:
   if (typeof name === "string" && !(panic instanceof InfiniteLiteralTypeError)) {
     cacheRefusal(ctx, statement, diagnostic)
     caches(ctx).unreadable.add(name)
-    // T-CHK-47 (C09.50): a set-aside enum never reached pass 3, so its members are in no refused-enum key, and a type that
-    // names them (`Mixed.A`, `Mixed.A | Mixed.B`, `Mixed.A | "z"`) would map as the bare string literals. Its keys are
-    // recorded as pass 3 records a refused enum's, from the syntax alone (no checker read: this runs after the pass succeeded).
+    // T-CHK-47 (C09.50): a set-aside enum is refused by no pass, so a type that names its members (`Mixed.A`, `Mixed.A |
+    // Mixed.B`, `Mixed.A | "z"`) would map as the bare string literals. Its declarations are recorded as pass 3 records a
+    // refused enum's, with no checker read (this runs after the pass succeeded): the parts the collection read before the
+    // panic, or, when the panic is of that very read, every enum another file can merge with it.
     if (statement.kind === SyntaxKind.EnumDeclaration) {
-      caches(ctx).refusedEnums.add(name)
-      for (const member of (statement as EnumDeclaration).members) {
-        const memberName = (member.name as unknown as { readonly text?: unknown }).text
-        if (typeof memberName !== "string") continue
-        caches(ctx).refusedEnums.add(memberName)
-        caches(ctx).refusedEnums.add(`${name}.${memberName}`)
-      }
+      for (const part of parts ?? mergeableEnums(ctx, name)) caches(ctx).refusedEnums.add(part)
     }
   }
+}
+
+/** The parts of an enum: the enum declarations of its symbol, whichever file each is in (T-P6-200). */
+function enumPartsOf(ctx: TypeMapContext, symbol: SymbolRef): readonly EnumDeclaration[] {
+  return certain(() => ctx.adapter.declarationsOf(symbol)).filter((part) => part.kind === SyntaxKind.EnumDeclaration) as unknown as readonly EnumDeclaration[]
+}
+
+/** The enums of one name in the program that can be a part of an enum of the module, read from the syntax alone: the statements
+ * of a file, and those of its `declare module` and `declare global` blocks (a namespace's enum is another enum). The one place
+ * an enum is refused by its name (T-P6-205): the checker could not say which enums are its parts, and a part left out is
+ * admitted at its members. */
+function mergeableEnums(ctx: TypeMapContext, name: string): readonly Node[] {
+  const augmented = (statement: Node): readonly Node[] => {
+    if (statement.kind !== SyntaxKind.ModuleDeclaration) return []
+    const block = statement as unknown as { readonly name: Node; readonly body?: { readonly statements?: readonly Node[] } }
+    return block.name.kind === SyntaxKind.StringLiteral || declarationNames(statement).includes("global") ? block.body?.statements ?? [] : []
+  }
+  return ctx.sourceFiles
+    .flatMap((file) => (file.statements ?? []).flatMap((statement) => [statement, ...augmented(statement)]))
+    .filter((statement) => statement.kind === SyntaxKind.EnumDeclaration && declarationNames(statement).includes(name))
 }
 
 /** True when an alias target can be a tagged union whose variants an object type of another alias may be (T-P2-77): a union
@@ -144,8 +164,9 @@ function collectTypeDeclsOnce(
     file: SourceFile
     name: string
     id: TypeId
-    symbol: SymbolRef
     type: CheckerType
+    /** The parts of an enum, whichever file each is in (T-P6-200). */
+    parts: readonly EnumDeclaration[] | undefined
   }
   const gathered: Gathered[] = []
   for (const file of files ?? [ctx.sourceFile]) {
@@ -169,6 +190,9 @@ function collectTypeDeclsOnce(
       if (nameNode === undefined) continue
       const nameSymbol = certain(() => ctx.adapter.symbolAt(nameNode))
       if (nameSymbol === undefined) continue
+      // Read before any other query about the enum, so a panic of one refuses the parts of other files too.
+      const parts = kind === SyntaxKind.EnumDeclaration ? enumPartsOf(ctx, nameSymbol) : undefined
+      progress.current = { statement, file, parts }
       // The identifier, as the lowering names the declaration: the symbol of a default export is named `default` (T-P6-148).
       const name = declaredName(ctx.adapter.symbolName(nameSymbol), statement)
       const type = certain(() => ctx.adapter.typeAt(nameNode))
@@ -186,8 +210,8 @@ function collectTypeDeclsOnce(
         file,
         name,
         id: declared,
-        symbol: nameSymbol,
         type,
+        parts,
       })
     }
   }
@@ -249,19 +273,15 @@ function collectTypeDeclsOnce(
   // Every part of a merged enum is read for each of them, the parts another
   // file declares included (T-P6-200): the values are those of all the parts,
   // and a part that is refused refuses the others as if it were in them.
-  // Non-string enums register their name and member names as refused so a
-  // member-literal value type re-refuses at the field site.
-  for (const entry of gathered) {
-    progress.current = { statement: entry.declaration, file: entry.file }
-    if (entry.kind !== SyntaxKind.EnumDeclaration) continue
-    const parts = certain(() => ctx.adapter.declarationsOf(entry.symbol))
-      .filter((part) => part.kind === SyntaxKind.EnumDeclaration) as unknown as readonly EnumDeclaration[]
-    // A part a contained panic set aside sets this one aside with the same panic, so no part registers the name.
+  // Non-string enums register their parts as refused, so a type of the enum
+  // or of a member of it re-refuses at the field site.
+  for (const { parts, ...entry } of gathered) {
+    if (parts === undefined) continue
+    progress.current = { statement: entry.declaration, file: entry.file, parts }
+    // A part a contained panic set aside sets this one aside with the same panic, so no part is declared alone.
     for (const { statement, panic } of aside.values()) {
       if (parts.some((part) => part === statement)) throw panic
     }
-    for (const part of parts) caches(ctx).enumParts.add(part)
-    const memberNames = parts.flatMap((part) => part.members.map((member) => propertyNameOf(ctx.adapter, member.name)))
     const values = new Set<string>()
     let stringOnly = true
     for (const part of parts) {
@@ -283,12 +303,7 @@ function collectTypeDeclsOnce(
       // T-CHK-26: the refused enum leaves `ids` (pass 2 registered every enum name), so no reference
       // site resolves it to a `ref` whose declaration is absent; the name refuses by kind instead.
       if (caches(ctx).ids.get(entry.name) === entry.id) caches(ctx).ids.delete(entry.name)
-      caches(ctx).refusedEnums.add(entry.name)
-      for (const memberName of memberNames) {
-        caches(ctx).refusedEnums.add(memberName)
-        // T-CHK-26: the qualified key (`Many.A`, never an identifier) is what a union's member literal is checked against.
-        caches(ctx).refusedEnums.add(`${entry.name}.${memberName}`)
-      }
+      for (const part of parts) caches(ctx).refusedEnums.add(part)
       caches(ctx).diagnostics.push(
         typeDiagnostic(ctx, "TSL-E114", entry.declaration, `enum ${entry.name}`),
       )

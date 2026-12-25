@@ -310,7 +310,7 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/lower/module.ts|const memberIsArray = members.map((member) => certain(() => ctx.adapter.typeFacts(member).has(\"array\")))", target: "panic-packages/rest", read: 15, sticky: false },
   // The refused-enum check of `idMixed`'s `Mixed.A | Mixed.B` (T-CHK-26): it misses only when every part's read misses, a recurring panic.
   { site: "src/types/map-type.ts|const partSymbol = certain(() => ctx.adapter.typeSymbol(part))", target: "panic-survivors", read: 0, sticky: true },
-  { site: "src/types/map-type.ts|const ownerSymbol = certain(() => ctx.adapter.parentSymbol(partSymbol))", target: "panic-survivors", read: 0, sticky: true },
+  { site: "src/types/classes.ts|const owner = member ? certain(() => adapter.parentSymbol(symbol)) : symbol", target: "panic-survivors", read: 0, sticky: true },
   // The index signatures of `CallIdx` (`applyCallIdx`), and the type symbol of the package interface `NumFn` (`applyNumFn`).
   { site: "src/types/structural.ts|certain(() => ctx.adapter.indexInfos(type)).length === 0 &&", target: "panic-packages/rest", read: 34, sticky: false },
   { site: "src/types/structural.ts|const symbol = certain(() => ctx.adapter.typeSymbol(type))", target: "panic-packages/rest", read: 91, sticky: false },
@@ -922,7 +922,7 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
   {
     key: "types.ts:923", site: "src/types/naming.ts|const refSymbol = typeName === undefined ? undefined : certain(() => ctx.adapter.symbolAt(typeName))", wrap: 1, query: "ctx.adapter.symbolAt(typeName)", how: "proof",
     reached: { target: "panic-survivors", decl: "panic-survivors/input.ts#useRefMembers2", outcome: "extracted:" },
-    text: "`mapAliasTargetNode` of a type reference: a miss leaves no name, so the syntactic cases (a refused enum, a collected declaration, the library containers) are skipped and the reference's checker type is mapped (`mapType` of `typeAt(targetNode)`): an enum the collection refused re-refuses there (TSL-E114: not a collectable string enum, or the refused-enum check of a union), a collected declaration maps to its `ref` through the symbol cache, a container by `mapObject`. Counter-inputs (`panic-survivors`): `RefMembers` (a refused enum member, `ReadonlyArray<number>`, `Array<string>`), `RefMembers2` (`ReadonlySet<number>`, an interface); `generic-constraint/package` and `types` reach the line too",
+    text: "`mapAliasTargetNode` of a type reference: a miss leaves no name, so the syntactic cases (a collected declaration, the library containers) are skipped and the reference's checker type is mapped (`mapType` of `typeAt(targetNode)`): an enum the collection refused re-refuses there (TSL-E114: not a collectable string enum, or the refused-enum check of a union), a collected declaration maps to its `ref` through the symbol cache, a container by `mapObject`. Counter-inputs (`panic-survivors`): `RefMembers` (a refused enum member, `ReadonlyArray<number>`, `Array<string>`), `RefMembers2` (`ReadonlySet<number>`, an interface); `generic-constraint/package` and `types` reach the line too",
   },
   {
     key: "types.ts:1037", site: "src/types/map-type.ts|referenceName = certain(() => adapter.nodeText(at)).trim()", wrap: 1, query: "adapter.nodeText(at)", how: "proof",
@@ -935,7 +935,7 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
     text: REFUSED_ENUM,
   },
   {
-    key: "types.ts:1210", site: "src/types/map-type.ts|const ownerSymbol = certain(() => ctx.adapter.parentSymbol(partSymbol))", wrap: 1, query: "ctx.adapter.parentSymbol(partSymbol)", how: "kill",
+    key: "types.ts:1210", site: "src/types/classes.ts|const owner = member ? certain(() => adapter.parentSymbol(symbol)) : symbol", wrap: 1, query: "adapter.parentSymbol(symbol)", how: "kill",
     reached: { target: "panic-survivors", decl: "input.ts#idMixed", outcome: "refused:TSL-E114" },
     text: REFUSED_ENUM,
   },

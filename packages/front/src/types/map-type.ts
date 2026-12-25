@@ -12,7 +12,7 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
-import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
+import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { schemaMemberShape } from "./schema.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
 import { flatMembers } from "./substitution.ts"
@@ -41,8 +41,7 @@ export function mapType(
   // Named declarations resolve to refs before anything else. The declaration
   // symbol name — not type-object identity — is the stable cache key: the
   // TS 7 checker hands out a distinct Type object per acquisition path, so
-  // identity-keyed caches miss across call sites. Refused-enum member
-  // literals re-refuse through the same name key.
+  // identity-keyed caches miss across call sites.
   const typeSymbol = certain(() => adapter.typeSymbol(type))
   const typeName = typeSymbol === undefined ? undefined : adapter.symbolName(typeSymbol)
   // A class of another module of the program is keyed by its declaration, never by its name (T-P6-47): this module's name
@@ -58,17 +57,15 @@ export function mapType(
   // caches hold the module's TOP-LEVEL declarations only, so a type whose symbol is declared elsewhere (an interface or an
   // enum of a namespace of the module) is not their entry, whatever name it shares with one (T-P6-66).
   if (typeName !== undefined && ownsNameKey(ctx, typeName, typeSymbol!)) {
-    const declared = !adapter.symbolFacts(typeSymbol!).has("enumMember")
-    const declaredId = declared ? caches(ctx).ids.get(typeName) : undefined
+    const declaredId = caches(ctx).ids.get(typeName)
     if (declaredId !== undefined) return { k: "ref", decl: declaredId }
     // A record refused at collection time (T-P0-28) re-refuses at every
     // reference site with its own code.
-    const refusedRecord = declared ? caches(ctx).aliases.get(typeName) : undefined
+    const refusedRecord = caches(ctx).aliases.get(typeName)
     if (refusedRecord !== undefined && isDiagnostic(refusedRecord)) return refusedRecord
-    if (caches(ctx).refusedEnums.has(typeName)) {
-      return typeDiagnostic(ctx, "TSL-E114", at, `enum ${typeName}`)
-    }
   }
+  const refusedEnum = typeSymbol === undefined ? undefined : refusedEnumUse(ctx, typeSymbol, at)
+  if (refusedEnum !== undefined) return refusedEnum
 
   // A type that names a declaration the collection set aside (a contained panic) is refused with it, whichever way the type is
   // reached: its alias symbol is asked only when a declaration was set aside.
@@ -419,20 +416,12 @@ export function mapUnion(
   }
 
   // T-CHK-26: a union member that is a member literal of a refused enum (the checker flattens
-  // `Many | undefined` into the enum's member literals) refuses by kind, like the enum itself. The
-  // key is the owning enum's qualified member (`Many.A`), never the bare member name, so a member of
-  // an accepted enum that shares its name with a refused enum's member still maps.
+  // `Many | undefined` into the enum's member literals) refuses by kind, like the enum itself.
   for (const part of rest) {
     if (literalValue(ctx, part) === undefined) continue
     const partSymbol = certain(() => ctx.adapter.typeSymbol(part))
-    if (partSymbol === undefined) continue
-    const ownerSymbol = certain(() => ctx.adapter.parentSymbol(partSymbol))
-    if (ownerSymbol === undefined) continue
-    const qualified = `${ctx.adapter.symbolName(ownerSymbol)}.${ctx.adapter.symbolName(partSymbol)}`
-    // The key holds the module's top-level enums only (T-P6-66): a member of a namespace's enum `Tones.Level` is not one.
-    if (caches(ctx).refusedEnums.has(qualified) && isOwnTopLevel(ctx, ownerSymbol)) {
-      return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${qualified}`)
-    }
+    const refusedMember = partSymbol === undefined ? undefined : refusedEnumUse(ctx, partSymbol, at)
+    if (refusedMember !== undefined) return refusedMember
   }
 
   // T-P6-08: members of two or more distinct `typeof` kinds, all primitive, are a sum discriminated by `typeof`.

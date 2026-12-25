@@ -1,0 +1,102 @@
+import { resolve } from "node:path"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractProgram } from "../src/extract.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
+
+/** T-P6-205: whether a use of an enum is refused depends on the declaration of the enum, never on a name that another enum, or a
+ * member of another, shares with it. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const DIR = "packages/front/test/fixtures/refused-enum-member-names"
+
+const outcomeIn = (extraction: Extraction, file: string, name: string): string => {
+  const row = extraction.outcomes.find((o) => o.decl === `v:${DIR}/${file}#${name}` || o.decl === `t:${DIR}/${file}#${name}`)
+  return row === undefined ? "absent" : [row.status, ...row.codes].join(" ")
+}
+
+describe("a refused enum refuses its own uses alone (T-P6-205)", () => {
+  let extraction!: Extraction
+  beforeEach(async () => {
+    extraction = await extractCached(`${DIR}/tsconfig.json`, REPO)
+  })
+  const outcome = (name: string) => outcomeIn(extraction, "input.ts", name)
+  const parameterOf = (name: string) => extraction.program.modules[0]!.functions.find((f) => f.name === name)?.params[0]?.type
+
+  it.each([
+    "one", "oneOption", "oneMember", "oneUnion", "oneList", "oneKeys", "oneField", "oneAlias", "oneC",
+    "twoMember", "twoAlias", "holderMember", "named", "innerMember", "innerUnion", "innerAlias", "AliasRecord", "recordAlias", "AliasInnerMap", "innerMapAlias",
+  ])("extracts %s, whose enum shares a name with a refused one or with a member of it", (name) => {
+    expect(outcome(name)).toBe(name.startsWith("Alias") ? "typeOnly" : "extracted")
+  })
+
+  it("maps a member of such an enum to its value", () => {
+    expect(parameterOf("one")).toEqual({ k: "lit", value: "one" })
+    expect(parameterOf("oneAlias")).toEqual({ k: "lit", value: "one" })
+    expect(parameterOf("twoAlias")).toEqual({ k: "lit", value: "x" })
+    expect(parameterOf("innerAlias")).toEqual({ k: "lit", value: "ic" })
+    expect(parameterOf("recordAlias")).toEqual({ k: "lit", value: "record" })
+    expect(parameterOf("innerMapAlias")).toEqual({ k: "str" })
+  })
+
+  it.each([
+    "Num", "Mixed", "HasNum", "AliasNum", "AliasMixedC", "Set", "AliasSet", "setAlias",
+    "num", "numMember", "numOption", "numField", "numAlias", "mixed", "mixedMember", "mixedNumber", "mixedUnion", "mixedAlias",
+  ])("refuses %s TSL-E114, as it is of a refused enum", (name) => {
+    expect(outcome(name)).toBe("refused TSL-E114")
+  })
+
+  it("names the enum, and the member with its enum", () => {
+    const messages = extraction.program.diagnostics.map((d) => d.message)
+    expect(messages).toContainEqual(expect.stringMatching(/: enum Mixed$/))
+    expect(messages).toContainEqual(expect.stringMatching(/: enum member Mixed\.C$/))
+    expect(messages).toContainEqual(expect.stringMatching(/: enum member Num\.A$/))
+  })
+})
+
+describe("a panic at an enum refuses the members of its parts in other files (T-P6-205)", () => {
+  /** Extract the parts with one panic, at the `n`-th read the collection makes with `query` (0: none). */
+  async function extractWithPanic(query: string, n: number): Promise<{ readonly extraction: Extraction; readonly reads: number }> {
+    const read = new RegExp(`at (?:Object\\.)?${query} `)
+    let reads = 0
+    probeNativeReads(() => {
+      const stack = new Error().stack ?? ""
+      if (!stack.includes("collectTypeDeclsOnce") || !read.test(stack)) return
+      if (++reads === n) throw new Error("injected checker panic")
+    })
+    try {
+      return { extraction: await extractProgram(`${DIR}/tsconfig.panic.json`, { repoRoot: REPO }), reads }
+    } finally {
+      probeNativeReads(undefined)
+    }
+  }
+  const ENUMS = [
+    ["part-a.ts", "Global", ["globalA", "globalB", "globalC"]],
+    ["part-module.ts", "Aug", ["augA", "augB"]],
+  ] as const
+  const APART = ["nested", "apart"]
+
+  it("without a panic every use is extracted", async () => {
+    const { extraction } = await extractWithPanic("typeAt", 0)
+    for (const [file, , uses] of ENUMS) for (const use of uses) expect(outcomeIn(extraction, file, use), use).toBe("extracted")
+    for (const use of APART) expect(outcomeIn(extraction, "part-a.ts", use), use).toBe("extracted")
+    expect(outcomeIn(extraction, "part-module.ts", "other")).toBe("extracted")
+  })
+
+  // `symbolAt` and `declarationsOf`: the parts are not read when it panics. `typeAt`: they are.
+  it.each(["symbolAt", "declarationsOf", "typeAt"])("whichever `%s` read of the enum panics, once, no member of a part is admitted, and no other enum is refused", async (query) => {
+    const hit = new Set<string>()
+    for (let n = 1; n <= (await extractWithPanic(query, 0)).reads; n++) {
+      const { extraction } = await extractWithPanic(query, n)
+      for (const [file, name, uses] of ENUMS) {
+        const refused = outcomeIn(extraction, file, name) === "refused TSL-E241"
+        if (refused) hit.add(name)
+        for (const use of uses) expect(outcomeIn(extraction, file, use), `${query} ${n} ${use}`).toBe(refused ? "refused TSL-E114" : "extracted")
+      }
+      for (const use of APART) expect(outcomeIn(extraction, "part-a.ts", use), `${query} ${n} ${use}`).toBe("extracted")
+      // Told from a part by the parts alone, so only when they are read.
+      if (query === "typeAt") expect(outcomeIn(extraction, "part-module.ts", "other"), `${query} ${n}`).toBe("extracted")
+    }
+    expect([...hit].sort()).toEqual(["Aug", "Global"])
+  })
+})

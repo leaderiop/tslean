@@ -3,7 +3,7 @@ id: T-P6-205
 title: "A refused enum also refuses the bare names of its members: a one-member enum `L { A = \"l\" }` beside it is refused TSL-E114"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf180-impl-T-P6-205
 claimed_at: 2026-12-25T16:16Z
 size: S
