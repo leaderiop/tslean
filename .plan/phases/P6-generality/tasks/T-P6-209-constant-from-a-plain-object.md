@@ -3,7 +3,7 @@ id: T-P6-209
 title: "A constant read from a string-keyed plain object (`const B = A[\"q\"]`) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf176-impl-T-P6-209
 claimed_at: 2026-12-25T12:26Z
 size: S
@@ -94,3 +94,24 @@ export const B = A["q"]
   3. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8).
 - Open: T-P6-222 filed (a constant that reads a text of 120 units or more is emitted and rejected by Lean; an older gap, of another cause). The filing script stopped before its commit once; the edits stayed uncommitted in the primary checkout until the commit under the lock right after.
 - Next: the reviewer runs the whole `packages/translate` suite once.
+
+### 2026-12-25T13:25Z · wf176-rev-T-P6-209 · review → in-progress (changes requested)
+- Verdict: changes requested, one defect in the code (PROTOCOL §9.2 rule 2). Everything else is confirmed and needs no rework.
+- [ ] **F1. `Map#size` is evaluated as an own property of a plain object** (`packages/translate/src/model-run.ts`, the `field` case: `if (isMap(obj)) return this.ownRead(obj, e.name, …)`). An ES `Map` and a plain object share the `MapV` carrier; the row does not look at the receiver type, while the emission does (`expr.ts#plainObjectOf`, the `plain` marker; `.size` of an ES `Map` is `JsMap.size`). So the run gives `m.size` the value stored under the key `"size"`, or "absent". On the base these constants were refused `TSL-E502` (undecided); on the branch they are emitted and Lean rejects the module, which is the defect of this task:
+  ```ts
+  export const M = new Map<string, number>([["size", 5], ["b", 2]])
+  export const bad = M.size === 5 ? 1 : 0.1 + 0.2 // Lean: Application type mismatch (rfl)
+  export function at(xs: readonly number[], m: ReadonlyMap<string, number>): number { return xs[m.size]! + 1 }
+  export const viaFn = at([1, 2], new Map([["size", 0], ["c", 3]])) // the same
+  ```
+  And with no `"size"` key, `new Map([["a", 1]]).size + 1` is refused with a wrong reason ("reading the absent property `size` …, where its type has no `undefined`").
+  Wanted: `ownRead` only for a receiver whose type is the plain-object map, decided by the marker the emission reads, in both the `field` and the `index` case; `.size` of an ES `Map` is its number of entries, at the depth Lean needs for it (measure it), or stays undecided. Node-vs-Lean rows for `M.size` with and without a `"size"` key, read directly and through a function, and for a plain object that owns a key `"size"` (`B.size`, right today); a mutant that drops the type test must be killed.
+- Acceptance re-run on a0fb97a95 (`main` is its ancestor, f4b9eaac3):
+  - `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/constant-from-plain-object.test.ts` → exit 0, 6 passed; with the four model-run files, 462 passed
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 290 files, 4102 passed
+  - `check-plan --touches-diff T-P6-209`, `check-front-hygiene`, `pnpm typecheck:packages` → exit 0; no tracker in the diff
+- Mutations: 17 of 17 killed (index bound, `trim` cost and member, both paths of `Blocked`, the option test and `unwrap` of `ownRead`, the own key before the inherited one, the key order, the longest key, the four parts of `withUnprovenReads`, `unproven` in `funs.ts`, the insertion and the sort of `Map.lean`). No test covers F1.
+- Probes: about 90 more constants compared with Node in Lean (filtered and inverted objects, nested objects, a field of a record, an element of a list, 15 index keys in random order, 14 keys of 34 and 40 units, texts trimmed up to 80 units): all right or refused, apart from F1.
+- Deviations 1 to 5: accepted. The refusal of a reader past the budget is loud and located; T-P6-222 is another cause (texts, not keys).
+- Pre-merge gate: not run (no approval). Next: fix F1; the next review repeats steps 1 to 4 for the new diff.
