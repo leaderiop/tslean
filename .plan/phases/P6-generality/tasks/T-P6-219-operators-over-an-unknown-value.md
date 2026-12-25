@@ -1,0 +1,63 @@
+---
+id: T-P6-219
+title: "`x ?? y`, `b && x` and `xs[0]!` over an `unknown` value are refused at a place typed `unknown`"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-204]
+human_gate: null
+touches:
+  - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/operators-over-unknown.test.ts"
+  - "packages/translate/test/fixtures/operators-over-unknown/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-219 — operators over an unknown value
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf173-impl-T-P6-204, from its probes. Loud, never a wrong value.
+
+## Goal
+An operator that gives the value of an operand gives an `unknown` one unchanged where the result lands at an `unknown` place.
+
+## Why
+With `xs: unknown[]`, `x: unknown`, `b: boolean` and `show(v: unknown)`:
+
+```ts
+xs[0] !== null ? show(xs[0] ?? 1) : ""                              // TSL-E101 or TSL-E305
+xs[0] !== null && xs[0] !== undefined ? show(b && xs[0]) : ""       // TSL-E103: `false | {}`
+xs[0] !== null ? show(xs[0]!) : ""                                  // TSL-E500: read at `{} | undefined`
+```
+
+The operand is read by the operator at the type the checker narrowed it to, which is no kind of the carrier.
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `takesTheValue`, `atUnknownPlace` (T-P6-204), `lowerBinary`, `lowerNonNull`
+- `packages/translate/src/expr.ts`: `testedCarrier`, the `logic` and `assumeCast` cases
+- `packages/translate/test/fixtures/unknown-inside-literals/refused.ts`: the rows `asserted` and `defaulted` that pin the refusals; amend `touches` before you edit them
+
+## Instructions
+1. Red first: `??`, `||`, `&&` and `!`, over an element, a name and a parameter, passed and inside a literal.
+2. The nil test and the truthiness ask the carrier, and the result is the carrier. `!` keeps its recorded assumption.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/operators-over-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A result whose place is not `unknown`.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -37,6 +37,8 @@ export function name(xs: unknown[]): string { const y = xs[0]; return typeof y }
 ```
 is refused with the flag off: "an index read whose use needs the element", and for `name` "a name bound to an index read and of `unknown` elements". `unknown` admits `undefined`, so neither use rests on the weakened type. `useTakesAbsent` asks an argument for a parameter that takes any value, and a returned value only for a `T | undefined`.
 
+T-P6-204 admits the element of an `unknown[]` in place wherever it lands at an `unknown` place (`first` above, an arm, a member of a literal). The name (`name`) and the element of a `string[]` are left.
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `uncheckedIndexReadType`, `useTakesAbsent`, `contextTakesAnyValue`, `bindsName`
 - `packages/front/src/lower/stmt.ts`: `bindName`

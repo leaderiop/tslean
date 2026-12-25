@@ -1,0 +1,62 @@
+---
+id: T-P6-221
+title: "A value typed by the checker from a tested `unknown` value (`const o = { v: x }`, `const y = x`, a callback's result) is refused at an `unknown` place"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-204]
+human_gate: null
+touches:
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/translate/test/inferred-from-unknown.test.ts"
+  - "packages/translate/test/fixtures/inferred-from-unknown/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-221 — type inferred from a narrowed unknown
+
+> **Filed 2026-12-25 under PROTOCOL §6 step 5** by wf173-impl-T-P6-204, from its probes. Loud, never a wrong value.
+
+## Goal
+A declaration or a type argument that the checker infers from an `unknown` value after a nil test holds the `unknown` value.
+
+## Why
+With `x: unknown` after `x !== null && x !== undefined` (or an element `xs[0]`):
+
+```ts
+const o = { v: xs[0] }; return box(o)             // TSL-E500, `o` is `{ v: {} }`
+const x = xs[0]; const y = x; return show(y)      // TSL-E500, `y` is `{}`
+ns.map(() => ({ v: x }))                          // TSL-E305, at `readonly { readonly v: unknown }[]`: `U` is `{ v: {} }`
+```
+
+T-P6-204 records a value at the type of the place it lands at. Here the place is itself typed from the read, at `{}`, the narrowing's image, which holds no value of the model.
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `atUnknownPlace`, `LANDED`, `namesCarrierRead` (T-P6-204)
+- `packages/translate/test/fixtures/unknown-inside-literals/refused.ts`: the rows `inferred`, `rebound` and `typeArgument`; amend `touches` before you edit them
+
+## Instructions
+1. Red first: each form above, over an element, a name and a parameter.
+2. The type of the declaration or of the call holds the carrier where the checker's holds the narrowed `{}` of such a read, in one place. A declared annotation is kept.
+3. A use of the name at the narrowed type stays refused.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/inferred-from-unknown.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- With `noUncheckedIndexedAccess` off, a name bound to an element (T-P6-217).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

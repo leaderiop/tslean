@@ -17,6 +17,7 @@ touches:
   - "packages/translate/test/unknown-element-after-nil-test.test.ts"
   - "packages/translate/test/fixtures/unknown-element-after-nil-test/refused.ts"
   - "fixtures/README.md"
+  - "packages/front/test/fixtures/unknown-inspection/refused.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
