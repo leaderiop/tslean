@@ -3,7 +3,7 @@ id: T-P6-209
 title: "A constant read from a string-keyed plain object (`const B = A[\"q\"]`) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf176-impl-T-P6-209
 claimed_at: 2026-12-25T12:26Z
 size: S
@@ -97,7 +97,7 @@ export const B = A["q"]
 
 ### 2026-12-25T13:25Z · wf176-rev-T-P6-209 · review → in-progress (changes requested)
 - Verdict: changes requested, one defect in the code (PROTOCOL §9.2 rule 2). Everything else is confirmed and needs no rework.
-- [ ] **F1. `Map#size` is evaluated as an own property of a plain object** (`packages/translate/src/model-run.ts`, the `field` case: `if (isMap(obj)) return this.ownRead(obj, e.name, …)`). An ES `Map` and a plain object share the `MapV` carrier; the row does not look at the receiver type, while the emission does (`expr.ts#plainObjectOf`, the `plain` marker; `.size` of an ES `Map` is `JsMap.size`). So the run gives `m.size` the value stored under the key `"size"`, or "absent". On the base these constants were refused `TSL-E502` (undecided); on the branch they are emitted and Lean rejects the module, which is the defect of this task:
+- [x] **F1. `Map#size` is evaluated as an own property of a plain object** (`packages/translate/src/model-run.ts`, the `field` case: `if (isMap(obj)) return this.ownRead(obj, e.name, …)`). An ES `Map` and a plain object share the `MapV` carrier; the row does not look at the receiver type, while the emission does (`expr.ts#plainObjectOf`, the `plain` marker; `.size` of an ES `Map` is `JsMap.size`). So the run gives `m.size` the value stored under the key `"size"`, or "absent". On the base these constants were refused `TSL-E502` (undecided); on the branch they are emitted and Lean rejects the module, which is the defect of this task:
   ```ts
   export const M = new Map<string, number>([["size", 5], ["b", 2]])
   export const bad = M.size === 5 ? 1 : 0.1 + 0.2 // Lean: Application type mismatch (rfl)
@@ -115,3 +115,24 @@ export const B = A["q"]
 - Probes: about 90 more constants compared with Node in Lean (filtered and inverted objects, nested objects, a field of a record, an element of a list, 15 index keys in random order, 14 keys of 34 and 40 units, texts trimmed up to 80 units): all right or refused, apart from F1.
 - Deviations 1 to 5: accepted. The refusal of a reader past the budget is loud and located; T-P6-222 is another cause (texts, not keys).
 - Pre-merge gate: not run (no approval). Next: fix F1; the next review repeats steps 1 to 4 for the new diff.
+
+### 2026-12-25T13:45Z · wf176-impl-T-P6-209 · in-progress → review (F1 fixed)
+- Did (F1), all in `packages/translate/src/model-run.ts`:
+  - `Run.plainObject(value, type)` is the one test, used by the `field` and the `index` case: the carrier is read as a plain object only when the receiver's type, without its nils and with aliases followed, is the `map` marked `plain` (what `expr.ts#plainObjectOf` reads).
+  - `.size` of an ES `Map` is its number of entries (`sizeRead`). A `Set` had the same gap (refused as undecided) and has the same row. Any other property, and any index read, of an ES `Map` is undecided.
+  - Its depth is `keysDepth`: `ELEMENT_COST` per entry plus `UNIT_COST` per unit of the longest key. Measured in Lean on maps and sets of 0 to 45 entries and keys of 20 to 120 units, read below 0 to 30 binds: with this estimate the smallest one Lean rejects, among the carriers the translator can emit, is 308; the budget is 250. The units are needed: two keys of 100 units already fail in a block of their own, and a count by entries alone would have emitted them. (A carrier of 30 short keys fails at 240, but its own constant is estimated at 489 and refused.)
+- Rows (Node vs Lean): `M.size` with and without a `"size"` key, direct, in place and through a function; `xs[m.size]!`; a repeated `"size"` key; an empty map; number keys; a receiver with nils; a `Set`; two keys of 70 units; a plain object that owns `"size"`, by name, by index and through a function, and one that does not. Refused, located: both constants of the finding (`sizeIsEntry`, `sizeIndexOut`), and the size of a map and of a set with two keys of 100 units.
+- Acceptance, on the tree rebased onto d71bb66c2:
+  - `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/constant-from-plain-object.test.ts` with `constant-initialiser-17` and `function-value-in-place` → exit 0, 21 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Affected files: `constant-*`, `model-run*`, `mutation-model-run*`, `translation*`, `plain*` of `packages/translate/test` and `tests/vitest-projects.test.ts` → exit 0, 16 files, 840 passed.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-209`, `gen-loop-examples --check` → exit 0 each.
+- Check-steps 71-census-freshness, 74, 75, 76, 80-lake-oracle, 81, 88, 89 → exit 0 each.
+- Mutations: 15 of 15 killed by `mutation-model-run-exprs`; those marked * also by `constant-from-plain-object`: no type test*, no `plain` mark*, the mark inverted*, an option receiver not seen*, the `field` case by carrier*, the `index` case by carrier, no `size` row*, `size` of a map only*, of a set only*, any name taken as `size`, `size` before the plain object, the count off by one*, no depth*, units not charged*, entries not charged.
+- Probes: 25 more constants compared with Node in Lean, all right: `size` of a map in a record field (optional too), in a map, in a plain object under the key `"size"`, in a list, a tuple, a loop, a callback, a template and a comparison, of a copied map or set, below `m?.size ?? -1` with either nil, and `size` of a plain object in each such place.
+- Tree: the parent commit's tree 673a7e970ee4a2ec0a127701564b8c9cc9b9093a; base d71bb66c2 (rebased without conflict)
+- Baseline-only: yes (no failure seen). Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: none new; no `touches` amendment.
+- Open: `Map#get` and `Set#has` by a long key still charge no units; that is T-P6-222, already filed.
+- Next: the reviewer runs the whole `packages/translate` suite once.
