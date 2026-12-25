@@ -172,19 +172,32 @@ describe("a type the program merges with the library's stays the library's, with
     expect(read.outcome("module.ts", name)).toBe("refused TSL-E214")
   })
 
-  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "intersectionParts", "baseConstraint", "has", "libraryTypeName", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
+  it.each([
+    "heirText", "heirLit", "heirDeep", "heirOwn", "heirOwnDeep", "heirTextThenBool", "heirBoolThenText", "heirPicked", "heirViaPick", "heirKeyed", "heirList", "heirListDeep", "heirPair", "heirGroup", "heirObject", "heirPt", "optionDeclared", "optionHeir",
+  ])("%s, a read of a member that a type extending one of the library or of a package declares, is extracted", (name) => {
+    expect(read.outcome("module.ts", name)).toBe("extracted")
+  })
+
+  const HEIRS = [
+    "heirTextExtra", "heirTextOption", "heirLitExtra", "heirLitBased", "heirDeepExtra", "heirOwnBased", "heirMergedExtra", "heirInnerExtra", "heirViaAliasExtra", "heirViaPickExtra", "heirPickedExtra", "heirPickedOtherExtra", "heirCopiedExtra", "heirWhenExtra", "heirBasedExtra", "heirEitherExtra", "heirListExtra", "heirListDeepExtra", "heirPairExtra", "heirGroupExtra", "heirObjectExtra", "heirPtExtra", "optionExtra", "optionBasedExtra", "optionClaimExtra", "optionHeirExtra", "optionHeirBased",
+  ]
+  it.each(HEIRS)("%s, a read of an added member that a type of the program inherits, copies or claims, is refused TSL-E214", (name) => {
+    expect(read.outcome("module.ts", name)).toBe("refused TSL-E214")
+  })
+
+  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "intersectionParts", "baseConstraint", "has", "typeSymbol", "properties", "propertyNamed", "memberDeclarations", "baseTypes"])("a panic at every `%s` of the check admits none", async (query) => {
     const asked = new RegExp(`at (?:Object\\.|FactSet\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
       const stack = new Error().stack ?? ""
-      if (!/refuseAddedMember|ownsMember/.test(stack) || !asked.test(stack)) return
+      if (!/refuseAddedMember|memberSources/.test(stack) || !asked.test(stack)) return
       reads += 1
       throw new Error("injected checker panic")
     })
     try {
       const faulted = readerOf(await extractProgram(`${DIR}/merged/tsconfig.json`, { repoRoot: REPO }), `${DIR}/merged/`)
       expect(reads).toBeGreaterThan(0)
-      for (const [file, name] of [...ADDED, ...[...PRIMITIVE, ...INTERSECTION].map((name) => ["module.ts", name] as const)]) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
+      for (const [file, name] of [...ADDED, ...[...PRIMITIVE, ...INTERSECTION, ...HEIRS].map((name) => ["module.ts", name] as const)]) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
     } finally {
       probeNativeReads(undefined)
     }

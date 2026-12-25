@@ -1,6 +1,6 @@
 // The same from a module, by `declare global`, for every type whose values the library makes. `isEmpty` is a name Lean's own list and
 // string types have.
-import type { Option } from "effect"
+import type * as Option from "effect/Option"
 
 declare global {
   interface ReadonlySet<T> { readonly extra: number }
@@ -169,3 +169,107 @@ export function pairBothExtra(x: readonly [number, string]): boolean { return is
 export function setBothExtra(x: ReadonlySet<string>): number { return isSetZ(x) ? x.extra : 0 }
 export function openBothOwn(x: Open): number { return isOpenZ(x) ? x.own : 0 }
 export function recBothOwn(x: Rec): number { return isRecZ(x) ? x.own : 0 }
+
+// A type of the program that extends a library's type has what it declares, and inherits what the program adds to the library's as
+// added: through a second interface, a generic one, an alias, a namespace, a merged declaration, or a mapped type that copies it.
+interface MyText extends String { readonly z: number }
+interface MyTextDeep extends MyText { readonly y: number }
+interface MyTextOwn extends String { readonly toBool: true; readonly z: number }
+interface MyTextOwnDeep extends MyTextOwn { readonly y: number }
+interface OwnBool { readonly toBool: boolean }
+interface TextThenBool extends String, OwnBool { readonly z: number }
+interface BoolThenText extends OwnBool, String { readonly z: number }
+interface MyMerged extends String { readonly z: number }
+interface MyMerged { readonly y: number }
+namespace MyMerged { export interface Inner extends String { readonly z: number } }
+type TextAlias = String & Z
+interface ViaAlias extends TextAlias { readonly y: number }
+interface ViaPick extends Pick<String, "toBool"> { readonly z: number }
+type Copy<T> = { readonly [K in keyof T]: T[K] }
+type When<T> = T extends string ? MyText : Z
+interface MyList<T> extends ReadonlyArray<T> { readonly z: number }
+interface MyListDeep<T> extends MyList<T> { readonly y: T }
+interface MyPair extends Readonly<[number, string]> { readonly z: number }
+interface MyGroup extends ReadonlySet<string> { readonly z: number }
+interface MyObject extends Object { readonly z: number }
+interface MyPt extends Pt { readonly z: number }
+const isMyText = (x: string): x is string & MyText => x !== ""
+const isMyLit = (x: Lit): x is Lit & MyText => x === "a"
+const isMyLitDeep = (x: Lit): x is Lit & MyTextDeep => x === "a"
+const isMyLitOwn = (x: Lit): x is Lit & MyTextOwn => x === "a"
+const isMyLitOwnDeep = (x: Lit): x is Lit & MyTextOwnDeep => x === "a"
+const isTextThenBool = (x: Lit): x is Lit & TextThenBool => x === "a"
+const isBoolThenText = (x: Lit): x is Lit & BoolThenText => x === "a"
+const isMerged = (x: Lit): x is Lit & MyMerged => x === "a"
+const isInner = (x: Lit): x is Lit & MyMerged.Inner => x === "a"
+const isViaAlias = (x: Lit): x is Lit & ViaAlias => x === "a"
+const isViaPick = (x: Lit): x is Lit & ViaPick => x === "a"
+const isPicked = (x: Lit): x is Lit & Pick<MyText, "toBool" | "z"> => x === "a"
+const isPickedOther = (x: readonly number[]): x is readonly number[] & Pick<String, "toBool"> & Z => x.length > 0
+const isCopied = (x: Lit): x is Lit & Copy<MyText> => x === "a"
+const isWhen = (x: Lit): x is Lit & When<string> => x === "a"
+const isKeyed = (x: Lit): x is Lit & Record<"toBool", true> => x === "a"
+const isBasedZ = (x: Lit): x is Lit & Based & Z => x === "a"
+const isEitherZ = (x: Lit): x is Lit & (MyText | MyTextOwn) => x === "a"
+const isMyList = (x: readonly number[]): x is MyList<number> => x.length > 0
+const isMyListDeep = (x: readonly number[]): x is MyListDeep<number> => x.length > 0
+const isMyPair = (x: readonly [number, string]): x is readonly [number, string] & MyPair => x[0] > 0
+const isMyGroup = (x: ReadonlySet<string>): x is ReadonlySet<string> & MyGroup => x.size > 0
+const isMyObject = (x: Lit): x is Lit & MyObject => x === "a"
+const isMyPt = (x: Rec): x is Rec & MyPt => x.a > 0
+export function heirText(x: string): number { return isMyText(x) ? x.z + x.length : 0 }
+export function heirLit(x: Lit): number { return isMyLit(x) ? x.z : 0 }
+export function heirDeep(x: Lit): number { return isMyLitDeep(x) ? x.z + x.y : 0 }
+export function heirOwn(x: Lit): boolean { return isMyLitOwn(x) ? x.toBool : false }
+export function heirOwnDeep(x: Lit): boolean { return isMyLitOwnDeep(x) ? x.toBool : false }
+export function heirTextThenBool(x: Lit): boolean { return isTextThenBool(x) ? x.toBool : false }
+export function heirBoolThenText(x: Lit): boolean { return isBoolThenText(x) ? x.toBool : false }
+export function heirPicked(x: Lit): number { return isPicked(x) ? x.z : 0 }
+export function heirViaPick(x: Lit): number { return isViaPick(x) ? x.z : 0 }
+export function heirKeyed(x: Lit): boolean { return isKeyed(x) ? x.toBool : false }
+export function heirList(x: readonly number[]): number { return isMyList(x) ? x.z + x.length : 0 }
+export function heirListDeep(x: readonly number[]): number { return isMyListDeep(x) ? x.z + x.y : 0 }
+export function heirPair(x: readonly [number, string]): number { return isMyPair(x) ? x.z : 0 }
+export function heirGroup(x: ReadonlySet<string>): number { return isMyGroup(x) ? x.z + x.size : 0 }
+export function heirObject(x: Lit): number { return isMyObject(x) ? x.z : 0 }
+export function heirPt(x: Rec): number { return isMyPt(x) ? x.x + x.z : 0 }
+
+export function heirTextExtra(x: string): boolean { return isMyText(x) ? x.toBool : false }
+export function heirTextOption(x: string | undefined): boolean | undefined { return x !== undefined && isMyText(x) ? x?.toBool : undefined }
+export function heirLitExtra(x: Lit): boolean { return isMyLit(x) ? x.toBool : false }
+export function heirLitBased(x: Lit): boolean { return isMyLit(x) ? x.based : false }
+export function heirDeepExtra(x: Lit): boolean { return isMyLitDeep(x) ? x.toBool : false }
+export function heirOwnBased(x: Lit): boolean { return isMyLitOwnDeep(x) ? x.based : false }
+export function heirMergedExtra(x: Lit): boolean { return isMerged(x) ? x.toBool : false }
+export function heirInnerExtra(x: Lit): boolean { return isInner(x) ? x.toBool : false }
+export function heirViaAliasExtra(x: Lit): boolean { return isViaAlias(x) ? x.toBool : false }
+export function heirViaPickExtra(x: Lit): boolean { return isViaPick(x) ? x.toBool : false }
+export function heirPickedExtra(x: Lit): boolean { return isPicked(x) ? x.toBool : false }
+export function heirPickedOtherExtra(x: readonly number[]): boolean { return isPickedOther(x) ? x.toBool : false }
+export function heirCopiedExtra(x: Lit): boolean { return isCopied(x) ? x.toBool : false }
+export function heirWhenExtra(x: Lit): boolean { return isWhen(x) ? x.toBool : false }
+export function heirBasedExtra(x: Lit): boolean { return isBasedZ(x) ? x.based : false }
+export function heirEitherExtra(x: Lit): boolean { return isEitherZ(x) ? x.toBool : false }
+export function heirListExtra(x: readonly number[]): boolean { return isMyList(x) ? x.isEmpty : false }
+export function heirListDeepExtra(x: readonly number[]): boolean { return isMyListDeep(x) ? x.isEmpty : false }
+export function heirPairExtra(x: readonly [number, string]): boolean { return isMyPair(x) ? x.isEmpty : false }
+export function heirGroupExtra(x: ReadonlySet<string>): number { return isMyGroup(x) ? x.extra : 0 }
+export function heirObjectExtra(x: Lit): number { return isMyObject(x) ? x.own : 0 }
+export function heirPtExtra(x: Rec): number { return isMyPt(x) ? x.own : 0 }
+
+// The same of a type a package declares: `isSome` and `isNone` are names the model's option has.
+interface OptionBased { readonly isNone: boolean }
+declare module "effect/Option" {
+  interface None<out A> extends OptionBased { readonly isSome: boolean }
+  interface Some<out A> extends OptionBased { readonly isSome: boolean }
+}
+interface MySome extends Option.Some<number> { readonly z: number }
+const isOptionZ = (x: Option.Option<number>): x is Option.Option<number> & Z => x._tag === "Some"
+const isMySome = (x: Option.Option<number>): x is MySome => x._tag === "Some"
+export function optionDeclared(x: Option.Option<number>): number { return isOptionZ(x) ? x.z : 0 }
+export function optionHeir(x: Option.Option<number>): number { return isMySome(x) ? x.z + x.value : 0 }
+export function optionExtra(x: Option.Option<number>): boolean { return x.isSome }
+export function optionBasedExtra(x: Option.Option<number>): boolean { return x.isNone }
+export function optionClaimExtra(x: Option.Option<number>): boolean { return isOptionZ(x) ? x.isSome : false }
+export function optionHeirExtra(x: Option.Option<number>): boolean { return isMySome(x) ? x.isSome : false }
+export function optionHeirBased(x: Option.Option<number>): boolean { return isMySome(x) ? x.isNone : false }

@@ -577,7 +577,7 @@ export const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((targe
  * list is committed because the traces now run inside tests, after collection; the test "the sweep's list of (target, adapter query)
  * pairs is the set the traced targets reach" fails when it drifts from the traces, naming each pair to add or remove. */
 export const SWEEP: Readonly<Record<string, readonly string[]>> = {
-  "panic-classes": ["symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "libraryTypeName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments", "parentSymbol", "nonNullable"],
+  "panic-classes": ["symbolAt", "canonicalSymbol", "typeAt", "properties", "typeOfSymbol", "aliasSymbol", "typeSymbol", "nodeText", "sourceFileOf", "parentOf", "contextualType", "unionParts", "isAssignable", "primaryDeclaration", "stringLiteralText", "literalValue", "?", "libraryTypeName", "callSignatures", "constructSignatures", "indexInfos", "get rest [as rest]", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "resolveAll", "typeArguments", "parentSymbol", "nonNullable", "memberDeclarations", "baseTypes"],
   "panic": ["symbolAt", "canonicalSymbol", "typeAt", "aliasSymbol", "typeSymbol", "nodeText", "stringLiteralText", "literalValue", "?", "typeArguments", "parentOf", "callSignatures", "signatureOfDeclaration", "constructSignatures", "indexInfos", "properties", "typeOfSymbol", "unionParts", "nonNullable", "sourceFileOf", "libraryTypeName", "get rest [as rest]", "get parameters [as parameters]", "get returnType [as returnType]", "primaryDeclaration", "parameterType", "parentSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "baseConstraint", "declaresConstraint", "resolveAll", "isAssignable", "typeText", "tupleElements", "intersectionParts", "shorthandValueSymbol", "typesAt", "literalTypeIds", "contextualType"],
   "panic[state.ts]": ["symbolAt", "canonicalSymbol", "primaryDeclaration", "sourceFileOf"],
   "panic-packages": ["symbolAt", "typeOfSymbol", "sourceFileOf", "typeAt", "unionParts", "canonicalSymbol", "isAssignable", "libraryTypeName", "properties", "indexInfos", "callSignatures", "typeText", "get returnType [as returnType]", "primaryDeclaration", "parentOf", "nodeText"],
@@ -605,10 +605,10 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "default-parameter-values": ["parameterType"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
-  "class-member-kinds": ["parentOf", "symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "?", "libraryTypeName", "properties", "primaryDeclaration", "sourceFileOf", "resolveAll"],
+  "class-member-kinds": ["parentOf", "symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "?", "typeSymbol", "properties", "memberDeclarations", "baseTypes", "primaryDeclaration", "sourceFileOf", "resolveAll"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "type-parameters-in-bodies": ["substitutionBase"],
-  "branded-string-intersection": ["typeAt", "intersectionParts"],
+  "branded-string-intersection": ["typeAt", "intersectionParts", "propertyNamed"],
   "substitution-base": ["substitutionBase"],
   "overloaded-functions": ["typeAt", "callSignatures", "get rest [as rest]", "get returnType [as returnType]", "unionParts", "typeSymbol", "primaryDeclaration", "get parameters [as parameters]", "parameterType", "isAssignable"],
   "overloaded-functions/refused": ["typeText", "unionParts", "callSignatures", "get parameters [as parameters]", "typeOfSymbol", "get returnType [as returnType]"],

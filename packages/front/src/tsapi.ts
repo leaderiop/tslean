@@ -51,6 +51,7 @@
  *   declarationsOf / primaryDeclaration  lower/context.ts moduleDeclId, lower/module-init.ts
  *   declarationPaths              origin.ts isEsDeclaration/resolveOrigin (path of a declaration, no node resolution)
  *   isLibraryType                 types/naming.ts (the containers an alias names, T-P6-206)
+ *   propertyNamed / memberDeclarations / baseTypes  lower/expr.ts memberSources (T-P6-206): what declares the member a read finds
  *   parentSymbol                  origin.ts esOrigin (the owner of a library member)
  *   typeAt / typesAt              lower/stmt.ts, lower/gen.ts, lower/module.ts typeAt/returnTypeAt, trust.ts, lower/module-init.ts
  *   typeSymbol / aliasSymbol / stringLiteralText / literalTypeIds / intersectionParts   the type mapper (types.ts, T-CHK-03): a type's own and alias symbols,
@@ -179,6 +180,15 @@ export type SymbolFacts = ReadonlySet<SymbolFact>
 /** The binding keyword of a variable declaration list, decoded from AST `NodeFlags`. */
 export type BindingKind = "var" | "let" | "const" | "using" | "awaitUsing"
 
+/** One declaration of a member. */
+export interface MemberDeclaration {
+  /** Equal for two members only when one declaration made both: a member inherited, or copied by a mapped type. */
+  readonly key: string
+  readonly path: string
+  /** The interface or class it is written in; `undefined` for one in a type literal. */
+  readonly owner: SymbolRef | undefined
+}
+
 export interface CheckerAdapter {
   // symbols
   symbolAt(node: Node): SymbolRef | undefined
@@ -198,6 +208,9 @@ export interface CheckerAdapter {
   declarationPaths(symbol: SymbolRef): readonly string[]
   /** The owning symbol (the class or namespace a member is declared in). */
   parentSymbol(symbol: SymbolRef): SymbolRef | undefined
+  /** The declarations of a member, in declaration order; `[]` for a member nothing declares. Panic-contained: callers ask through
+   * `certain`. */
+  memberDeclarations(symbol: SymbolRef): readonly MemberDeclaration[]
   /** Whether the ES library declares the type `symbol` names. An interface a program merges with the library's leaves it the library's:
    * its values are those the library makes. A class a program merges with it (`declare class ReadonlyMap<K, V>` in a script, where the
    * library has an interface alone) makes values of its own, so the type is the program's. */
@@ -219,6 +232,12 @@ export interface CheckerAdapter {
   /** The members of an intersection type, or `[type]` when it is not an intersection. */
   intersectionParts(type: TypeRef): readonly TypeRef[]
   properties(type: TypeRef): readonly SymbolRef[]
+  /** The member a read `x.name` of a value of type `type` finds: one that `properties` lists, one of the library's type of a primitive,
+   * or one of `Object` and `Function`, which `properties` does not list. */
+  propertyNamed(type: TypeRef, name: string): SymbolRef | undefined
+  /** The types an interface or a class extends, as its declaration writes them (`ReadonlyArray<T>` for `G<number>`, of
+   * `interface G<T> extends ReadonlyArray<T>`); `[]` for any other type. */
+  baseTypes(type: TypeRef): readonly TypeRef[]
   /** Panic-contained: a non-reference handle gives `undefined`. */
   typeArguments(type: TypeRef): readonly TypeRef[] | undefined
   tupleElements(type: TypeRef): readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[] | undefined
@@ -306,6 +325,7 @@ interface TypeView {
   getAliasTypeArguments?(): readonly (Type | undefined)[]
   getCheckType?(): Type | undefined
   getBaseType?(): Type | undefined
+  getBaseTypes?(): readonly Type[] | undefined
   getTarget?(): TypeView | undefined
   getFreshType?(): { readonly id: number } | undefined
   getRegularType?(): { readonly id: number } | undefined
@@ -606,6 +626,15 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       return handle === undefined ? undefined : contain(() => handle.resolve(), undefined)
     },
     declarationPaths: (symbol) => declarationPathsOf(unwrapSymbol(symbol)),
+    memberDeclarations: (symbol) =>
+      contain(
+        () =>
+          symView(unwrapSymbol(symbol)).declarations.map((handle) => {
+            const name = (handle.resolve()?.parent as { readonly name?: Node } | undefined)?.name
+            return { key: `${handle.path}#${handle.index}`, path: handle.path, owner: name === undefined ? undefined : wrapSymbol(checker.getSymbolAtLocation(name)) }
+          }),
+        [],
+      ),
     isLibraryType: (symbol) => declaredByLibrary(unwrapSymbol(symbol)),
     parentSymbol: (symbol) => wrapSymbol(contain(() => unwrapSymbol(symbol).getParent(), undefined)),
 
@@ -633,6 +662,9 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const type = unwrapType(ref)
       return wrapTypes(contain(() => (has(view(type).flags, TypeFlags.Intersection) ? view(type).getTypes() ?? [] : [type]), [type]))
     },
+    propertyNamed: (type, name) => wrapSymbol(contain(() => checker.getPropertyOfType(unwrapType(type), name), undefined)),
+    // An instantiation (`G<number>`) answers no base types: its target, the declared type, does.
+    baseTypes: (ref) => wrapTypes(contain(() => ((view(unwrapType(ref)).getTarget?.() ?? view(unwrapType(ref))) as TypeView).getBaseTypes?.() ?? [], [])),
     properties: (type) => wrapSymbols(contain(() => checker.getPropertiesOfType(unwrapType(type)), [])),
     typeArguments: (ref) => {
       const type = unwrapType(ref)

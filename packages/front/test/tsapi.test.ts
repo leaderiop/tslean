@@ -1,7 +1,7 @@
 import { Checker, Signature } from "typescript/unstable/sync"
 import { describe, expect, it } from "vitest"
 
-import { SyntaxKind, bindingKind, certain } from "../src/tsapi.ts"
+import { SyntaxKind, bindingKind, certain, isEsLibraryPath } from "../src/tsapi.ts"
 import type { CheckerAdapter, Node, SignatureRef, SourceFile, SymbolRef, TypeRef } from "../src/tsapi.ts"
 import { withProject } from "../src/project.ts"
 
@@ -277,6 +277,20 @@ describe("checker adapter", () => {
       expect(adapter.typeSymbol(typeOf("accessors"))).toBeDefined()
       expect(adapter.libraryTypeName(typeOf("accessors"))).toBeUndefined()
       expect(adapter.typeArguments(typeOf("arrayValue"))?.map((t) => adapter.typeText(t))).toEqual(["number"])
+    })
+  })
+
+  it("propertyNamed finds the members a type does not list, and memberDeclarations says who declares one", () => {
+    withFixture(({ adapter, input, typeOf }) => {
+      const declared = (name: string, member: string) =>
+        adapter.memberDeclarations(adapter.propertyNamed(typeOf(name), member)!).map((one) => [one.owner === undefined ? undefined : adapter.symbolName(one.owner), isEsLibraryPath(one.path)])
+      expect(declared("arrayValue", "length")).toEqual([["Array", true]])
+      expect(adapter.properties(typeOf("recordValue")).map((property) => adapter.symbolName(property))).not.toContain("hasOwnProperty")
+      expect(declared("recordValue", "hasOwnProperty")).toEqual([["Object", true]])
+      expect(adapter.propertyNamed(typeOf("recordValue"), "nowhere")).toBeUndefined()
+      const [own] = adapter.memberDeclarations(adapter.properties(typeOf("accessors"))[0]!)
+      expect(own!.path.toLowerCase()).toBe(input.fileName.toLowerCase())
+      expect(adapter.baseTypes(typeOf("recordValue"))).toEqual([])
     })
   })
 

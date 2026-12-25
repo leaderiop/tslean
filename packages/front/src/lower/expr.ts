@@ -20,8 +20,8 @@ import type {
 } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE, alignFunctionParams, fieldValueType, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, recordsOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
-import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
-import { isEsDeclaration, isEsGlobalAt, resolveOrigin } from "../origin.ts"
+import type { MemberDeclaration, Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
+import { declarationPackage, isEsGlobalAt, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
 import { variantClassesOf } from "../types/context.ts"
@@ -839,23 +839,70 @@ function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, nam
   )
 }
 
-/** Does the value of the checker type `type` have a member `name` of its own, one its own type declares (in a union, each member of
- * the union)? A primitive has none, whatever TSIR type holds it (a string, a literal, an enum, a union of literals): the
- * properties the checker lists for it are those of the library's `String`, with what a program adds there. Nor has a list, a tuple
- * or another type of the library (T-P6-206). A type parameter, as `this` in a class is, has those of its constraint. An
- * intersection (`string & { readonly z: number }`, a type predicate's claim) has those any of its constituents has. */
-function ownsMember(ctx: LowerContext, type: CheckerType, name: string): boolean {
+/** The declarations a value has a member by, as keys of `memberDeclarations`: those of its own types, and those the program adds to a
+ * type it does not declare. */
+interface MemberSources {
+  readonly own: ReadonlySet<string>
+  readonly added: ReadonlySet<string>
+}
+/** The key of a member nothing declares: that of a mapped type over keys of its own (`Record<"z", number>`). */
+const UNDECLARED = ""
+
+function mergedSources(all: readonly MemberSources[]): MemberSources {
+  return { own: new Set(all.flatMap((one) => [...one.own])), added: new Set(all.flatMap((one) => [...one.added])) }
+}
+
+/** Does a type of the program declare the member, or the library or the package that declares the value's type, by a declaration that
+ * is not also one the program adds to a type the value is of? */
+function hasOwn({ own, added }: MemberSources): boolean {
+  return [...own].some((key) => !added.has(key))
+}
+
+/** Is the file at `path` the ES library's or an installed package's, not the program's? */
+function isForeignPath(ctx: LowerContext, path: string): boolean {
+  return isEsLibraryPath(path) || declarationPackage(ctx.adapter, path) !== undefined
+}
+
+/** Does the ES library or an installed package declare the type `symbol` names, whatever the program merges with it? */
+function isForeignType(ctx: LowerContext, symbol: SymbolRef): boolean {
+  return ctx.adapter.isLibraryType(symbol) || ctx.adapter.declarationPaths(symbol).some((path) => !isEsLibraryPath(path) && isForeignPath(ctx, path))
+}
+
+/** What declares the member `name` of a value of the checker type `type` (T-P6-206).
+ * - A type the program does not declare has the members its library or its package declares. One that the program gives it, by a merged
+ *   interface or by a type that interface extends (`interface String extends Based`), is added: its values are not made with it. A
+ *   primitive is of such a type, whatever TSIR type holds it (a string, a literal, an enum, a union of literals), and so is a tuple.
+ * - A type of the program has the member it declares or copies (a mapped type), and those the types it extends have, by this same
+ *   rule: `interface MyStr extends String` inherits what the program adds to `String` as added. A member it does not list is one of
+ *   `Object` or `Function`.
+ * - An intersection has what each of its constituents has, a type parameter (as `this` in a class is) what its constraint has, a union
+ *   what each of its members has of its own.
+ * A declaration written in a type the program does not declare is an added one wherever it is copied to (`Pick<String, "added">`). */
+function memberSources(ctx: LowerContext, type: CheckerType, name: string): MemberSources {
   const { adapter } = ctx
-  return certain(() => adapter.unionParts(type)).every((part) => {
-    const facts = adapter.typeFacts(part)
-    if (facts.has("typeParameter")) {
-      const constraint = certain(() => adapter.baseConstraint(part))
-      return constraint !== undefined && ownsMember(ctx, constraint, name)
-    }
-    if (facts.has("intersection")) return certain(() => adapter.intersectionParts(part)).some((one) => ownsMember(ctx, one, name))
-    if (!facts.has("object") || certain(() => facts.has("tuple")) || certain(() => adapter.libraryTypeName(part)) !== undefined) return false
-    return certain(() => adapter.properties(part)).some((property) => adapter.symbolName(property) === name)
-  })
+  const parts = certain(() => adapter.unionParts(type))
+  if (parts.length > 1) {
+    const all = parts.map((part) => memberSources(ctx, part, name))
+    const merged = mergedSources(all)
+    return all.every(hasOwn) ? merged : { own: new Set(), added: merged.added }
+  }
+  const facts = adapter.typeFacts(type)
+  if (facts.has("typeParameter")) {
+    const constraint = certain(() => adapter.baseConstraint(type))
+    return constraint === undefined ? mergedSources([]) : memberSources(ctx, constraint, name)
+  }
+  if (facts.has("intersection")) return mergedSources(certain(() => adapter.intersectionParts(type)).map((part) => memberSources(ctx, part, name)))
+  const symbol = !facts.has("object") || certain(() => facts.has("tuple")) ? undefined : certain(() => adapter.typeSymbol(type))
+  // A mapped type is what its members are, whichever file writes the alias (`Pick` and `Record` are the library's).
+  const ofProgram = symbol !== undefined && (facts.has("mapped") || !isForeignType(ctx, symbol))
+  const listed = ofProgram ? certain(() => adapter.properties(type)).find((property) => adapter.symbolName(property) === name) : undefined
+  const member = listed ?? certain(() => adapter.propertyNamed(type, name))
+  const declared = member === undefined ? [] : certain(() => adapter.memberDeclarations(member))
+  if (listed !== undefined && declared.length === 0) return { own: new Set([UNDECLARED]), added: new Set() }
+  const isAdded = ({ path, owner }: MemberDeclaration): boolean => !isForeignPath(ctx, path) && (listed === undefined || (owner !== undefined && isForeignType(ctx, owner)))
+  const keysOf = (some: readonly MemberDeclaration[]): ReadonlySet<string> => new Set(some.map((one) => one.key))
+  const bases = ofProgram ? certain(() => adapter.baseTypes(type)) : []
+  return mergedSources([{ own: keysOf(declared.filter((one) => !isAdded(one))), added: keysOf(declared.filter(isAdded)) }, ...bases.map((base) => memberSources(ctx, base, name))])
 }
 
 /** Does the model hold a field `name` in every record a value of type `type` is: one record, or each variant of a union? The tag of a
@@ -865,10 +912,10 @@ function declaresField(ctx: LowerContext, type: TsirType, name: string): boolean
   return records.length > 0 && records.every((record) => record.fields.some((field) => field.name === name) || variantTagFields(ctx.types, record.id).has(name))
 }
 
-/** A read of a member the program adds to a type of the ES library (`xs.isEmpty` after `interface Array<T> { isEmpty: boolean }`
- * merges with the library's, T-P6-206), refused, located: the value is the library's, which has no such member, so the
+/** A read of a member the program adds to a type of the ES library or of a package (`xs.isEmpty` after `interface Array<T> { isEmpty:
+ * boolean }` merges with the library's, T-P6-206), refused, located: the value is the library's, which has no such member, so the
  * read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On an object of the program it is a member of
- * `Object`, which the value's own type does not have ({@link ownsMember}). */
+ * `Object`, which the value's own type does not have ({@link memberSources}). */
 function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Diagnostic | undefined {
   if (name === undefined || "code" in obj.type) return undefined
   const receiver = unaliased(obj.type, declarations(ctx.types))
@@ -876,12 +923,12 @@ function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, name: s
   if (declaresField(ctx, receiver.k === "option" ? receiver.some : receiver, name)) return undefined
   const view = node as unknown as { readonly expression: Node; readonly name: Node }
   const member = certain(() => ctx.adapter.symbolAt(view.name))
-  // The `length` of a tuple is the checker's own symbol, which nothing declares.
-  if (member === undefined || ctx.adapter.declarationPaths(member).length === 0 || isEsDeclaration(ctx.adapter, member)) return undefined
+  // The library's own member, or the `length` of a tuple: the checker's own symbol, which nothing declares.
+  if (member === undefined || ctx.adapter.declarationPaths(member).every(isEsLibraryPath)) return undefined
   const type = certain(() => ctx.adapter.typeAt(view.expression))
   const own = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
-  if (own === undefined || ownsMember(ctx, own, name)) return undefined
-  return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read of a member the program adds to a type of the library: the value is the library's, and the model holds the library's own members alone`)
+  if (own === undefined || hasOwn(memberSources(ctx, own, name))) return undefined
+  return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read of a member the program adds to a type of the library or of a package: the value is the library's, and the model holds the library's own members alone`)
 }
 
 /** The key of an element read `m[k]` of a string-keyed plain object (T-P2-158) is a property name: a string. A key of
