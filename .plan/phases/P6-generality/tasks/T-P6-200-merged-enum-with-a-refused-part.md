@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/types/collect.ts"
   - "packages/front/src/types/classes.ts"
+  - "packages/front/src/types/context.ts"
   - "packages/front/test/merged-enum-refused-part.test.ts"
   - "packages/front/test/fixtures/merged-enum-refused-part/**"
   - "fixtures/README.md"
