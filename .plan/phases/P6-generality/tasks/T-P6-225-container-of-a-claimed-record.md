@@ -3,16 +3,17 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf183-impl-T-P6-225
+claimed_at: 2026-12-25T22:36:43Z
 size: M
 priority: normal
 depends_on: [T-P6-223]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
-  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/held-types.ts"
+  - "packages/translate/src/translation.ts"
   - "packages/translate/test/container-of-a-claimed-record.test.ts"
   - "packages/translate/test/fixtures/container-of-a-claimed-record/**"
   - "packages/translate/test/fixtures/field-added-by-predicate/**"
