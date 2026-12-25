@@ -266,6 +266,9 @@ class TypeMapCaches {
    * value of the enum type re-refuses with TSL-E114 at the field site. Holds the
    * enum name, its bare member names and its qualified `Enum.Member` keys (T-CHK-26). */
   readonly refusedEnums: Set<string> = new JournaledSet<string>(this.#journal)
+  /** Every part of the module's enums, those another file declares included (T-P6-200): two scripts, or a `declare module`
+   * block, can each declare a part of one enum, and `isOwnTopLevel` takes each for the module's enum. */
+  readonly enumParts: Set<Node> = new JournaledSet<Node>(this.#journal)
   /** Names of the declarations the collection set aside after a contained checker panic (T-CHK-13): every reference to one,
    * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
    * and is never mapped around the hole. Empty unless a panic was contained, so the hot path reads nothing extra. */

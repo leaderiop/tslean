@@ -1,6 +1,6 @@
 import type { Diagnostic } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
-import type { CheckerAdapter, EnumDeclaration, Node, SourceFile, SymbolRef } from "../tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { staticPropertyKey } from "../lower/literal-text.ts"
 import { dataClassOf, serviceTable } from "../adapters/effect.ts"
@@ -349,7 +349,9 @@ const topLevelStatementsOf = new WeakMap<SourceFile, ReadonlySet<Node>>()
 /** Whether `symbol` is declared by a top-level statement of the module whose types this context collects (T-P6-66). Its name
  * caches (`ids`, `aliases`, `refusedEnums`, `namedAliases`, `unreadable`) are filled from those statements only, so a symbol
  * declared only inside a namespace or a function of the module, or in another module, is never one of their entries,
- * whatever name it shares with one: keyed by declaration, not name. An enum member is judged by its enum. */
+ * whatever name it shares with one: keyed by declaration, not name. An enum member is judged by its enum: the checker gives
+ * it the enum of the file that declares it, without the parts of other files, so a part another file adds to an enum of the
+ * module counts as the module's (`enumParts`, T-P6-200). */
 export function isOwnTopLevel(ctx: TypeMapContext, symbol: SymbolRef): boolean {
   const adapter = ctx.adapter
   const owner = adapter.symbolFacts(symbol).has("enumMember") ? certain(() => adapter.parentSymbol(symbol)) : symbol
@@ -357,14 +359,8 @@ export function isOwnTopLevel(ctx: TypeMapContext, symbol: SymbolRef): boolean {
   let statements = topLevelStatementsOf.get(ctx.sourceFile)
   if (statements === undefined) topLevelStatementsOf.set(ctx.sourceFile, (statements = new Set(ctx.sourceFile.statements ?? [])))
   const own = statements
-  const declarations = certain(() => adapter.declarationsOf(owner))
-  if (declarations.some((declaration) => own.has(declaration))) return true
-  if (!adapter.symbolFacts(owner).has("enum")) return false
-  // The parent of an enum member is the enum of the file that declares the member, with that file's parts alone (T-P6-200):
-  // the enum merged from the parts of every file is the symbol at a part's name.
-  const name = (declarations[0] as EnumDeclaration | undefined)?.name
-  const merged = name === undefined ? undefined : certain(() => adapter.symbolAt(name))
-  return merged !== undefined && certain(() => adapter.declarationsOf(merged)).some((declaration) => own.has(declaration))
+  const enumParts = caches(ctx).enumParts
+  return certain(() => adapter.declarationsOf(owner)).some((declaration) => own.has(declaration) || enumParts.has(declaration))
 }
 
 /** Whether a name-cache entry for `name` is the declaration of `symbol` (T-P6-66): the name is cached, and the symbol is the

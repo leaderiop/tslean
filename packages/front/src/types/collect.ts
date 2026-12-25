@@ -260,6 +260,7 @@ function collectTypeDeclsOnce(
     for (const { statement, panic } of aside.values()) {
       if (parts.some((part) => part === statement)) throw panic
     }
+    for (const part of parts) caches(ctx).enumParts.add(part)
     const memberNames = parts.flatMap((part) => part.members.map((member) => propertyNameOf(ctx.adapter, member.name)))
     const values = new Set<string>()
     let stringOnly = true
