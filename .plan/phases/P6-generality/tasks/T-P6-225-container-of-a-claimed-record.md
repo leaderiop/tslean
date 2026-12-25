@@ -3,7 +3,7 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
@@ -102,3 +102,17 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
   - T-P6-241 (already filed): an external whose result type no argument fixes (`Object.values`).
   - For the reviewer of T-P6-216: merged with `main` at cf2ff3ea0 (T-P6-246), its test "by its type: through aliases…" throws in `scoped-names.ts#factsUnderEmissionNames`, because its hand-built function has no `ownership`. This task plays no part in it.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-25T23:29Z · wf183-rev-T-P6-225 · review → in-progress (changes requested)
+- Verdict: changes requested. Two defects in the code; both forms are refused (`TSL-E500`) with the `expr.ts` and `translation.ts` of `main`, so both are new here. Reviewed at 487df7cfe, not rebased, no pre-merge gate run.
+- Setup of the examples: `interface Opt { readonly v: number | undefined; readonly z?: number }`, `const optZ = (x: Opt): number => x.z ?? 0`, `isExtra` of the fixture.
+- [ ] **F1, a silent wrong value: a callback of a library call that declares its own parameter is no landing.** `[b].map((x: Opt) => x.z ?? 0)` under `isExtra(b)` is emitted; for `{ v: 2, z: 7 }` (a row of `RECORDS`) Node gives `[7]` and Lean `[0]`: the element `B` is converted to `Opt` with an absent `z`. `lackedField` is asked at every other landing, not at this one. The same through: a named function (`.map(optZ)`, also by a local name), `filter`, `some`, `reduce`, `toSorted`; the element itself claimed (`xs.filter(isExtra).map(optZ)`, `xs.every(isExtra) ? xs.map(optZ) : …`); a claim by `isOptional`, or one that also changes `v`; what the parameter holds (`readonly Opt[]`, `{ readonly e: Opt }`, destructured too, `() => Opt`, `Opt | undefined`, `boolean | Opt`); the result of an earlier callback. And through the Effect rows: `Effect.map(Effect.succeed(b), (x: Opt) => x.z ?? 0)`, `Effect.flatMap`. Give the parameter of a callback the check of a landing, from the type the elements were claimed at, once for every row that hands elements to a callback (accumulator included), not per method. Each form above becomes a row of `refused.ts`, and a parameter that asks for no added field (`(x: { readonly v: number | undefined }) => x.v ?? 1`) a row of `input.ts`.
+- [ ] **F2, Lean that does not elaborate, so the whole module is lost: the callback of `Effect.map` whose body is a conditional on a predicate.** `Effect.map(Effect.succeed(b), (x) => (isExtra(x) ? x : null))` alone, under a second `Effect.map`, under `yield*`, and with `() => (isExtra(b) ? b : null)`: the body is annotated `EffM … (Option Record_Extra)` and holds `some x` with `x : Record_B`. `Holder.#joined` keeps the recorded type on a conditional whose branches are all reads, and `effect.ts` (`const B = body.type`, the callback of an effectful body) prints that type. The result of the callback must be the type it is held at there too. `effect.ts` is not in `touches`: amend on `main` first if the fix is there (T-P6-240, which held it, is done).
+- [ ] Mutants of `held-types.ts` that survive the three test files; add the row, or say why none is reachable:
+  - the `map` line of `lackedField` deleted (a claimed `Map` given to a `ReadonlyMap<string, Opt>`: the refusal changes from the field to `TSL-E512`);
+  - the `Held2` loop of `#declare` (condition `false`): two records of one literal type that hold different records throw `declared twice`. Row that kills it: `const o = { e: b }; const p = { e: l }; return (o.e.v ?? 1) + p.e.n` with `b: B` and `l: Longer` both claimed `Longest`;
+  - `now.some` for an optional field in `#heldRecord` (to `now`); the `lit` type of the tag in `#declareRecord` (to `str`); `env.set` of a `let` (to `init.held`); the two `inner.delete` of `forOf` and `catch`.
+- To note, older than this task (it fails on `main` too): `Effect.map(Effect.succeed(l), (x: { readonly v: number | undefined }) => x.v ?? 0)` with a wider record `l` does not elaborate, with no claim at all. F1 on the Effect rows needs only the refusal; file the missing conversion unless the fix of F1 gives it.
+- Verified: `npx vitest run` of `container-of-a-claimed-record`, `field-added-by-predicate` and `array-claimed-nils` → exit 0, 12 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical; `check-plan.mjs --touches-diff T-P6-225` → exit 0, 16 paths; `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → green; tracker diff empty. Deviations 1 to 4 accepted.
+- Reviewer mutations: 13, 6 killed (the `fn` line of `lackedField`, the kinds of `#adds`, an index of a map as a place, the left of `&&` as held, no receiver as held, an optional field of a later spread), 7 survived (above).
+- Probes: about 170 throwaway functions, on this branch and with the two files of `main`, against Node in Lean. Beside F1 and F2 no emitted function gives another value; false claims of a changed field fail rather than give a value; tags stay refused in every callback form.
