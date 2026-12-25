@@ -34,6 +34,8 @@ const ROWS: Rows = {
   loopState: [[]],
   inLambda: [[7]],
   present: [[7]],
+  atMostOne: [[1]],
+  initialiserThrows: [[1], [2]],
 }
 
 /** The Lean term of a value at a TSIR type. */

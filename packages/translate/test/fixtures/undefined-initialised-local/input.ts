@@ -112,3 +112,18 @@ export function present(v: number): number | undefined {
   const x: number | undefined = v
   return x
 }
+
+export function atMostOne(v: number): undefined {
+  if (v > 1) throw new Error("more than one")
+  return undefined
+}
+
+// The call that gives the nil still runs.
+export function initialiserThrows(v: number): boolean {
+  try {
+    const x: number | undefined = atMostOne(v)
+    return x === undefined
+  } catch {
+    return false
+  }
+}
