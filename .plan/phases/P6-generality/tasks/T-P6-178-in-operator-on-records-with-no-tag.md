@@ -3,7 +3,7 @@ id: T-P6-178
 title: "The `in` operator on records with no tag (tempo's `styleParts`)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf169-impl-T-P6-178
 claimed_at: 2026-12-25T08:24Z
 size: M
@@ -55,7 +55,7 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
 - [x] `npx vitest run packages/front/test/untagged-presence-test.test.ts packages/translate/test/untagged-presence-test.test.ts` → exit 0: Node-vs-Lean rows for the test and the narrowed read in both branches, and a use that stays refused
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the regenerated census
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 — deferred to the sentinel (§9.2)
 
 ## Out of scope
 - `in` on any other record; `TSL-E215`, `TSL-E205`.
@@ -136,3 +136,16 @@ T-P6-160 maps the union and refuses every read of a field some member leaves out
 - Deviations: `{ ...(y ?? x) }` with `y` at the whole union and `x` narrowed is refused, though its literal is typed as the union. Main refuses it too.
 - Open: none.
 - Next: review of the new diff (§9 steps 1 to 4), then the §9.2 gate.
+
+### 2026-12-25T10:41Z · wf169-rev-T-P6-178 · review → done (approved)
+- Reviewed: the diff since 3de1813c3 (F1 to F3), base now 7d264f57e. Touches (`--touches-diff`) inside, no tracker edit on the branch. The deviation (`{ ...(y ?? x) }` refused) is conservative and accepted.
+- F1 to F3 closed: every form of F1 is `TSL-E305`, the value not narrowed and `{ ...(x as U) }` stay extracted and agree with Node.
+- Probes, throwaway, each function run in Node and `#guard`ed on the emitted Lean: about 60 under wrong predicates (spreads through an immediately called function, a generic call, `||`, `&&`, an assignment, an element, a default, a list, `Object.assign`; the value in fields, lists, maps, tuples, lambdas), and after the rebase 27 with a `Record<string, number>` field, for the literals of T-P6-185. Each one agrees with Node or is refused.
+- Mutants of mine, 10 of 10 killed (front presence-test and record-union files): `isSpread` not asked → `spreadByPredicate`; inverted → `passedOn`; one level only → `spreadConditional`; `as` as a wrapper → `spreadCast`; the whole value never at the open record → `passedOn`; the context ignored → `destructured`; an optional declared field admitted → `optionalInMembers`; the test not negated → `tested`; the type of the present read not compared → `narrowerField`; no reliance → the reliance row.
+- Acceptance: `npx vitest run packages/front/test/untagged-presence-test.test.ts packages/translate/test/untagged-presence-test.test.ts` → exit 0, 16 passed; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; mutants above; `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Rebase over T-P6-185, T-P6-193, T-P6-196, T-P6-198 and T-P6-200. Conflicts: one import line of `packages/front/src/lower/expr.ts` (both names kept), the generality census (regenerated: TSL-C3 123 → 124 of 525, as before), `spec/README.md` (this row is now 1.401) and EL-COMP-008 (now 1.119).
+- Pre-merge gate (§9.2), on the tree over T-P6-185: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 232 files, 10231 passed; `packages/translate` → exit 0, 285 files, 4066 passed. Steps 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 88-census-generality-fresh, 89-generality-proofs → exit 0. The fixed list of test files named by the wave → exit 0.
+- After T-P6-196 and T-P6-200 (final tree), each → exit 0: `pnpm typecheck:packages`, the three `gen-* --check` of goldens, corpus and loop examples, the generality census, `drt-mutation --check-fresh`, front hygiene, `check-plan`, `--touches-diff`, registries, links, ccr, the ten static steps, the source guards, and the 60 test files on enums, records with no tag, literals at a record and panics (2986 passed). The whole suites were not repeated: T-P6-200 changes only how an enum is collected.
+- Flakes: `71-census-freshness` failed once, at load 50 to 60: a different module was `extraction-failed` in each replay. Alone (load 84 falling to 49) → exit 0, 96/986, fresh.
+- Baseline-only: n/a (no full check, §9.2).
+- Hub `packages/front/src/lower/expr.ts`: the conflict with T-P6-185 is resolved here; T-P6-183 holds it too and rebases over this.
