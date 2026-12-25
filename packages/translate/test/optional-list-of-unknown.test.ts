@@ -30,14 +30,14 @@ interface Rows {
 }
 
 const ROWS: readonly Rows[] = [
-  { fns: ["elementUndefined", "elementNull", "element", "returned", "isUndefined", "isNull", "kind", "isList", "narrowed", "narrowedAgain", "narrowedList", "bound", "lengthUndefined", "lengthNull", "length", "lengthOr", "count"], values: LISTS },
+  { fns: ["elementUndefined", "elementNull", "element", "returned", "isUndefined", "isNull", "kind", "isList", "narrowed", "narrowedAgain", "notNull", "narrowedList", "bound", "lengthUndefined", "lengthNull", "length", "lengthOr", "count"], values: LISTS },
   { fns: ["at"], values: LISTS, rest: [-1, 0, 1, 2] },
   // The index, or the call that gives the receiver, throws on -1 in both runs: the index only when the list is present.
   { fns: ["thrown", "ofLists"], values: LISTS, rest: [-1, 0] },
   { fns: ["nested"], values: NESTED, rest: [0, 1, 2] },
   { fns: ["nestedLength", "inPlain"], values: NESTED },
   { fns: ["ofOptions"], values: [...NESTED, [undefined]] },
-  { fns: ["fieldUndefined", "fieldNull", "field", "fieldKey", "fieldShown", "plainField", "listField", "listFieldLength", "optionalListField", "optionalInPlain", "fieldIs", "fieldKind", "fieldKindAgain", "fieldAgain", "fieldList", "fieldMapped", "fieldAbsent", "fieldBound"], values: RECORDS },
+  { fns: ["fieldUndefined", "fieldNull", "field", "fieldKey", "fieldShown", "plainField", "listField", "listFieldLength", "optionalListField", "optionalInPlain", "fieldIs", "fieldKind", "fieldKindAgain", "fieldAgain", "fieldNotNull", "fieldList", "fieldMapped", "fieldAbsent", "fieldUndefinedOnly", "fieldBound"], values: RECORDS },
   { fns: ["smallShown"], values: PAYLOADS.map((v) => ({ v })) },
   { fns: ["innerField", "maybeField"], values: [{ inner: record("i") }, { inner: record(undefined), maybe: record(null) }, { inner: record(null), maybe: record("m") }] },
   { fns: ["elementField", "elementPlainField"], values: [[], [record(null)], [record("r"), record(1)]] },
@@ -81,6 +81,8 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return String(v)
     case "str":
       return text(v as string)
+    case "undef":
+      return "()"
     case "array":
       return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
     case "option":

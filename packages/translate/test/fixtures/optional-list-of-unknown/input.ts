@@ -29,6 +29,8 @@ export function ofLists(xs: N<unknown[]>, i: number): unknown { return lists(xs,
 // Narrowed by a test of the read, read again with or without `?.`, and bound to a name.
 export function narrowed(xs: N<unknown[]>): string { return typeof xs?.[0] === "string" ? xs[0] : "no" }
 export function narrowedAgain(xs: N<unknown[]>): string { return xs?.[0] !== undefined ? show(xs?.[0]) : "absent" }
+// `!== null` leaves the receiver as it was: it may still be `undefined`.
+export function notNull(xs: N<unknown[]>): string { return xs?.[0] !== null ? show(xs?.[0]) : "is null" }
 export function narrowedList(xs: N<unknown[]>): number { return Array.isArray(xs?.[0]) ? xs?.[0].length : -1 }
 export function bound(xs: N<unknown[]>): string { const y = xs?.[0]; return y === null ? "is null" : y === undefined ? "is undefined" : show(y) }
 
@@ -68,9 +70,11 @@ export function fieldIs(e: N<R>): boolean { return e?.v === undefined }
 export function fieldKind(e: N<R>): string { return typeof e?.v === "string" ? e.v : "no" }
 export function fieldKindAgain(e: N<R>): string { return typeof e?.v === "string" ? e?.v : "no" }
 export function fieldAgain(e: N<R>): string { return e?.v !== undefined ? show(e?.v) : "absent" }
+export function fieldNotNull(e: N<R>): string { return e?.v !== null ? show(e?.v) : "is null" }
 export function fieldList(e: N<R>): number { return Array.isArray(e?.v) ? e?.v.length : -1 }
 export function fieldMapped(e: N<R>): string[] { return Array.isArray(e?.v) ? e?.v.map((x) => show(x)) : [] }
 export function fieldAbsent(e: N<R>): unknown { return e?.v === undefined ? e?.v : "present" }
+export function fieldUndefinedOnly(e: N<R>): undefined { return e?.v === undefined ? e?.v : undefined }
 export function fieldBound(e: N<R>): string { const y = e?.v; return y === null ? "is null" : y === undefined ? "is undefined" : show(y) }
 
 // Computed by a constant.

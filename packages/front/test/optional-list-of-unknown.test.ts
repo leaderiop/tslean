@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
+import type { SourceSpan, TsirExpr, TsirFunction, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
+import { unknownUseRefusal } from "../src/lower/unknown-uses.ts"
 
 /** T-P6-210: a read of a value that holds `unknown` values and may be `undefined`, `null` or both (`xs?.[i]`, `xs?.length`,
  * `t?.[1]`, `e?.f`) is judged as the same read of the value itself: admitted where that one is, refused where that one is. The
@@ -60,6 +61,30 @@ describe("a read of a value that holds `unknown` values and may be absent (T-P6-
     expect(Object.entries(outcomes(result, "input.ts")).filter(([, status]) => status !== "extracted")).toEqual([])
   })
 
+  it("a receiver spelled through an alias, of the option or of its payload, is judged as what it names (the type mapper inlines such an alias today)", () => {
+    const span: SourceSpan = { file: "a.ts", start: 0, end: 1, line: 1, column: 1 }
+    const list: TsirType = { k: "array", elem: UNKNOWN_TYPE, readonly: true }
+    const aliased = (name: string, target: TsirType): readonly [TsirType, TsirTypeDecl] => {
+      const id = `t:a.ts#${name}`
+      return [{ k: "ref", decl: id } as TsirType, { k: "alias", id, name, target, span } as unknown as TsirTypeDecl]
+    }
+    const [us, usDecl] = aliased("Us", list)
+    const [maybe, maybeDecl] = aliased("Maybe", { k: "option", some: us, none: "both" })
+    const decls = new Map([usDecl, maybeDecl].map((d) => [d.id as string, d]))
+    const judged = (type: TsirType, read: (xs: TsirExpr) => object): string | undefined => {
+      const xs = { k: "var", ref: "l:xs", type, span } as unknown as TsirExpr
+      return unknownUseRefusal([], { ...read(xs), span } as unknown as TsirExpr, null, span, decls)?.reason
+    }
+    const element = (arr: TsirExpr): object => ({ k: "index", arr, index: { k: "lit", value: 0, type: { k: "num" }, span }, type: UNKNOWN_TYPE })
+    const named = (name: string) => (obj: TsirExpr): object => ({ k: "field", obj, name, optionalChain: true, type: { k: "num" } })
+    for (const type of [us, { k: "option", some: us, none: "undef" } as TsirType, maybe]) {
+      expect(judged(type, element)).toBeUndefined()
+      expect(judged(type, named("length"))).toBeUndefined()
+      // Of a list, only the length is a field the model reads.
+      expect(judged(type, named("size"))).toContain("the object of the property read `.size`")
+    }
+  })
+
   it.each([
     ["optionalField", 6, "TSL-E101", "a read of the optional `unknown` field `.extra`"],
     // A property of a string-keyed plain object of `unknown` values is refused with no nil, so with each.
@@ -78,6 +103,9 @@ describe("a read of a value that holds `unknown` values and may be absent (T-P6-
     ["elementText", 17, "TSL-E101", "used as the operand of an implicit ToString"],
     ["fieldUsed", 18, "TSL-E101", "used as a condition (truthiness)"],
     ["orEmpty", 19, "TSL-E101", "used as an operand of `??`"],
+    // The length of a tuple that holds an `unknown` value is refused with no nil, so with one.
+    ["lengthOfPair", 20, "TSL-E101", "used as the object of the property read `.length`"],
+    ["lengthOfPairBoth", 21, "TSL-E101", "used as the object of the property read `.length`"],
   ])("%s stays refused at line %i", async (name, line, code, message) => {
     const result = await extracted()
     expect(outcomes(result, "refused.ts")[name]).toBe(`refused ${code}`)
