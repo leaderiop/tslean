@@ -14,6 +14,13 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/negated-option-in-union-test.test.ts"
   - "packages/translate/test/fixtures/negated-option-in-union-test/**"
+  - "packages/translate/test/mutation-expr-s03.test.ts"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
+  - "packages/translate/test/nullish-binder.test.ts"
+  - "packages/translate/test/option-truthiness-if.test.ts"
+  - "packages/translate/test/truthiness-of-narrowed-unions.test.ts"
+  - "packages/translate/test/truthiness.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
