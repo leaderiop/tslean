@@ -504,7 +504,177 @@ function holdsOnlyNils(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): boo
   }
 }
 
-/** `rest` is what follows `stmt` in its block (a `let` without an initialiser reads it, {@link definitelyAssigned}). */
+/** The values `expr` may be: itself, or those of the branches of a conditional. */
+function branchesOf(expr: TsirExpr): readonly TsirExpr[] {
+  return expr.k === "cond" ? [...branchesOf(expr.then), ...branchesOf(expr.else)] : [expr]
+}
+
+/** Whether every end of a body is a `throw`, so that no element of its `do` block names the block's type. A body whose
+ * result is a value has no other end when it has no `return` ({@link unreachableEnd} names no type either). */
+function endsInThrow(stmts: readonly TsirStmt[]): boolean {
+  const last = stmts.at(-1)
+  switch (last?.k) {
+    case "throw":
+      return true
+    case "if":
+      return endsInThrow(last.then) && endsInThrow(last.else)
+    case "switch":
+      return last.default !== null && endsInThrow(last.default) && last.cases.every((c) => endsInThrow(c.body))
+    case "try":
+      return last.handler === null ? endsInThrow(last.body) : endsInThrow(last.body) && endsInThrow(last.handler)
+    default:
+      return false
+  }
+}
+
+/** Whether `expr` is a function that only throws: its text names no result type (T-P6-169). */
+function onlyThrows(expr: TsirExpr, ctx: DeclarationScope): boolean {
+  if (expr.k !== "lambda" || !Array.isArray(expr.body)) return false
+  const type = unaliased(expr.type, declsOf(ctx))
+  const body = expr.body as readonly TsirStmt[]
+  return type.k === "fn" && returnsOf(body).length === 0 && (!isNilType(type.result) || endsInThrow(body))
+}
+
+/** Whether the text of a function value leaves its error type open, for a call to fix: a lambda, a module function generic
+ * in its error type, or a function a local returns. Any other value has a type of its own (a parameter, a field, a module
+ * function whose error type is fixed), which need not be the one an ascription would name. */
+function opensErrorType(expr: TsirExpr, ctx: DeclarationScope): boolean {
+  if (expr.k === "lambda") return true
+  if (expr.k === "var") return ctx.program.declaration(String(expr.ref))?.kind === "function" && !ctx.program.fixedError(String(expr.ref))
+  return expr.k === "call" && String(expr.callee).startsWith("l:")
+}
+
+/** Whether a value of type `from` lands at `to` as it is, or inside an option: any other conversion may read the value
+ * before Lean knows its type. */
+function landsAsIs(from: TsirType, to: TsirType, ctx: DeclarationScope): boolean {
+  const src = unaliased(from, declsOf(ctx))
+  const dst = unaliased(to, declsOf(ctx))
+  return JSON.stringify(src) === JSON.stringify(dst) || (dst.k === "option" && !isNilType(src) && landsAsIs(src, dst.some, ctx))
+}
+
+/** Whether a use in `rest` fixes the error type of the local function `id`, and the parameters its value drops: a call, or a
+ * use that hands the function on to a place with a type (an argument, a field, an assignment, the declaration's own
+ * `return`). A copy (`const g = f`) is followed. */
+function usesFixErrorType(id: string, rest: readonly TsirStmt[], ctx: DeclarationScope): boolean {
+  const own = ownReturns(ctx)
+  const functions = new Set([id])
+  const isFunction = (e: TsirExpr): boolean => e.k === "var" && functions.has(String(e.ref))
+  let fixed = false
+  const lands = (value: TsirExpr): void => { if (branchesOf(value).some(isFunction)) fixed = true }
+  walkStmts(rest, {
+    stmt: (s) => {
+      if (s.k === "let" && s.init !== null && branchesOf(s.init).some(isFunction)) functions.add(String(s.id))
+      else if (s.k === "assign" || (s.k === "return" && s.value !== null && own.has(s.value))) lands(s.value!)
+    },
+    expr: (e) => {
+      if (e.k === "call" && functions.has(String(e.callee))) fixed = true
+      if (e.k === "call" || e.k === "libCall" || e.k === "extCall") e.args.forEach(lands)
+      if (e.k === "object" || e.k === "spreadUpdate") e.fields.forEach((f) => lands(f.value))
+    },
+  })
+  return fixed
+}
+
+/** Whether the uses in `rest` fix the result type of the local function `id`, which only throws. Lean needs the type at some
+ * uses before a later one gives it (a member of the result, the test of an `if`), so every use must be one known to fix it
+ * or to need nothing: one missing here costs an ascription Lean did not need, one wrongly here a program Lean rejects.
+ *
+ * The value of a call fixes the type at the declaration's own `return` (a lambda's result may be open too), at a parameter
+ * of a module function and at an operand of a primitive type. In a `try` that carries locals the block has an error type of
+ * its own, which Lean would give to the function: a use there fixes nothing. */
+function usesFixResult(id: string, rest: readonly TsirStmt[], ctx: DeclarationScope): boolean {
+  const source = ctx.names.source
+  const own = ownReturns(ctx)
+  // The local and its copies, and the locals that hold the value of a call of them.
+  const functions = new Set([id])
+  const results = new Set<string>()
+  const isFunction = (e: TsirExpr): boolean => e.k === "var" && functions.has(String(e.ref))
+  const isResult = (e: TsirExpr): boolean => (e.k === "call" && functions.has(String(e.callee))) || (e.k === "var" && results.has(String(e.ref)))
+  let uses = 0
+  let known = 0
+  let fixes = 0
+  let carried = false
+  const fix = (value: TsirExpr, at: (type: TsirType) => boolean): void => {
+    for (const e of branchesOf(value)) if ((isFunction(e) || isResult(e)) && at(e.type)) { known++; fixes++ }
+  }
+  const primitive = (type: TsirType): boolean => ["num", "bigint", "str", "bool"].includes(unaliased(type, declsOf(ctx)).k)
+  const operand = (value: TsirExpr): void => fix(value, primitive)
+  walkStmts(rest, {
+    stmt: (s) => {
+      switch (s.k) {
+        case "let":
+          for (const e of s.init === null ? [] : branchesOf(s.init)) {
+            if (!isFunction(e) && !(isResult(e) && landsAsIs(e.type, s.type, ctx))) continue
+            ;(isFunction(e) ? functions : results).add(String(s.id))
+            known++
+          }
+          return
+        case "expr":
+          if (isResult(s.expr)) known++
+          return
+        case "return":
+          if (s.value !== null && own.has(s.value) && "params" in source) fix(s.value, (type) => landsAsIs(type, source.result, ctx))
+          return
+        case "assign":
+          // Another function assigned to the local names the result, unless it only throws too.
+          if (s.target.k === "local" && functions.has(String(s.target.local)) && s.value.k === "lambda" && !onlyThrows(s.value, ctx)) fixes++
+          return
+        case "loop":
+          // The test of a `while` or a `for` is emitted under a `!`, that of a `do … while` is not.
+          if (s.cond !== null && s.kind !== "doWhile") operand(s.cond)
+          return
+        case "try":
+          if (outerWrites([s], ctx).length > 0 && [...functions].some((f) => mentionsLocal([s], f))) carried = true
+      }
+    },
+    expr: (e) => {
+      if (isFunction(e) || isResult(e)) uses++
+      switch (e.k) {
+        case "num":
+          return e.args.forEach(operand)
+        case "strConcat":
+          return e.parts.forEach(operand)
+        case "rel":
+          operand(e.l)
+          return operand(e.r)
+        case "not":
+          return operand(e.arg)
+        case "logic":
+          // The left operand is the test of an `if`.
+          return operand(e.r)
+        case "eq":
+          if (e.r.k === "lit") operand(e.l)
+          if (e.l.k === "lit") operand(e.r)
+          return
+        case "call": {
+          const callee = ctx.program.declaration(String(e.callee))
+          if (callee?.kind !== "function") return
+          callee.node.params.forEach((p, i) => { if (e.args[i] !== undefined) fix(e.args[i], (type) => landsAsIs(type, p.type, ctx)) })
+        }
+      }
+    },
+  })
+  return fixes > 0 && known === uses && !carried
+}
+
+/** The values of the `return` statements of the declaration itself, its lambdas' left out. */
+function ownReturns(ctx: DeclarationScope): ReadonlySet<TsirExpr | null> {
+  const source = ctx.names.source
+  return new Set("params" in source ? returnsOf(source.body).map((s) => s.value) : [])
+}
+
+/** Whether a local function's value leaves a type open that no use of the local fixes (T-P6-169): the result of a function
+ * that only throws, or the error type (and a parameter the value drops) of one that nothing calls. */
+function leavesFunctionOpen(stmt: Extract<TsirStmt, { readonly k: "let" }>, init: TsirExpr, ctx: DeclarationScope, flow: Flow, rest: readonly TsirStmt[]): boolean {
+  const type = unaliased(stmt.type, declsOf(ctx))
+  if (unaliased(type.k === "option" ? type.some : type, declsOf(ctx)).k !== "fn") return false
+  const values = branchesOf(init)
+  if (values.every((v) => onlyThrows(v, ctx))) return flow.frame.carry !== null || !usesFixResult(String(stmt.id), rest, ctx)
+  return values.every((v) => opensErrorType(v, ctx)) && !usesFixErrorType(String(stmt.id), rest, ctx)
+}
+
+/** `rest` is what follows `stmt` in its block (a `let` without an initialiser and one of a function read it,
+ * {@link definitelyAssigned}, {@link leavesFunctionOpen}). */
 function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: readonly TsirStmt[]): readonly string[] {
   switch (stmt.k) {
     case "let": {
@@ -540,7 +710,8 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       const value = renderDoc(e.doc)
       // A value that holds only nils names no payload type, and a read of the local need not fix it (`x === undefined` is
       // decided statically): the local is ascribed its type, like a `let` without an initialiser (T-P6-156, T-P6-163).
-      const ascription = holdsOnlyNils(stmt.init, stmt.type, ctx) ? ` : ${tyOf(local, ctx)}` : ""
+      // The same for a function whose type only a use could fix, when none does (T-P6-169).
+      const ascription = holdsOnlyNils(stmt.init, stmt.type, ctx) || leavesFunctionOpen(stmt, stmt.init, ctx, flow, rest) ? ` : ${tyOf(local, ctx)}` : ""
       return [...e.bindings, `${keyword} ${lean}${ascription} := ${value}`]
     }
     case "assign": {

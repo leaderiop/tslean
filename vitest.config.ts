@@ -164,6 +164,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/date-setters-local.test.ts",
   "packages/translate/test/call-result-provenance.test.ts",
   "packages/translate/test/unary-plus.test.ts",
+  "packages/translate/test/uncalled-local-function.test.ts",
   "packages/translate/test/unchecked-index-names.test.ts",
   "packages/translate/test/unchecked-index-uses.test.ts",
   "packages/translate/test/library-callback-flows.test.ts",
