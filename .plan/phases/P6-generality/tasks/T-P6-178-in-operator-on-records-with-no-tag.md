@@ -3,9 +3,9 @@ id: T-P6-178
 title: "The `in` operator on records with no tag (tempo's `styleParts`)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf169-impl-T-P6-178
+claimed_at: 2026-12-25T08:24Z
 size: M
 priority: normal
 depends_on: [T-P6-160]
@@ -21,12 +21,13 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/009-discriminated-unions.md"
+  - "fixtures/README.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-394
 ---
 
 # T-P6-178 — `in` on records with no tag

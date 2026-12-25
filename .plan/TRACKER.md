@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 25 |
-| `claimed` | 10 |
+| `todo` | 24 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -651,7 +651,7 @@ Sizes: S = 281, M = 260, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-175](phases/P6-generality/tasks/T-P6-175-nil-test-of-an-unknown-element.md) | `xs[0] !== null && xs[0] !== undefined` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E500 | translate | S |  | T-P6-149, T-P6-173 |  | `done` | wf167-impl-T-P6-175 |
 | [T-P6-176](phases/P6-generality/tasks/T-P6-176-variant-in-a-map.md) | A `Map` built from entries of one variant is refused at a map of the union (TSL-E512) | translate | S |  | T-P6-166 |  | `done` | wf161-impl-T-P6-176 |
 | [T-P6-177](phases/P6-generality/tasks/T-P6-177-function-types-a-container-or-an-omitted-argument-leaves-open.md) | An array of functions that nothing calls, a dropped optional parameter, a returned function and a function called in and after a try leave a type open in Lean | translate | S |  | T-P6-169 |  | `done` | wf161-impl-T-P6-177 |
-| [T-P6-178](phases/P6-generality/tasks/T-P6-178-in-operator-on-records-with-no-tag.md) | The `in` operator on records with no tag (tempo's `styleParts`) | front | M |  | T-P6-160 |  | `todo` | — |
+| [T-P6-178](phases/P6-generality/tasks/T-P6-178-in-operator-on-records-with-no-tag.md) | The `in` operator on records with no tag (tempo's `styleParts`) | front | M |  | T-P6-160 |  | `claimed` | wf169-impl-T-P6-178 |
 | [T-P6-179](phases/P6-generality/tasks/T-P6-179-typeof-of-a-falsely-narrowed-option.md) | typeof of an option a false predicate narrowed answers by the claimed type, not by the value | translate | S | ★ | T-P6-172 |  | `done` | wf164-impl-T-P6-179 |
 | [T-P6-180](phases/P6-generality/tasks/T-P6-180-false-nil-claim-or-cast-in-a-constant.md) | A constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is emitted and Lean rejects the module | translate | S |  | T-P6-172 |  | `done` | wf164-impl-T-P6-180 |
 | [T-P6-181](phases/P6-generality/tasks/T-P6-181-literal-keyed-lookups.md) | `has` on a set, `get` on a map and `new Map(entries)` keyed by a literal or a literal union have no form | translate | S |  | T-P6-171 |  | `done` | wf161-impl-T-P6-181 |

@@ -31,8 +31,8 @@ _None._
 
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
-- `packages/front/src/lower/expr.ts`: 1/2 (T-P6-185)
-- `packages/translate/src/expr.ts`: 2/2 (T-P6-197, T-P6-199)
+- `packages/front/src/lower/expr.ts`: 2/2 (T-P6-178, T-P6-185)
+- `packages/translate/src/expr.ts`: 3/2 (T-P6-178, T-P6-197, T-P6-199)
 - `packages/tsir/src/builtins/forms.ts`: 0/2
 - `packages/translate/src/facade.ts`: 0/2
 
