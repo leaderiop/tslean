@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -137,3 +137,33 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Mutations (reviewer, `library-container-names`): class rule off, `some` → `every`, the name alone, the array branch without `mapObject`, the alias reader off, `refuseAddedMember` off, `tuple` out of `LIBRARY_VALUES`, `elementArgument` by name, `elementSource` by name → killed. Survivors: F3.
 - Probed and clean: an added overload of a library method (`join(i: number)`, `at(i: "q")`) is an opaque extern; a write to an added member is refused TSL-E314, a method read TSL-E214, `in` TSL-E201.
 - Next: fix F1 to F4, then review.
+
+### 2026-12-25T20:45Z · wf180-impl-T-P6-206 · in-progress → review
+- Did (findings of the review of 012d5ce70):
+  - [x] **F1.** `refuseAddedMember` no longer reads a list of TSIR kinds. `ownsMember` asks the checker's type of the value: a part that is not an object (a primitive, whatever TSIR type holds it), a tuple or a type of the library has no member of its own; an object of the program has those its type declares; a union has those each of its members has; a type parameter (`this` in a class) those of its constraint. Refused TSL-E214 now, each with a row: a union of literals (alone, `?.` with `undefined` and `null`, `!`), an enum (alone, `?.`, one member, an enum of one member), a field, an element in a callback and in a loop, a tag, a `keyof`, a cast, a conditional, a template type, a member `String` gets from another interface (`interface String extends Based`), a member of `Object`. `.length` of these receivers stays extracted (7 rows).
+  - The same rule closes a neighbour: `x.own` on `{ k: "a"; own: number } | { k: "b"; n: number }` with `interface Object { own: number }` was extracted (the checker lists `own` for the union) and is refused.
+  - [x] **F2.** `lowerPatternPropertyRead` refuses a property that is no field of the record (each variant of a union, whose tag is a field), TSL-E214 at the name. It covers every object pattern: `{ own }`, `{ own: q }`, `{ "own": q }`, `let`, a parameter, a callback, a nested pattern, one inside an array pattern, a union, and a member of the library's `Object` (`{ toString }`, extracted before). With a default the read was TSL-E230 already. The function is in `expr.ts`, so `stmt.ts` is not edited and `touches` is not amended (T-P6-215, active, holds `stmt.ts`).
+  - [x] **F3.** Two calls in `relation.ts` (`values`, `property`): each reader put back alone to the name of the symbol is killed.
+  - [x] **F4.** "an ES match array".
+- Acceptance (tree below):
+  - `npx vitest run` of `library-container-names`, `types`, `lower-panic`, `string-or-date-union`, `string-or-array-unions`, `tsapi` → exit 0, 407 passed
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 238 files, 10492 passed (record 041cc24a95bb9f2a; a comment was rewrapped after it)
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each, nothing changed
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Gates: `lake build`, `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-206` → exit 0. The static steps of §9.2 rule 3 with `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `88-census-generality-fresh` → exit 0; `71-census-freshness` → exit 0. The guards → exit 0, 259 passed. 16 translate and cli files (patterns, classes, unions, tuples, regex) → exit 0, 66 passed. The digest of the corpus report (`verify.test.ts -t "exits 0, writes a schema-valid report"`) → exit 0.
+- Mutations → killing test (`library-container-names`):
+  - `keyedSides` by name; `isMapReference` by name → `the values of a program's `Map` are those of its index signature …`
+  - object test off → `unionExtra` and 24 more; tuple test off → `tupleExtra`; library test off → `setExtra`; own properties never → `accessor`, `packageTag`; always → `recordExtra`; `every` → `some` over a union → `halfExtra`; union not split → `packageTag`; type parameter branch off → ``this` in a class …`
+  - `refuseAddedMember` off → `unionExtra` and 38 more; `nonNullable` off → `a member of the program's own class keeps the refusal …`; the record test before the queries off → `libraryRecord`; its option not unwrapped → `libraryRecordOption`
+  - `declaresField`: tag left out → `tagPattern`, `narrowedPattern`; `every` → `some` → `patternHalfExtra`, `halfExtra`; no record admitted → `unionExtra`; the pattern check off → `patternExtra` and 10 more
+  - `certain` off the tuple fact, `libraryTypeName` → `a panic at every …`
+  - Survivors, equivalent: `certain` off `unionParts`, `baseConstraint`, `properties` (a miss answers "no own member": refused); a type parameter that owns every member, or whose constraint is unanswered (the one that reaches the query is `this` of a class, whose constraint always answers, and a member outside the class is refused TSL-E214 by `refuseDataClassMember` next; a constrained type parameter of a function is refused TSL-E122).
+- Regression found and fixed on the way: `this.key` of an accessor (`this` is a type parameter to the checker) was refused by a first form of `ownsMember`; `class-member-kinds` and `refused-class-record-row` caught it, and `Pt.quadrupled` tests it here.
+- Tree: `HEAD^{tree}` afc85553aeb0384e379ea9c3a74e460dccbde36d before this entry (2f09db59c); base fd28af378.
+- Baseline-only: no failure left.
+- Regenerated artifacts: unchanged.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-215 (`git merge-tree`; only `fixtures/README.md` conflicts, append-only).
+- Flakes: none.
+- Deviations: 1. The front suite was run (§7 exception (c), as in the first handoff). 2. F2 is fixed in `expr.ts`, not in `stmt.ts` as the finding proposed.
+- Open: none new; a member read by a string key stays with T-P6-235.
+- Next: review.
