@@ -41,12 +41,28 @@ The row of `Inf` is refused `TSL-E218`, but `i` is `extracted` and `members` is 
 
 Milder, with no use admitted: for `enum Late { A = "a" }` and `enum Late { B = 1 }`, in either order, every use is refused `TSL-E114`, yet the module keeps a declaration `Late` with `members: ["a"]`.
 
+**Parts in two files** (added 2026-12-25 by `wf168-rev-T-P6-194`, measured on the same branch; `main` collects per file too). `collectTypeDecls` runs once per file, so an enum whose parts are in two files (two script files; an `enum` in a `declare module` block) is collected from the part of the file alone:
+
+```ts
+// g1.ts, a script (`moduleDetection: "legacy"`, no import or export)
+enum Glob { A = "g1" }
+enum Num { A = "a" }
+function inG1(g: Glob): boolean { return g === "g1" }
+function num(x: Num): boolean { return x === "a" }
+// g2.ts, a script too
+enum Glob { B = "g2" }
+enum Num { B = 1 }
+```
+
+In `g1.ts`, `members` of `Glob` is `["g1"]`, though `"g2"` is a value of it, and `num` is `extracted` with `Num` as `["a"]`, though `1` is a value of it. An interface in two files already gives one record of both parts' fields, in each file.
+
 ## Read first
 - `asideKeys`, `asideInterfaces` (an interface part set aside refuses its class, T-P6-102), `refuseUnreadableDeclaration` and passes 1 and 3 of `collectTypeDecls` in `packages/front/src/types/collect.ts`
 
 ## Instructions
 1. Record both cases red, each in both orders of the parts.
 2. A part set aside refuses the name for every part, with the refusal its one-part form gives at a use. A part refused `TSL-E114` leaves no declaration under the id.
+3. An enum with a part in another file holds the values of every part, or is refused at its uses; the parts of the other file count as those of the same file do, for a number and for `1e999` too.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/front/test/merged-enum-refused-part.test.ts packages/front/test/string-enum-values.test.ts packages/front/test/numeric-literal-range.test.ts` → exit 0
