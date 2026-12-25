@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/stmt.ts"
   - "packages/translate/test/field-added-by-predicate.test.ts"
   - "packages/translate/test/fixtures/field-added-by-predicate/**"
   - "fixtures/README.md"
