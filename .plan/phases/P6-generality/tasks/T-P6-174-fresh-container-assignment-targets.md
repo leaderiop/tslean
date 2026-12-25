@@ -3,7 +3,7 @@ id: T-P6-174
 title: "A destructuring or for-of target stores a constant into a fresh container unseen, so a write through it changes a constant the model keeps"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf160-impl-T-P6-174
 claimed_at: 2026-12-25T04:03Z
 size: S
@@ -55,7 +55,7 @@ T-P6-170 is the neighbouring case (what a new program object holds); it is deliv
 - [x] `npx vitest run packages/translate/test/fresh-container-targets.test.ts packages/translate/test/module-statements.test.ts packages/translate/test/container-reads.test.ts` → exit 0; the witnesses are refused, a read `c[k]` and a store `c[k] = {…}` stay accepted
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - What a new program object holds (T-P6-170).
@@ -85,3 +85,18 @@ T-P6-170 is the neighbouring case (what a new program object holds); it is deliv
 - Deviations: 1. the draft rows of the T-P6-170 agent (getter, inherited field, conditional `new`, a class that shadows `Map`) are added as controls; refused before and after. 2. A for-in head and an object rest are refused though they cannot store the constant, as instruction 2 asks (`keyLoopedRead`, `objectRestedRead`).
 - Open: none
 - Next: the reviewer runs the pre-merge gate of §9.2 rule 3 (suites of front and translate).
+
+### 2026-12-25T05:07Z · wf160-rev-T-P6-174 · review → done
+- Verdict: approved (§9.2). Diff against the task, `touches` and tracker diff: clean. Deviations accepted: `length`/`size` is the same hole in the same function (its row reads 90 in Node and is extracted without the call); the for-in head and the object rest are refused as instruction 2 asks; the `vitest.config.ts` entry is membership-only.
+- Acceptance re-run: the 3 test files → exit 0, 15 passed; `gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical.
+- Mutations: 15 by hand, 14 killed by `fresh-container-targets.test.ts` (six cases dropped, the for head always and never, no left check, default `true`, no lower bound, each of the three calls dropped). One survived: no upper bound on the assignment operators, so `(o["x"]) instanceof C` counts as a store (a needless refusal, no wrong value).
+- Reviewer row added (test gap, no code change): `comparedOfRead` also tests `(o["x"]) instanceof Date`; the survivor is killed by it.
+- Probes, 12 throwaway shapes against Node: computed property name, elision inside a closure, default in a for-of object pattern, two-level element, stacked wrappers, nested object rest, store of a loop variable, element in a second container, a container held by another, spread of an array pattern → refused; an element as a shorthand default and as a computed key → extracted with Node's value. No wrong value.
+- Pre-merge gate, on 0f489ca1e:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 3987 tests in 265 files (record c4eb9a5238813507); `packages/front` → exit 0, 10155 tests in 227 files (record 933585a0fa9e6c9c)
+  - source guards → exit 0, 259 tests; the wave's 8 named files → exit 0, 312 tests
+  - static steps of §9.2 rule 3 → exit 3 (their pass); check-steps 71-census-freshness, 71-tsir-determinism, 72, 73, 88 → exit 3, each ok
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-174`, `gen-corpus-lean`, `gen-loop-examples` (`--check`) → exit 0 each
+- Main moved (T-P6-176, T-P6-182: `packages/translate`, `EmittedLoops.lean`, `fixtures/README.md`): rebased, all README rows kept; typecheck, touches, the three generators and the static steps again, and 22 test files (this task's, theirs, guards, `vitest-projects`) → green, 432 tests.
+- R4: goldens and corpus unchanged, so the digest is too. Flakes: none.
+- Baseline-only: not measured (no full check, §9.2). `pnpm check`: deferred to the sentinel (§9.2).
