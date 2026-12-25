@@ -112,3 +112,6 @@ The emissions are `let xs := (_root_.List.map (fun x => none) …)` and `let f :
   - T-P6-168 (critical-path) reproduced: `[...s]` over a `Set<undefined>` is emitted as a filter that keeps string keys only. Its cause is on main and outside these touches, but this merge makes the annotated local, rejected by Lean before, a silent wrong value. It should be taken next.
   - Cosmetic: `const x = undefined as number | undefined` now has its type twice, on the local and on the cast.
 - Next: T-P6-168.
+
+### 2026-12-25T01:45Z · wf155-rev-T-P6-163 · correction to the entry above
+- Probes: of the 69 throwaway functions, 16 were refused by the front-end and never reached Lean, and some others were refused by the translator (`TSL-E512`), so fewer than 53 emissions were compiled. The comparison with the `stmt.ts` of main covered the first 51 functions, not 52. The conclusion is unchanged. The probes checked that Lean accepts the text, not its values; the values are checked by the fixture's rows.
