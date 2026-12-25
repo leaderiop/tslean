@@ -159,7 +159,7 @@ describe("an object literal at a string-keyed plain object (T-P6-185)", () => {
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const translation = translate(program.modules)
     const id = (fn: string): string => `v:${DIR}/refused.ts#${fn}`
-    for (const fn of ["value", "parameter", "mapped", "asConst"]) {
+    for (const fn of ["value", "parameter", "mapped", "asConst", "asConstAngle"]) {
       expect(translation.declarations.get(id(fn)), fn).toMatchObject({ status: "refused", code: "TSL-E512", detail: expect.stringContaining("has no conversion") })
     }
     const codes = Object.fromEntries(["proto", "computed", "method", "spread", "excess", "excessInHolder", "spreadOther"].map((fn) => [fn, outcomes.find((o) => o.decl === id(fn))?.codes]))

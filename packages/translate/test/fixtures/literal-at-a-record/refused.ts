@@ -11,6 +11,7 @@ export const parameter = (p: Point): Record<string, number> => p
 // The checker types the call by the literal's own type (TSL-E512).
 export const mapped = (ns: readonly number[]): readonly Record<string, number>[] => ns.map((x) => ({ k: x }))
 export const asConst = (n: number): Record<string, number> => ({ k: n }) as const
+export const asConstAngle = (n: number): Record<string, number> => <const>{ k: n }
 // `__proto__: v` sets the prototype, it is no entry; a computed key and a spread are not modelled (TSL-E214, TSL-E216).
 export const proto = (): Record<string, object> => ({ __proto__: {} })
 export const computed = (k: string, n: number): Record<string, number> => ({ [k]: n })
