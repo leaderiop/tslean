@@ -78,7 +78,7 @@ export const B = A["q"]
 - Before the last rebase (the later diff is the condition of `withUnprovenReads` and test rows): 118 test files that hold constants, entries or `TSL-E502` → 1625 passed; check-steps 49, 50, 51, 52, 53, 71-census-freshness, 74, 75, 76, 80-lake-oracle, 81, 86, 88, 89 and the static steps 10 to 13, 60, 70, 82 to 85 → passed. `gen-lean-grids --check` → exit 0.
 - Tree: the parent commit's tree c40fc84b7b56671c4b4ace5fc949aab31fa0aa32; base f4b9eaac3
 - Baseline-only: yes (no failure seen)
-- Probes: 42 hand-applied mutants, all killed on the final code, after 4 survived a first round. Mutation → killing test:
+- Probes: 36 distinct hand-applied mutants of the final code, all killed, after 4 survived a first round. Mutation → killing test:
   - `ownRead` (inherited key judged before the own one, or never; `unwrap` or the option type ignored; an absent value let through; either bind or the depth note dropped; keys of the object, or the key read, not charged; a key that is not a string; the call from a field read) → `mutation-model-run-exprs`
   - `keysDepth`, the depth of `fromEntries`/`entries`/`trim*`, their refusals, the index bound, the index pattern, the index order, a repeated key → `mutation-model-run-library`
   - the path of `Blocked` (known state, fresh state), a throw → `mutation-model-run-exprs`; `blocked` answered as `completes`, `UNIT_COST` 0, no `unproven` in `funs.ts` → `constant-from-plain-object`
