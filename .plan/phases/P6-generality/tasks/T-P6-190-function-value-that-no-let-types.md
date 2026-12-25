@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/open-functions.ts"
+  - "packages/translate/test/declaration-scope.test.ts"
   - "packages/translate/test/function-value-in-place.test.ts"
   - "packages/translate/test/fixtures/function-value-in-place/**"
   - "fixtures/README.md"
