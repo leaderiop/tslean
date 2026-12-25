@@ -3,9 +3,9 @@ id: T-P6-200
 title: "A string enum declared in two parts, one of which holds `1e999`, is extracted at its uses with the values of the other part alone"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf169-impl-T-P6-200
+claimed_at: 2026-12-25T08:23:47Z
 size: S
 priority: normal
 depends_on: [T-P6-194]
