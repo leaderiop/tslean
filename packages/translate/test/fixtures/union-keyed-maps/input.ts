@@ -37,3 +37,42 @@ export function cast(m: Map<AB, number>, k: string): number { return (m as Reado
 export function later(m: Later): number { return m.get("q") ?? 0 }
 export type Later = ReadonlyMap<LaterKey, number>
 export type LaterKey = "q" | "p"
+
+// T-P6-195: the get-then-push update of a local map, whose key is an enum declaration.
+export function grouped(xs: readonly AB[]): Map<AB, AB[]> {
+  const m = new Map<AB, AB[]>()
+  for (const x of xs) {
+    const held = m.get(x)
+    if (held === undefined) m.set(x, [x])
+    else held.push(x)
+  }
+  return m
+}
+export function entriesGrouped(xs: readonly (readonly [AB, number])[]): Map<AB, number[]> {
+  const m = new Map<AB, number[]>()
+  for (const x of xs) {
+    const k = x[0]
+    const held = m.get(k)
+    if (held === undefined) m.set(k, [x[1]])
+    else held.push(x[1])
+  }
+  return m
+}
+export function groupedColors(xs: readonly Color[]): Map<Color, number[]> {
+  const m = new Map<Color, number[]>()
+  for (const x of xs) {
+    const held = m.get(x)
+    if (held === undefined) m.set(x, [0])
+    else held.unshift(2)
+  }
+  return m
+}
+export function groupedWide(xs: readonly AB[]): Map<string, number[]> {
+  const m = new Map<string, number[]>()
+  for (const x of xs) {
+    const held = m.get(x)
+    if (held === undefined) m.set(x, [1])
+    else held.push(2)
+  }
+  return m
+}

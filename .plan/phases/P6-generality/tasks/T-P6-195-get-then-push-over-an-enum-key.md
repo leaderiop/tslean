@@ -3,7 +3,7 @@ id: T-P6-195
 title: "The get-then-push update of a local map keyed by a union of string literals or a string enum is refused TSL-E313"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf169-impl-T-P6-195
 claimed_at: 2026-12-25T08:23Z
 size: S

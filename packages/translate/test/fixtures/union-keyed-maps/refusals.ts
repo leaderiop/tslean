@@ -7,14 +7,13 @@ export function mixedKey(m: ReadonlyMap<"a" | 1, number>): number { return m.siz
 export function optionKey(m: ReadonlyMap<AB | undefined, number>): number { return m.size }
 export function numericEnum(m: ReadonlyMap<Level, number>): number { return m.size }
 export type PairKeyed = ReadonlyMap<AB | undefined, number>
-// The get-then-push rewrite takes a key of a primitive type only (T-P6-195): the push into a stored array stays refused.
-export function grouped(xs: readonly (readonly [AB, number])[]): Map<AB, number[]> {
+// The get-then-push rewrite takes such a key (T-P6-195) under its other conditions: a key that is assigned stays refused.
+export function regrouped(k: AB): Map<AB, number[]> {
   const m = new Map<AB, number[]>()
-  for (const x of xs) {
-    const k = x[0]
-    const held = m.get(k)
-    if (held === undefined) m.set(k, [x[1]])
-    else held.push(x[1])
-  }
+  let key: AB = k
+  const held = m.get(key)
+  key = "b"
+  if (held === undefined) m.set(key, [1])
+  else held.push(2)
   return m
 }

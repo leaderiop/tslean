@@ -1,4 +1,4 @@
-import { exprParts, isPrimitiveType, placeExprs, stmtParts, walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
+import { exprParts, isPrimitiveType, placeExprs, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
@@ -579,9 +579,13 @@ const isUndefinedValue = (expr: TsirExpr): boolean => {
   return ref !== undefined && ref.owner === "undefined" && ref.member === "value" && ref.placement === "value"
 }
 
+/** Whether every value of `type` is a primitive, which `Map` compares by value: the key read twice is the same key. The
+ * values of an enum declaration are strings. */
+const isPrimitiveKey = (type: TsirType, decls: DeclTable): boolean => isPrimitiveType(type) || resolveDecl(type, decls)?.k === "enum"
+
 /** The `Map#get` initialiser of a write-back local: `const e = m.get(k)` over a local map `m` and a key `k` that is a
- * local or a parameter of a primitive type. */
-function mapGetOf(s: TsirStmt): { readonly e: string; readonly map: string; readonly key: string; readonly call: CallNode } | undefined {
+ * local or a parameter of a primitive type or of a string enum (a union of string literals is one, T-P6-195). */
+function mapGetOf(s: TsirStmt, decls: DeclTable): { readonly e: string; readonly map: string; readonly key: string; readonly call: CallNode } | undefined {
   if (s.k !== "let" || s.mutable || s.init === null) return undefined
   const call = builtinCallOf(s.init)
   if (call === undefined || call.ref.owner !== "Map" || call.ref.member !== "get" || call.ref.placement !== "instance") return undefined
@@ -589,7 +593,7 @@ function mapGetOf(s: TsirStmt): { readonly e: string; readonly map: string; read
   const map = localOf(init.receiver)
   const keyExpr = init.args[0]
   const key = localOf(keyExpr)
-  if (map === undefined || key === undefined || init.args.length !== 1 || !isPrimitiveType(keyExpr!.type)) return undefined
+  if (map === undefined || key === undefined || init.args.length !== 1 || !isPrimitiveKey(keyExpr!.type, decls)) return undefined
   return { e: String(s.id), map, key, call: init }
 }
 
@@ -614,8 +618,8 @@ function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
  * `h` is still that array when the push runs; it is applied only then, for each local `e`:
  *
  * - `e` is `const e = m.get(k)`, `m` a local initialised by `new Map()` (empty: every value it holds was `set` by the
- *   function) and `k` a local or parameter of a primitive type that is never assigned (the key the push writes back to
- *   is the key the get read);
+ *   function) and `k` a local or parameter of a primitive type or of a string enum that is never assigned (the key the
+ *   push writes back to is the key the get read);
  * - every value `set` into `m` is fresh storage, `m` is written only by `set`, `delete` and `clear`, and at least one
  *   `set` of `m` is in the source (the rewrite adds `set` calls: their external is registered by a source call node);
  * - `m`'s values are read only by such initialisers, and each initialiser's local is itself used only as below (tested
@@ -634,8 +638,9 @@ function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
  *
  * The array that replaces the entry is `[...e, r]` (`[r, ...e]` for `unshift`), set under the same key: the entry keeps
  * its position (Map insertion order). Any local the conditions reject is left as it is, and its push stays `TSL-E313`.
- * Statements in lambda bodies are not rewritten. Pure: returns new statements, the input is not changed. */
-export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBuilder): readonly TsirStmt[] {
+ * Statements in lambda bodies are not rewritten. Pure: returns new statements, the input is not changed. `decls` are
+ * the type declarations of the program, which say what a key type that is a reference names. */
+export function desugarMapWriteBacks(body: readonly TsirStmt[], decls: DeclTable, build: MapSetBuilder): readonly TsirStmt[] {
   // The facts the conditions read, over the whole body.
   const maps = new Set<string>()
   const assigned = new Set<string>()
@@ -648,7 +653,7 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
         while (place.k !== "local") place = place.base
         assigned.add(String(place.local))
       }
-      const get = mapGetOf(s)
+      const get = mapGetOf(s, decls)
       if (get !== undefined) gets.set(get.e, get)
     },
   })
@@ -786,7 +791,7 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], build: MapSetBui
   const rewrite = new Map<TsirExpr, TsirExpr>()
   const plan = (stmts: readonly TsirStmt[]): void => {
     stmts.forEach((s, i) => {
-      const get = mapGetOf(s)
+      const get = mapGetOf(s, decls)
       if (get !== undefined && mapOk(get.map) && !assigned.has(get.key) && usesOk(get.e) && region(stmts.slice(i + 1), get.e, get.map, { written: false, pushed: false }) !== undefined) {
         walkStmts(stmts.slice(i + 1), { stmt: (inner) => {
           const call = writeBackOf(inner, get.e)

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.42 |
+> | Revision | 1.43 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.43 (2026-12-25): CCR-EL-393 — T-P6-195 (TSL-C3) admits in §4a, *The write-back of a map entry*, a key of a string enum or of a union of string literals beside a key of a primitive type. |
 > | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; EL-COMP-005 revision 1.42 §3, EL-COMP-018 revision 1.9) adds §6 *Records with no tag*: a field that a member of such a union leaves out is never read at the type another member gives it, `TSL-E305`. |
 > | Change History | 1.41 (2026-12-25): CCR-EL-383 — T-P6-147 (TSL-C1; ADR-EL-005) states in §10 the rule of T-P6-144 and T-P6-147: a record field with the name of an `Object.prototype` member that is optional or admits `undefined` is refused `TSL-E310`, whatever type spells it. |
 > | Change History | 1.40 (2026-12-24): CCR-EL-382 — T-P6-151 states in §6, *A member on the prototype*, the refusal T-P6-141 added: a widening whose missing optional field is a method or a get accessor of the value's class, or of a base, is `TSL-E305` whether or not the value is exact, because JavaScript finds the member on the prototype and the translation fills the field with its absent value. Text only: the code is unchanged. |
@@ -303,8 +304,8 @@ otherwise only the receiver of a built-in that hands out no stored value and tak
 (`m.has`, `m.size`, its writes) or the operand of `return m` (an iteration `for (const entry of m)`,
 a spread `[...m]`, `m.forEach(f)`, `m.values()`, or a `get` kept in another local, such as
 `const saved = m.get(k)` returned or read after the push, rejects the map: that holder would see
-JavaScript's in-place push and not the new array the rewrite stores); `k` is a primitive local or
-parameter that is never assigned, `e` is only tested against `undefined` and written back, and on
+JavaScript's in-place push and not the new array the rewrite stores); `k` is a local or parameter of
+a primitive type or of a string enum (a union of string literals is one, T-P6-195) that is never assigned, `e` is only tested against `undefined` and written back, and on
 every path from the `get` at most one write-back is reached and no write of `m` precedes it (a
 write-back inside a loop, a `switch` or a `try` is not admitted). Every other shape keeps
 `TSL-E313`.

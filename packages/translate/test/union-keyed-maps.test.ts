@@ -9,7 +9,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-186: a `Map` or `ReadonlyMap` keyed by a union of string literals or by a string enum is mapped, and its keys are
  * `JsKey.str` for every reader. Every row runs the fixture function in Node and becomes a `#guard` on the emitted Lean,
- * through the real compiler. */
+ * through the real compiler. T-P6-195: the get-then-push update of a local map takes such a key. */
 
 const DIR = "packages/translate/test/fixtures/union-keyed-maps"
 const REL = `${DIR}/input.ts`
@@ -45,6 +45,10 @@ const ROWS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   same: [[BOTH]],
   cast: [[A, "a"], [A, "c"]],
   later: [[new Map([["q", 2]])], [new Map([["p", 2]])]],
+  grouped: [[[]], [["b", "a", "b", "b", "a"]]],
+  entriesGrouped: [[[]], [PAIRS]],
+  groupedColors: [[["red", "blue", "red", "red"]]],
+  groupedWide: [[["b", "a", "b"]]],
 }
 
 /** Whether the array `v` of the function `name` is a list of pairs, which are products in Lean, not lists. */
@@ -89,12 +93,13 @@ describe("maps keyed by a union of string literals or a string enum (T-P6-186)",
     expect(outcome.status).toBe(0)
   })
 
-  it("control: a wrong answer of a lookup, an iteration and a map built from entries is rejected by the same probe", { timeout: 900000 }, async () => {
+  it("control: a wrong answer of a lookup, an iteration, a map built from entries and a pushed entry is rejected by the same probe", { timeout: 900000 }, async () => {
     const { mod, text } = await fixture()
-    const wrong = [guardFor("getUnion", [A, "a"], 0), guardFor("listKeys", [BOTH], ["a", "b"]), guardFor("entriesGet", [PAIRS, "a"], 1)]
+    const wrong = [guardFor("getUnion", [A, "a"], 0), guardFor("listKeys", [BOTH], ["a", "b"]), guardFor("entriesGet", [PAIRS, "a"], 1),
+      guardFor("grouped", [["a", "a"]], new Map([["a", ["a"]]]))]
     const outcome = await lean(probe(mod, text, wrong), { name: "UnionKeyedControl" })
     expect(outcome.status).not.toBe(0)
-    expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
+    expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(4)
   })
 
   it("the key type is the enum declaration, however the map is spelled", async () => {
@@ -135,8 +140,8 @@ describe("what stays refused beside a map keyed by a union", async () => {
     [`v:${BAD}#numericEnum`, "TSL-E114"],
     // the alias of a `Record` over a union is the record of its members, which that spelling does not map: no map of it
     [`t:${BAD}#Fields`, "TSL-E113"],
-    // the map is mapped; its get-then-push rewrite takes a key of a primitive type only
-    [`v:${BAD}#grouped`, "TSL-E313"],
+    // the get-then-push rewrite takes the key (T-P6-195), but not one that is assigned
+    [`v:${BAD}#regrouped`, "TSL-E313"],
   ])("%s is refused %s", (decl, code) => {
     expect(codes(decl)).toEqual([code])
   })
