@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -86,3 +86,17 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
   2. **Three shapes that Lean accepted are refused now**: `[b]`, `() => b` and `xs.map((x) => (isExtra(x) ? x : null))` where nothing reads the added field. The value lands at an element or a result typed with the field. Filed as **T-P6-225**.
 - Open: T-P6-225. An array claimed to hold such records (`xs.every(isExtra)`, `filter`, `find`) keeps its refusal of T-P6-197.
 - Next: a new consumer of a record value asks `heldRecord`, or goes through `emitExpr` with a landing type.
+
+### 2026-12-25T15:09Z · wf178-rev-T-P6-223 · review → in-progress (changes requested)
+- Reviewed f794cfbf6 (base 0f58da142 = `main`). Re-run: `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 3 passed; `gen-corpus-lean.mjs --check` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan.mjs --touches-diff T-P6-223` → exit 0; no tracker in the diff. Reviewer mutants: 7 applied, 7 killed. Not run: package suite and pre-merge gate (no approval).
+- Probes: about 130 functions, each run in Node and `#guard`ed in real Lean, on the branch and with the `expr.ts` and `stmt.ts` of `main`. No form is worse than on `main`, and the deviations are as described. Two parts of the same defect remain (all also on `main`). Types: `B = { v: number | undefined }`, `S = { _tag: string; v }`, `A = { _tag: "A"; v }`, `A1 = { _tag: "A"; v: number }`, `U1` a union of `A1` and a `"B"` variant, `isX` a predicate to `X`.
+- [ ] **F1 (silent wrong value): the tag a predicate claims is still the claimed literal wherever the value is rebuilt as the variant's record.** The Lean record of a variant leaves its tag out, and neither rebuild asks for it. With `_tag: "Q"` Node gives "Q" (`false` for a test) and Lean gives "A" (`true`); with a stored `B`, which has no tag, Node gives `undefined`:
+  - spread (`spreadUpdate` checks `recordOf(...).fields`, which has no tag): `if (isA(s)) { const c = { ...s }; return c._tag }`, the same with `c._tag === "A"`, and with `b: B`. Emitted `{ s with }` and `"A"`.
+  - narrowing of contents (`contentsNarrowing`, record arm, which drops the tag): `xs.filter(isA).map((x) => x._tag)`, `.map((x) => x._tag === "A")`, `xs.find(isA)?._tag`, `if (xs.every(isA)) for (const x of xs) r += x._tag`, `xs[0]?._tag` of `xs is readonly A[]`, the same over `readonly B[]`; a tuple `p is readonly [A, number]`; a field `h is { s: A }` that is named (`const c = h; c.s._tag`), passed, or tested (`h.s._tag === "A"` is the literal `true`).
+  - a claim that also changes a shared field (`claimedRecord` returns `undefined` when `!keepsFields`, so no rule looks at the tag): `isA1(s)` with `s._tag === "A"`, `tagOf(s)`, `const c = s; c._tag`, `(f ? s : t)._tag`, `s?._tag`; `isBA1(b)` with `b._tag === "A"`, `tagOf(b)`, `const c = b; c._tag`. The plain `s._tag` is right.
+  - The handoff's sentence that an array claimed to hold such records "keeps its refusal of T-P6-197" is false for a tag: it is emitted. Expected: one rule for every rebuild of a record as a variant. Where the stored record declares the tag, it is checked against the variant's (a false claim is a model failure, as for any field T-P6-197 narrows) or read; where it does not, refused as here.
+- [ ] **F2 (module rejected by Lean, the title's defect): a place stored as a union of kinds.** `x: boolean | B` (also `string | B`) after `typeof x !== "boolean" && isExtra(x)`: `x.z`, but also `x.v`, `const c = x; c.v`, passing or returning `x` as a `B`, are emitted on `Sum_BooleanOrB` ("Invalid field"); the same after `q(x: boolean | B): x is Extra`. `typeof x !== "boolean" ? x.v : 9` alone is right. For `x: boolean | S` the read `x._tag` after `isA(x)` is the constant "A" (F1 again). `heldRecord` and `storedReceiver` ask only for a stored type that is itself a record: the record member of the union is what the place holds after the claim.
+- [ ] **F3 (same place, a union claimed with a changed field).** `isU1(s) ? s._tag : ""`, `s._tag === "A"` and `const c = s; c._tag` are emitted as `Union_U1.tsTag s` on a `Record_S`: Lean rejects the module. `isU(s)` with no changed field is right (`tagOfUnion`).
+- [ ] Add a row for each, killed by a mutant of its rule, and correct the two sentences of the handoff (arrays keep a refusal; "silent wrong value fixed").
+- Reproduce: probe sources and harness in the reviewer's scratch, `wf178-rev-T-P6-223/probe/`; the functions above are complete.
+- Baseline-only: n/a. train: no.
