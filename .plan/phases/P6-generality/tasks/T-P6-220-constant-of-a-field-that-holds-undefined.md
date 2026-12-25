@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/model-run.ts"
   - "packages/translate/test/constant-undefined-field.test.ts"
+  - "packages/translate/test/unknown-inside-literals.test.ts"
   - "packages/translate/test/fixtures/constant-undefined-field/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
