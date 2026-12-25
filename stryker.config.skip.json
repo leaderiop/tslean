@@ -7,7 +7,7 @@
     "a contained checker panic never accepts what the lowering refuses (T-CHK-04) > every contained read and certain wrap of the swept files is reached by the fixtures",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > every entry names a wrap that still exists, once, in a fixture that reaches it",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/naming.ts|return certain(() => ctx.adapter.typeArguments(type)): read 33 in panic",
-    "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/map-type.ts|return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, nameHint): read 0 recurring in panic-packages/rest",
+    "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/map-type.ts|const parts = certain(() => adapter.unionParts(type)): read 0 recurring in panic-packages/rest",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/map-type.ts|if (certain(() => facts.has(\"array\"))) {: read 0 recurring in panic-packages/rest",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/structural.ts|let properties = certain(() => ctx.adapter.properties(type)): read 0 recurring in panic",
     "named kills: the wraps the sampled sweep does not pick (T-CHK-13) > src/types/map-type.ts|const props = certain(() => ctx.adapter.properties(member)): read 1 in panic-survivors",

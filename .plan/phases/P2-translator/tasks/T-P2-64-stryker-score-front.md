@@ -168,3 +168,5 @@ T-P2-64's census (handoff log, 2026-12-12) projected about 7,194 machine-h for o
 
 ### 2026-12-16 · wf89-impl-T-P2-155 · depends_on + T-P2-162
 - The front refusal-guard census record (100 %) and its kills moved from T-P2-155 to [T-P2-162](T-P2-162-front-guard-census-record.md) (T-P2-155 reviewer F4); this task now depends on it.
+
+- **2026-12-25, orchestrator note (not a claim).** `stryker.config.skip.json` lists 28 `named kills: …` titles of `packages/front/test/lower-panic.test.ts`; the test file defines 123 rows. The rows were added since T-P2-120 listed those that read front's own source text. Before the first run after D-21, check which of the unlisted rows fail under instrumentation, and prefer one rule for the family to one entry per row: each entry repeats a source line, so a rewrite of the line makes it stale (red sentinel of 4284993a1).
