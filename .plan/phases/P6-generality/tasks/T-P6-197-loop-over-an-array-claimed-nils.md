@@ -3,9 +3,9 @@ id: T-P6-197
 title: "A loop over an array a false predicate claims holds only nils reads each element as that nil"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf168-impl-T-P6-197
+claimed_at: 2026-12-25T06:46Z
 size: S
 priority: critical-path
 depends_on: [T-P6-191]
