@@ -29,6 +29,14 @@ function optional(x?: void): number { return x === undefined ? 1 : 9 }
 export function passedOptional(ys: void[]): number { return optional(ys[0]) }
 export function field(ys: void[]): number { const b: Box = { f: ys[0], n: 1 }; return b.f === undefined ? b.n : 9 }
 
+// An optional field whose alias admits `undefined`, a field read through `?.`, and a generic field bound to `void`.
+interface OptionalBox { readonly f?: Nothing; readonly n: number }
+interface Holder<T> { readonly v: T | undefined; readonly n: number }
+function optionalBoxed(b: OptionalBox): number { return b.f === undefined ? b.n : 9 }
+export function optionalField(ys: void[]): number { return optionalBoxed({ f: ys[0], n: 1 }) + optionalBoxed({ n: 2 }) }
+export function chainedField(ys: void[]): number { const b: Box | undefined = ys.length > 0 ? { f: ys[0], n: 1 } : undefined; const x = b?.f; return x === undefined ? 1 : 9 }
+export function genericField(ys: void[]): number { const b: Holder<void> = { v: ys[0], n: 1 }; return b.v === undefined ? b.n : 9 }
+
 // A type parameter bound to `void`, and to `undefined`.
 function first<T>(xs: readonly T[]): T | undefined { return xs[0] }
 function firstIsAbsent<T>(xs: readonly T[]): boolean { return xs[0] === undefined }

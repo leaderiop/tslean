@@ -29,7 +29,7 @@ const VOIDS = [[], [undefined], [undefined, undefined]]
 const ROWS: readonly Row[] = [
   ...over(["popped", "indexed", "found", "shifted", "inPlace", "differs", "destructured", "printed", "stored", "reassigned", "result", "ofResult"], VOIDS),
   ...over(["chained"], [undefined, ...VOIDS]),
-  ...over(["elements", "aliased", "passed", "passedOptional", "field"], VOIDS),
+  ...over(["elements", "aliased", "passed", "passedOptional", "field", "optionalField", "chainedField", "genericField"], VOIDS),
   ...over(["firstOfVoids", "firstOfUndefs", "absentOfVoids", "absentOfUndefs"], VOIDS),
   // the callee absent, run, and run to its throw
   ...over(["called", "calledInPlace"], [0, 1, 6]),
