@@ -72,7 +72,7 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
   })
 
   it("every constant holds Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
-    // A field that holds `undefined` is no constant of the model yet: these functions are called instead.
+    // The fixture has no constant whose field holds `undefined` (`constant-undefined-field.test.ts` has them): these calls judge it here.
     const undef = "TsLean.Unknown.undef"
     const object = { n: 1, s: "a", z: null, u: undefined, l: ["b"] }
     const carried = `(.obj [(${str("n")}, .num (.int 1)), (${str("s")}, .str ${str("a")}), (${str("z")}, .null), (${str("u")}, .undef), (${str("l")}, .arr [.str ${str("b")}])])`
