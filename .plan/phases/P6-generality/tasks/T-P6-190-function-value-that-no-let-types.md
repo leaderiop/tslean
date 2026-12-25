@@ -3,7 +3,7 @@ id: T-P6-190
 title: "A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf174-impl-T-P6-190
 claimed_at: 2026-12-25T11:10Z
 size: S
@@ -77,7 +77,7 @@ An inline callback is accepted there (`[pos(v)].map((n) => h(n))`): its body lif
 - [x] `npx vitest run packages/translate/test/function-value-in-place.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rules are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - Any other local that holds functions (T-P6-169, T-P6-177).
@@ -160,3 +160,18 @@ An inline callback is accepted there (`[pos(v)].map((n) => h(n))`): its body lif
 - Baseline-only: yes for the runs above (no failure at all); no full check and no package suite (§9.2). Regenerated artifacts: unchanged. Flakes: none.
 - Deviations: a mark in place of the fresh name the review gave as an example (reason above). The earlier ones stand.
 - Open: none. Next: the reviewer runs `packages/translate` once (§9.2 rule 3).
+
+### 2026-12-25T13:37Z · wf174-rev-T-P6-190 · review → done (approved, §9.2)
+- Verdict: approved. Both findings are fixed at the cause: the row's own copies are counted, no argument is searched or rewritten. The other changes were reviewed at 13:13Z.
+- [x] The receiver's copies; [x] the rows for it.
+- Acceptance re-run: `npx vitest run --maxWorkers=4` over `function-value-in-place`, `open-function-types`, `declaration-scope`, `facade` → exit 0, 62 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Mutations of the reviewer: 10 run, 8 killed (the text search restored, a printable mark "receiver", copies typed at one, never typed, typed with no open check, the chain not pinned, a library call not pinned, `carrying` kept in a lambda). Two left: a printable mark `"fs"`, which no fixture argument spells (the same mutant with `"receiver"` is killed by the literal row, so the property is pinned); and `fn` in place of `applied` for a row with no arguments, equivalent (the only such row is the clock read, emitted before this code).
+- Probes: about 35 throwaway functions and two constants against Node and the real compiler, all agree: chained and nested `concat` / `slice` on constants whose names are prefixes, a receiver of several lines, a conditional or indexed receiver, number lists and maps, a field name that spells the mark, optional chains, and carrying `try` bodies, handlers and finalizers. Calls with no facade row (external stubs) were left out.
+- Pre-merge gate, on the tree based on main f4b9eaac3 (no rebase needed):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 290 files, 4090 passed (record 9fcdaa6d65ed24d5)
+  - the ten static steps of §9.2 rule 3 → exit 0; check-steps 53, 74, 75, 79, 86, 88, 89 → exit 0
+  - the source guards → exit 0, 259 passed; the eight extra files of the wave prompt → exit 0, 312 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-190`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh` → exit 0 each; tracker diff empty
+- R4: no regenerated artifact listed or changed. hub packages/translate/src/expr.ts: clean (`git merge-tree` with T-P6-204 and T-P6-210).
+- Deviations: the NUL mark in place of a fresh name is accepted (a fresh name can begin a source name). `carrying` stays optional while T-P6-209 (claimed) holds `model-run.ts`; its scope emits no `try`, so nothing depends on it.
+- Full check: deferred to the sentinel (§9.2). Baseline-only: yes (no failure at all). Flakes: none.
