@@ -1079,7 +1079,7 @@ function localTypes(params: TsirFunction["params"], visit: (visitor: TsirVisitor
 /** The open record (records with no tag, T-P6-160) that the place `expr` reads is, or holds at any depth, where the checker
  * narrowed the read to another record: by an assignment (`const x: { a: S } | { b: S } = { a: s }`) or a type predicate, of
  * the value or of what holds it (`xs is { a: S }[]`). The model has no test for the member, so the read has no conversion. */
-function narrowedOpenRecord(expr: TsirExpr, locals: ReadonlyMap<string, TsirType>, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
+function narrowedOpenRecord(expr: TsirExpr, locals: Pick<ReadonlyMap<string, TsirType>, "get">, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
   const stored = ((): TsirType | undefined => {
     if (expr.k === "var") return locals.get(String(expr.ref))
     if (expr.k === "call") {
@@ -1229,7 +1229,9 @@ export function analyzeExactness(
     declaredExact: ReadonlySet<LocalId>,
     params: TsirFunction["params"],
   ): void => {
-    const locals = new Map([...constantTypes, ...localTypes(params, visit, decls)])
+    // Two lookups, not one merged map: a copy of the program's constants per declaration is quadratic.
+    const own = localTypes(params, visit, decls)
+    const locals = { get: (id: string): TsirType | undefined => own.get(id) ?? constantTypes.get(id) }
     const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
       if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) return
       // An `unknown` value (T-P0-45) is no declared type a runtime key set could exceed: its carrier `TsLean.Unknown`
