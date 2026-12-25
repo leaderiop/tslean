@@ -3,9 +3,9 @@ id: T-P6-168
 title: "The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf157-impl-T-P6-168
+claimed_at: 2026-12-25T01:45Z
 size: S
 priority: critical-path
 depends_on: [T-P6-163]
@@ -14,11 +14,17 @@ touches:
   - "packages/front/src/types/structural.ts"
   - "packages/front/test/set-of-nils.test.ts"
   - "packages/front/test/fixtures/set-of-nils/**"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/codes.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/collection-constructor-refusals.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-385                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-168 — a set whose elements are nils
