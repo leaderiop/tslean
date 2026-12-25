@@ -3,9 +3,9 @@ id: T-P6-193
 title: "Four test files fail again and again under load"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf166-impl-T-P6-193
+claimed_at: 2026-12-25T06:07Z
 size: M
 priority: normal
 depends_on: []
