@@ -151,16 +151,13 @@ function sameNode(a: Node, b: Node): boolean {
 
 /** Whether a checker type is the ES library's own `Promise<T>` (by the declaration of its symbol, never its name). */
 function isEsPromise(ctx: LowerContext, type: TypeRef): boolean {
-  const symbol = certain(() => ctx.adapter.typeSymbol(type))
-  return symbol !== undefined && ctx.adapter.symbolName(symbol) === "Promise" && isEsDeclaration(ctx.adapter, symbol)
+  return certain(() => ctx.adapter.libraryTypeName(type)) === "Promise"
 }
 
 /** Whether a checker type is the ES `Promise<T>` or `PromiseLike<T>`. */
 function isEsPromiseLike(ctx: LowerContext, type: TypeRef): boolean {
-  const symbol = certain(() => ctx.adapter.typeSymbol(type))
-  if (symbol === undefined) return false
-  const name = ctx.adapter.symbolName(symbol)
-  return (name === "Promise" || name === "PromiseLike") && isEsDeclaration(ctx.adapter, symbol)
+  const name = certain(() => ctx.adapter.libraryTypeName(type))
+  return name === "Promise" || name === "PromiseLike"
 }
 
 /** The checker type a function-like node returns: its annotation's, else its own signature's. */

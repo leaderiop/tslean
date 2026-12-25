@@ -105,7 +105,7 @@ export type RefMembers = { readonly m: Mixed; readonly r: ReadonlyArray<number>;
 export const useRefMembers = (x: RefMembers): number => x.r.length
 export type RefMembers2 = { readonly r: ReadonlyArray<number>; readonly a: Array<string>; readonly set: ReadonlySet<number>; readonly o: Opt }
 export const useRefMembers2 = (x: RefMembers2): number => x.r.length + x.set.size
-// types.ts `referenceName(type)` of `mapObject`: the library containers and `Record` at a parameter.
+// types.ts `libraryTypeName(type)` of `mapObject`: the library containers and `Record` at a parameter.
 export const sizeOfMap = (m: ReadonlyMap<string, number>): number => m.size
 export const sizeOfSet = (m: ReadonlySet<string>): number => m.size
 export const recAB = (r: Record<"a" | "b", number>): number => r.a

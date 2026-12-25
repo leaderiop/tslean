@@ -21,7 +21,7 @@ import type {
 import { UNKNOWN_TYPE, alignFunctionParams, fieldValueType, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, recordsOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
-import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
+import { isEsDeclaration, isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
 import { variantClassesOf } from "../types/context.ts"
@@ -826,7 +826,7 @@ function plainObjectReceiver(ctx: LowerContext, obj: TsirExpr): boolean {
  * properties. */
 function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined, optionalChain: boolean): Diagnostic | undefined {
   const held = heldMap(ctx, obj)
-  if (held === undefined || held.plain === true) return undefined
+  if (held === undefined || held.plain === true) return refuseAddedMember(ctx, node, obj, name)
   const origin = resolveOrigin(ctx.adapter, ctx.program, node)
   const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
   if (ref !== undefined && ref.placement === "instance") return undefined
@@ -837,6 +837,32 @@ function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, nam
     node,
     `${spelled} read as a property of an ES \`Map\`: a \`Map\` holds its entries apart from its properties, and of an ES \`Map\` only the built-in members are read (\`get\`, \`has\`, \`size\`, …)`,
   )
+}
+
+/** The kinds of a value whose members are all the ES library's: a primitive, a list, a `Set`. */
+const LIBRARY_VALUES: ReadonlySet<TsirType["k"]> = new Set(["str", "num", "bool", "bigint", "lit", "array", "tuple", "set"])
+
+/** A read of a member the program adds to a type of the ES library (`xs.isEmpty` after `interface Array<T> { isEmpty: boolean }`
+ * merges with the library's, T-P6-206), refused, located: the value is the library's, which has no such member, so the
+ * read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On a record it is a member of `Object`, which
+ * the record's own type does not have. */
+function refuseAddedMember(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Diagnostic | undefined {
+  if (name === undefined || "code" in obj.type) return undefined
+  const decls = declarations(ctx.types)
+  const receiver = unaliased(obj.type, decls)
+  const held = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
+  if (!LIBRARY_VALUES.has(held.k) && held.k !== "ref") return undefined
+  if (recordOf(held, decls)?.fields.some((field) => field.name === name) === true) return undefined
+  const view = node as unknown as { readonly expression: Node; readonly name: Node }
+  const member = certain(() => ctx.adapter.symbolAt(view.name))
+  // The `length` of a tuple is the checker's own symbol, which nothing declares.
+  if (member === undefined || ctx.adapter.declarationPaths(member).length === 0 || isEsDeclaration(ctx.adapter, member)) return undefined
+  if (held.k === "ref") {
+    const type = certain(() => ctx.adapter.typeAt(view.expression))
+    const own = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
+    if (own === undefined || certain(() => ctx.adapter.properties(own)).some((property) => ctx.adapter.symbolName(property) === name)) return undefined
+  }
+  return refuseExpr(ctx, "TSL-E214", node, `\`.${name}\` read of a member the program adds to a type of the library: the value is the library's, and the model holds the library's own members alone`)
 }
 
 /** The key of an element read `m[k]` of a string-keyed plain object (T-P2-158) is a property name: a string. A key of
@@ -3729,7 +3755,7 @@ const ITERABLE_REFERENCES: ReadonlySet<string> = new Set(["Iterable", "IterableI
  * (a type parameter, a mapped or conditional type, an object with call signatures) is one the call is refused at already. */
 function elementwiseTarget(ctx: LowerContext, scratch: DetachedMapper, target: CheckerType, node: Node): TsirType | undefined {
   const index = certain(() => ctx.adapter.indexInfos(target)).find((info) => info.key === "number")
-  const iterated = index !== undefined ? undefined : ITERABLE_REFERENCES.has(certain(() => ctx.adapter.referenceName(target)) ?? "") ? certain(() => ctx.adapter.typeArguments(target))?.[0] : undefined
+  const iterated = index !== undefined ? undefined : ITERABLE_REFERENCES.has(certain(() => ctx.adapter.libraryTypeName(target)) ?? "") ? certain(() => ctx.adapter.typeArguments(target))?.[0] : undefined
   const elem = index?.value ?? iterated
   const mapped = elem === undefined ? undefined : scratch.map(elem, node)
   return mapped === undefined ? undefined : { k: "array", elem: mapped, readonly: true }
@@ -3745,7 +3771,7 @@ function signatureParts(ctx: LowerContext, scratch: DetachedMapper, type: Checke
   const parameters = certain(() => ctx.adapter.signatureShape(signature).parameters)
   const rest = certain(() => ctx.adapter.signatureShape(signature).rest)
   const returned = certain(() => ctx.adapter.signatureShape(signature).returnType)
-  const promise = returned !== undefined && certain(() => ctx.adapter.referenceName(returned)) === "Promise"
+  const promise = returned !== undefined && certain(() => ctx.adapter.libraryTypeName(returned)) === "Promise"
   const result = promise ? certain(() => ctx.adapter.typeArguments(returned))?.[0] : returned
   const mapped = (part: CheckerType | undefined): TsirType => (part === undefined ? undefined : scratch.map(part, node)) ?? UNKNOWN_TYPE
   const params = parameters.map((parameter) => mapped(certain(() => ctx.adapter.typeOfSymbol(parameter))))

@@ -268,12 +268,14 @@ describe("checker adapter", () => {
     })
   })
 
-  it("referenceName names the target, falling back to the own symbol for a mapped alias", () => {
+  it("libraryTypeName names a type the library declares, and no other", () => {
     withFixture(({ adapter, typeOf }) => {
-      expect(adapter.referenceName(typeOf("arrayValue"))).toBe("Array")
-      // `Record<string, number>` is a mapped type with no target: the name is its own symbol's (`__type`).
+      expect(adapter.libraryTypeName(typeOf("arrayValue"))).toBe("Array")
+      // `Record<string, number>` is a mapped type: the name is its own symbol's (`__type`).
       expect(adapter.typeFacts(typeOf("recordValue")).has("mapped")).toBe(true)
-      expect(adapter.referenceName(typeOf("recordValue"))).toBe("__type")
+      expect(adapter.libraryTypeName(typeOf("recordValue"))).toBe("__type")
+      expect(adapter.typeSymbol(typeOf("accessors"))).toBeDefined()
+      expect(adapter.libraryTypeName(typeOf("accessors"))).toBeUndefined()
       expect(adapter.typeArguments(typeOf("arrayValue"))?.map((t) => adapter.typeText(t))).toEqual(["number"])
     })
   })

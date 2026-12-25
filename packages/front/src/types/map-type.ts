@@ -183,13 +183,16 @@ export function mapType(
   }
 
   if (certain(() => facts.has("array"))) {
+    const name = certain(() => adapter.libraryTypeName(type))
+    // `ReadonlyArray` is the program's when a class of a script merges with it (T-P6-206): mapped by its members, as any other.
+    if (name === undefined) return mapObject(ctx, type, at, depth)
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 1) {
       return typeDiagnostic(ctx, "TSL-E112", at, "array without exactly one element type")
     }
     const elem = mapType(ctx, args[0]!, at, depth + 1)
     if (isDiagnostic(elem)) return elem
-    return { k: "array", elem, readonly: certain(() => adapter.referenceName(type)) === "ReadonlyArray" }
+    return { k: "array", elem, readonly: name === "ReadonlyArray" }
   }
 
   if (certain(() => facts.has("tuple"))) {
@@ -699,18 +702,18 @@ function recordName(ctx: TypeMapContext, member: TsirType): string {
 const MATCH_ARRAY_NAMES: ReadonlySet<string> = new Set(["RegExpMatchArray", "RegExpExecArray"])
 
 /** Whether a union member that is no primitive may be the array member of a union of primitive members (T-P6-22,
- * `tsir/0.16`): an array (`T[]`, `readonly T[]`) or a type named like an ES match array. Its mapping decides
+ * `tsir/0.16`): an array (`T[]`, `readonly T[]`) or a ES match array. Its mapping decides
  * ({@link mapArrayMember}); no other object member (a record, a map) is mapped here. */
 function stringArrayCandidate(ctx: TypeMapContext, part: CheckerType): boolean {
   if (certain(() => ctx.adapter.typeFacts(part).has("array"))) return true
-  const name = certain(() => ctx.adapter.referenceName(part))
+  const name = certain(() => ctx.adapter.libraryTypeName(part))
   return name !== undefined && MATCH_ARRAY_NAMES.has(name)
 }
 
 /** Whether a union member that is no primitive may be the `Date` member of a union of primitive members (T-P6-57,
- * `tsir/0.17`): a type named `Date`. Its mapping decides ({@link mapDateMember}), by origin. */
+ * `tsir/0.17`): the library's `Date`. Its mapping decides ({@link mapDateMember}): a program may augment it. */
 function dateCandidate(ctx: TypeMapContext, part: CheckerType): boolean {
-  return certain(() => ctx.adapter.referenceName(part)) === "Date"
+  return certain(() => ctx.adapter.libraryTypeName(part)) === "Date"
 }
 
 /** The `Date` member of a union of primitive members (`string | Date`, T-P6-57, `tsir/0.17`): the one object part, when it

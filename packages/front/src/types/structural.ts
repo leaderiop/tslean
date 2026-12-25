@@ -73,8 +73,8 @@ export function mapTuple(
   return { k: "tuple", elems, readonly: false }
 }
 
-/** Whether a type named `RegExp` (or `RegExpMatchArray` / `RegExpExecArray`, T-P6-44; `Date`, T-P6-52) is the ES
- * library's interface (every declaration of its symbol is in a lib file), not a user type of the same name. */
+/** Whether the library's `RegExp` (or `RegExpMatchArray` / `RegExpExecArray`, T-P6-44; `Date`, T-P6-52) is the library's
+ * alone: every declaration of its symbol is in a lib file, so no program augments it. */
 function isEsLibRegExp(ctx: TypeMapContext, type: CheckerType): boolean {
   const regExpSymbol = certain(() => ctx.adapter.typeSymbol(type))
   const paths = regExpSymbol === undefined ? [] : ctx.adapter.declarationPaths(regExpSymbol)
@@ -106,8 +106,9 @@ function libTypeFor(
   // the call-flow relation (`reachesRecord`) counts it as one that may
   // hold a record, as before; only the spelling of the id changed.
   if (properties.length > 0 || indexCount > 0) return undefined
-  const targetName = certain(() => ctx.adapter.referenceName(type))
-  if (targetName === undefined) return undefined
+  // The name only labels the opaque id: a program's own member-less type is as opaque as the library's.
+  const named = certain(() => ctx.adapter.typeSymbol(type))
+  if (named === undefined) return undefined
   const args = typeArgumentsOf(ctx, type) ?? []
   const mappedArgs: TsirType[] = []
   for (const arg of args) {
@@ -115,7 +116,7 @@ function libTypeFor(
     if (isDiagnostic(mapped)) return undefined
     mappedArgs.push(mapped)
   }
-  return { k: "lib", model: `lib:ts/${targetName}#type`, args: mappedArgs }
+  return { k: "lib", model: `lib:ts/${ctx.adapter.symbolName(named)}#type`, args: mappedArgs }
 }
 
 export function mapObject(
@@ -124,7 +125,8 @@ export function mapObject(
   at: Node,
   depth: number,
 ): TsirType | Diagnostic {
-  const refName = certain(() => ctx.adapter.referenceName(type))
+  // The library's own types alone, by their declaration (T-P6-206): a program's `interface Set<T>` is the record it declares.
+  const refName = certain(() => ctx.adapter.libraryTypeName(type))
   // The ES `RegExp` (T-P6-07): the modelled regular-expression value (`TsLean.RegExp`), by the lib interface's name and
   // origin, never by an alias's spelling. A literal is its only producer; the members the model runs are call forms.
   if (refName === "RegExp" && isEsLibRegExp(ctx, type)) return REGEXP_VALUE_TYPE
@@ -156,21 +158,6 @@ export function mapObject(
       return typeDiagnostic(ctx, "TSL-E112", at, "Set without exactly one element type")
     }
     return mapSetOf(ctx, args[0]!, at, depth)
-  }
-  if (refName === "Record") {
-    const args = typeArgumentsOf(ctx, type)
-    if (args === undefined || args.length !== 2) {
-      return typeDiagnostic(ctx, "TSL-E112", at, "Record without exactly two type arguments")
-    }
-    const key = mapType(ctx, args[0]!, at, depth + 1)
-    if (isDiagnostic(key)) return key
-    if (!isMapKey(key)) {
-      return typeDiagnostic(ctx, "TSL-E113", at, `Record key type ${ctx.adapter.typeText(args[0]!)}`)
-    }
-    const value = mapType(ctx, args[1]!, at, depth + 1)
-    if (isDiagnostic(value)) return value
-    // A `Record` is a plain object, never an ES `Map` (T-P2-158): the marker tells the codec and the translator apart.
-    return { k: "map", key, value, plain: true }
   }
 
   // An unresolved mapped-type reference carries no properties, no index

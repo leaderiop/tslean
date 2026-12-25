@@ -50,6 +50,7 @@
  *   symbolFacts                   origin.ts (alias), lower/module-init.ts (alias, valueModule)
  *   declarationsOf / primaryDeclaration  lower/context.ts moduleDeclId, lower/module-init.ts
  *   declarationPaths              origin.ts isEsDeclaration/resolveOrigin (path of a declaration, no node resolution)
+ *   isLibraryType                 types/naming.ts (the containers an alias names, T-P6-206)
  *   parentSymbol                  origin.ts esOrigin (the owner of a library member)
  *   typeAt / typesAt              lower/stmt.ts, lower/gen.ts, lower/module.ts typeAt/returnTypeAt, trust.ts, lower/module-init.ts
  *   typeSymbol / aliasSymbol / stringLiteralText / literalTypeIds / intersectionParts   the type mapper (types.ts, T-CHK-03): a type's own and alias symbols,
@@ -57,7 +58,7 @@
  *   conditionalCheckType          the type mapper (types.ts, T-P6-15): the check type a TSL-E105 refusal names
  *   substitutionBase              the type mapper (types/map-type.ts), mono.ts and types/substitution.ts (T-P6-65): the type a substitution type stands for
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
- *   unionParts / typeArguments / tupleElements / indexInfos / referenceName / literalValue / typeFacts / typeId
+ *   unionParts / typeArguments / tupleElements / indexInfos / libraryTypeName / literalValue / typeFacts / typeId
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
  *   callSignatures / constructSignatures  lower/default-params.ts ownSignature, lower/module.ts overloadGap, lower/module-init.ts (computed keys), types.ts function types
  *   signatureOfDeclaration        lower/default-params.ts ownSignature (T-P6-93): the signature a function writes, an overload implementation's included
@@ -197,6 +198,10 @@ export interface CheckerAdapter {
   declarationPaths(symbol: SymbolRef): readonly string[]
   /** The owning symbol (the class or namespace a member is declared in). */
   parentSymbol(symbol: SymbolRef): SymbolRef | undefined
+  /** Whether the ES library declares the type `symbol` names. An interface a program merges with the library's leaves it the library's:
+   * its values are those the library makes. A class a program merges with it (`declare class ReadonlyMap<K, V>` in a script, where the
+   * library has an interface alone) makes values of its own, so the type is the program's. */
+  isLibraryType(symbol: SymbolRef): boolean
   // types
   typeAt(node: Node): TypeRef | undefined
   /** Batched: one round trip, order preserved. */
@@ -218,8 +223,10 @@ export interface CheckerAdapter {
   typeArguments(type: TypeRef): readonly TypeRef[] | undefined
   tupleElements(type: TypeRef): readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[] | undefined
   indexInfos(type: TypeRef): readonly IndexInfo[]
-  /** The target symbol's name (Array, Map, …), falling back to the own symbol (mapped aliases). */
-  referenceName(type: TypeRef): string | undefined
+  /** The name of the ES library's type that `type` is or instantiates (`Array`, `Map`, `Promise`, …): `undefined` for any type that is
+   * not the library's (`isLibraryType`), so a program's own type of the same name has none (T-P6-206). An instantiation of the
+   * library's alias `Record` is a mapped type, whose symbol the checker names `__type`. */
+  libraryTypeName(type: TypeRef): string | undefined
   aliasDeclaration(type: TypeRef): Node | undefined
   /** The type's own symbol (a type parameter's, an interface's, an anonymous object's), when it has one. */
   typeSymbol(type: TypeRef): SymbolRef | undefined
@@ -316,6 +323,27 @@ interface SymbolView {
   readonly valueDeclaration: DeclarationHandle | undefined
 }
 const symView = (symbol: TsSymbol): SymbolView => symbol as unknown as SymbolView
+
+/** The file path of each declaration, in declaration order (the value declaration's when there is no other). */
+function declarationPathsOf(symbol: TsSymbol): readonly string[] {
+  const s = symView(symbol)
+  if (s.declarations.length === 0) return s.valueDeclaration === undefined ? [] : [s.valueDeclaration.path]
+  return s.declarations.map((d) => d.path)
+}
+
+/** Whether a declaration file is one of the ES library's (`lib.*.d.ts`, bundled or installed). */
+export function isEsLibraryPath(value: string): boolean {
+  const path = value.replaceAll("\\", "/").toLocaleLowerCase("en-US")
+  if (path.startsWith("bundled:///libs/lib.")) return true
+  return /\/(?:@typescript\/typescript-[^/]+|typescript)\/lib\/lib\.[^/]+\.d\.ts$/.test(path)
+}
+
+/** `CheckerAdapter.isLibraryType`. The value declaration of a class is the class, also where an interface merges with it. */
+function declaredByLibrary(symbol: TsSymbol): boolean {
+  const { flags, valueDeclaration } = symView(symbol)
+  if (has(flags, SymbolFlags.Class) && valueDeclaration !== undefined && !isEsLibraryPath(valueDeclaration.path)) return false
+  return declarationPathsOf(symbol).some(isEsLibraryPath)
+}
 
 /** Test seam (T-CHK-04): called inside every contained native read, before the
  * read; a throw from it is a native panic at exactly that read. Production never
@@ -577,11 +605,8 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const handle = s.valueDeclaration ?? s.declarations[0]
       return handle === undefined ? undefined : contain(() => handle.resolve(), undefined)
     },
-    declarationPaths: (symbol) => {
-      const s = symView(unwrapSymbol(symbol))
-      if (s.declarations.length === 0) return s.valueDeclaration === undefined ? [] : [s.valueDeclaration.path]
-      return s.declarations.map((d) => d.path)
-    },
+    declarationPaths: (symbol) => declarationPathsOf(unwrapSymbol(symbol)),
+    isLibraryType: (symbol) => declaredByLibrary(unwrapSymbol(symbol)),
     parentSymbol: (symbol) => wrapSymbol(contain(() => unwrapSymbol(symbol).getParent(), undefined)),
 
     typeAt: (node) => wrapType(contain(() => checker.getTypeAtLocation([node])[0], undefined)),
@@ -643,14 +668,10 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
           })),
         [],
       ),
-    referenceName: (ref) =>
+    libraryTypeName: (ref) =>
       contain(() => {
-        const type = unwrapType(ref)
-        // Instantiated aliases of generic builtins (`Record<string, number>`) are
-        // mapped types with no target: the builtin name lives on the own symbol.
-        const target = view(type).getTarget?.()
-        if (target !== undefined) return target.getSymbol()?.name
-        return view(type).getSymbol()?.name
+        const symbol = view(unwrapType(ref)).getSymbol()
+        return symbol !== undefined && declaredByLibrary(symbol) ? symbol.name : undefined
       }, undefined),
     aliasDeclaration: (type) =>
       contain(() => view(unwrapType(type)).getAliasSymbol()?.declarations?.[0]?.resolve(), undefined),

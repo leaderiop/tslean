@@ -1,0 +1,224 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractProgram, extractTypeValid } from "../src/extract.ts"
+import { relateArgument, type Relation } from "../src/lower/call-flows.ts"
+import { withProject } from "../src/project.ts"
+import { SyntaxKind, probeNativeReads, type Node } from "../src/tsapi.ts"
+import { collectTypeDecls, createTypeMapContext, withDetachedMapper } from "../src/types.ts"
+import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
+
+/** T-P6-206: a type is the library's `Set`, `Map`, `Iterable`, … only when the library declares it, never by its name. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const DIR = "packages/front/test/fixtures/library-container-names"
+
+const STR = { k: "str" }
+const NUM = { k: "num" }
+
+function readerOf(extraction: Extraction, dir: string) {
+  const functions = extraction.program.modules.flatMap((m) => m.functions)
+  return {
+    outcome: (file: string, name: string): string => {
+      const row = extraction.outcomes.find((o) => o.decl === `v:${dir}${file}#${name}`)
+      return row === undefined ? "absent" : [row.status, ...row.codes].join(" ")
+    },
+    parameterOf: (file: string, name: string) => functions.find((f) => f.id === `v:${dir}${file}#${name}`)?.params[0]?.type,
+    /** The fields of the record a type refers to. */
+    fieldsOf: (type: unknown): readonly string[] | undefined => {
+      const decl = extraction.program.modules.flatMap((m) => m.types).find((d) => d.id === (type as { readonly decl?: string } | undefined)?.decl)
+      return decl?.k === "record" ? decl.fields.map((f) => f.name).sort() : undefined
+    },
+  }
+}
+
+describe("a type of the program that shares a name with one of the library is what the program declares (T-P6-206)", () => {
+  let read!: ReturnType<typeof readerOf>
+  beforeEach(async () => {
+    read = readerOf(await extractCached(`${DIR}/tsconfig.json`, REPO), `${DIR}/`)
+  })
+
+  it.each([
+    ["setSize", ["size", "v"]],
+    ["mapSize", ["k", "size", "v"]],
+    ["readonlySetSize", ["size", "v"]],
+    ["readonlyMapSize", ["k", "size", "v"]],
+    ["arrayLength", ["length", "v"]],
+    ["readonlyArrayLength", ["length", "v"]],
+    ["promiseNow", ["now"]],
+    ["iterableFirst", ["first"]],
+    ["dateYear", ["year"]],
+    ["regExpSource", ["source"]],
+    ["setAlias", ["size", "v"]],
+    ["mapAlias", ["k", "size", "v"]],
+    ["setNested", ["size", "v"]],
+    ["otherSet", ["size", "v"]],
+    ["otherMap", ["k", "size", "v"]],
+    ["otherRecord", ["key", "value"]],
+    ["otherAlias", ["size", "v"]],
+    ["otherNested", ["size", "v"]],
+  ])("%s takes a record of %j", (name, fields) => {
+    expect(read.outcome("input.ts", name)).toBe("extracted")
+    expect(read.fieldsOf(read.parameterOf("input.ts", name))).toEqual(fields)
+  })
+
+  it("so does a field, an element, an option, a result and a member of a union", () => {
+    for (const name of ["setField", "mapField", "setElement", "setOption", "setResult", "dateUnion", "matchUnion"]) expect(read.outcome("input.ts", name), name).toBe("extracted")
+    const list = read.parameterOf("input.ts", "setElement") as { readonly k: string; readonly elem: unknown }
+    expect(list.k).toBe("array")
+    expect(read.fieldsOf(list.elem)).toEqual(["size", "v"])
+    const option = read.parameterOf("input.ts", "setOption") as { readonly k: string; readonly some: unknown }
+    expect(option.k).toBe("option")
+    expect(read.fieldsOf(option.some)).toEqual(["size", "v"])
+  })
+
+  it("a class is its record, and a generic one stays refused", () => {
+    expect(read.fieldsOf(read.parameterOf("classes.ts", "mapSize"))).toEqual(["size"])
+    expect(read.fieldsOf(read.parameterOf("classes.ts", "dateYear"))).toEqual(["year"])
+    expect(read.outcome("classes.ts", "setSize")).toBe("refused TSL-E107")
+  })
+
+  it("the library's own stay the library's", () => {
+    expect(read.parameterOf("input.ts", "librarySet")).toEqual({ k: "set", elem: STR })
+    expect(read.parameterOf("input.ts", "libraryMap")).toMatchObject({ k: "map", key: STR, value: { k: "ref" } })
+    expect(read.parameterOf("input.ts", "libraryMap")).not.toHaveProperty("plain")
+    expect(read.parameterOf("input.ts", "libraryRecord")).toEqual({ k: "map", key: STR, value: NUM, plain: true })
+    expect(read.parameterOf("input.ts", "libraryArray")).toEqual({ k: "array", elem: STR, readonly: true })
+    expect(read.parameterOf("input.ts", "libraryMutableArray")).toEqual({ k: "array", elem: STR, readonly: false })
+    for (const name of ["libraryDate", "libraryDateUnion"]) expect(read.outcome("input.ts", name), name).toBe("extracted")
+  })
+})
+
+describe("a type the program merges with the library's stays the library's, without the members the program adds (T-P6-206)", () => {
+  let read!: ReturnType<typeof readerOf>
+  beforeEach(async () => {
+    read = readerOf(await extractCached(`${DIR}/merged/tsconfig.json`, REPO), `${DIR}/merged/`)
+  })
+
+  it("in a script and by `declare global`", () => {
+    expect(read.parameterOf("script.ts", "setSize")).toEqual({ k: "set", elem: STR })
+    expect(read.parameterOf("script.ts", "setAlias")).toEqual({ k: "set", elem: STR })
+    expect(read.parameterOf("script.ts", "mapSize")).toEqual({ k: "map", key: STR, value: NUM })
+    expect(read.outcome("script.ts", "setMade")).toBe("extracted")
+    expect(read.parameterOf("module.ts", "readonlySetSize")).toEqual({ k: "set", elem: STR })
+    expect(read.parameterOf("module.ts", "readonlyMapSize")).toEqual({ k: "map", key: STR, value: NUM })
+  })
+
+  it.each([
+    "arrayLength", "arrayCall", "tupleLength", "textLength", "textOption", "recordField", "recordOption", "taggedField", "taggedTag", "instanceField", "libraryRecord",
+  ])("%s, a read of a member of the library or of a record, is extracted", (name) => {
+    expect(read.outcome("module.ts", name)).toBe("extracted")
+  })
+
+  const ADDED: readonly (readonly [string, string])[] = [
+    ["script.ts", "setExtra"], ["script.ts", "mapExtra"],
+    ...["readonlySetExtra", "readonlyMapExtra", "arrayExtra", "arrayOptionExtra", "tupleExtra", "textExtra", "literalExtra", "numberExtra", "booleanExtra", "bigintExtra", "recordExtra", "recordOptionExtra", "taggedExtra", "instanceExtra"].map((name) => ["module.ts", name] as const),
+  ]
+  it.each(ADDED)("%s %s, a read of a member the program adds, is refused TSL-E214", (file, name) => {
+    expect(read.outcome(file, name)).toBe("refused TSL-E214")
+  })
+
+  it.each(["symbolAt", "typeAt", "nonNullable", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
+    const asked = new RegExp(`at (?:Object\\.)?${query} `)
+    let reads = 0
+    probeNativeReads(() => {
+      const stack = new Error().stack ?? ""
+      if (!stack.includes("refuseAddedMember") || !asked.test(stack)) return
+      reads += 1
+      throw new Error("injected checker panic")
+    })
+    try {
+      const faulted = readerOf(await extractProgram(`${DIR}/merged/tsconfig.json`, { repoRoot: REPO }), `${DIR}/merged/`)
+      expect(reads).toBeGreaterThan(0)
+      for (const [file, name] of ADDED) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
+    } finally {
+      probeNativeReads(undefined)
+    }
+  })
+})
+
+describe("a class of a script that merges with an interface of the library makes the type the program's (T-P6-206)", () => {
+  let read!: ReturnType<typeof readerOf>
+  beforeEach(async () => {
+    read = readerOf(await extractCached(`${DIR}/class/tsconfig.json`, REPO), `${DIR}/class/`)
+  })
+
+  it.each([
+    ["setSize", "TSL-E118"], ["mapSize", "TSL-E118"], ["setAlias", "TSL-E118"], ["mapAlias", "TSL-E118"], ["arrayLength", "TSL-E104"], ["readonlyLength", "TSL-E104"],
+  ])("%s is refused %s", (name, code) => {
+    expect(read.outcome("input.ts", name)).toBe(`refused ${code}`)
+  })
+
+  it("a type of the library that no class merges with stays the library's", () => {
+    expect(read.parameterOf("input.ts", "librarySize")).toEqual({ k: "set", elem: STR })
+    expect(read.parameterOf("input.ts", "libraryLength")).toEqual({ k: "array", elem: STR, readonly: false })
+  })
+})
+
+describe("the relation of an argument to a parameter reads the library's containers by declaration (T-P6-206)", () => {
+  /** The relation of the first argument of the call in each `const` of relation.ts to the parameter it is given to. */
+  const relations = memoInTests(async () =>
+    withProject({ repoRoot: REPO, tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, sourceFiles }): Readonly<Record<string, Relation>> => {
+      const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/library-container-names/relation.ts"))!
+      const types = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: REPO })
+      collectTypeDecls(types, sourceFiles)
+      const found: Record<string, Relation> = {}
+      let current = ""
+      const visit = (node: Node): void => {
+        if (node.kind === SyntaxKind.VariableDeclaration) current = (node as unknown as { readonly name: { readonly text: string } }).name.text
+        if (node.kind === SyntaxKind.CallExpression) {
+          const argument = (node as unknown as { readonly arguments: readonly Node[] }).arguments[0]!
+          const given = adapter.typeAt(argument)!
+          const taken = adapter.parameterType(adapter.resolvedSignature(node)!, 0)!
+          found[current] = withDetachedMapper(types, (scratch) => relateArgument(adapter, types, scratch, given, scratch.map(given, argument), taken, argument))
+        }
+        node.forEachChild(visit)
+      }
+      sourceFile.forEachChild(visit)
+      return found
+    }),
+  )
+
+  it.each(["elements", "entries", "target", "keyed"])("%s: what a type of the program holds is not read from its type arguments", async (name) => {
+    expect((await relations())[name]?.k).toBe("residual")
+  })
+
+  it("the library's own are read from theirs", async () => {
+    const found = await relations()
+    // Each entry of the map against `Len`, not the map against the iterable.
+    expect(found["libraryEntries"]).toMatchObject({ k: "residual", typeText: "Len" })
+    expect(found["libraryMap"]).toMatchObject({ k: "flow", path: "(value).(type argument 1)" })
+    expect(found["libraryMapSafe"]).toEqual({ k: "related", rule: "R1" })
+  })
+})
+
+describe("a call of a package's function reads its parameter types by declaration (T-P6-206)", () => {
+  const outcomes = memoInTests(async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-library-container-names-"))
+    try {
+      const source = `${REPO}/${DIR}/package`
+      const pkg = join(dir, "node_modules/tsl-shapes")
+      mkdirSync(pkg, { recursive: true })
+      writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "tsl-shapes", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+      writeFileSync(join(pkg, "index.d.ts"), readFileSync(`${source}/index.d.ts`, "utf8"))
+      for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(`${source}/${file}`, "utf8"))
+      return readerOf(await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir }), "")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it.each([
+    // The `Set` of the package holds a `Len`, given a list: the relation refuses it, whatever its type argument is.
+    ["ownSet", "refused TSL-E305"],
+    // No element of the list is read by the package's `Iterable`, so no wider record is: the call lacks its contract alone.
+    ["ownIterable", "refused TSL-E309"],
+    ["ownPromise", "refused TSL-E102"],
+    ["librarySet", "refused TSL-E305"],
+    ["libraryIterable", "refused TSL-E214"],
+    ["libraryPromise", "refused TSL-E214"],
+  ])("%s is %s", async (name, expected) => {
+    expect((await outcomes()).outcome("input.ts", name)).toBe(expected)
+  })
+})

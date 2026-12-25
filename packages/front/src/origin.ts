@@ -7,11 +7,14 @@ import type { Origin } from "@ts-lean/tsir"
 import {
   SyntaxKind,
   certain,
+  isEsLibraryPath,
   type CheckerAdapter,
   type Node,
   type Program,
   type SymbolRef,
 } from "./tsapi.ts"
+
+export { isEsLibraryPath }
 
 type PropertyAccess = Node & { readonly expression: Node; readonly name: Node }
 
@@ -57,12 +60,6 @@ function symbolFor(adapter: CheckerAdapter, node: Node): SymbolRef | undefined {
 function propertyAccessOf(node: Node): PropertyAccess | undefined {
   if (isPropertyAccess(node)) return node
   return isPropertyAccess(node.parent) && node.parent.name === node ? node.parent : undefined
-}
-
-export function isEsLibraryPath(value: string): boolean {
-  const path = canonical(value)
-  if (path.startsWith("bundled:///libs/lib.")) return true
-  return /\/(?:@typescript\/typescript-[^/]+|typescript)\/lib\/lib\.[^/]+\.d\.ts$/.test(path)
 }
 
 /** A symbol the TypeScript ES library declares (a built-in). */

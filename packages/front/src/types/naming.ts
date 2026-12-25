@@ -836,7 +836,7 @@ export function mapAliasTargetNode(
     if (
       (refName === "Map" || refName === "ReadonlyMap" || refName === "Set" ||
       refName === "ReadonlySet" || refName === "Record" || refName === "Array" ||
-      refName === "ReadonlyArray") && isEsDeclaration(ctx.adapter, refSymbol!)
+      refName === "ReadonlyArray") && ctx.adapter.isLibraryType(refSymbol!)
     ) {
       const members = reference.typeArguments === undefined
         ? undefined

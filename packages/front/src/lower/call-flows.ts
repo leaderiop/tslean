@@ -329,7 +329,7 @@ function libContainerRule(walk: Walk, site: Site, param: CheckerType, depth: num
 
 /** The element type argument of a catalogue container reference. */
 function elementArgument(walk: Walk, param: CheckerType): CheckerType | typeof NOT_APPLICABLE {
-  const name = certain(() => walk.adapter.referenceName(param))
+  const name = certain(() => walk.adapter.libraryTypeName(param))
   const facts = name === undefined ? undefined : libTypeFacts(name)
   const element = facts === undefined ? undefined : certain(() => walk.adapter.typeArguments(param))?.[facts.elementArg]
   return element === undefined ? NOT_APPLICABLE : element
@@ -339,7 +339,7 @@ function elementArgument(walk: Walk, param: CheckerType): CheckerType | typeof N
  * entries: the checker's own `[K, V]` tuple, read as the element of what its `entries()` returns. */
 function elementSource(walk: Walk, source: CheckerType | undefined): CheckerType | undefined {
   if (source === undefined) return undefined
-  const name = certain(() => walk.adapter.referenceName(source))
+  const name = certain(() => walk.adapter.libraryTypeName(source))
   if (name === "Map" || name === "ReadonlyMap") return elementSource(walk, returnTypeOf(walk, memberSource(walk, source, "entries")))
   const element = elementArgument(walk, source)
   return element === NOT_APPLICABLE ? undefined : element
@@ -607,7 +607,7 @@ function keyedRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
  * signature (the string one first; no key type: an index key is a string or a number). */
 function keyedSides(walk: Walk, type: CheckerType | undefined): { readonly key: CheckerType | undefined; readonly value: CheckerType } | undefined {
   if (type === undefined || walk.adapter.typeFacts(type).has("union")) return undefined
-  const name = certain(() => walk.adapter.referenceName(type))
+  const name = certain(() => walk.adapter.libraryTypeName(type))
   if (name === "Map" || name === "ReadonlyMap") {
     const [key, value] = certain(() => walk.adapter.typeArguments(type)) ?? []
     return key === undefined || value === undefined ? undefined : { key, value }
@@ -840,7 +840,7 @@ function firstOf(verdicts: readonly Settled[], rule: Rule, residualFirst = false
 
 /** True when `type` is a `Map` or a `ReadonlyMap` reference. */
 function isMapReference(walk: Walk, type: CheckerType): boolean {
-  const name = certain(() => walk.adapter.referenceName(type))
+  const name = certain(() => walk.adapter.libraryTypeName(type))
   return name === "Map" || name === "ReadonlyMap"
 }
 
