@@ -3,7 +3,7 @@ id: T-P6-169
 title: "A local function that is never called, or that only throws, leaves a type open in Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf157-impl-T-P6-169
 claimed_at: 2026-12-25T02:18Z
 size: S
@@ -150,3 +150,27 @@ T-P6-163 ascribes the declared type where the result holds only nils; here no ni
 - Deviations: 1 (three ascriptions Lean did not need) and 3 (the `extCall` row in TSIR): accepted. 2: the suite is the reviewer's when approving.
 - Not run: the package suite, the pre-merge gate and the rebase (§9 step 5, only when approving).
 - Next: fix 1 to 3, add the row of 4, hand off again. `fixtures/README.md` will conflict on the rebase; keep both rows.
+
+### 2026-12-25T03:42Z · wf157-impl-T-P6-169 · in-progress → review
+- Did, by finding (`usesFixResult`, `packages/translate/src/stmt.ts`):
+  - [x] 1. The operand of `!` and the test of a `while` or a `for` count `num`, `bigint` and `bool` only. Rows `throwsNotString`, `throwsNotStringLocal`, `throwsNotNotString`, `throwsAndNotString`, `throwsNotAliasedString`, `throwsWhileString`, `throwsWhileNotString`, `throwsForString`, `throwsDoWhileNotString`; `fixedThrowsNotNumber`, `fixedThrowsNotBigint`, `fixedThrowsWhileNumber` keep their text.
+  - [x] 2. A nil literal does not count, on either side of `eq`. Rows `throwsNumberIsNull`, `throwsStringIsNull`, `throwsBooleanIsNull` (the nil on the left), `throwsLiteralIsNull`, `throwsBigintIsUndefined`, `throwsNotUndefined`.
+  - [x] 3. The parts of a string count only when there is more than one. Row `throwsTemplateAlone`; `fixedThrowsStringParts` keeps its text.
+  - [x] 4. Row `fixedThrowsVoidDefault`.
+- Red first: with the `stmt.ts` of 60f74ccb8, `npx vitest run packages/translate/test/uncalled-local-function.test.ts` → exit 1: 14 of the 16 new `throws…` rows carry no type, and the Lean probe fails. The other two (`throwsBigintIsUndefined`, `throwsNotUndefined`) already carried one: `undefined` is no `lit`. The fixture has 139 functions, 52 of them `fixed…`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/uncalled-local-function.test.ts` → exit 0, 5 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below
+  - `pnpm check`: not run, deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-169`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 11-dod-table 12-fixture-types 13-idiom-freeze 60-typecheck-packages 70-front-hygiene 82-lean-seam 83-builtin-ids 84-translate-imports 85-extract-callers 74-corpus-lean` → exit 0.
+- Affected tests: `npx vitest run --maxWorkers=4` over the same 105 files of `packages/translate/test` as in the last handoff, with `tests/vitest-projects.test.ts`, `tests/check-plan.test.ts` and `packages/tsir/test/walk-guard.test.ts` → exit 0, 108 files, 2285 passed.
+- Tree: 7397a80bb7c40eee3abe1b9113aea72f1e4273b1 (commit 560e496ac, before this entry; base 685fdec93, not rebased).
+- Baseline-only: yes for the runs above (no failure at all); no full check was run.
+- Probes: 18 mutants of the changed lines and of finding 4 (`-t "keeps its text|post-state"`, `TSL_LEAN_PROBE=skip`), 17 killed: `str` counted under `!`, in the loop test, in both; either of the two not counted at all; `num`, `bigint` or both not counted; a nil counted on the right, on the left, on both; any operand that is no nil counted; no literal counted; the parts counted at any length, only above two, never; `endsInThrow(last.default)` dropped. The survivor reads the type under `!` without `unaliased`: equivalent on front-end output, which never writes an `alias` declaration (`throwsNotAliasedString` arrives as `str`). The list is not committed.
+- Also probed, so that no neighbouring use is left: a function that only throws, at 15 result types in about 60 uses (conditions, loops, comparisons, strings, logic, `switch`, `typeof`), 557 functions after `tsc` and the refusals, through the real compiler. Lean rejects 6, all a function result compared with `null` or `undefined`, which is T-P6-183. The code of 60f74ccb8 has 52 rejected, those 6 included. The probe is not committed.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations: no package suite (§9.2, the reviewer's).
+- Open: T-P6-177, T-P6-183.
+- Next: the reviewer rebases (`fixtures/README.md`: keep both rows) and runs `packages/translate` once (§9.2 rule 3).
