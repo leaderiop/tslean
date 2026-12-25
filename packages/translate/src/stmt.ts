@@ -585,7 +585,6 @@ function opensErrorType(expr: TsirExpr, ctx: DeclarationScope): boolean {
   const all = (values: readonly TsirExpr[]): boolean => values.length > 0 && values.every((v) => opensErrorType(v, ctx))
   const values = presentBranchesOf(expr, ctx)
   if (values.length !== 1 || values[0] !== expr) return all(values)
-  if (!holdsFunction(expr.type, ctx)) return false
   switch (expr.k) {
     case "lambda":
       return true
@@ -616,25 +615,26 @@ function dropsInside(from: TsirType, to: TsirType, ctx: DeclarationScope, inner:
 }
 
 /** Whether `expr`, landed at `to`, holds a function that a call would not type: one that only throws (its result), or that
- * drops a parameter. `expr` itself counts only when it is `inner`: the uses of a local function are read one by one. */
+ * drops a parameter. The parameters of `expr` itself count only when it is `inner`: those of a local function are read off
+ * its calls ({@link namesDropped}). */
 function opensInside(expr: TsirExpr, to: TsirType, ctx: DeclarationScope, inner = false): boolean {
   if (dropsInside(expr.type, to, ctx, inner)) return true
+  const inside = (value: TsirExpr, at: TsirType = value.type): boolean => opensInside(value, at, ctx, true)
+  const all = (values: readonly TsirExpr[], at?: TsirType): boolean => values.length > 0 && values.every((v) => inside(v, at))
   const holding = (values: readonly TsirExpr[]): readonly TsirExpr[] => values.filter((v) => holdsFunction(v.type, ctx))
-  const all = (values: readonly TsirExpr[], at: (value: TsirExpr) => TsirType, isInner = true): boolean => values.length > 0 && values.every((v) => opensInside(v, at(v), ctx, isInner))
   const type = unaliased(expr.type, declsOf(ctx))
   switch (expr.k) {
     case "cond":
     case "assumeCast":
-      return all(presentBranchesOf(expr, ctx), () => type, inner)
+      return all(presentBranchesOf(expr, ctx), type)
     case "lambda":
-      return (inner && onlyThrows(expr, ctx)) || (type.k === "fn" && all(holding(returnedBy(expr)), () => type.result))
+      return onlyThrows(expr, ctx) || (type.k === "fn" && all(holding(returnedBy(expr)), type.result))
     case "array": {
-      if (type.k === "tuple") return expr.items.some((item, i) => opensInside(item.value, type.elems[i]!, ctx, true))
-      const spreads = new Set(expr.items.filter((item) => item.k === "spread").map((item) => item.value))
-      return type.k === "array" && all(holding(expr.items.map((item) => item.value)), (v) => (spreads.has(v) ? type : type.elem))
+      const holders = holding(expr.items.map((item) => item.value))
+      return type.k === "tuple" ? holders.some((value) => inside(value)) : all(holders)
     }
     case "libCall":
-      return all(libCallSources(expr, ctx), (v) => v.type)
+      return all(libCallSources(expr, ctx))
     default:
       return false
   }
@@ -757,9 +757,9 @@ function functionUses(id: string, rest: readonly TsirStmt[], ctx: DeclarationSco
           if (isCopy(arg)) calls.push(null)
         }
         // A callback over its items writes their type at its parameter.
-        if (e.receiver !== null && isPart(e.receiver) && e.args.some((arg) => arg.k === "lambda" && arg.params.some((p) => holdsFunction(p.type, ctx)))) {
+        if (e.receiver !== null && isPart(e.receiver) && e.args.some((arg) => arg.k === "lambda")) {
           landed = true
-          errorTypes.add(at)
+          errorTypes.add(DECLARED_ERROR)
         }
         return within(exprParts(e), at, at)
       case "object":

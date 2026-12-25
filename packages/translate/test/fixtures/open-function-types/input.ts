@@ -174,6 +174,35 @@ export function arrayInTry(v: number): number {
   return r
 }
 
+export function arrayThrowsOption(v: number): number {
+  const f: (((n: number) => number[]) | undefined)[] = [(n: number): number[] => { throw new Error("x") }, undefined]
+  const g = f[0]
+  return g === undefined || v > 1 ? v : g(v).length
+}
+
+export function arrayThrowsConditional(v: number): number {
+  const f = v > 5 ? [(n: number): number[] => { throw new Error("x") }] : [(n: number): number[] => { throw new Error("x") }]
+  const g = f[0]
+  return g === undefined || v > 1 ? v : g(v).length
+}
+
+export function arrayDropsNilOption(v: number): number {
+  const f: (Optional | undefined)[] = [() => 1]
+  const g = f[0]
+  return g === undefined ? 0 : g()
+}
+
+export function arrayOtherCallback(v: number): number {
+  const f = [(n: number): number => n]
+  return f.length + [1].map(increment).length
+}
+
+export function arrayOtherReceiver(v: number): number {
+  const f = [(n: number): number => n]
+  const g = [increment]
+  return f.length + g.map((h) => h(v)).length
+}
+
 export function mapValues(v: number): number {
   const f = new Map([["a", (n: number): number => n]])
   return f.size
@@ -192,6 +221,23 @@ export function tupleOfModuleFunction(v: number): number {
 export function tupleOfArray(v: number): number {
   const f: [Unary[], number] = [[(n) => n], 2]
   return f[1]
+}
+
+export function tupleHalfOpen(v: number): number {
+  const f: [Unary, Unary] = [positive, (n) => n]
+  return v
+}
+
+export function tupleDropsNil(v: number): number {
+  const f: [Optional, number] = [() => 1, 2]
+  const [g] = f
+  return g()
+}
+
+export function tupleThrows(v: number): number {
+  const f: [(n: number) => number[], number] = [(n: number): number[] => { throw new Error("x") }, 2]
+  const [g] = f
+  return v > 1 ? v : g(v).length
 }
 
 export function tupleOneCalled(v: number): number {
@@ -271,6 +317,18 @@ export function returnedDropsNil(v: number): number {
   return g()
 }
 
+export function returnedDropsResult(v: number): number {
+  const f: (a: number) => Optional = (a: number): (() => number) => () => 1
+  const g = f(v)
+  return g()
+}
+
+export function returnedDropsOption(v: number): number {
+  const f: (a: number) => Optional | undefined = (a: number): (() => number) | undefined => a > 1 ? undefined : () => 1
+  const g = f(v)
+  return g === undefined ? 0 : g()
+}
+
 export function returnedConditional(v: number): number {
   const f = v > 1 ? (a: number) => increment : (a: number) => (n: number): number => n
   f(v)
@@ -343,6 +401,12 @@ export function droppedConditional(v: number): number {
 export function droppedOption(v: number): number {
   const f: Optional | undefined = v > 1 ? () => 1 : undefined
   return f === undefined ? 0 : f()
+}
+
+export function droppedReturned(v: number): number {
+  const f: (a?: number) => Unary = () => (n) => n
+  const g = f()
+  return g(v)
 }
 
 export function droppedModuleFunction(v: number): number {
@@ -421,6 +485,39 @@ export function tryAndClosure(v: number): number {
   return g(r)
 }
 
+export function tryAndFieldClosure(v: number): number {
+  let r = 0
+  const f = (n: number): number => n
+  try { r = 1; r = f(positive(v)); const o: Operation = { run: (n) => f(n) } } catch { return r }
+  return r
+}
+
+export function tryAndFixedClosure(v: number): number {
+  let r = 0
+  const f = (n: number): number => n
+  try { r = 1; r = f(positive(v)); r = applyPositive((n) => f(n), r) } catch { return r }
+  return r
+}
+
+export function tryReturns(v: number): Unary {
+  let r = 0
+  const f = (n: number): number => n
+  try { r = 1; r = f(positive(v)); return f } catch { return increment }
+}
+
+export function tryReturnsClosure(v: number): Unary {
+  let r = 0
+  const f = (n: number): number => n
+  try { r = 1; r = f(positive(v)); return (n) => f(n) } catch { return increment }
+}
+
+export function tryAndItems(v: number): number {
+  let r = 0
+  const f = [(n: number): number => n]
+  try { r = 1; for (const g of f) r = g(positive(v)); r = f.map((g) => g(1)).length } catch { return r }
+  return r
+}
+
 export function tryAndReturned(v: number): Unary {
   let r = 0
   const f = (n: number): number => n
@@ -487,6 +584,19 @@ export function tryCaptures(h: Unary, v: number): number {
   let r = 0
   const f = (n: number): number => h(n)
   try { r = 1; r = f(positive(v)) } catch { return r }
+  return r
+}
+
+export function tryCapturesArgument(h: Unary, v: number): number {
+  let r = 0
+  const f = (n: number): number => apply(h, n)
+  try { r = 1; r = f(positive(v)) } catch { return r }
+  return r
+}
+
+export function tryInsideCaptures(h: Unary, v: number): number {
+  let r = 0
+  try { r = 1; const f = (n: number): number => h(n); r = f(positive(v)) } catch { return r }
   return r
 }
 
@@ -599,6 +709,23 @@ export function fixedArrayParameter(h: Unary, v: number): number {
   return f.length
 }
 
+export function fixedArrayConcatenated(v: number): number {
+  const g: Unary[] = [positive]
+  const f = g.concat([increment])
+  return f.length
+}
+
+export function fixedArrayMappedThrower(v: number): number {
+  const f = [1, 2].map((k) => positive)
+  return f.length
+}
+
+export function fixedArrayOneThrows(v: number): number {
+  const f = [(n: number): number[] => [n], (n: number): number[] => { throw new Error("x") }]
+  const g = f[0]
+  return g === undefined ? v : g(v).length
+}
+
 export function fixedArrayRecords(v: number): number {
   const f: Operation[] = [{ run: (n) => n }]
   return f.length
@@ -657,6 +784,18 @@ export function fixedDroppedCallback(v: number): number {
   return [1].map(f).length
 }
 
+export function fixedDroppedCopied(v: number): number {
+  const f: Optional = () => 1
+  const g = f
+  return g(v)
+}
+
+export function fixedReturnedOption(v: number): number {
+  const g = (a: number): Optional | undefined => a > 1 ? undefined : (n) => n === undefined ? 1 : n
+  const f = g(v)
+  return f === undefined ? 0 : f()
+}
+
 export function fixedDroppedOneBranch(v: number): number {
   const f: Optional = v > 1 ? () => 1 : (n) => n === undefined ? 1 : n
   return f()
@@ -665,6 +804,21 @@ export function fixedDroppedOneBranch(v: number): number {
 export function fixedTryOnly(v: number): number {
   let r = 0
   const f = (n: number): number => n
+  try { r = 1; r = f(positive(v)) } catch { return r }
+  return r
+}
+
+export function fixedTryArgument(v: number): number {
+  let r = 0
+  const f = (n: number): number => n
+  try { r = 1; r = f(positive(v)); r = apply(f, r) } catch { return r }
+  return r
+}
+
+export function fixedTryCapturesNumber(v: number): number {
+  let r = 0
+  const k = v
+  const f = (n: number): number => n + k
   try { r = 1; r = f(positive(v)) } catch { return r }
   return r
 }
