@@ -16,6 +16,7 @@ touches:
   - "packages/translate/test/never-nil-comparison.test.ts"
   - "packages/translate/test/fixtures/never-nil-comparison/**"
   - "fixtures/README.md"
+  - "packages/translate/test/fixtures/uncalled-local-function/input.ts"
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
 kpis: [TSL-C3]
