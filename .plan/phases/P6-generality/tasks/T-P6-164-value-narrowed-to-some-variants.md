@@ -3,7 +3,7 @@ id: T-P6-164
 title: "A value narrowed to some of its union's variants is emitted at the whole union (`u.k !== \"b\"` read as the declared rest)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf156-impl-T-P6-164
 claimed_at: 2026-12-25T01:33Z
 size: M
@@ -56,7 +56,7 @@ T-P6-134 takes the elements of a `filter` and a `find` through `variantsNarrowin
 - [x] `npx vitest run packages/translate/test/narrowed-to-some-variants.test.ts` → exit 0: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A field common to the remaining variants (`u.n` after `u.k !== "b"`), refused `TSL-E500` today.
@@ -96,3 +96,31 @@ T-P6-134 takes the elements of a `filter` and a `find` through `variantsNarrowin
   4. `main`'s T-P6-155 amendment names a defect of the `find` narrowing of T-P6-134; it is that task's and not touched here.
 - Open: a variant that holds its own union (`Tree`) has no canonical shape, so a read narrowed to several such variants (TSL-E500; ill-typed Lean before) and the landing at the whole (TSL-E512) stay refused when the rest is declared. No task filed. Its tag tests are emitted.
 - Next: the reviewer's gate: `packages/translate` whole, steps 74 and 89, the static steps.
+
+### 2026-12-25T02:09Z · wf156-rev-T-P6-164 · review → done (approved, §9.2)
+- Did: review; one test row added (`fieldBehind`: a field narrowed behind an option receiver), which kills the one survivor of the review's mutants in the new code.
+- Acceptance:
+  - `npx vitest run packages/translate/test/narrowed-to-some-variants.test.ts` → exit 0, 3 passed, also with the added row
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Pre-merge gate, on the tree rebased onto f42345fd3:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 255 files, 3818 passed, record 732a9dacfc9eaccd. It ran before the added row; the changed test file, `tests/check-fixture-types`, `tests/translate-form-guard` and the eight files the wave names ran after it: 11 files, 337 passed, exit 0.
+  - Check-steps 53, 74, 77, 79, 86, 88, 89 → exit 3 (the partial pass); static steps 10, 11, 12, 13, 60, 70, 82, 83, 84, 85 → exit 3.
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-164`, `gen-loop-examples.mjs --check` → exit 0.
+- `main` moved to 733466dd0 (T-P6-161: `model-run.ts`) after that gate. Rebased again (`fixtures/README.md` only, both rows kept) and re-run what it can affect: the `constant*`, `narrow*`, `model-run*`, `filter*` and `convert*` files of `packages/translate`, `tests/vitest-projects`, `tests/check-fixture-types`, `tests/translate-form-guard` → 19 files, 409 passed, exit 0; typecheck and `gen-corpus-lean.mjs --check` → exit 0; the static steps → exit 3.
+- Tree: 2567862156c848d2b139c11789efd5ec4968a97e before this entry; base f42345fd3 (the first gate).
+- Baseline-only: no full check run.
+- Probes:
+  - 35 new functions, mostly over a four-variant union (a nested and an optional path, `switch` cases, narrowing twice, a reassigned local, a `Map` value, lists of lists, function parameters, a boolean tag, two literal fields, false predicates): 111 `#guard`s against Node in the real Lean compiler, all true. The rest were refused, by the front or with TSL-E512; none was emitted wrong.
+  - 12 hand-applied mutants, 10 killed. Killed by the task's test: the field tag's option guard or its stored tag removed; the `_tag` test's stored tag removed; `every` → `some`; the shape test removed; the optional field read as a plain one; the target variant or its constructor taken by position; a missing variant tolerated; the receiver's bindings dropped (survived until `fieldBehind`).
+  - Not killed here, both in T-P6-134's `variantsNarrowing`, not changed by this diff: the tag comparison removed (no typed narrowing reaches a tag the union lacks), the wildcard arm always written.
+- Regenerated artifacts: unchanged.
+- Hubs: hub `packages/translate/src/expr.ts`: clean with T-P6-155.
+- Flakes: none.
+- Evidence: this branch.
+- Deviations: the implementer's 1 to 5 accepted; `vitest.config.ts` changes only `SPAWNING_TESTS` (§8).
+- Open:
+  - A tuple whose member is a union narrowed to some variants (`[u, 1]` at `[NotB, number]`) and a tuple of such unions landing at a tuple of the whole stay refused (TSL-E512): tuples convert only into `unknown` members (T-P6-74). Loud, out of this task.
+  - The recursive union, as the implementer says: refused, no task filed.
+  - A constant whose initialiser narrows by a false predicate is emitted and Lean rejects it, for one variant as before this task and now for some: T-P6-172 filed.
+- Next: none.
