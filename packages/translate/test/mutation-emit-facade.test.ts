@@ -138,11 +138,15 @@ describe("Math.max and Math.min take the argument list", () => {
 })
 
 describe("keys of sets and maps", () => {
-  it("setKey: a number, a boolean, else a string key", () => {
+  it("setKey: a number, a boolean, else a string key; a literal's is its kind's (T-P6-171)", () => {
     expect(setKey(NUM)).toBe("TsLean.JsKey.num")
     expect(setKey(BOOL)).toBe("TsLean.JsKey.bool")
     expect(setKey(STR)).toBe("TsLean.JsKey.str")
-    expect(setKey({ k: "lit", value: 1 } as TsirType)).toBe("TsLean.JsKey.str")
+    expect(setKey({ k: "lit", value: 1 } as TsirType)).toBe("TsLean.JsKey.num")
+    expect(setKey({ k: "lit", value: 0 } as TsirType)).toBe("TsLean.JsKey.num")
+    expect(setKey({ k: "lit", value: true } as TsirType)).toBe("TsLean.JsKey.bool")
+    expect(setKey({ k: "lit", value: false } as TsirType)).toBe("TsLean.JsKey.bool")
+    expect(setKey({ k: "lit", value: "a" } as TsirType)).toBe("TsLean.JsKey.str")
   })
   it("Set.has wraps the argument in the receiver's key; numbers use the fallible hasM", () => {
     expect(emit("Set.has", { receiver: "s", args: ["x"], receiverType: set(NUM) })).toEqual({ fn: "TsLean.JsSet.hasM", monadic: true, args: ["s", "(TsLean.JsKey.num x)"] })
