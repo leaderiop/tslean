@@ -1567,7 +1567,9 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
     case "num":
       return `(match ${term} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)`
     case "str":
-      return `(!${term}.units.isEmpty)`
+      // `t.units` needs the type of `t` before Lean elaborates what it postponed in it (`(o?.a ?? "")`, an untyped
+      // projection, T-P6-187): a compound term is the argument of the projection function, which gives it the type.
+      return term.startsWith("(") ? `(!(TsLean.JsString.units ${term}).isEmpty)` : `(!${term}.units.isEmpty)`
     case "bigint":
       return `(${term} != 0)`
     case "undef":
@@ -1607,7 +1609,12 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
           if (truth === undefined) return undefined
           arms.push(`| .${tags[i]} ${/(?<![\w'])v(?![\w'])/.test(truth) ? "v" : "_"} => ${truth}`)
         }
-        return `(match ${term} with ${arms.join(" ")})`
+        // The `match` is applied, not bare (T-P6-187): the `Bool` comes from the head of the term, as `optionTest`'s does.
+        // Lean postpones an untyped projection in `term` (`_root_.Option.map (fun o => o.a) o`, the chain of `i || !o?.a`)
+        // and every `match` on a term that holds one: a bare `match` was then elaborated against the `Prop` of its `if`
+        // (`Decidable (match …)` fails), also when `term` is the name of such a value. The arms name no source variable,
+        // so the fixed binder captures none.
+        return `((fun (held : ${tyOf(type, ctx)}) => match held with ${arms.join(" ")}) ${term})`
       }
       if (aliases.has(type.decl)) return undefined
       return truthiness(term, decl.target, ctx, new Set([...aliases, type.decl]))

@@ -3,7 +3,7 @@ id: T-P6-187
 title: "The test of a union value that holds an optional chain (`i || !o?.a`) does not elaborate"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf163-impl-T-P6-187
 claimed_at: 2026-12-25T04:50Z
 size: S

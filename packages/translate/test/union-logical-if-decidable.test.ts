@@ -85,20 +85,20 @@ describe("an `if` over a fallible `&&` / `||` VALUE over a union or numbers buil
     const body = (fn: string): string => text.slice(text.indexOf(`def ${fn} `), text.indexOf("\ndef ", text.indexOf(`def ${fn} `) + 1))
     // The reported shape: the VALUE form (`and_l_N`, the union's `Sum` carrier), then the statement test of `and_N`.
     expect(body("unionAnd")).toMatch(/let and_l_\d+ := x\n/)
-    expect(body("unionAnd")).toMatch(/\n {4}if \(\(match and_\d+ with \| \.string v => .* : Bool\) then\n/)
-    expect(body("unionOr")).toMatch(/\n {4}if \(\(match or_\d+ with \| \.string v => .* : Bool\) then\n/)
-    expect(body("unionNested")).toMatch(/\n {4}if \(\(match and_\d+ with \| \.string v => .* : Bool\) then\n/)
-    expect(body("unionTerm")).toMatch(/\n {4}return \(if \(\(match and_\d+ with \| \.string v => .* : Bool\) then /)
-    expect(body("unionRung")).toMatch(/if \(\(match and_\d+ with \| \.string v => .* : Bool\) then\n/)
+    expect(body("unionAnd")).toMatch(/\n {4}if \(\(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => .*\) and_\d+\) : Bool\) then\n/)
+    expect(body("unionOr")).toMatch(/\n {4}if \(\(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => .*\) or_\d+\) : Bool\) then\n/)
+    expect(body("unionNested")).toMatch(/\n {4}if \(\(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => .*\) and_\d+\) : Bool\) then\n/)
+    expect(body("unionTerm")).toMatch(/\n {4}return \(if \(\(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => .*\) and_\d+\) : Bool\) then /)
+    expect(body("unionRung")).toMatch(/if \(\(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => .*\) and_\d+\) : Bool\) then\n/)
     expect(body("numberAnd")).toMatch(/\n {4}if \(\(match and_\d+ with \| TsLean\.JsNum\.int 0 => false .* : Bool\) then\n/)
     // The value form's own test of its left operand (`let and_N : <T> ← if (match and_l_M …) then do`, typed since T-P6-64) is not ascribed.
-    expect(body("unionAnd")).toMatch(/let and_\d+ : [\w.]*\bSum_StringOrNumber ← if \(match and_l_\d+ with \| \.string v => [^\n]*\) then do\n/)
+    expect(body("unionAnd")).toMatch(/let and_\d+ : [\w.]*\bSum_StringOrNumber ← if \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => [^\n]*\) and_l_\d+\) then do\n/)
     expect(body("unionAnd")).not.toMatch(/and_l_\d+ with [^\n]*: Bool\)/)
     // A pure value is a term, not a bound name: its test keeps the text it had.
-    expect(body("unionPure")).toMatch(/\n {4}if \(match \(if \(match and_l_\d+ with [^\n]*\) then\n/)
+    expect(body("unionPure")).toMatch(/\n {4}if \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with [^\n]*\) \(if \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with [^\n]*\) and_l_\d+\) then [^\n]*\) then\n/)
     expect(body("unionPure")).not.toContain(": Bool")
     // A plain read has no binding; a `←`-bound `boolean` is the `Bool` itself.
-    expect(body("unionPlain")).toMatch(/\n {4}if \(match x with [^\n]*\) then\n/)
+    expect(body("unionPlain")).toMatch(/\n {4}if \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with [^\n]*\) x\) then\n/)
     expect(body("unionPlain")).not.toContain(": Bool")
     expect(body("boolCall")).toMatch(/\n {4}if big_\d+ then\n/)
     // An operand of the condition form keeps its text: the bound union value is a `Bool` argument of `&&`.

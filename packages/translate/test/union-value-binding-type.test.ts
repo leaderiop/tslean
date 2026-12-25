@@ -85,15 +85,15 @@ describe("a stored fallible `&&` / `||` VALUE over a union or numbers, tested la
     const text = moduleText(await fixture()).join("\n")
     const body = (fn: string): string => text.slice(text.indexOf(`def ${fn} `), text.indexOf("\ndef ", text.indexOf(`def ${fn} `) + 1))
     for (const fn of ["storedAnd", "storedTerm", "storedWhile", "storedValue"]) {
-      expect({ fn, typed: /let and_\d+ : [\w.]*\bSum_StringOrNumber ← if \(match and_l_\d+ with /.test(body(fn)) }).toEqual({ fn, typed: true })
+      expect({ fn, typed: /let and_\d+ : [\w.]*\bSum_StringOrNumber ← if \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with [^\n]*\) and_l_\d+\) then/.test(body(fn)) }).toEqual({ fn, typed: true })
     }
     for (const fn of ["storedOr", "storedEq"]) {
-      expect({ fn, typed: /let or_\d+ : [\w.]*\bSum_StringOrNumber ← if \(match or_l_\d+ with /.test(body(fn)) }).toEqual({ fn, typed: true })
+      expect({ fn, typed: /let or_\d+ : [\w.]*\bSum_StringOrNumber ← if \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with [^\n]*\) or_l_\d+\) then/.test(body(fn)) }).toEqual({ fn, typed: true })
     }
     expect(body("numberStored")).toMatch(/let and_\d+ : TsLean\.JsNum ← if \(match and_l_\d+ with /)
     // The source variable is a plain `let` of the bound name, and its later test reads it as before.
     expect(body("storedAnd")).toMatch(/let u := and_\d+\n/)
-    expect(body("storedAnd")).toMatch(/\n {4}if \(match u with \| \.string v => [^\n]*\) then\n/)
+    expect(body("storedAnd")).toMatch(/\n {4}if \(\(fun \(held : [\w.]*\bSum_\w+\) => match held with \| \.string v => [^\n]*\) u\) then\n/)
   })
 
   it("every row agrees with Node, in the real Lean compiler", { timeout: 600000 }, async () => {

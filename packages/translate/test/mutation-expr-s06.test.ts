@@ -243,8 +243,8 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
   })
 
   it("a typeof union is tested per member, binding the payload only where the test reads it", () => {
-    expect(negation(ref("Prim"))).toBe(`(!(match x with | .string v => (!v.units.isEmpty) | .number v => ${NUM_TRUTH("v")} | .boolean v => v))`)
-    expect(negation(ref("LitPrim"))).toMatch(/^\(!\(match x with \| \.\w+ _ => true \| \.\w+ v => \(match v with /)
+    expect(negation(ref("Prim"))).toBe(`(!((fun (held : TsLeanCorpus.Input.Prim) => match held with | .string v => (!v.units.isEmpty) | .number v => ${NUM_TRUTH("v")} | .boolean v => v) x))`)
+    expect(negation(ref("LitPrim"))).toMatch(/^\(!\(\(fun \(held : [\w.]+\) => match held with \| \.\w+ _ => true \| \.\w+ v => \(match v with .*\) x\)\)$/)
   })
 
   it.each([
