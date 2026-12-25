@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -235,3 +235,34 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Deviations: both accepted (the suite left to the reviewer, §9.2 rule 1; the panic declaration in `branded-string-intersection`, amended on `main`).
 - Baseline-only: no failure seen.
 - Next: fix F6, then review.
+
+### 2026-12-25T23:43Z · wf184-impl-T-P6-206 · in-progress → review
+- Takes the task over from wf180-impl-T-P6-206 (its rounds are used up; the owner field is unchanged on `main`).
+- Did (finding of the review of 5ec561e40):
+  - [x] **F6.** `ownsMember` is replaced by `memberSources`: which declarations give the value the member, those of its own types and those the program adds to a type it does not declare. The read is admitted when one of its own is not also an added one.
+    - A type of the program has what it declares, and what the types it extends have by the same rule (adapter queries `baseTypes`, `propertyNamed`, `memberDeclarations`). A redeclared member is another declaration, so it needs no test of its own, and the order of two bases does not matter (`extends String, OwnBool`).
+    - It differs from the prototype of the review (the parent symbol of the property): a mapped type copies a member without its parent, so `Pick<String, "toBool">` as a constituent or as a base would have passed. The declaration is compared instead, with the type it is written in.
+    - `string & Based & Z`, where `String extends Based`, is refused at `based`: the string has it by the program's addition alone.
+  - Two more forms of the same rule, both extracted before: 1. a member the program adds to a type of a **package** (`declare module "effect/Option" { interface Some<A> { isSome: boolean } }`, then `x.isSome`, which is a name Lean's `Option` has), also through a base and through an interface that extends `Option.Some`; `x._tag` and `x.value`, which the package declares, stay. 2. A claim by a mapped type of the library's alias (`Lit & Pick<Z, "z">`, `Lit & Record<"z", number>`) was refused since F5, because the alias is written in the library; extracted again, as on `main`.
+  - The library's own member is skipped only when every declaration of it is the library's (one member of a union may have the added one).
+- Looked for the next hole: 317 generated reads (4 primitive kinds, a list, a tuple, a set, a record, against 40 claimed types: chains, generics, two bases, merged interface and namespace, alias, class heritage, `Pick`, `Omit`, `Readonly`, a key remap, conditional types, unions, an index signature, `Object` and `Function` as bases, a type parameter with a constraint) and 55 by position (closures, `asserts`, `switch (true)`, filters, casts, patterns, writes, `in`, packages). No added member is extracted. Not refused, and right: `Rec & Pick<String, "toBool">` claims a field of a record, which the claimed record has (as `Rec & Z`, T-P6-223).
+- Acceptance (rebased on 7763e8ef2):
+  - `npx vitest run --maxWorkers=4` of `library-container-names`, the 4 `lower-panic*`, `types`, `tsapi`, `string-or*`, `class-member-kinds`, `refused-class-record-row`, `unknown-field-by-key`, `panic-survivors`, `branded-string*` and translate's `field-added-by-predicate` → 15 files, 868 passed, none failed
+  - `packages/translate/test/*narrow*` and `mutation-expr-s*` → 26 files, 336 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each, nothing changed
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Gates: `lake build`, `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-206` → no error. The static steps of §9.2 rule 3 with 71-tsir-determinism, 71-census-freshness, 72, 73, 88 → every step ok (exit 3, the pass of a partial run). The guards → 267 passed. The digest of the corpus report → passed.
+- Mutations → killing test (`library-container-names`):
+  - base walk off → `heirTextThenBool`, `optionHeirBased`; target of a reference not taken → `heirListBased`; added not subtracted → `heirLitBased`, `heirBasedExtra` and 5 more (the redeclaration test of the review has no counterpart: `heirOwn` and `heirOwnDeep` are the rows)
+  - intersection branch off → 25; mapped taken by its alias → `heirPicked`, `heirKeyed`; undeclared not own → `heirKeyed`; type of a copy not read → `heirPickedOtherExtra`; always foreign → `accessor` and 28 more; an added member of a foreign type own → `inheritedExtra` and 12 more; path test off → `packageTag`, `optionDeclared`; `propertyNamed` off → `packageTag` and 8 more
+  - no foreign type → `optionBasedExtra`; the library alone → `setExtra` and 17 more; packages alone → 13; the exclusion of library paths off → `a member the class declares is its own`; packages off → `optionExtra` and 6 more
+  - union split off → 15; `every` → `some` → `halfExtra`, `heirEitherExtra`; type parameter off → ``this` in a class …`; object test off → `inheritedEnumExtra`; early return off, `every` → `some` → `tupleLength`; first source alone (own, added) → 24, `optionHeirBased`
+  - Survivors, equivalent: `isEsLibraryPath` out of `isForeignPath` (the installed library lies under `node_modules`; the test is for the `bundled://` form); a missing constraint taken for an own member (as in the second handoff).
+  - Run again after the last source edit: target of a reference, library paths (2), object test, union split, `every` → `some` (2), added not subtracted. The others ran before it; that edit removed the tuple test (a tuple has no symbol) and the added set of a union that does not own the member (nothing read it: its mutant survived).
+- Tree: `HEAD^{tree}` a2c2e19dd939dc5865dc33633f15afb762a8489c before this entry.
+- Baseline-only: no failure left. Flakes: none.
+- Regenerated artifacts: unchanged.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-224 (`git merge-tree`).
+- Deviations: the front suite was not run (§9.2 rule 1); it is the reviewer's.
+- Open: none new. A read by a string key stays with T-P6-235. The emission of a member the program does claim of a union of literals is T-P6-244's (done).
+- Next: review.
