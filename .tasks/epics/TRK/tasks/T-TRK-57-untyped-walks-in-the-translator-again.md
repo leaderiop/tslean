@@ -3,9 +3,9 @@ id: T-TRK-57
 title: "The three untyped walks over TSIR that the translator grew outside program.ts go through walk.ts, and the walk guard catches their spelling"
 phase: TRK
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf157-impl-T-TRK-57
+claimed_at: 2026-12-25T01:45Z
 size: S
 priority: normal
 depends_on: [T-P6-163]
