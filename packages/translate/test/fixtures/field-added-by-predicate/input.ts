@@ -317,3 +317,9 @@ export function setSizeChain(x: ReadonlySet<string> | undefined): number { const
 export function mapSizeClaimed(x: ReadonlyMap<string, number>): number { const q = (x: ReadonlyMap<string, number>): x is Named<ReadonlyMap<string, number>> => true; return q(x) ? x.size : 9 }
 export function mapSizeChain(x: ReadonlyMap<string, number> | undefined): number { return x?.size ?? 9 }
 export function textElementClaimed(s: string): string { const q = (x: string): x is Named<string> => true; return q(s) ? s[0] ?? "none" : "" }
+// The computation holds the record it is given (T-P6-225).
+export function succeedShared(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed(b), (x) => x.v ?? 1) : Effect.succeed(0) }
+export function succeedMember(x: boolean | B): Effect.Effect<number> { return typeof x !== "boolean" && isExtra(x) ? Effect.map(Effect.succeed(x), (y) => y.v ?? 1) : Effect.succeed(0) }
+export function succeedList(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed([b]), (xs) => xs.length) : Effect.succeed(0) }
+export function succeedChained(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.flatMap(Effect.map(Effect.succeed(1), () => b), (x) => Effect.succeed(x.v ?? 1)) : Effect.succeed(0) }
+export function succeedBound(b: B): Effect.Effect<number> { return Effect.gen(function* () { if (isExtra(b)) { const c = yield* Effect.succeed(b); return c.v ?? 1 } return 0 }) }

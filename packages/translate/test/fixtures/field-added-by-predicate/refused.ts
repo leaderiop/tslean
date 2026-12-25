@@ -38,17 +38,12 @@ export function returned(b: B): Extra | null { return isExtra(b) ? b : null }
 export function retyped(b: B): number { if (isExtra(b)) { const c: { readonly z: number } = b; return c.z } return 0 }
 export function retypedElement(xs: readonly B[]): number { if (xs[0] !== undefined && isExtra(xs[0])) { const c: { readonly z: number } = xs[0]; return 1 } return 0 }
 export function intoLocal(b: B): number { let c: Extra = { v: 1, z: 2 }; if (isExtra(b)) c = b; return c.v ?? 0 }
-export function intoField(b: B): number { if (isExtra(b)) { const o: { readonly e: Extra } = { e: b }; return o.e.v ?? 0 } return 0 }
-export function intoList(b: B): number { if (isExtra(b)) { const xs = [b]; return xs.length } return 0 }
 export function intoKinds(b: B, f: boolean): boolean | Extra { return isExtra(b) ? b : f }
 export function thrown(b: B): number { if (isExtra(b)) throw b; return 0 }
-export function spread(b: B): number { if (isExtra(b)) { const c = { ...b, w: 1 }; return c.w } return 0 }
 export const constant: number = isExtra({ v: 1 }) ? 1 : 0
 const K: B = { v: 1 }
 export const ofConstant: number = isExtra(K) ? K.z : 0
 export const constantRecord: Extra | null = isExtra(K) ? K : null
-// One branch is the record, and the other is not.
-export function mixed(b: B, d: Extra): number { const c = isExtra(b) ? b : d; return c.v ?? 0 }
 // The tag of a variant, or of a tagged union.
 type A = { readonly _tag: "A"; readonly v: number | undefined }
 type U = A | { readonly _tag: "B"; readonly v: number | undefined }
@@ -135,7 +130,6 @@ export function kaPassed(x: KB): string { return isKA(x) ? kindTag(x) : "" }
 export function kaNamed(x: KB): string { if (isKA(x)) { const c = x; return kindTag(c) } return "" }
 export function kaAnnotated(x: KB): string { if (isKA(x)) { const c: KA = x; return kindTag(c) } return "" }
 export function kaAssigned(x: KB): string { let c: KA = true; if (isKA(x)) c = x; return kindTag(c) }
-export function kaBranch(x: KB): KB { return isKA(x) ? x : false }
 export function kaInField(x: KB): string { if (isKA(x)) { const o = { q: x }; return kindTag(o.q) } return "" }
 export function kaHeld(h: { readonly q: KB }): string { const q = (y: { readonly q: KB }): y is { readonly q: KA } => true; return q(h) ? kindTag(h.q) : "" }
 export function kaFilter(xs: readonly KB[]): readonly string[] { return xs.filter(isKA).map(kindTag) }
@@ -171,14 +165,12 @@ export function unionCast(s: S): string { return tagOfU(s as U) }
 // The argument of a call that no flow site types: a row of the Effect adapter, and a library call.
 const isTagged = (b: B): b is A => b.v !== 5
 export function succeedAdded(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed(b), (x) => x.z) : Effect.succeed(0) }
-export function succeedShared(b: B): Effect.Effect<number> { return isExtra(b) ? Effect.map(Effect.succeed(b), (x) => x.v ?? 1) : Effect.succeed(0) }
 export function succeedTag(b: B): Effect.Effect<string> { return isTagged(b) ? Effect.map(Effect.succeed(b), (a) => tagOfA(a)) : Effect.succeed("") }
 export function succeedYielded(b: B): Effect.Effect<string> { return Effect.gen(function* () { if (isTagged(b)) { const c = yield* Effect.succeed(b); return tagOfA(c) } return "" }) }
 export function succeedInCallback(b: B): Effect.Effect<string> { return isTagged(b) ? Effect.map(Effect.flatMap(Effect.succeed(1), (n) => Effect.succeed(b)), (a) => tagOfA(a)) : Effect.succeed("") }
 export function succeedNamed(b: B): Effect.Effect<string> { if (isTagged(b)) { const c = b; return Effect.map(Effect.succeed(c), (a) => tagOfA(a)) } return Effect.succeed("") }
 export function succeedEither(b: B, t: boolean): Effect.Effect<string> { return isTagged(b) ? Effect.map(Effect.succeed(t ? b : b), (a) => tagOfA(a)) : Effect.succeed("") }
 export function succeedKinds(x: KB): Effect.Effect<string> { return isKA(x) ? Effect.map(Effect.succeed(x), (y) => kindTag(y)) : Effect.succeed("") }
-export function succeedMember(x: KB): Effect.Effect<number> { return typeof x !== "boolean" && isExtra(x) ? Effect.map(Effect.succeed(x), (y) => y.v ?? 1) : Effect.succeed(0) }
 export function failTag(b: B): Effect.Effect<never, A> | null { return isTagged(b) ? Effect.fail(b) : null }
 export function failAdded(b: B): Effect.Effect<never, Extra> | null { return isExtra(b) ? Effect.fail(b) : null }
 interface Labels { readonly label: (a: A) => Effect.Effect<string>; readonly size: (x: Extra) => Effect.Effect<string> }

@@ -29,6 +29,7 @@ import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { unaliased } from "@ts-lean/tsir"
+import { claimedType, lackedField } from "./held-types.ts"
 import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./effect.ts"
 import { handsFunctionOn, holdsFunction, onlyThrows, opensErrorType } from "./open-functions.ts"
 
@@ -1497,7 +1498,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const narrowed = variantOf(expr.arg.type, declsOf(ctx))
         if (narrowed !== undefined) return { bindings: emitExpr(expr.arg, ctx).bindings, doc: ident(narrowed.tag === wanted ? "true" : "false") }
         if (tupleOf(expr.arg.type, ctx) !== undefined) return refuse("TSL-E500", "a `_tag` test of a tuple has no emission (a tuple is a product, not a record)")
-        // A plain record with a `_tag` field: an ordinary string comparison.
+        // A plain record with a `_tag` field: an ordinary string comparison. One without it is claimed to have it (T-P6-225).
+        const tagged = recordOf(presentType(expr.arg.type, ctx), declsOf(ctx))
+        if (tagged !== undefined && !tagged.fields.some((f) => f.name === "_tag")) refuseField("_tag", expr.arg.type, ctx)
         const subject = emitExpr(expr.arg, ctx)
         return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
       }
@@ -2218,6 +2221,10 @@ function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: "named"
   const type = expr.type
   // A node the translator synthesises carries no recorded type.
   if (to === undefined || (expr as { readonly type?: TsirType }).type === undefined) return { type }
+  // A list, an object or a function that holds a claimed record, typed by what it holds (T-P6-225).
+  const whole = claimedType(expr)
+  const lacking = whole === undefined ? undefined : lackedField(whole, type, to, declsOf(ctx))
+  if (lacking !== undefined) refuseField(lacking.name, lacking.record, ctx)
   const [claimed, at] = [presentType(type, ctx), presentType(to, ctx)]
   const kinds = typeofUnionOf(claimed, declsOf(ctx)) !== undefined
   if ((kept === "named" || (kept === "operand" && !kinds)) && sameLeanType(claimed, at, ctx)) return { type }

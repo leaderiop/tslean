@@ -106,6 +106,8 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("succeedField", TAGGED.map((q) => ({ q }))),
   ...each("succeedMaybe ofMaybe", [undefined, ...TAGGED]),
   ...each("succeedKinds ofKinds switched", KINDS),
+  ...each("succeedShared succeedList succeedChained succeedBound", RECORDS),
+  ...each("succeedMember", [true, ...RECORDS]),
   ...each("dropped", RECORDS),
   ...each("nilTested", [undefined, ...RECORDS]),
   // F8: the left operand of a `&&`.
@@ -207,23 +209,22 @@ const said = (names: string, detail: string): readonly (readonly [string, string
 const REFUSALS = new Map<string, string>([
   ...said("parameter namedRecord local nested nestedClaim element member loop chain asserted unknownField optionalField besideAnother byKey destructured closure", lacks("z", "B")),
   ...said("named namedElement assigned orNull either ofConstant", lacks("z", "B")),
-  ...said("passed returned retyped retypedElement intoLocal intoField intoList intoKinds thrown spread constantRecord", lacks("z", "B")),
-  ...said("mixed", MIXED),
+  ...said("passed returned retyped retypedElement intoLocal intoKinds thrown constantRecord", lacks("z", "B")),
   ...said("tag tagTest tagPassed tagWidened unionTag unionTagTest unionReturned", lacks("_tag", "B")),
   ...said("otherUnion", ANOTHER),
-  ...said("spreadTag spreadTagTest filterTag findTag everyTag listNamed listPassed memberTag fieldTag fieldTagTest fieldNamed fieldPassed resultTag mapTag", lacks("_tag", "B")),
+  ...said("spreadTag spreadTagTest filterTag findTag everyTag listNamed listPassed memberTag fieldTag fieldTagTest fieldNamed fieldPassed resultTag resultNamed mapTag", lacks("_tag", "B")),
   ...said("changedTag changedTagTest deepTag", lacks("_tag", "B")),
   ...said("memberInside", "holds no field `b` of the narrowed record's optionality and type"),
   ...said("unionInside", "with the same Lean record"),
   ...said("unionInsideNamed variantInside variantInsideNamed", "which is not the same Lean type as `V`'s own variant record"),
-  ...said("changedPassed changedNamed resultNamed", "to a type the model has no narrowing to"),
+  ...said("changedPassed changedNamed", "to a type the model has no narrowing to"),
   ...said("eitherLess droppedBranch droppedOr droppedNested testedBranch comparedBranch andLeftBranch", "a value that is a `S` in one branch and another record in the other has no emission"),
   ...said("kindField kindNamed kindPassed kindLanded", lacks("z", "B")),
   ...said("kindsPassed kindsOptional", lacks("z", "B")),
-  ...said("kaPassed kaNamed kaAnnotated kaAssigned kaBranch kaInField kaHeld kaFilter kaMember kaCast kaCastNamed kaCastRecord andUntagged fnClaimed", lacks("_tag", "B")),
-  ...said("succeedAdded succeedShared succeedMember failAdded portAdded ofAdded", lacks("z", "B")),
+  ...said("kaPassed kaNamed kaAnnotated kaAssigned kaInField kaHeld kaMember kaCast kaCastNamed kaCastRecord andUntagged fnClaimed", lacks("_tag", "B")),
+  ...said("succeedAdded failAdded portAdded ofAdded", lacks("z", "B")),
   ...said("succeedTag succeedYielded succeedInCallback succeedNamed succeedEither succeedKinds failTag portTag ofTag", lacks("_tag", "B")),
-  ...said("fnCast fnCastTagged fnNamed fnSecond fnKinds fnMapped fnResult fnRest fnRestInto fnRestFixed", "a function that a type predicate or a cast takes to a type the model has no narrowing to"),
+  ...said("kaFilter fnCast fnCastTagged fnNamed fnSecond fnKinds fnMapped fnResult fnRest fnRestInto fnRestFixed", "a function that a type predicate or a cast takes to a type the model has no narrowing to"),
   ...said("armCast", "which is not the same Lean type as `VS`'s own variant record"),
   ...said("variantCast effectCast effectClaimed", "to a type the model has no narrowing to"),
   ...said("castRecursive unionCast", UNCONVERTED),
@@ -391,8 +392,9 @@ describe("a field that a type predicate adds to a record (T-P6-223)", () => {
       const { outcome, bodyLines } = translateOne({ expr: { k: "spreadMerge", sources, type: ref("M"), span } }, { params: { b: ref("B") }, types: [rec("B", "v"), rec("Extra", "vz"), rec("Maybe", "vz", "z"), rec("M", "vwz")] })
       return outcome.status === "emitted" ? bodyLines.join("\n") : outcome.detail
     }
-    expect(merged(given("w"), b("Extra"))).toContain(lacks("z", "B"))
-    expect(merged(given("w"), given("z"), b("Maybe"))).toContain(lacks("z", "B"))
+    // The record merged holds no `z`, not even an earlier one: the value may have its own (T-P6-225).
+    expect(merged(given("w"), b("Extra"))).toContain("that record declares no `z`")
+    expect(merged(given("w"), given("z"), b("Maybe"))).toContain("that record declares no `z`")
     expect(merged(given("w"), b("Extra"), given("z"))).toContain("{ v := spread_1.v, w := (TsLean.JsNum.int 1), z := (TsLean.JsNum.int 1) }")
   })
 

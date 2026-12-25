@@ -5,6 +5,7 @@ import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
+import { atHeldTypes } from "./held-types.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
@@ -231,7 +232,9 @@ const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefus
 /** Translate `modules` as one program. */
 export function translate(modules: readonly TsirModule[], options: TranslateOptions = {}): Translation {
   const root = options.root ?? DEFAULT_LEAN_ROOT
-  const program = indexProgram(modules)
+  // What is made of a record that a type predicate claims has more fields is typed by the record (T-P6-225).
+  const held = atHeldTypes(modules)
+  const program = indexProgram(held.modules)
   // Throws when `root` cannot be a root namespace.
   const lean = leanNames(program, root)
   const structural = lean.layoutProblems()
@@ -293,6 +296,8 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     const funBase = funsAt + 2 + zone.length
     for (const decl of module.types) {
       const id = decl.id as string
+      // A record only the translator names is no declaration of the program.
+      if (held.added.has(id)) continue
       const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1, ...(decl.span === undefined ? {} : { span: decl.span }) }
       const why = types.refused.get(id)
       declarations.set(id, why === undefined

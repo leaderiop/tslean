@@ -1,0 +1,107 @@
+/** T-P6-225: a list, an object, a function or a call that holds a record which a type predicate claims has more fields. The program
+ * uses only the fields the record is stored with: each is emitted, and gives Node's value. A predicate is false of the value 5, and
+ * its claim is false of every other. */
+export interface B { readonly v: number | undefined }
+interface Extra { readonly v: number | undefined; readonly z: number }
+type A = { readonly _tag: "A"; readonly v: number | undefined }
+type U = A | { readonly _tag: "B"; readonly v: number | undefined }
+export interface S { readonly _tag: string; readonly v: number | undefined }
+type W = { readonly _tag: "X"; readonly e: B } | { readonly _tag: "Y"; readonly n: number }
+export interface Chain { readonly b: B; readonly next: Chain | null }
+interface ChainX { readonly b: Extra; readonly next: ChainX | null }
+const isChainX = (n: Chain): n is ChainX => true
+export interface Longer { readonly v: number | undefined; readonly n: number }
+interface Longest { readonly v: number | undefined; readonly n: number; readonly z: number }
+const isLongest = (l: Longer): l is Longest => l.v !== 5
+const isLongestB = (b: B): b is Longest => b.v !== 5
+const isKinds = (x: boolean | B): x is boolean | Extra => typeof x === "boolean" || x.v !== 5
+const isMaybe = (b: B | undefined): b is Extra | undefined => b === undefined || b.v !== 5
+const isExtra = (b: B): b is Extra => b.v !== 5
+const isAdded = (b: B): b is B & { readonly z: number } => b.v !== 5
+const isOptional = (b: B): b is B & { readonly z?: number } => b.v !== 5
+const isA = (b: B): b is A => b.v !== 5
+const isU = (s: S): s is U => s.v !== 5
+const total = (xs: readonly B[]): number => { let n = 0; for (const x of xs) n += x.v ?? 1; return n }
+// A list.
+export function list(b: B): number { if (isExtra(b)) { const xs = [b]; return xs.length } return 0 }
+export function listAdded(b: B): number { if (isAdded(b)) { const xs = [b, b]; return xs[1]?.v ?? 1 } return 0 }
+export function listOptional(b: B): number { if (isOptional(b)) { const xs = [b]; return xs[0]?.v ?? 1 } return 0 }
+export function listVariant(b: B): number { if (isA(b)) { const xs = [b]; return xs[0]?.v ?? 1 } return 0 }
+export function listUnion(s: S): string { if (isU(s)) { const xs = [s]; return xs[0]?._tag ?? "" } return "" }
+export function listInPlace(b: B): number { return isExtra(b) ? [b].length : 0 }
+export function listLoop(b: B, d: B): number { let n = 0; if (isExtra(b) && isExtra(d)) for (const x of [b, d]) n += x.v ?? 1; return n }
+export function listLoopHeld(b: B): number { let n = 0; if (isExtra(b)) for (const x of [b, b]) { const ys = [x]; n += ys.length } return n }
+export function listPassed(b: B, d: B): number { return isExtra(b) ? total([b, d]) : 0 }
+export function listNamedPassed(b: B): number { if (isExtra(b)) { const xs = [b]; return total(xs) } return 0 }
+export function listReturned(b: B): readonly B[] { if (isExtra(b)) { const xs = [b]; return xs } return [] }
+export function listBeside(b: B): number { if (isExtra(b)) { const xs = [{ v: 3, z: 4 }, b]; return (xs[0]?.v ?? 1) + (xs[1]?.v ?? 1) } return 0 }
+export function listNull(b: B): number { if (isExtra(b)) { const xs = [b, null]; return xs.length } return 0 }
+export function listKinds(b: B): number { if (isExtra(b)) { const xs = [b, true]; const x = xs[0]; return typeof x === "object" ? x.v ?? 1 : 9 } return 0 }
+export function listSpread(b: B): number { if (isExtra(b)) { const xs = [b]; const ys = [...xs, ...xs]; return ys.length + total(ys) } return 0 }
+export function listAssigned(b: B, d: B): number { if (isExtra(b) && isExtra(d)) { let xs = [b]; if (d.v === 1) xs = [d, b]; return total(xs) } return 0 }
+export function listAssignedTrue(b: B, t: boolean): number { if (isExtra(b)) { let xs = [b]; if (t) xs = [{ v: 2, z: 3 }]; return total(xs) } return 0 }
+export function listEither(b: B, t: boolean): number { if (isExtra(b)) { const xs = t ? [b] : [b, b]; return xs.length } return 0 }
+export function listNested(b: B): number { if (isExtra(b)) { const xs = [[b], [b, b]]; return total(xs[1] ?? []) } return 0 }
+export function tuple(b: B): number { if (isExtra(b)) { const p: readonly [B, number] = [b, 2]; return (p[0].v ?? 1) + p[1] } return 0 }
+export function tupleConst(b: B): number { if (isExtra(b)) { const p = [b, 2] as const; return (p[0].v ?? 1) + p[1] } return 0 }
+export function tupleBeside(b: B): number { if (isExtra(b)) { const d: Extra = { v: 3, z: 4 }; const p = [b, d] as const; return (p[0].v ?? 1) + p[1].z } return 0 }
+export function listOfTuples(b: B): number { let n = 0; if (isExtra(b)) { const d: Extra = { v: 3, z: 4 }; const xs = [[b, d] as const]; for (const p of xs) n += (p[0].v ?? 1) + p[1].z } return n }
+export function listCast(b: B): number { if (isExtra(b)) { const xs = [b] as readonly (Extra | null)[]; return xs.length } return 0 }
+export function listOfTwo(l: Longer, b: B): number { if (isLongest(l) && isLongestB(b)) { const xs = [l, b]; return xs.length + total(xs) } return 0 }
+// An object.
+export function object(b: B): number { if (isExtra(b)) { const o = { e: b, n: 1 }; return (o.e.v ?? 1) + o.n } return 0 }
+export function objectNested(b: B): number { if (isExtra(b)) { const o = { i: { e: b } }; const i = o.i; return i.e.v ?? 1 } return 0 }
+export function objectList(b: B): number { if (isExtra(b)) { const o = { xs: [b] }; return o.xs.length } return 0 }
+export function objectInList(b: B): number { if (isExtra(b)) { const xs = [{ e: b }]; return xs[0]?.e.v ?? 1 } return 0 }
+export function objectSpread(b: B): number { if (isExtra(b)) { const c = { ...b, w: 1 }; return c.w + (c.v ?? 1) } return 0 }
+export function objectOfSpread(b: B): number { if (isExtra(b)) { const o = { e: b }; const c = { ...o, w: 1 }; return c.w + (c.e.v ?? 1) } return 0 }
+export function objectDestructured(b: B): number { if (isExtra(b)) { const { e } = { e: b }; return e.v ?? 1 } return 0 }
+export function objectCopied(b: B): number { if (isExtra(b)) { const o = { ...b }; return o.v ?? 1 } return 0 }
+// A function, and its call.
+export function closure(b: B): number { if (isExtra(b)) { const f = () => b; return f().v ?? 0 } return 0 }
+export function closureBlock(b: B, t: boolean): number { if (isExtra(b)) { const f = (n: number) => { if (n > 1) return b; const c = b; return c }; const r = f(t ? 1 : 2); return r.v ?? 1 } return 0 }
+export function closureList(b: B): number { if (isExtra(b)) { const f = () => [b]; return f().length } return 0 }
+export function closureNull(b: B): number { const f = () => (isExtra(b) ? b : null); return f()?.v ?? 1 }
+export function closurePassed(b: B): number { if (isExtra(b)) { const f = () => b; return total([f()]) } return 0 }
+// A library call that keeps the elements, or takes what its callback gives.
+export function mapped(xs: readonly B[]): readonly (B | null)[] { return xs.map((x) => (isExtra(x) ? x : null)) }
+export function mappedFilter(xs: readonly B[]): number { return xs.map((x) => (isExtra(x) ? x : null)).filter((x) => x !== null).length }
+export function mappedFind(xs: readonly B[]): number { return xs.map((x) => (isExtra(x) ? x : undefined)).find((x) => x !== undefined)?.v ?? 1 }
+export function mappedMap(b: B): readonly number[] { return isExtra(b) ? [b].map((x) => x.v ?? 1) : [] }
+export function mappedSelf(b: B): readonly B[] { return isExtra(b) ? [b].map((x) => x) : [] }
+export function filtered(xs: readonly B[]): number { return xs.filter(isExtra).length }
+export function filteredMap(xs: readonly B[]): readonly number[] { return xs.filter(isExtra).map((x) => x.v ?? 1) }
+export function found(xs: readonly B[]): number { return xs.find(isExtra)?.v ?? 1 }
+export function concatenated(b: B): number { if (isExtra(b)) { const xs = [b]; return xs.concat([b]).length } return 0 }
+export function sliced(b: B): number { if (isExtra(b)) { const xs = [b, b]; return total(xs.slice(1)) } return 0 }
+export function reduced(b: B): number { if (isExtra(b)) { const xs = [b, b]; return xs.reduce((n, x) => n + (x.v ?? 1), 0) } return 0 }
+export function anyOf(b: B): boolean { if (isExtra(b)) { const xs = [b]; return xs.some((x) => x.v === 1) } return false }
+export function mapValue(b: B): number { if (isExtra(b)) { const m = new Map([["k", b]]); return m.get("k")?.v ?? 1 } return 0 }
+export function ofArguments(b: B): number { if (isExtra(b)) { const xs = Array.of(b, b); return xs.length + total(xs) } return 0 }
+export function placed(b: B): number { if (isExtra(b)) { const xs = [b]; return xs.findIndex((x) => x.v === 1) } return 0 }
+export function fromArguments(b: B): number { return isExtra(b) ? total(Array.from([b])) : 0 }
+export function lastOf(xs: readonly B[]): number { return xs.toReversed().findLast(isExtra)?.v ?? 1 }
+// A list that a predicate claims holds more.
+export function claimedList(xs: readonly B[]): number { const q = (y: readonly B[]): y is readonly Extra[] => y.length > 0; return q(xs) ? xs.length + (xs[0]?.v ?? 1) : 0 }
+export function claimedNested(h: { readonly b: B }): number { const q = (y: { readonly b: B }): y is { readonly b: Extra } => true; if (q(h)) { const c = h; return c.b.v ?? 1 } return 0 }
+export function claimedEvery(xs: readonly B[]): number { return xs.every(isExtra) ? xs.length + total(xs) : 0 }
+export function claimedChain(n: Chain): number { if (isChainX(n)) { const xs = [n]; return xs.length + (n.next?.b.v ?? 1) } return 0 }
+// A variant of a union, a union of kinds, a value that may be absent.
+export function variant(b: B): number { if (isExtra(b)) { const w: W = { _tag: "X", e: b }; return w._tag === "X" ? w.e.v ?? 1 : 9 } return 0 }
+export function variantInList(b: B): number { if (isExtra(b)) { const xs = [{ _tag: "X" as const, e: b }]; const x = xs[0]; return x !== undefined && x._tag === "X" ? x.e.v ?? 1 : 9 } return 0 }
+export function kinds(x: boolean | B): number { if (isKinds(x)) { const xs = [x]; const y = xs[0]; return typeof y === "object" ? y.v ?? 1 : 9 } return 0 }
+export function kindsReturned(x: boolean | B): boolean | B { return isKinds(x) ? x : false }
+export function kindsBoth(x: boolean | B): number { if (isKinds(x)) { const c = x && x; return typeof c === "boolean" ? 9 : c.v ?? 1 } return 0 }
+export function kindsField(b: B, t: boolean): number { if (isExtra(b)) { const o = { e: t ? b : false }; return typeof o.e === "boolean" ? 9 : o.e.v ?? 1 } return 0 }
+export function maybe(b: B | undefined): number { if (isMaybe(b)) { const o = { e: b }; const f = () => b; return (o.e?.v ?? 1) + (f()?.v ?? 2) } return 0 }
+// A branch that has the field beside one that does not: both are the record they share.
+export function either(b: B, t: boolean): number { const d = { v: 4, z: 6 }; const c = isExtra(b) ? b : d; return t ? c.v ?? 1 : d.z }
+export function mappedEither(xs: readonly B[]): readonly number[] { return xs.map((x) => (isExtra(x) ? x : { v: 1, z: 2 })).map((x) => x.v ?? 1) }
+export function defaulted(b: B): number { if (isExtra(b)) { const xs = [b]; const [x = { v: 1, z: 2 }] = xs; return x.v ?? 1 } return 0 }
+// Merged spreads.
+export function merged(b: B): number { if (isExtra(b)) { const o = { ...{ e: b }, ...{ n: 1 } }; return (o.e.v ?? 1) + o.n } return 0 }
+export function spreadCall(b: B): number { if (isExtra(b)) { const f = () => b; const q = { ...f(), z: 3 }; return q.z + (q.v ?? 1) } return 0 }
+// A claim about a constant.
+const K: B = { v: 1 }
+export const ofConstant: number = isExtra(K) ? [K].length : 0
+export function ofConstantRead(t: boolean): number { return t && isExtra(K) ? [K].length : 0 }

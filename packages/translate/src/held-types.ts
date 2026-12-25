@@ -1,0 +1,739 @@
+import { fieldValueType, recordOf, recordsOf, unaliased } from "@ts-lean/tsir"
+import type { ArrayItem, ExprField, ObjectSource, Place, TsirExpr, TsirFunction, TsirModule, TsirParam, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import type { BuiltinFacts } from "@ts-lean/tsir/builtins"
+import { memberOfTag, typeofUnionOf } from "./typeof-unions.ts"
+import { isNilType } from "./types.ts"
+import { unionOf, variantOf } from "./unions.ts"
+
+/* ------------------------------------------------------------------ *
+ * The types values are held at (T-P6-225).
+ *
+ * A type predicate adds a field to the TYPE of a record and none to the value (`b is B & { z: number }`): the Lean value is
+ * still the record its place is declared at (`expr.ts#heldRecord`, T-P6-223). TypeScript gives the claimed type to whatever is made
+ * of the value too: `[b]` is an `Extra[]`, `{ e: b }` an `{ e: Extra }`, `() => b` a `() => Extra`, `xs.map((x) => x)` an `Extra[]`.
+ * No place declares those types, so nothing asks for the field: this pass gives each of them the type of what it holds (`B[]`,
+ * `{ e: B }`, `() => B`), before the program is indexed. Every later reader (the flow sites, the records declared, the emission)
+ * then sees one type for the value, and a field the record lacks is refused where it is read, as for any place.
+ *
+ * One function of the expression decides ({@link Holder.expr}): the type of a literal follows its items, that of a function what it
+ * returns, that of a library call its receiver or what its callback gives, and a read (`xs[0]`, `o.f`, `f()`) what it reads. A name
+ * holds what its initialiser is. A type that is declared (a parameter, the result of a function of the module, a constant) is kept:
+ * a value that lands there needs every field it names.
+ *
+ * A claim that the stored record can answer (each field it says is there) is no business of this pass: the value lands at the type
+ * claimed, checked (`expr.ts#checkHeldRecord`). So a type changes only where the value would have been refused as it stood, and a
+ * program without such a claim is returned as it is.
+ * ------------------------------------------------------------------ */
+
+type FnType = Extract<TsirType, { readonly k: "fn" }>
+type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
+type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
+
+/** Which type each claimed declaration is replaced by: `Extra` by `B`. */
+type Changes = ReadonlyMap<string, TsirType>
+const NONE: Changes = new Map()
+
+/** The rows of the Effect adapter (EL-COMP-011 §4): each is generic in the channels of the computations it is given. */
+const EFFECT_FACTS = { callbacks: [] as BuiltinFacts["callbacks"] } as const
+
+/** A part of an object literal: the fields it writes, or a record it spreads; `sometimes` for one under a condition. */
+type Source = ({ readonly fields: ReadonlyMap<string, Held> } | { readonly spread: Held }) & { readonly sometimes?: boolean }
+
+/** An expression after the pass: the type it was recorded at, and the type of its Lean value. A read of a claimed record keeps its
+ * recorded type (`expr.type`), by which the emission refuses a field that is not there; anything else has the type it is held at. */
+interface Held {
+  readonly expr: TsirExpr
+  readonly recorded: TsirType
+  readonly held: TsirType
+}
+
+/** The program with each literal, function and library call at the type its value is held at, and the ids of the declarations added for
+ * the records and unions no source type names. `modules` itself when there is none. */
+export interface HeldProgram {
+  readonly modules: readonly TsirModule[]
+  readonly added: ReadonlySet<string>
+}
+
+/** The type `expr` was claimed at where the pass gave it the one its value is held at. The checker compared that type with every place
+ * the value lands in, so a landing asks for no field the claim alone has ({@link lackedField}): an optional one would read as absent. */
+type ClaimedExpr = TsirExpr & { readonly claimed?: TsirType }
+export const claimedType = (expr: TsirExpr): TsirType | undefined => (expr as ClaimedExpr).claimed
+
+/** A field that `claimed` says a record inside the value has, that the record it is held at, in `held`, lacks, and that the place `to`
+ * the value lands in declares. `open` holds the records being compared: one met again is recursive. */
+export function lackedField(claimed: TsirType, held: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, open: readonly string[] = []): { readonly name: string; readonly record: TsirType } | undefined {
+  const [c, h, t] = [present(claimed, decls), present(held, decls), present(to, decls)]
+  const inside = (a: TsirType, b: TsirType, at: TsirType, under: readonly string[] = open): ReturnType<typeof lackedField> => lackedField(a, b, at, decls, under)
+  if ((c.k === "array" && h.k === "array" && t.k === "array") || (c.k === "set" && h.k === "set" && t.k === "set")) return inside(c.elem, h.elem, t.elem)
+  if (c.k === "map" && h.k === "map" && t.k === "map") return inside(c.value, h.value, t.value)
+  if (c.k === "fn" && h.k === "fn" && t.k === "fn") return inside(c.result, h.result, t.result)
+  const parts = (type: TsirType): readonly TsirType[] | undefined => (type.k === "tuple" ? type.elems : type.k === "lib" ? type.args : undefined)
+  const [says, holds, takes] = [parts(c), parts(h), parts(t)]
+  if (says !== undefined && holds !== undefined && takes !== undefined) return says.map((e, i) => inside(e, holds[i] ?? e, takes[i] ?? e)).find((lacked) => lacked !== undefined)
+  const [target, record] = [recordMemberOf(c, decls), recordMemberOf(h, decls)]
+  const own = recordOf(record, decls)
+  if (target === undefined || record === undefined || own === undefined || open.includes(own.id)) return undefined
+  const [claims, has] = [namesOf(target, decls), namesOf(record, decls)]
+  const places = recordsOf(recordMemberOf(t, decls) ?? t, decls)
+  for (const place of places) {
+    const name = [...namesOf({ k: "ref", decl: place.id }, decls)].find((n) => claims.has(n) && !has.has(n))
+    if (name !== undefined) return { name, record }
+    for (const f of place.fields) {
+      const [a, b] = [recordOf(target, decls)?.fields.find((g) => g.name === f.name), own.fields.find((g) => g.name === f.name)]
+      const lacked = a === undefined || b === undefined ? undefined : inside(fieldValueType(a), fieldValueType(b), fieldValueType(f), [...open, own.id])
+      if (lacked !== undefined) return lacked
+    }
+  }
+  return undefined
+}
+
+/** `type`, or the record member of it for a union of kinds. */
+function recordMemberOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
+  const kinds = typeofUnionOf(type, decls)
+  return kinds === undefined ? type : memberOfTag(kinds, "record", decls)
+}
+
+/** `modules`, one program, with the type of each value the one it is held at. */
+export function atHeldTypes(modules: readonly TsirModule[]): HeldProgram {
+  const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
+  const constantTypes = new Map<string, TsirType>(modules.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const)))
+  const added = new Set<string>()
+  const held = modules.map((module) => {
+    const holder = new Holder(module, decls, constantTypes)
+    const functions = mapped(module.functions, (fn) => holder.fn(fn))
+    const constants = mapped(module.constants, (c) => {
+      const value = holder.expr(c.value, new Map()).expr
+      return value === c.value ? c : { ...c, value }
+    })
+    for (const decl of holder.added) added.add(decl.id)
+    return functions === module.functions && constants === module.constants ? module : { ...module, types: [...module.types, ...holder.added], functions, constants }
+  })
+  return held.every((m, i) => m === modules[i]) ? { modules, added } : { modules: held, added }
+}
+
+/** `list` with `f` of each item; `list` itself when no item changes. */
+function mapped<T>(list: readonly T[], f: (item: T, index: number) => T): readonly T[] {
+  const out = list.map(f)
+  return out.every((item, i) => item === list[i]) ? list : out
+}
+
+const sameText = (a: TsirType, b: TsirType): boolean => a === b || JSON.stringify(a) === JSON.stringify(b)
+
+/** The present value's type of `type`, aliases followed. */
+function present(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType {
+  const at = unaliased(type, decls)
+  return at.k === "option" ? unaliased(at.some, decls) : at
+}
+
+/** The tag of the variant `record` is of its tagged union, which its Lean record leaves out. */
+function tagOf(record: TypeId, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  const own = variantOf({ k: "ref", decl: record }, decls)
+  return own === undefined ? undefined : JSON.stringify([own.union.tagField, own.tag])
+}
+
+/** Is a value of `a` one of `b` with no conversion: the same type, records by their fields and their tag? `open` holds the pairs of
+ * records being compared: one met again is recursive, and answered where it was first met. */
+function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, open: readonly string[] = []): boolean {
+  const [x, y] = [unaliased(a, decls), unaliased(b, decls)]
+  const all = (xs: readonly TsirType[], ys: readonly TsirType[]): boolean => xs.length === ys.length && xs.every((t, i) => sameType(t, ys[i]!, decls, open))
+  if (x.k === "ref" && y.k === "ref") {
+    if (x.decl === y.decl) return true
+    const [from, to] = [recordOf(x, decls), recordOf(y, decls)]
+    if (from === undefined || to === undefined || tagOf(from.id, decls) !== tagOf(to.id, decls)) return false
+    const pair = `${from.id} ${to.id}`
+    return open.includes(pair) || (from.fields.length === to.fields.length && from.fields.every((f) => {
+      const other = to.fields.find((g) => g.name === f.name)
+      return other !== undefined && sameType(fieldValueType(f), fieldValueType(other), decls, [...open, pair])
+    }))
+  }
+  if (x.k === "array" && y.k === "array") return all([x.elem], [y.elem])
+  if (x.k === "set" && y.k === "set") return all([x.elem], [y.elem])
+  if (x.k === "map" && y.k === "map") return all([x.key, x.value], [y.key, y.value])
+  if (x.k === "tuple" && y.k === "tuple") return all(x.elems, y.elems)
+  if (x.k === "option" && y.k === "option") return x.none === y.none && all([x.some], [y.some])
+  if (x.k === "fn" && y.k === "fn") return all([...x.params, x.result], [...y.params, y.result])
+  return JSON.stringify(x) === JSON.stringify(y)
+}
+
+/** The names a value of `type`, a record or a tagged union of records, answers a field read for; a variant answers its tag too. */
+function namesOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
+  return new Set(recordsOf(type, decls).flatMap((r) => {
+    const tag = variantOf({ k: "ref", decl: r.id }, decls)?.union.tagField
+    return [...r.fields.map((f) => f.name), ...(tag === undefined ? [] : [tag])]
+  }))
+}
+
+class Holder {
+  readonly #module: TsirModule
+  readonly #decls: Map<string, TsirTypeDecl>
+  /** The types the constants of the program are declared at. */
+  readonly #constants: ReadonlyMap<string, TsirType>
+  /** The declarations this module gains. */
+  readonly added: TsirTypeDecl[] = []
+
+  constructor(module: TsirModule, decls: Map<string, TsirTypeDecl>, constants: ReadonlyMap<string, TsirType>) {
+    this.#module = module
+    this.#decls = decls
+    this.#constants = constants
+  }
+
+  fn(fn: TsirFunction): TsirFunction {
+    const body = this.#block(fn.body, new Map(fn.params.map((p) => [String(p.id), p.type])), [])
+    return body === fn.body ? fn : { ...fn, body }
+  }
+
+  /* ---- types ---- */
+
+  /** A record or a union of kinds like `like`, with other parts: the one declared already, or a new declaration of the module. */
+  #declare(like: Extract<TsirTypeDecl, { readonly k: "record" | "typeofUnion" }>, parts: Pick<RecordDecl, "fields"> | { readonly members: readonly TsirType[] }): TsirType {
+    const { span: _, ...decl } = { ...like, ...parts }
+    const text = (d: TsirTypeDecl): string => JSON.stringify({ ...d, id: "", name: "", span: undefined })
+    // The record of a variant is no record of its own: its tag is left out.
+    const known = [...this.#module.types, ...this.added].find((d) => text(d) === text(decl as TsirTypeDecl) && tagOf(d.id, this.#decls) === undefined)
+    if (known !== undefined) return { k: "ref", decl: known.id }
+    let name = `${like.name}Held`
+    for (let i = 2; this.#decls.has(`t:${this.#module.path}#${name}`); i++) name = `${like.name}Held${i}`
+    const own = { ...decl, id: `t:${this.#module.path}#${name}` as TypeId, name } as TsirTypeDecl
+    this.#decls.set(own.id, own)
+    this.added.push(own)
+    return { k: "ref", decl: own.id }
+  }
+
+  /** The type of the Lean value of a read at the type `read` of a place that holds `stored`: `read`, with the stored record wherever a
+   * type predicate claims that it is another one with a field it lacks. */
+  #heldAt(read: TsirType, stored: TsirType, open: readonly string[] = []): TsirType {
+    const [r, s] = [unaliased(read, this.#decls), unaliased(stored, this.#decls)]
+    const inside = (a: TsirType, b: TsirType): TsirType => this.#heldAt(a, b, open)
+    const changed = (was: readonly TsirType[], now: readonly TsirType[]): boolean => now.some((t, i) => t !== was[i])
+    if (r.k === "option" || s.k === "option") {
+      if (r.k !== "option") return inside(read, (s as Extract<TsirType, { readonly k: "option" }>).some)
+      const some = inside(r.some, s.k === "option" ? s.some : s)
+      return some === r.some ? read : { ...r, some }
+    }
+    if ((r.k === "array" && s.k === "array") || (r.k === "set" && s.k === "set")) {
+      const elem = inside(r.elem, s.elem)
+      return elem === r.elem ? read : { ...r, elem }
+    }
+    if (r.k === "map" && s.k === "map") {
+      const value = inside(r.value, s.value)
+      return value === r.value ? read : { ...r, value }
+    }
+    if (r.k === "tuple" && s.k === "tuple" && r.elems.length === s.elems.length) {
+      const elems = r.elems.map((t, i) => inside(t, s.elems[i]!))
+      return changed(r.elems, elems) ? { ...r, elems } : read
+    }
+    if (r.k === "fn" && s.k === "fn") {
+      const result = inside(r.result, s.result)
+      return result === r.result ? read : { ...r, result }
+    }
+    if (r.k === "lib" && s.k === "lib" && r.model === s.model) {
+      const args = r.args.map((t, i) => inside(t, s.args[i] ?? t))
+      return changed(r.args, args) ? { ...r, args } : read
+    }
+    return this.#heldRecord(read, stored, open) ?? read
+  }
+
+  /** {@link #heldAt} of a read at a record, a tagged union or a union of kinds: `undefined` when the value is what `read` says, or can
+   * be taken to it. */
+  #heldRecord(read: TsirType, stored: TsirType, open: readonly string[]): TsirType | undefined {
+    const decls = this.#decls
+    const [kinds, claimedKinds] = [typeofUnionOf(stored, decls), typeofUnionOf(read, decls)]
+    if (kinds !== undefined && claimedKinds !== undefined) {
+      const [own, claimed] = [memberOfTag(kinds, "record", decls), memberOfTag(claimedKinds, "record", decls)]
+      return own !== undefined && claimed !== undefined && this.#heldRecord(claimed, own, open) !== undefined ? stored : undefined
+    }
+    const place = kinds === undefined ? stored : memberOfTag(kinds, "record", decls)
+    const record = place === undefined ? undefined : recordOf(place, decls)
+    const claims = recordsOf(read, decls)
+    if (place === undefined || record === undefined || claims.length === 0 || sameType(read, place, decls)) return undefined
+    const own = namesOf(place, decls)
+    const lacks = unionOf(read, decls) !== undefined || [...namesOf(read, decls)].some((name) => !own.has(name))
+    const target = recordOf(read, decls)
+    // A tagged union claimed of a record: no variant is the value (`expr.ts#checkHeldRecord`).
+    if (target === undefined) return lacks ? place : undefined
+    const pair = `${target.id} ${record.id}`
+    // A pair met again holds itself: it is what it is where it was first met.
+    if (open.includes(pair)) return place
+    let inner = false
+    for (const f of target.fields) {
+      const declared = record.fields.find((g) => g.name === f.name)
+      if (declared === undefined) continue
+      const [claimed, at] = [fieldValueType(f), fieldValueType(declared)]
+      const now = this.#heldAt(claimed, at, [...open, pair])
+      // A claim that changes the type of a field the record has is checked where it is read (T-P6-197).
+      if (!sameType(now, at, decls)) return undefined
+      if (now !== claimed) inner = true
+    }
+    return lacks || inner ? place : undefined
+  }
+
+  /** What the parts of `recorded` are where the value is of type `held`: the changes that take the one to the other. */
+  #changes(recorded: TsirType, held: TsirType, into: Map<string, TsirType> = new Map()): Changes {
+    if (recorded === held) return into
+    const [r, h] = [unaliased(recorded, this.#decls), unaliased(held, this.#decls)]
+    if (r.k === "option") return this.#changes(r.some, h.k === "option" ? h.some : h, into)
+    if ((r.k === "array" && h.k === "array") || (r.k === "set" && h.k === "set")) return this.#changes(r.elem, h.elem, into)
+    if (r.k === "map" && h.k === "map") return this.#changes(r.value, h.value, into)
+    if (r.k === "tuple" && h.k === "tuple") r.elems.forEach((t, i) => this.#changes(t, h.elems[i] ?? t, into))
+    else if (r.k === "lib" && h.k === "lib") r.args.forEach((t, i) => this.#changes(t, h.args[i] ?? t, into))
+    else if (r.k === "fn" && h.k === "fn") return this.#changes(r.result, h.result, into)
+    else if (r.k === "ref" && h.k === "ref" && r.decl !== h.decl) {
+      // Another union of kinds may hold the same record (a field of the type `false | Extra`).
+      const [kinds, own] = [typeofUnionOf(r, this.#decls), typeofUnionOf(h, this.#decls)]
+      if (kinds !== undefined && own !== undefined) this.#changes(recordMemberOf(r, this.#decls) ?? r, recordMemberOf(h, this.#decls) ?? r, into)
+      const known = into.get(r.decl)
+      // Of two records claimed to be one, the one every value has the fields of.
+      if (known === undefined || namesOf(h, this.#decls).size < namesOf(known, this.#decls).size) into.set(r.decl, h)
+      // What a call takes out of the record (`Object.values`) is what its fields hold.
+      const [from, at] = [recordOf(r, this.#decls), recordOf(h, this.#decls)]
+      if (known === undefined) for (const f of from?.fields ?? []) {
+        const own = at?.fields.find((g) => g.name === f.name)
+        if (own !== undefined) this.#changes(f.type, own.type, into)
+      }
+    }
+    return into
+  }
+
+  #changesOf(values: readonly Held[], type: (value: Held) => TsirType = (v) => v.held): Changes {
+    const into = new Map<string, TsirType>()
+    for (const v of values) this.#changes(v.recorded, type(v), into)
+    return into
+  }
+
+  /** `type`, the type of a place that takes each of `values`, as they are held: what they hold where they are all of that type and hold
+   * one type (a tuple `[b, e]` whose second member has the field keeps it), else `type` with each claimed declaration replaced. */
+  #follow(type: TsirType, values: readonly Held[], as: (value: Held) => TsirType = (v) => v.held): TsirType {
+    const [first] = values
+    if (first !== undefined && values.every((v) => sameText(v.recorded, type) && sameText(as(v), as(first)))) return as(first)
+    return this.#changed(type, this.#changesOf(values, as))
+  }
+
+  /** `type` with each claimed declaration replaced; `type` itself when it names none. */
+  #changed(type: TsirType, changes: Changes): TsirType {
+    if (changes.size === 0) return type
+    const at = (t: TsirType): TsirType => this.#changed(t, changes)
+    switch (type.k) {
+      case "ref": {
+        const named = unaliased(type, this.#decls)
+        if (named.k !== "ref") {
+          const target = at(named)
+          return target === named ? type : target
+        }
+        const own = changes.get(named.decl)
+        if (own !== undefined) return own
+        const union = typeofUnionOf(type, this.#decls)
+        const members = union === undefined ? undefined : mapped(union.members, at)
+        return union === undefined || members === union.members ? type : this.#declare(union, { members: members! })
+      }
+      case "option": {
+        const some = at(type.some)
+        return some === type.some ? type : { ...type, some }
+      }
+      case "array":
+      case "set": {
+        const elem = at(type.elem)
+        return elem === type.elem ? type : { ...type, elem }
+      }
+      case "map": {
+        const value = at(type.value)
+        return value === type.value ? type : { ...type, value }
+      }
+      case "tuple": {
+        const elems = mapped(type.elems, at)
+        return elems === type.elems ? type : { ...type, elems }
+      }
+      case "fn": {
+        const result = at(type.result)
+        return result === type.result ? type : { ...type, result }
+      }
+      case "lib": {
+        const args = mapped(type.args, at)
+        return args === type.args ? type : { ...type, args }
+      }
+      default:
+        return type
+    }
+  }
+
+  /* ---- expressions ---- */
+
+  /** `expr` with its type as it is held, and the one it was claimed at ({@link claimedType}). */
+  #as(expr: TsirExpr, held: TsirType): TsirExpr {
+    return held === expr.type ? expr : ({ ...expr, type: held, claimed: expr.type } as ClaimedExpr)
+  }
+
+  /** The read `expr` of a place that holds `stored`. A claimed record, or union of kinds, keeps the type it is read at where the emission
+   * finds the place it is stored in (`expr.ts#storedType`: a name, a field, an element); `place` is false for any other read. */
+  #read(expr: TsirExpr, recorded: TsirType, stored: TsirType | undefined, place = true): Held {
+    if (stored === undefined) return { expr, recorded, held: recorded }
+    const held = this.#heldAt(recorded, stored)
+    if (held === recorded) return { expr, recorded, held }
+    const [claimed, at] = [present(recorded, this.#decls), present(held, this.#decls)]
+    const direct = place && claimed.k === "ref" && at.k === "ref" && this.#adds(claimed, at)
+    return { expr: direct ? expr : this.#as(expr, held), recorded, held }
+  }
+
+  /** Is `claimed` the record `at` with more fields, those they share as they are, or a union of kinds with such a record: the claim the
+   * emission reads from the place itself (`expr.ts#heldRecord`, `heldKinds`)? */
+  #adds(claimed: TsirType, at: TsirType): boolean {
+    const decls = this.#decls
+    const member = (t: TsirType): TsirType => {
+      const kinds = typeofUnionOf(t, decls)
+      return (kinds === undefined ? undefined : memberOfTag(kinds, "record", decls)) ?? t
+    }
+    const [target, record] = [recordOf(member(claimed), decls), recordOf(member(at), decls)]
+    return target === undefined || record === undefined || target.fields.every((f) => {
+      const own = record.fields.find((g) => g.name === f.name)
+      return own === undefined || sameType(fieldValueType(own), fieldValueType(f), decls)
+    })
+  }
+
+  /** `value` where its consumer takes it at the type recorded and says so nowhere (an operation of a port, a merge): a cast to that type,
+   * where the value lands and is refused ({@link lackedField}). */
+  #pinned(value: Held): TsirExpr {
+    if (value.expr.type === value.recorded) return value.expr
+    return { k: "assumeCast", arg: value.expr, to: value.recorded, type: value.recorded, span: value.expr.span, assumption: `a:${this.#module.path}#held` } as unknown as TsirExpr
+  }
+
+  /** The expression of the type `recorded`, whose value is that of one of `branches`. */
+  #joined(expr: TsirExpr, recorded: TsirType, branches: readonly Held[]): Held {
+    const held = this.#follow(recorded, branches)
+    if (sameText(held, recorded)) return { expr, recorded, held }
+    // Branches that are all reads of claimed records keep the type claimed: the emission holds their one record. Beside a branch that is
+    // the record its type names, each lands at the record they share.
+    const claims = branches.every((b) => b.held !== b.recorded || isNilType(b.recorded))
+    const reads = claims && this.#changesOf(branches, (b) => b.expr.type).size === 0 && recordsOf(present(recorded, this.#decls), this.#decls).length > 0
+    return { expr: reads ? expr : this.#as(expr, held), recorded, held }
+  }
+
+  /** `expr`, and the type of its Lean value where `env` gives that of each local. */
+  expr(expr: TsirExpr, env: ReadonlyMap<string, TsirType>): Held {
+    const recorded = expr.type
+    const go = (e: TsirExpr): Held => this.expr(e, env)
+    const same = (e: TsirExpr): Held => ({ expr: e, recorded, held: recorded })
+    const plain = (e: TsirExpr): TsirExpr => go(e).expr
+    const keep = <E extends TsirExpr>(e: E, parts: Partial<E>): E => (Object.entries(parts).every(([key, v]) => (e as unknown as Record<string, unknown>)[key] === v) ? e : { ...e, ...parts })
+    switch (expr.k) {
+      case "lit":
+      case "libConst":
+        return same(expr)
+      case "var":
+        return this.#read(expr, recorded, env.get(String(expr.ref)) ?? this.#constants.get(String(expr.ref)))
+      case "field": {
+        const obj = go(expr.obj)
+        const field = recordOf(present(obj.held, this.#decls), this.#decls)?.fields.find((f) => f.name === expr.name)
+        return this.#read(keep(expr, { obj: obj.expr }), recorded, field === undefined ? undefined : fieldValueType(field))
+      }
+      case "index": {
+        const [arr, index] = [go(expr.arr), plain(expr.index)]
+        const at = present(arr.held, this.#decls)
+        const stored = at.k === "array" ? at.elem : at.k === "map" ? at.value : at.k === "tuple" && expr.index.k === "lit" ? at.elems[Number(expr.index.value)] : undefined
+        return this.#read(keep(expr, { arr: arr.expr, index }), recorded, stored, at.k !== "map")
+      }
+      case "call": {
+        const args = mapped(expr.args, plain)
+        const callee = env.get(String(expr.callee)) ?? this.#constants.get(String(expr.callee))
+        const fn = callee === undefined ? undefined : present(callee, this.#decls)
+        const held = fn?.k === "fn" ? this.#heldAt(recorded, fn.result) : recorded
+        return { expr: this.#as(keep(expr, { args }), held), recorded, held }
+      }
+      case "libCall":
+      case "extCall":
+        return this.#libraryCall(expr, env)
+      case "num":
+        return same(keep(expr, { args: mapped(expr.args, plain) }))
+      case "strConcat":
+        return same(keep(expr, { parts: mapped(expr.parts, plain) }))
+      case "eq":
+        return same(keep(expr, { l: plain(expr.l), r: plain(expr.r) }))
+      case "rel":
+        return same(keep(expr, { l: plain(expr.l), r: plain(expr.r) }))
+      case "not":
+      case "typeTest":
+        return same(keep(expr, { arg: plain(expr.arg) }))
+      case "yieldStar": {
+        const arg = go(expr.arg)
+        const effect = present(arg.held, this.#decls)
+        return this.#read(keep(expr, { arg: arg.expr }), recorded, effect.k === "lib" ? effect.args[0] : undefined, false)
+      }
+      case "logic": {
+        const [l, r] = [go(expr.l), go(expr.r)]
+        // The left operand of a `&&` is yielded when it is falsy, and no record is.
+        const joined = this.#joined(keep(expr, { l: l.expr, r: r.expr }), recorded, expr.op === "and" ? [r] : [l, r])
+        if (expr.op !== "and" || joined.expr.type === recorded) return joined
+        // It is tested, and its falsy part yielded, as it is held.
+        return { ...joined, expr: { ...joined.expr, l: this.#as(l.expr, l.held) } as TsirExpr }
+      }
+      case "cond": {
+        const [test, then, other] = [plain(expr.test), go(expr.then), go(expr.else)]
+        return this.#joined(keep(expr, { test, then: then.expr, else: other.expr }), recorded, [then, other])
+      }
+      case "assumeCast": {
+        const arg = go(expr.arg)
+        const cast = keep(expr, { arg: arg.expr })
+        const joined = this.#joined(cast, recorded, [arg])
+        return joined.expr.type === recorded ? joined : { ...joined, expr: this.#as({ ...cast, to: joined.held }, joined.held) }
+      }
+      case "array": {
+        const items = expr.items.map((item) => go(item.value))
+        const list = mapped(expr.items, (item, i): ArrayItem => {
+          const value = items[i]!.expr
+          return value === item.value ? item : { ...item, value }
+        })
+        const type = present(recorded, this.#decls)
+        const literal = keep(expr, { items: list })
+        // Each member of a tuple is its own place.
+        if (type.k === "tuple") {
+          const elems = type.elems.map((t, i) => (expr.items[i]?.k === "item" ? this.#follow(t, [items[i]!]) : t))
+          const held = elems.every((t, i) => t === type.elems[i]) ? recorded : { ...type, elems }
+          return { expr: this.#as(literal, held), recorded, held }
+        }
+        const listed = type.k === "array" && expr.items.every((item) => item.k === "item") ? this.#follow(type.elem, items) : undefined
+        const held = listed === undefined ? this.#changed(recorded, this.#changesOf(items)) : type.k !== "array" || sameText(listed, type.elem) ? recorded : { ...type, elem: listed }
+        return { expr: this.#as(literal, held), recorded, held }
+      }
+      case "object": {
+        const values = expr.fields.map((f) => go(f.value))
+        const fields = this.#fields(expr.fields, values)
+        const held = this.#recordWith(recorded, [{ fields: new Map(expr.fields.map((f, i) => [f.name, values[i]!])) }])
+        const literal = keep(expr, { fields })
+        return { expr: held === recorded ? literal : this.#as({ ...literal, decl: (held as Extract<TsirType, { readonly k: "ref" }>).decl }, held), recorded, held }
+      }
+      case "spreadUpdate": {
+        const base = go(expr.base)
+        const values = expr.fields.map((f) => go(f.value))
+        const fields = this.#fields(expr.fields, values)
+        const held = this.#recordWith(recorded, [{ spread: base }, { fields: new Map(expr.fields.map((f, i) => [f.name, values[i]!])) }])
+        return { expr: this.#as(keep(expr, { base: base.expr, fields }), held), recorded, held }
+      }
+      case "spreadMerge": {
+        const given: Source[] = []
+        const sources = this.#sources(expr.sources, env, given)
+        // A field written before a record that is only claimed to have it: which of the two decides is not known.
+        if (this.#clashes(recorded, given)) return same(keep(expr, { sources: this.#sources(expr.sources, env, [], { pinned: true }) }))
+        const held = this.#recordWith(recorded, given)
+        return { expr: this.#as(keep(expr, { sources }), held), recorded, held }
+      }
+      case "lambda":
+        return this.#lambda(expr, env)
+    }
+  }
+
+  #fields(fields: readonly ExprField[], values: readonly Held[]): readonly ExprField[] {
+    return mapped(fields, (f, i) => {
+      const value = values[i]!.expr
+      return value === f.value ? f : { ...f, value }
+    })
+  }
+
+  /** The sources of a merge; what each gives goes to `given`, in order. */
+  #sources(sources: readonly ObjectSource[], env: ReadonlyMap<string, TsirType>, given: Source[], how: { readonly sometimes?: boolean; readonly pinned?: boolean } = {}): readonly ObjectSource[] {
+    const sometimes = how.sometimes === true
+    return mapped(sources, (source): ObjectSource => {
+      if (source.k === "props") {
+        const values = source.fields.map((f) => this.expr(f.value, env))
+        given.push({ fields: new Map(source.fields.map((f, i) => [f.name, values[i]!])), sometimes })
+        const fields = this.#fields(source.fields, values)
+        return fields === source.fields ? source : { ...source, fields }
+      }
+      if (source.k === "spread") {
+        const value = this.expr(source.value, env)
+        given.push({ spread: value, sometimes })
+        const own = how.pinned === true ? this.#pinned(value) : value.expr
+        return own === source.value ? source : { ...source, value: own }
+      }
+      const test = this.expr(source.test, env).expr
+      const [then, other] = [this.#sources(source.then, env, given, { ...how, sometimes: true }), this.#sources(source.else, env, given, { ...how, sometimes: true })]
+      return test === source.test && then === source.then && other === source.else ? source : { ...source, test, then, else: other }
+    })
+  }
+
+  /** What gives the field `name` of an object literal, and whether it is `lacked`: a field that only a claim says a spread record has,
+   * and that no source after it always gives. */
+  #suppliers(name: string, sources: readonly Source[]): { readonly gives: readonly Held[]; readonly lacked: boolean } {
+    const gives: Held[] = []
+    let lacked = false
+    for (const source of sources) {
+      if ("fields" in source) {
+        const value = source.fields.get(name)
+        if (value === undefined) continue
+        gives.push(value)
+        if (source.sometimes !== true) lacked = false
+        continue
+      }
+      const [claimed, own] = [source.spread.recorded, source.spread.held].map((t) => recordOf(present(t, this.#decls), this.#decls)?.fields.find((g) => g.name === name))
+      if (claimed === undefined) continue
+      if (own === undefined) lacked = true
+      else {
+        gives.push({ expr: source.spread.expr, recorded: fieldValueType(claimed), held: this.#heldAt(fieldValueType(claimed), fieldValueType(own)) })
+        if (source.sometimes !== true && !own.optional) lacked = false
+      }
+    }
+    return { gives, lacked }
+  }
+
+  /** Is a field of `recorded` lacked ({@link #suppliers}) and given by another source? */
+  #clashes(recorded: TsirType, sources: readonly Source[]): boolean {
+    return recordOf(recorded, this.#decls)?.fields.some((f) => {
+      const { gives, lacked } = this.#suppliers(f.name, sources)
+      return lacked && gives.length > 0
+    }) === true
+  }
+
+  /** The type of an object literal of type `recorded` made of `sources`: a record that holds what they give, without a field that only a
+   * claim about a spread record says is there. A variant of a tagged union that holds another record is no variant of it any more: it is
+   * a record with the tag. */
+  #recordWith(recorded: TsirType, sources: readonly Source[]): TsirType {
+    const decl = recordOf(recorded, this.#decls)
+    if (decl === undefined) return recorded
+    const fields = decl.fields.flatMap((f) => {
+      const { gives, lacked } = this.#suppliers(f.name, sources)
+      if (lacked) return []
+      const type = this.#follow(f.type, gives)
+      return [sameText(type, f.type) ? f : { ...f, type }]
+    })
+    if (fields.length === decl.fields.length && fields.every((f, i) => f === decl.fields[i])) return recorded
+    const own = variantOf({ k: "ref", decl: decl.id }, this.#decls)
+    return this.#declare(decl, { fields: own === undefined ? fields : [{ name: own.union.tagField, type: { k: "lit", value: own.tag }, optional: false }, ...fields] })
+  }
+
+  /** A function: its type gives what it returns. `params` are the types its caller gives, for a callback of a library call. */
+  #lambda(expr: Extract<TsirExpr, { readonly k: "lambda" }>, env: ReadonlyMap<string, TsirType>, changes: Changes = NONE): Held {
+    const recorded = expr.type
+    const params = mapped(expr.params, (p): TsirParam => {
+      const type = this.#changed(p.type, changes)
+      return type === p.type ? p : { ...p, type }
+    })
+    const inner = new Map([...env, ...params.map((p) => [String(p.id), p.type] as const)])
+    const returned: Held[] = []
+    let body: typeof expr.body
+    if (Array.isArray(expr.body)) body = this.#block(expr.body as readonly TsirStmt[], inner, returned)
+    else {
+      const value = this.expr(expr.body as TsirExpr, inner)
+      returned.push(value)
+      body = value.expr
+    }
+    if (recorded.k !== "fn") return { expr: body === expr.body ? expr : { ...expr, body }, recorded, held: recorded }
+    const followed = this.#follow(recorded.result, returned)
+    const result = sameText(followed, recorded.result) ? recorded.result : followed
+    const held: FnType = params === expr.params && result === recorded.result ? recorded : { ...recorded, params: params === expr.params ? recorded.params : params.map((p) => p.type), result }
+    return { expr: held === recorded && body === expr.body ? expr : this.#as({ ...expr, params, body }, held), recorded, held }
+  }
+
+  /** A library call. A built-in is generic in what its receiver and its arguments hold (EL-COMP-006), with a facade row or as an external,
+   * so its callback is given what they hold, and its result holds that too, or what the callback gives where the catalogue says so
+   * (`map`). It lists the keys of no claimed record: the front-end refuses that of a value it does not know to be exact. A row that keeps the elements a type
+   * predicate is true of (`filter`, `find`) keeps them as they are held. Any other library
+   * says nothing: it takes what is recorded. */
+  #libraryCall(expr: LibraryCall, env: ReadonlyMap<string, TsirType>): Held {
+    const recorded = expr.type
+    const facts = builtinCallOf(expr)?.row.facts ?? (expr.k === "libCall" && expr.model.startsWith("pkg:effect/Effect#") ? EFFECT_FACTS : undefined)
+    const receiver = expr.receiver === null || expr.receiver === undefined ? undefined : this.expr(expr.receiver, env)
+    const parts = (own: TsirExpr | undefined, args: readonly TsirExpr[]): LibraryCall => ((own === undefined || own === expr.receiver) && args === expr.args ? expr : ({ ...expr, ...(own === undefined ? {} : { receiver: own }), args } as LibraryCall))
+    if (facts === undefined) {
+      const call = parts(receiver === undefined ? undefined : this.#pinned(receiver), mapped(expr.args, (a) => this.#pinned(this.expr(a, env))))
+      return { expr: call, recorded, held: recorded }
+    }
+    const values = expr.args.map((a): Held | undefined => {
+      if (a.k === "lambda") return undefined
+      const value = this.expr(a, env)
+      // With no receiver no place says what the argument lands at: it is what it is held at (`Array.of(b)`).
+      return receiver === undefined ? { ...value, expr: this.#as(value.expr, value.held) } : value
+    })
+    // A value stored into the receiver is one of its elements; a call with no receiver is made of its arguments.
+    const given = this.#changesOf(receiver === undefined ? values.flatMap((v) => v ?? []) : [receiver])
+    const callbacks = expr.args.map((a) => (a.k === "lambda" ? this.#lambda(a, env, given) : undefined))
+    const call = parts(receiver?.expr, mapped(expr.args, (_, i) => (callbacks[i] ?? values[i])!.expr))
+    const returns = facts.callbacks.some((c) => c.result !== null) ? callbacks.flatMap((c) => c ?? []) : []
+    let held = facts === EFFECT_FACTS ? this.#changed(this.#changed(recorded, this.#changesOf(callbacks.flatMap((c) => c ?? []))), given) : this.#changed(recorded, returns.length > 0 && facts.callbacks.some((c) => c.result === "resultElement") ? this.#changesOf(returns) : given)
+    // What a test keeps of a list (`filter`, `find`, `findLast`) is an element of it.
+    if (receiver !== undefined && facts.callbacks.some((c) => c.result === null)) {
+      const list = present(receiver.held, this.#decls)
+      if (list.k === "array") held = this.#heldAt(held, held.k === "array" ? list : list.elem)
+    }
+    return { expr: this.#as(call, held), recorded, held }
+  }
+
+  /* ---- statements ---- */
+
+  /** `body` in the scope `outer`, whose own names end with it; the values it returns go to `returned`. */
+  #block(body: readonly TsirStmt[], outer: ReadonlyMap<string, TsirType>, returned: Held[]): readonly TsirStmt[] {
+    const env = new Map(outer)
+    return mapped(body, (s) => this.#stmt(s, env, returned))
+  }
+
+  #place(place: Place, env: ReadonlyMap<string, TsirType>): Place {
+    if (place.k === "local") return place
+    const base = this.#place(place.base, env)
+    if (place.k === "field") return base === place.base ? place : { ...place, base }
+    const index = this.expr(place.index, env).expr
+    return base === place.base && index === place.index ? place : { ...place, base, index }
+  }
+
+  #stmt(s: TsirStmt, env: Map<string, TsirType>, returned: Held[]): TsirStmt {
+    const value = (e: TsirExpr): TsirExpr => this.expr(e, env).expr
+    const block = (body: readonly TsirStmt[], scope: ReadonlyMap<string, TsirType> = env): readonly TsirStmt[] => this.#block(body, scope, returned)
+    const keep = <T extends TsirStmt>(stmt: T, parts: Partial<T>): T => (Object.entries(parts).every(([key, v]) => (stmt as unknown as Record<string, unknown>)[key] === v) ? stmt : { ...stmt, ...parts })
+    switch (s.k) {
+      case "let": {
+        if (s.init === null) {
+          env.set(String(s.id), s.type)
+          return s
+        }
+        const init = this.expr(s.init, env)
+        // The name holds the value: at its declared type, with what the value holds in the place of what is claimed.
+        env.set(String(s.id), this.#follow(s.type, [init]))
+        return keep(s, { init: init.expr, type: init.expr.type === init.recorded ? s.type : this.#follow(s.type, [init], (v) => v.expr.type) })
+      }
+      case "assign":
+        return keep(s, { target: this.#place(s.target, env), value: value(s.value) })
+      case "expr":
+        return keep(s, { expr: value(s.expr) })
+      case "if":
+        return keep(s, { cond: value(s.cond), then: block(s.then), else: block(s.else) })
+      case "switch":
+        return keep(s, {
+          scrutinee: value(s.scrutinee),
+          cases: mapped(s.cases, (c) => {
+            const body = block(c.body)
+            return body === c.body ? c : { ...c, body }
+          }),
+          default: s.default === null ? null : block(s.default),
+        })
+      case "forOf": {
+        const iterable = this.expr(s.iterable, env)
+        const at = present(iterable.held, this.#decls)
+        const elem: TsirType | undefined = at.k === "array" || at.k === "set" ? at.elem : at.k === "map" ? { k: "tuple", elems: [at.key, at.value], readonly: false } : undefined
+        const inner = new Map(env)
+        if (elem === undefined) inner.delete(String(s.binding))
+        else inner.set(String(s.binding), elem)
+        return keep(s, { iterable: iterable.expr, body: block(s.body, inner) })
+      }
+      case "loop": {
+        const inner = new Map(env)
+        const init = mapped(s.init, (i) => this.#stmt(i, inner, returned))
+        const cond = s.cond === null ? null : this.expr(s.cond, inner).expr
+        return keep(s, { init, cond, update: block(s.update, inner), body: block(s.body, inner) })
+      }
+      case "break":
+      case "continue":
+        return s
+      case "return": {
+        if (s.value === null) return s
+        const result = this.expr(s.value, env)
+        returned.push(result)
+        return keep(s, { value: result.expr })
+      }
+      case "throw":
+        return keep(s, { value: value(s.value) })
+      case "try": {
+        const inner = new Map(env)
+        if (s.catchBinding !== null) inner.delete(String(s.catchBinding))
+        return keep(s, { body: block(s.body), handler: s.handler === null ? null : block(s.handler, inner), finalizer: s.finalizer === null ? null : block(s.finalizer) })
+      }
+      case "genBlock":
+        return keep(s, { body: block(s.body) })
+    }
+  }
+}
