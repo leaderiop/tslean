@@ -1078,7 +1078,9 @@ function localTypes(params: TsirFunction["params"], visit: (visitor: TsirVisitor
 
 /** The open record (records with no tag, T-P6-160) that the place `expr` reads is, or holds at any depth, where the checker
  * narrowed the read to another record: by an assignment (`const x: { a: S } | { b: S } = { a: s }`) or a type predicate, of
- * the value or of what holds it (`xs is { a: S }[]`). The model has no test for the member, so the read has no conversion. */
+ * the value or of what holds it (`xs is { a: S }[]`). The model does not hold which member the value is, so the read has no
+ * conversion. A read of one field of a narrowed place, and the place where the union itself is asked for, are lowered at the
+ * open record (T-P6-178, `lower/expr.ts` `atOpenRecord`, `wholeAtOpenRecord`) and are none. */
 function narrowedOpenRecord(expr: TsirExpr, locals: Pick<ReadonlyMap<string, TsirType>, "get">, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
   const stored = ((): TsirType | undefined => {
     if (expr.k === "var") return locals.get(String(expr.ref))

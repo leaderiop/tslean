@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.9 · **Date:** 2026-12-25
+> **Document ID:** EL-COMP-018 · **Revision:** 1.10 · **Date:** 2026-12-25
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178) |
 
 ## What maps
 
@@ -100,11 +100,21 @@ through. It does not say that one of the members holds: it has the value `{}`,
 which the union has not. A claim is then about more values than the program has,
 so it can only be harder to prove. And a value typed `{ date: S }` may hold a
 `time` of any type, which the record's field would call `S`. No consumer reads
-such a field: outside a generic body TypeScript itself reads only the fields every
-member declares until a test narrows the value, and EL-COMP-007 §6 (*Records with
-no tag*) refuses the flows, the narrowed reads and the reads of a generic body's
-instance that would (`TSL-E305`). The presence test itself,
-`"date" in x`, stays `TSL-E201`.
+such a field unless something says that it is present: outside a generic body
+TypeScript itself reads only the fields every member declares until a test, an
+assignment or a predicate narrows the value, and EL-COMP-007 §6 (*Records with no
+tag*) refuses the flows, the narrowed values and the reads of a generic body's
+instance that would (`TSL-E305`).
+
+The presence test `"date" in x` (revision 1.10, T-P6-178) is the presence of the
+field in the open record, and `x.date` where TypeScript narrowed `x` is the
+present field. The record holds a field that admits no nil, so present and not
+`undefined` are one. That the value holds no `date` its member does not declare is
+a reliance located at the test and at the read (EL-COMP-007 §6), except over an
+exact value. The key is a constant string that at least one member requires, at
+least one leaves out, and none declares optional: an optional field may be present
+with the value `undefined`, which the record does not tell from absent. Any other
+`in` stays `TSL-E201`, as does one whose operand is typed by a type parameter.
 
 TypeScript also infers such a union where the program writes none: `c ? a : b`,
 `[a, b]`, `{ ...(c ? a : b) }`. An expression that builds its value so has the
@@ -118,7 +128,7 @@ every key it writes; the merge of a cast that drops one keeps its own type.
 The other form, an inductive with one constructor per member, says which member
 holds. It would need a new TSIR declaration, and at a value with an undeclared
 field its constructor would be the static type's choice, not the presence test's:
-the same boundary reliance, for a gain that only `in` would use.
+the same boundary reliance, for a gain that only `in` would use, and the open record answers `in` too.
 
 ## What refuses
 
