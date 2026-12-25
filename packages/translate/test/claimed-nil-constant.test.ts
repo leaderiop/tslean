@@ -91,7 +91,7 @@ describe("a constant that casts a union or claims a nil (T-P6-180)", () => {
     const mod = await fixture()
     const node = await nodeValues()
     const [lied, wrong, kept] = ["lied", "wrong", "true"].map((prefix) => Object.keys(node).filter((n) => n.startsWith(prefix))) as [string[], string[], string[]]
-    expect([lied.length, wrong.length, kept.length, Object.keys(node).length]).toEqual([33, 7, 55, 95])
+    expect([lied.length, wrong.length, kept.length, Object.keys(node).length]).toEqual([33, 8, 56, 97])
     const declarations = declarationsOf(mod)
     const refused = [...lied, ...wrong]
     for (const n of refused) expect(declarations.get(`v:${REL}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E502", detail: expect.stringMatching(n.includes("Cast") ? CAST : CLAIM) })
@@ -111,5 +111,12 @@ describe("a constant that casts a union or claims a nil (T-P6-180)", () => {
     const names = Object.keys(node)
     const { rejected } = await elaborated(mod, node, names.filter((n) => n.startsWith("wrong")), false, "ClaimedNilConstantControl")
     expect(rejected.sort()).toEqual(names.filter((n) => n.startsWith("lied")).sort())
+  })
+
+  it("a declaration that calls a function the program lacks is still run: the call is its refusal", async () => {
+    const mod = await fixture()
+    const without = { ...mod, functions: mod.functions.filter((f) => f.name !== "id") }
+    expect(declarationsOf(without).get(`v:${REL}#trueLandArgument`)).toMatchObject({ status: "refused" })
+    expect(declarationsOf(without).get(`v:${REL}#trueLandReturn`)).toMatchObject({ status: "emitted" })
   })
 })

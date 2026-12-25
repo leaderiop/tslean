@@ -37,9 +37,10 @@ export const liedCastOk = castOk({ ok: false, s: "x" })
 export const trueCastOk = castOk({ ok: true, n: 1 })
 /** A member two unions share, each told apart by a field of its own. */
 export type ByKind = { readonly kind: "p"; readonly role: "x"; readonly n: number } | { readonly kind: "q"; readonly role: "x"; readonly s: string }
-export type ByRole = { readonly kind: "p"; readonly role: "x"; readonly n: number } | { readonly kind: "p"; readonly role: "y"; readonly s: string }
-function castShared(u: ByRole): number { return (u as Extract<ByRole, { role: "x" }>).n }
-function castSharedKind(u: ByKind): number { return (u as Extract<ByKind, { kind: "p" }>).n }
+type Shared = Extract<ByKind, { kind: "p" }>
+export type ByRole = Shared | { readonly kind: "p"; readonly role: "y"; readonly s: string }
+function castShared(u: ByRole): number { return (u as Shared).n }
+function castSharedKind(u: ByKind): number { return (u as Shared).n }
 export const liedCastShared = castShared({ kind: "p", role: "y", s: "x" })
 export const trueCastShared = castShared({ kind: "p", role: "x", n: 1 })
 export const liedCastSharedKind = castSharedKind({ kind: "q", role: "x", s: "x" })
@@ -127,6 +128,12 @@ function heldTest(x: string | null): number { if (isNull(x)) { return x ? 1 : 2 
 function heldNot(x: string | null): boolean { return isNull(x) ? !x : false }
 function heldIs(x: string | null): boolean { return isNull(x) ? x === null : false }
 function heldTypeof(x: string | null): boolean { return isNull(x) ? typeof x === "string" : false }
+const isNullPair = (x: string | number | null): x is null => x !== ""
+const maybePair = (x: Text | null): x is string | number | null => x !== true
+/** Tested where it is held, an operand of `||` lands nowhere, though its flow site is the option its place holds. */
+function heldOr(y: Text | null, x: string | number | null): number { if (maybePair(y) && isNullPair(x)) { if (y || x) return 1 } return 0 }
+export const wrongHeldOr = heldOr(null, 1)
+export const trueHeldOr = heldOr(1, null)
 export const wrongHeldTest = heldTest("q")
 export const trueHeldTest = heldTest(null)
 export const wrongHeldNot = heldNot("q")

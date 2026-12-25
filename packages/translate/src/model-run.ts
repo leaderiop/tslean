@@ -989,14 +989,11 @@ class Run {
   /** Whether `v`, the value of a place declared at `declared`, passes the check of the read `e` narrowed to a nil (T-P6-180). There
    * is none where the value lands at the very option the place holds: it is passed on as it is (`expr.ts#heldNilLands`). Where
    * it is `held`, the emission answers for the nil claimed without reading the value (`x ? …`, `x === null`, `typeof x`): a false
-   * claim would give the constant another value than JavaScript's. Anywhere else it must be a nil, and the one claimed where the
-   * place holds both (`expr.ts#narrowedNil`). */
+   * claim would give the constant another value than JavaScript's. Anywhere else it must be the nil claimed (`expr.ts#narrowedNil`). */
   claimsNil(v: Value, e: TsirExpr, declared: TsirType, scope: Scope, held: boolean): boolean {
-    const from = this.types.resolve(declared)
-    if (isNilType(from)) return true
-    if (held || (from.k === "option" && from.none === "both") ? this.holds(v, e.type) : isNil(v)) return true
+    if (this.holds(v, e.type)) return true
     if (held) return false
-    const to = from.k === "option" ? landingOf(e, scope.home, this.program) : undefined
+    const to = landingOf(e, scope.home, this.program)
     return to !== undefined && this.leanTypeOf(declared) === this.leanTypeOf(to)
   }
 
@@ -1004,7 +1001,7 @@ class Run {
    * of a union told apart by the same field, else the one it holds in that field. */
   tagOf(type: TsirType, union: NonNullable<ReturnType<typeof unionOf>>): string | boolean | undefined {
     const own = variantOf(type, this.program.facts.types)
-    return own?.union.tagField === union.tagField ? own.tag : (this.tagHeld(type, union.tagField) ?? own?.tag)
+    return own?.union.tagField === union.tagField ? own.tag : this.tagHeld(type, union.tagField)
   }
 
   /** The tag the record `type` holds in its field `name` (`expr.ts#heldTag`). */
@@ -1380,7 +1377,8 @@ class Run {
           this.bind(fr)
           return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
         }
-        if (!this.claims(v, to, e.arg.type, false)) {
+        // A nil at a type with one is converted as an option is (`convert.ts#conversion`): only a present value is judged.
+        if (!isNil(v) && !this.claims(v, to, e.arg.type, false)) {
           return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is not of the type asserted`)
         }
         return v
