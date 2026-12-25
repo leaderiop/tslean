@@ -3,7 +3,7 @@ id: T-P6-232
 title: "A cast in a module constant that asserts a false tag is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf182-impl-T-P6-232
 claimed_at: 2026-12-25T23:29Z
 size: S
@@ -104,3 +104,20 @@ T-P6-223 checks the tag where the cast rebuilds the record (`expr.ts#emitExpr`, 
 - Probes: 3 throwaway modules, about 300 constants (some 80 of them refused for a cause of their own), run in Node and real Lean, with the run on and off: 0 disagreements between the run and Lean on the branch; the second module alone has 34 on main.
 - Mutants: 16 by hand, 15 killed; the survivor is the guard of F1 put back.
 - Not run, since the outcome is not an approval: the `packages/translate` suite and the rest of the pre-merge gate.
+
+### 2026-12-25T23:56Z · wf182-impl-T-P6-232 · in-progress → review (F1, F2)
+- F1: my mistake, and I should have named the removed guard in the first handoff. Fixed by the rule, not by putting the guard back: `expr.ts#checksResult` is the emission's own answer (`claimedResult` has a step), and `Run.callExpr` judges the result only there. `claimedResult` now takes the call, so both sides read the declared type of the callee in one place (`localType`).
+- The guard of main also missed a function a module constant holds (`const held: (n: number) => W = ofQ`): the emission checks its result, the run looked at local callees only, and the constant was emitted and rejected by Lean. Covered by the same answer (`liedConstantResultClaim`).
+- F2: a third test over `dropped.ts`: 7 constants that call a value-returning function at `() => void` (the forms of the finding), each refused `TSL-E507` because of `TSL-E512`; 2 with a function that gives none, Node's value in Lean; 1 whose claim the emission itself refuses (`TSL-E500`), named as that. New rows in `input.ts`: a function in an option, a function a constant holds. 130 constants there: 47 refused, exactly those Lean rejects with the run off.
+- Commands, all exit 0 on the final code:
+  - `npx vitest run packages/translate/test/constant-false-tag-cast.test.ts`: 3 passed.
+  - 148 affected test files, `--maxWorkers=4` (`packages/translate/test`: every file that names constants, predicates, `assumeCast` or `TSL-E502`, all `mutation-expr-s*` and `mutation-model-run*`; every source guard of `tests/` and of the packages; `tests/vitest-projects.test.ts`): 2933 passed.
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-232` (13 paths, all inside), `gen-corpus-lean.mjs --check` (158 byte-identical), `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`; the 17 static steps of §9.2 rule 3 (exit 3, their pass).
+- Mutants by hand, 7 of 7 killed by `constant-false-tag-cast.test.ts`, `mutation → row`:
+  - the guard removed, as in F1 (every local function value judged) → `droppedLambda`; every call judged → `droppedLambda`
+  - no result judged → `liedResultClaim`; only a local callee → `liedConstantResultClaim`; a claim the emission refuses judged → `unreadClaim`
+  - `claimedResult`: an option of a function not unwrapped → `liedMaybeResultClaim`; no step emitted → the control
+- Probe (throwaway, 18 constants: a claimed result of an option, both nils, a union of kinds, `unknown`, a tagged union, a list, and three functions at a wider type): the run refuses 8, and Lean rejects exactly those 8 with the run off.
+- hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with tsl/T-P6-225-container-of-a-claimed-record, exit 0; with `main` too).
+- Filed: T-P6-259, another cause, on main too: `held()` of a zero-argument function a module constant holds is emitted without `()`, and Lean rejects the module (loud).
+- Deviations: `pnpm check` deferred to the sentinel (§9.2).
