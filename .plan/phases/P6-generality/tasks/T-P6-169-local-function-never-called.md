@@ -3,7 +3,7 @@ id: T-P6-169
 title: "A local function that is never called, or that only throws, leaves a type open in Lean"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf157-impl-T-P6-169
 claimed_at: 2026-12-25T02:18Z
 size: S
@@ -134,3 +134,19 @@ T-P6-163 ascribes the declared type where the result holds only nils; here no ni
 - Deviations: 1. The three functions above, and an optional function that only throws and is tested against `undefined` before its call, get an ascription Lean did not need; the meaning is the same and no corpus text changes. 2. No package suite (§9.2, the reviewer's).
 - Open: T-P6-177.
 - Next: the reviewer rebases and runs `packages/translate` once (§9.2 rule 3).
+
+### 2026-12-25T03:30Z · wf157-rev-T-P6-169 · review → in-progress
+- Verdict: **changes requested**. Findings 1 to 6 of the first review are closed. But `usesFixResult` still counts three uses that do not name the result type, so these functions that only throw are rejected by Lean, on this branch and on main. The defect is in the code (`packages/translate/src/stmt.ts`), so the reviewer does not fix it (§9.2 rule 2). `f` is `(n: number): string => { throw new Error("x") }` where nothing else is said.
+- [ ] 1. A string under `!` or as the test of a `while` or a `for`: emitted as `(!f_1.units.isEmpty)`, a field notation on an unknown type ("Invalid field notation"). `return !f(v) ? 1 : 2`; `const r = f(v); return !r ? 1 : 2`; `!!f(v)`; `if (v > 1 && !f(v)) return 1`; `while (f(v)) { return 1 }`; `while (!f(v))`; `for (; f(v);)`; `do { … } while (!f(v))`; and the same through `type S = string`. `num`, `bigint` and `bool` do fix the type there, and a string as the right operand of `&&` / `||` does.
+- [ ] 2. `f(v) === null` with a result that is never null (`number`, `string`, `boolean`, `bigint`, `1 | 2`): `null` is a `lit`, so the `eq` case counts the use, but the comparison is emitted as `false` ("don't know how to synthesize implicit argument"). A nil literal fixes nothing, on either side.
+- [ ] 3. A template of one part, `` const r = `${f(v)}` ``: emitted as the value alone, with no concatenation ("don't know how to synthesize implicit argument"). Not so for a part of another type or for `"" + f(v)`.
+- [ ] 4. Surviving mutant (`-t "keeps its text|post-state"`): `endsInThrow(last.default)` out of the `switch` case of `endsInThrow`. Row (Lean accepts it without a type): `const f = (n: number): void => { switch (n) { case 1: throw new Error("x"); default: break } }; f(v); return v`.
+- A trial patch closed 1 to 3: `str` out of the type test for `not` and the loop test, `!isNilType(…)` on the literal of `eq`, `parts.length > 1` for `strConcat`. All programs of 1 to 3 were accepted and the fixture's text did not change. It is not committed.
+- Acceptance re-run: `TSL_LEAN_PROBE_CACHE=off npx vitest run packages/translate/test/uncalled-local-function.test.ts` → exit 0, 5 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+- Cheap gates: `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-169`, `node scripts/check-front-hygiene.mjs`, `pnpm typecheck:packages`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` → exit 0 each. Trackers: untouched on the branch.
+- Probes: two generated modules through the real compiler, with this `stmt.ts` and that of the merge base: a function that only throws, at 16 and 24 result types, in 41 and 62 uses, and 21 function values in 17 places where nothing calls them (about 2300 functions, those `tsc` or the front-end refuses left out). 551 and 249 that main emits badly are accepted now.
+- Accepted on main, rejected now: `-f(v)` where the result is no number, and `f(v) === undefined` / `=== null` where it is a function or a `Date`. Not a finding here: the same use of a parameter is rejected on main too, and Lean accepted these only because it gave the result a wrong type. Filed as T-P6-183 (b3b020dbc), with `f === undefined` for a function `f`.
+- 30 mutants, 29 killed; the survivor is finding 4.
+- Deviations: 1 (three ascriptions Lean did not need) and 3 (the `extCall` row in TSIR): accepted. 2: the suite is the reviewer's when approving.
+- Not run: the package suite, the pre-merge gate and the rebase (§9 step 5, only when approving).
+- Next: fix 1 to 3, add the row of 4, hand off again. `fixtures/README.md` will conflict on the rebase; keep both rows.
