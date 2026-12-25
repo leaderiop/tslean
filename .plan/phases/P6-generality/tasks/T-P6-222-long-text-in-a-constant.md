@@ -3,7 +3,7 @@ id: T-P6-222
 title: "A constant that reads a long text (`T.length + 1` with 200 units) is emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf179-impl-T-P6-222
 claimed_at: 2026-12-25T15:02Z
 size: S
@@ -71,7 +71,7 @@ export const textLength = text.length + 1
 - [x] `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows below the limit and a located refusal above it for each form
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The depth of lists and maps (`ELEMENT_COST`, `BUILD_COST`).
@@ -164,3 +164,23 @@ export const textLength = text.length + 1
   2. The control "Lean rejects each form at 2000 units" is gone, since Lean computes most of them now. The control of `constant-from-plain-object.test.ts` uses a key of 5000 units.
   3. The Lean rows take longer with varied texts: the file ran in 328 s at a 1-minute load of 68. The probe cache keeps the result.
 - Next: the reviewer runs the whole suites of `packages/translate` and `packages/cli`.
+
+### 2026-12-25T19:49Z · wf179-rev-T-P6-222 · review → done (approved)
+- Verdict: approved. F1 is fixed by a general count, F2 is filed (T-P6-234).
+- One finding, a gap in a test that the whole suite of `packages/translate` showed and the implementer's targeted runs had not: `name-capture.test.ts` ("over every translator fixture") read `by`, `decide` and `kernel` of the new completion proof as free identifiers. Real Lean shows no capture: declarations and locals of these names leave the proof and Node's value intact. Closed by the reviewer (§9.2 rule 2); touches +`name-capture.test.ts` amended on `main` first (a1edca3a6):
+  - `name-capture.test.ts`: the tokenizer leaves out the exact text `(by decide +kernel)`, so the same words elsewhere are still judged. Mutant: the exclusion removed → the validator row fails.
+  - `constant-long-text.test.ts`, constant `proofWords`: a constant `kernel`, a function `decide` and locals `decide`, `kernel`, `by`, in Lean against Node. Mutants: two proofs written as a term that names `decide` → rejected by Lean with these names, accepted without them.
+- Acceptance: `npx vitest run packages/translate/test/constant-long-text.test.ts` with `TSL_LEAN_PROBE_CACHE=off` → exit 0, 76 tests; again with the new row → exit 0. `gen-corpus-lean.mjs --check` → exit 0. `pnpm check`: deferred to the sentinel (§9.2).
+- Mutations: 25 of the reviewer's own (18 of `model-run.ts`, 5 of `print.ts`, `truthy` for `&&`, one of the test) → all killed.
+- Probes: about 50 constants against real Lean (default 200000 heartbeats) and Node; each is Node's value or a located refusal. Highest cost of an emitted one: 87 thousand heartbeats, at a count of 376390 of 400000. Among them: a heavy `split` read six times through a constant, a local, a parameter and a callback; periodic texts; 12 keys that share 479 units; a `split` that matches 595 times; seven texts of 1200 to 1190 bytes split into units; 110-part templates; lone surrogates; escapes; astral text. A function or a pure constant with a literal of 160000 bytes still elaborates (19 thousand heartbeats; the cost is linear).
+- Diff: tracker diff empty; `--touches-diff` exit 0. The three deviations accepted; the third (slower Lean rows) is the price of texts that show the real cost.
+- R4 after the rebase: `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` `--check` → exit 0. Digest: `verdict`, `steps`, `summary`, `register`, `theorems` equal to `main`; only the size and the hash of the report move, and they are those of the committed `.reports/tsl/verify/report.json`.
+- Pre-merge gate (base a1edca3a6):
+  - `heavy.mjs --kind suite -- npx vitest run packages/translate` → first run exit 1 (the finding above, 4203 of 4204); on the final tree exit 0, 4204 tests, record 821e0b729c51aff6
+  - `heavy.mjs --kind suite -- npx vitest run packages/cli` → exit 0, 994 tests, record 53d12a0586adb590 (before the test-only commit)
+  - static steps of §9.2 rule 3 → exit 3 (its pass); check-steps 49 to 53, 71 (both), 72, 73, 75, 76, 78, 80 (both), 81, 88, 89 → exit 0
+  - `verify.test.ts -t "exits 0, writes a schema-valid report"`, the source guards, the eight named files → exit 0
+  - `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`, `check-lean-axioms` for `TsLean` and `TsLeanProofs` → exit 0
+- Tree: 1c524c7636c21941e546b284904cef2c2181cece before this entry
+- Flakes: none.
+- Baseline-only: not run (no full check)
