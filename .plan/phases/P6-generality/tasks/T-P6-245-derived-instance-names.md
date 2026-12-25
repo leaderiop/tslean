@@ -3,7 +3,7 @@ id: T-P6-245
 title: "A function named like an instance Lean derives (`instReprRecord_Holder`) is declared twice: Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf183-impl-T-P6-245
 claimed_at: 2026-12-25T21:51Z
 size: S
@@ -52,9 +52,9 @@ The cause is not T-P6-211's: there a declaration of an enclosing module captures
 2. One rule in `lean-names.ts`, by the shape of the name, as `TYPE_NAME` has it. A name of another shape keeps its text.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/derived-instance-names.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/derived-instance-names.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -62,3 +62,39 @@ The cause is not T-P6-211's: there a declaration of an enclosing module captures
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T22:04Z · wf183-impl-T-P6-245 · in-progress → review
+- Did:
+  - `lean-names.ts`: `declLeanName` gives a function or a constant spelled `inst<Class><Type>` (`INSTANCE_NAME`) the trailing `'` it gives vocabulary. By shape, whether the module has the type or not. A local or a parameter of that spelling declares nothing in the namespace and keeps its text.
+  - The derived classes have one owner, `DERIVED_CLASSES`: the three `deriving` clauses (`type-decls.ts`, `typeof-unions.ts`, `shapes.ts`, through `DERIVING_CLAUSE`), the vocabulary and `INSTANCE_NAME` are made from it. No corpus text changes.
+  - `derived-instance-names.test.ts` reads what Lean adds from its environment: every name of the module's namespace with one component, less the ones the translation declares. That is compared with the instances expected, for every kind of type declaration and for the fixture, and each must be named apart by `declLeanName`. 23 rows run in Node and in Lean.
+  - The spelling is pinned in `mutation-names-lean-names.test.ts`; provenance row; `SPAWNING_TESTS` entry.
+- Acceptance:
+  - `npx vitest run packages/translate/test/derived-instance-names.test.ts` → exit 0, 3 passed. Before the source change: 3 failed, Lean answers "has already been declared" for the 6 functions and the 4 constants.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+  - `npx vitest run --maxWorkers=4` on 36 files (the tests of names, type declarations and unions, `cross-module-ref`, the `*guard*` files, `vitest-projects`) → exit 0, 589 passed; the 10 `mutation-expr-s*` files → exit 0, 281 passed
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-245` (14 paths, all inside), `gen-loop-examples --check`, `gen-tsir-goldens --check`, `drt-mutation --check-fresh` (corpus 6d6f888669230b27) → exit 0 each
+  - `node scripts/run-check.mjs --step` with the 17 static steps of §9.2 rule 3 → exit 3 (its pass), all ok
+  - `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0 (the digest is unchanged)
+- Tree: 80511a9799ab77f2ff64cfdc2a070083cb2d3c43, on `main` 2cf69a4d5; then this entry.
+- Baseline-only: not measured (no full check, §9.2)
+- Mutants: 16 run, 16 killed.
+  - the rule off; `Repr` only; `BEq` only; records only → all three tests and the pin
+  - no `^`; no type after the class; locals renamed too → "a name of another shape keeps its text" and the pin
+  - a class added to the list, or dropped → the Lean tests and the pin of the vocabulary
+  - a clause that derives `Ord` or `Nonempty` more, or nothing, for a sum; `Nonempty` more, or nothing, for a record → both Lean tests
+  - `DecidableEq` more for a sum, which Lean accepts → "what Lean adds …" alone: `instDecidableEqSum_Prim` is not expected
+  - `shapes.ts` deriving `Repr` only → `gen-corpus-lean --check` (stale `Shapes.lean`)
+- Probes (not committed):
+  - the environment of the built corpus, 3566 constants: the only names Lean adds beside a declaration are the 126 instances of `Shapes`
+  - functions `Codec`, `enc_Record_Holder`, `dec_Record_Holder`, `Sum_StringOrNumber`, `rec`, `match_1`, `_sizeOf_1`, `instSizeOfRecord_Holder`, `instDecidableEqRecord_Holder`, `instInhabitedRecord_Holder` beside a record and a sum: all emitted, Lean accepts the module
+- Hub: none held.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: none
+- Deviations:
+  1. Touches amended on `main` before the edits (d3394d80e): the three files with a `deriving` clause, the pin and `fixtures/README.md`. With the classes written in four places, a class added to a clause would have left the rule behind.
+  2. The name in Lean of `string | number` is `Sum_StringOrNumber` whatever its alias, so the fixture uses that and not `Sum_S`.
+- Open: none.
+- Next: review.
