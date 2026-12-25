@@ -26,7 +26,7 @@ ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ 
 > **Filed 2026-12-25 under PROTOCOL §6 step 5** by `wf152-impl-T-P6-156`.
 
 ## Goal
-A local initialised with an array whose elements, or a function whose result, is only the nil is emitted at its declared type.
+A local initialised with an array whose elements, or a function whose result, is only the nil, or with a conditional between two nils, is emitted at its declared type.
 
 ## Why
 Extracted and emitted with no refusal, rejected by Lean ("failed to infer `let` declaration type"). Loud, never a wrong value. T-P6-156 ascribes a local whose emitted value is itself a bare nil; here the nil is inside the value:
@@ -35,6 +35,8 @@ Extracted and emitted with no refusal, rejected by Lean ("failed to infer `let` 
 export function arr(v: number): number { const xs: (number | undefined)[] = [undefined]; return xs.length + v }
 export function lam(): boolean { const f: () => number | undefined = () => undefined; return f() === undefined }
 export function lam2(): boolean { const f = (): number | undefined => undefined; return f() === undefined }
+// found by the review of T-P6-156: `let x := (if … then TsLean.Nilable.undef else TsLean.Nilable.null)`
+export function mixed(v: number): boolean { const x: number | null | undefined = v > 1 ? undefined : null; return x === undefined }
 ```
 
 The emissions are `let xs := (_root_.List.map (fun x => none) …)` and `let f := (fun () => do … none)`: no read of the local names the payload type.
@@ -44,7 +46,7 @@ The emissions are `let xs := (_root_.List.map (fun x => none) …)` and `let f :
 
 ## Instructions
 1. Record the failures red through the real compiler, for `undefined` and for `null`.
-2. Ascribe the declared type where the initialiser holds only nils in an array or a function result. A local whose type is fixed keeps its text.
+2. Ascribe the declared type where the initialiser holds only nils in an array, a function result or the branches of a conditional. A local whose type is fixed keeps its text.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/translate/test/nil-container-local.test.ts` → exit 0: Node against the real Lean compiler
