@@ -431,6 +431,10 @@ const targetMap = (flow: Flow): ReadonlyMap<number, Target> => new Map(flow.targ
  * Statements
  * ------------------------------------------------------------------ */
 
+/** The terms of an absent value whose Lean type is left to unification: the `none` of an `Option`, each nil of the carrier of
+ * `T | null | undefined`. */
+const BARE_NILS: ReadonlySet<string> = new Set(["none", "TsLean.Nilable.undef", "TsLean.Nilable.null"])
+
 /** `rest` is what follows `stmt` in its block (a `let` without an initialiser reads it, {@link definitelyAssigned}). */
 function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: readonly TsirStmt[]): readonly string[] {
   switch (stmt.k) {
@@ -463,7 +467,11 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       const keepsOption = declaredIndexKeepsOption(stmt.init, declsOf(ctx)) && !isOptionType(stmt.type)
       const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(stmt.init, ctx)
       ctx.locals.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
-      return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]
+      const value = renderDoc(e.doc)
+      // A bare nil names no payload type, and a read of the local need not fix it (`x === undefined` is decided
+      // statically): the local is ascribed its declared type, like a `let` without an initialiser (T-P6-156).
+      const ascription = BARE_NILS.has(value) ? ` : ${tyOf(stmt.type, ctx)}` : ""
+      return [...e.bindings, `${keyword} ${lean}${ascription} := ${value}`]
     }
     case "assign": {
       const e = emitExpr(stmt.value, ctx)
