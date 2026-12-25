@@ -3661,7 +3661,8 @@ function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly Expr
  * (T-P6-204): `{ v: xs[0] }` at `{ readonly v: unknown }` after `xs[0] !== null`. The checker types the read by the test
  * (`{}`, `{} | null`, a union of kinds), and each literal, conditional or function around it by the read; the value is the
  * carrier still, which the test does not convert. So the read is the carrier, noted as landed ({@link LANDED}): what holds
- * it has the type its position demands. A read at one kind of the carrier is extracted at it, and lands as that kind. */
+ * it has the type its position demands. A read at one kind of the carrier is extracted
+ * at it, which checks the claim, and lands as that kind. */
 function atUnknownPlace(ctx: LowerContext, node: Node, read: Lowered): Lowered {
   if (isDiagnostic(read) || isCarrierKind(read.type)) return read
   const inPlace = isUnknownType(read.type) || readsUnknownPlace(ctx, read)
@@ -3672,8 +3673,8 @@ function atUnknownPlace(ctx: LowerContext, node: Node, read: Lowered): Lowered {
   return landsIf(true, isUnknownType(read.type) ? read : { ...read, type: UNKNOWN_TYPE })
 }
 
-/** Is `type` one kind of the carrier `TsLean.Unknown`, which a read narrowed to it is extracted at: a primitive kind, a
- * literal, a list or a plain object of `unknown` values? */
+/** Is `type` one kind of the carrier `TsLean.Unknown`, which the translator extracts a read narrowed to it at: a primitive kind,
+ * a literal of one, a list or a plain object of `unknown` values? A `const` bound to such a read holds the extracted value. */
 function isCarrierKind(type: TsirType): boolean {
   switch (type.k) {
     case "str":

@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "files": ["input.ts"]
+  "files": ["input.ts", "refused.ts"]
 }

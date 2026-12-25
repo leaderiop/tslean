@@ -14,6 +14,8 @@ function shape(s: Shape): string { return s.k === "a" ? show(s.v) : "b" }
 function made(f: () => { readonly v: unknown }): string { return show(f().v) }
 function run(f: () => unknown): string { return show(f()) }
 function isKey(v: unknown): v is string | number { return typeof v === "string" || typeof v === "number" }
+function isList(v: unknown): v is unknown[] { return Array.isArray(v) }
+function isA(v: unknown): v is "a" { return typeof v === "string" }
 function isNumbers(v: unknown): v is number[] { return Array.isArray(v) }
 function isRecord(v: unknown): v is Record<string, unknown> { return typeof v === "object" && v !== null && !Array.isArray(v) }
 
@@ -515,6 +517,31 @@ function numbersArm(x: unknown, b: boolean): string { return isNumbers(x) ? show
 export const NUMBERS_ARM_NUMS = numbersArm([1, 2], true)
 export const NUMBERS_ARM_STR = numbersArm("a", true)
 export const NUMBERS_ARM_STR_ELSE = numbersArm("a", false)
+function numbersElementBox(xs: unknown[]): string { return isNumbers(xs[0]) ? box({ v: xs[0] }) : "no" }
+export const NUMBERS_ELEMENT_BOX_NUMS = numbersElementBox([[1, 2], [1, 2]])
+export const NUMBERS_ELEMENT_BOX_STR = numbersElementBox(["a", "a"])
+function numbersElementPair(xs: unknown[], y: unknown): string { return isNumbers(xs[0]) ? pair([xs[0], y]) : "no" }
+export const NUMBERS_ELEMENT_PAIR_NUMS = numbersElementPair([[1, 2], [1, 2]], 1)
+export const NUMBERS_ELEMENT_PAIR_STR = numbersElementPair(["a", "a"], 1)
+function numbersElementArm(xs: unknown[], b: boolean): string { return isNumbers(xs[0]) ? show(b ? xs[0] : "z") : "no" }
+export const NUMBERS_ELEMENT_ARM_NUMS = numbersElementArm([[1, 2], [1, 2]], true)
+export const NUMBERS_ELEMENT_ARM_STR = numbersElementArm(["a", "a"], true)
+export const NUMBERS_ELEMENT_ARM_STR_ELSE = numbersElementArm(["a", "a"], false)
+
+// A name bound where the test already proved a kind holds the value of that kind.
+function listName(xs: unknown[]): string { if (!isList(xs[0])) return "no"; const x = xs[0]; return box({ v: x }) }
+export const LIST_NAME = listName([["a"], ["b"]])
+export const LIST_NAME_STR = listName(["a", "b"])
+export function recordName(xs: unknown[]): string { if (!isRecord(xs[0])) return "no"; const x = xs[0]; return box({ v: x }) }
+function stringName(xs: unknown[]): string { if (typeof xs[0] !== "string") return "no"; const x = xs[0]; return pair([x, 1]) }
+export const STRING_NAME = stringName(["a", "b"])
+function literalName(xs: unknown[]): string { if (!isA(xs[0])) return "no"; const x = xs[0]; return box({ v: x }) }
+export const LITERAL_NAME = literalName(["a", "b"])
+export const LITERAL_NAME_OTHER = literalName([1, 2])
+function nullName(xs: unknown[]): string { if (xs[0] !== null) return "no"; const x = xs[0]; return box({ v: x }) }
+export const NULL_NAME = nullName([null, "a"])
+function undefinedName(xs: unknown[]): string { if (xs[0] !== undefined) return "no"; const x = xs[0]; return pair([x, 1]) }
+export const UNDEFINED_NAME = undefinedName([undefined, undefined])
 
 // Other places.
 function armResult(x: unknown): unknown { return isKey(x) ? x : null }
@@ -539,6 +566,15 @@ export const RECORDS = head(records(["a", "b"]))
 export const RECORDS_NUL = head(records([null, "b"]))
 function each(xs: readonly unknown[]): string { let s = ""; for (const x of xs) { if (x !== null && x !== undefined) s += box({ v: x }) } return s }
 export const EACH = each(["a", null, "b"])
+// The checker narrowed nothing: a literal under `satisfies` keeps its own type, whose second member is a number.
+function own(x: unknown): string { const t = [x, 1] satisfies readonly [unknown, unknown]; return `${show(t[0])},${t[1] + 1}` }
+export const OWN = own("a")
+// A member and an element of another type land as that type.
+function nilableMember(t: readonly [string | null, number]): string { return box({ v: t[0] }) }
+export const NILABLE_MEMBER = nilableMember(["a", 1])
+export const NILABLE_MEMBER_NUL = nilableMember([null, 1])
+function nilableElement(xs: readonly (string | undefined)[]): string { return box({ v: xs[0] }) }
+export const NILABLE_ELEMENT = nilableElement(["a", undefined])
 function kinds(x: unknown): string { switch (typeof x) { case "object": return "o" + box({ v: x }); case "string": return "s" + box({ v: x }); default: return "d" + box({ v: x }) } }
 export const KINDS_NUL = kinds(null)
 export const KINDS_STR = kinds("a")

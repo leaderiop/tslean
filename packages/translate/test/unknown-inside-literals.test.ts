@@ -1,7 +1,8 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import { isUnknownType } from "@ts-lean/tsir"
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -15,7 +16,7 @@ const DIR = "packages/translate/test/fixtures/unknown-inside-literals"
 
 async function outcomesOf(dir: string, file: string) {
   const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
-  return { mod: program.modules.find((m) => m.path === `${dir}/${file}`) as TsirModule, refused: outcomes.filter((o) => o.status === "refused" && String(o.decl).startsWith(`v:${dir}/${file}#`)) }
+  return { diagnostics: program.diagnostics, mod: program.modules.find((m) => m.path === `${dir}/${file}`) as TsirModule, refused: outcomes.filter((o) => o.status === "refused" && String(o.decl).startsWith(`v:${dir}/${file}#`)) }
 }
 
 async function accepted(dir: string): Promise<TsirModule> {
@@ -49,6 +50,19 @@ async function judge(dir: string, constants: number, calls: readonly (readonly [
 describe("an `unknown` value inside a literal, a conditional or a function at an `unknown` place (T-P6-204)", () => {
   it("is the carrier where it lands, and its literal has the type of the place", async () => {
     const mod = await accepted(DIR)
+    // The front end records the read at the carrier, not at the type of the test.
+    const recorded: unknown[] = []
+    JSON.stringify(mod.functions, (_, node: { k?: string; fields?: { value: { k: string; type: unknown } }[] } | null) => {
+      if (node?.k === "object") for (const { value } of node.fields!) if (value.k === "index") recorded.push(value.type)
+      return node
+    })
+    // One element is proved a string, and two reads are of a `string | null` member and a `string | undefined` element.
+    expect(recorded.filter((type) => !isUnknownType(type as TsirType)).map((type) => JSON.stringify(type)).sort()).toEqual([
+      '{"k":"option","some":{"k":"str"},"none":"null"}',
+      '{"k":"option","some":{"k":"str"},"none":"undef"}',
+      '{"k":"str"}',
+    ])
+    expect(recorded.length).toBe(19)
     const text = moduleText(mod).join("\n")
     // The element, the name and the parameter are written into the record, the pair and the arm as they are held.
     expect(text).toMatch(/def elementBox [^\n]*\n(?: .*\n)*?.*Input\.box \(\{ v := \(\(TsLean\.Array\.getIndex xs \(TsLean\.JsNum\.int 0\)\)\.getD TsLean\.Unknown\.undef\) \}/)
@@ -62,10 +76,11 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
     const undef = "TsLean.Unknown.undef"
     const object = { n: 1, s: "a", z: null, u: undefined, l: ["b"] }
     const carried = `(.obj [(${str("n")}, .num (.int 1)), (${str("s")}, .str ${str("a")}), (${str("z")}, .null), (${str("u")}, .undef), (${str("l")}, .arr [.str ${str("b")}])])`
-    await judge(DIR, 430, [
+    await judge(DIR, 448, [
       ["notNullBox", `notNullBox [${undef}]`, [[undefined]]],
       ["untestedBox", `untestedBox [${undef}]`, [[undefined]]],
       ["shorthand", `shorthand [${undef}]`, [[undefined]]],
+      ["recordName", `recordName [${carried}]`, [[object]]],
       ["declared", `declared ${undef}`, [undefined]],
       ...["property", "propertyName"].flatMap((fn) => Object.keys(object).map((k) => [fn, `${fn} ${carried} ${str(k)}`, [object, k]] as const)),
     ], "UnknownInsideLiterals")
@@ -78,17 +93,26 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
     ], "UnknownInsideLiteralsUnchecked")
   })
 
+  it("with `noUncheckedIndexedAccess` off, an element of another type is no `unknown` value, and refused", async () => {
+    const { refused } = await outcomesOf(`${DIR}/unchecked`, "refused.ts")
+    expect(refused.map((o) => [String(o.decl).split("#").pop(), ...o.codes])).toEqual([["other", "TSL-E246"]])
+  })
+
   it("a value that lands at no `unknown` place keeps its refusal", async () => {
-    const { mod, refused } = await outcomesOf(DIR, "refused.ts")
+    const { diagnostics, mod, refused } = await outcomesOf(DIR, "refused.ts")
     // A parameter is refused where its value would become the narrowed record, an element where the carrier would be read at it.
     expect(refused.map((o) => [String(o.decl).split("#").pop(), ...o.codes]).sort()).toEqual([
       ["defaulted", "TSL-E305"],
+      ["keyAsserted", "TSL-E101"],
+      ["keyDefaulted", "TSL-E101"],
       ["mutable", "TSL-E305"],
       ["narrowedArm", "TSL-E305"],
       ["narrowedParam", "TSL-E305"],
     ])
+    // An operand of `!` or `??` is read by the operator, at the union of kinds no constructor of the carrier holds.
+    expect(diagnostics.filter((d) => d.code === "TSL-E101" && d.message.includes("narrowed to a union of kinds")).length).toBe(2)
     const { declarations } = translate([mod])
-    const elements = mod.functions.filter(({ name }) => !["box", "first", "held", "present", "show"].includes(name.split("_")[0]!))
+    const elements = mod.functions.filter(({ name }) => !["box", "first", "held", "isKey", "present", "show"].includes(name.split("_")[0]!))
     expect(elements.map(({ name }) => name).sort()).toEqual(["asserted", "cast", "inferred", "narrowedField", "narrowedMember", "rebound", "typeArgument"])
     for (const { id, name } of elements) {
       expect(declarations.get(id as string), name).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringMatching(/an `unknown` (element|value) read at `\w+` has no narrowing of the carrier/) })
