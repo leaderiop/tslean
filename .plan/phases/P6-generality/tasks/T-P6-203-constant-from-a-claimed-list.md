@@ -12,6 +12,7 @@ depends_on: [T-P6-197]
 human_gate: null
 touches:
   - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/translate/test/array-claimed-nils.test.ts"
   - "packages/translate/test/fixtures/array-claimed-nils/**"
   - "fixtures/README.md"
