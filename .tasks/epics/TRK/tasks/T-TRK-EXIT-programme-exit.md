@@ -246,4 +246,4 @@ None. This is a process task; its interface is the report.
   2. Three measurements taken over from `025382c6a`: accepted. I repeated the type probe of D-02: a new field of `not` now gives two errors, in `flows.ts` and in `typed-walks.test.ts`, which T-TRK-57 added.
   3. §7 takes its counts from a sentinel run: accepted.
   4. The line numbers are those of `5ac3d2a69`: accepted; FINAL says so in its header.
-- Open: each of the three flaky files has now flaked 6 times in 14 days, and the check asks for a task for each. Not filed here; reported to the orchestrator.
+- Open: the check asks for a task for two of the flaky files (`heavy-queue`, `scale-sweep`, 6 load flakes each in 14 days). Filed as **T-P6-193**, with two more files that reached the limit of 3 (`drt-gate`, `tsrunner`). It is no finding of this programme.
