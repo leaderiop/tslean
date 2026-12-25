@@ -108,9 +108,12 @@ const JS_KEY_NUM = "TsLean.JsKey.num"
 const JS_KEY_BOOL = "TsLean.JsKey.bool"
 const JS_KEY_STR = "TsLean.JsKey.str"
 
-/** The `JsKey` constructor a set of `elem` holds. */
+/** The `JsKey` constructor a set of `elem` holds: of a literal type, the constructor of the literal's kind (T-P6-171). */
 export function setKey(elem: TsirType): string {
-  return elem.k === "num" ? JS_KEY_NUM : elem.k === "bool" ? JS_KEY_BOOL : JS_KEY_STR
+  const literal = elem.k === "lit" ? typeof elem.value : undefined
+  if (elem.k === "num" || literal === "number") return JS_KEY_NUM
+  if (elem.k === "bool" || literal === "boolean") return JS_KEY_BOOL
+  return JS_KEY_STR
 }
 
 /** The `JsKey` constructor a map of this type holds. */

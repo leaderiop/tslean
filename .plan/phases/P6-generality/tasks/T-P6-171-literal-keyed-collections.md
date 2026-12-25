@@ -3,7 +3,7 @@ id: T-P6-171
 title: "The elements of a `Set<1>` or `Set<true>` and the keys of a `Map<1, V>` are read as strings, so they are silently missing"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf158-impl-T-P6-171
 claimed_at: 2026-12-25T03:09Z
 size: S
