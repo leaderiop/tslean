@@ -42,12 +42,14 @@ export const a = make(1)
 ```
 The result of `make` is recorded as a structural record that holds the tag (`RecordKN-4abc3ffd2811`), while the calls of `make`, the constant `a` and a parameter annotated `UA` are the variant's record (`UUA`, without the tag). The flow sites compare the type of the call with the target and convert nothing, so Lean gets a `RecordKN` where a `UUA` is wanted: "Application type mismatch" in `asUnion` and in `a`. With `interface UA` in place of the alias every type is the same record and both elaborate.
 
+The same reading types a cast (added 2026-12-25 by wf182-impl-T-P6-223, from its probes): `x as UA` is the structural record that holds the tag, whatever `x` is, a true `UA` included. `Array.of(a as UA)[0]?.k` passes that record to an external declared to give back the variant's: "don't know how to synthesize implicit argument", and the module is lost. `Effect.succeed(a as UA)` is refused (`TSL-E500`, the channel is the variant's record).
+
 ## Read first
 - `packages/front/src/lower/module.ts`: how the result of a function is typed, beside its parameters
 - `packages/front/src/types/map-type.ts`, `collect.ts`: when a member of a union becomes a variant's record, and what a type mapped before that gets
 
 ## Instructions
-1. Record it red: the two declarations above, a method, a lambda, a result inside an array, an option and a `Promise`; each with the union declared before and after its use.
+1. Record it red: the two declarations above, a method, a lambda, a cast (`a as UA`) given to an external call and to `Effect.succeed`, a result inside an array, an option and a `Promise`; each with the union declared before and after its use.
 2. Find why a result is typed apart from a parameter, and make both one reading. Do not add a conversion that hides two records of one type.
 3. The TSIR of the corpus may change: list every golden that does, with the reason.
 

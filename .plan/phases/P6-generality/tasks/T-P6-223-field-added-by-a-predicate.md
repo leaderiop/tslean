@@ -18,7 +18,6 @@ touches:
   - "packages/translate/test/mutation-expr-s03.test.ts"
   - "packages/translate/test/fixtures/field-added-by-predicate/**"
   - "fixtures/README.md"
-  - "packages/translate/src/effect.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
