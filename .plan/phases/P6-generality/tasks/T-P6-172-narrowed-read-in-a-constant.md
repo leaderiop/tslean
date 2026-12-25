@@ -3,7 +3,7 @@ id: T-P6-172
 title: "A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf158-impl-T-P6-172
 claimed_at: 2026-12-25T02:27Z
 size: S
@@ -82,3 +82,16 @@ T-P6-161 added `Run.holds` for the elements of a `filter` and a `find`; a local,
 - Deviations: 1. a false claim to a nil is not judged (`claims`): the emission fails it only where it does not land at the declared option, which needs the flow site → T-P6-180. 2. A false cast of a union (`u as A`, `x as string`) has the same symptom and is not a predicate read → T-P6-180.
 - Open: T-P6-179 (critical-path, not caused here): `typeof x === "string"` of an option a false predicate claimed to one kind is `true` in Lean where Node says `false`, a silent wrong value of `expr.ts`, in functions as in constants. The run answers as Node, so such a constant is still emitted with the wrong value; the fixture holds no row for it.
 - Next: `testsHeld` mirrors when a `&&` / `||` value has an emission (`expr.ts#valueLogic`). A change there shows in the control test.
+
+### 2026-12-25T03:26Z · wf158-rev-T-P6-172 · review → in-progress (changes requested)
+- Verdict: changes requested. One defect in `Run.testsHeld`; the rest of the change held under every probe.
+- [ ] **F1, constants `main` emits correctly are now refused.** `testsHeld` takes every left operand that is not a `ref` for one whose `&&` / `||` value has an emission (`from.k !== "ref"`). It has none (`expr.ts`, form `logic`, and `valueLogic`) when a string, number, bigint or array is the left of an `&&` with another result, when both the left and the result are options of different types, or when a union of primitive members is the left and lands in a wider one. The emission then tests each operand where it is held and narrows nothing, but the run refuses the constant (`TSL-E502`). With `u: Shape | undefined` claimed `A | undefined` and holding `b`, in `if (maybeA(u)) { if (…) return 1 }`: `m && u`, `!(m && u)` (`m: number`), `t && u` (`t: string`), `d && u` (`d: readonly number[]`), `p && u`, `p || u`, `u || p` (`p: number | undefined`; also `string | null`, `boolean | undefined`), `i || u` (`i: string | number | boolean`). Measured: `main` emits each and Lean accepts it; on this branch each is refused.
+  A rule that agreed with Lean on every pair and triple of 23 operand types swept (`and`: the left is a non-option boolean, or has the kind or declaration and the optionness of the result; `or`: the same kind or declaration, or the result is a union of primitive members, the left is none, and the two are not both options) is in this worktree's `.tmp/rev-probe/candidate.diff`, with the generators `gen.py`, `gen2.py` and the probe test. Judge it yourself against `valueLogic`.
+- [ ] **F2, rows.** Add to the fixture a `true…` row for each shape of F1, and a `lied…` row beside each that narrows (`flag && u`, `m || u` exist or are near).
+- [ ] **F3, a surviving mutant.** `testsHeld` without `this.types.resolve(e.type).k === "option"` survives. Killed by: `function f(z: Text, u: Shape | undefined): number { if (isStr(z) && maybeA(u)) { if (z || u) return 1 } return 0 }` with `lied… = f("", b)` (measured: under the mutant it is emitted and Lean rejects it).
+- Acceptance: `npx vitest run packages/translate/test/narrowed-constant.test.ts` → 2 passed; `gen-corpus-lean.mjs --check` → exit 0
+- Gates: `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `--touches-diff T-P6-172` 0; no tracker edit
+- Mutations: 11 of my own, 10 killed, 1 survivor (F3)
+- Probes: 62 constants over other forms (`let`, destructuring, `?.`, a computed index, closures, `reduce`, `filter`, `some`, templates, `===`, both nils, `??`, arguments, record and array literals): the run and Lean agree on each. The `&&` / `||` sweep found F1, and an emission failure that is not this task's (`(s || i) || !b`), filed as T-P6-182.
+- Deviations: 1 and 2 (T-P6-180) and T-P6-179 accepted; 3 accepted, the control test holds the tuple members.
+- Not run: the package suite and the pre-merge gate (§9 step 5 is for an approval).
