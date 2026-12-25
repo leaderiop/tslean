@@ -35,6 +35,7 @@ export function closed(u: Shape): NotB[] { if (u.k === "b") return []; const res
 export function field(h: Held): NotB | null { return h.shape.k !== "b" ? h.shape : null }
 export function fieldPassed(h: Held): number { return h.shape.k === "b" ? 0 : tag(h.shape) }
 export function fieldTag(h: Held): string { return h.shape.k !== "b" ? h.shape.k : "none" }
+export function fieldBehind(o: { readonly held?: Held }): NotB | null { return o.held !== undefined && o.held.shape.k !== "b" ? o.held.shape : null }
 export function optionalField(h: Maybe): NotB | null { return h.shape !== undefined && h.shape.k !== "b" ? h.shape : null }
 export function nilableField(h: Both): NotB | null { return h.shape !== undefined && h.shape !== null && h.shape.k !== "b" ? h.shape : null }
 

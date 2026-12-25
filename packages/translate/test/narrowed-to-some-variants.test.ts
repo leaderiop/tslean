@@ -44,6 +44,7 @@ const ROWS: readonly Row[] = [
   ...each(["rest", "wide", "pass", "afterReturn", "named", "inferred", "retagged", "switched", "narrowedTwice", "closed"], SHAPES),
   ...each(["tag", "assigned", "whole", "again", "wholeArgument"], RESTS),
   ...each(["field", "fieldPassed", "fieldTag"], SHAPES.map((shape) => ({ shape }))),
+  ...each(["fieldBehind"], [{}, ...SHAPES.map((shape) => ({ held: { shape } }))]),
   ...each(["optionalField"], [{}, ...SHAPES.map((shape) => ({ shape }))]),
   ...each(["nilableField"], [u, null, ...SHAPES].map((shape) => ({ shape }))),
   ...each(["member"], SHAPES.map((s) => ["t", s])),
