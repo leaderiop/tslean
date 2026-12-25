@@ -76,7 +76,7 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
     const undef = "TsLean.Unknown.undef"
     const object = { n: 1, s: "a", z: null, u: undefined, l: ["b"] }
     const carried = `(.obj [(${str("n")}, .num (.int 1)), (${str("s")}, .str ${str("a")}), (${str("z")}, .null), (${str("u")}, .undef), (${str("l")}, .arr [.str ${str("b")}])])`
-    await judge(DIR, 459, [
+    await judge(DIR, 462, [
       ["notNullBox", `notNullBox [${undef}]`, [[undefined]]],
       ["untestedBox", `untestedBox [${undef}]`, [[undefined]]],
       ["shorthand", `shorthand [${undef}]`, [[undefined]]],
@@ -100,22 +100,23 @@ describe("an `unknown` value inside a literal, a conditional or a function at an
 
   it("a value that lands at no `unknown` place keeps its refusal", async () => {
     const { diagnostics, mod, refused } = await outcomesOf(DIR, "refused.ts")
-    // A parameter is refused where its value would become the narrowed record, an element where the carrier would be read at it.
+    // The carrier becomes no value of the narrowed type, and no operator reads it.
     expect(refused.map((o) => [String(o.decl).split("#").pop(), ...o.codes]).sort()).toEqual([
-      ["defaulted", "TSL-E305"],
+      ["asserted", "TSL-E101"],
+      ["cast", "TSL-E101"],
+      ["defaulted", "TSL-E101"],
+      ["inferred", "TSL-E305"],
       ["keyAsserted", "TSL-E101"],
       ["keyDefaulted", "TSL-E101"],
       ["mutable", "TSL-E305"],
       ["narrowedArm", "TSL-E305"],
+      ["narrowedField", "TSL-E305"],
+      ["narrowedMember", "TSL-E305"],
       ["narrowedParam", "TSL-E305"],
+      ["typeArgument", "TSL-E305"],
     ])
     // An operand of `!` or `??` is read by the operator, at the union of kinds no constructor of the carrier holds.
     expect(diagnostics.filter((d) => d.code === "TSL-E101" && d.message.includes("narrowed to a union of kinds")).length).toBe(2)
-    const { declarations } = translate([mod])
-    const elements = mod.functions.filter(({ name }) => !["box", "first", "held", "isKey", "present", "show"].includes(name.split("_")[0]!))
-    expect(elements.map(({ name }) => name).sort()).toEqual(["asserted", "cast", "inferred", "narrowedField", "narrowedMember", "rebound", "typeArgument"])
-    for (const { id, name } of elements) {
-      expect(declarations.get(id as string), name).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringMatching(/an `unknown` (element|value) read at `\w+` has no narrowing of the carrier/) })
-    }
+    expect(mod.functions.filter(({ name }) => !["box", "first", "held", "isKey", "present", "show"].includes(name.split("_")[0]!)).map(({ name }) => name)).toEqual([])
   })
 })

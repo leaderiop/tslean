@@ -14,6 +14,5 @@ export function callback(t: [unknown, string]): boolean { return Array.isArray(t
 export function callbackParen(xs: unknown[]): boolean { return Array.isArray(xs[0]) && (xs[0]).some((x) => x === null) }
 export function returned(xs: unknown[]): unknown[] { return Array.isArray(xs[0]) ? xs[0] : [] }
 
-// Narrowed to typed elements by a user predicate: no list of `unknown` values.
-function isNums(v: unknown): v is number[] { return Array.isArray(v) && v.every((x) => typeof x === "number") }
-export function typedElements(xs: unknown[]): number { return isNums(xs[0]) ? xs[0].length : -1 }
+// The elements of a list the checker types `any[]` are `unknown` values too (T-P6-215).
+export function nested(xs: unknown[]): number { return Array.isArray(xs[0]) && Array.isArray(xs[0][0]) ? xs[0][0].length : -1 }

@@ -1,5 +1,5 @@
 // T-P6-198: a name bound to an `unknown` element where a nil test or a type predicate left a type that is no kind of the carrier, used
-// at that type: neither a test, nor a read at a kind, nor a value at an `unknown` place. It has no emission.
+// at that type: neither a test, nor a read at a kind, nor a value at an `unknown` place.
 
 interface Named { readonly name: string }
 function isNamed(v: unknown): v is Named { return v !== undefined }
@@ -17,7 +17,6 @@ export function dated(xs: unknown[]): boolean { if (isWhen(xs[0])) { const x = x
 export function defaulted(xs: unknown[]): string { if (isOptional(xs[0])) { const x = xs[0]; return x ?? "d" } return "" }
 export function truthy(xs: unknown[]): string { if (xs[0] !== null) { const x = xs[0]; return x ? "t" : "f" } return "" }
 export function returned(xs: unknown[]): {} { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; return x } return "" }
-export function rebound(xs: unknown[]): string { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; const y = x; return typeof y } return "" }
 // A `let` may be given a value of the recorded type, and its declaration keeps it.
 export function assigned(xs: unknown[]): string { if (isKey(xs[0])) { let x = xs[0]; x = "b"; return typeof x } return "" }
 // The left operand of `??` is unwrapped at its own type, also where the result lands at an `unknown` place.

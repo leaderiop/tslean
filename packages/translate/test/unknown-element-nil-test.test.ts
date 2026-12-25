@@ -18,7 +18,8 @@ const REL = `${DIR}/input.ts`
 
 async function fixture(rel = REL): Promise<TsirModule> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+  // A comparison with a value that is no nil reads the union of kinds the predicate names: no value of the carrier (T-P6-215).
+  expect(outcomes.filter((o) => o.status === "refused").map((o) => [String(o.decl).split("/").pop(), ...o.codes])).toEqual([["refused.ts#compared", "TSL-E101"], ["refused.ts#comparedLeft", "TSL-E101"]])
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
 
@@ -102,12 +103,12 @@ describe("a nil test and a `typeof` of an `unknown` element or member after an e
     const mod = await fixture(`${DIR}/refused.ts`)
     const { declarations } = translate([mod])
     const refused = mod.functions.filter(({ name }) => !["isKey", "isWhen"].includes(name))
-    expect(refused.map(({ name }) => name).sort()).toEqual(["compared", "comparedLeft", "dated"])
+    expect(refused.map(({ name }) => name).sort()).toEqual(["dated"])
     for (const { id, name } of refused) {
       expect(declarations.get(id as string), name).toMatchObject({
         status: "refused",
         code: "TSL-E500",
-        detail: expect.stringMatching(/an `unknown` element read at `\w+` has no narrowing of the carrier/),
+        detail: expect.stringMatching(/`instanceof Date` on a `opaque` value that holds no `Date` has no emission/),
       })
     }
   })

@@ -1,4 +1,4 @@
-import { idName } from "@ts-lean/tsir"
+import { idName, isUnknownType } from "@ts-lean/tsir"
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
@@ -242,6 +242,7 @@ export function beginDeclaration(ctx: LowerContext): void {
   if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) in scope at the start of a declaration`)
   issued(ctx).clear()
   elementNames.get(ctx)?.clear()
+  carrierNames.get(ctx)?.clear()
 }
 
 /** The type `T | undefined` of a value the checker types `T`. */
@@ -265,6 +266,31 @@ export function bindElementName(ctx: LowerContext, id: LocalId, held: ElementOpt
 /** The type the local `id` holds when it is bound to an index read ({@link bindElementName}), else `undefined`. */
 export function elementNameType(ctx: LowerContext, id: string): ElementOption | undefined {
   return elementNames.get(ctx)?.get(id)
+}
+
+/** The locals of the declaration being lowered that hold an `unknown` value, or a list of them, where the checker types the
+ * name otherwise (`any`, `any[]`, `{}`), each with the type of what it holds (T-P6-215): the parameter of a callback and the
+ * binding of a `for…of` over such a list, and a name bound to a read of one. Keyed as {@link elementNames}. */
+const carrierNames = new WeakMap<LowerContext, Map<string, TsirType>>()
+
+/** Is `type` the carrier of an `unknown` value, or a list of `unknown` values (its `arr` payload)? */
+export function isCarrierType(type: TsirType): boolean {
+  return isUnknownType(type) || (type.k === "array" && isUnknownType(type.elem))
+}
+
+/** Record that the local `id` holds `held`, a carrier type ({@link isCarrierType}). */
+export function bindCarrierName(ctx: LowerContext, id: LocalId, held: TsirType): void {
+  let names = carrierNames.get(ctx)
+  if (names === undefined) {
+    names = new Map()
+    carrierNames.set(ctx, names)
+  }
+  names.set(id, held)
+}
+
+/** What the local `id` holds when it is one of {@link carrierNames}, else `undefined`. */
+export function carrierNameType(ctx: LowerContext, id: string): TsirType | undefined {
+  return carrierNames.get(ctx)?.get(id)
 }
 
 /** The source name of a local id: `l:x#2` → `x` (EL-COMP-005 §5.1). */

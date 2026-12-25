@@ -15,9 +15,17 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/unknown-element-after-nil-test"
 const REL = `${DIR}/input.ts`
 
+/** What the front end refuses in `refused.ts` (T-P6-215): the name holds the carrier, whose uses are inspections, no value of the
+ * narrowed type. */
+const FRONT_REFUSED: Readonly<Record<string, string>> = {
+  argument: "TSL-E305", assigned: "TSL-E101", compared: "TSL-E101", defaulted: "TSL-E101", defaultedInPlace: "TSL-E101", field: "TSL-E101", switched: "TSL-E101", truthy: "TSL-E101",
+}
+
 async function fixture(rel = REL): Promise<TsirModule> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+  expect(Object.fromEntries(outcomes.filter((o) => o.status === "refused").map((o) => [String(o.decl).split("/").pop(), o.codes.join()]))).toEqual(
+    Object.fromEntries(Object.entries(FRONT_REFUSED).map(([name, code]) => [`refused.ts#${name}`, code])),
+  )
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
 
@@ -54,7 +62,7 @@ describe("an `unknown` element or member passed, bound or given to `Array.isArra
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
     expect([node["PASSED"], node["PASSED_NUM"], node["PASSED_NIL_UND"], node["BOUND"], node["BOUND_NUM"], node["LIST"], node["LIST_STR"]]).toEqual(["a", "number", "undefined", "a", "other", "list", "no"])
     const guards = mod.constants.filter(({ name }) => !FAILING.includes(name)).map(({ name }) => `#guard decide (${name} = ${term(node[name])})`)
-    expect(guards.length).toBe(55)
+    expect(guards.length).toBe(58)
     // The functions of a property, called with an object: no constant of the model builds one.
     const call = node as Record<string, (v: unknown, k: string) => string>
     const object = { n: 1, s: "a", z: null, u: undefined, l: ["b"] }
@@ -70,29 +78,32 @@ describe("an `unknown` element or member passed, bound or given to `Array.isArra
   it("a use at the narrowed type keeps its refusal", async () => {
     const mod = await fixture(`${DIR}/refused.ts`)
     const { declarations } = translate([mod])
-    const exported = ["argument", "assigned", "called", "compared", "dated", "defaulted", "defaultedInPlace", "field", "rebound", "returned", "switched", "truthy"]
+    // What the translator refuses: the front end has no judgement of the use.
+    const refusals: Readonly<Record<string, readonly [string, RegExp]>> = {
+      called: ["TSL-E500", /a call of `x`, which holds an `unknown` value, has no emission/],
+      dated: ["TSL-E500", /`instanceof Date` on a `opaque` value that holds no `Date` has no emission/],
+      returned: ["TSL-E512", /an opaque type → .* has no conversion/],
+    }
+    const exported = Object.keys(refusals)
     expect(mod.functions.map(({ name }) => name).filter((name) => !/^(is[A-Z]|nameOf|show)/.test(name)).sort()).toEqual(exported)
     for (const { id, name } of mod.functions.filter((f) => exported.includes(f.name))) {
       expect(declarations.get(id as string), name).toMatchObject({
         status: "refused",
-        code: "TSL-E500",
-        detail: expect.stringMatching(name === "called" ? /a call of `x`, which holds an `unknown` value, has no emission/ : /an `unknown` (element|value) read at `\w+` has no narrowing of the carrier/),
+        code: refusals[name]![0],
+        detail: expect.stringMatching(refusals[name]![1]),
       })
     }
   })
 
   it("the left operand of `??` is unwrapped at its own type, also where the result is `unknown`", async () => {
-    // The front end refuses `xs[0] ?? v` with a `v: unknown` (TSL-E305): `defaultedInPlace` with its `??` typed `unknown`.
+    // The front end refuses `xs[0] ?? null` of an `unknown` element (TSL-E101): the module is `returned`, with the body
+    // `return xs[0] ?? null` over the element read at `string | undefined`.
     const mod = await fixture(`${DIR}/refused.ts`)
-    const retyped = {
-      ...mod,
-      functions: mod.functions.map((fn) =>
-        JSON.parse(JSON.stringify(fn), (_, node: unknown) => {
-          const e = node as TsirExpr | null
-          return e?.k === "logic" && e.op === "nullish" ? { ...e, type: UNKNOWN_TYPE } : node
-        }) as TsirFunction),
-    }
-    const { id } = mod.functions.find(({ name }) => name === "defaultedInPlace")!
+    const returned = mod.functions.find(({ name }) => name === "returned")!
+    const { id, span } = returned
+    const read = { k: "index", arr: { k: "var", ref: returned.params[0]!.id, type: returned.params[0]!.type, span }, index: { k: "lit", value: 0, type: { k: "lit", value: 0 }, span }, type: { k: "option", some: { k: "str" }, none: "undef" }, span }
+    const value = { k: "logic", op: "nullish", l: read, r: { k: "lit", value: null, type: { k: "null" }, span }, type: UNKNOWN_TYPE, span } as unknown as TsirExpr
+    const retyped = { ...mod, functions: [{ ...returned, result: UNKNOWN_TYPE, body: [{ k: "return", value }] } as unknown as TsirFunction] }
     expect(translate([retyped]).declarations.get(id as string)).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringMatching(/an `unknown` element read at `option`/) })
   })
 })

@@ -610,3 +610,8 @@ export const NUMBERS_NAME_LIST = numbersName([[1, 2]])
 export const NUMBERS_NAME_ABSENT = numbersName([])
 function nilableName(rs: readonly string[]): string { const r = rs[0]; return box({ v: r }) }
 export const NILABLE_NAME_STR = nilableName(["a"])
+// A name of the name (T-P6-215).
+function reboundBox(xs: unknown[]): string { if (xs[0] === null || xs[0] === undefined) return "nil"; const x = xs[0]; const y = x; return box({ v: y }) }
+export const REBOUND_BOX_STR = reboundBox(["a"])
+export const REBOUND_BOX_NUL = reboundBox([null])
+export const REBOUND_BOX_LIST = reboundBox([["b"]])

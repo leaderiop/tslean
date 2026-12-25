@@ -40,7 +40,7 @@ import { realmOperationRefusal } from "../ownership/realm.ts"
 import { RelatedPairs, holdsOpenRecord, noteArgumentNarrowings, openRecordOf, typeKey, type ArgumentNarrowing } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
-import { bindLocal, elementNameType, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
+import { bindCarrierName, bindLocal, carrierNameType, elementNameType, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
 import { refuseUnknownUse, unknownUseReason } from "./unknown-uses.ts"
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
 
@@ -319,14 +319,15 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     // the deferred refusal: `typeof x === "…"` tests are legal over it, and
     // the function-level guard in `lowerFunctionLike` refuses any function
     // that still carries one.
-    const declared = declaredTypeOf(ctx, node, shorthand) ?? unknownCallbackParamOf(ctx, node, typed) ?? unknownForOfBindingOf(ctx, node, typed)
+    // A local the lowering bound to an `unknown` value or to a list of them holds that, whatever the checker inferred for it.
+    const declared = carrierNameType(ctx, local) ?? declaredTypeOf(ctx, node, shorthand)
     // A local declared `unknown` read where the checker narrowed it (T-P0-45): at the kind the narrowing proved, which
     // the translator extracts by a match on the carrier's constructor.
     if (declared !== undefined && isUnknownType(declared)) {
       const read = unknownReadType(ctx, node, typed)
       return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
     }
-    const type = "type" in typed ? typed.type : narrowedUnknownName(ctx, node, shorthand) ? UNKNOWN_LIST_TYPE : declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
+    const type = "type" in typed ? typed.type : declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
     return { k: "var", ref: local, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
@@ -388,9 +389,10 @@ function plainObjectSlotRead(ctx: LowerContext, node: Node, t: TsirType): boolea
  * narrowed it to (T-P0-45, review F8): the operand of `typeof`, an operand of `===` / `!==` whose other operand is `null`
  * or `undefined`, or a value taken where the context accepts any value (an argument of `Array.isArray`, of a parameter
  * typed `unknown` or `any` such as a user predicate's or `includes` on a list of `unknown`, a value returned from a
- * function whose result is `unknown`, a member of a literal or an arm of a conditional that lands at `unknown`, T-P6-204).
- * Parentheses are looked through. Any other read (a return at the narrowed type, a
- * binding, an argument of a typed parameter, a numeric or string operand) is a value read. */
+ * function whose result is `unknown`, a member of a literal or an arm of a conditional that lands at `unknown`, T-P6-204), or
+ * the value of a `const`, which holds the carrier (`stmt.ts` `carriedType`, T-P6-215): the uses of the name are judged.
+ * Parentheses are looked through. Any other read (a return at the narrowed type, the value of a
+ * `let`, an argument of a typed parameter, a numeric or string operand) is a value read. */
 function inspectionOperand(ctx: LowerContext, node: Node): boolean {
   let site = node
   let parent = certain(() => ctx.adapter.parentOf(site))
@@ -400,6 +402,7 @@ function inspectionOperand(ctx: LowerContext, node: Node): boolean {
   }
   if (parent === undefined) return false
   if (parent.kind === SyntaxKind.TypeOfExpression) return true
+  if (parent.kind === SyntaxKind.VariableDeclaration) return parent.parent !== undefined && bindingKind(parent.parent) === "const"
   if (parent.kind === SyntaxKind.BinaryExpression) {
     const view = parent as unknown as { operatorToken: { kind: SyntaxKind }; left: Node; right: Node }
     const operator = view.operatorToken.kind
@@ -1038,39 +1041,28 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(index)) return index
   const plainKey = refusePlainObjectKey(ctx, arr, view.argumentExpression, index)
   if (plainKey !== undefined) return plainKey
-  // An element of type `unknown` narrowed by `Array.isArray` to `any[]` (T-P6-173): a list of `unknown` values.
-  const checked = narrowedUnknownElement(ctx, node) ? UNKNOWN_LIST_TYPE : placeReadType(ctx, node, typeAt(ctx, node), declaredElementType(ctx, arr, index, view.questionDotToken !== undefined))
-  const read: TsirExpr = { k: "index", arr, index, type: checked, span: ctxSpan(ctx, node) }
+  const checked = elementReadType(ctx, node, arr, index, view.questionDotToken !== undefined)
+  if (checked.refused !== undefined) return checked.refused
+  const read: TsirExpr = { k: "index", arr, index, type: checked.type, span: ctxSpan(ctx, node) }
   if (flagEvidence(ctx).indexReads) return read
-  const type = uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
-  return type !== checked && "code" in type ? type : { ...read, type }
+  const type = uncheckedIndexReadType(ctx, node, arr, checked.type, () => useTakesAbsent(ctx, node))
+  return type !== checked.type && "code" in type ? type : { ...read, type }
+}
+
+/** The type of the read `arr[index]` at `node` (an element access, or a name of an array pattern). A place that holds an
+ * `unknown` value by the type of the receiver ({@link readsUnknownPlace}: an element of the list that `Array.isArray` leaves of
+ * one included, T-P6-215) is read like a local declared `unknown`: at the kind the checker narrowed it to, else as the carrier.
+ * What the checker types such a read is its image of the narrowing (`any`, `any[]`, `{}`), no type of the model. `refused`: the
+ * read is refused, and recorded. Any other read has the checker's type of it, or the type the place is declared at ({@link placeReadType}). */
+function elementReadType(ctx: LowerContext, node: Node, arr: TsirExpr, index: TsirExpr, optionalChain: boolean): { readonly type: TsirType; readonly refused?: undefined } | { readonly refused: Diagnostic } {
+  const typed = typeAt(ctx, node)
+  if (!readsUnknownPlace(ctx, arr, index)) return { type: placeReadType(ctx, node, typed, declaredElementType(ctx, arr, index, optionalChain)) }
+  const read = unknownReadType(ctx, node, typed)
+  return "code" in read ? { refused: read } : { type: read }
 }
 
 /** A list of `unknown` values: the carrier's own `arr` payload. */
 const UNKNOWN_LIST_TYPE: TsirType = { k: "array", elem: UNKNOWN_TYPE, readonly: false }
-
-/** Is `node` (`xs[i]`, `t[0]`) a read of an element DECLARED `unknown` that the checker narrowed to `any[]`
- * (`Array.isArray(xs[0]) ? xs[0].length : 0`, T-P6-173)? */
-function narrowedUnknownElement(ctx: LowerContext, node: Node): boolean {
-  return narrowedToAnyList(ctx, node) && readsUnknownElement(ctx, node)
-}
-
-/** Is the name `node` a `const` bound to an element declared `unknown`, read where the checker narrowed it to `any[]`
- * (`const x = xs[0]; if (Array.isArray(x)) return x.length`, T-P6-202)? An earlier nil test of the element leaves the name
- * the declared type `{}`, but it holds the element, so the read is its list. A `let` may hold a value of `{}` instead. */
-function narrowedUnknownName(ctx: LowerContext, node: Node, shorthand: Node | undefined): boolean {
-  const element = constElementOf(ctx, node, shorthand)
-  return element !== undefined && narrowedToAnyList(ctx, node) && readsUnknownElement(ctx, element)
-}
-
-/** The element access the name `node` is a `const` bound to; `undefined` for any other name. */
-function constElementOf(ctx: LowerContext, node: Node, shorthand: Node | undefined): Node | undefined {
-  const symbol = certain(() => (shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)))
-  const initializer = constInitializerOf(ctx, symbol)
-  if ("why" in initializer) return undefined
-  const element = stripParens(initializer.node)
-  return element.kind === SyntaxKind.ElementAccessExpression ? element : undefined
-}
 
 /** The shorthand property `{ x }` the name `node` is, if it is one. */
 function shorthandOf(node: Node): Node | undefined {
@@ -1084,12 +1076,14 @@ function narrowedToAnyList(ctx: LowerContext, node: Node): boolean {
   return item !== undefined && ctx.adapter.typeFacts(item).has("any")
 }
 
-/** Does the element access `node` read an element DECLARED `unknown`: the element of an array, or the member of a tuple at
- * a literal index, by the checker's type of the receiver? An element declared `any` (the elements of an `any[]` included)
- * is not one, and keeps its refusal. */
+/** Does the element access `node` read an `unknown` value, judged without lowering it: an element or a tuple member (at a literal
+ * index) DECLARED `unknown`, by the checker's type of the receiver, or an element of a list that {@link yieldsUnknownElements}? An
+ * element declared `any` is not one, and keeps its refusal. */
 function readsUnknownElement(ctx: LowerContext, node: Node): boolean {
   const view = node as unknown as { expression: Node; argumentExpression: Node }
-  const receiver = certain(() => ctx.adapter.typeAt(view.expression))
+  if (yieldsUnknownElements(ctx, view.expression)) return true
+  const read = certain(() => ctx.adapter.typeAt(view.expression))
+  const receiver = read === undefined ? undefined : certain(() => ctx.adapter.nonNullable(read))
   if (receiver === undefined) return false
   const element = arrayElementType(ctx, receiver) ?? tupleMemberType(ctx, receiver, view.argumentExpression)
   return element !== undefined && ctx.adapter.typeFacts(element).has("unknown")
@@ -1166,11 +1160,13 @@ export function patternReceiver(ctx: LowerContext, type: TsirType): "array" | "t
  * `TSL-E246` under a nested pattern, and read as `T | undefined` under a name, whose uses are then judged one by one
  * (T-P6-90, `stmt.ts` `bindName`) as those of the hand-written declaration; a tuple member is read as it is. */
 export function lowerPatternElementRead(ctx: LowerContext, at: Node, arr: TsirExpr, index: number): Lowered {
-  const checked = deferredType(typeAt(ctx, at))
-  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, at, arr, checked, () => at.kind === SyntaxKind.Identifier)
-  if (type !== checked && "code" in type) return type
   const span = ctxSpan(ctx, at)
-  return { k: "index", arr, index: { k: "lit", value: index, type: { k: "lit", value: index }, span }, type, span }
+  const key: TsirExpr = { k: "lit", value: index, type: { k: "lit", value: index }, span }
+  const checked = elementReadType(ctx, at, arr, key, false)
+  if (checked.refused !== undefined) return checked.refused
+  const type = flagEvidence(ctx).indexReads ? checked.type : uncheckedIndexReadType(ctx, at, arr, checked.type, () => at.kind === SyntaxKind.Identifier)
+  if (type !== checked.type && "code" in type) return type
+  return { k: "index", arr, index: key, type, span }
 }
 
 /** The read of the property `name` of an object binding pattern, located at the binding's name `at`: exactly the
@@ -2321,64 +2317,55 @@ function unknownValuesType(ref: BuiltinRef, args: readonly TsirExpr[]): TypeAt |
   return { type: { k: "array", elem: UNKNOWN_TYPE, readonly: false } }
 }
 
-/** Does `receiver` (the object of a member call) yield a list of `unknown` values (T-P0-45)? A local declared
- * `unknown` the checker narrowed to an array (`Array.isArray(v)`: `any[]`), or `Object.values(v)` of a local declared
- * `unknown`. Their elements are `unknown` values the checker types `any`; a callback's unannotated parameter over them is
- * the carrier, not `any`. Judged on the syntax and the declared types, without lowering the receiver twice. */
+/** The list `receiver.filter(…)` gives, when the elements it keeps are `unknown` values the checker types `any` (T-P6-215): the
+ * call has a form that keeps the receiver's own elements (`unknownOperands: "kept"`). `undefined` for every other call. */
+function keptUnknownsType(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: TsirExpr | null): TypeAt | undefined {
+  if (receiver === null || isTypeDiagnostic(receiver.type) || !keepsElements(ref) || !narrowedToAnyList(ctx, node)) return undefined
+  const list = presentType(ctx, receiver.type)
+  return list.k === "array" && isUnknownType(list.elem) ? { type: UNKNOWN_LIST_TYPE } : undefined
+}
+
+/** Does a form of the member `ref` give a list of the receiver's own elements? */
+const keepsElements = (ref: BuiltinRef): boolean => builtinRow(ref).forms.some((form) => formById(form.id as FormId)?.unknownOperands === "kept")
+
+/** Does the value of `node` come from a place that holds an `unknown` value, by what the program declares and the lowering bound,
+ * whatever the checker narrowed it to: a local, a carrier field of a holder record (T-P0-79, by its name or by a key, T-P6-214),
+ * an element or a tuple member (T-P6-173)? */
+function readsUnknownValue(ctx: LowerContext, node: Node): boolean {
+  const place = stripParens(node)
+  switch (place.kind) {
+    case SyntaxKind.Identifier: {
+      const local = localOf(ctx, place)
+      const held = local === undefined ? undefined : (carrierNameType(ctx, local) ?? declaredTypeOf(ctx, place))
+      return held !== undefined && isUnknownType(held)
+    }
+    case SyntaxKind.PropertyAccessExpression:
+      return carrierFieldDeclared(ctx, place)
+    case SyntaxKind.ElementAccessExpression:
+      return carrierFieldDeclared(ctx, place) || readsUnknownElement(ctx, place)
+    default:
+      return false
+  }
+}
+
+/** Does `receiver` (the object of a member call or of an element read) yield a list of `unknown` values the checker types `any`
+ * (T-P0-45)? A place that holds an `unknown` value ({@link readsUnknownValue}) narrowed to an array (`Array.isArray(v)`: `any[]`),
+ * a local bound to such a list, `Object.values(v)` of such a place, or the elements a call keeps of such a list
+ * (`v.filter(…)`, T-P6-215). A callback's unannotated parameter over them is the carrier, not `any`. Judged on the syntax and the
+ * declared types, without lowering the receiver twice: a callback is lowered before the receiver of its call. */
 function yieldsUnknownElements(ctx: LowerContext, receiver: Node): boolean {
-  if (receiver.kind === SyntaxKind.ParenthesizedExpression) return yieldsUnknownElements(ctx, childOf(receiver, 0))
-  if (receiver.kind === SyntaxKind.Identifier) {
-    const declared = localOf(ctx, receiver) === undefined ? undefined : declaredTypeOf(ctx, receiver)
-    const checker = certain(() => ctx.adapter.typeAt(receiver))
-    return declared !== undefined && isUnknownType(declared) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
+  const list = stripParens(receiver)
+  if (list.kind !== SyntaxKind.CallExpression) {
+    const local = list.kind === SyntaxKind.Identifier ? localOf(ctx, list) : undefined
+    return narrowedToAnyList(ctx, list) && ((local !== undefined && carrierNameType(ctx, local)?.k === "array") || readsUnknownValue(ctx, list))
   }
-  // An element declared `unknown` narrowed to an array (`xs[0]` after `Array.isArray(xs[0])`, T-P6-173).
-  if (receiver.kind === SyntaxKind.ElementAccessExpression && narrowedUnknownElement(ctx, receiver)) return true
-  // The carrier field of a holder record narrowed to an array (`frame.value` after `Array.isArray(frame.value)`, T-P0-79), by its
-  // name or by a key (`frame["value"]`, T-P6-214).
-  if (receiver.kind === SyntaxKind.PropertyAccessExpression || receiver.kind === SyntaxKind.ElementAccessExpression) {
-    const checker = certain(() => ctx.adapter.typeAt(receiver))
-    return carrierFieldDeclared(ctx, receiver) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
-  }
-  if (receiver.kind !== SyntaxKind.CallExpression) return false
-  const call = receiver as unknown as { expression: Node; arguments: readonly Node[] }
+  const call = list as unknown as { expression: Node; arguments: readonly Node[] }
   const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)
   const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
-  if (ref === undefined || ref.owner !== "Object" || ref.member !== "values" || ref.placement !== "static" || call.arguments.length !== 1) return false
-  const operand = call.arguments[0]!
-  // `Object.values(frame.value)` of a holder record's carrier field (T-P0-79), by its name or by a key (T-P6-214).
-  if (operand.kind === SyntaxKind.PropertyAccessExpression || operand.kind === SyntaxKind.ElementAccessExpression) return carrierFieldDeclared(ctx, operand)
-  if (operand.kind !== SyntaxKind.Identifier || localOf(ctx, operand) === undefined) return false
-  const declared = declaredTypeOf(ctx, operand)
-  return declared !== undefined && isUnknownType(declared)
-}
-
-/** A read of an unannotated callback parameter that {@link unknownCallbackParam} types as the carrier (T-P0-45): the
- * carrier, where the checker's own type (`any`) is refused; `undefined` for every other read. */
-function unknownCallbackParamOf(ctx: LowerContext, node: Node, typed: TypeAt): TsirType | undefined {
-  if (!("refusal" in typed) || typed.refusal.code !== "TSL-E100") return undefined
-  const symbol = certain(() => ctx.adapter.symbolAt(node))
-  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
-  if (declaration === undefined || declaration.kind !== SyntaxKind.Parameter) return undefined
-  const lambda = declaration.parent
-  if (lambda === undefined || (lambda.kind !== SyntaxKind.ArrowFunction && lambda.kind !== SyntaxKind.FunctionExpression)) return undefined
-  return unknownCallbackParam(ctx, lambda, declaration as unknown as { readonly type?: Node })
-}
-
-/** A read of the unannotated binding of a `for…of` over a list of `unknown` values (`for (const item of frame.value)`
- * after `Array.isArray(frame.value)`, T-P0-79), whose elements the checker types `any`: the carrier, as for a callback
- * parameter over the same list ({@link unknownCallbackParam}); `undefined` for every other read. */
-function unknownForOfBindingOf(ctx: LowerContext, node: Node, typed: TypeAt): TsirType | undefined {
-  if (!("refusal" in typed) || typed.refusal.code !== "TSL-E100") return undefined
-  const symbol = certain(() => ctx.adapter.symbolAt(node))
-  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
-  if (declaration === undefined || declaration.kind !== SyntaxKind.VariableDeclaration || (declaration as unknown as { type?: Node }).type !== undefined) return undefined
-  const list = declaration.parent
-  const loop = list?.parent
-  if (list === undefined || list.kind !== SyntaxKind.VariableDeclarationList || loop === undefined || loop.kind !== SyntaxKind.ForOfStatement) return undefined
-  const view = loop as unknown as { initializer: Node; expression: Node; awaitModifier?: unknown }
-  if (view.awaitModifier !== undefined || !sameNode(view.initializer, list)) return undefined
-  return yieldsUnknownElements(ctx, view.expression) ? UNKNOWN_TYPE : undefined
+  if (ref === undefined) return false
+  if (ref.owner === "Object" && ref.member === "values" && ref.placement === "static") return call.arguments.length === 1 && readsUnknownValue(ctx, call.arguments[0]!)
+  if (call.expression.kind !== SyntaxKind.PropertyAccessExpression || !keepsElements(ref) || !narrowedToAnyList(ctx, list)) return false
+  return yieldsUnknownElements(ctx, (call.expression as unknown as { expression: Node }).expression)
 }
 
 /** The carrier for an unannotated callback parameter the checker types `any` because the callback is passed to a member
@@ -2610,7 +2597,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           ? undefined
           : errorValue
           ? { type: ERROR_VALUE_TYPE }
-          : unknownValuesType(ref, args) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? emptyFromEntriesUnknownType(ctx, node) ?? typeAt(ctx, node)
+          : unknownValuesType(ref, args) ?? keptUnknownsType(ctx, node, ref, receiver) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? emptyFromEntriesUnknownType(ctx, node) ?? typeAt(ctx, node)
       // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
       // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
       // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name
@@ -4058,55 +4045,22 @@ function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly Expr
  * it has the type its position demands. A read at one kind of the carrier is extracted
  * at it, which checks the claim, and lands as that kind. */
 function atUnknownPlace(ctx: LowerContext, node: Node, read: Lowered): Lowered {
-  if (isDiagnostic(read) || isCarrierKind(read.type)) return read
+  if (isDiagnostic(read)) return read
   // An element that may be absent, which the checker types as if it were not (T-P6-217): what holds it is typed by the place.
   if (absentElementType(ctx, node, read) !== undefined) return landsIf(true, read)
-  const inPlace = isUnknownType(read.type) || readsUnknownPlace(ctx, read)
-  if (inPlace && read.k === "index") CARRIER_READS.add(node)
-  if (!(inPlace || read.k === "var") || !landsAtUnknown(ctx, node)) return read
+  if (!isUnknownType(read.type) || !landsAtUnknown(ctx, node)) return read
   // Where the checker narrowed nothing, it types what holds the read by `unknown` too.
-  if (!(inPlace || namesCarrierRead(ctx, node)) || ctx.adapter.typeFacts(typeAtHandle(ctx, node)).has("unknown")) return read
-  return landsIf(true, isUnknownType(read.type) ? read : { ...read, type: UNKNOWN_TYPE })
+  return landsIf(!ctx.adapter.typeFacts(typeAtHandle(ctx, node)).has("unknown"), read)
 }
 
-/** Is `type` one kind of the carrier `TsLean.Unknown`, which the translator extracts a read narrowed to it at: a primitive kind,
- * a literal of one, a list or a plain object of `unknown` values? A `const` bound to such a read holds the extracted value. */
-function isCarrierKind(type: TsirType): boolean {
-  switch (type.k) {
-    case "str":
-    case "num":
-    case "bool":
-    case "null":
-    case "undef":
-    case "lit":
-      return true
-    case "array":
-      return isUnknownType(type.elem)
-    case "map":
-      return type.plain === true && isUnknownType(type.value)
-    default:
-      return false
-  }
-}
-
-/** Does `read` read an element of a list, a member of a tuple or a property that is `unknown` by the type of the receiver,
- * whatever type the read is recorded at? */
-function readsUnknownPlace(ctx: LowerContext, read: TsirExpr): boolean {
-  if (read.k !== "index" || isTypeDiagnostic(read.arr.type)) return false
-  const receiver = presentType(ctx, read.arr.type)
+/** Does `arr[index]` read an element of a list, a member of a tuple or a property that is `unknown` by the type of the
+ * receiver, whatever the checker types the read? */
+function readsUnknownPlace(ctx: LowerContext, arr: TsirExpr, index: TsirExpr): boolean {
+  if (isTypeDiagnostic(arr.type)) return false
+  const receiver = presentType(ctx, arr.type)
   if (receiver.k !== "tuple") return isUnknownType(receiver) || (receiver.k === "array" && isUnknownType(receiver.elem))
-  const member = read.index.k === "lit" && typeof read.index.value === "number" ? receiver.elems[read.index.value] : undefined
+  const member = index.k === "lit" && typeof index.value === "number" ? receiver.elems[index.value] : undefined
   return member !== undefined && isUnknownType(member)
-}
-
-/** The element accesses lowered so far that read an `unknown` value ({@link readsUnknownPlace}). */
-const CARRIER_READS = new WeakSet<Node>()
-
-/** Is the name `node` a `const` bound to a read of an `unknown` value ({@link CARRIER_READS})? It holds the carrier, though the
- * checker declares it at the type a test of that read left. */
-function namesCarrierRead(ctx: LowerContext, node: Node): boolean {
-  const element = constElementOf(ctx, node, shorthandOf(node))
-  return element !== undefined && CARRIER_READS.has(element)
 }
 
 /** Does the value of `node` land at a place of type `unknown` (T-P6-204)? It is what the checker's context gives a position
@@ -4993,7 +4947,9 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       if (declared === undefined) return refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
       const mapped = mapType(ctx.types, declared, parameter.name, 0)
       // An element of a list of `unknown` values the checker types `any` (T-P0-45): the carrier.
-      const mappedParam = "code" in mapped && mapped.code === "TSL-E100" ? (unknownCallbackParam(ctx, node, parameter) ?? mapped) : mapped
+      const carried = "code" in mapped && mapped.code === "TSL-E100" ? unknownCallbackParam(ctx, node, parameter) : undefined
+      if (carried !== undefined) bindCarrierName(ctx, id, carried)
+      const mappedParam = carried ?? mapped
       // A refused parameter type refuses the lambda by its kind (T-BLT-24: never a diagnostic-shaped type in the IR).
       const paramType = deferredType("code" in mappedParam ? { refusal: mappedParam } : { type: mappedParam })
       // A rest lambda is a closure of ONE list parameter flagged `rest`, as a declaration is (`tsir/0.6`, T-CHK-25, mirrors

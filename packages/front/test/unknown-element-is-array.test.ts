@@ -43,8 +43,9 @@ describe("an `unknown` element narrowed by `Array.isArray` where it is read (T-P
     expect(listReads(result, name)).toEqual([LIST])
   })
 
-  it("keeps the elements a user predicate names (`v is number[]`)", async () => {
-    expect(listReads(await strict(), "typedElements")).toEqual([{ k: "array", elem: { k: "num" }, readonly: false }])
+  it("nested reads a list of `unknown` values of such a list", async () => {
+    expect(outcome(await strict(), "/input.ts", "nested")).toBe("extracted")
+    expect(listReads(await strict(), "nested")).toEqual([LIST, LIST, LIST])
   })
 
   it.each([
@@ -52,11 +53,11 @@ describe("an `unknown` element narrowed by `Array.isArray` where it is read (T-P
     ["anyMember", "TSL-E100", 4],
     ["anyBesideUnknown", "TSL-E100", 5],
     ["anyListElement", "TSL-E100", 6],
-    ["nested", "TSL-E100", 9],
-    ["computedMember", "TSL-E100", 12],
-    ["objectElement", "TSL-E100", 15],
-    ["stringKey", "TSL-E100", 18],
-    ["mapElement", "TSL-E100", 20],
+    ["computedMember", "TSL-E100", 9],
+    ["objectElement", "TSL-E100", 12],
+    ["stringKey", "TSL-E100", 15],
+    ["mapElement", "TSL-E101", 17],
+    ["typedElements", "TSL-E101", 21],
   ])("%s stays refused %s", async (name, code, line) => {
     const result = await strict()
     expect(outcome(result, "/refused.ts", name)).toMatch(new RegExp(`^refused .*${code}`))

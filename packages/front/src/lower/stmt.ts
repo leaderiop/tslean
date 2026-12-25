@@ -6,7 +6,7 @@ import type { BindingKind, Node, SymbolRef, VariableDeclaration, VariableDeclara
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { declarations, exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
-import { bindElementName, bindLocal, bug, elementNameType, freshSynthesizedLocal, localOf, refuseExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
+import { bindCarrierName, bindElementName, bindLocal, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, refuseExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
 import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { assignedIdentifiers } from "../ownership/captures.ts"
@@ -260,6 +260,8 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
       if (hoisted !== undefined) pushAll(out, hoisted.stmts)
       const lowered = hoisted?.value ?? lowerExpr(ctx, declView.initializer)
       if ("code" in lowered) return lowered
+      const unproven = declView.type === undefined ? undefined : unprovenClaim(ctx, declView.initializer, lowered, type)
+      if (unproven !== undefined) return unproven
       init = lowered
       held = absentElementType(ctx, declView.initializer, lowered)
     }
@@ -295,7 +297,37 @@ function bindName(ctx: LowerContext, node: Node, type: TsirType, absent: Element
     if (why !== undefined) return refuseStmt(ctx, "TSL-E246", node, `a name bound to an index read and ${why}, with \`noUncheckedIndexedAccess\` off: the read may be \`undefined\`, and the uses of the name are not decided from what it holds`)
     bindElementName(ctx, id, held)
   }
-  return { k: "let", id, name, type: held ?? type, mutable, init }
+  const carried = held === undefined ? carriedType(node, type, mutable, init) : undefined
+  if (carried !== undefined) bindCarrierName(ctx, id, carried)
+  return { k: "let", id, name, type: held ?? carried ?? type, mutable, init }
+}
+
+/** The refusal of a declaration that states `type` for the value `init` of `node`, an `unknown` value or a list of them the checker
+ * types `any` (`const s: string = v[0]` after `Array.isArray(v)`, T-P6-215): `any` is assignable to every type, so no test of
+ * the program proved the claim. `undefined` where the declaration states the carrier (`unknown`), and for every other value. */
+function unprovenClaim(ctx: LowerContext, node: Node, init: TsirExpr, type: TsirType): Diagnostic | undefined {
+  if (!isCarrierType(init.type) || isCarrierType(type)) return undefined
+  const value = typeAt(ctx, node)
+  if (!isAnyRefusal(value)) return undefined
+  ctx.diagnostics.push(value)
+  return value
+}
+
+/** Is `type` the mapper's refusal of a type that is or holds `any`? */
+function isAnyRefusal(type: TsirType | Diagnostic): type is Diagnostic {
+  return "code" in type && type.code === "TSL-E100"
+}
+
+/** What the name at `node`, which the checker types `type`, holds when its value `init` is lowered as an `unknown` value, or as a
+ * list of them (T-P6-215): that value, where the checker types the name by its image of the narrowing (`any` for an element of
+ * the `any[]` that `Array.isArray` leaves, `{}` after a nil test, a union of kinds), no type of the carrier. A `const` holds it at
+ * any type the program proved. A `let` may be assigned another value of its type, which the carrier holds where that is the
+ * inferred `any`. A name declared `any` keeps its refusal. */
+function carriedType(node: Node, type: TsirType, mutable: boolean, init: TsirExpr | null): TsirType | undefined {
+  if (init === null || !isCarrierType(init.type)) return undefined
+  const declared = (node.parent as unknown as { readonly type?: Node }).type !== undefined
+  const holds = mutable ? isAnyRefusal(type) && !declared : !(isAnyRefusal(type) && declared)
+  return holds ? init.type : undefined
 }
 
 /** Does anything in the top-level statement around `name`, closures included, assign the local `id` declared there? */
@@ -353,7 +385,10 @@ function lowerPatternDeclaration(ctx: LowerContext, declaration: VariableDeclara
   if (isDiagnostic(init)) return init
   // An annotated declaration's value has the annotation for contextual type, which is evidence.
   const annotation = (declaration as unknown as { readonly type?: Node }).type
-  const untyped = annotation === undefined ? refusePatternTypedValue(ctx, pattern, declaration.initializer) : undefined
+  // A list of `unknown` values has that type, not the checker's `any[]` of it (T-P6-215).
+  const untyped = annotation !== undefined
+    ? unprovenClaim(ctx, declaration.initializer, init, typeAt(ctx, annotation))
+    : isCarrierType(init.type) ? undefined : refusePatternTypedValue(ctx, pattern, declaration.initializer)
   if (untyped !== undefined) return untyped
   // An index read that may be absent where the checker does not say so (T-P6-90) is not a value of the annotation: it
   // keeps the type it holds, an option, which no pattern reads.
@@ -1238,6 +1273,8 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   const { binding, body } = inLoop(ctx, label, () =>
     withLocalScope(ctx, () => {
       const binding = bindLocal(ctx, nameNode, (nameNode as unknown as { text: string }).text)
+      // An item of a list of `unknown` values, whose checker type may be `any` (T-P0-79).
+      if (iterable.type.k === "array" && isUnknownType(iterable.type.elem)) bindCarrierName(ctx, binding, iterable.type.elem)
       return { binding, body: lowerBody(ctx, view.statement) }
     }),
   )

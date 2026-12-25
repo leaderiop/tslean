@@ -62,3 +62,8 @@ function objects(xs: unknown[]): string { if (xs[0] !== undefined) { const x = x
 export const OBJECTS = objects([["a"], ["b"]])
 export const OBJECTS_NUL = objects([null, 1])
 export const OBJECTS_STR = objects(["a"])
+// A name of the name (T-P6-215).
+function rebound(xs: unknown[]): number { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; const y = x; if (Array.isArray(y)) return y.length } return -1 }
+export const REBOUND = rebound([["a", "b"], ["c"]])
+export const REBOUND_STR = rebound(["ab"])
+export const REBOUND_NUL = rebound([null, ["a"]])

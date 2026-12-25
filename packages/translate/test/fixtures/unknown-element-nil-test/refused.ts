@@ -1,5 +1,5 @@
-// T-P6-175: a comparison with a value that is no nil and an `instanceof` of an `unknown` element or member read at a type that is no kind
-// of the carrier have no emission.
+// T-P6-175: a comparison with a value that is no nil of an `unknown` element or member read at a type that is no kind of the carrier is
+// refused, and an `instanceof` of one has no emission.
 
 function isKey(v: unknown): v is string | number { return typeof v === "string" || typeof v === "number" }
 export function compared(xs: unknown[]): boolean { return isKey(xs[0]) && xs[0] === "a" }

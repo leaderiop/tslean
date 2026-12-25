@@ -14,9 +14,12 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/named-unknown-list"
 const REL = `${DIR}/input.ts`
 
+/** The functions of `refused.ts` the front end refuses: a list of typed elements, and a stored `unknown` value (T-P6-215). */
+const FRONT_REFUSED = ["mutable", "strings", "symbols"]
+
 async function fixture(rel = REL): Promise<TsirModule> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+  expect(outcomes.filter((o) => o.status === "refused").map((o) => [...String(o.decl).split("/").slice(-1), ...o.codes]).sort()).toEqual(FRONT_REFUSED.map((name) => [`refused.ts#${name}`, "TSL-E101"]))
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
 
@@ -36,7 +39,7 @@ describe("a name of an `unknown` element that is a list (T-P6-202)", () => {
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
     expect([node["NAMED"], node["NAMED_EMPTY"], node["NAMED_STR"], node["MEMBER"], node["FIRST"], node["WHOLE"]]).toEqual([2, 0, -1, 2, "a", "object"])
     const guards = mod.constants.map(({ name }) => `#guard decide (${name} = ${term(node[name])})`)
-    expect(guards.length).toBe(39)
+    expect(guards.length).toBe(42)
     const outcome = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`, { name: "NamedUnknownList" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -46,20 +49,20 @@ describe("a name of an `unknown` element that is a list (T-P6-202)", () => {
     const mod = await fixture(`${DIR}/refused.ts`)
     const { declarations } = translate([mod])
     const exported = mod.functions.filter(({ name }) => !name.startsWith("is") && name !== "make")
-    expect(exported.map(({ name }) => name).sort()).toEqual(["elementOfOther", "mutable", "parameter", "rebound", "result", "strings", "symbols"])
+    expect(exported.map(({ name }) => name).sort()).toEqual(["elementOfOther", "parameter", "result"])
     for (const fn of exported) {
       expect(declarations.get(fn.id as string), fn.name).toMatchObject({
         status: "refused",
         code: "TSL-E500",
-        detail: expect.stringMatching(/an `unknown` (element|value) read at `\w+` has no narrowing of the carrier|the type test `isArray` on a `lib` value is not decided by its static type/),
+        detail: expect.stringMatching(/the type test `isArray` on a `lib` value is not decided by its static type/),
       })
-      // The receiver of each `.length`: only a list of strings is a list.
+      // The receiver of each `.length` is no list.
       const receivers: string[] = []
       JSON.stringify(fn, (_, node: { k?: string; name?: string; obj?: { type: { k: string; elem?: { k: string } } } } | null) => {
         if (node?.k === "field" && node.name === "length") receivers.push(`${node.obj!.type.k} ${node.obj!.type.elem?.k ?? ""}`.trim())
         return node
       })
-      expect(receivers, fn.name).toEqual([fn.name === "strings" ? "array str" : expect.stringMatching(/^(ref|lib)$/)])
+      expect(receivers, fn.name).toEqual([expect.stringMatching(/^(ref|lib)$/)])
     }
   })
 })

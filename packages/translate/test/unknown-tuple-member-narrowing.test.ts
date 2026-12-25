@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { isMonadic } from "../src/expr.ts"
@@ -24,7 +25,8 @@ const always = (test: TsirExpr): TsirExpr => ({ k: "lit", value: true, type: tes
 /** The module, with the condition of each `?:` and `if` of the `lie…` functions replaced by `true` (see the fixture). */
 async function fixture(rel = REL): Promise<TsirModule> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+  // A member read as a value of a union of kinds: no one constructor of the carrier holds it (T-P6-215).
+  expect(outcomes.filter((o) => o.status === "refused").map((o) => [String(o.decl).split("/").pop(), ...o.codes])).toEqual([["refused.ts#either", "TSL-E101"]])
   const mod = program.modules.find((m) => m.path === rel) as TsirModule
   const lying = (fn: TsirFunction): TsirFunction =>
     JSON.parse(JSON.stringify(fn), (_, node: unknown) => {
@@ -110,15 +112,17 @@ describe("a tuple member of type `unknown` narrowed where it is read (T-P6-149)"
   })
 
   it("is refused at a type the carrier has no extraction for", async () => {
+    // The front end refuses such a read (`either`), so the module is `text`, given the tuple and a body that reads its member.
     const mod = await fixture(`${DIR}/refused.ts`)
-    expect(mod.functions.map(({ name }) => name)).toContain("either")
-    const { declarations } = translate([mod])
-    for (const { id, name } of mod.functions.filter(({ name }) => name === "either")) {
-      expect(declarations.get(id as string), name).toMatchObject({
-        status: "refused",
-        code: "TSL-E500",
-        detail: expect.stringMatching(/an `unknown` element read at `\w+` has no narrowing of the carrier/),
-      })
-    }
+    const text = mod.functions.find(({ name }) => name === "text")!
+    const span = text.span
+    const tuple: TsirType = { k: "tuple", elems: [UNKNOWN_TYPE, { k: "str" }], readonly: false }
+    const value = { k: "index", arr: { k: "var", ref: text.params[0]!.id, type: tuple, span }, index: { k: "lit", value: 0, type: { k: "lit", value: 0 }, span }, type: text.params[0]!.type, span }
+    const read = { ...text, params: [{ ...text.params[0]!, type: tuple }], result: text.params[0]!.type, body: [{ k: "return", value }] } as unknown as TsirFunction
+    expect(translate([{ ...mod, functions: [read] }]).declarations.get(text.id as string)).toMatchObject({
+      status: "refused",
+      code: "TSL-E500",
+      detail: expect.stringMatching(/an `unknown` element read at `\w+` has no narrowing of the carrier/),
+    })
   })
 })

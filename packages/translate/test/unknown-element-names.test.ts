@@ -47,7 +47,7 @@ const ROWS: readonly Row[] = [
   ...each(["property", "directProperty"], [["ab", "k"], [null, "k"], [["a"], "0"]]),
 ]
 
-/** The function whose name is used at a type that is no kind of the carrier. */
+/** The function whose name is used at a type that is no kind of the carrier: refused by the front end (T-P6-215). */
 const REFUSED = ["refusedName"]
 
 const UNCHECKED_ROWS: readonly Row[] = [
@@ -127,7 +127,7 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
   it("every row agrees with Node in the real Lean compiler, and every function of the fixture has a row", { timeout: 900000 }, async () => {
     const e = await fixture()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: readonly unknown[]) => unknown>
-    expect(new Set([...ROWS.map((r) => r.fn), ...REFUSED])).toEqual(new Set(e.mod.functions.map((f) => f.name).filter((n) => n in exports)))
+    expect(new Set(ROWS.map((r) => r.fn))).toEqual(new Set(e.mod.functions.map((f) => f.name).filter((n) => n in exports)))
     // The headline rows are real in Node: an element that is not there is `undefined`, as one that holds it is.
     expect([exports["isUndef"]!(VALUES, 8), exports["isUndef"]!(VALUES, 99), exports["isUndef"]!(VALUES, -1), exports["isUndef"]!(VALUES, 7), exports["str"]!(VALUES, 1)]).toEqual([1, 1, 1, 0, 2])
     const guards = ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))
@@ -148,7 +148,6 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
     const { text } = await fixture()
     expect(defOf(text, "str")).toMatch(/let x := \(\(TsLean\.Array\.getIndex xs i\)\.getD TsLean\.Unknown\.undef\)\n +match x with\n +\| \.str x_kind_\d+ =>/)
     expect(defOf(text, "directString")).toMatch(/\(TsLean\.Unknown\.asStr \(\(TsLean\.Array\.getIndex xs i\)\.getD TsLean\.Unknown\.undef\)\)\.getDM/)
-    for (const name of REFUSED) expect(text).toContain(`-- TSL-E500: function ${name}: an \`unknown\` value read at \`option\` has no narrowing of the carrier`)
   })
 
   it("the rule reads through aliases and an optional-chain receiver, and only an `unknown` element is the carrier", () => {

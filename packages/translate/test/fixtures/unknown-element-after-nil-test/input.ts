@@ -99,3 +99,8 @@ function isRecord(v: unknown): v is Record<string, unknown> { return typeof v ==
 export function propertyPassed(v: unknown, k: string): string { if (!isRecord(v)) return "no"; if (v[k] !== null) return show(v[k]); return "nil" }
 export function propertyBound(v: unknown, k: string): string { if (!isRecord(v)) return "no"; if (v[k] === undefined) return "undefined"; const x = v[k]; return x === null ? "null" : typeof x === "string" ? x : "other" }
 export function propertyList(v: unknown, k: string): string { if (!isRecord(v)) return "no"; if (v[k] !== null && Array.isArray(v[k])) return "list"; return "other" }
+// A name of the name (T-P6-215).
+function rebound(xs: unknown[]): string { if (xs[0] !== null && xs[0] !== undefined) { const x = xs[0]; const y = x; return typeof y } return "nil" }
+export const REBOUND = rebound(["a"])
+export const REBOUND_NUM = rebound([1])
+export const REBOUND_NUL = rebound([null, "a"])
