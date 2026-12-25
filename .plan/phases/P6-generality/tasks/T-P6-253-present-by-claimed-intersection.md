@@ -3,9 +3,9 @@ id: T-P6-253
 title: "A place `T | undefined` that a type predicate claims is `string & { … }` keeps its option: `e.length` is emitted at `Option JsNum`, and a false claim reads `undefined` where Node throws"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf185-impl-T-P6-253
+claimed_at: 2026-12-25T23:55:19Z
 size: S
 priority: critical-path
 depends_on: [T-P6-244]
@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/translate/test/present-by-claimed-intersection.test.ts"
   - "packages/translate/test/fixtures/present-by-claimed-intersection/**"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
