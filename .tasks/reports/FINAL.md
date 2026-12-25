@@ -157,6 +157,9 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **T46** · closed · T-TRK-46 (aefdc5b60)
   - `npx vitest run tests/run-check.test.ts -t 'deferred today|deferred profile skips the same step|the default while mutation is deferred'` → 3 passed | 23 skipped
   - `env -u TSL_CHECK_PROFILE TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` → exit 0
+- **T47** · closed · T-TRK-50 (2182864eb)
+  - `npx vitest run tests/tsl-census-readonly.test.ts` → X
+  - `rg -n 'TMPDIR|SCRATCH_BASE' tests/tsl-census-readonly.test.ts` → X
 
 ### Confirmed bugs
 
@@ -273,10 +276,11 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C03.2** · closed · T-BLT-01 (2bb987873), T-BLT-05 (17cf1295d), T-BLT-07 (933ad0204), T-BLT-09 (f75b50aa8), T-BLT-17 (13641b33d)
   - `node scripts/check-builtin-ids.mjs` → exit 0
   - `npx vitest run packages/tsir/test/builtins-ref.test.ts` → 8 passed
-- **C03.3** · **open again, T-TRK-49** · T-BLT-01 (2bb987873)
+- **C03.3** · closed · T-BLT-01 (2bb987873), T-TRK-49 (41fc0119b)
   - `rg -n '"Readonly(Array|Set|Map)#|owner [!=]== "Readonly' packages/*/src -g '!packages/tsir/src/builtins/**'` → **2 lines: front/src/lower/receiver-mutation.ts:593, front/src/lower/receiver-mutation.ts:693**
   - `npx vitest run packages/tsir/test/builtins-ref.test.ts -t 'alias|canonical'` → 8 passed
-  - `builtinRef` returns canonical owners, so both comparisons are dead code.
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'rule \(d\)'` → X
+  - Rule (d) of `check-builtin-ids.mjs` (check-step 83) now refuses a new copy.
 - **C03.4** · closed · T-BLT-02 (bd025f465)
   - `npx vitest run packages/front/test/library-callback-facts.test.ts` → 6 passed
 - **C03.5** · closed · T-BLT-08 (26ea01ab9)
@@ -419,12 +423,14 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C05.2** · closed · T-NAME-01 (c49ef9254)
   - `rg -n 'let leanRoot|currentLeanRoot|withLeanRoot' packages scripts` → no match, exit 1
   - `npx vitest run packages/translate/test/lean-names.test.ts -t 'is independent of the root'` → 1 passed | 16 skipped
-- **C05.3** · **open again, T-TRK-47** · T-NAME-01 (c49ef9254), T-OUT-02 (055d397d4), T-OUT-05 (a1d51d8f9), T-OUT-09 (8fd55cf9b), T-OUT-10 (ad75e63fe)
+- **C05.3** · closed · T-NAME-01 (c49ef9254), T-OUT-02 (055d397d4), T-OUT-05 (a1d51d8f9), T-OUT-09 (8fd55cf9b), T-OUT-10 (ad75e63fe), T-TRK-47 (0fb6d3fbf)
   - `rg -n 'leanBase|leanModuleSuffix|moduleIdentity|namespacePrefix' packages/cli/src scripts` → no match, exit 1
   - `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src packages/translate/src` → 1 line: smt/src/names.ts:152
   - `npx vitest run packages/tsir/test/ids.test.ts packages/smt/test/names.test.ts` → 23 passed
   - `rg -n -F -e 'indexOf("#")' -e 'indexOf("#", ' -e 'split("#")' packages/*/src scripts/lib -g '!packages/tsir/src/ids.ts' -g '!packages/tsir/src/schema.ts'` → **11 lines: drt/src/run.ts:1567, translate/src/translation.ts:161, scripts/lib/census-generality.mjs:242, translate/src/funs.ts:324, translate/src/funs.ts:449, translate/src/model-run.ts:700, translate/src/model-run.ts:937, front/src/throws.ts:207, cli/src/commands/verify.ts:456, cli/src/claims.ts:1052, front/src/lower/expr.ts:1286**
-  - The first three commands, from the closing tasks, pass. T-OUT-05's own pattern, last, does not.
+  - `rg -n -e "indexOf\(['\"]#" -e "split\(['\"]#" -e "\[\^#\]" packages/*/src scripts --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts'` → X
+  - `rg -n 'moduleOfId|moduleOfKey' packages/*/src` → X
+  - `npx vitest run tests/id-grammar-guard.test.ts tests/id-grammar-callers.test.ts packages/translate/test/id-grammar-names.test.ts` → X
 - **C05.4** · closed · T-NAME-01 (c49ef9254)
   - `npx vitest run packages/translate/test/lean-names.test.ts -t 'LeanNames.forDeclaration'` → 9 passed | 8 skipped
   - `rg -n 'withEmissionNames\(|declarationNames\(|reservingFresh\(' packages/translate/src -g '!lean-names.ts' -g '!scoped-names.ts'` → no match, exit 1
@@ -758,16 +764,18 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `ownership/local.ts:518` has a local `contentsOf` that only calls the shared `valueContents`; the deleted function is gone.
 - **C11.2** · closed · T-SRC-02 (2e72f4d59)
   - `rg -lU 'new Set(<[^>]*>)?\(\[\s*"num",\s*"bigint",\s*"str",\s*"bool"' packages/*/src` → 1 line: tsir/src/decls.ts
-- **C11.3** · **open again, T-TRK-48** · T-SRC-01 (2bb987873), T-SRC-02 (2e72f4d59)
+- **C11.3** · closed · T-SRC-01 (2bb987873), T-SRC-02 (2e72f4d59), T-TRK-48 (77396b999)
   - `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|fieldValue|fieldValueType)\b' packages/front/src packages/translate/src` → **2 lines: front/src/unknown-holders.ts:4, translate/src/effect.ts:94**
-  - `npx vitest run packages/tsir/test/decls.test.ts` → 21 passed
+  - `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|resolveAlias|resolveType|fieldValueType)\b' packages/*/src` → X
+  - `rg -n '"resolve" in' packages/*/src` → X
+  - `npx vitest run packages/tsir/test/decls.test.ts tests/declaration-lens-guard.test.ts` → X
 - **C11.4** · closed · T-SRC-04 (447b27eeb)
   - `npx vitest run packages/front/test/ownership-local.test.ts packages/front/test/ownership-params.test.ts packages/front/test/receiver-mutation.test.ts -t 'admits'` → 24 passed | 2391 skipped
-- **C11.5** · **open again, T-TRK-48** · T-SRC-05 (7e3b14d37)
+- **C11.5** · closed · T-SRC-05 (7e3b14d37), T-TRK-48 (77396b999)
   - `rg -n 'k === "alias"\) return' packages/front/src/ownership` → **1 line: front/src/ownership/exact.ts:1256**
   - `rg -nU 'while \([^)]*\.k === "ref"' packages/*/src` → no match, exit 1
   - `npx vitest run packages/front/test/alias-chains.test.ts` → 17 passed
-  - `holdsRecord` follows an alias with `depth + 1` and gives up past 16.
+  - `npx vitest run packages/front/test/ownership-exact-alias-chain.test.ts` → X
 - **C11.6** · closed · T-SRC-05 (7e3b14d37)
   - `npx vitest run packages/front/test/alias-chains.test.ts -t 'spec wrapper'` → 11 passed | 6 skipped
   - `rg -n 'depth\s*(>|>=)\s*[0-9]+' packages/front/src/specs.ts || true` → no match
