@@ -1004,7 +1004,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (expr.type.k === "option" && expr.type.none === "both") {
           return refuse("TSL-E500", `\`?.${expr.name}\` whose value is \`T | null | undefined\` (a \`null\` field read through an optional chain) has no emission`)
         }
-        const objDoc = chained.none === "both" ? raw(`(TsLean.Nilable.val? ${arg(obj.doc)})`) : obj.doc
+        const objDoc = chainOption(obj, expr.obj.type, declResolver(declsOf(ctx))).doc
         // `length` is a built-in member row (D-03), not a record projection:
         // `List.length` is a `Nat`, the row is the `JsNum` (`Array.length`).
         const lengthRow = expr.name === "length" ? lengthRowOf(inner) : undefined
@@ -2555,7 +2555,8 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   if (mapReceiver(expr.arr.type, ctx)) {
     return refuse("TSL-E500", "an element read `[…]` of an ES `Map` value has no emission: a `Map` holds its entries apart from its properties (`get` reads an entry)")
   }
-  const arr = emitExpr(expr.arr, ctx)
+  const types = declResolver(declsOf(ctx))
+  const arr = chainOption(emitExpr(expr.arr, ctx), expr.arr.type, types)
   const idx = emitExpr(expr.index, ctx)
   // `v[k]` of an `unknown` value the checker narrowed to an object, at a string key (T-P0-45): its own property
   // (`TsLean.Unknown.getProp`); a key it does not own reads the prototype chain, a model failure.
@@ -2565,13 +2566,15 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   }
   // `o?.a[i]`: the receiver is the chain's `T | undefined` (the checker accepts
   // the plain `[i]` only because the chain short-circuits). An absent receiver
-  // is an absent element, and the index is not evaluated (T-BLT-10).
-  const chained = expr.arr.type.k === "option"
-  const receiver = expr.arr.type.k === "option" ? expr.arr.type.some : expr.arr.type
+  // is an absent element, and the index is not evaluated (T-BLT-10). Either nil of a `T | null | undefined` is that absent
+  // receiver (`chainOption`, T-P6-207).
+  const payload = chainPayload(expr.arr.type, types)
+  const chained = payload !== undefined
+  const receiver = payload ?? types.resolve(expr.arr.type)
   const fn = receiver.k === "str" ? "TsLean.JsString.get" : "TsLean.Array.getIndex"
   // `xs: (W | undefined)[]`: `getIndex` is `Option (Option W)`, and an element `undefined` and an index out of range are
   // one JavaScript value, so the read is joined here, once, for the plain, the chained and the effectful form below.
-  const elementOption = elementOptionOf(expr.arr.type, declResolver(declsOf(ctx)), "an array index read")
+  const elementOption = elementOptionOf(expr.arr.type, types, "an array index read")
   const element = (a: LeanDoc, i: LeanDoc): LeanDoc => flattenOption(app(ident(fn), a, i), elementOption)
   let bindings: readonly string[]
   let read: LeanDoc
@@ -2701,12 +2704,13 @@ function emitPlainObjectRead(receiver: TsirExpr, map: MapType, key: { readonly n
   if (JSON.stringify(readPayload) !== JSON.stringify(valuePayload)) {
     return refuse("TSL-E500", "a property read of a string-keyed plain object at a type narrowed from its value type has no emission: the own-property read yields the value type")
   }
-  const obj = emitExpr(receiver, ctx)
+  const types = declResolver(decls)
+  const obj = chainOption(emitExpr(receiver, ctx), receiver.type, types)
   const k: Emission = "name" in key ? { bindings: [], doc: raw(jsStringTerm(key.name)) } : emitExpr(key.expr, ctx)
   const lookup = (o: LeanDoc): string => `TsLean.JsMap.ownGetM ${arg(o)} ${arg(k.doc)}`
   let bindings: readonly string[]
   let found: string
-  if (unaliased(receiver.type, decls).k !== "option") {
+  if (chainPayload(receiver.type, types) === undefined) {
     const own = bindMonadic("own", lookup(obj.doc), ctx)
     bindings = [...obj.bindings, ...k.bindings, own.binding]
     found = own.name
@@ -2738,7 +2742,7 @@ function mapReceiver(type: TsirType, ctx: DeclarationScope): boolean {
 
 /** The tuple an optional-chain-aware receiver holds: the tuple itself, or the payload of an option of one. */
 function receiverTuple(type: TsirType, ctx: DeclarationScope): TupleType | undefined {
-  return tupleOf(type.k === "option" ? type.some : type, ctx)
+  return tupleOf(chainPayload(type, declResolver(declsOf(ctx))) ?? type, ctx)
 }
 
 /** The component `i` of `n` of a right-nested product `A × B × C` (a one-component tuple is its component):
@@ -2752,7 +2756,7 @@ export function tupleProjection(term: string, i: number, n: number): string {
  * members have their own types, so a computed index has no single element type, and an optional-chain receiver is an
  * `Option` of a product: both are refused. The read is pure and cannot miss, so it binds only through its receiver. */
 function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: TupleType, ctx: DeclarationScope): Emission {
-  if (expr.arr.type.k === "option") return refuse("TSL-E500", "a read `t?.[k]` of an optional tuple has no emission (a tuple is a product, not a list)")
+  if (chainPayload(expr.arr.type, declResolver(declsOf(ctx))) !== undefined) return refuse("TSL-E500", "a read `t?.[k]` of an optional tuple has no emission (a tuple is a product, not a list)")
   const k = expr.index.k === "lit" && typeof expr.index.value === "number" ? expr.index.value : undefined
   if (k === undefined || !Number.isInteger(k)) {
     return refuse("TSL-E500", "a tuple read at a computed index (`t[i]`) has no emission: the members have different types, so the read has no single element type (a literal index reads a member)")
@@ -3181,8 +3185,10 @@ function isBothNils(type: TsirType, types: TypeResolver): boolean {
   return resolved.k === "option" && resolved.none === "both"
 }
 
-/** The value of an optional-chain receiver as the `Option` the call is placed in: a `T | null | undefined` (the carrier
- * `TsLean.Nilable`, T-P6-105) through `val?`, since either nil skips the call; any other receiver is that option already. */
+/** The value of an optional-chain receiver as the `Option` the rest of the chain is placed in: a `T | null | undefined` (the
+ * carrier `TsLean.Nilable`, T-P6-105) through `val?`, since either nil skips the rest; any other receiver is that option (or,
+ * with no nil, that value) already. The one place a chain reads the carrier: a field, an element, a property of a plain
+ * object, a tag and a call all go through it (T-P6-207). */
 function chainOption(receiver: Emission, type: TsirType, types: TypeResolver): Emission {
   if (!isBothNils(type, types)) return receiver
   return { bindings: receiver.bindings, doc: raw(`(TsLean.Nilable.val? ${arg(receiver.doc)})`) }

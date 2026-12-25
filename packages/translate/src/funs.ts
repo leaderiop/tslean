@@ -3,6 +3,7 @@ import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
 import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
 import { emitExpr, tyOf } from "./expr.ts"
+import { paren } from "./leandoc.ts"
 import { print } from "./print.ts"
 import { mangleIdent } from "./names.ts"
 import { leanType } from "./types.ts"
@@ -539,7 +540,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const verdict = checkConstant(source, program)
   if (verdict.k === "fails") refuse("TSL-E502", `has an initialiser that leaves the verified model when the module loads: ${verdict.why}`)
   if (verdict.k === "undecided") refuse("TSL-E502", `has an initialiser the translator cannot check against the verified model, so it does not emit a value Lean would have to compute: ${verdict.why}`)
-  const inner = [...emitted.bindings, `pure ${print(emitted.doc)}`].flatMap((b) => b.split("\n")).map((l) => `      ${l}`)
+  const inner = [...emitted.bindings, `pure ${print(paren(emitted.doc))}`].flatMap((b) => b.split("\n")).map((l) => `      ${l}`)
   return {
     lines: [[
       `def ${name} : ${type} :=`,
