@@ -1,4 +1,4 @@
-import { exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
@@ -6,7 +6,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
-import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -968,8 +968,11 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // At a declared type that is itself an option (`const y: string | undefined = a[i]`, the element present), the value
       // converts at its flow site like any other: the kept option would be an option of an option (T-P6-129).
       const keepsOption = declaredIndexKeepsOption(stmt.init, declsOf(ctx)) && !isOptionType(stmt.type)
-      const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(stmt.init, ctx)
-      const local: TsirType = keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type
+      // `const x = xs[0]` where a nil test left the element of `unknown` values at `{}`: the name is the carrier (T-P6-198).
+      const carrier = namesCarrier(stmt, declsOf(ctx))
+      const init = carrier ? { ...stmt.init, type: UNKNOWN_TYPE } : stmt.init
+      const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(init, ctx)
+      const local: TsirType = carrier ? UNKNOWN_TYPE : keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type
       ctx.locals.set(String(stmt.id), local)
       const value = renderDoc(e.doc)
       // A value that holds only nils names no payload type, and a read of the local need not fix it (`x === undefined` is

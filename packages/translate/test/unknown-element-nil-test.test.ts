@@ -101,8 +101,8 @@ describe("a nil test and a `typeof` of an `unknown` element or member after an e
   it("any other use of the read keeps its refusal", async () => {
     const mod = await fixture(`${DIR}/refused.ts`)
     const { declarations } = translate([mod])
-    const refused = mod.functions.filter(({ name }) => !["show", "isKey", "isWhen"].includes(name))
-    expect(refused.map(({ name }) => name).sort()).toEqual(["bound", "compared", "comparedLeft", "dated", "list", "listMember", "passed", "passedNil"])
+    const refused = mod.functions.filter(({ name }) => !["isKey", "isWhen"].includes(name))
+    expect(refused.map(({ name }) => name).sort()).toEqual(["compared", "comparedLeft", "dated"])
     for (const { id, name } of refused) {
       expect(declarations.get(id as string), name).toMatchObject({
         status: "refused",

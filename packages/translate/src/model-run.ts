@@ -1,9 +1,10 @@
-import { constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, constantFlows, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
 import { declaredIndexKeepsOption, siteOf } from "./convert.ts"
+import { namesCarrier } from "./expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
@@ -812,7 +813,8 @@ class Run {
         // Nor at a declared type that is itself an option: the present element converts to it (T-P6-129, `stmt.ts`).
         const keeps = s.init !== null && declaredIndexKeepsOption(s.init, this.program.facts.types) && !isOptionType(s.type)
         const v = s.init === null ? undefined : keeps ? this.indexRead(s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : this.ev(s.init, scope, fr)
-        scope.cells.set(String(s.id), { v, t: keeps ? { k: "option", some: s.type, none: "undef" } : s.type })
+        // A name of an `unknown` element a nil test left at `{}` holds the carrier (`expr.ts#namesCarrier`): a read at a kind is checked.
+        scope.cells.set(String(s.id), { v, t: namesCarrier(s, this.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: s.type, none: "undef" } : s.type })
         fr.depth += reference.letCost
         return NORMAL
       }

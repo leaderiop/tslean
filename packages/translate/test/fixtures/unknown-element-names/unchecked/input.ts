@@ -41,5 +41,5 @@ export function propertyNull(v: unknown, k: string): boolean { return isObject(v
 export function refusedName(xs: unknown[], i: number): boolean { const x = xs[i]; return x === undefined }
 export function refusedPattern(xs: unknown[]): boolean { const [x] = xs; return x === undefined }
 export function refusedNarrowed(xs: unknown[], i: number): string { return xs[i] === undefined ? "undefined" : typeof xs[i] }
-// Refused by the translator (`TSL-E500`): the checker narrowed the second read to `string`, whose absent value is an option's.
-export function refusedKind(xs: unknown[]): number { return typeof xs[0] === "string" ? weight(xs[0]) : -1 }
+// Narrowed to a kind (`string`, the option of it with the flag off) and passed at an `unknown` parameter: the carrier (T-P6-198).
+export function narrowedArgument(xs: unknown[]): number { return typeof xs[0] === "string" ? weight(xs[0]) : -1 }

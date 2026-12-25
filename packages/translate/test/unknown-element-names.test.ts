@@ -34,7 +34,7 @@ const at = INDEXES.map((i) => [VALUES, i])
 
 const ROWS: readonly Row[] = [
   ...each(["str", "num", "bool", "isNull", "isUndef", "notUndef", "typeofUndef", "nullOf", "undefOf", "tag", "array", "negated", "both", "ternary", "kinds"], at),
-  ...each(["whole", "annotated", "argument", "readonly", "direct", "directArgument", "directString", "undefThenTag", "aliased", "letName", "eitherNil", "lambda"], at),
+  ...each(["whole", "annotated", "argument", "readonly", "direct", "directArgument", "directString", "undefThenTag", "nameOfKinds", "aliased", "letName", "eitherNil", "lambda"], at),
   // `i + 1` of a non-integral `i` is outside the number model (a model failure), so that index is not a row.
   ...each(["fallible"], at.filter(([, i]) => i !== 1.5)),
   ...each(["first", "pattern", "loop", "literal", "literalName", "literalNull", "directNumbers", "directUndef"], LISTS.map((xs) => [xs])),
@@ -47,13 +47,13 @@ const ROWS: readonly Row[] = [
   ...each(["property", "directProperty"], [["ab", "k"], [null, "k"], [["a"], "0"]]),
 ]
 
-/** The function whose element is read whole at a type that is no kind of the carrier. */
+/** The function whose name is used at a type that is no kind of the carrier. */
 const REFUSED = ["refusedName"]
 
 const UNCHECKED_ROWS: readonly Row[] = [
   ...each(["argument", "lambda", "optionalParameter", "readonly", "aliased", "generic"], at),
   ...each(["isUndef", "notUndef", "isNull", "notNull", "tag", "isString", "typeofUndef", "kind", "array"], at),
-  ...each(["loop", "pastEnd", "undefinedArgument"], LISTS.map((xs) => [xs])),
+  ...each(["loop", "pastEnd", "undefinedArgument", "narrowedArgument"], LISTS.map((xs) => [xs])),
   ...each(["arrow"], [[VALUES, INDEXES]]),
   ...each(["inner"], [0, 1, 2, 3].map((i) => [[[], ["ab"], [undefined]], i])),
   ...each(["includes"], INDEXES.flatMap((i) => [[VALUES.slice(0, 9), i, [undefined, "ab", 3]], [VALUES.slice(0, 9), i, []]])),
@@ -61,9 +61,8 @@ const UNCHECKED_ROWS: readonly Row[] = [
   ...each(["property", "propertyTag", "propertyUndef", "propertyNull"], [["ab", "k"], [null, "k"], [["a"], "0"]]),
 ]
 
-/** The functions the front end refuses with the flag off, and the one the translator does. */
+/** The functions the front end refuses with the flag off. */
 const UNCHECKED_FRONT_REFUSED = ["refusedName", "refusedPattern", "refusedNarrowed"]
-const UNCHECKED_REFUSED = ["refusedKind"]
 
 /** The carrier of a value (`TsLean.Unknown`). */
 function carrier(v: unknown): string {
@@ -152,7 +151,7 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
     const { text } = await fixture()
     expect(defOf(text, "str")).toMatch(/let x := \(\(TsLean\.Array\.getIndex xs i\)\.getD TsLean\.Unknown\.undef\)\n +match x with\n +\| \.str x_kind_\d+ =>/)
     expect(defOf(text, "directString")).toMatch(/\(TsLean\.Unknown\.asStr \(\(TsLean\.Array\.getIndex xs i\)\.getD TsLean\.Unknown\.undef\)\)\.getDM/)
-    for (const name of REFUSED) expect(text).toContain(`-- TSL-E500: function ${name}: an \`unknown\` element read at \`option\` has no narrowing of the carrier`)
+    for (const name of REFUSED) expect(text).toContain(`-- TSL-E500: function ${name}: an \`unknown\` value read at \`option\` has no narrowing of the carrier`)
   })
 
   it("the rule reads through aliases and an optional-chain receiver, and only an `unknown` element is the carrier", () => {
@@ -205,7 +204,7 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
   it("with `noUncheckedIndexedAccess` off, an element read in place agrees with Node on every row", { timeout: 900000 }, async () => {
     const e = await unchecked()
     const exports = (await import(pathToFileURL(join(REPO, e.rel)).href)) as Record<string, (...args: readonly unknown[]) => unknown>
-    expect(new Set([...UNCHECKED_ROWS.map((r) => r.fn), ...UNCHECKED_REFUSED, ...UNCHECKED_FRONT_REFUSED])).toEqual(new Set(Object.keys(exports)))
+    expect(new Set([...UNCHECKED_ROWS.map((r) => r.fn), ...UNCHECKED_FRONT_REFUSED])).toEqual(new Set(Object.keys(exports)))
     // The rows an option of the element got wrong: an element that is `undefined`, and one that is `null`.
     expect([exports["isUndef"]!(VALUES, 8), exports["isUndef"]!(VALUES, 99), exports["isNull"]!(VALUES, 7), exports["isNull"]!(VALUES, 99)]).toEqual([true, true, true, false])
     const guards = UNCHECKED_ROWS.map((row) => guardFor(row, exports[row.fn]!(...row.args), e))
@@ -214,9 +213,8 @@ describe("a name bound to an element of `unknown[]` (T-P6-100)", () => {
     expect(outcome.status).toBe(0)
   })
 
-  it("with the flag off, the read in place is the carrier, never its option; a read narrowed to a kind is refused", async () => {
+  it("with the flag off, the read in place is the carrier, never its option", async () => {
     const { text } = await unchecked()
-    for (const name of ["argument", "lambda", "loop", "isUndef", "isNull", "tag"]) expect(defOf(text, name)).toMatch(/\(\(TsLean\.Array\.getIndex xs i\)\.getD TsLean\.Unknown\.undef\)/)
-    for (const name of UNCHECKED_REFUSED) expect(text).toContain(`-- TSL-E500: function ${name}: an \`unknown\` element read at \`option\` has no narrowing of the carrier`)
+    for (const name of ["argument", "narrowedArgument", "lambda", "loop", "isUndef", "isNull", "tag"]) expect(defOf(text, name)).toMatch(/\(\(TsLean\.Array\.getIndex xs (i|\(TsLean\.JsNum\.int 0\))\)\.getD TsLean\.Unknown\.undef\)/)
   })
 })

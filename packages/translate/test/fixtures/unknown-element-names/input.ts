@@ -52,5 +52,8 @@ export function directProperty(v: unknown, k: string): number { if (!isObject(v)
 // Tested again where the checker left a type that is no kind of the carrier (`{} | null`): the test reads the carrier (T-P6-175).
 export function undefThenTag(xs: unknown[], i: number): string { return xs[i] === undefined ? "undefined" : typeof xs[i] }
 
-// Read whole at such a type (`string | null`): refused. Read from an option of the element, it answered "string" for `null`.
-export function refusedName(xs: unknown[], i: number): string { if (xs[i] === null || typeof xs[i] === "string") { const x = xs[i]; return x === null ? "null" : "string" } return "other" }
+// Bound to a name at such a type (`string | null`), tested and never used at it: the name is the carrier (T-P6-198). Read from an
+// option of the element, it answered "string" for `null`.
+export function nameOfKinds(xs: unknown[], i: number): string { if (xs[i] === null || typeof xs[i] === "string") { const x = xs[i]; return x === null ? "null" : "string" } return "other" }
+// Used at that type: refused.
+export function refusedName(xs: unknown[], i: number): string { if (xs[i] === null || typeof xs[i] === "string") { const x = xs[i]; return x ?? "null" } return "other" }

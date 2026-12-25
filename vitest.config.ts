@@ -286,6 +286,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/unknown-elements-in-constants.test.ts",
   "packages/translate/test/typeof-value-in-constants.test.ts",
   "packages/translate/test/unknown-tuple-member-narrowing.test.ts",
+  "packages/translate/test/unknown-element-after-nil-test.test.ts",
   "packages/translate/test/unknown-element-nil-test.test.ts",
   "packages/translate/test/taken-nilable-elements.test.ts",
   "packages/translate/test/undefined-initialised-local.test.ts",

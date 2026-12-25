@@ -132,13 +132,33 @@ function readsCarrierMember(expr: Extract<TsirExpr, { readonly k: "index" }>, de
   return member !== undefined && isUnknownType(unaliased(member, decls))
 }
 
-/** The operand of a nil test or of a `typeof`, when it reads an `unknown` value in place (an element, a tuple member, a
- * property) at a type that is no kind of the carrier (T-P6-175): `{}`, `{} | null` or `{} | undefined`, which is what an
- * earlier test of the same read leaves. The test asks the declared type, so the read is typed at the carrier itself, as a
- * local and a field are. Any other operand, and any other use of such a read, is as recorded. */
-function testedCarrier(expr: TsirExpr, decls: TypeDecls): TsirExpr {
-  if (expr.k !== "index" || !(readsCarrierElement(expr, decls) || readsCarrierMember(expr, decls))) return expr
-  return unknownExtractor(expr.type) === undefined ? { ...expr, type: UNKNOWN_TYPE } : expr
+/** Does `expr` read an `unknown` value in place (an element, a tuple member, a property) at a type that is no kind of the carrier
+ * (`{}`, `{} | null` or `{} | undefined`: what an earlier test of the same read leaves)? */
+function readsCarrierOffKind(expr: TsirExpr, decls: TypeDecls): boolean {
+  return expr.k === "index" && (readsCarrierElement(expr, decls) || readsCarrierMember(expr, decls)) && unknownExtractor(expr.type) === undefined
+}
+
+/** Does `const x = xs[0]` name the carrier (T-P6-198)? Its initialiser reads the carrier at a type that is no kind of it. The name
+ * then holds the carrier, as one declared `unknown` does: its tests ask the carrier ({@link testedCarrier}), a read at a kind is
+ * extracted from it, and a read at any other type has no emission (`narrow`). A `let` may be assigned a value of the recorded type,
+ * which is no carrier: it is not one of these. */
+export function namesCarrier(stmt: Extract<TsirStmt, { readonly k: "let" }>, decls: TypeDecls): boolean {
+  return !stmt.mutable && stmt.init !== null && readsCarrierOffKind(stmt.init, decls)
+}
+
+/** The operand of a nil test, of a `typeof` or of `Array.isArray`, and a value that lands at an `unknown` place, when it is a read of
+ * the carrier at a type that is no kind of it (T-P6-175, T-P6-198): an element, a tuple member or a property in place, or a name
+ * bound to one ({@link namesCarrier}). The consumer takes any value, so the read is typed at the carrier itself, as a local and
+ * a field are. Any other operand, and any other use of such a read, is as recorded. */
+function testedCarrier(expr: TsirExpr, ctx: DeclarationScope): TsirExpr {
+  const named = expr.k === "var" && unknownExtractor(expr.type) === undefined && holdsCarrier(String(expr.ref), ctx)
+  return named || readsCarrierOffKind(expr, declsOf(ctx)) ? { ...expr, type: UNKNOWN_TYPE } : expr
+}
+
+/** Is the variable `id` declared at the carrier? */
+function holdsCarrier(id: string, ctx: DeclarationScope): boolean {
+  const declared = localType(id, ctx)
+  return declared !== undefined && isUnknownType(declared)
 }
 
 /** Whether a `rel` operand is a string (a `string`, a string literal, a string enum, through aliases; a union of primitive
@@ -612,16 +632,19 @@ export interface ConversionOverride {
 /** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
  * emitted). A value at no site, and an opaque thrown value (encoded by `thrownValue`, not converted), are emitted as
  * they are. */
-export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+  // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
+  // builder, emitted from the call itself, is the builder's value and lands nowhere else.
+  const site = ctx.rebindings.has(recorded) ? undefined : siteOf(ctx.flows, takenReadOf(recorded)?.call ?? recorded)
+  // At an `unknown` place the read of an `unknown` value is the carrier, whatever an earlier test left of its type (T-P6-198). A
+  // consumer that takes the operand at a type of its own (`a ?? b`) unwraps the recorded one.
+  const expr = override.to === undefined && site !== undefined && isUnknownType(unaliased(site.to, declsOf(ctx))) ? testedCarrier(recorded, ctx) : recorded
   // The class guard (T-BLT-15): no expression has the Lean type `Option (Option _)`.
   // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
   if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
   const read = emitExprInner(expr, ctx)
   // A container a type predicate narrowed (T-P6-197) is passed as it is where it lands at the type its place holds.
   const claim = override.held === true ? undefined : claimedContainer(expr, ctx)
-  // A taken element (`const x: T | null | undefined = xs.pop()`, T-P6-138) is converted where it is read; the update of the
-  // builder, emitted from the call itself, is the builder's value and lands nowhere else.
-  const site = ctx.rebindings.has(expr) ? undefined : siteOf(ctx.flows, takenReadOf(expr)?.call ?? expr)
   const landing = override.to ?? site?.to
   if (claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)) return read
   const value = claim === undefined ? narrowedPayload(expr, read, override.held === true, ctx) : claim.narrow(read)
@@ -712,8 +735,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           ? pure(raw(optionRef(String(side.ref), ctx)))
           : emitExpr(side, ctx, { held: lNil !== undefined || rNil !== undefined })
       // The other operand of a nil test, when it reads an `unknown` element or member, is the carrier (T-P6-175).
-      const left = rNil === undefined ? expr.l : testedCarrier(expr.l, declsOf(ctx))
-      const right = lNil === undefined ? expr.r : testedCarrier(expr.r, declsOf(ctx))
+      const left = rNil === undefined ? expr.l : testedCarrier(expr.l, ctx)
+      const right = lNil === undefined ? expr.r : testedCarrier(expr.r, ctx)
       const l = rawSide(left)
       const r = rawSide(right)
       const bindings = [...l.bindings, ...r.bindings]
@@ -1087,6 +1110,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A callee declared `F | null | undefined` (`TsLean.Nilable`, T-P6-56) is unwrapped through `val?` (either nil a
       // narrowing failure, as for an `Option`).
       const calleeDeclared = localType(callee, ctx)
+      // No constructor of the carrier holds a function to apply (T-P6-198: a name a type predicate claims is one).
+      if (holdsCarrier(callee, ctx)) return refuse("TSL-E500", `a call of \`${name}\`, which holds an \`unknown\` value, has no emission: the carrier holds no function`)
       const calleeRef = calleeDeclared !== undefined && bothOption(calleeDeclared, ctx) !== undefined ? `(TsLean.Nilable.val? ${optionRef(callee, ctx)})` : optionRef(callee, ctx)
       const unwrapped = optionCallee(callee, ctx) ? bindMonadic(`${name}_some`, `${calleeRef}.getDM (${NARROW_FAIL})`, ctx) : undefined
       assertCalleeApplicable(callee, unwrapped !== undefined, ctx)
@@ -1371,8 +1396,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A test of a value whose union the checker narrowed (`typeof x` after an earlier `typeof` test) reads the constructor
       // the value has in the union that holds it: the declared one while it may still be absent (`heldType`, T-P6-97).
       // A present value a type predicate falsely claimed to be a nil is a model failure, not the nil's answer (T-P6-179).
-      // `isArray` and `instanceof` are not among the tests of the carrier read at `{}` (T-P6-175): they keep their refusal.
-      const tested = expr.op === "typeof" || expr.op === "isNull" || expr.op === "isUndef" ? testedCarrier(expr.arg, declsOf(ctx)) : expr.arg
+      // `instanceof` is not among the tests of the carrier read at `{}` (T-P6-175, T-P6-198): it keeps its refusal.
+      const tested = expr.op === "instanceof" ? expr.arg : testedCarrier(expr.arg, ctx)
       const a = emitExpr(tested, ctx, { held: true })
       const held = heldType(expr.arg, ctx)
       // A test of an `unknown` value (T-P0-45) inspects the carrier `TsLean.Unknown` at run time: `typeof x` is its
