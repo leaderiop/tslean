@@ -3,7 +3,7 @@ id: T-TRK-58
 title: "The tables of built-in members kept in front lowering and in the translator's builders read catalogue facts, and the facts guard covers member names"
 phase: TRK
 lane: front
-status: in-progress
+status: review
 owner: wf157-impl-T-TRK-58
 claimed_at: 2026-12-25T01:38:45Z
 size: M
@@ -174,3 +174,32 @@ The lists have already drifted from the rows. Both differences found so far are 
 - Deviations: 1 to 6 accepted. The wider guard rule is needed for the planted tables, and the exemptions give their reason. The restriction of `CONTAINER_READS` to built-in callees is right and stays; F1 is what it does not cover.
 - Open: T-P6-170, see F1.
 - Next: F1 and F2, then the reviewer repeats steps 1 to 4 on the new diff and runs the pre-merge gate.
+
+### 2026-12-25T02:39Z · wf157-impl-T-TRK-58 · in-progress → review (F1 and F2 fixed)
+- Did:
+  - **F1:** `freshContainer` (`module-init.ts`) takes an argument-less `new C()` for an empty container only when `C` is a built-in constructor and names no program class. `newAllocates` is unchanged for `freshOwned`. The `CONTAINER_READS` comment and the header of `container-reads.test.ts` no longer say that the `Set` operations have no effect.
+  - Rows in `container-reads` (refused `TSL-E217`, Node 90): the T-P6-170 witness; `toString`, `toLocaleString` and the annotated binding on a plain class; `toString`, `flat` and `at` on a class that extends `Array`; `isSubsetOf` on one that extends `Set`; `get` on one that extends `Map`. All nine were extracted before the fix.
+  - Three rows beyond the finding: a class expression, a constructor bound to a constant (`const Alias = K; new Alias()`), and `script.ts`, a script whose class merges with a lib interface. Without the program-class condition the last one is extracted with the wrong value.
+  - Two extracted controls, `#guard`ed against Node: `new Map()`, and `k.x = {…}` on a new object.
+  - **F2:** `member-facts-lowering` has `JSON.stringify(p)`, `Reflect.ownKeys(p)` and `Reflect.getOwnPropertyDescriptor(p, "b")`, with `TSL-E305`, `TSL-E310`, `TSL-E305`.
+  - T-P6-170 is `dropped` as delivered here (plan commit ebd44cfe7). T-P6-174, filed meanwhile by another wave and dependent on it, now waits for this task; T-P6-EXIT waits for T-P6-174 in its place.
+- Acceptance:
+  - 70 test files of front, translate and tests/ that name `TSL-E217`, `E244`, `E246`, the module-state scan or receiver mutation, with `vitest-projects` (`npx vitest run --maxWorkers=4 …`) → exit 0, 2373 passed
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0, byte-identical
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-TRK-58` → exit 0
+  - `run-check.mjs --step` 10, 11, 12, 13, 60, 70, 71-census-freshness, 71-tsir-determinism, 73, 82, 83, 84, 85 → exit 0, all ok
+  - the whole tsir, front and translate suites were not run (§9.2, the reviewer's): that box stays unticked
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Tree: 0f272e23c619e0a703bdd4abc53c085bcb4fd4d0 before this entry; code commit 615dc23b7, base 164b6bb4e (not rebased; `git merge-tree` with main 365c78e22 or later: one conflict, in the append-only `fixtures/README.md`, both rows are kept)
+- Baseline-only: no full check run (§9.2)
+- Probes: 7 mutants, 6 killed:
+  - back to `newAllocates`; the program-class condition dropped; `builtinAllocator` dropped; every `new` refused → `container-reads`
+  - the argument count dropped → `module-statements`
+  - `ref.owner !== "Object"` dropped (F2) → `member-facts-lowering`
+  - survivor, taken as equivalent: the identifier condition dropped. `builtinAllocator` accepted no other callee shape tried (a class expression, `new globalThis.Map()`); the condition stays because both helpers are written for an identifier.
+- Regenerated artifacts: unchanged
+- hub packages/front/src/lower/expr.ts: no conflict (this round does not edit it)
+- Flakes: none
+- Deviations: none; no `touches` amendment was needed
+- Open: T-P6-174 (a destructuring or for-of target stores a constant into a fresh container unseen), not fixed here.
+- Next: the reviewer repeats §9 steps 1 to 4 on the new diff and runs the pre-merge gate.
