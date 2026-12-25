@@ -3,7 +3,7 @@ id: T-P6-168
 title: "The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf157-impl-T-P6-168
 claimed_at: 2026-12-25T01:45Z
 size: S
@@ -56,7 +56,7 @@ export function iter(s: Set<undefined>): number { let n = 0; for (const x of s) 
 - [x] `npx vitest run packages/front/test/set-of-nils.test.ts` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - A new constructor of `JsKey`, unless the refusal costs coverage.
@@ -92,13 +92,13 @@ export function iter(s: Set<undefined>): number { let n = 0; for (const x of s) 
 ### 2026-12-25T02:15Z · wf157-rev-T-P6-168 · review → in-progress
 - Verdict: **changes requested**. The refusal of nils, options of primitives and `bigint` is right on every path probed (parameter, alias, generic alias, field, array element, map value, result, local, function type, private generic instance). The option case is too wide.
 - Findings:
-  - [ ] **1. A set of an option of an object is refused `TSL-E113` at the type, so code now translated correctly is refused** (instruction 2; `isKeylessPrimitive`, `packages/front/src/types/naming.ts`: `t.k === "option"` does not look at `t.some`). R-Identity already refuses `Set<P | undefined>` `TSL-E304` wherever such a set is used (`isPrimitiveIdentityType` looks through the option), so there was no silent wrong value to close. Reproduced, primary checkout against branch:
+  - [x] **1. A set of an option of an object is refused `TSL-E113` at the type, so code now translated correctly is refused** (instruction 2; `isKeylessPrimitive`, `packages/front/src/types/naming.ts`: `t.k === "option"` does not look at `t.some`). R-Identity already refuses `Set<P | undefined>` `TSL-E304` wherever such a set is used (`isPrimitiveIdentityType` looks through the option), so there was no silent wrong value to close. Reproduced, primary checkout against branch:
     - The visited set of an explicit-stack walk. In `packages/front/test/fixtures/explicit-stack-walk/input.ts` with `new Set<Node | undefined>()` and `new Set<Role | undefined>()` for `seen`, `names`, `keys` and `twoResults` have on main the same TSIR (spans apart) as with `Set<Node>`: the set is dropped. On the branch all three are refused. The comment of `isKeylessPrimitive` gives this walk as the reason objects are left alone.
     - A record field. `interface B { readonly n: number; readonly s: ReadonlySet<P | undefined> }` and `(b: B) => b.n` are extracted on main and refused on the branch; with `ReadonlySet<P>` they are extracted on both.
     - The code also disagrees with its own texts: `spec/README.md` 1.390 says "an option of a primitive" and "a set of objects stays `TSL-E304`".
     - Fix: judge an option by what it holds, and leave an option of an object to R-Identity. Careful: `isMapKey(t.some)` alone is not enough. An option of `bigint` and an option of an enum (`some` is a `ref` to the enum's declaration) are extracted on main with the silent wrong meaning and must stay refused; an option of a record, array, tuple, `Date` or union of kinds is an object to R-Identity and must not be.
-  - [ ] **2. Rows for 1**, each shown to kill its mutant: the walk with `Set<Node | undefined>` extracted; a function over a record with a `ReadonlySet<P | undefined>` field it does not read extracted; `[...s]` over `Set<P | undefined>` refused `TSL-E304`; `Set<Level | undefined>`, `Set<"a" | "b" | undefined>` and `Set<bigint | undefined>` refused `TSL-E113`.
-  - [ ] **3. Texts:** spec 008 (the 1.113 row and the `TSL-E113` row) says "an option"; say "an option of a primitive", and that a set of an option of an object is `TSL-E304`.
+  - [x] **2. Rows for 1**, each shown to kill its mutant: the walk with `Set<Node | undefined>` extracted; a function over a record with a `ReadonlySet<P | undefined>` field it does not read extracted; `[...s]` over `Set<P | undefined>` refused `TSL-E304`; `Set<Level | undefined>`, `Set<"a" | "b" | undefined>` and `Set<bigint | undefined>` refused `TSL-E113`.
+  - [x] **3. Texts:** spec 008 (the 1.113 row and the `TSL-E113` row) says "an option"; say "an option of a primitive", and that a set of an option of an object is `TSL-E304`.
 - Commands → exit 0 each: `npx vitest run packages/front/test/set-of-nils.test.ts` (15 passed), `gen-tsir-goldens --check` (53 identical), `gen-corpus-lean --check`, `gen-loop-examples --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-168`, `check-registries`, `check-links`, `check-ccr`, and `explicit-stack-walk`, `collection-constructor-refusals`, `set-of-nils` in one run. Tracker diff empty. Package suite, R4 and rebase: not run (no approval).
 - Mutations: 13 of 14 killed by `set-of-nils.test.ts` (each kind removed, the guard off, `!isMapKey` in its place, `bool` and `lit` added, code, message, diagnostic not returned, each of the two paths unguarded). Survivor: `depth + 1` → `depth` in `mapSetOf`, the depth count both old copies had; not a finding.
 - Deviations: 1 (load guard) recorded, no effect on the result. 2, 3 and 4 accepted. T-P6-171 covers the literal-keyed sets.
@@ -131,3 +131,16 @@ export function iter(s: Set<undefined>): number { let n = 0; for (const x of s) 
 - Deviations: none new
 - Open: none new (T-P6-171 stays for the literal-keyed sets)
 - Next: the reviewer runs `packages/front` and the pre-merge gate; main has moved past the base by plan commits and 62bd1a1b7 (census worker timeout).
+
+### 2026-12-25T02:54Z · wf157-rev-T-P6-168 · review → done
+- Verdict: **approved**, merged under §9.2. Findings 1 to 3 of the last review are closed. The predicate is the one R-Identity uses at a set (`ownership/integrate.ts`), so a set of an option is refused `TSL-E113` exactly where R-Identity would let it through.
+- Added by the reviewer (§9.2 rule 2): the row `spreadLiteralOption` (`Set<"a" | undefined>`). The mutant "an option of one literal is not refused" survived without it and is killed with it.
+- Acceptance, each → exit 0: `npx vitest run packages/front/test/set-of-nils.test.ts` (21 passed), `gen-tsir-goldens --check`; `pnpm check` deferred to the sentinel (§9.2).
+- Mutations: 11 run, 11 killed after the added row (options of an enum, of a literal, of `bigint`, of `null` and of both nils kept; every option of a non-`ref` refused; enum test inverted; element type lost; alias path and checker path unguarded; code changed).
+- Probe, main's `naming.ts` and `structural.ts` against the branch's, 22 functions over sets of nils and options, through generic records and functions, `Array.from`, a map value, a nested set, a function type, `new Set<number | undefined>()`: every set of a nil or of an option of a primitive goes to `TSL-E113`; `Set<string>`, `Set<L.A>` and an unread `Set<P | undefined>` stay extracted; options of an array, a tagged union and `number | string`, and `Set<void>`, stay `TSL-E304`. `Set<Set<undefined>>` moves from `TSL-E304` to `TSL-E113`, refused on both.
+- Pre-merge gate on the branch rebased onto 365c78e22, each → exit 0: `heavy.mjs --kind suite -- npx vitest run packages/front` (RECORDED, 226 files, 10149 passed, record c8b1c248cc4a61fa), `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `check-registries`, `check-links`, `check-ccr`, check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, the ten static steps (exit 3, their pass), and the eight test files the wave names (312 passed).
+- Main moved twice (T-P6-155, then T-P6-149). Rebased: `fixtures/README.md` rows kept, `spec/README.md` renumbered 1.390 → 1.391. After T-P6-155: 17 test files of the types, sets, panic sweep and `void` elements (1022 passed), the static steps, typecheck, the three generators and the spec checks → exit 0. After T-P6-149: its test, the set tests of both packages, typecheck, goldens, corpus, the static steps → exit 0.
+- R4: no regenerated artifact changes.
+- Deviations: the implementer's four accepted, as before.
+- Baseline-only: not judged, no full check (§9.2)
+- Flakes: none
