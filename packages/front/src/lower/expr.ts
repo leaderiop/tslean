@@ -17,7 +17,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { UNKNOWN_TYPE, alignFunctionParams, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, alignFunctionParams, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -2951,7 +2951,10 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(elseBranch)) return elseBranch
   const typed = builtTypeAt(ctx, node, (demanded) => demanded)
   let type: TsirType
-  if ("refusal" in typed) {
+  const landed = landedType(ctx, node, [thenBranch, elseBranch])
+  if (landed !== undefined) {
+    type = landed
+  } else if ("refusal" in typed) {
     // The checker types `c ? {} : { a }` as a union that is not a mappable
     // tagged union. The conditional's value is one of its branches, so the
     // type is the branches' common type, else the type the context demands.
@@ -2962,7 +2965,7 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   } else {
     type = [thenBranch.type, elseBranch.type].reduce((t, branch) => carrierLifted(t, branch) ?? t, typed.type)
   }
-  return { k: "cond", test, then: nilsAt(thenBranch, type), else: nilsAt(elseBranch, type), type, span: ctxSpan(ctx, node) }
+  return landsIf(landed !== undefined, { k: "cond", test, then: nilsAt(thenBranch, type), else: nilsAt(elseBranch, type), type, span: ctxSpan(ctx, node) })
 }
 
 /** An arm of a conditional of type `type` that is itself a conditional between `null` and `undefined`, at `type` (T-P6-152).
@@ -3014,6 +3017,7 @@ const mapSome = (option: Extract<TsirType, { readonly k: "option" }>, some: Tsir
 // declarations do not export them).
 const PROPERTY_ASSIGNMENT = 303
 const SHORTHAND_PROPERTY_ASSIGNMENT = 304
+const SPREAD_ASSIGNMENT = 305
 const OBJECT_LITERAL_EXPRESSION = 211
 
 function isRefusal(value: readonly ObjectSource[] | Diagnostic): value is Diagnostic {
@@ -3155,7 +3159,8 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   const fieldsOf = (source: ObjectSource): readonly ExprField[] => (source.k === "props" ? source.fields : [])
   const valueSources = sources.filter((source) => source.k !== "props")
   if (valueSources.length === 0 && sources.length <= 1) {
-    return plainObject(ctx, node, sources.length === 0 ? [] : fieldsOf(sources[0]!))
+    const fields = sources.length === 0 ? [] : fieldsOf(sources[0]!)
+    return stringKeyedLiteral(ctx, node, fields) ?? plainObject(ctx, node, fields)
   }
   // `spreadUpdate` (one base, then the explicit fields over it) is exact for
   // one spread source whose value is not overridden by an earlier property
@@ -3167,8 +3172,12 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const before = sources.slice(0, spreadIndex).flatMap(fieldsOf)
     const after = sources.slice(spreadIndex + 1).flatMap(fieldsOf)
     if (before.every((f) => isTotalPure(f.value)) && (before.length === 0 || !spreadMayOverride(ctx, base.type, before.map((f) => f.name)))) {
-      const type = deferredType(typeAt(ctx, node))
-      return { k: "spreadUpdate", base, fields: [...before, ...after], type, span: ctxSpan(ctx, node) }
+      const fields = [...before, ...after]
+      const landed = landedType(ctx, node, fields.map((f) => f.value))
+      // The spread of a value of the demanded record, with a landed value over it, is that record.
+      const same = landed !== undefined && JSON.stringify(presentType(ctx, landed)) === JSON.stringify(unaliased(base.type, declarations(ctx.types)))
+      const type = same ? base.type : deferredType(typeAt(ctx, node))
+      return landsIf(same, { k: "spreadUpdate", base, fields, type, span: ctxSpan(ctx, node) })
     }
   }
   for (const source of spreads) {
@@ -3521,13 +3530,160 @@ function variantsForRecord(record: Extract<TsirTypeDecl, { readonly k: "record" 
   return tags.length === 0 ? union.variants : union.variants.filter((variant) => tags.includes(variant.tag))
 }
 
+/** The model of an object literal at a string-keyed plain object: the catalogue's `Object.fromEntries` row (T-P6-185). */
+const OBJECT_FROM_ENTRIES = canonicalModelId({ owner: "Object", member: "fromEntries", placement: "static" })
+
+/** T-P6-185: an object literal whose position demands a string-keyed plain object (`Record<string, V>`, an index signature:
+ * the `map` marked `plain`) is the map of its entries, `Object.fromEntries` of its `[key, value]` pairs in source order. The
+ * two build one object: each property is defined in order by CreateDataPropertyOrThrow (ECMA-262 §13.2.5.5, §20.1.2.7), so
+ * the values are evaluated in source order, the last value of a repeated key stays at the key's first place, and the own keys
+ * are in [[OwnPropertyKeys]] order. A `__proto__: v`, which defines no property, is refused before (`collectSources`).
+ * `undefined` when the position demands no such object, or keeps the literal's own type: the literal is a record there. */
+function stringKeyedLiteral(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered | undefined {
+  const site = demandingSite(ctx, node)
+  // Asked of the checker first: mapping any other demanded type here would name its declarations at this literal.
+  const checker = site === undefined ? undefined : checkerContextualType(ctx, site)
+  const keyed = checker !== undefined && unionMembers(ctx.adapter, checker).some((part) => certain(() => ctx.adapter.indexInfos(part)).some((info) => info.key === "string"))
+  const demanded = keyed ? contextualType(ctx, site!) : undefined
+  if (demanded === undefined) return undefined
+  const held = presentType(ctx, demanded)
+  if (held.k !== "map" || held.plain !== true) return undefined
+  const span = ctxSpan(ctx, node)
+  const pair: TsirType = { k: "tuple", elems: [{ k: "str" }, held.value], readonly: false }
+  const pairs: TsirType = { k: "array", elem: pair, readonly: false }
+  const items = fields.map(({ name, value }): ArrayItem => {
+    const key: TsirExpr = { k: "lit", value: name, type: { k: "str" }, span }
+    return { k: "item", value: { k: "array", items: [{ k: "item", value: key }, { k: "item", value }], type: pair, span } }
+  })
+  const selected = selectForm(builtinRow(builtinRef(OBJECT_FROM_ENTRIES)!), { receiver: null, args: [pairs], result: held }, typeResolverOf(ctx))
+  if (selected.k !== "form") return undefined
+  const flow = { synthesized: "an object literal at a string-keyed plain object: each value lands at the object's value type, in the list of pairs" }
+  const map = lowerOpaqueCall(ctx, flow, { libCall: { model: OBJECT_FROM_ENTRIES, form: selected.form.id, receiver: null, args: [{ k: "array", items, type: pairs, span }], type: held } }, node, "an object literal")
+  return isDiagnostic(map) ? map : landsIf(true, map)
+}
+
+/** The expressions lowered at the type their position demands, not at the checker's own type of them (T-P6-185): an object
+ * literal that is a map, and each literal, conditional or function that holds one. The checker types the holder by the
+ * literal's own type (`{ m: { k: n } }` at a `Holder` is `{ m: { k: number } }`), in which the map has no place. */
+const LANDED = new WeakSet<TsirExpr>()
+
+const holdsLanded = (parts: readonly TsirExpr[]): boolean => parts.some((part) => LANDED.has(part))
+
+/** `expr`, noted as landed when `lands`. */
+function landsIf(lands: boolean, expr: TsirExpr): TsirExpr {
+  if (lands) LANDED.add(expr)
+  return expr
+}
+
+/** The type the position of `node` demands, when a part of it is landed ({@link LANDED}); else `undefined`. */
+function landedType(ctx: LowerContext, node: Node, parts: readonly TsirExpr[]): TsirType | undefined {
+  const demanded = holdsLanded(parts) ? contextualType(ctx, node) : undefined
+  return demanded === undefined || findEmbeddedDiagnostic(demanded) !== undefined ? undefined : demanded
+}
+
+/** `type` without its aliases and its nil sides. */
+function presentType(ctx: LowerContext, type: TsirType): TsirType {
+  const decls = declarations(ctx.types)
+  let present = unaliased(type, decls)
+  while (present.k === "option") present = unaliased(present.some, decls)
+  return present
+}
+
+/** The record of an object literal that holds a landed value: the record its position demands, or the variant its tag names
+ * in the union its position demands. */
+function landedRecordFor(ctx: LowerContext, node: Node, fields: readonly ExprField[]): TypeId | undefined {
+  const demanded = landedType(ctx, node, fields.map((f) => f.value))
+  if (demanded === undefined) return undefined
+  const present = presentType(ctx, demanded)
+  const union = present.k === "ref" ? declarations(ctx.types).get(present.decl) : undefined
+  if (union?.k !== "union") return contextualRecordFor(ctx, node, fields.map((f) => f.name), present)
+  const tag = fields.find((f) => f.name === union.tagField)?.value
+  return tag?.k === "lit" ? union.variants.find((variant) => variant.tag === tag.value)?.record : undefined
+}
+
+/** The type of an array literal that holds a landed value: the list, or the tuple of its length, its position demands. */
+function landedListType(ctx: LowerContext, node: Node, items: readonly ArrayItem[]): TsirType | undefined {
+  const demanded = landedType(ctx, node, items.map((item) => item.value))
+  const present = demanded === undefined ? undefined : presentType(ctx, demanded)
+  return present?.k === "array" || (present?.k === "tuple" && present.elems.length === items.length) ? present : undefined
+}
+
+/** The type of a function that returns a landed value: its own, with the result its position demands. */
+function landedFunctionType(ctx: LowerContext, node: Node, own: TsirType, body: TsirExpr | readonly TsirStmt[]): TsirType | undefined {
+  const demanded = landedType(ctx, node, "k" in body ? [body] : returnedValues(body))
+  const present = demanded === undefined ? undefined : presentType(ctx, demanded)
+  return own.k === "fn" && present?.k === "fn" ? { ...own, result: present.result } : undefined
+}
+
+/** The values the statements return, those of a nested function left out. */
+function returnedValues(statements: readonly TsirStmt[]): TsirExpr[] {
+  return statements.flatMap((s) => {
+    if (s.k === "return") return s.value === null || s.value === undefined ? [] : [s.value]
+    return stmtParts(s).flatMap((part) => (Array.isArray(part) ? returnedValues(part as readonly TsirStmt[]) : []))
+  })
+}
+
+/** The expression whose contextual type is the type the literal `node` lands at: `node` itself, or the parentheses and
+ * `satisfies` around it (`satisfies` only checks: its operand lands where the whole expression does). `undefined` when the
+ * checker's contextual type of the literal is not where it lands: below a `satisfies` or an `as const` the enclosing value
+ * keeps the literal's own type (`{ a: { k: n } } satisfies { a: Record<string, number> }` is typed `{ a: { k: number } }`). */
+function demandingSite(ctx: LowerContext, node: Node): Node | undefined {
+  const parentOf = (at: Node): Node | undefined => certain(() => ctx.adapter.parentOf(at))
+  let site = node
+  let parent = parentOf(site)
+  while (parent !== undefined && (parent.kind === SyntaxKind.ParenthesizedExpression || parent.kind === SyntaxKind.SatisfiesExpression)) {
+    site = parent
+    parent = parentOf(site)
+  }
+  for (; parent !== undefined; parent = parentOf(parent)) {
+    if (parent.kind === SyntaxKind.ReturnStatement) {
+      // The function that returns it; a declaration or a method is no part of an expression, and is climbed to the module.
+      while (parent !== undefined && parent.kind !== SyntaxKind.ArrowFunction && parent.kind !== SyntaxKind.FunctionExpression) parent = parentOf(parent)
+      if (parent === undefined) return site
+    }
+    if (parent.kind === SyntaxKind.SatisfiesExpression || isConstAssertion(ctx, parent)) return undefined
+    if (!isPartOfValue(parent)) return site
+  }
+  return site
+}
+
+/** `x as const`, `<const>x`: `x` does not land at the type the assertion names (for `x as T`, `x` lands at `T`). */
+function isConstAssertion(ctx: LowerContext, node: Node): boolean {
+  if (node.kind !== SyntaxKind.AsExpression && node.kind !== SyntaxKind.TypeAssertionExpression) return false
+  const view = node as unknown as { readonly expression: Node; readonly type: Node }
+  const demanded = checkerContextualType(ctx, view.expression)
+  const asserted = certain(() => ctx.adapter.typeAt(view.type))
+  return demanded === undefined || asserted === undefined || ctx.adapter.typeId(demanded) !== ctx.adapter.typeId(asserted)
+}
+
+/** The node takes the type of what it holds, so a contextual type passes through it: a member of a literal, a branch, an
+ * operand, what a function without a result annotation returns. */
+function isPartOfValue(node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.ParenthesizedExpression:
+    case OBJECT_LITERAL_EXPRESSION:
+    case PROPERTY_ASSIGNMENT:
+    case SPREAD_ASSIGNMENT:
+    case SyntaxKind.ArrayLiteralExpression:
+    case SyntaxKind.ConditionalExpression:
+    case SyntaxKind.BinaryExpression:
+      return true
+    case SyntaxKind.ArrowFunction:
+    case SyntaxKind.FunctionExpression:
+      return (node as unknown as { readonly type?: Node }).type === undefined
+    default:
+      return false
+  }
+}
+
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
   const typed = typeAt(ctx, node)
   const names = fields.map((f) => f.name)
-  let decl = "type" in typed && typed.type.k === "ref" ? typed.type.decl : undefined
+  const landed = landedRecordFor(ctx, node, fields)
+  let decl = landed ?? ("type" in typed && typed.type.k === "ref" ? typed.type.decl : undefined)
   // A field whose value the checker infers as records with no tag (`{ p: c ? x : y }`, T-P6-160) is lowered at the type
   // the context demands of it, so the literal is that record.
-  if ("type" in typed && holdsOpenRecord(typed.type, declarations(ctx.types))) decl = recordTaking(ctx, recordContext(ctx, contextualType(ctx, node)), names) ?? decl
+  if (landed === undefined && "type" in typed && holdsOpenRecord(typed.type, declarations(ctx.types))) decl = recordTaking(ctx, recordContext(ctx, contextualType(ctx, node)), names) ?? decl
   if (decl === undefined) {
     // The literal's own type is not a named record (`{}` has no properties,
     // `{ xs: [] }` has an unmappable `never[]` member): the record is the one
@@ -3552,7 +3708,8 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
   if (stray !== undefined) {
     return refuseExpr(ctx, "TSL-E214", node, `object literal key ${JSON.stringify(stray.name)} is not a field of the record ${record!.name}`)
   }
-  return { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
+  const object: TsirExpr = { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
+  return landsIf(holdsLanded(fields.map((f) => f.value)), object)
 }
 
 /** The first key of the literal that is neither a slot of its record nor the tag of a union the record is a variant of. */
@@ -3664,8 +3821,7 @@ function spreadMayOverride(ctx: LowerContext, type: TsirType, names: readonly st
 /** The contextual record declaration when an object literal with exactly
  * these field names can be that record: every literal name is a field, and
  * every required field is given. */
-function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly string[]): TypeId | undefined {
-  const context = contextualType(ctx, node)
+function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly string[], context = contextualType(ctx, node)): TypeId | undefined {
   // At a union of primitive members the literal is its record member (`f({})` at `number | Options`, T-P6-108).
   const union = context === undefined ? undefined : typeofUnionDeclOf(ctx, context)
   const mapped = union === undefined ? context : union.members.find((m) => m.k === "ref" && declarations(ctx.types).get(m.decl)?.k === "record")
@@ -4019,6 +4175,8 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   // `Pt[]`): the literal, typed by its spreads, is judged as one value.
   const widerSpread = items.some((item) => item.k === "spread") ? widerRecordClassValue(ctx, node) : undefined
   if (widerSpread !== undefined) return widerSpread
+  const landed = landedListType(ctx, node, items)
+  if (landed !== undefined) return landsIf(true, { k: "array", items, type: landed, span: ctxSpan(ctx, node) })
   const typed = builtTypeAt(ctx, node, literalListContext)
   // `[]` is typed `never[]`, which has no TSIR type: the element type is
   // the one the context demands (`const s: State = { xs: [] }`). Under an
@@ -4324,7 +4482,8 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const typed = typeAt(ctx, node)
   // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
   // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
-  const type = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
+  const own = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
+  const landed = landedFunctionType(ctx, node, own, body as TsirExpr | readonly TsirStmt[])
   // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
   const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0
     ? (body as TsirExpr | TsirStmt[])
@@ -4332,7 +4491,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   // After its body, so a wider value it returns is refused where it is returned (T-P6-103).
   const wider = widerRecordClassValue(ctx, node)
   if (wider !== undefined) return wider
-  return { k: "lambda", params, body: withDefaults, captures, type, span: ctxSpan(ctx, node) }
+  return landsIf(landed !== undefined, { k: "lambda", params, body: withDefaults, captures, type: landed ?? own, span: ctxSpan(ctx, node) })
 }
 
 /** The `fn` type of a lambda whose parameters the lowering typed (an `unknown` callback parameter, T-P0-45): those

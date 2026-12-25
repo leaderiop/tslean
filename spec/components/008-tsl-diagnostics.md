@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.117 |
+> | Revision | 1.118 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.118 (2026-12-25): CCR-EL-391 — T-P6-185 (TSL-C3) narrows `TSL-E512` and `TSL-E214`, no new code: an object literal whose position demands a string-keyed plain object (`Record<string, V>`, an index signature) is the map of its entries, `Object.fromEntries` of its pairs, in the own-key order of ECMA-262 §10.1.11.1 (`{ k: n }`, `TSL-E512` before; `{}` and `{ [K]: n }` with a constant `K`, `TSL-E214` before), and a literal, a conditional or a function that holds one takes the type its position demands. Refused as before: a record value that is not a literal, or a literal under `as const`, at such an object (its own keys and their order are not in its type; `TSL-E512`), `__proto__: v` and a key that is no constant (`TSL-E214`), and a spread. A literal below a `satisfies` stays the record the checker types. |
 > | Change History | 1.117 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; ADR-EL-001; EL-COMP-018 revision 1.9, EL-COMP-007 revision 1.42 §6) narrows `TSL-E103` and `TSL-E117` and extends `TSL-E305`, no new code. Records with no tag of which any two are told apart by a field one requires and the other does not declare (tempo's `FormatStyleObj`) are no longer refused, alone (`TSL-E103` before) or beside primitives, literals and a `Date` (`TSL-E103`, `TSL-E117` before). The message of `TSL-E103` says which rule the other unions break. A member or a field refused for itself gives the union its code. `TSL-E305` covers a flow of such a value into a type that declares a field a member leaves out, a read the checker narrowed to a member, and a read of such a field in the instance of a generic body. |
 > | Change History | 1.116 (2026-12-25): CCR-EL-390 — T-P6-186 (TSL-C3; EL-COMP-015 revision 1.10) narrows `TSL-E113`, no new code: a `Map` or `ReadonlyMap` keyed by a union of string literals or by a string enum is mapped, as a set of them is. Refused as before: a key that is an option, a union of several kinds, an object or a `bigint`, and the alias spelling of a `Record` over a union of string literals, which is a record and not a map. |
 > | Change History | 1.115 (2026-12-25): CCR-EL-388 — T-P6-176 (TSL-C3) narrows `TSL-E512`, no new code: a map lands in a map of the same keys and the same kind (an ES `Map`, or a string-keyed plain object) value by value, its entries in their order (`new Map([["k", { _tag: "A", a: n }]])` at `ReadonlyMap<string, U>`, `Map<string, number>` into `ReadonlyMap<string, number \| null>`). Refused as before: a map whose values have no conversion or would gain a field (nothing checks a map's values for an excess key), and an object literal at a `Record<string, V>`. |
@@ -539,7 +540,8 @@ variant injected into its union (the variant record of the union itself, or a
 separately declared record rebuilt as the variant its discriminant names), an
 option (`some`, `none`, `Option.map`), an array element-wise, a tuple member by
 member into a tuple of the same length (CCR-EL-386), a map value by value into a
-map of the same keys unless a value would gain a field (CCR-EL-388), a function value
+map of the same keys unless a value would gain a field (CCR-EL-388; an object literal
+at a string-keyed plain object is lowered as its map, CCR-EL-391), a function value
 adapted over the parameters it declares (parameters contravariant, the result
 covariant), and the unwrap of an `assumeCast` over an option, `Option T` → `T`,
 whatever its assumption: the non-null assertion `x!` (`nonNull`) and the cast

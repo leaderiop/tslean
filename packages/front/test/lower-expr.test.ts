@@ -383,7 +383,8 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
 
   it("a computed key is a program constant when it is a `const` and refused when it is a `let` (T-CHK-04)", async () => {
     await exprFixture(({ lowerByName }) => {
-      expect(asExpr(lowerByName("constKeyed"))).toMatchObject({ k: "object" })
+      // At an index signature the literal is the map of its entries (T-P6-185): the pair's key is the constant's value.
+      expect(asExpr(lowerByName("constKeyed"))).toMatchObject({ k: "libCall", form: "Object.fromEntries:record", args: [{ items: [{ value: { items: [{ value: { value: "k" } }, { value: { value: 1 } }] } }] }] })
       const refused = lowerByName("letKeyed")
       expect(refused).toMatchObject({ code: "TSL-E214" })
       expect((refused as Diagnostic).message).toContain("not a `const`")
