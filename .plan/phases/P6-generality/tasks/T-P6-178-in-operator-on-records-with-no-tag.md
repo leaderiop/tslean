@@ -13,12 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/ownership/exact.ts"
-  - "packages/translate/src/expr.ts"
   - "packages/front/test/untagged-presence-test.test.ts"
   - "packages/front/test/fixtures/untagged-presence-test/**"
   - "packages/translate/test/untagged-presence-test.test.ts"
   - "packages/translate/test/fixtures/untagged-presence-test/**"
-  - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/009-discriminated-unions.md"
   - "fixtures/README.md"
