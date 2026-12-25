@@ -3,7 +3,7 @@ id: T-P6-224
 title: "`T[k]` with `k: \"a\" | \"b\"` on a `const` object literal whose fields are `unknown` is refused TSL-E101"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf179-impl-T-P6-224
 claimed_at: 2026-12-25T22:20Z
 size: S
@@ -47,9 +47,9 @@ is refused: "an `unknown` value used as the operand of a cast". `literalUnionKey
 2. The fallback arm stays a failure of the model: `undefined` is a value of the carrier, so an arm that gives it would be a wrong value where the key's type is wrong. Each arm reads its field through the one rule of a field.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/unknown-field-by-union-key.test.ts packages/translate/test/unknown-field-by-union-key.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/unknown-field-by-union-key.test.ts packages/translate/test/unknown-field-by-union-key.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -57,3 +57,28 @@ is refused: "an `unknown` value used as the operand of a cast". `literalUnionKey
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T22:34Z · wf179-impl-T-P6-224 · in-progress → review
+- Did: `packages/front/src/lower/expr.ts` only.
+  - The arm no key reaches is `undefined` asserted a `never` (`NEVER`), no longer `undefined as T`. A `never` lands at every type, so the arm fails the model also where `undefined` is a value of the read's type: `unknown`, a type that holds `unknown` values (`{ a: xs, b: ys }` of lists), `undefined`, `null`. This changes the TSIR of every read of T-P6-23, not its meaning; no corpus file has one.
+  - `literalUnionKeyedRead`: if one of the fields is the carrier, the whole read goes through `unknownReadType`, the rule of such a field.
+  - `memberReadType` / `kindsOf`: after a test, an arm reads what its field holds of the kind tested (the `string` of a `string | undefined`). A field that holds nothing of that kind has no arm, and its key reaches the failing one. A type that does not say its kinds (a function, a map) keeps its arm at the declared type. The rule also holds where no field is `unknown`: `typeof t[k] === "string" ? t[k] : …` on `{ a: "s", b: 1 }` was refused by the translator and is admitted.
+  - `carrierFieldDeclared` knows a union key (`memberSymbols`), so a callback, a `for…of` and `Object.values` over `t[k]` take the carrier.
+  - `orUndefined`: `t?.[k]` over a field that holds `undefined` itself no longer gives an option of an option (it was TSL-E500).
+- Acceptance (base d14f05ec9):
+  - `npx vitest run packages/front/test/unknown-field-by-union-key.test.ts packages/translate/test/unknown-field-by-union-key.test.ts` → exit 0, 26 passed. Red with the source before the change: exit 1, 21 failed (run on the draft, whose base was T-P6-215's branch).
+  - `gen-tsir-goldens.mjs --check` (53) and `gen-corpus-lean.mjs --check` (158) → exit 0, byte-identical; `gen-loop-examples.mjs --check` → exit 0
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs` → exit 0; `--touches-diff T-P6-224` → exit 0, 12 paths. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 10 11 12 13 60 70 71 (both) 72 73 74 77 79 82 83 84 85 86 88 (full names) → exit 0, all passed. `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0. The source guards of §9.2 → exit 0, 267 passed. `lower-panic*`, `unknown*`, `untagged*`, `literal-union*`, `math*`, `lower-expr` of front, `unknown*`, `named-unknown*`, `literal-union*`, `math*`, `mutation-expr-s*` of translate and `tests/vitest-projects.test.ts` → exit 0, 43 files, 1207 passed.
+- Tree: c09ddfe97634c29253a8e0e8cf35b025b76f6790 (before this entry)
+- Baseline-only: not judged (no full check, §9.2)
+- Mutations (hand-applied on the final tree, 20; 19 killed by a test, 1 by the type checker):
+  - carrier rule off; carrier only when every field is one; carrier arm read by `memberReadType`; arm at the declared type; off-kind arm kept; undecided field dropped; union key names no field; every field must be the carrier for a callback; nested option, `null` option and `undefined` field under `?.`; union members not looked at; nils not held; a list or a nil without a kind; undecided member skipped; both nils as one → `unknown-field-by-union-key.test.ts` (front, translate or both)
+  - several kinds read as the first; fallback at the read's type → `literal-union-keyed-record-access.test.ts`
+  - the early return of a refused carrier read dropped → no test (the refusal is recorded either way), `tsc` error TS2322
+- Probe: about 70 functions, all tests of T-P6-214 with all fields `unknown` and with one that is not, `?.`, number keys, one-literal keys, lies of a predicate.
+- Regenerated artifacts: unchanged. Hub `packages/front/src/lower/expr.ts`: clean, from `git merge-tree` with T-P6-206 (the one conflict is in the append-only `fixtures/README.md`).
+- Flakes: none.
+- Deviations: 1. `touches` +`literal-union-keyed-record-access.test.ts` in the claim commit: it pins the type of the failing arm. 2. The draft was written on T-P6-215's unmerged branch while the hub was full, then moved to `main` when T-P6-215 was blocked; nothing of T-P6-215 is in the diff. T-P6-215 changes the callers of `carrierFieldDeclared` and will meet this change on its rebase; the draft passed these tests there.
+- Open: T-P6-247 filed (a field named `0` read after a test is bound as `let 0_some_3`, which Lean rejects; older, any spelling). T-P6-248 filed (`Array.isArray(t[k])` beside a `string` or a mutable list leaves a union of lists, refused; rows `mixedSize`, `mixedMapped` in `refused.ts`). A field with no conversion into the carrier (a record, a `Date`, a function, a union of primitives) beside an `unknown` one stays TSL-E512, as where such a value is passed at `unknown`; T-P6-218 has the record.
+- Next: the reviewer runs the pre-merge gate of §9.2.
