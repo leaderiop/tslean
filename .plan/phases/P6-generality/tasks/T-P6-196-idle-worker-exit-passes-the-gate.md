@@ -3,7 +3,7 @@ id: T-P6-196
 title: "The DRT gate passes a module that exits its idle worker"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf168-impl-T-P6-196
 claimed_at: 2026-12-25T09:34Z
 size: S
@@ -47,10 +47,10 @@ A module whose own timer ends the shared worker after its last case fails the DR
 4. Say in §8.3 that the death of an idle worker is the same fault; reserve the CCR in the claim commit.
 
 ## Acceptance criteria
-- [ ] The gate row of step 3 fails on `main` and passes on the branch
+- [x] The gate row of step 3 fails on `main` and passes on the branch
 - [ ] `npx vitest run packages/drt packages/cli/test/drt-gate.test.ts` → exit 0
-- [ ] The committed DRT report (`.reports/tsl/drt/pr.json`) is unchanged by the fix: check-step 80 → exit 0
-- [ ] `node scripts/check-plan.mjs` → exit 0
+- [x] The committed DRT report (`.reports/tsl/drt/pr.json`) is unchanged by the fix: check-step 80 → exit 0
+- [x] `node scripts/check-plan.mjs` → exit 0
 - [ ] `pnpm check` exits 0
 
 ## Pitfalls
@@ -61,3 +61,24 @@ A module whose own timer ends the shared worker after its last case fails the DR
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T09:39Z · wf168-impl-T-P6-196 · in-progress → review
+- Did: `died()` in `packages/drt/src/tsrunner.ts` records the death of an idle worker as a runner fault after the last reply. It uses the text of a death in the settle (`recordSettleFault`, shared by both), because which of the two happens depends on when the oracle answers, and a report must not. The exit of a worker the runner stopped itself is of an older generation and records nothing. EL-COMP-009 §8.3 says so (revision 1.34, CCR-EL-395).
+- Tests: the old test "a process.exit from a later timer …" now expects one fault and says why; three new runner tests (settle after an idle death, the bound of the log, no fault for `close`/recycle/timeout); one gate row, `leakyExit` with an oracle 1 s late. The row has one case: with more, the timer of one call can exit during the next, which is `runner: died` by design.
+- Acceptance:
+  - Gate row on the old `tsrunner.ts` (tests of the branch, `-t 'T-P6-196|later timer after the return|answers 1 s late'`) → exit 1, 3 failed: the gate row (`expected [] to deeply equal ['fault']`), the changed test, the settle test. With the fix → passes.
+  - `npx vitest run --maxWorkers=4 packages/drt/test/{tsrunner,probe,run,effect,tsrunner.property,clock-reads}.test.ts packages/cli/test/{replay-target,drt-gate}.test.ts` → exit 0, 326 passed (load 69.5)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 80-drt-pr` → exit 0; `.reports/tsl/drt/pr.json` not touched
+  - `node scripts/check-plan.mjs` → exit 0; `--touches-diff T-P6-196` → exit 0, 6 paths, all inside
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `check-registries`, `check-links`, `check-ccr` → exit 0
+- Mutations (7 of 7 killed; run before the rebase onto `main`, `tsrunner.ts` unchanged by it):
+  - idle death not recorded → "a process.exit from a later timer …", "the settle after an idle death …"
+  - bound of the log removed → "an idle death respects the bound of the fault log"
+  - exit of a stopped worker accepted → "a worker the runner stops itself …" (and 8 more)
+  - idle worker kept after its death → the three idle tests
+  - fault placed on the next call → "the settle after an idle death …", F9 exit
+  - settle fault not recorded → F9 exit, F9 spin, F6
+  - every faulted call recorded → "a worker the runner stops itself …", F8
+- Generators: none reads the changed files.
+- Deviations: the whole `packages/drt` suite is the reviewer's (§9.2 rule 1), its box is unticked. `pnpm check exits 0`: deferred to the sentinel (§9.2). Step 80 passed against the pin; the report was not regenerated and compared byte for byte.
+- Open: none.
