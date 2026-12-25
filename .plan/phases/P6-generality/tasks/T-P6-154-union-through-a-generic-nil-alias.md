@@ -26,6 +26,7 @@ touches:
   - "proof/TsLeanProofs/MatcherUnion.lean"
   - ".reports/tsl/drt/mutation.json"
   - "spec/README.md"
+  - "spec/components/009-discriminated-unions.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
