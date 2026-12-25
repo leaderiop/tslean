@@ -9,3 +9,5 @@ export function listMember(t: [unknown, string]): string { return t[0] !== null 
 function isKey(v: unknown): v is string | number { return typeof v === "string" || typeof v === "number" }
 export function compared(xs: unknown[]): boolean { return isKey(xs[0]) && xs[0] === "a" }
 export function comparedLeft(t: [unknown, string]): boolean { return isKey(t[0]) && "a" === t[0] }
+function isWhen(v: unknown): v is Date | string { return v !== undefined }
+export function dated(xs: unknown[]): boolean { return isWhen(xs[0]) && xs[0] instanceof Date }
