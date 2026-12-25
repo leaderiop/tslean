@@ -3,7 +3,7 @@ id: T-P6-224
 title: "`T[k]` with `k: \"a\" | \"b\"` on a `const` object literal whose fields are `unknown` is refused TSL-E101"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf179-impl-T-P6-224
 claimed_at: 2026-12-25T22:20Z
 size: S
@@ -50,7 +50,7 @@ is refused: "an `unknown` value used as the operand of a cast". `literalUnionKey
 - [x] `npx vitest run packages/front/test/unknown-field-by-union-key.test.ts packages/translate/test/unknown-field-by-union-key.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A module constant that holds an `unknown` value (TSL-E101 at its declaration).
@@ -85,15 +85,15 @@ is refused: "an `unknown` value used as the operand of a cast". `literalUnionKey
 
 ### 2026-12-25T22:40Z · wf179-rev-T-P6-224 · review → in-progress (changes requested)
 - Verdict: changes requested. Every form of the Goal (a field declared `unknown`) is right; the arm rule this diff adds is general for one kind only.
-- [ ] **F1. `memberReadType` narrows an arm only when the read has exactly ONE kind** (`others.length > 0` → the declared type). A test that leaves several kinds is still refused by the translator with the same error the single-kind arms had (TSL-E512, "`T | undefined` → … has no conversion"), where `t.a` is admitted. The handoff does not say so. Refused, with `k: "a" | "b"` on a `const` literal:
+- [x] **F1. `memberReadType` narrows an arm only when the read has exactly ONE kind** (`others.length > 0` → the declared type). A test that leaves several kinds is still refused by the translator with the same error the single-kind arms had (TSL-E512, "`T | undefined` → … has no conversion"), where `t.a` is admitted. The handoff does not say so. Refused, with `k: "a" | "b"` on a `const` literal:
   - `{ a: string | undefined; b: number }`: `t[k] !== undefined ? t[k] : "none"` (`str | undefined → StringOrNumber`)
   - `{ a: string | number | undefined; b: number }`: the same test
   - `{ a: string | number | boolean; b: string }`: `typeof t[k] !== "boolean" ? t[k] : "none"`
   - `{ a: string | null | undefined; b: string | undefined }`, and both fields `string | null | undefined`: `t[k] !== undefined ? t[k] : "u"`
 
   Same cause, so it belongs here (quality rule), not in a new task. The rule is the intersection of the kinds the field holds with the kinds of the read: all held kinds kept → declared; none → no arm; one → that member; every kind of the read → the read's type; one present kind and a nil → an option of it. A throwaway prototype of exactly this in `memberReadType` admits all five, 408 Node-vs-Lean rows pass, and the tests of this task and of T-P6-23 stay green (43 passed). A strict subset of several non-nil kinds that is not the read's whole set has no declaration to name: decide it (name the union, or a located refusal) and state it in the handoff.
-- [ ] **F2.** Add Node-vs-Lean rows for these forms (translate) and arm-type rows (front), and kill a mutant of each case of the intersection. The doc comments of `memberReadType` and `literalUnionKeyedRead` ("narrowed to one kind of value") change with the rule.
-- [ ] **F3 (minor).** Replacing `unaliased(type, decls)` by `type` in `kindsOf` survives. An alias of `string | undefined` and of `string` gives the same TSIR either way (the type mapper resolves it): add a row that needs the call, or say why it stays.
+- [x] **F2.** Add Node-vs-Lean rows for these forms (translate) and arm-type rows (front), and kill a mutant of each case of the intersection. The doc comments of `memberReadType` and `literalUnionKeyedRead` ("narrowed to one kind of value") change with the rule.
+- [x] **F3 (minor).** Replacing `unaliased(type, decls)` by `type` in `kindsOf` survives. An alias of `string | undefined` and of `string` gives the same TSIR either way (the type mapper resolves it): add a row that needs the call, or say why it stays.
 - Acceptance re-run on the branch rebased onto 52408dd5f: the two task test files with `literal-union-keyed-record-access` → exit 0, 40 passed; `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158), `gen-loop-examples --check` → exit 0.
 - Gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-224` (12 paths) → exit 0; steps 10, 12, 70, 73, 74, 82, 84 → exit 0. No tracker in the diff. The pre-merge gate was not run (not approving).
 - Probes: 360 Node-vs-Lean rows on forms the fixture does not have (`switch (typeof t[k])`, a template, an element read, `satisfies`, three keys of three types, `??`, `!`, a lying predicate, enum and boolean literals, a record beside a number) → exit 0. Each `unknown` form still refused is refused for `t.a` too (`as string`, `=== 2`, `filter`, `Record<K, unknown>`, an asserted optional receiver).
@@ -126,3 +126,21 @@ is refused: "an `unknown` value used as the operand of a cast". `literalUnionKey
 - Deviations: none.
 - Open: still refused, for reasons outside the arms: `typeof` and `=== "x"` on a value that may be both nils (TSL-E500, for a parameter too); `t?.[k]` whose value may be both nils (TSL-E500); a call `t[k]()` (TSL-E213; `t.a()` is refused too, TSL-E214); two function fields whose types are written out twice instead of by one alias (TSL-E103, also with no test); a sub-union told by another tag field (row `tagOther`; `t.a` is refused too).
 - Next: the reviewer runs the pre-merge gate of §9.2 on the rebased tree.
+
+### 2026-12-25T23:52Z · wf179-rev-T-P6-224 · review → done (approved)
+- Verdict: approved. F1, F2 and F3 are closed. The rule is now the intersection of the kinds the field holds with the kinds the test left; naming the union of a strict subset, through the type mapper, is accepted.
+- Diff: `packages/front/src/lower/expr.ts`, tests, fixtures and the provenance row only; no tracker. Rebased twice onto `main`. One conflict, in `SPAWNING_TESTS` of `vitest.config.ts` (T-P6-216 added an entry at the same place): both entries kept.
+- Reviewer row (§9.2 rule 2): `mixedSecond`, a read whose `unknown` field is not the first one the key names. It kills "a callback over `t[k]` looks at the first key only", which survived every row before it.
+- Acceptance, on the rebased tree: the two task test files with both `literal-union-keyed-record-access` files → exit 0, 55 passed; with `mixedSecond` the two task files → exit 0, 38 passed. `gen-tsir-goldens --check` (53), `gen-corpus-lean --check` (158), `gen-loop-examples --check` → exit 0. `pnpm check`: deferred to the sentinel (§9.2).
+- Pre-merge gate (tree 1c3037d9f814245c787deb80b1e7efa9f175fa28):
+  - `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 239 files, 10393 passed; `packages/translate` → exit 0, 304 files, 4243 passed
+  - the static steps of §9.2 rule 3 → exit 3 (the pass of a partial run); steps 71 (both), 72, 73, 88 → exit 0
+  - source guards → exit 0, 267 passed; the eight extra files of the prompt → exit 0, 312 passed; `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-224` (12 paths) → exit 0
+  - `main` moved by plan commits only after that run: nothing to run again.
+- Probes: 40 throwaway functions the fixtures do not have (`switch (typeof t[k])`, named aliases, literal members, a generic receiver, a landing in a list and a record, a loop, two keys, `Date`, variants of three tags, a lying predicate), 226 Node-vs-Lean rows on the 28 that are emitted → exit 0. Each refused one is refused for a plain read too, except two: an optional field (refused by T-P6-23 on purpose), and `t[k] instanceof Date` beside a field of primitives, filed as T-P6-257 (the checker leaves `string & Date`; loud, another cause).
+- Mutations: 25 applied by hand, 21 killed, 4 survived: the first key only (killed now by `mixedSecond`); a variant named by its tag without the tag field, and the early return where every kind is kept (equivalent, as the implementer says; checked); the tuple guard of `receiverProperty`, which this diff only moved from T-P6-214.
+- Hub `packages/front/src/lower/expr.ts`: clean, from `git merge-tree` with T-P6-206.
+- Regenerated artifacts: none listed, none changed (R4).
+- Baseline-only: not judged (no full check, §9.2). Flakes: none.
+- Deviations: none.
