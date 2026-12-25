@@ -192,6 +192,12 @@ describe("what stays refused (T-P6-160)", () => {
     refused(e, ["mergedMissingKey", "mergedOver"], "TSL-E103")
     expect(outcome(e, "mergedWithTag")).toMatchObject({ status: "extracted" })
   })
+
+  it("a literal cast to a record that has not exactly its fields keeps its own type: TSL-E305 at the cast", async () => {
+    const e = await extracted()
+    refused(e, ["castMissing", "castExtra"], "TSL-E305")
+    for (const name of ["castMissing", "castExtra"]) expect(messages(e, name), name).toContain("structural flow of an object expression into Held")
+  })
 })
 
 describe("holdsOpenRecord (T-P6-160)", () => {

@@ -231,3 +231,21 @@ const isFullChain = (x: Chain): x is FullChain => x.v !== undefined
 export const chooseChain = (c: boolean, x: Chain, y: Chain): Chain => (c ? x : y)
 export const narrowedChain = (x: Chain): boolean => (isFullChain(x) ? x.v === "a" : false)
 export const narrowedToUnion = (x: TaggedHolder): string => (taggedAs(x) ? x.k : "")
+
+/** A literal cast to a record it lacks a field of, or has one more than, is not that record: its own type stands. */
+export interface HeldLoose {
+  readonly p: { readonly a?: string; readonly b?: string }
+}
+export interface HeldCounted extends HeldLoose {
+  readonly n: number
+}
+export const castMissing = (c: boolean): HeldCounted => {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y } as HeldCounted
+}
+export const castExtra = (c: boolean): HeldLoose => {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y, n: 1 } as HeldLoose
+}
