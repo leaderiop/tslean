@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
-import { extractProgram } from "../src/extract.ts"
+import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { CONTAINER_READS, ELEMENT_READS, STATIC_OWNERS } from "../src/lower/module-init.ts"
 import { REBINDABLE_MEMBERS, TAKING_MEMBERS } from "../src/lower/receiver-mutation.ts"
 
@@ -37,6 +37,13 @@ describe("the module-state scan's names of members are those of the rows", () =>
 })
 
 describe("the members a local builder is updated by are the rows with the `rebinds` fact", () => {
+  it("a list of records that hold an `unknown` value takes the updates of an element, not `splice`", async () => {
+    const { outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const of = (name: string) => outcomes.filter((o) => o.decl.endsWith(`#${name}`)).map((o) => [o.status, o.codes])
+    expect(of("frames")).toEqual([["extracted", []]])
+    expect(of("framesCut")).toEqual([["refused", ["TSL-E101"]]])
+  })
+
   it("by canonical owner, with the taking members among them", () => {
     expect(Object.keys(REBINDABLE_MEMBERS).sort()).toEqual(["Array", "Date", "Map", "Set"])
     expect([...REBINDABLE_MEMBERS.Array!].sort()).toEqual(["pop", "push", "shift", "splice", "unshift"])

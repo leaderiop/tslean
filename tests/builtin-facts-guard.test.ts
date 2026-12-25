@@ -239,7 +239,7 @@ describe("the facts of a call form and of a built-in member live on its catalogu
 
   it("leaves a read through the row alone", () => {
     for (const line of ["if (selected.form.typeTest !== undefined) {", "arms.push({ member, form: selected.form.id })", "const position = formById(form.id as FormId).callback?.arg", "const ids = new Set<string>()", 'if (outcome.form.k === "raw") return e', 'if (formById(e.form).unknownOperands === "inspected") return e', 'const MIXED = new Set(["Date.now", "now"])', 'const TERMS = new Map([["now", "Date.now"]])', 'const NESTED = new Set([idOf("Date.now")])',
-      'const ONE = ["pop"]', 'const NAMES = ["pop", "mine"]', 'const MIXED_KINDS = ["Reflect", "push"]', 'const OPEN = ["pop", "shift", other]', 'const COMPUTED = ["pop", shift()]', 'const HALF = ["pop", ["shift", 1]]', 'const PAIRS = new Map([[pop, "pop"], ["shift", 1]])', 'const VALUES = new Map([["a", "pop"], ["b", "shift"]])', 'const at = xs["at"]', 'const CUT = ["pop", "shift"']) {
+      'const ONE = ["pop"]', 'const NAMES = ["pop", "mine"]', 'const MIXED_KINDS = ["Reflect", "push"]', 'const OPEN = ["pop", "shift", other]', 'const COMPUTED = ["pop", shift()]', 'const HALF = ["pop", ["shift", 1], ["push", 1]]', 'const PAIRS = new Map([[_pop_, 1], ["shift", 1]])', 'const VALUES = new Map([["a", "pop"], ["b", "shift"]])', 'const at = xs["at"]', 'const CUT = ["pop", "shift"']) {
       expect(hitsOf("packages/front/src/lower/planted.ts", line)).toEqual([])
     }
   })

@@ -15,3 +15,7 @@ export const propertyIsEnumerable = (p: P): boolean => p.propertyIsEnumerable("b
 // Members of `Object` that read no key.
 export const isFrozen = (p: P): boolean => Object.isFrozen(p)
 export const isPrototypeOf = (p: P): boolean => p.isPrototypeOf({})
+// A list of records that hold an `unknown` value: an update that keeps elements or takes one out is admitted, `splice` is not.
+interface Frame { readonly value: unknown }
+export const frames = (v: unknown): number => { const list: Frame[] = [{ value: v }]; list.push({ value: v }); list.pop(); return list.length }
+export const framesCut = (v: unknown): number => { const list: Frame[] = [{ value: v }]; list.splice(0, 1); return list.length }

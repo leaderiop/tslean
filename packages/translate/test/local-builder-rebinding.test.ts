@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
-import { REBINDING_NAMES, REBINDINGS, TAKEN_ELEMENTS } from "../src/builders.ts"
+import { REBINDING_NAMES, rebindingRow, REBINDINGS, TAKEN_ELEMENTS, takenElementFn } from "../src/builders.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -99,6 +99,12 @@ describe("local builders are rebindings (T-P2-31)", () => {
     const rows = catalogueRows().filter((row) => row.facts.rebinds !== null)
     expect(named(REBINDINGS)).toEqual(rows.map((row) => `${row.ref.owner}.${row.ref.member}`).sort())
     expect(named(TAKEN_ELEMENTS)).toEqual(rows.filter((row) => row.facts.rebinds === "take").map((row) => `${row.ref.owner}.${row.ref.member}`).sort())
+  })
+
+  it("a name every object inherits is no row, as an owner or as a member", () => {
+    expect(rebindingRow("Array", "push")).toBe(REBINDINGS.Array.push)
+    expect(takenElementFn("Array", "pop")).toBe("_root_.List.getLast?")
+    expect([rebindingRow("Array", "toString"), rebindingRow("constructor", "name"), takenElementFn("Array", "toString"), takenElementFn("Array", "push")]).toEqual([undefined, undefined, undefined, undefined])
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {
