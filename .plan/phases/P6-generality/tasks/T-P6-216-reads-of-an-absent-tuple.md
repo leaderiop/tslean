@@ -3,9 +3,9 @@ id: T-P6-216
 title: "Reads of a tuple that are refused: `t?.[1]`, `t?.length`, and `t.length` where a member is `unknown`"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf177-impl-T-P6-216
+claimed_at: 2026-12-25T16:59:36Z
 size: S
 priority: normal
 depends_on: []

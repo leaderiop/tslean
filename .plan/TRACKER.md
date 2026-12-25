@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 40 |
-| `claimed` | 8 |
+| `todo` | 39 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
@@ -689,7 +689,7 @@ Sizes: S = 305, M = 269, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-213](phases/P6-generality/tasks/T-P6-213-read-of-a-record-of-unknown.md) | A property read of a `Record<string, unknown>` (`d[k]`, `d.q`) is refused TSL-E101 | front | S |  | — |  | `todo` | — |
 | [T-P6-214](phases/P6-generality/tasks/T-P6-214-unknown-field-by-a-literal-key.md) | `e["v"]` of a field declared `unknown` is refused after a test where `e.v` is accepted | front | S |  | — |  | `claimed` | wf177-impl-T-P6-214 |
 | [T-P6-215](phases/P6-generality/tasks/T-P6-215-element-of-a-narrowed-unknown-in-place.md) | `Array.isArray(v) ? show(v[0]) : ""` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value | front | S |  | — |  | `todo` | — |
-| [T-P6-216](phases/P6-generality/tasks/T-P6-216-reads-of-an-absent-tuple.md) | Reads of a tuple that are refused: `t?.[1]`, `t?.length`, and `t.length` where a member is `unknown` | translate | S |  | — |  | `todo` | — |
+| [T-P6-216](phases/P6-generality/tasks/T-P6-216-reads-of-an-absent-tuple.md) | Reads of a tuple that are refused: `t?.[1]`, `t?.length`, and `t.length` where a member is `unknown` | translate | S |  | — |  | `claimed` | wf177-impl-T-P6-216 |
 | [T-P6-217](phases/P6-generality/tasks/T-P6-217-unchecked-element-returned-as-unknown.md) | With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246 | front | S |  | — |  | `todo` | — |
 | [T-P6-218](phases/P6-generality/tasks/T-P6-218-literal-of-unknown-values-at-unknown.md) | A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]` | front | M |  | T-P6-204 |  | `todo` | — |
 | [T-P6-219](phases/P6-generality/tasks/T-P6-219-operators-over-an-unknown-value.md) | `x ?? y`, `b && x` and `xs[0]!` over an `unknown` value are refused at a place typed `unknown` | front | M |  | T-P6-204 |  | `todo` | — |
