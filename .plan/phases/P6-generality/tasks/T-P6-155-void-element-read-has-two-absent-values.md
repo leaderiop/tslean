@@ -3,7 +3,7 @@ id: T-P6-155
 title: "An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf151-impl-T-P6-155
 claimed_at: 2026-12-25T00:10Z
 size: S
@@ -84,3 +84,19 @@ On `[undefined]` Node gives `0`, `1`, `1`; the emitted Lean gives `9`, `9`, `9`.
   2. `at` and `Map#get` over `void` are checked on the emitted text, not by a `#guard`: the model takes them by name, so nothing evaluates. For `Map#get` this is new. It was modelled, with the wrong value, and is now an external, as it is over `Map<string, undefined>`. The comparison is right, but such a function is no longer computed in Lean.
 - Open: none filed. A callback that returns a number where `void` is expected (`after(() => n)`) is refused `TSL-E512`, so the value of a `void` is `undefined` there.
 - Next: the reviewer runs the front and translate suites (§9.2 rule 3).
+
+### 2026-12-25T01:41Z · wf151-rev-T-P6-155 · review → in-progress (changes requested)
+- Verdict: the rule in `mapUnion` is right and stays. On the present `main` the task's own test fails, because T-P6-134 (merged during this review) gave `find` a narrowing step that does not know an element which is itself `undefined`.
+- Findings:
+  - [ ] **F1.** `elementNarrowing` (`packages/translate/src/expr.ts`, the branch `held.k === "option"` with `isNilType(kept)`) emits `match found with | none => pure () | _ => failModel`. Over a `void[]` or an `undefined[]` the row returns `some ()` for a found element, so a program that Node completes fails the model: `found([undefined])`, `found([undefined, undefined])`, `callbackRuns([undefined], 1)`. No wrong value, but the value is lost. On `main` without this branch `undefined[]` fails the same way, so no test there shows it. An option of `undefined` whose payload is `undef` or `void` holds only `undefined`, so each value narrows to `()`. Tried here, not committed: before the `isNilType(kept)` line, when `kept` is `undef`, `held.none` is `undef` and the payload resolves to `undef` or `void`, return `() => "pure ()"`; all 5 tests then pass. Take the hub share of `expr.ts` on `main` first (T-P6-164 holds the other one).
+  - [ ] **F2.** Add the row `foundUndef(ys: undefined[])` (`ys.find((y) => y === undefined)`): it fails on `main` and pins the `undef` half of F1. Show that removing each half of the new condition fails a row.
+- Done by the reviewer on this branch (rebased onto b1c3519a5):
+  - Rows `optionalField` (an optional field whose alias admits `undefined`), `chainedField` and `genericField`: each shape gave the wrong value without the rule.
+  - `packages/translate/test/callee-option-unwrap.test.ts` (touches amended on `main`) pinned `(none : (Option Unit))` for `cb?.()`. The implementer had not run it; the translate suite found it. It now asserts `()` in the absent arm and the callback's own value in the present one. Its Node rows are unchanged and pass.
+  - `fixtures/README.md`: the row lacked its state column.
+- Not recorded by the implementer: an omitted `x?: void` argument was accepted and is now refused `TSL-E500`, as `x?: undefined` always was. Loud; filed as T-P6-165.
+- Mutants of the rule, 7 of 7 killed by `void-element-reads.test.ts`: rule removed; `void` half removed; `undef` half removed; no test of `none`; `none !== "null"`; returns `null`; returns `some`.
+- Probes: about 85 further functions in Node and in Lean, with and without the rule (fields, tuples, generics, function types, aliases, `?.`, `switch`, spread, rest): no wrong value with the rule. Those with no emission or no interpretation (externals) are not evidence.
+- Gates before T-P6-134 landed: `packages/front` suite → exit 0, 225 files, 10128 passed; `packages/translate` suite → 1 failure, the stale assertion above, since corrected; the static steps, 53, 71 (both), 72, 73, 74 and 88 → exit 3, their pass; the `spec` scripts, `--touches-diff` → exit 0; the §9.2 list → 312 passed.
+- After it: `packages/translate` suite during the rebase → 2 failures, F1 and the assertion not yet replayed. **The next review repeats the pre-merge gate on the final tree.**
+- Hub: not held by this task yet. Regenerated artifacts: unchanged.
