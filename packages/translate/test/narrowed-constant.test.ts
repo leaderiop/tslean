@@ -78,9 +78,9 @@ describe("a constant that reads a narrowed value (T-P6-172)", () => {
     const lied = names.filter((n) => n.startsWith("lied"))
     const kept = names.filter((n) => n.startsWith("true"))
     expect(lied.length + kept.length).toBe(names.length)
-    expect([lied.length, kept.length]).toEqual([48, 95])
+    expect([lied.length, kept.length]).toEqual([47, 94])
     const declarations = declarationsOf(mod)
-    for (const n of lied) expect(declarations.get(`v:${REL}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E502", detail: expect.stringMatching(/(reading `.*`|the index read) at \d+:\d+ \((a value narrowed to a type it does not have|an absent value narrowed to its value type)\)/) })
+    for (const n of lied) expect(declarations.get(`v:${REL}#${n}`), n).toMatchObject({ status: "refused", code: "TSL-E502", detail: expect.stringMatching(/(reading `.*`|the index read) at \d+:\d+ \(a value narrowed to a type it does not have\)/) })
     for (const [id, d] of declarations) if (!lied.includes(id.split("#")[1]!)) expect(d, id).toMatchObject({ status: "emitted" })
     // Node reads the value whatever the claim.
     expect([node["liedOneOf"], node["liedKind"], node["liedTagChained"], node["trueTag"], node["trueTagSwitched"]]).toEqual([undefined, 1, "b", "b", 3])

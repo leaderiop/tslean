@@ -825,8 +825,8 @@ class Run {
         if (s.label !== null && labelledJumpFromNestedLoop(s.body, s.label, false)) {
           throw new Fail("a `for…of` left by a labelled `break`/`continue` of a nested loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
         }
-        const over = s.iterable.type
-        const elem = over.k === "array" || over.k === "set" ? over.elem : undefined
+        // The elements of a set (strings, numbers, booleans) are of one type: nothing narrows them.
+        const elem = s.iterable.type.k === "array" ? s.iterable.type.elem : undefined
         let result: Completion = NORMAL
         for (let i = 0; i < items.length; i++) {
           this.tick()

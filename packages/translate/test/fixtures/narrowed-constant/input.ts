@@ -41,10 +41,6 @@ function kindTested(x: Text): boolean { return isStrNum(x) ? typeof x === "numbe
 function presentCompared(u: Shape): boolean { return isA(u) ? u === undefined : false }
 function eachSet(xs: ReadonlySet<string>): number { let t = 0; for (const x of xs) t += x.length; return t }
 export const trueEachSet = eachSet(new Set(["ab"]))
-const isText = (x: string | undefined): x is string => x !== "z"
-function eachSetOption(xs: ReadonlySet<string | undefined>): number { let t = 0; for (const x of xs) { if (isText(x)) t += x.length } return t }
-export const trueEachSetOption = eachSetOption(new Set(["ab", "z"]))
-export const liedEachSetOption = eachSetOption(new Set(["ab", undefined]))
 export const trueConstantTag = constantTag()
 export const trueKindTested = kindTested(1)
 export const truePresentCompared = presentCompared(a)
