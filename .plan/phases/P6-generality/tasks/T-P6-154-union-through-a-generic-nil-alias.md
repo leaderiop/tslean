@@ -3,7 +3,7 @@ id: T-P6-154
 title: "A union reached through a generic alias of a nil (`type M = Maybe<U>`) is a second declaration, and `v.n ?? d` at it is refused (TSL-E512)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf171-impl-T-P6-154
 claimed_at: 2026-12-25T10:10Z
 size: S
@@ -72,9 +72,9 @@ export const orElse = (v: A10, d: A10): A10 => (v.k === "x" ? v.n ?? d : d)
 2. Follow the alias when its target without the nils carries the name of a declared union. The `touches` list is a first guess: list the exact files in the claim commit.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/generic-nil-alias.test.ts packages/translate/test/generic-nil-alias.test.ts` → exit 0, red before the fix: the TSIR types, and Node-vs-Lean rows with the nil and a present value
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/generic-nil-alias.test.ts packages/translate/test/generic-nil-alias.test.ts` → exit 0, red before the fix: the TSIR types, and Node-vs-Lean rows with the nil and a present value
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -82,3 +82,32 @@ export const orElse = (v: A10, d: A10): A10 => (v.k === "x" ? v.n ?? d : d)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T14:45Z · wf171-impl-T-P6-154 · in-progress → review
+- Did: one rule replaces the by-name mapping of union aliases and `unionAliasBesideNils`. The members of a union of object types, without the nils, decide its declaration (`declaredUnionOf`, `packages/front/src/types/map-type.ts`), whichever alias, generic, chain, `NonNullable`, `Exclude`, conditional, `NoInfer`, indexed access, intersection or in-place spelling reaches it. When several aliases have the same members: one that spells them, then one that adds no nil, then the first in the source. `mapType` and `mapAliasTargetNode` (`types/naming.ts`) ask it for every type and every alias target.
+- Removed, as the rule covers them: `unionAliasBesideNils`, `unionAliasOf`, `isNilableUnion`, the name path of `mapType`, the "prints as its own name" shortcut of `mapDiscriminatedUnion`.
+- Neighbouring forms with the same cause, fixed here: a union recursive through `U | null` written in place (`TSL-E118` before); unions of the same interfaces in another order; `Maybe<U> & {}` (`TSL-E108` before); an alias of a generic instance; a use of a union refused `TSL-E109`, which some spellings still accepted; a variant record located at an earlier use instead of its member node; the alias of an Effect `Schema.Union` type, refused `TSL-E103` by the text mapper while its values mapped.
+- Red first: with `main`'s two source files, 14 of the 15 tests written then fail (the other is the namespace control). The example of the task gave `A11` as a second declaration.
+- Acceptance:
+  - `npx vitest run packages/front/test/generic-nil-alias.test.ts packages/translate/test/generic-nil-alias.test.ts` → exit 0 (run with 16 other files after the last rebase: 18 files, 604 passed)
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0. Changed files, all from the two `ValueRef` aliases: 2 goldens and the manifest (names, spans, two refusals fewer), the `MatcherUnion` and `SchemaUnionWidening` corpus files (names and source maps), and the two proofs that spell those names
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, spec `check-registries`/`check-links`/`check-ccr` → exit 0; `run-check.mjs --step` 10 11 12 13 60 70 71 (both) 72 73 74 75 76 79 82 83 84 85, and 80 86 88 → exit 3 (its pass). 77, `80-lake-oracle` and 89 → exit 0 before the last rebase
+- Affected tests: 441 files of `front`, `translate`, `cli` and `tests/` → 13652 passed, 4 failed in one file (see Flakes). Run before the last rebase; the 18 files above after it
+- Regenerated artifacts (R4), in order goldens → corpus → digest. Claims part: `declarations` 409 → 407 and `extractionRefused` 10 → 8 (the two aliases); verdict, steps, register and the 956 theorems unchanged. `pr.json` re-pinned: module hashes and type names in reasons only, every count as before; step 80 passes against it
+- DRT mutation (D-22 M3): `node scripts/drt-mutation.mjs --jobs 3` → exit 0: "600 mutants: killed 416 (4 by the nightly profile), survived 0, equivalent 6, uncompared 171, outside-only 5, unreachable 2, stillborn 0, errors 0; score 100 %". Every mutant has the status and the counts of the report on `main`. Run at an earlier commit of this branch with the same corpus hash 6d6f888669230b27; `--check-fresh` → exit 0 on this tree
+- Census: qadi `refused` 540 → 539 (`Matcher.ts#ValueRef` is mapped); three other aliases of a Schema union carry their member's own code (`TSL-E118`, `TSL-E104`) in place of `TSL-E103`. Generality census unchanged
+- Tree: 6cee5d8d10901bfc27d5a5051c6c7e14bdc1d5aa before this entry; base 23dffe1f04f414ef14f847f010ec6b58bbc00758
+- Baseline-only: not applicable (no full check, §9.2)
+- Mutants (`.tmp/mut.py`), 22 on the final rule, 20 killed, by `generic-nil-alias` unless named: M1 `mapType` ignores the members; M2 alias target ignores them; M3/M4 no / every target declares; M5 an intersection declares; M6 name and M7 target not compared; M8 spelling and M9 nil preference ignored; M10 parentheses and M11 unions not entered; M14 members in the given order; M15 no guard before the collection; M17 a generic alias in the table; M18 a refusal not consulted; M19, M20, M21 the site of a variant record; M23 no alias spells the members (`alias-chains`); M24 the rule for union and intersection nodes only (`nilable-union-alias`).
+  - Survivors, equivalent: M12 (one member) and M13 (members that are no object types). An alias's name is read only by the discriminated union, which needs two or more object members, so only the wording of a refusal could differ. M16 and M22 survived on an earlier version and their code was deleted.
+  - M8 to M23 except M18 and M19 ran before the last source change (`63b1e6a6a` in the first numbering), which did not touch their lines.
+- Hubs: none held
+- Flakes: `packages/front/test/thrown-type-long-chain.test.ts`, 4 tests, the extraction answered no module at a 5-minute load of 48; alone 11 of 11 runs pass at load 38 to 46. Its source has no type alias, so the rule returns before it reads anything. One census run reported `Identity.ts` `extraction-failed`; the next run and two replays of step 71 did not
+- Deviations:
+  1. `estimate miss`: `touches` grew by 6 plan commits, mostly regenerated files, reports and tests that pinned the old refusals.
+  2. The goldens, the corpus and one run of the qadi census were regenerated in the worktree before the plan commit that lists them (§6 step 3 asks for the reverse order). Nobody held the files, and the census file was restored and made again after its commit.
+  3. Tests changed with their meaning: `schema-tagged-struct`, `schema-nested-record`, `synthesized-names` and `adapter-effect` pinned `TSL-E103` for aliases the checker resolves. Four of those aliases are now built and read against Node in Lean; `OU`, `MU` and `XU` stay refused.
+  4. In the panic register two entries were removed with their source lines, and three named kills added.
+- Open: T-P6-212 filed (the text mapper of a Schema union is no longer reached). Unchanged and loud: a union distributed over an intersection (`Base & (A | B)`), `TSL-E103`.
+- Next: a reviewer may probe unions of classes and of imported interfaces under two aliases, and must sample the DRT mutants (§9).
