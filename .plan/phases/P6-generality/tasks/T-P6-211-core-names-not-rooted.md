@@ -124,7 +124,7 @@ Lean resolves `Option.bind` inside the enclosing namespaces first, so beside a m
   - `node scripts/run-check.mjs --step` with the 17 static steps of §9.2 rule 3 → exit 3 (its pass), all ok
   - `pnpm check` exits 0: deferred to the sentinel (§9.2)
   - The DRT, digest, goldens, loop-example and static-step runs were made before the rebase, over plan commits only.
-- Mutants: 26 run, 25 killed, 1 equivalent.
+- Mutants: 24 run, 23 killed, 1 equivalent. "The vocabulary never asked" survived at first; the row with `Hashable` put in the emitted text was added and kills it. Not mutated: the new report of a text that starts with no `def`, which no fixture and no corpus file reaches.
   - `Repr`, `BEq`, `Except` each out of the vocabulary → the Lean test and the text test of `core-heads`, and the pin; the first two also → "the same in every kind of type declaration …"
   - `deriving Repr, BEq, Hashable` in `typeof-unions.ts`, and in `type-decls.ts` → "the same in every kind …"
   - another name for the kind of an `opaque`, the `Option` of a union's helper and of a `typeof` union's, its `none`, the type of a constructor, `Except` in the decoder → the same test (two of them the corpus test too)
