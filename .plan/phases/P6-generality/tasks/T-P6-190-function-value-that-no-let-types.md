@@ -3,7 +3,7 @@ id: T-P6-190
 title: "A function in an expression with no local, and a function handed on inside a try that carries locals, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf174-impl-T-P6-190
 claimed_at: 2026-12-25T11:10Z
 size: S
@@ -74,9 +74,9 @@ An inline callback is accepted there (`[pos(v)].map((n) => h(n))`): its body lif
 2. Ascribe an open value where it stands, and hand a function on in a carrying block through its lift. Any other text stays as it is.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/function-value-in-place.test.ts` → exit 0: Node against the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rules are killed
+- [x] `npx vitest run packages/translate/test/function-value-in-place.test.ts` → exit 0: Node against the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rules are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -84,3 +84,34 @@ An inline callback is accepted there (`[pos(v)].map((n) => h(n))`): its body lif
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T13:06Z · wf174-impl-T-P6-190 · in-progress → review
+- Did, three rules:
+  - **A value read in place carries its type** (`emitOperand`, `typedFunctions` in `expr.ts`): an operand that is tested, compared, measured or taken out of a tuple, whose functions leave their error type open, is ascribed, or held by a typed name when it has bindings. The same for a `for…of` iterable nothing in the loop types (judged by T-P6-177's rule for a local), a discarded library call, each copy of a receiver a row writes twice (`slice` with no end), the left operand of `??` when only the right one is typed, and a library callback that only throws. A `??` with a right operand of several lines puts it in parentheses (the syntax error).
+  - **A carrying `try` hands functions on at the declared error type** (`atDeclaredError`): a call that takes or gives a function is emitted as `(f h x : TsLean.JsResult E _)` and the block lifts it. The scope says it is in such a block (`carrying`). `functionUses` follows: only a direct call of a local is at the block's own error type.
+  - **A local is ascribed** also when a `try` carries it before a use types it, and when its text has the declared error type through its own parameter or a field.
+  - A module constant whose type holds no function is emitted at `_root_.Empty`, not at an unbound `ε` (`[(n) => n].length` in a constant).
+  - `opensErrorType` and its helpers moved from `stmt.ts` to the new `open-functions.ts`, which both emitters read; the second `holdsFunction` in `expr.ts` is gone.
+- Red first: Lean rejects 125 of the 210 exports of the new fixture with main's translator, none of the `fixed…` controls, and none at all with this branch. Every function of the task is a row. Two of them were already accepted on main: `sliced` with `pos` (`fixedSliced`; with a generic function it is rejected, `slicedGeneric`) and `optionBeforeUse` (since T-P6-192 the `match` has a type; two bare names were still rejected, `nzNames`).
+- Acceptance:
+  - `npx vitest run packages/translate/test/function-value-in-place.test.ts` → exit 0, 4 passed (ran with the affected tests below)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below
+  - `pnpm check`: not run, deferred to the sentinel (§9.2); left unticked for the reviewer
+- Affected tests, on the rebased tree: `npx vitest run --maxWorkers=4` over the files of `packages/translate/test` named after const, try, callback, lambda, stmt, logic, nullish, chain, option, emit, loop, slice or mutation, the neighbours (`open-function-types`, `uncalled-local-function`, `declaration-scope`, …), the source guards, `spread-calls`, `tests/vitest-projects.test.ts` and `tests/check-plan.test.ts` → exit 0, 116 files, 2644 passed.
+- Text of accepted programs: main's translator and this one over the 268 fixture projects of translate, cli, drt and smt differ in the new fixture and in `open-function-types` only.
+- Cheap gates, on the rebased tree: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-190`, `node --experimental-strip-types scripts/gen-loop-examples.mjs --check`, `node scripts/drt-mutation.mjs --check-fresh` → exit 0 each; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` with the ten static steps of §9.2 rule 3 and `74-corpus-lean` → exit 0.
+- Tree: a43ef765c49e9e0d968913efb04575481fc60cc5 (commit 116fd2e20, base d193d35a1, before this entry).
+- Mutations, by hand, each against `function-value-in-place`, `open-function-types` and `declaration-scope` with the real compiler: 63 mutants, 63 killed. Rows were added for the first survivors, and the rules no program reaches were removed (an operand of a library call whose result holds no function, an external call in a `try`: TSL-E239). After the rebase the 7 mutants of the lines changed then ran again, 7 killed. By killing test:
+  - "every row agrees with Node …": `typedFunctions` off; `emitOperand` off at `===`, a field, `typeof`, a condition, a tuple; the iterable; the copies of a receiver; the left of `??` (never, and in the option form); the type and the parentheses of the `??` match; the call pinned never, for library calls, for chains, in the body, the handler, the finalizer; arguments or result not read; `carriedOpen` off or without copies; the own parameter; the field; a constant, an index, a `??` not open; a throwing callback and its landed result
+  - "a value read in place carries its type …": the ascription where a use gives the type (an operand of numbers, the left of `??` always or for `||`, a `let` after a mapped or an earlier use, a discarded literal, parameter or call, a throwing argument of a program function), twice, or on one copy; `ε` or `Empty` for every constant
+  - "in a block of a carrying `try` …": the call pinned outside a `try`, in a lambda, in a `try` that carries nothing, for a local or a fixed function, or for a call that hands no function on
+- Baseline-only: yes for the runs above (no failure at all); no full check and no package suite (§9.2).
+- Regenerated artifacts: unchanged. hub packages/translate/src/expr.ts: clean (`git merge-tree` with `tsl/T-P6-210-optional-list-of-unknown`). The rebase met T-P6-207 in `expr.ts` (the left operand of `??`): one line, both changes kept.
+- Flakes: none.
+- Deviations:
+  1. "Any other text stays as it is" does not hold for one class: in a carrying `try` every call that hands a function on is pinned, also one Lean accepted (`[pos(v)].map((n) => h(n))`), and a local called there directly and then handed on is ascribed. One rule for all function values needs no guess about what an argument's text holds. Two rows of T-P6-177's fixture change class for it and are renamed (`tryArgument`, `fixedTryAfterInline`). No corpus text changes.
+  2. `carrying` is the one optional field of `DeclarationScope`: `model-run.ts`, held by T-P6-209, builds a scope of its own. A scope that leaves it out gives a program Lean rejects, never a wrong value.
+  3. Touches amended twice on main before the edits: `scope.ts`, `open-functions.ts` (new), `declaration-scope.test.ts`, `open-function-types/input.ts`.
+- Open: none. No limit found was left.
+- Next: the reviewer runs `packages/translate` once (§9.2 rule 3).
