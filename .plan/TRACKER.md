@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 27 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 535 |
+| `done` | 536 |
 | `dropped` | 19 |
 | **total** | **599** |
 
@@ -628,7 +628,7 @@ Sizes: S = 259, M = 257, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-152](phases/P6-generality/tasks/T-P6-152-conditional-of-one-variant-and-both-nils.md) | A conditional whose arms are a variant of a tagged union, `null` and `undefined` is refused at `U \| null \| undefined` (TSL-E512) | translate | S |  | T-P6-139, T-P6-140 |  | `done` | wf152-impl-T-P6-152 |
 | [T-P6-153](phases/P6-generality/tasks/T-P6-153-set-spread-beside-a-nil.md) | A `Set` spread beside a `null` or `undefined` item emits Lean that does not build | translate | S |  | T-P6-112 |  | `todo` | — |
 | [T-P6-154](phases/P6-generality/tasks/T-P6-154-union-through-a-generic-nil-alias.md) | A union reached through a generic alias of a nil (`type M = Maybe<U>`) is a second declaration, and `v.n ?? d` at it is refused (TSL-E512) | front | S |  | T-P6-139 |  | `todo` | — |
-| [T-P6-155](phases/P6-generality/tasks/T-P6-155-void-element-read-has-two-absent-values.md) | An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node | translate | S | ★ | T-P6-138 |  | `claimed` | wf151-impl-T-P6-155 |
+| [T-P6-155](phases/P6-generality/tasks/T-P6-155-void-element-read-has-two-absent-values.md) | An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node | translate | S | ★ | T-P6-138 |  | `done` | wf151-impl-T-P6-155 |
 | [T-P6-156](phases/P6-generality/tasks/T-P6-156-undefined-initialiser-of-an-optional-local.md) | `const x: number \| undefined = undefined` emits `let x := none`, whose type Lean cannot infer | translate | S |  | T-P6-138 |  | `done` | wf152-impl-T-P6-156 |
 | [T-P6-157](phases/P6-generality/tasks/T-P6-157-queue-waits-for-memory.md) | The heavy-run queue starts a run only when the machine has memory for it | process | S | ★ | T-P6-136 |  | `done` | wf149-impl-T-P6-157 |
 | [T-P6-158](phases/P6-generality/tasks/T-P6-158-tag-test-of-another-discriminant.md) | `k._tag === "q"` on a union discriminated by another field (`kind`) compares the `kind`, a wrong value | translate | S | ★ | T-P6-145 |  | `done` | wf152-impl-T-P6-158 |
