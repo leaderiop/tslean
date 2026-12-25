@@ -87,6 +87,6 @@ The row of `TSL-E113` in spec 008 already tells the user to key by "a string-lit
 - Hubs: none held
 - Flakes: none
 - Evidence: this branch
-- Deviations: (1) touches amended on `main` before the edit of each: `naming.ts` (`isMapKey` and the alias spelling live there), the annotated-constructor fixtures, spec 015 and 016 (each stated the lifted limit). (2) the `SPAWNING_TESTS` entry of the new test.
+- Deviations: (1) touches amended on `main`: `naming.ts` (`isMapKey` and the alias spelling live there), the annotated-constructor fixtures, spec 015 and 016 (each stated the lifted limit). §6 step 3 order was missed for `naming.ts`: the first amend script stopped on a false match (`open-function-types/**` of T-P6-177), the uncommitted edit was made all the same, and the amend landed minutes later, before any commit; no active task held the file. (2) the `SPAWNING_TESTS` entry of the new test.
 - Open: T-P6-194 (critical-path, older than this task): the TSIR of a TypeScript string enum holds its member names, not its values, so the codec rejects every real value of `enum Color { Red = "red" }`, now as a map's key too, as already alone and in a set. Emitted Lean is not affected. T-P6-195: get-then-push over an enum key.
 - Next: the reviewer runs the pre-merge gate of §9.2 (suites of `packages/front` and `packages/translate`).
