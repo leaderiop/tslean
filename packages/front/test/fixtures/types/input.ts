@@ -48,7 +48,7 @@ export interface BadKeyMap {
   m: Map<Point, number>
 }
 
-export type BadUnion = string | Point | MapTree
+export type BadUnion = string | Point | readonly Point[]
 
 export type Tpl = `id-${number}`
 

@@ -1,14 +1,16 @@
 import type { Diagnostic } from "@ts-lean/tsir"
-import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, typeofTagOfMember, variantName } from "@ts-lean/tsir"
+import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, isUnknownType, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
+import { refuse } from "../diagnostics.ts"
+import { accessorRefusal } from "../ownership/realm.ts"
 import { dataClassOfType, mapEffectType } from "../adapters/effect.ts"
 import { caches, checkpointTypeMap, declareType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
+import { absentKinds, anonymousRecordIdentity, canonicalJson, capitalize, declIdOrRefusal, exactPropertyName, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, namesAType, numberLiteralMember, passthroughField, propertyNameOf, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyOf, symbolKeyRefusal, synthesizedIdentity, synthesizedName, typeArgumentsOf } from "./naming.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, mapObject, mapTuple, namedUnionOf } from "./structural.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey } from "./classes.ts"
 import { schemaMemberShape } from "./schema.ts"
@@ -503,7 +505,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
     const group = groups.get(tag)
     if (group === undefined) continue
     if (tag === "record") {
-      const member = mapRecordMember(ctx, group[0]!, parts, at, depth)
+      const member = mapRecordMember(ctx, group, parts, at, depth)
       if (member === undefined || isDiagnostic(member)) return member
       members.push(member)
       continue
@@ -545,18 +547,19 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   return { k: "ref", decl: identity.id }
 }
 
-/** Whether the parts beside the one record candidate leave the union to {@link mapTypeofUnion} (T-P6-108): exactly one object
- * part that is neither an array nor a `Date`; no array beside it (its `typeof` is the record's, and a record typed with an
+/** Whether the parts beside the record candidates leave the union to {@link mapTypeofUnion} (T-P6-108): one object part that is
+ * neither an array nor a `Date`, or several, which {@link mapRecordMember} merges (T-P6-160); no array beside them (its `typeof` is the record's, and a record typed with an
  * array's own members holds one); a `Date` alone in its group; and no bigint literal, which has no form alone either. String
  * and number literals map as a union of them alone does (T-P6-109), so what a `typeof` test leaves has the member's type. */
 function recordBeside(ctx: TypeMapContext, groups: ReadonlyMap<MemberKind, readonly CheckerType[]>): boolean {
   const objects = groups.get("object") ?? []
-  if (groups.get("record")!.length !== 1 || !objects.every((part) => dateCandidate(ctx, part))) return false
+  if (!objects.every((part) => dateCandidate(ctx, part))) return false
   return !groups.get("bigint")?.some((part) => ctx.adapter.typeFacts(part).has("literal"))
 }
 
 /** The record member of a union of primitive members (`string | Options`, `string | Date | Options`, `Date | Options`;
- * T-P6-108, `tsir/0.18`): the one other object part, when it maps to a record. `undefined`, with the mapping rolled back,
+ * T-P6-108, `tsir/0.18`): the one other object part, when it maps to a record, or the record of several with no tag
+ * ({@link mapUntaggedRecords}, T-P6-160), which is what the union of them alone maps to. `undefined`, with the mapping rolled back,
  * when it maps to anything else (a `Map`, a function type, a plain-object dictionary); the record's own refusal when it has
  * one, so the declaration is refused for what is wrong with the record.
  *
@@ -565,19 +568,101 @@ function recordBeside(ctx: TypeMapContext, groups: ReadonlyMap<MemberKind, reado
  * value, not for the type: such a record is refused `TSL-E103`, as is one the checker cannot answer about. What no member
  * type says (a `Date` or a function that holds the record's fields) is refused in verified code (`TSL-E305`) and assumed
  * away at the boundary by a reliance located at each test (spec 007 §6, *The record member of a union*). */
-function mapRecordMember(ctx: TypeMapContext, part: CheckerType, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
+function mapRecordMember(ctx: TypeMapContext, records: readonly CheckerType[], parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
   const checkpoint = checkpointTypeMap(ctx)
-  const mapped = mapType(ctx, part, at, depth + 1)
+  const mapped = records.length === 1 ? mapType(ctx, records[0]!, at, depth + 1) : mapUntaggedRecords(ctx, records, at, depth + 1)
   // A record whose fields are being mapped (`interface Tree { of: string | Tree }`) or of another module is not declared
   // here yet; the program's decoder checks every record member against its declaration.
-  if (isDiagnostic(mapped) || mapped.k !== "ref" || (caches(ctx).decls.get(mapped.decl)?.k ?? "record") !== "record") {
+  if (typeof mapped === "string" || isDiagnostic(mapped) || mapped.k !== "ref" || (caches(ctx).decls.get(mapped.decl)?.k ?? "record") !== "record") {
     rollbackTypeMap(ctx, checkpoint)
-    return isDiagnostic(mapped) ? mapped : undefined
+    return typeof mapped !== "string" && isDiagnostic(mapped) ? mapped : undefined
   }
-  const flowing = parts.find((other) => other !== part && certain(() => ctx.adapter.isAssignable(other, part)) !== false)
-  if (flowing === undefined) return mapped
-  const [value, record] = [flowing, part].map((type) => certain(() => ctx.adapter.typeText(type)))
-  return typeDiagnostic(ctx, "TSL-E103", at, `${parts.map((p) => certain(() => ctx.adapter.typeText(p))).join(" | ")}: a value of type \`${value}\` is assignable to \`${record}\`, so a value typed \`${record}\` may be one and no run-time test decides the member`)
+  for (const part of records) {
+    const flowing = parts.find((other) => !records.includes(other) && certain(() => ctx.adapter.isAssignable(other, part)) !== false)
+    if (flowing === undefined) continue
+    const [value, record] = [flowing, part].map((type) => certain(() => ctx.adapter.typeText(type)))
+    return typeDiagnostic(ctx, "TSL-E103", at, `${parts.map((p) => certain(() => ctx.adapter.typeText(p))).join(" | ")}: a value of type \`${value}\` is assignable to \`${record}\`, so a value typed \`${record}\` may be one and no run-time test decides the member`)
+  }
+  return mapped
+}
+
+/** Records with no tag (`{ date: S; time: S } | { date: S } | { time: S }`, T-P6-160): one record of every member's fields, each
+ * optional unless every member requires it, or the reason (a string) the union has none, or the refusal of a member or a field.
+ *
+ * The record is OPEN (`exact: false`): a value typed `{ date: S }` may hold a `time` of any type, which the type of no member
+ * excludes and the record's own field does not say. So an optional field of it is never handed to a type that declares the
+ * field: `nonRecordFlow` (`ownership/exact.ts`) refuses that flow whatever the value's origin. TypeScript itself reads only
+ * the fields every member declares, until a test narrows the value.
+ *
+ * The rules, each a condition for the record to hold what the union says:
+ * - any two members are told apart by the presence of a field: one requires a field the other does not declare;
+ * - a field several members declare has one type and one optionality in them, so no read of a field narrows the union, and the
+ *   one field of the record has the type of the member's;
+ * - a field some member leaves out admits no nil, or absent and present-with-a-nil would be one value of the record;
+ * - a member is a plain record: no class, whose prototype supplies fields, and nothing {@link mapType} maps to another form. */
+function mapUntaggedRecords(ctx: TypeMapContext, members: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | string {
+  const textOf = (type: CheckerType): string => `\`${certain(() => ctx.adapter.typeText(type))}\``
+  const tables: ReadonlyMap<string, SymbolRef>[] = []
+  for (const member of members) {
+    const symbol = certain(() => ctx.adapter.typeSymbol(member))
+    if (symbol !== undefined && ctx.adapter.symbolFacts(symbol).has("class")) return `${textOf(member)} is a class`
+    tables.push(new Map(certain(() => ctx.adapter.properties(member)).map((prop) => [ctx.adapter.symbolName(prop), prop] as const)))
+  }
+  const optional = (prop: SymbolRef): boolean => ctx.adapter.symbolFacts(prop).has("optional")
+  const requiresOther = (own: ReadonlyMap<string, SymbolRef>, other: ReadonlyMap<string, SymbolRef>): boolean => [...own].some(([name, prop]) => !optional(prop) && !other.has(name))
+  for (const [i, own] of tables.entries()) {
+    const j = tables.findIndex((other, k) => k > i && !requiresOther(own, other) && !requiresOther(other, own))
+    if (j !== -1) return `no field tells ${textOf(members[i]!)} and ${textOf(members[j]!)} apart: neither requires one the other does not declare`
+  }
+  const merged = new Map<string, { readonly field: TsirField; readonly count: number }>()
+  for (const [i, member] of members.entries()) {
+    // The member's own mapping decides whether it is a record at all, and refuses it for what is wrong with it.
+    const mapped = mapType(ctx, member, at, depth + 1)
+    if (isDiagnostic(mapped)) return mapped
+    if (mapped.k !== "ref" || (caches(ctx).decls.get(mapped.decl)?.k ?? "record") !== "record") return `${textOf(member)} is no record`
+    for (const prop of tables[i]!.values()) {
+      // The members of an interface of this module are asked only when it is collected, after the aliases.
+      if (isRealmMember(ctx.adapter, prop)) return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(idName(mapped.decl), ctx.adapter.symbolName(prop)), ctx.repoRoot)
+      const symbolKey = symbolKeyOf(ctx.adapter, prop)
+      if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
+      const name = exactPropertyName(ctx.adapter, ctx, prop)
+      if (name === undefined) return inexactNameRefusal(ctx, at, "")
+      const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
+      if (propType === undefined) return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${name}`)
+      const type = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
+      if (isDiagnostic(type)) return type
+      const field: TsirField = { name, type, optional: optional(prop) }
+      const known = merged.get(name)
+      if (known !== undefined && canonicalJson(known.field) !== canonicalJson(field)) return `the members declare the field \`${name}\` with two types, or as optional in one of them only`
+      merged.set(name, { field, count: (known?.count ?? 0) + 1 })
+    }
+  }
+  const fields: TsirField[] = []
+  for (const { field, count } of merged.values()) {
+    if (count === members.length || field.optional) {
+      fields.push(field)
+      continue
+    }
+    if (absentKinds(field.type).size > 0 || isUnknownType(field.type)) return `the field \`${field.name}\`, which a member leaves out, admits \`undefined\` or \`null\` in another`
+    // As `mapPropertyField` maps an optional field: a reference is an option, any other type has its absence on the flag.
+    fields.push({ name: field.name, type: field.type.k === "ref" ? { k: "option", some: field.type, none: "undef" } : field.type, optional: true })
+  }
+  fields.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  // Asked of the merged field: one a member requires is optional here, and its absence reads `Object.prototype` (T-P6-147).
+  const inherited = fields.map((field) => inheritedFieldRefusal(ctx, field, at, "")).find((refusal) => refusal !== undefined)
+  if (inherited !== undefined) return inherited
+  // Named by its digest, as an anonymous record is: the name depends on no other union of the module.
+  const key = canonicalJson(fields)
+  const name = structuralName(synthesizedName("Untagged", fields.map((field) => field.name)), key)
+  const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+  if (isDiagnostic(id)) return id
+  const existing = caches(ctx).decls.get(id)
+  if (existing !== undefined && !(existing.k === "record" && !existing.exact && canonicalJson(existing.fields) === key)) {
+    return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
+  }
+  if (existing === undefined) caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: false })
+  noteDeclSite(ctx, id, at)
+  return { k: "ref", decl: id }
 }
 
 /** The name of a record member, as its union's name spells it. */
@@ -911,12 +996,20 @@ function mapDiscriminatedUnion(
   if (inexactTag) {
     return typeDiagnostic(ctx, "TSL-E103", at, "a tag property's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown")
   }
+  // T-P6-160: records with no tag, told apart by the presence of their fields, are one open record.
+  const beforeUntagged = checkpointTypeMap(ctx)
+  const untagged = mapUntaggedRecords(ctx, members, at, depth)
+  if (typeof untagged !== "string") {
+    if (isDiagnostic(untagged)) rollbackTypeMap(ctx, beforeUntagged)
+    return untagged
+  }
+  rollbackTypeMap(ctx, beforeUntagged)
   const failing = discriminant.failures.map((f) => `\`${f.name}\` ${f.why}`).join("; ")
   return typeDiagnostic(
     ctx,
     "TSL-E103",
     at,
-    `no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)${failing === "" ? "" : ` — ${failing}`}`,
+    `no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)${failing === "" ? `; ${untagged}` : ` — ${failing}`}`,
   )
 }
 

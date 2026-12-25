@@ -106,7 +106,7 @@ export function timeOf(x: string | Date | { getTime(): number }): boolean {
 export function twoRecords(x: string | Opts | Mutable): boolean {
   return typeof x === "string"
 }
-export function dateTwoRecords(x: Date | Opts | { readonly n: number }): boolean {
+export function dateTwoRecords(x: Date | Opts | { readonly text: string }): boolean {
   return x instanceof Date
 }
 export function besideArray(x: string | string[] | Opts): boolean {

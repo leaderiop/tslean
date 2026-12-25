@@ -122,7 +122,7 @@ export function optionalTag(o: OptionalTag): number {
 }
 
 // No discriminant: the same tag value in two members.
-export type DuplicateTag = { state: "on"; n: number } | { state: "on"; m: string }
+export type DuplicateTag = { state: "on"; n: number } | { state: "on"; n: string }
 
 export function duplicateTag(d: DuplicateTag): number {
   return d.state === "on" ? 1 : 0

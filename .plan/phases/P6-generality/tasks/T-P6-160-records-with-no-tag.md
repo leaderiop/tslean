@@ -3,7 +3,7 @@ id: T-P6-160
 title: "Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf159-impl-T-P6-160
 claimed_at: 2026-12-25T02:41Z
 size: M

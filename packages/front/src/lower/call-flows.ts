@@ -3,7 +3,7 @@ import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
 import { throughSubstitution } from "../types/substitution.ts"
-import { describeType, nonRecordFlow } from "../ownership/exact.ts"
+import { describeType, flowReason, nonRecordFlow } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
 import type { Lowered } from "./expr.ts"
@@ -975,7 +975,7 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       if (relation.k === "flow") {
         const where = relation.path === "" ? "" : ` at \`${relation.path}\``
         const given = argMapped === undefined ? certain(() => ctx.adapter.typeText(argType, at)) : describeType(argMapped, declarations(ctx.types))
-        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${given}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: the value there is ${relation.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
+        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${given}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: ${flowReason(relation.kind)} (spec 007 R-Exact, T-P3-15)` }
       }
       if (relation.k === "residual") {
         const kind = through.k === "unanswered" ? UNANSWERED : relation.kind

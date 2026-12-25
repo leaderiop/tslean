@@ -937,6 +937,8 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   if (targetDecl?.k === "record" || targetDecl?.k === "union") {
     const kind = nonRecordKind(src, decls)
     if (kind !== undefined) return { path: "", kind }
+    const undeclared = sourceUnion?.k === "record" && !sourceUnion.exact ? undeclaredField(sourceUnion, targetDecl, decls) : undefined
+    if (undeclared !== undefined) return { path: undeclared, kind: UNDECLARED_FIELD }
     if (targetDecl.k !== "record" || src.k !== "ref") return undefined
     const sourceDecl = decls.get(src.decl)
     if (sourceDecl?.k === "union") {
@@ -983,6 +985,69 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     }
   }
   return undefined
+}
+
+/** What a value is at a field a member of its union does not declare (`undeclaredField`). */
+const UNDECLARED_FIELD = "of any type"
+
+/** Why a flow `nonRecordFlow` found is refused, `kind` being what the value is there. */
+export const flowReason = (kind: string): string =>
+  kind === UNDECLARED_FIELD
+    ? "a member of the value's union does not declare the field, so the value there may be of any type (records with no tag, spec 007 §6, T-P6-160)"
+    : `the value there is ${kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them)`
+
+/** The first optional field of the open record `source` (records with no tag, T-P6-160) that `target`, or a variant of it,
+ * declares: a member of the union leaves it out, so a value typed as that member may hold anything under the name, and
+ * `target` would read it at the field's type. Another open record that leaves it optional says no more than `source`. */
+function undeclaredField(source: RecordTypeDecl, target: RecordTypeDecl | UnionTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  const targets = target.k === "record" ? [target] : target.variants.flatMap((variant) => decls.get(variant.record) ?? [])
+  return source.fields.find((own) => own.optional && targets.some((into) => into.k === "record" && into.fields.some((slot) => slot.name === own.name && (into.exact || !slot.optional))))?.name
+}
+
+/** The record a value of `type` is, or holds as the record member of its union, absent or not. */
+function heldRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
+  const at = unaliased(type, decls)
+  const held = at.k === "option" ? at.some : at
+  return recordOf(recordMemberType(held, decls) ?? held, decls)
+}
+
+/** The declared types of the locals of a body: its parameters, its bindings and those of its lambdas. */
+function localTypes(params: TsirFunction["params"], visit: (visitor: TsirVisitor) => void, decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, TsirType> {
+  const types = new Map<string, TsirType>(params.map((p) => [p.id, p.type]))
+  visit({
+    stmt: (statement) => {
+      if (statement.k === "let") types.set(statement.id, statement.type)
+      if (statement.k !== "forOf") return
+      const iterated = unaliased(statement.iterable.type, decls)
+      if (iterated.k === "array" || iterated.k === "set") types.set(statement.binding, iterated.elem)
+    },
+    expr: (expr) => {
+      if (expr.k === "lambda") for (const param of expr.params) types.set(param.id, param.type)
+    },
+  })
+  return types
+}
+
+/** The open record (records with no tag, T-P6-160) that the place `expr` reads holds, when the checker narrowed the read to
+ * another record: by an assignment (`const x: { a: S } | { b: S } = { a: s }`) or a type predicate. The model has no test
+ * for the member, so the read has no conversion. */
+function narrowedOpenRecord(expr: TsirExpr, locals: ReadonlyMap<string, TsirType>, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
+  const stored = ((): TsirType | undefined => {
+    if (expr.k === "var") return locals.get(String(expr.ref))
+    if (expr.k === "field") {
+      const receiver = unaliased(expr.obj.type, decls)
+      return slotType(receiver.k === "option" ? receiver.some : receiver, expr.name, decls)
+    }
+    if (expr.k !== "index") return undefined
+    const receiver = unaliased(expr.arr.type, decls)
+    const list = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
+    if (list.k === "tuple") return expr.index.k === "lit" ? list.elems[Number(expr.index.value)] : undefined
+    return list.k === "array" ? list.elem : undefined
+  })()
+  const held = stored === undefined ? undefined : heldRecord(stored, decls)
+  if (held === undefined || held.exact) return undefined
+  const read = heldRecord(expr.type, decls)
+  return read === undefined || read.id === held.id ? undefined : held
 }
 
 /** A short rendering of a type for a finding. */
@@ -1061,6 +1126,8 @@ export function analyzeExactness(
   const flows = programFlows(program, BUILTIN_FLOW_FACTS)
   const sitesOf = (decl: DeclId): readonly FlowSite[] => flows.get(decl)?.sites ?? []
 
+  const constantTypes = new Map(constants.map((c) => [String(c.id), c.type] as const))
+
   /** Check every reflective read and every spread in one body, and both predicates at every flow site. */
   const checkBody = (
     decl: DeclId,
@@ -1068,7 +1135,9 @@ export function analyzeExactness(
     shallowCtx: Exactness,
     deepCtx: Exactness,
     declaredExact: ReadonlySet<LocalId>,
+    params: TsirFunction["params"],
   ): void => {
+    const locals = new Map([...constantTypes, ...localTypes(params, visit, decls)])
     const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
       if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) return
       // An `unknown` value (T-P0-45) is no declared type a runtime key set could exceed: its carrier `TsLean.Unknown`
@@ -1117,7 +1186,7 @@ export function analyzeExactness(
       const found = nonRecordFlow(site.value.type, site.to, decls)
       if (found !== undefined) {
         const at = found.path === "" ? "" : ` at \`${found.path}\``
-        report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: the value there is ${found.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)
+        report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: ${flowReason(found.kind)} and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)
       }
       const missing = missingOnWidening(site.value.type, site.to, decls)
       if (missing === undefined) continue
@@ -1136,6 +1205,8 @@ export function analyzeExactness(
     // in every position (T-P0-38).
     visit({
       expr: (expr) => {
+        const open = narrowedOpenRecord(expr, locals, decls)
+        if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6, T-P6-160)`)
         for (const read of reflectiveReads(expr)) check(read.value, read.deep, "reflective operation")
         const tested = expr.k === "typeTest" ? testedRecordMember(expr, decls) : undefined
         if (tested !== undefined) {
@@ -1161,14 +1232,14 @@ export function analyzeExactness(
     const shallow = exactLocalsOf(fn, shallowFns, false, mutators, decls, shallowConsts)
     const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, consts: shallowConsts, deep: false, decls }
     const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators, decls, deepConsts)), fns: deepFns, consts: deepConsts, deep: true, decls }
-    checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact)
+    checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact, fn.params)
     exactLocalsByFn.set(fn.id, shallow)
   }
   // A module constant's initializer reflects too (`const K = Object.keys(X)`):
   // it has no locals, only the exact-result functions.
   for (const constant of constants) {
     const none: Members<LocalId> = { has: () => false }
-    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, consts: shallowConsts, deep: false, decls }, { locals: none, fns: deepFns, consts: deepConsts, deep: true, decls }, new Set())
+    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, consts: shallowConsts, deep: false, decls }, { locals: none, fns: deepFns, consts: deepConsts, deep: true, decls }, new Set(), [])
   }
 
   // Transitively: a declaration that calls (or passes as a value) a relying
