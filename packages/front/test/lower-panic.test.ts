@@ -256,7 +256,7 @@ const NAMED_KILLS: readonly NamedKill[] = [
   // The type arguments of a reference type: the array a library call returns (`arrayOf`), read 33 of the 145 reads of the line in `panic`.
   { site: "src/types/naming.ts|return certain(() => ctx.adapter.typeArguments(type))", target: "panic", read: 33, sticky: false },
   // The union parts of an unnamed union (the rest parameter of an external).
-  { site: "src/types/map-type.ts|return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, nameHint)", target: "panic-packages/rest", read: 0, sticky: true },
+  { site: "src/types/map-type.ts|const parts = certain(() => adapter.unionParts(type))", target: "panic-packages/rest", read: 0, sticky: true },
   // The `array` fact of a type, settled together with `tuple`.
   { site: 'src/types/map-type.ts|if (certain(() => facts.has("array"))) {', target: "panic-packages/rest", read: 0, sticky: true },
   // The property table of an object type.

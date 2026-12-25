@@ -3,7 +3,7 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { holdsUnknown } from "../unknown-holders.ts"
 import { UNKNOWN_TYPE, declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { CheckerAdapter, IntersectionTypeNode, Node, PropertySignatureDeclaration, SourceFile, SymbolRef, TupleTypeNode, TypeLiteralNode, UnionTypeNode } from "../tsapi.ts"
+import type { CheckerAdapter, IntersectionTypeNode, Node, PropertySignatureDeclaration, SourceFile, SymbolRef, TupleTypeNode, TypeAliasDeclaration, TypeLiteralNode, UnionTypeNode } from "../tsapi.ts"
 import type { TypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { exactLiteralText } from "../lower/literal-text.ts"
@@ -12,7 +12,7 @@ import { isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { caches, declarations, noteDeclSite } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { isNilableUnion, mapIntersection, mapNamedUnion, mapType, mapUnion, unionAliasBesideNils } from "./map-type.ts"
+import { declaredUnionOf, isNilableUnion, mapIntersection, mapNamedUnion, mapType, mapUnion } from "./map-type.ts"
 import { isOwnTopLevel } from "./classes.ts"
 import { mapSchemaTypeText, mapSchemaUnionMembers, qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
 
@@ -728,10 +728,14 @@ export function mapAliasTargetNode(
     const unionNode = targetNode as UnionTypeNode
     const members = typeArgumentsOfNodes(ctx, (targetNode as UnionTypeNode | IntersectionTypeNode).types)
     if (members === undefined) return undefined
-    // `U | undefined` is an option of `U`, as the same type written in place is, not of a second union under this alias's
-    // name (T-P6-139): narrowed, a value of it is a `U`.
-    const aliased = targetNode.kind === SyntaxKind.UnionType ? unionAliasBesideNils(ctx, targetNode) : undefined
-    if (aliased !== undefined) return mapNamedUnion(ctx, members.flatMap((member) => certain(() => ctx.adapter.unionParts(member))), at, depth, aliased)
+    // `U | undefined` is an option of `U`, as the same type written in place is, not of a second union under this alias's name
+    // (T-P6-139, T-P6-154); so is an intersection that leaves such a union (`Maybe<U> & {}` is `U`). The alias that declares the
+    // union is mapped below, from its member nodes.
+    const whole = certain(() => ctx.adapter.typeAt(targetNode))
+    const parts = whole === undefined ? [] : certain(() => ctx.adapter.unionParts(whole))
+    const union = declaredUnionOf(ctx, parts)
+    const declares = at.kind === SyntaxKind.TypeAliasDeclaration && (at as unknown as TypeAliasDeclaration).type === targetNode && union === nameHint
+    if (union !== undefined && !declares) return mapNamedUnion(ctx, parts, at, depth, union)
     if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => ctx.adapter.typeFacts(member).has("union"))) {
       // A member naming another union alias (`QadiError = EvaluationError |
       // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member

@@ -7,48 +7,48 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.MatcherUnion
 -- generated from apps/matcher-union.ts — do not edit
-/-- `RecordSubjectRef-376040968c75`: the canonical shape `Shape_path_447c30cb` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordSubjectRefᵤ002D376040968c75 := TsLeanCorpus.Shapes.Shape_path_447c30cb
-/-- `RecordSubjectIdRef-2d9b305be449`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordSubjectIdRefᵤ002D2d9b305be449 := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
-/-- `RecordResourceRef-376040968c75`: the canonical shape `Shape_path_447c30cb` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordResourceRefᵤ002D376040968c75 := TsLeanCorpus.Shapes.Shape_path_447c30cb
-/-- `RecordActionRef-2d9b305be449`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordActionRefᵤ002D2d9b305be449 := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
-/-- `RecordLiteralRef-af1ad33ac32d`: the canonical shape `Shape_value_b0489c83` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordLiteralRefᵤ002Daf1ad33ac32d := TsLeanCorpus.Shapes.Shape_value_b0489c83
-/-- `UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19 where
-  | SubjectRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75)
-  | SubjectIdRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449)
-  | ResourceRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75)
-  | ActionRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449)
-  | LiteralRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_RecordLiteralRefᵤ002Daf1ad33ac32d)
-def Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19.tsTag : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19 → TsLean.JsString
+/-- `ValueRefSubjectRef`: the canonical shape `Shape_path_447c30cb` (structural identity, T-P2-09-F4). -/
+abbrev Record_ValueRefSubjectRef := TsLeanCorpus.Shapes.Shape_path_447c30cb
+/-- `ValueRefSubjectIdRef`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
+abbrev Record_ValueRefSubjectIdRef := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+/-- `ValueRefResourceRef`: the canonical shape `Shape_path_447c30cb` (structural identity, T-P2-09-F4). -/
+abbrev Record_ValueRefResourceRef := TsLeanCorpus.Shapes.Shape_path_447c30cb
+/-- `ValueRefActionRef`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
+abbrev Record_ValueRefActionRef := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+/-- `ValueRefLiteralRef`: the canonical shape `Shape_value_b0489c83` (structural identity, T-P2-09-F4). -/
+abbrev Record_ValueRefLiteralRef := TsLeanCorpus.Shapes.Shape_value_b0489c83
+/-- `ValueRef`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
+inductive Union_ValueRef where
+  | SubjectRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef)
+  | SubjectIdRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef)
+  | ResourceRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef)
+  | ActionRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef)
+  | LiteralRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef)
+def Union_ValueRef.tsTag : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → TsLean.JsString
   | .SubjectRef _ => (TsLean.JsString.ofUtf16 "SubjectRef")
   | .SubjectIdRef _ => (TsLean.JsString.ofUtf16 "SubjectIdRef")
   | .ResourceRef _ => (TsLean.JsString.ofUtf16 "ResourceRef")
   | .ActionRef _ => (TsLean.JsString.ofUtf16 "ActionRef")
   | .LiteralRef _ => (TsLean.JsString.ofUtf16 "LiteralRef")
-def Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19.tsAs_SubjectRef : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19 → Option TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75
+def Union_ValueRef.tsAs_SubjectRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef
   | .SubjectRef v => some v
   | _ => none
-def Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19.tsAs_SubjectIdRef : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19 → Option TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449
+def Union_ValueRef.tsAs_SubjectIdRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef
   | .SubjectIdRef v => some v
   | _ => none
-def Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19.tsAs_ResourceRef : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19 → Option TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75
+def Union_ValueRef.tsAs_ResourceRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef
   | .ResourceRef v => some v
   | _ => none
-def Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19.tsAs_ActionRef : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19 → Option TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449
+def Union_ValueRef.tsAs_ActionRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef
   | .ActionRef v => some v
   | _ => none
-def Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19.tsAs_LiteralRef : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19 → Option TsLeanCorpus.Apps.MatcherUnion.Record_RecordLiteralRefᵤ002Daf1ad33ac32d
+def Union_ValueRef.tsAs_LiteralRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef
   | .LiteralRef v => some v
   | _ => none
 structure Record_MatcherEq where
-  ref : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19
+  ref : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef
 structure Record_MatcherNeq where
-  ref : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19
+  ref : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef
 /-- `MatcherExists`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
 abbrev Record_MatcherExists := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 /-- `MatcherGte`: the canonical shape `Shape_value_ef5b2e46` (structural identity, T-P2-09-F4). -/
@@ -119,44 +119,44 @@ end TsLeanCorpus.Apps.MatcherUnion
 
 namespace TsLeanCorpus.Apps.MatcherUnion.Codec
   -- codecs of apps/matcher-union.ts's records and unions (T-VAL-05) — do not edit
-  -- no codec for RecordLiteralRef-af1ad33ac32d: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherEq: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherNeq: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherFieldMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherSomeMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for MatcherEveryMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  -- no codec for Matcher: variant Eq of Matcher has no codec: type UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: variant LiteralRef of UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19 has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
-  /-- `RecordSubjectRef-376040968c75` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_RecordSubjectRefᵤ002D376040968c75 (x : TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75) : TsLean.TslValue :=
+  -- no codec for ValueRefLiteralRef: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for ValueRef: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for MatcherEq: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for MatcherNeq: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for MatcherFieldMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for MatcherSomeMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for MatcherEveryMatch: type Matcher has no codec: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  -- no codec for Matcher: variant Eq of Matcher has no codec: type ValueRef has no codec: variant LiteralRef of ValueRef has no codec: the field `value` holds a value typed `unknown`, which has no tsl-value/0 codec (T-P0-45)
+  /-- `ValueRefSubjectRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_ValueRefSubjectRef (x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("path", TsLean.Oracle.encStr x.path)])
-  /-- `{rec}` → `RecordSubjectRef-376040968c75`: declared fields only, required fields present. -/
-  def dec_Record_RecordSubjectRefᵤ002D376040968c75 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75 := do
+  /-- `{rec}` → `ValueRefSubjectRef`: declared fields only, required fields present. -/
+  def dec_Record_ValueRefSubjectRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef := do
     let fields ← TsLean.Oracle.recFields ["path"] v
     let f0 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
-    pure ({ path := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75)
-  /-- `RecordSubjectIdRef-2d9b305be449` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_RecordSubjectIdRefᵤ002D2d9b305be449 (_x : TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449) : TsLean.TslValue :=
+    pure ({ path := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef)
+  /-- `ValueRefSubjectIdRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_ValueRefSubjectIdRef (_x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
-  /-- `{rec}` → `RecordSubjectIdRef-2d9b305be449`: declared fields only, required fields present. -/
-  def dec_Record_RecordSubjectIdRefᵤ002D2d9b305be449 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449 := do
+  /-- `{rec}` → `ValueRefSubjectIdRef`: declared fields only, required fields present. -/
+  def dec_Record_ValueRefSubjectIdRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef := do
     let _fields ← TsLean.Oracle.recFields [] v
-    pure ({  } : TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449)
-  /-- `RecordResourceRef-376040968c75` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_RecordResourceRefᵤ002D376040968c75 (x : TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75) : TsLean.TslValue :=
+    pure ({  } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef)
+  /-- `ValueRefResourceRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_ValueRefResourceRef (x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("path", TsLean.Oracle.encStr x.path)])
-  /-- `{rec}` → `RecordResourceRef-376040968c75`: declared fields only, required fields present. -/
-  def dec_Record_RecordResourceRefᵤ002D376040968c75 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75 := do
+  /-- `{rec}` → `ValueRefResourceRef`: declared fields only, required fields present. -/
+  def dec_Record_ValueRefResourceRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef := do
     let fields ← TsLean.Oracle.recFields ["path"] v
     let f0 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
-    pure ({ path := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75)
-  /-- `RecordActionRef-2d9b305be449` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_RecordActionRefᵤ002D2d9b305be449 (_x : TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449) : TsLean.TslValue :=
+    pure ({ path := f0 } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef)
+  /-- `ValueRefActionRef` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_ValueRefActionRef (_x : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
-  /-- `{rec}` → `RecordActionRef-2d9b305be449`: declared fields only, required fields present. -/
-  def dec_Record_RecordActionRefᵤ002D2d9b305be449 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449 := do
+  /-- `{rec}` → `ValueRefActionRef`: declared fields only, required fields present. -/
+  def dec_Record_ValueRefActionRef (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef := do
     let _fields ← TsLean.Oracle.recFields [] v
-    pure ({  } : TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449)
+    pure ({  } : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef)
   /-- `MatcherExists` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_MatcherExists (_x : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherExists) : TsLean.TslValue :=
     TsLean.TslValue.recV ([])
@@ -184,7 +184,7 @@ end TsLeanCorpus.Apps.MatcherUnion.Codec
 
 namespace TsLeanCorpus.Apps.MatcherUnion
 -- generated from apps/matcher-union.ts — do not edit
-def eq {ε : Type} (ref : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19) : TsLean.JsResult ε TsLeanCorpus.Apps.MatcherUnion.Union_Matcher :=
+def eq {ε : Type} (ref : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef) : TsLean.JsResult ε TsLeanCorpus.Apps.MatcherUnion.Union_Matcher :=
   do
     return (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Eq ({ ref := ref } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherEq))
 def everyMatch {ε : Type} (matcher : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher) : TsLean.JsResult ε TsLeanCorpus.Apps.MatcherUnion.Union_Matcher :=
@@ -283,7 +283,7 @@ def matcherKind {ε : Type} (m : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher) :
     | _ =>
         pure ()
     TsLean.failModel TsLean.ModelError.unsupported
-def neq {ε : Type} (ref : TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19) : TsLean.JsResult ε TsLeanCorpus.Apps.MatcherUnion.Union_Matcher :=
+def neq {ε : Type} (ref : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef) : TsLean.JsResult ε TsLeanCorpus.Apps.MatcherUnion.Union_Matcher :=
   do
     return (TsLeanCorpus.Apps.MatcherUnion.Union_Matcher.Neq ({ ref := ref } : TsLeanCorpus.Apps.MatcherUnion.Record_MatcherNeq))
 def someMatch {ε : Type} (matcher : TsLeanCorpus.Apps.MatcherUnion.Union_Matcher) : TsLean.JsResult ε TsLeanCorpus.Apps.MatcherUnion.Union_Matcher :=

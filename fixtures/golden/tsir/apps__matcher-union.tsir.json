@@ -174,7 +174,7 @@
                     "start": 3194
                   },
                   "type": {
-                    "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+                    "decl": "t:apps/matcher-union.ts#ValueRef",
                     "k": "ref"
                   }
                 }
@@ -217,7 +217,7 @@
           "id": "l:ref",
           "name": "ref",
           "type": {
-            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "decl": "t:apps/matcher-union.ts#ValueRef",
             "k": "ref"
           }
         }
@@ -1861,7 +1861,7 @@
                     "start": 3264
                   },
                   "type": {
-                    "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+                    "decl": "t:apps/matcher-union.ts#ValueRef",
                     "k": "ref"
                   }
                 }
@@ -1904,7 +1904,7 @@
           "id": "l:ref",
           "name": "ref",
           "type": {
-            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "decl": "t:apps/matcher-union.ts#ValueRef",
             "k": "ref"
           }
         }
@@ -2039,9 +2039,9 @@
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+      "id": "t:apps/matcher-union.ts#ValueRefSubjectRef",
       "k": "record",
-      "name": "RecordSubjectRef-376040968c75",
+      "name": "ValueRefSubjectRef",
       "span": {
         "column": 1,
         "end": 3131,
@@ -2053,9 +2053,9 @@
     {
       "exact": true,
       "fields": [],
-      "id": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+      "id": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
       "k": "record",
-      "name": "RecordSubjectIdRef-2d9b305be449",
+      "name": "ValueRefSubjectIdRef",
       "span": {
         "column": 1,
         "end": 3131,
@@ -2075,9 +2075,9 @@
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+      "id": "t:apps/matcher-union.ts#ValueRefResourceRef",
       "k": "record",
-      "name": "RecordResourceRef-376040968c75",
+      "name": "ValueRefResourceRef",
       "span": {
         "column": 1,
         "end": 3131,
@@ -2089,9 +2089,9 @@
     {
       "exact": true,
       "fields": [],
-      "id": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+      "id": "t:apps/matcher-union.ts#ValueRefActionRef",
       "k": "record",
-      "name": "RecordActionRef-2d9b305be449",
+      "name": "ValueRefActionRef",
       "span": {
         "column": 1,
         "end": 3131,
@@ -2115,9 +2115,9 @@
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+      "id": "t:apps/matcher-union.ts#ValueRefLiteralRef",
       "k": "record",
-      "name": "RecordLiteralRef-af1ad33ac32d",
+      "name": "ValueRefLiteralRef",
       "span": {
         "column": 1,
         "end": 3131,
@@ -2127,9 +2127,9 @@
       }
     },
     {
-      "id": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+      "id": "t:apps/matcher-union.ts#ValueRef",
       "k": "union",
-      "name": "UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+      "name": "ValueRef",
       "span": {
         "column": 1,
         "end": 3131,
@@ -2140,23 +2140,23 @@
       "tagField": "_tag",
       "variants": [
         {
-          "record": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75",
+          "record": "t:apps/matcher-union.ts#ValueRefSubjectRef",
           "tag": "SubjectRef"
         },
         {
-          "record": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449",
+          "record": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
           "tag": "SubjectIdRef"
         },
         {
-          "record": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75",
+          "record": "t:apps/matcher-union.ts#ValueRefResourceRef",
           "tag": "ResourceRef"
         },
         {
-          "record": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449",
+          "record": "t:apps/matcher-union.ts#ValueRefActionRef",
           "tag": "ActionRef"
         },
         {
-          "record": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d",
+          "record": "t:apps/matcher-union.ts#ValueRefLiteralRef",
           "tag": "LiteralRef"
         }
       ]
@@ -2168,7 +2168,7 @@
           "name": "ref",
           "optional": false,
           "type": {
-            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "decl": "t:apps/matcher-union.ts#ValueRef",
             "k": "ref"
           }
         }
@@ -2191,7 +2191,7 @@
           "name": "ref",
           "optional": false,
           "type": {
-            "decl": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19",
+            "decl": "t:apps/matcher-union.ts#ValueRef",
             "k": "ref"
           }
         }

@@ -161,21 +161,21 @@ export function mapType(
   }
 
   if (facts.has("union")) {
-    // A union that IS a collected alias resolves by declaration reference
-    // (T-P0-29): already registered (finished, or in flight further up the
-    // stack: a recursive or mutually recursive occurrence) → `ref`; not yet
-    // met → mapped under the alias name, which pre-registers it before its
-    // member fields map. The checker prints and names the alias, so nothing
-    // type-derived reaches the output.
+    const parts = certain(() => adapter.unionParts(type))
+    // A union of object types whose members are those of an alias of the module resolves to that alias's declaration, whichever
+    // way it is written (T-P6-154): registered (finished, or in flight further up the stack: a recursive or mutually recursive
+    // occurrence, T-P0-29) → `ref`; not yet met → mapped under the alias's name, which pre-registers it before its member fields
+    // map.
+    const union = declaredUnionOf(ctx, parts)
+    if (union !== undefined) return mapNamedUnion(ctx, parts, at, depth, union)
+    // Any other union that carries an alias of the module maps under its name. Only the module's top-level alias is keyed by its
+    // name: an alias of a namespace that shares it is another union (T-P6-66).
     const aliasSymbol = certain(() => adapter.aliasSymbol(type))
     const aliasName = aliasSymbol === undefined ? undefined : adapter.symbolName(aliasSymbol)
-    // Only the module's top-level alias is keyed by its name: an alias of a namespace that shares it is another union (T-P6-66).
-    if (aliasName !== undefined && ownsNameKey(ctx, aliasName, aliasSymbol!)) {
-      const parts = certain(() => adapter.unionParts(type))
-      const union = splitNils(ctx, parts).none === undefined ? aliasName : unionAliasOf(ctx, aliasName, aliasSymbol!)
-      if (caches(ctx).ids.has(union) || caches(ctx).namedAliases.has(union)) return mapNamedUnion(ctx, parts, at, depth, union)
+    if (aliasName !== undefined && ownsNameKey(ctx, aliasName, aliasSymbol!) && (caches(ctx).ids.has(aliasName) || caches(ctx).namedAliases.has(aliasName))) {
+      return mapNamedUnion(ctx, parts, at, depth, aliasName)
     }
-    return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, nameHint)
+    return mapUnion(ctx, parts, at, depth, nameHint)
   }
   if (facts.has("intersection")) {
     return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)
@@ -289,39 +289,91 @@ export function isNilableUnion(ctx: TypeMapContext, type: CheckerType): boolean 
   return splitNils(ctx, certain(() => ctx.adapter.unionParts(type))).none !== undefined
 }
 
-/** The union alias a union type node adds nils to (T-P6-139): `U` for `U | undefined`, and for `M | null` with `type M = U |
- * undefined`. `undefined` when the node adds no nil, or spells members beside the nils: its union is then its own. */
-export function unionAliasBesideNils(ctx: TypeMapContext, target: Node): string | undefined {
+/** A type alias of the module whose type is a union of object types, beside nils or not (T-P6-154). */
+interface UnionAlias {
+  readonly name: string
+  /** The type node the alias names. */
+  readonly target: Node
+  readonly nilable: boolean
+}
+
+/** The union aliases of a module by the key of their members ({@link membersKey}), in source order: a function of the source
+ * alone, so no rollback concerns it. */
+const unionAliasesOf = new WeakMap<TypeMapContext, ReadonlyMap<string, readonly UnionAlias[]>>()
+
+/** The identity of a union's members without the nils: their checker type ids, in no order. `undefined` unless there are two or
+ * more and each is an object type: no other union has a declaration under its alias's name. */
+function membersKey(ctx: TypeMapContext, parts: readonly CheckerType[]): { readonly key: string; readonly nilable: boolean } | undefined {
+  const { rest, none } = splitNils(ctx, parts)
+  if (rest.length < 2 || !rest.every((part) => ctx.adapter.typeFacts(part).has("object"))) return undefined
+  return { key: rest.map((part) => ctx.adapter.typeId(part)).sort((a, b) => a - b).join(), nilable: none !== undefined }
+}
+
+/** Whether the collection holds the module's alias `name`: no generic one, which has no one union (T-P6-13), none that a
+ * contained panic set aside, and none before the collection or after its rollback. */
+function collectedAlias(ctx: TypeMapContext, name: string): boolean {
+  return caches(ctx).namedAliases.has(name) && !caches(ctx).unreadable.has(name)
+}
+
+/** The union aliases of the module by their members, read once. A panic refuses the declaration being mapped (`certain`), as a
+ * union taken for undeclared would be declared a second time. */
+function unionAliases(ctx: TypeMapContext): ReadonlyMap<string, readonly UnionAlias[]> {
+  const known = unionAliasesOf.get(ctx)
+  if (known !== undefined) return known
+  const table = new Map<string, UnionAlias[]>()
+  for (const statement of ctx.sourceFile.statements ?? []) {
+    if (statement.kind !== SyntaxKind.TypeAliasDeclaration) continue
+    const { name: nameNode, type: target } = statement as unknown as TypeAliasDeclaration
+    const name = propertyNameOf(ctx.adapter, nameNode)
+    if (!collectedAlias(ctx, name)) continue
+    const type = certain(() => ctx.adapter.typeAt(target))
+    const members = type === undefined ? undefined : membersKey(ctx, certain(() => ctx.adapter.unionParts(type)))
+    if (members !== undefined) table.set(members.key, [...(table.get(members.key) ?? []), { name, target, nilable: members.nilable }])
+  }
+  unionAliasesOf.set(ctx, table)
+  return table
+}
+
+/** Whether the target of a union alias spells the members: no one node of it, through unions and parentheses, already holds them
+ * all, as `U` does in `U | undefined`, and as `Maybe<U>` and `NonNullable<M>` do. */
+function spellsMembers(ctx: TypeMapContext, target: Node, key: string): boolean {
   const leaves = (node: Node): readonly Node[] =>
     node.kind === SyntaxKind.UnionType ? (node as UnionTypeNode).types.flatMap(leaves)
     : node.kind === SyntaxKind.ParenthesizedType ? leaves((node as unknown as { readonly type: Node }).type)
     : [node]
-  const members = leaves(target).map((node) => certain(() => ctx.adapter.typeAt(node)))
-  const rest = members.filter((member) => member === undefined || splitNils(ctx, certain(() => ctx.adapter.unionParts(member))).rest.length > 0)
-  const only = rest[0]
-  // A target that adds no nil is no union beside nils. The type of its one node may carry the alias itself (a function type), so
-  // following it would not end.
-  if (rest.length !== 1 || rest.length === members.length || only === undefined) return undefined
-  const alias = certain(() => ctx.adapter.aliasSymbol(only))
-  const name = alias === undefined ? undefined : ctx.adapter.symbolName(alias)
-  // Only the module's own top-level alias has a declaration under its name (T-P6-66), and a generic one has none (T-P6-13).
-  if (name === undefined || !caches(ctx).namedAliases.has(name) || !isOwnTopLevel(ctx, alias!)) return undefined
-  return unionAliasOf(ctx, name, alias!)
+  return !leaves(target).some((node) => {
+    const leaf = certain(() => ctx.adapter.typeAt(node))
+    return leaf !== undefined && membersKey(ctx, certain(() => ctx.adapter.unionParts(leaf)))?.key === key
+  })
 }
 
-/** The alias whose declaration holds the members of the union that `alias` names: `alias` itself, unless its target only adds
- * nils to another alias. Read from the declarations, so the answer is the same whichever alias is mapped first, and while one
- * of them is in flight. */
-function unionAliasOf(ctx: TypeMapContext, name: string, alias: SymbolRef): string {
-  const declaration = certain(() => ctx.adapter.declarationsOf(alias)).find((node) => node.kind === SyntaxKind.TypeAliasDeclaration)
-  return (declaration === undefined ? undefined : unionAliasBesideNils(ctx, (declaration as TypeAliasDeclaration).type)) ?? name
+/** The alias whose declaration holds the members of a union of object types, given by its parts (T-P6-154). The members decide
+ * it, never the way the union is written: `U`, `U | undefined`, `Maybe<U>`, `NonNullable<Maybe<U>>`, `Exclude<…>`, an alias of any
+ * of them and the union a test leaves have the members of `U`, so all are at the declaration `U`. Among the aliases with these
+ * members it is the first in source order that spells them, before one that takes them from another type; and among those,
+ * one that adds no nil. The answer is read from the declarations, so it is the same whichever alias is mapped first, and while
+ * one of them is in flight. `undefined` when no alias of the module has these members. */
+export function declaredUnionOf(ctx: TypeMapContext, parts: readonly CheckerType[]): string | undefined {
+  if (caches(ctx).namedAliases.size === 0) return undefined
+  const members = membersKey(ctx, parts)
+  if (members === undefined) return undefined
+  const aliases = (unionAliases(ctx).get(members.key) ?? []).filter((alias) => collectedAlias(ctx, alias.name))
+  if (aliases.length < 2) return aliases[0]?.name
+  const spelled = aliases.filter((alias) => spellsMembers(ctx, alias.target, members.key))
+  const named = spelled.length > 0 ? spelled : aliases
+  return (named.find((alias) => !alias.nilable) ?? named[0]!).name
 }
 
 /** A union, given by its members, whose members without the nils are those of the alias `union`: the declaration of that alias
  * (registered, or mapped here under its name), in an option of the nils when it has any (T-P6-139). */
 export function mapNamedUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number, union: string): TsirType | Diagnostic {
   const declared = caches(ctx).ids.get(union)
-  if (declared === undefined) return mapUnion(ctx, parts, at, depth, union)
+  if (declared === undefined) {
+    // A declaration the collection refused (a cycle through a `Map`, `TSL-E109`) has left `ids`: it is refused, never declared
+    // again.
+    const refused = caches(ctx).aliases.get(union)
+    return refused !== undefined && isDiagnostic(refused) ? refused : mapUnion(ctx, parts, at, depth, union)
+  }
   const { none } = splitNils(ctx, parts)
   const ref: TsirType = { k: "ref", decl: declared }
   return none === undefined ? ref : { k: "option", some: ref, none }

@@ -170,7 +170,7 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordActionRefᵤ002D2d9b305be449",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef",
       "leanLine": 17,
       "spanSource": "tsir",
       "ts": {
@@ -180,11 +180,11 @@
         "line": 47,
         "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#RecordActionRef-2d9b305be449"
+      "tsirId": "t:apps/matcher-union.ts#ValueRefActionRef"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordLiteralRefᵤ002Daf1ad33ac32d",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef",
       "leanLine": 19,
       "spanSource": "tsir",
       "ts": {
@@ -194,11 +194,11 @@
         "line": 47,
         "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#RecordLiteralRef-af1ad33ac32d"
+      "tsirId": "t:apps/matcher-union.ts#ValueRefLiteralRef"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordResourceRefᵤ002D376040968c75",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef",
       "leanLine": 15,
       "spanSource": "tsir",
       "ts": {
@@ -208,11 +208,11 @@
         "line": 47,
         "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#RecordResourceRef-376040968c75"
+      "tsirId": "t:apps/matcher-union.ts#ValueRefResourceRef"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectIdRefᵤ002D2d9b305be449",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef",
       "leanLine": 13,
       "spanSource": "tsir",
       "ts": {
@@ -222,11 +222,11 @@
         "line": 47,
         "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#RecordSubjectIdRef-2d9b305be449"
+      "tsirId": "t:apps/matcher-union.ts#ValueRefSubjectIdRef"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_RecordSubjectRefᵤ002D376040968c75",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef",
       "leanLine": 11,
       "spanSource": "tsir",
       "ts": {
@@ -236,7 +236,7 @@
         "line": 47,
         "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#RecordSubjectRef-376040968c75"
+      "tsirId": "t:apps/matcher-union.ts#ValueRefSubjectRef"
     },
     {
       "kind": "type",
@@ -254,7 +254,7 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRefᵤ002D8de93bb06d19",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef",
       "leanLine": 21,
       "spanSource": "tsir",
       "ts": {
@@ -264,7 +264,7 @@
         "line": 47,
         "start": 2656
       },
-      "tsirId": "t:apps/matcher-union.ts#UnionSubjectRefSubjectIdRefResourceRefActionRefLiteralRef-8de93bb06d19"
+      "tsirId": "t:apps/matcher-union.ts#ValueRef"
     },
     {
       "kind": "function",
