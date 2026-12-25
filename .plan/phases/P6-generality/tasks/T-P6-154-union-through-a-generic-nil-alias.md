@@ -3,7 +3,7 @@ id: T-P6-154
 title: "A union reached through a generic alias of a nil (`type M = Maybe<U>`) is a second declaration, and `v.n ?? d` at it is refused (TSL-E512)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf171-impl-T-P6-154
 claimed_at: 2026-12-25T10:10Z
 size: S
@@ -75,7 +75,7 @@ export const orElse = (v: A10, d: A10): A10 => (v.k === "x" ? v.n ?? d : d)
 - [x] `npx vitest run packages/front/test/generic-nil-alias.test.ts packages/translate/test/generic-nil-alias.test.ts` → exit 0, red before the fix: the TSIR types, and Node-vs-Lean rows with the nil and a present value
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - An optional field at such an alias (T-P6-139: it is at the union already).
@@ -111,3 +111,26 @@ export const orElse = (v: A10, d: A10): A10 => (v.k === "x" ? v.n ?? d : d)
   4. In the panic register two entries were removed with their source lines, and three named kills added.
 - Open: T-P6-212 filed (the text mapper of a Schema union is no longer reached). Unchanged and loud: a union distributed over an intersection (`Base & (A | B)`), `TSL-E103`.
 - Next: a reviewer may probe unions of classes and of imported interfaces under two aliases, and must sample the DRT mutants (§9).
+
+### 2026-12-25T16:14Z · wf171-rev-T-P6-154 · review → done (approved)
+- Did: PROTOCOL §9 steps 1 to 5 under §9.2; rebased onto `main`; one commit after the rebase (the digest). No code or test change by the reviewer.
+- Diff: 39 paths, all inside `touches` on `main` (`check-plan.mjs --touches-diff T-P6-154` → exit 0), no tracker edit. The rule is general: no union alias is resolved by its name any more, and the special cases for a nil are gone.
+- Acceptance:
+  - `npx vitest run packages/front/test/generic-nil-alias.test.ts packages/translate/test/generic-nil-alias.test.ts` → exit 0, 16 passed
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 (53 goldens, 158 corpus files)
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Tree: 1cb07a63284492cdf6805f3cd8de35a294105827 before this entry; base a12c3225f6314ac732148a0c030b4b25255d1661
+- Baseline-only: not applicable (no full check, §9.2)
+- Probes at the interface, each on this branch and on a clean `main` worktree, closed calls compared with Node by `#guard` in Lean: 40 functions over interfaces in two orders, instances, nested instances, chains of four aliases, boolean tags, mutual recursion through a generic nil, narrowing to a subset that another alias names, a `Pick`, a `Readonly` twin, tuples, records, maps, type predicates, `filter`, generic functions, and unions imported from another module. No wrong value, no new refusal, and less is declared twice. `main` refuses three of them that pass here (`TSL-E118` recursion written in place, `TSL-E500` on mutual recursion). Unions of arrays, functions, error classes and duplicate tags keep their code.
+- Mutants (17 of my own, over 8 test files, base 59 passed): 15 killed: refused declaration ignored, and its guard inverted; nil preference inverted; lone-alias shortcut widened; guard before the collection gone; last alias in place of the first; nils in the key; `nilable` always false; name hint, target, not compared; site of a variant never, always a statement; the nil dropped; generic aliases admitted; no preference for the alias that spells the members. 2 survivors, equivalent: "some member is an object" in `membersKey` (only the discriminated union reads the name, as the implementer says of M13; literals beside a record and records with no tag were probed), and the `TypeAliasDeclaration` test in `declares` (it guards a cast; the only caller passes the alias statement).
+- drt-mutation: reviewer sampled 81 (policy 2026-12-01: 31 of the two changed modules and 50 by hash), killed 38, registered equivalent 2, uncompared 40, outside-only 1, each as in the committed report. `roleNames:rel-flip:gt->ge:0` loops for 30 s in each case, so I stopped the run at 79 of 81 and ran the two that were left alone, that one with `--cases 8`: `outside-only`, as committed. `--check-fresh` → exit 0.
+- Pre-merge gate on the rebased tree:
+  - suites through the heavy-run queue: `packages/translate` → exit 0; `packages/front` → 10261 passed, 1 timed out (see Flakes); `packages/cli` → 993 passed, 1 failed: the digest, which was stale on `main` too after T-P6-209 (fixed there by 3ff718acc). After the second rebase, which brought only that digest, `PROTOCOL.md` and task files, and the regeneration: `npx vitest run packages/cli/test/verify.test.ts` → exit 0, 22 passed
+  - static steps → exit 3 (pass); source guards and the eight named files → exit 0, 571 passed
+  - `run-check.mjs --step` 71 (both) 72 73 74 75 76 77 79 80 (both) 86 88 89 → exit 0
+  - `typecheck:packages`, front hygiene, `check-plan`, spec registries, links and ccr, `check-lean-axioms.mjs TsLeanProofs` → exit 0
+- Regenerated artifacts (R4): goldens and corpus unchanged by the rebase. Digest regenerated: the kernel replay counts 2851 declarations since T-P6-209. Claims part against `main`: `declarations` 409 → 407 and `extractionRefused` 10 → 8, the two `ValueRef` aliases, as explained above; verdict, steps, register and theorems equal.
+- Flakes: `packages/front/test/ownership-exact.test.ts`, "classifies exactness deterministically", timed out at 30 s in the suite (1-minute load about 60 to 80); the file alone passed, 571 of 571, at load 68 to 70.
+- Deviations: 1 accepted. 2 accepted: nobody held the files, and the result is what the generators write. 3 accepted: the four tests pinned a refusal of types whose values were already mapped, and the aliases now admitted are compared with Node in Lean. 4 accepted: the two entries went with their lines, and the sweep test passes. 5 not reproduced: step 71 passes here.
+- Open: T-P6-226 filed. A union written in place in a field of an alias is declared under the field's name, and replaces the declaration of an alias of that name. It is older than this task, loud in every probe, and has another cause (the name hint of a field).
+- Next: T-P6-212 and T-P6-226 both touch `mapAliasTargetNode`.
