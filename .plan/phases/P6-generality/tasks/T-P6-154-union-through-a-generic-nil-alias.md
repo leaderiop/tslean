@@ -29,6 +29,7 @@ touches:
   - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/census/qadi.json"
   - "spec/README.md"
   - "spec/components/009-discriminated-unions.md"
 kpis: [TSL-C3]
