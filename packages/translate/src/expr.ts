@@ -24,7 +24,7 @@ import { localWriteOf, rebindingRow, rebindStatements, takenElementFn, takenRead
 import { carrierGuard, matchedRead, readsNarrowed, unknownExtractor, withMatched } from "./unknown-match.ts"
 import type { CarrierGuard } from "./unknown-match.ts"
 import type { Rebinding } from "./builders.ts"
-import { builtinConstant, builtinRef, declResolver, isDateValueType, memberResultOf } from "@ts-lean/tsir/builtins"
+import { builtinConstant, builtinRef, declResolver, isDateValueType, isErrorValueType, isRegExpValueType, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
@@ -3069,12 +3069,16 @@ function emitRel(expr: Extract<TsirExpr, { readonly k: "rel" }>, ctx: Declaratio
 }
 
 /** Values of these types are never `undefined` or `null`, so a strict
- * comparison with either is statically false. */
+ * comparison with either is statically false. A `lib` type is an object's; of the `opaque` types only a `Date`, a
+ * `RegExp` and an error value are known to be (T-P6-183), and `unknown` is one that may hold a nil. */
 function neverNullish(type: TsirType, ctx: DeclarationScope): boolean {
   switch (type.k) {
     case "num": case "bigint": case "str": case "bool": case "lit":
     case "array": case "tuple": case "map": case "set":
+    case "fn": case "lib":
       return true
+    case "opaque":
+      return isDateValueType(type) || isRegExpValueType(type) || isErrorValueType(type)
     case "ref": {
       const decl = declsOf(ctx).get(type.decl)
       return decl !== undefined && (decl.k === "record" || decl.k === "enum" || decl.k === "union" || decl.k === "typeofUnion")

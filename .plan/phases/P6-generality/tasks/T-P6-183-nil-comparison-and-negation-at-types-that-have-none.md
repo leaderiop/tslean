@@ -3,7 +3,7 @@ id: T-P6-183
 title: "A function or a Date compared with undefined or null, and `-x` of a value that is no number, are emitted and rejected by Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf167-impl-T-P6-183
 claimed_at: 2026-12-25T09:53Z
 size: S
