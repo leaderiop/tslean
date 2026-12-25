@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/held-types.ts"
+  - "packages/translate/src/effect.ts"
   - "packages/translate/src/translation.ts"
   - "packages/translate/test/container-of-a-claimed-record.test.ts"
   - "packages/translate/test/fixtures/container-of-a-claimed-record/**"
