@@ -32,7 +32,7 @@ const FNS = [
   "tuple", "pairs", "branches", "sameBranches", "readTable", "argument", "annotated", "assigned", "throwsInOrder", "lambda", "lambdaBlock", "unknowns",
   "fns", "inVariant", "inVariantDeep", "deep", "optionalHolder", "optionalList", "nestedCond", "viaFunction",
   "listInRecord", "branchInRecord", "functionInRecord", "aliasOfOption", "annotatedBelow",
-  "lambdaKeys", "lambdaEmpty", "lambdaReturns", "lambdaFunction", "lambdaNil", "lambdaDefault", "lambdaRest", "lambdaFewer", "lambdaHolder", "lambdaArgument", "lambdaInRecord", "lambdaNested", "lambdaAnnotated",
+  "lambdaKeys", "lambdaEmpty", "lambdaReturns", "lambdaFunction", "lambdaNil", "lambdaNilFirst", "lambdaDefault", "lambdaRest", "lambdaFewer", "lambdaHolder", "lambdaArgument", "lambdaInRecord", "lambdaNested", "lambdaAnnotated",
   "keptList", "keptBranch", "keptSpread", "keptSpreadList", "keptFunction", "keptSatisfies", "keptNested", "keptConst", "keptLambda", "keptBlock", "keptGeneric", "keptGenericNested", "closed",
 ]
 const HOLDER = { id: 7, m: { z: 1 } }

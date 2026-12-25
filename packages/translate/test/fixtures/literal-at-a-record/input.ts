@@ -160,6 +160,14 @@ export const lambdaNil = (n: number): Record<string, number> => {
   const f: (x: number) => Record<string, number> | undefined = (x) => (x > 0 ? { k: x } : x === 0 ? undefined : { l: x })
   return f(n) ?? { none: 0 }
 }
+export const lambdaNilFirst = (n: number): Record<string, number> => {
+  const f: (x: number) => Record<string, number> | undefined = (x) => {
+    if (x === 0) return undefined
+    if (x > 0) return { k: x }
+    return { l: x }
+  }
+  return f(n) ?? { none: 0 }
+}
 export const lambdaBeside = (n: number, o: Record<string, number>): Record<string, number> => {
   const f: (x: number) => Record<string, number> = (x) => {
     if (x > 0) return o
