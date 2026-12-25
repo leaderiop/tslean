@@ -436,11 +436,12 @@ describe("library forms, statements, optionals and collections, against real Lea
   const REFUSED_BY_RUN = [
     "HALF_THEN_ADD", "BIG_PRODUCT", "SMALL_PRODUCT", "BASE_PLUS", "LABEL_FRAC", "TPL_FRAC", "CONCAT_BIG", "MAPPED_FRAC", "FILTERED_FRAC", "REDUCED_FRAC", "AT_FRAC", "SLICED_FRAC",
     "INCLUDES_FRAC_BOTH", "INDEX_OF_FRAC", "OUT_OF_RANGE", "SUM_LIST_FRAC", "FIRST_ABOVE_FRAC", "EVENS_FRAC", "LABELLED", "GUARDED_FRAC", "MOVED_FRAC", "MOVED_CHAIN", "BOX_NONE_USE",
-    "SQUARE", "NONE_BANG", "NULLISH_FRAC", "COND_TAKEN", "COND_FRAC", "SET_TWO_FRAC", "MAP_FRAC_KEYS", "SORTED_DEFAULT", "SORTED_CMP",
+    "SQUARE", "NONE_BANG", "NULLISH_FRAC", "COND_TAKEN", "COND_FRAC", "SET_TWO_FRAC", "SET_HAS_FRAC", "MAP_FRAC_KEYS", "SORTED_DEFAULT", "SORTED_CMP",
   ].sort()
-  /** Refused for a reason that is not the run's: an unmodelled external (T-OUT-15), and a reader of a refused constant (TSL-E507).
+  /** Refused for a reason that is not the run's: a reader of a refused constant (TSL-E507). `SET_HAS` and `SET_HAS_MISS` (a literal
+   * looked up in a set of numbers) are values since T-P6-181, and the run refuses `SET_HAS_FRAC` (two `frac` keys).
    * `LAST_OF` (a callee using `xs.at(-1)`, a pure facade form) is a value since T-OUT-19: the run and Lean judge it, as in the initialiser. */
-  const REFUSED_OTHERWISE = ["BASE_PLUS_PLUS", "SET_HAS", "SET_HAS_FRAC", "SET_HAS_MISS"].sort()
+  const REFUSED_OTHERWISE = ["BASE_PLUS_PLUS"]
 
   it("the run refuses exactly the constants Lean rejects; everything else it emits elaborates with Node's value", { timeout: 900000 }, async () => {
     const j = await judge("forms", { strict: true })
