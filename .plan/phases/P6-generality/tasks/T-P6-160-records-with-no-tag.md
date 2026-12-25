@@ -3,7 +3,7 @@ id: T-P6-160
 title: "Records with no tag (tempo's `FormatStyleObj`) map to a type, not `TSL-E103`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf159-impl-T-P6-160
 claimed_at: 2026-12-25T02:41Z
 size: M
@@ -140,3 +140,35 @@ Four more type declarations map and no function more is extracted: the six funct
 - Deviations 1 to 7: accepted, except that "as they did while that union was refused" (*Did*, `expr.ts`) does not hold: F1.
 - Not run: the rebase, R4, the package suites and the static steps, which come with an approval.
 - Next: the implementer, F1 to F4.
+
+### 2026-12-25T05:25Z · wf159-impl-T-P6-160 · in-progress → review (F1 to F4)
+- Did:
+  - **F1** `packages/front/src/lower/expr.ts`: `builtTypeAt` asks whether the checker's type HOLDS an open record at any depth (`holdsOpenRecord`, `ownership/exact.ts`), not only through options and lists, and `plainObject` then takes the record its context demands when that record can hold the literal. All seven shapes have a row in the Node-vs-Lean fixture (`heldInField`, `heldLiterals`, `heldInTuple`, `heldTwice`, `heldInArgument`, `heldInList`, `heldInBinding`), with nine more: a callback, an optional field, an option, a sum, a sum's field, `as`, `satisfies`, a constant, no context.
+  - Compared with 7cd2edc98 (its `packages/` exported, `extractTypeValid` on both): a probe of 60 shapes had 18 regressions before the change and has none after; the 17 `held*` declarations are each extracted here, 15 of them at the base too.
+  - **F2** `exact.ts` `undeclaredRead`: a read of an optional field of an open record is `TSL-E305`. Rows: `direct`, `inCallback`, `ofOption`; their callers are `TSL-E217`.
+  - **F3** `exact.ts` `narrowedPart`: the declared type and the type read are compared at every depth (lists, tuples, maps, functions, fields, variants), and the result of a narrowed local function is judged. Nine rows, among them the three of the finding.
+  - **F4**: a row for the location of the record (`noteDeclSite`).
+  - Not this task's defect, fixed with F1: `recordContext` gives a merge a record only when it declares every key the merge writes. Both programs of the finding are `TSL-E103` again instead of the internal error (`mergedMissingKey`, `mergedOver`).
+  - Found on the way, fixed: an open record at a field of a tagged union's variant (`({ k: "k", p: u })` at `{ k: "k"; p: { v; a? } } | …`) was extracted, the same unsound read as F2. `nonRecordPart` now follows a record into the variant its tag names. Rows `intoVariantField`, `unionIntoUnion`.
+  - Spec, in the same unmerged CCR-EL-387: EL-COMP-007 §6, EL-COMP-018, EL-COMP-008.
+- Commands, on the final rebase (base cbb2aa035, tree 59ad95ea6389ac64c801b995c9e76e9146d28848; since then only this entry):
+  - affected tests: `npx vitest run` over the 118 files of front and translate that name `TSL-E305`, `TSL-E103`, `TSL-E214` or `spreadMerge`, plus `type-decl-spans`, `types`, `hardening`, `mono-defaults`, `tests/vitest-projects`, `tests/check-plan` → exit 0, 122 files, 6005 passed. The two test files of the acceptance line are among them.
+  - each → exit 0: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-160`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `tsl-census --corpus generality --check`; steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`. No census, golden or emitted file changed.
+  - `pnpm check` exits 0: NOT run, deferred to the sentinel (§9.2). Unticked.
+- Baseline-only: n/a (no full check, §9.2).
+- Probes: 51 hand-applied mutants, 49 killed, 2 survive. Most runs had `TSL_LEAN_PROBE=skip`, so the kill is the extraction's, before Lean.
+  - `expr.ts` (8): the context ignored, no fallback to the own type, always the context, no option or sum of the context, `builtTypeAt` off → the `held*` rows and `ownership-exact`; the merge's key test off, "some key", the tag not counted → `mergedMissingKey`, the merge rows, `mergedWithTag`.
+  - `exact.ts` (42): each part of a type and both ends of the walk → the `holdsOpenRecord` table; the read rule off, for an exact record, a required field, any name, an option receiver → `direct`, `inCallback`, `ofOption` and older rows; each place and each step of the narrowed walk → the `narrowed*` rows, `narrowedChain`; the variant walk, the tag, the four conditions of the flow rule → their rows.
+  - `map-type.ts` (1): `noteDeclSite` → the location row.
+  - Survivors, both equivalent: `own.k !== to.k` in `narrowedPart` (a predicate's type is assignable to the declared one, so only a list read as a tuple differs in kind, and that has its own line); the union's own variant in `variantInjections` (older code, moved: its tag pairs it with itself, where neither walk finds anything).
+- Regenerated artifacts: none.
+- Hubs: hub `packages/front/src/lower/expr.ts`: clean, no co-holder.
+- Flakes: none.
+- Deviations:
+  1. A field optional in EVERY member (`x.o`) is now refused at a read too, not only at a flow (row `optionalInAll`): the record does not tell it from one a member leaves out. EL-COMP-007 §6 says so.
+  2. Following a value into a variant also refuses `TSL-E305` an array at a record field of a variant (`listAtVariantField`), extracted at the base. It is the T-P3-15 rule at a depth it did not reach.
+  3. `xs.filter(isA)` and `xs.find(isA)` over the union are extracted and then refused by the translator (`TSL-E500`); a record into `Record<string, V>` likewise (`TSL-E512`). Unchanged.
+  4. Rebase: README 1.393 and EL-COMP-008 1.115 went to T-P6-176, so CCR-EL-387 is README 1.394 and EL-COMP-008 1.116.
+  5. **Damage to another task's run.** At 05:43 local time this agent killed the mutation run of T-P6-177 (pids 3439523, 3439525), taking it for its own. The script could not restore its source, so mutant 102 stayed in `packages/translate/src/stmt.ts` of that worktree (`if (value.k !== "call") ` missing before `walkExpr(value, visitor)`), and mutants 102 to 132 have no result. Reported to the main session at once; nothing was written in that worktree. The review of T-P6-177 should check that line.
+- Open: T-P6-178.
+- Next: review under §9.2.
