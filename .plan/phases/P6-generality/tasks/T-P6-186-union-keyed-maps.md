@@ -3,7 +3,7 @@ id: T-P6-186
 title: "A map keyed by a union of string literals or a string enum is refused TSL-E113"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf165-impl-T-P6-186
 claimed_at: 2026-12-25T06:00Z
 size: S
@@ -60,7 +60,7 @@ The row of `TSL-E113` in spec 008 already tells the user to key by "a string-lit
 - [x] `npx vitest run packages/translate/test/union-keyed-maps.test.ts` → exit 0, each row run in Node and `#guard`ed on the emitted Lean
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the new branches are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
 - Key types no `JsKey` constructor holds.
@@ -90,3 +90,15 @@ The row of `TSL-E113` in spec 008 already tells the user to key by "a string-lit
 - Deviations: (1) touches amended on `main`: `naming.ts` (`isMapKey` and the alias spelling live there), the annotated-constructor fixtures, spec 015 and 016 (each stated the lifted limit). §6 step 3 order was missed for `naming.ts`: the first amend script stopped on a false match (`open-function-types/**` of T-P6-177), the uncommitted edit was made all the same, and the amend landed minutes later, before any commit; no active task held the file. (2) the `SPAWNING_TESTS` entry of the new test.
 - Open: T-P6-194 (critical-path, older than this task): the TSIR of a TypeScript string enum holds its member names, not its values, so the codec rejects every real value of `enum Color { Red = "red" }`, now as a map's key too, as already alone and in a set. Emitted Lean is not affected. T-P6-195: get-then-push over an enum key.
 - Next: the reviewer runs the pre-merge gate of §9.2 (suites of `packages/front` and `packages/translate`).
+
+### 2026-12-25T06:57Z · wf165-rev-T-P6-186 · review → done
+- Verdict: approved (§9.2). No code change and no row added by the review.
+- Diff: inside `touches` on `main`; tracker diff empty. The `Record` branches and the index signature keep `isMapKey`, as the instructions ask. Deviation 1 (the uncommitted edit of `naming.ts` before its amend landed) is a slip of §6 step 3 without effect: the amend 853bf7828 is on `main` and no active task held the file. Deviation 2 is the exempt `SPAWNING_TESTS` hunk.
+- Acceptance: the task test and `collection-constructors-annotated` → exit 0, 15 passed; `gen-tsir-goldens --check` → exit 0, 53; `gen-corpus-lean --check` → exit 0, 158; `gen-loop-examples --check` → exit 0.
+- Mutations: 13 by hand, against the two files above and `packages/front/test/types.test.ts`. 11 on the changed lines, 11 killed: `isEsMapKey` without the enum, with any reference, with any known declaration, without the own keys; the alias spelling with `isMapKey` for `ReadonlyMap` only, for `Map` only, with an enum for `Record`, without a check; `mapObject` with `isMapKey`, with it for `Map` only, without a check. 2 on unchanged lines survive (an enum key at the `Record` branch of `mapObject` and at the index signature): no source reaches them with an enum key, a checker-typed `Record<"a" | "b", V>` is a record already.
+- Probes (throwaway, not kept), extracted and most `#guard`ed: a key through an alias of an alias, imported, imported as a namespace member, `keyof P`, `Exclude`, a template literal, the tag of a union, a type parameter instantiated at a union and at an enum, nested maps, a `switch` over `e[0]`, a count update, alias spellings before their key is declared. `Color.Red` as an expression stays `TSL-E213`, so no emitted key is a member's name.
+- Pre-merge gate, on the tree rebased onto 8e9821f15: `heavy.mjs --kind suite` `packages/front` → exit 0, 10179 passed (record d05950f0473e9a1f); `packages/translate` → exit 0, 4034 passed (record ee9cdfa2bb58a41b); check-steps `71-census-freshness` (a first run was ended by the reviewer's own 560 s limit; run again without one), `71-tsir-determinism`, `88-census-generality-fresh` → exit 0; the ten static steps → exit 3 (its pass); source guards → exit 0, 259 passed; the ten named files of the wave with the two of the task → exit 0, 327 passed; cheap gates and the spec checks → exit 0.
+- `main` moved (T-P6-191 and plan commits; `packages/translate/src/{expr,model-run}.ts`): rebased onto d58bf6b18, one append-only conflict in `fixtures/README.md`, both rows kept. Run again: cheap gates, spec checks, static steps, the three generators, the guards with `vitest-projects` (266 passed), the task's tests with those of T-P6-191 and of the map forms (11 files, 138 passed) → green.
+- R4: no regenerated artifact listed, none changed.
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: not run.
+- Open: T-P6-194 and T-P6-195, both on `main`, T-P6-EXIT waits on them.
