@@ -15,6 +15,7 @@ touches:
   - "packages/translate/src/shapes.ts"
   - "packages/translate/src/types.ts"
   - "packages/translate/test/field-name-capture.test.ts"
+  - "packages/translate/test/support/core-heads.ts"
   - "packages/translate/test/fixtures/field-name-capture/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]

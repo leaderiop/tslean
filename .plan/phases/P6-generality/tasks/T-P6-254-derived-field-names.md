@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-240]
+depends_on: [T-P6-240, T-P6-242]
 human_gate: null
 touches:
   - "packages/translate/src/names.ts"
@@ -44,6 +44,8 @@ export const gets = (r: S): number => r.casesOn
 Lean declares `R.rec`, `R.casesOn` and others with each structure `R`, so the projection of the field is a second declaration: "(kernel) constant has already been declared 'TsLeanCorpus.Shapes.Shape_rec_w_8e5071f4.rec'". Every declaration that reads the record is then lost. It is measured for a shape structure (the module above), and for `Record_Port.rec` (a port with an operation `rec`).
 
 The tags of a union have this rule since T-P2-93: `unions.ts#isLeanDerivedName`. A field has none.
+
+**Added 2026-12-26 by wf185-impl-T-P6-242.** One case of T-P6-242 is left, and it needs a field to be spelled apart, which is this task. A record that has a field named like the root namespace (`TsLeanCorpus`), one named like its own Lean type (`Record_Knot`), and one named `_root_` whose type mentions the record (`_root_: readonly Knot[]`) is still rejected by Lean, loudly: the type of the last of these fields cannot be written, because `_root_` does not reach a type that is being declared. No order of the fields and no other spelling of the type covers every such record. Since T-P6-242 the fields of a structure are written in one place, `shapes.ts#structureFields`.
 
 ## Read first
 - `packages/translate/src/unions.ts`: `LEAN_DERIVED`, `isLeanDerivedName`, `unionSpelling`
