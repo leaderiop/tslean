@@ -105,8 +105,8 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
       inheritedCalled: `TSL-E502: ${model}reading \`__proto__\`, which the object does not own and \`Object.prototype\` defines, at 5:72${unsupported}`,
       wideRead: `${reads("wide")}${deep}`,
       wideReader: "TSL-E507: uses wideRead, which the translator refused (TSL-E502)",
-      longRead: `TSL-E502: ${model}${long(2000)}`,
-      longPairsLength: `${reads("longPairs")}${long(2000)}`,
+      longRead: `TSL-E502: ${model}${long(5000)}`,
+      longPairsLength: `${reads("longPairs")}${long(5000)}`,
       sortedLength: `${reads("sorted")}${sort}`,
       againLength: `${reads("sorted")}${sort}`,
       readerOfReader: "TSL-E507: uses sortedLength, which the translator refused (TSL-E502)",
@@ -132,12 +132,13 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
   it("what is refused for the value of another constant is rejected by Lean when it is emitted unchecked", { timeout: 600000 }, async () => {
     const modules = await extracted("tsconfig.refused.json")
     const mod = modules.find((m) => m.path === file("refused"))!
-    const kept = ["longKey", "longRead", "longText", "longTextLength"]
+    // The key sought is compared with an equal one of 5000 units.
+    const kept = ["longKey", "longRead"]
     reference.enabled = false
     try {
-      const outcome = await lean(text({ ...mod, functions: [], constants: mod.constants.filter((c) => kept.includes(c.name)) }), { name: "ConstantFromLongTextUnchecked" })
-      expect(outcome.output.match(/error: /g)).toHaveLength(2)
-      expect(outcome.output.match(/\(kernel\) deep recursion detected/g)).toHaveLength(2)
+      const outcome = await lean(text({ ...mod, functions: [], constants: mod.constants.filter((c) => kept.includes(c.name)) }), { name: "ConstantFromLongKeyUnchecked" })
+      expect(outcome.output.match(/error: /g)).toHaveLength(1)
+      expect(outcome.output.match(/\(kernel\) deep recursion detected/g)).toHaveLength(1)
     } finally {
       reference.enabled = true
     }
