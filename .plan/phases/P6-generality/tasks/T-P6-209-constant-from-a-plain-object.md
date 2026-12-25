@@ -15,6 +15,12 @@ touches:
   - "lean/TsLean/Map.lean"
   - "packages/translate/test/constant-from-plain-object.test.ts"
   - "packages/translate/test/fixtures/constant-from-plain-object/**"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/translation.ts"
+  - "packages/translate/test/model-run.test.ts"
+  - "packages/translate/test/model-run-forms.test.ts"
+  - "packages/translate/test/mutation-model-run-exprs.test.ts"
+  - "packages/translate/test/mutation-model-run-library.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
