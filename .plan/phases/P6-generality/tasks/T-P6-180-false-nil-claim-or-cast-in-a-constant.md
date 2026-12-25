@@ -3,7 +3,7 @@ id: T-P6-180
 title: "A constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf164-impl-T-P6-180
 claimed_at: 2026-12-25T05:12Z
 size: S
@@ -52,9 +52,9 @@ export const KN = nil("q")
 - `Run.claims` and the `assumeCast` form in `packages/translate/src/model-run.ts`; `heldNilLands` and `narrowedNil` in `packages/translate/src/expr.ts`; `emitConstant` in `packages/translate/src/funs.ts`; T-P6-133, T-P6-172
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/claimed-nil-constant.test.ts` → exit 0, against the real Lean compiler: without the reference run Lean rejects exactly the refused constants, and a nil claim that lands at the declared option stays emitted
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the new branches are killed
+- [x] `npx vitest run packages/translate/test/claimed-nil-constant.test.ts` → exit 0, against the real Lean compiler: without the reference run Lean rejects exactly the refused constants, and a nil claim that lands at the declared option stays emitted
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the new branches are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -62,3 +62,31 @@ export const KN = nil("q")
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T05:39Z · wf164-impl-T-P6-180 · in-progress → review
+- Did (`packages/translate/src/model-run.ts`; `funs.ts` needed no change):
+  - The cast: a present value of a union asserted to a variant or a kind it is not fails the run (`Run.claims`, called by the `assumeCast` form). `tagOf` reads the tag of a member two unions share by the field of the union cast from.
+  - The nil: `Run.claimsNil` judges a read narrowed to a nil. It passes when the value is that nil, or when the read lands at the very option its place holds. `landingOf` finds the landing from the flow site (`siteOf`) of the declaration the scope belongs to (`Scope.home`).
+  - A unit of a string has a declared place in `Run.stored`, as in `expr.ts#storedType`.
+- **Found: a tested nil gives a silent wrong value.** `isNull(x) ? (x ? 1 : 2) : 0` with `x = "q"` is 1 in Node and 2 in Lean; the same for `!x`, `x === null`, `x === y`, `typeof x` and an operand of a tested `||`. Lean does not reject these constants. The run now refuses them (8 constants `wrong…`). A function still gives the wrong value: filed as T-P6-191 (critical-path).
+- Acceptance, on the branch rebased onto `4d5a380cc`:
+  - `npx vitest run packages/translate/test/claimed-nil-constant.test.ts` → exit 0, 3 passed: 56 constants emitted with Node's values, 41 refused; without the run Lean rejects exactly the 33 `lied…` and holds another value than Node's for the 8 `wrong…`
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical
+  - mutants: below, all killed
+  - `pnpm check` → deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-180` (8 paths), `gen-loop-examples.mjs --check` → each exit 0. The ten static steps of §9.2 rule 3 → exit 3 (its pass). The `*guard*` files → exit 0, 259 passed.
+- Affected tests: 42 files (model-run, constant, narrow, nil, tag, typeof, cast, convert, guard and similar, `tests/vitest-projects`) → exit 0, 1063 passed. The package suite was not run (§9.2 rule 1).
+- Mutants (C = `claimed-nil-constant.test.ts`, E = `mutation-model-run-exprs.test.ts`):
+  - cast check off → C; a nil judged at a cast → E
+  - nil claim never judged → C; the claimed nil not accepted → C; any nil accepted → C
+  - held read accepted → C; held read judged by its landing → C (survived first; row `wrongHeldOr` added)
+  - lands nowhere → C; lands anywhere → C; signature of a missing callee → C
+  - `===` at a nil unjudged → C; string unit without a place → C
+  - `tagOf`: variant's own tag always first → C (survived first; the shared-member rows rewritten); held tag only → C; no held tag → C
+  - Removed because no input reached them: a last-resort tag in `tagOf`, and a looser rule for places with one nil. The reads that would tell them apart are refused by the emission (`TSL-E500`).
+- Deviations:
+  1. `touches` + `packages/translate/test/conversion-point-guard.test.ts` (plan commit `3f7ec5618`). Rule R3 lists the callers of `siteOf`; `model-run.ts#landingOf` is a third one. It converts nothing.
+  2. The second acceptance half reads "Lean rejects exactly the refused constants". That holds for the 33 `lied…`; the 8 `wrong…` are refused although Lean accepts them, because their value is wrong.
+  3. The first rebase stopped on `fixtures/README.md` (append-only, both rows kept); every result above is from after it.
+- Hubs: none held. Spec: no change.
+- Next: T-P6-191.
