@@ -3,9 +3,9 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf180-impl-T-P6-206
+claimed_at: 2026-12-25T17:29Z
 size: M
 priority: critical-path
 depends_on: [T-P6-205]
