@@ -88,7 +88,7 @@ import type {
   Type,
   TypeParameter,
 } from "typescript/unstable/sync"
-import { NodeFlags } from "typescript/unstable/ast"
+import { NodeFlags, SyntaxKind } from "typescript/unstable/ast"
 import type { CallExpression, Expression, Node, SourceFile, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
 export { DiagnosticCategory } from "typescript/unstable/sync"
@@ -189,6 +189,13 @@ export interface MemberDeclaration {
   readonly owner: SymbolRef | undefined
 }
 
+/** A type that another extends. */
+export interface BaseType {
+  readonly type: TypeRef
+  /** The files whose declarations write it in their `extends`: more than one where merged declarations repeat it. */
+  readonly paths: readonly string[]
+}
+
 export interface CheckerAdapter {
   // symbols
   symbolAt(node: Node): SymbolRef | undefined
@@ -235,9 +242,9 @@ export interface CheckerAdapter {
   /** The member a read `x.name` of a value of type `type` finds: one that `properties` lists, one of the library's type of a primitive,
    * or one of `Object` and `Function`, which `properties` does not list. */
   propertyNamed(type: TypeRef, name: string): SymbolRef | undefined
-  /** The types an interface or a class extends, as its declaration writes them (`ReadonlyArray<T>` for `G<number>`, of
+  /** The types an interface or a class extends, as its declarations write them (`ReadonlyArray<T>` for `G<number>`, of
    * `interface G<T> extends ReadonlyArray<T>`); `[]` for any other type. */
-  baseTypes(type: TypeRef): readonly TypeRef[]
+  baseTypes(type: TypeRef): readonly BaseType[]
   /** Panic-contained: a non-reference handle gives `undefined`. */
   typeArguments(type: TypeRef): readonly TypeRef[] | undefined
   tupleElements(type: TypeRef): readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[] | undefined
@@ -663,8 +670,17 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       return wrapTypes(contain(() => (has(view(type).flags, TypeFlags.Intersection) ? view(type).getTypes() ?? [] : [type]), [type]))
     },
     propertyNamed: (type, name) => wrapSymbol(contain(() => checker.getPropertyOfType(unwrapType(type), name), undefined)),
-    // An instantiation (`G<number>`) answers no base types: its target, the declared type, does.
-    baseTypes: (ref) => wrapTypes(contain(() => ((view(unwrapType(ref)).getTarget?.() ?? view(unwrapType(ref))) as TypeView).getBaseTypes?.() ?? [], [])),
+    baseTypes: (ref) =>
+      contain(() => {
+        // An instantiation (`G<number>`) answers no base types: its target, the declared type, does.
+        const bases = ((view(unwrapType(ref)).getTarget?.() ?? view(unwrapType(ref))) as TypeView).getBaseTypes?.() ?? []
+        if (bases.length === 0) return []
+        const written = symView(unwrapType(ref).getSymbol()!).declarations.flatMap((handle) => {
+          const clauses = (handle.resolve() as unknown as { readonly heritageClauses?: readonly { readonly token: SyntaxKind; readonly types: readonly Node[] }[] } | undefined)?.heritageClauses ?? []
+          return clauses.filter((clause) => clause.token === SyntaxKind.ExtendsKeyword).flatMap((clause) => clause.types.map((node) => ({ path: handle.path, id: checker.getTypeAtLocation(node)?.id })))
+        })
+        return bases.map((base) => ({ type: wrapType(base)!, paths: written.filter((one) => one.id === base.id).map((one) => one.path) }))
+      }, []),
     properties: (type) => wrapSymbols(contain(() => checker.getPropertiesOfType(unwrapType(type)), [])),
     typeArguments: (ref) => {
       const type = unwrapType(ref)

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
@@ -282,21 +282,48 @@ describe("the relation of an argument to a parameter reads the library's contain
   })
 })
 
-describe("a call of a package's function reads its parameter types by declaration (T-P6-206)", () => {
-  const outcomes = memoInTests(async () => {
+/** The outcomes of `<from>/input.ts` in a program of its own, whose installed packages are the declaration files `packages` names, and
+ * `effect` where it is asked for. */
+function withPackages(from: string, packages: Readonly<Record<string, string>>, usesEffect = false) {
+  return memoInTests(async () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-library-container-names-"))
     try {
-      const source = `${REPO}/${DIR}/package`
-      const pkg = join(dir, "node_modules/tsl-shapes")
-      mkdirSync(pkg, { recursive: true })
-      writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "tsl-shapes", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
-      writeFileSync(join(pkg, "index.d.ts"), readFileSync(`${source}/index.d.ts`, "utf8"))
-      for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(`${source}/${file}`, "utf8"))
+      const source = `${REPO}/${DIR}/${from}`
+      for (const [name, file] of Object.entries(packages)) {
+        const pkg = join(dir, "node_modules", name)
+        mkdirSync(pkg, { recursive: true })
+        writeFileSync(join(pkg, "package.json"), JSON.stringify({ name, version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+        writeFileSync(join(pkg, "index.d.ts"), readFileSync(`${source}/${file}`, "utf8"))
+      }
+      if (usesEffect) symlinkSync(realpathSync(join(REPO, "node_modules/effect")), join(dir, "node_modules/effect"))
+      writeFileSync(join(dir, "input.ts"), readFileSync(`${source}/input.ts`, "utf8"))
+      writeFileSync(join(dir, "tsconfig.json"), readFileSync(`${REPO}/${DIR}/package/tsconfig.json`, "utf8"))
       return readerOf(await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir }), "")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+}
+
+describe("a member a package adds to a type of the library or of another package is no member of its values (T-P6-206)", () => {
+  const outcomes = withPackages("added", { "tsl-aug": "aug.d.ts", "tsl-box": "box.d.ts" }, true)
+
+  it.each([
+    "textExtra", "textBased", "textKeyed", "litExtra", "listExtra", "pairExtra", "setExtra", "recExtra", "recBased", "recKeyed", "recPattern", "optionExtra", "optionBased",
+    "mineExtra", "mineKeyed", "pickedExtra", "heirExtra", "heirBased", "ownHeirExtra", "ownHeirBased", "ownHeirPicked", "boxExtra", "boxBased", "myBoxExtra", "myBoxBased", "augBoxExtra", "augBoxBased", "copiedBoxExtra", "caseExtra", "lidWide",
+  ])("%s, a read of an added member, is refused TSL-E214", async (name) => {
+    expect((await outcomes()).outcome("input.ts", name)).toBe("refused TSL-E214")
+  })
+
+  it.each([
+    "textLength", "listLength", "pairLength", "optionTag", "mineOwn", "heirOwn", "ownHeirOwn", "boxOwn", "myBoxOwn", "augBoxOwn", "copiedBoxOwn", "caseOwn", "lidSize", "basedOwn",
+  ])("%s, a read of a member the home of its type declares, is extracted", async (name) => {
+    expect((await outcomes()).outcome("input.ts", name)).toBe("extracted")
+  })
+})
+
+describe("a call of a package's function reads its parameter types by declaration (T-P6-206)", () => {
+  const outcomes = withPackages("package", { "tsl-shapes": "index.d.ts" })
 
   it.each([
     // The `Set` of the package holds a `Len`, given a list: the relation refuses it, whatever its type argument is.
