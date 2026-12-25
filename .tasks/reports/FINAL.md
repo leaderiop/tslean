@@ -1,44 +1,44 @@
 # Programme exit report: DRAFT, the programme is not closed
 
-> **Task:** T-TRK-EXIT (`blocked`) · **Measured:** 2026-12-22 on `main` `d0e3fd07f`; every commit up to the one this draft is based on changes only `.plan` and `.tasks` · **Author:** wf130-impl-T-TRK-EXIT
+> **Task:** T-TRK-EXIT (`blocked`) · **Measured:** 2026-12-25 on `main` `025382c6a` · **Author:** wf154-impl-T-TRK-EXIT, from the draft of wf130-impl-T-TRK-EXIT and wf137-impl-T-TRK-EXIT
 >
-> **Verdict: four closed findings have grown back, so the programme cannot close yet.** They are C03.3, C05.3, C11.3 and C11.5. Each is a second copy of something the programme had reduced to one, added by later work. No wrong output is known from any of them. They came back unnoticed because the searches that proved them closed are not part of `pnpm check`. They are filed as T-TRK-47, T-TRK-48 and T-TRK-49, and each task adds a guard. The other 269 findings hold.
+> **Verdict: two rules the programme had established have been broken again, so it cannot close yet.** The translator walks TSIR as untyped JSON in three places outside `program.ts` (C02.1), and nine lists of built-in members sit outside the catalogue (C03.1, C03.4). No wrong output is known from either. They are filed as T-TRK-57 and T-TRK-58. The other 271 findings hold, including seven of the eight that were reopened on 2026-12-22 and 2026-12-23.
 >
-> Per the task's §6(a), work stops here. §1 to §6 are written. §7 (metrics) and the HTML report are left for the run that closes the programme, because main will have changed by then.
+> Both had been there since before the last draft, which marked them closed. Its searches passed because they look for the old names and the old spelling. This time each rule was also checked by reading the code.
+>
+> Per the task's §6(a), work stops here. The full check and the HTML report belong to the run that closes the programme.
 
-Commands ran from the worktree `../tsl-T-TRK-EXIT` with `TMPDIR=$PWD/.tmp`, `TSL_CHECK_PROFILE=ci`, node 26.13.0 and Lean 4.34.0, at a 1-minute load of 4 to 18.
-
-One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load 9.6, while five other proofs and a second copy of the same command ran in this worktree. I did not keep its error output, so the cause is not known. It then passed three times out of three, twice with nothing else running.
+Commands ran from the worktree `../tsl-T-TRK-EXIT` with `TMPDIR=$PWD/.tmp`, `TSL_CHECK_PROFILE=ci`, node 26.13.0 and Lean 4.34.0, at a 1-minute load of 19 to 82. No command failed and passed on a second try. A command whose test had moved to another file was run again there.
 
 ## 1. Status
 
 | Command | Result |
 |---|---|
-| `node scripts/check-plan.mjs --check-trackers`, on `main` before the filing | exit 0, 769 tasks valid |
-| the same, on `main` after the filing | exit 0, 772 tasks valid |
-| `.tasks` tasks not `done` or `dropped` | T-TRK-47, T-TRK-48, T-TRK-49 (`todo`), T-TRK-EXIT (`blocked`) |
-| findings `open` in `.tasks/TRACKER.md` §5 | C03.3, C05.3, C11.3, C11.5 |
+| `node scripts/check-plan.mjs --check-trackers`, on `main` before the filing | exit 0, 862 tasks valid |
+| the same, on `main` after the filing (`77ab76c6b`) | exit 0, 869 tasks valid (5 of the new ones are from other agents) |
+| `.tasks` tasks not `done` or `dropped` | T-TRK-57, T-TRK-58 (`todo`), T-TRK-EXIT (`blocked`) |
+| findings `open` in `.tasks/TRACKER.md` §5 | C02.1, C03.1, C03.4 |
 
 **Not met:** every task must be `done` or `dropped`.
 
 ## 2. Findings
 
-`FINDINGS.md` holds 273 ids today, not the 83 the task text names. Each has one entry below: its state, the tasks that closed it with the commit that set each one `done`, and a proof with its output. For a test, the output is vitest's own count. Bold marks a proof that fails.
+`FINDINGS.md` holds 274 ids, not the 83 the task text names. Each has one entry below: its state, the tasks that closed it with the commit that set each one `done`, and a proof with its output. For a test, the output is vitest's own count; a changed `skipped` count only means that tests were added, or that T-P6-119 split the file. Eight commands name another test file than in the draft for that second reason. Bold marks a proof that fails.
 
 ### Tracking
 
 - **T1** · closed · T-TRK-01 (710d223ec)
   - `test ! -e .tasks/tracker.mjs` → exit 0
-  - `npx vitest run tests/check-plan.test.ts -t 'loads both roots into one valid graph|resolves a .plan task depending on a .tasks task|reports a cycle that runs through a .plan task'` → 3 passed | 232 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'loads both roots into one valid graph|resolves a .plan task depending on a .tasks task|reports a cycle that runs through a .plan task'` → 3 passed | 252 skipped
 - **T2** · closed · T-TRK-01 (710d223ec)
-  - `npx vitest run tests/check-plan.test.ts -t 'orders the .plan phase exits after the epics that restore their ADRs'` → 1 passed | 234 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'orders the .plan phase exits after the epics that restore their ADRs'` → 1 passed | 254 skipped
 - **T3** · closed · T-TRK-02 (1a75954ef)
   - `npx vitest run tests/run-check-known-failures.test.ts -t 'KNOWN-FAILURE|fails on an unlisted failing test|fails when a listed test now passes'` → 5 passed | 26 skipped
 - **T4** · closed · T-TRK-02 (1a75954ef), T-TRK-03 (2732be34c)
   - `npx vitest run tests/check-slots.test.ts` → 14 passed
-  - `rg -n 'fileParallelism|maxWorkers: ' vitest.config.ts` → 339:        fileParallelism: !serial && definition.name !== "gherkin", / 340:        maxWorkers: serial ? 1 : workersOf[definition.name],
-  - `rg -n 'check-lean-axioms.mjs", "TsLean"\]' scripts/check-steps` → 1 line: scripts/check-steps/51-lake-tslean-tests.mjs:11
-  - `npx vitest run packages/translate/test/oracle.test.ts -t 'within the old 20 s window'` → 1 passed | 15 skipped
+  - `rg -n 'fileParallelism|maxWorkers: ' vitest.config.ts` → 434:        fileParallelism: !serial && definition.name !== "gherkin", / 435:        maxWorkers: serial ? 1 : workersOf[definition.name],
+  - `rg -n 'check-lean-axioms.mjs", "TsLean"\]' scripts/check-steps` → 1 line: scripts/check-steps/51-lake-tslean-tests.mjs:20
+  - `npx vitest run packages/translate/test/oracle-native.test.ts -t 'within the old 20 s window'` → 1 passed | 8 skipped
 - **T5** · closed · T-TRK-04 (3a294a87b)
   - `npx vitest run tests/test-tree-purity.test.ts` → 36 passed
   - `npx vitest run packages/front/test/front-hygiene.test.ts -t 'the committed tree passes'` → 1 passed | 624 skipped
@@ -46,7 +46,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run tests/vitest-projects.test.ts -t 'outside the list must not reach a child-process API|every file in the spawning list exists'` → 2 passed | 5 skipped
 - **T7** · closed · T-TRK-06 (55eaa1088)
   - `npx vitest run tests/vitest-projects.test.ts -t 'every project of the resolved config has an explicit testTimeout'` → 1 passed | 6 skipped
-  - `rg -n 'gherkin: \{' vitest.config.ts` → 317:  gherkin: { testTimeout: 30_000, hookTimeout: 30_000 },
+  - `rg -n 'gherkin: \{' vitest.config.ts` → 411:  gherkin: { testTimeout: 30_000, hookTimeout: 30_000 },
 - **T8** · closed · T-TRK-07 (e155092b3)
   - `npx vitest run tests/test-tree-purity.test.ts -t 'the mutated file lives outside the repository|the scratch copy is removed'` → 2 passed | 34 skipped
   - `rg -n 'writeFileSync|copyFileSync|cpSync|renameSync|rmSync' features` → 23 lines: features/step-definitions/VerifySteps.ts:13, features/step-definitions/VerifySteps.ts:95, features/step-definitions/VerifySteps.ts:101, features/step-definitions/VerifySteps.ts:102, features/step-definitions/VerifySteps.ts:146, features/step-definitions/VerifySteps.ts:179, features/step-definitions/VerifySteps.ts:236, features/step-definitions/PaymentFixture.ts:8, and 15 more
@@ -59,13 +59,13 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `jq -e '.fixtureSha256.before == .fixtureSha256.after' .reports/pilot/mutation-demo.json` → exit 0
 - **T11** · closed · T-TRK-10 (05d712a22)
   - `test ! -e .tasks/tracker.mjs` → exit 0
-  - `npx vitest run tests/check-plan.test.ts -t 'the shim is gone and no live text cites it'` → 1 passed | 234 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'the shim is gone and no live text cites it'` → 1 passed | 254 skipped
 - **T12** · closed · T-TRK-11 (0470f4d93)
   - `npx vitest run tests/check-step-10-plan-lint.test.ts` → 38 passed
 - **T13** · closed · T-TRK-12 (92676c772)
   - `rg -n 'regenerate TRACKER|regenerate the tracker|add it to TRACKER' .plan/PROTOCOL.md .tasks/README.md` → no match, exit 1
-  - `rg -c 'TSL_CHECK_TRACKERS=1' .plan/PROTOCOL.md` → 5
-  - `rg -n 'Every plan commit on .main. regenerates both trackers' .plan/PROTOCOL.md` → 112:- **Every plan commit on `main` regenerates both trackers.** A claim, a filing (§6 step 5), a merge (§9), a status change and a stale-claim reclaim each run `node scripts/check-plan.mjs --write` and commit **both** `
+  - `rg -c 'TSL_CHECK_TRACKERS=1' .plan/PROTOCOL.md` → 6
+  - `rg -n 'Every plan commit on .main. regenerates both trackers' .plan/PROTOCOL.md` → 1 line: 112:- **Every plan commit on `main` regenerates both trackers.** A claim, a filing (§6 step 5), a merge (§9), a status change and a stale-claim reclaim each run `node scripts/check-plan.mjs --write` and commit **both** `.plan/TRACKER.md` and `.tasks/TRACKER.md` by explicit path (`git commit -m "..." -- <the files you edited> .plan/TRACKER.md .tasks/TRACKER.md`); `node scripts/check-plan.mjs --check-trackers` must exit 0 afterwards. A plan commit that skips it leaves `main` stale, and the next `pnpm check` on `main` fails in check-step 10 (§2).
 - **T14** · closed · T-TRK-13 (b64c98777)
   - `npx vitest run tests/check-step-10-plan-lint.test.ts -t 'exactly one call'` → 5 passed | 33 skipped
 - **T15** · closed · T-TRK-14 (ae44ebc34)
@@ -77,10 +77,10 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run tests/tsl-census-readonly.test.ts` → 4 passed
   - `rg -n 'node_modules.*tsl-census' scripts/` → no match, exit 1
 - **T18** · closed · T-TRK-17 (77dd11e39), T-TRK-18 (37de3fd25), T-TRK-21 (efd163be8)
-  - `npx vitest run tests/check-plan.test.ts -t 'accepts a reservation below the register high-water mark'` → 1 passed | 234 skipped
-  - `rg -no 'Reservations are order-free' .plan/PROTOCOL.md` → 203:Reservations are order-free
+  - `npx vitest run tests/check-plan.test.ts -t 'accepts a reservation below the register high-water mark'` → 1 passed | 254 skipped
+  - `rg -no 'Reservations are order-free' .plan/PROTOCOL.md` → 208:Reservations are order-free
 - **T19** · closed · T-TRK-19 (f4e006731)
-  - `npx vitest run packages/cli/test/verify.test.ts -t 'cites a fixture-deviation row by its module id and the file'` → 1 passed | 41 skipped
+  - `npx vitest run packages/cli/test/verify.test.ts -t 'cites a fixture-deviation row by its module id and the file'` → 1 passed | 21 skipped
 - **T20** · closed · T-TRK-20 (21c3e4734)
   - `rg -no '^\| .node --experimental-strip-types scripts/gen-[a-z-]+\.mjs --check' .plan/PROTOCOL.md` → 189:| `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check / 190:| `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check / 191:| `node --experimental-strip-types scripts/gen-loop-examples.
   - `bash -c 'for g in $(rg -l -- "--check" scripts/gen-*.mjs); do rg -q "$g --check" .plan/PROTOCOL.md || { echo "missing $g"; exit 1; }; done'` → exit 0
@@ -88,48 +88,48 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run packages/smt/test/replay-inputs.test.ts -t 'the NaN counterexample is REFUTED'` → 1 passed | 5 skipped
   - `rg -n 'timeoutMs' packages/smt/test/replay-inputs.test.ts` → 80:  const [spec] = await solveQueries(tsir, name, 3, { timeoutMs: SOLVER_TIMEOUT_MS }) / 84:    evidence: await replayCounterexample(path, tsir, name, { model: spec.model, depth: spec.depth, query: "spec", exact: spec.e
 - **T22** · closed · T-TRK-20 (21c3e4734)
-  - `rg -no 'Ticks cite a run:|the task DELETES or REWIRES code|\*\*Load flakes\.\*\*' .plan/PROTOCOL.md` → 171:Ticks cite a run: / 172:the task DELETES or REWIRES code / 197:**Load flakes.**
+  - `rg -no 'Ticks cite a run:|the task DELETES or REWIRES code|\*\*Load flakes\.\*\*' .plan/PROTOCOL.md` → 3 lines: 171:Ticks cite a run:, 172:the task DELETES or REWIRES code, 197:**Load flakes.**
 - **T23** · closed · T-TRK-23 (5a6907b2a)
   - `npx vitest run packages/drt/test/probe.test.ts -t 'an oracle line with no request pending is counted on the run that read it'` → 1 passed | 25 skipped
 - **T24** · closed · T-TRK-24 (abaae2256)
   - `npx vitest run packages/drt/test/tsrunner.test.ts -t 'a leaky call that then exits the process|the settle: what is observable'` → 38 passed | 93 skipped
 - **T25** · closed · T-TRK-25 (44c1f2b88)
-  - `rg -n 'Date\.now|performance\.now' packages/cli/test/report.test.ts` → no match, exit 1
-  - `npx vitest run packages/cli/test/report.test.ts -t 'seeded wide sweep|recorded\(\) is bounded'` → 2 passed | 67 skipped
+  - `rg -n 'Date\.now|performance\.now' packages/cli/test/report.test.ts packages/cli/test/report-wide.test.ts` → no match, exit 1
+  - `npx vitest run packages/cli/test/report-wide.test.ts -t 'seeded wide sweep|recorded\(\) is bounded'` → 2 passed | 23 skipped
 - **T26** · closed · T-TRK-26 (cff23ccc1)
   - `rg -lU 'solveQueries|replayCounterexample|checkSat|runCheck' packages/smt/test packages/cli/test/smt-differential.test.ts | xargs rg -L -l 'imeoutMs|TIMEOUT_MS' --files-without-match || true` → 1 line: smt/test/check-isolation.test.ts
   - `npx vitest run packages/smt/test/review-soundness.test.ts packages/smt/test/plan.test.ts packages/smt/test/early-return.test.ts packages/smt/test/replay-rules.test.ts packages/smt/test/reify.test.ts packages/smt/test/fraction-value.test.ts packages/smt/test/encode-flows.test.ts` → 143 passed
   - The one file without a bound solves trivial scripts; T26 does not list it.
 - **T27** · closed · T-TRK-27 (c4ca7782c)
-  - `rg -n 'ff-only failed: rebase|except in a plan commit under the §5 lock|must print nothing, and a tracker edit on the branch is a bounce' .plan/PROTOCOL.md` → 259:   1. reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*, and checks §7; `git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md` must print nothing, and a tracker edit on the br
+  - `rg -n 'ff-only failed: rebase|except in a plan commit under the §5 lock|must print nothing, and a tracker edit on the branch is a bounce' .plan/PROTOCOL.md` → 264:   1. reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*, and checks §7; `git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md` must print nothing, and a tracker edit on the branch is a bounce (restore with `git checkout main -- .plan/TRACKER.md .tasks/TRACKER.md`, commit, and let the merge snippet regenerate them on `main`); and a path outside the task's `touches` on `main` is a bounce, even if the branch's own task file lists it (§6 step 3); / 281:     git merge --ff-only tsl/<task-id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; } / 340:9. Never edit a file in the primary checkout except in a plan commit under the §5 lock (claim, filing, merge tracker regeneration, stale-claim release). Task-file, handoff and status edits for your own task happen in its worktree.
 - **T28** · closed · T-TRK-28 (85135afdc)
-  - `npx vitest run tests/check-plan.test.ts -t 'PROTOCOL.md and .tasks/README.md pass the lint'` → 1 passed | 234 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'PROTOCOL.md and .tasks/README.md pass the lint'` → 1 passed | 254 skipped
   - `rg -n '^ *git switch main *$' .plan/PROTOCOL.md .tasks/README.md` → no match, exit 1
-  - `rg -n 'ff-only failed: rebase' .tasks/README.md` → 69:git merge --ff-only tsl/<id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }
+  - `rg -n 'ff-only failed: rebase' .tasks/README.md` → 77:git merge --ff-only tsl/<id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }
   - `rg -no 'never pasted into a long-lived interactive shell' .plan/PROTOCOL.md` → 107:never pasted into a long-lived interactive shell
 - **T29** · closed · T-TRK-29 (23ee5eeac)
   - `npx vitest run tests/qadi-snapshot.test.ts` → 15 passed
 - **T30** · closed · T-TRK-30 (695313cd1)
-  - `npx vitest run tests/check-plan.test.ts -t 'PROTOCOL.md and .tasks/README.md pass the lint|the README claim guard prints a message|main exits 1 with one check-plan error line per snippet error'` → 3 passed | 232 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'PROTOCOL.md and .tasks/README.md pass the lint|the README claim guard prints a message|main exits 1 with one check-plan error line per snippet error'` → 3 passed | 252 skipped
 - **T31** · closed · T-TRK-31 (588f50877)
   - `npx vitest run tests/check-dod-table.test.ts` → 8 passed
   - `rg -n 'check-builtin-ids.mjs' scripts/check-steps/83-builtin-ids.mjs` → 1:import { main } from "../check-builtin-ids.mjs"
 - **T32** · closed · T-TRK-32 (438ec2fe8)
-  - `npx vitest run tests/check-plan.test.ts -t 'quoting and spellings'` → 53 passed | 182 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'quoting and spellings'` → 53 passed | 202 skipped
 - **T33** · closed · T-TRK-33 (b07936b3c)
   - `rg -n 'setTimeout\(resolve, (700|50|100)\)|sleep\((700|50|100)\)' packages/drt/test/tsrunner.test.ts` → no match, exit 1
-  - `rg -n 'setTimeout\(\(\) => [^)]*\), [0-9]' packages/drt/test/tsrunner.fixtures.ts` → no match
+  - `rg -n 'setTimeout\(\(\) => [^)]*\), [0-9]' packages/drt/test/tsrunner.fixtures.ts` → no match, exit 1
   - `npx vitest run packages/drt/test/tsrunner.test.ts packages/drt/test/tsrunner.property.test.ts -t 'a rejection that fires while the NEXT call|random pipelined sequence'` → 2 passed | 130 skipped
 - **T34** · closed · T-TRK-34 (d6d59a08b)
-  - `rg -n '120_000' packages/cli/test/report.test.ts` → no match, exit 1
-  - `rg -n 'SPAWN_HANG_MS =' packages/cli/test/report.test.ts` → 625:  const SPAWN_HANG_MS = 900_000
-  - `npx vitest run packages/cli/test/report.test.ts -t 'default-stack child'` → 19 passed | 50 skipped
+  - `rg -n '120_000' packages/cli/test/report.test.ts packages/cli/test/report-wide.test.ts` → no match, exit 1
+  - `rg -n 'SPAWN_HANG_MS =' packages/cli/test/report-wide.test.ts` → 47:  const SPAWN_HANG_MS = 900_000
+  - `npx vitest run packages/cli/test/report-wide.test.ts -t 'default-stack child'` → 19 passed | 6 skipped
 - **T35** · closed · T-TRK-35 (69352d14a)
   - `rg -n 'KILL_ON_HANG' packages` → no match, exit 1
   - `rg -n 'killSignal' packages/cli/src/node-cli.d.ts` → 53:    options: { readonly cwd?: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: string },
   - `rg -n 'CLAIMS_INTERNAL' packages/cli/test/support/wide-child.ts` → 4: * spread among them) into ONE violation that starts with CLAIMS_INTERNAL, so counting violations cannot see it. Every / 8:import { CLAIMS_INTERNAL, claimInvariants, combineClaims, judgeSpec } from "../../src/claims.ts
 - **T36** · closed · T-TRK-36 (e49881207)
-  - `npx vitest run packages/translate/test/oracle.test.ts -t 'a known-divergent partial_fixpoint times out|no request that Node diverged on'` → 2 passed | 14 skipped
+  - `npx vitest run packages/translate/test/oracle-native.test.ts -t 'a known-divergent partial_fixpoint times out|no request that Node diverged on'` → 2 passed | 7 skipped
 - **T37** · closed · T-TRK-37 (1fb12804d)
   - `npx vitest run packages/cli/test/oracle-build.test.ts -t 'until the pipes close, not until lake exits|SIGTERM ignored'` → 9 passed | 21 skipped
   - `rg -n 'child\.on\("close"' packages/cli/src/lean/toolchain.ts` → 210:      child.on("close", (code, exitSignal) => finish(code, exitSignal, null))
@@ -141,25 +141,25 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **T40** · closed · T-TRK-40 (91f49dadf)
   - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 0
   - `npx vitest run tests/census-generality-fresh.test.ts` → 4 passed
-  - `npx vitest run tests/check-plan.test.ts -t 'exempts the generality census'` → 1 passed | 234 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'exempts the generality census'` → 1 passed | 254 skipped
 - **T41** · closed · T-TRK-41 (9667f0f6f)
   - `test "$(jq -r .qadi.sha .reports/tsl/census/qadi-e2e.json)" = "$(jq -r .sha scripts/qadi-pin.json)"` → exit 0
 - **T42** · closed · T-TRK-42 (10506d898)
-  - `npx vitest run tests/check-plan.test.ts -t 'D-19'` → 24 passed | 211 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'D-19'` → 24 passed | 231 skipped
 - **T43** · closed · T-TRK-43 (c3484f6e7)
-  - `npx vitest run tests/check-plan.test.ts -t 'T-TRK-43'` → 6 passed | 229 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'T-TRK-43'` → 6 passed | 249 skipped
   - `rg -n 'front/src/types\.ts' scripts/check-plan.mjs` → no match, exit 1
 - **T44** · closed · T-TRK-44 (84af7170b)
-  - `npx vitest run tests/check-plan.test.ts -t 'names the DRT mutation report in|does not exempt the DRT mutation report|the DRT mutation report is not in the class'` → 3 passed | 232 skipped
+  - `npx vitest run tests/check-plan.test.ts -t 'names the DRT mutation report in|does not exempt the DRT mutation report|the DRT mutation report is not in the class'` → 3 passed | 252 skipped
   - `node scripts/drt-mutation.mjs --check-fresh` → exit 0
 - **T45** · closed · T-TRK-45 (a1274ba44)
   - `npx vitest run tests/drt-mutation-fresh.test.ts` → 35 passed
 - **T46** · closed · T-TRK-46 (aefdc5b60)
-  - `npx vitest run tests/run-check.test.ts -t 'deferred today|deferred profile skips the same step|the default while mutation is deferred'` → 3 passed | 23 skipped
+  - `npx vitest run tests/run-check.test.ts -t 'deferred today|deferred profile skips the same step|the default while mutation is deferred'` → 3 passed | 24 skipped
   - `env -u TSL_CHECK_PROFILE TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` → exit 0
 - **T47** · closed · T-TRK-50 (2182864eb)
-  - `npx vitest run tests/tsl-census-readonly.test.ts` → X
-  - `rg -n 'TMPDIR|SCRATCH_BASE' tests/tsl-census-readonly.test.ts` → X
+  - `npx vitest run tests/tsl-census-readonly.test.ts` → 4 passed
+  - `rg -n 'TMPDIR|SCRATCH_BASE' tests/tsl-census-readonly.test.ts` → 8 lines: 25: * The children's TMPDIR (T-TRK-50): the census's `tsl-census-run-*` directories land here, not in the shared, 28:const SCRATCH_BASE = path.join(scratch, "tmp"), 29:mkdirSync(SCRATCH_BASE), 90:    env: { ...process.env, TMPDIR: SCRATCH_BASE, QADI_SRC: path.join(qadiRoot, "packages", "core", "src") },, 97:  return readdirSync(SCRATCH_BASE).filter((e) => e.startsWith(RUN_PREFIX)), 139:    const dead = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX)), 141:    const live = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX)), 143:    const fresh = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))
 
 ### Confirmed bugs
 
@@ -177,8 +177,8 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 
 - **C01.1** · closed · T-FLOW-03 (b48ea5d52), T-FLOW-04 (9e6ed830d), T-FLOW-05 (70ada310b), T-FLOW-09 (dfff255b5), T-FLOW-12 (457bd2bd5), T-FLOW-13 (854e71df3), T-FLOW-14 (67afabd39)
   - `rg -n 'wideningFlows|structuralFlows|libraryFlows' packages/front/src` → no match, exit 1
-  - `rg -n '\bconversion\(|\bapplyConversion\(' packages/translate/src -g '!convert.ts'` → 2 lines: translate/src/expr.ts:556, translate/src/expr.ts:558
-  - `rg -ln 'programFlows|functionFlows' packages/*/src` → 6 lines: tsir/src/flows.ts, smt/src/encode.ts, translate/src/scope.ts, front/src/ownership/exact.ts, translate/src/convert.ts, front/src/lower/call-flows.ts
+  - `rg -n '\bconversion\(|\bapplyConversion\(' packages/translate/src -g '!convert.ts'` → 2 lines: translate/src/expr.ts:600, translate/src/expr.ts:602
+  - `rg -ln 'programFlows|functionFlows' packages/*/src` → 6 lines: smt/src/encode.ts, translate/src/convert.ts, translate/src/scope.ts, front/src/ownership/exact.ts, front/src/lower/call-flows.ts, tsir/src/flows.ts
   - `npx vitest run packages/tsir/test/flows.test.ts` → 1129 passed
   - The task's second example, `rg -n 'coerceTo\(' packages/translate/src`, prints nothing: T-FLOW-05 replaced `coerceTo` by `conversion`, whose only caller outside `convert.ts` is `emitExpr`.
 - **C01.2** · closed · T-FLOW-03 (b48ea5d52), T-FLOW-04 (9e6ed830d)
@@ -253,10 +253,12 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 
 ### C02 reference graph
 
-- **C02.1** · closed · T-REF-01 (13648b299)
+- **C02.1** · **open again, T-TRK-57** · T-REF-01 (13648b299)
   - `rg -n 'collectCallees|collectCalleeIds|declUses|bodyCallsSelf|scanBody|collectExtCalls|translatorRefusals|function externalReach|function cyclicComponents' packages/translate/src` → no match, exit 1
   - `rg -ln 'Object\.values\((view|value)|JSON\.stringify\([a-zA-Z]+, \(_?k' packages/translate/src` → 1 line: translate/src/program.ts
   - `npx vitest run packages/translate/test/program.test.ts -t 'lists every edge kind'` → 1 passed | 33 skipped
+  - `rg -n 'Object\.(keys|values|entries)\((node|o|value|view)\b' packages/translate/src -g '!program.ts'` → 4 lines: translate/src/unknown-match.ts:86, translate/src/unknown-match.ts:127, translate/src/facade.ts:455, translate/src/stmt.ts:176
+  - The line in `facade.ts` is a comment. The other three are untyped walks over TSIR added by T-P2-36 and T-P0-76. The second command above, from the closing task, looks for another spelling.
 - **C02.2** · closed · T-REF-01 (13648b299)
   - `npx vitest run packages/translate/test/program.test.ts -t 'C02.2'` → 1 passed | 33 skipped
 - **C02.3** · closed · T-REF-01 (13648b299)
@@ -269,29 +271,39 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 
 ### C03 built-in rows
 
-- **C03.1** · closed · T-BLT-01 (2bb987873), T-BLT-02 (bd025f465), T-BLT-03 (2146f25a6), T-BLT-04 (5d1f4e264), T-BLT-07 (933ad0204), T-BLT-11 (13f39c932), T-FLOW-11 (3553afc40)
+- **C03.1** · **open again, T-TRK-58** · T-BLT-01 (2bb987873), T-BLT-02 (bd025f465), T-BLT-03 (2146f25a6), T-BLT-04 (5d1f4e264), T-BLT-07 (933ad0204), T-BLT-11 (13f39c932), T-FLOW-11 (3553afc40), T-TRK-51 (734f81b84), T-TRK-52 (6b3b46dd3), T-TRK-53 (49ce49e8c), T-TRK-54 (781121d25)
   - `rg -n 'LIB_CALL_TABLE|INDEX_CALLBACK_ROWS|LIB_CALL_FACADE_NAMES|DEFAULT_SORT_ROWS|SLOT_DUPLICATING|LIVE_VIEW_|NON_RETAINING_|THROWING_READS|NEEDS_INITIAL|ELEMENT_TO_STRING|OWN_KEY_READERS|ELEMENT_CALLBACKS|FOLD_CALLBACKS|MEMBERSHIP|ELEMENT_CONTAINERS|MUTATING_MEMBERS' packages -g '!packages/tsir/src/builtins/**'` → no match, exit 1
   - `npx vitest run packages/front/test/builtins-lib.test.ts -t 'has a catalogue row for every member'` → 1 passed | 35 skipped
-  - `npx vitest run packages/translate/test/facade.test.ts -t 'exactly the keys|FORM_IDS|one row'` → 1 passed | 39 skipped
+  - `npx vitest run packages/translate/test/facade.test.ts -t 'exactly the keys|FORM_IDS|one row'` → 1 passed | 47 skipped
+  - `rg -n 'REGEXP_ARGUMENT_FORMS|RECORD_OBJECT_FORMS|UNKNOWN_OBJECT_FORMS|DATE_HOST_STATICS|INSPECTING_FORMS|PASSTHROUGH_FORMS|LOCAL_TIME_FORMS' packages/*/src` → no match, exit 1
+  - `rg -n 'form\.id (===|!==)' packages/*/src -g '!packages/tsir/src/builtins/**'` → no match, exit 1
+  - `rg -n 'form (===|!==) "' packages/front/src packages/translate/src -g '!facade.ts' -g '!model-run.ts'` → 4 lines: front/src/lower/visited-set.ts:136, front/src/adapters/effect.ts:637, front/src/adapters/effect.ts:953, front/src/lower/receiver-mutation.ts:651
+  - `rg -n 'switch \(form\)' packages/translate/src/model-run.ts` → no match, exit 1
+  - `npx vitest run tests/builtin-facts-guard.test.ts tests/translate-form-guard.test.ts packages/tsir/test/forms-site-facts.test.ts packages/translate/test/model-run-forms.test.ts packages/smt/test/encode-rounding.test.ts` → 259 passed
+  - `rg -n '(KEY_PRESENCE_(STATIC|INSTANCE)|ELEMENT_READS|CONTAINER_READS|STATIC_OWNERS|REBINDABLE_MEMBERS|TAKING_MEMBERS|HOLDER_LIST_MEMBERS|DATE_LOCAL_TIME_MEMBERS)\b.* = ' packages/front/src` → 9 lines: front/src/lower/unknown-uses.ts:53, front/src/lower/module-init.ts:113, front/src/lower/module-init.ts:118, front/src/lower/module-init.ts:125, front/src/lower/receiver-mutation.ts:339, front/src/lower/receiver-mutation.ts:385, front/src/lower/expr.ts:1188, front/src/lower/expr.ts:1189, and 1 more
+  - Every earlier command passes. The nine lists are keyed by member name, which no guard looks for. The four lines of `form (===|!==) "` are the exemptions T-TRK-52 names.
 - **C03.2** · closed · T-BLT-01 (2bb987873), T-BLT-05 (17cf1295d), T-BLT-07 (933ad0204), T-BLT-09 (f75b50aa8), T-BLT-17 (13641b33d)
   - `node scripts/check-builtin-ids.mjs` → exit 0
   - `npx vitest run packages/tsir/test/builtins-ref.test.ts` → 8 passed
 - **C03.3** · closed · T-BLT-01 (2bb987873), T-TRK-49 (41fc0119b)
-  - `rg -n '"Readonly(Array|Set|Map)#|owner [!=]== "Readonly' packages/*/src -g '!packages/tsir/src/builtins/**'` → **2 lines: front/src/lower/receiver-mutation.ts:593, front/src/lower/receiver-mutation.ts:693**
+  - `rg -n '"Readonly(Array|Set|Map)#|owner [!=]== "Readonly' packages/*/src -g '!packages/tsir/src/builtins/**'` → no match, exit 1
   - `npx vitest run packages/tsir/test/builtins-ref.test.ts -t 'alias|canonical'` → 8 passed
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'rule \(d\)'` → X
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'rule \(d\)'` → 4 passed | 32 skipped
   - Rule (d) of `check-builtin-ids.mjs` (check-step 83) now refuses a new copy.
-- **C03.4** · closed · T-BLT-02 (bd025f465)
+- **C03.4** · **open again, T-TRK-58** · T-BLT-02 (bd025f465)
   - `npx vitest run packages/front/test/library-callback-facts.test.ts` → 6 passed
+  - `rg -n 'const (ELEMENT_READS|CONTAINER_READS)' packages/front/src` → 2 lines: front/src/lower/module-init.ts:113, front/src/lower/module-init.ts:118
+  - Both match on the member name for every owner.
 - **C03.5** · closed · T-BLT-08 (26ea01ab9)
   - `npx vitest run packages/translate/test/collection-constructors.test.ts` → 6 passed
   - `npx vitest run packages/front/test/collection-constructors.test.ts -t 'the modelled forms lower to a libCall carrying their form'` → 9 passed | 17 skipped
-- **C03.6** · closed · T-BLT-03 (2146f25a6), T-BLT-06 (99e147691), T-BLT-07 (933ad0204), T-BLT-18 (f2bbeba27), T-BLT-19 (06bc6b3a6), T-RUN-05 (d7477983f)
+- **C03.6** · closed · T-BLT-03 (2146f25a6), T-BLT-06 (99e147691), T-BLT-07 (933ad0204), T-BLT-18 (f2bbeba27), T-BLT-19 (06bc6b3a6), T-RUN-05 (d7477983f), T-TRK-54 (781121d25)
   - `rg -n 'unmodelledCallShape|typedShapeRejection|libRow\b|libCallForm\b' packages` → no match, exit 1
   - `npx vitest run packages/tsir/test/form-migration.test.ts` → 29 passed
+  - `npx vitest run tests/translate-form-guard.test.ts packages/translate/test/facade.test.ts` → 64 passed
 - **C03.7** · closed · T-BLT-09 (f75b50aa8)
   - `rg -n '"lib:es/' packages/translate/src packages/smt/src packages/front/src/lower packages/front/src/ownership` → no match, exit 1
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'EL-COMP-006|exits 1 naming forms.ts and the id'` → 2 passed | 30 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'EL-COMP-006|exits 1 naming forms.ts and the id'` → 2 passed | 34 skipped
 - **C03.8** · closed · T-BLT-03 (2146f25a6)
   - `test ! -e packages/front/src/registry/es.ts` → exit 0
   - `rg -n 'readonly arity' packages/front/src/registry packages/front/src/origin.ts` → no match, exit 1
@@ -312,7 +324,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run packages/translate/test/optional-chain-calls.test.ts` → 12 passed
 - **C03.15** · closed · T-BLT-13 (01284e76f), T-BLT-14 (09c484243)
   - `npx vitest run packages/translate/test/index-semantics.test.ts packages/translate/test/at-call.test.ts` → 11 passed
-  - `rg -n 'atIndex|atIdx' packages/translate/src` → 4 lines: translate/src/facade.ts:194, translate/src/facade.ts:196, translate/src/facade.ts:227, translate/src/facade.ts:228
+  - `rg -n 'atIndex|atIdx' packages/translate/src` → 4 lines: translate/src/facade.ts:215, translate/src/facade.ts:217, translate/src/facade.ts:248, translate/src/facade.ts:249
   - The two `.at()` rows are the only users of the `.at()` models.
 - **C03.16** · closed · T-BLT-15 (bcb81faa0)
   - `npx vitest run packages/translate/test/nested-option.test.ts -t 'an array of optionals never reaches Lean as a nested option'` → 5 passed | 9 skipped
@@ -321,7 +333,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C03.18** · closed · T-BLT-20 (29019f8c9)
   - `rg -n 'REFLECTIVE_READERS|REALM_REFUSED' packages/front/test` → no match, exit 1
 - **C03.19** · closed · T-BLT-21 (05750e04d)
-  - `npx vitest run packages/translate/test/opaque-entries.test.ts` → 32 passed
+  - `npx vitest run packages/translate/test/opaque-entries.test.ts` → 29 passed
 - **C03.20** · closed · T-BLT-22 (b4b7f20aa)
   - `npx vitest run packages/front/test/effect-adapter-golden.test.ts` → 2 passed
   - `npx vitest run packages/tsir/test/form-migration.test.ts -t 'pkg'` → 6 passed | 23 skipped
@@ -342,26 +354,26 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C03.27** · closed · T-BLT-26 (c2c54d151)
   - `npx vitest run packages/tsir/test/expr-codec-forms.test.ts` → 6 passed
 - **C03.28** · closed · T-BLT-27 (839081f34)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a regular expression literal after|an id split across string pieces is read as assembled'` → 2 passed | 30 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a regular expression literal after|an id split across string pieces is read as assembled'` → 2 passed | 34 skipped
 - **C03.29** · closed · T-BLT-27 (839081f34)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'an @effect/ import inside the catalogue|a failing self-test exits 1|check step 83'` → 32 passed
-  - `npx vitest run tests/check-plan.test.ts -t 'the catalogue index is an APPEND_ONLY entry|every concrete append-only path'` → 2 passed | 233 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'an @effect/ import inside the catalogue|a failing self-test exits 1|check step 83'` → 36 passed
+  - `npx vitest run tests/check-plan.test.ts -t 'the catalogue index is an APPEND_ONLY entry|every concrete append-only path'` → 2 passed | 253 skipped
 - **C03.30** · closed · T-BLT-28 (16f07bdff)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a slash after a postfix'` → 1 passed | 31 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a slash after a postfix'` → 1 passed | 35 skipped
 - **C03.31** · closed · T-BLT-28 (16f07bdff)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a literal inside a group, an indexed array or a template substitution'` → 1 passed | 31 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a literal inside a group, an indexed array or a template substitution'` → 1 passed | 35 skipped
 - **C03.32** · closed · T-BLT-29 (c84f45e69)
   - `npx vitest run packages/tsir/test/builtins-catalogue.test.ts -t 'constructor rows'` → 2 passed | 16 skipped
 - **C03.33** · closed · T-BLT-30 (944e7d47b)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a long run of independent conditional or logical values'` → 1 passed | 31 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a long run of independent conditional or logical values'` → 1 passed | 35 skipped
 - **C03.34** · closed · T-BLT-30 (944e7d47b)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'the cost is linear in the nesting'` → 1 passed | 31 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'the cost is linear in the nesting'` → 1 passed | 35 skipped
 - **C03.35** · closed · T-BLT-30 (944e7d47b)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a unary, postfix, typeof, void, await, new or optional-chain operand'` → 1 passed | 31 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a unary, postfix, typeof, void, await, new or optional-chain operand'` → 1 passed | 35 skipped
 - **C03.36** · closed · T-BLT-30 (944e7d47b)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a word after a dot is a property name'` → 1 passed | 31 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'a word after a dot is a property name'` → 1 passed | 35 skipped
 - **C03.37** · closed · T-BLT-30 (944e7d47b)
-  - `npx vitest run tests/check-builtin-ids.test.ts -t 'the lexer misreads that remain are fixed or listed'` → 1 passed | 31 skipped
+  - `npx vitest run tests/check-builtin-ids.test.ts -t 'the lexer misreads that remain are fixed or listed'` → 1 passed | 35 skipped
 - **C03.38** · closed · T-BLT-31 (34495b0ea)
   - `npx vitest run packages/front/test/optional-chain-forms.test.ts packages/tsir/test/option-receiver-forms.test.ts` → 27 passed
   - `rg -n 'optionalResult' packages` → no match, exit 1
@@ -369,11 +381,11 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run packages/translate/test/truthiness.test.ts -t 'T-BLT-32'` → 3 passed | 3 skipped
 - **C03.40** · closed · T-BLT-33 (378a0f050)
   - `npx vitest run packages/translate/test/nonnull-in-chain.test.ts` → 8 passed
-  - `rg -no 'Option \(Option|neither an option' spec/components/008-tsl-diagnostics.md` → 62:neither an option / 62:Option (Option / 317:Option (Option / 442:neither an option / 442:Option (Option
+  - `rg -no 'Option \(Option|neither an option' spec/components/008-tsl-diagnostics.md` → 77:neither an option / 77:Option (Option / 332:Option (Option / 457:neither an option / 457:Option (Option
 - **C03.41** · closed · T-BLT-34 (1abc480a2)
   - `npx vitest run packages/translate/test/nested-option.test.ts -t 'the option shapes Lean rejected translate'` → 4 passed | 10 skipped
 - **C03.42** · closed · T-BLT-34 (1abc480a2)
-  - `npx vitest run packages/translate/test/facade.test.ts -t 'every option-result row of FACADE decides|the checker rejects an option-result row'` → 2 passed | 38 skipped
+  - `npx vitest run packages/translate/test/facade.test.ts -t 'every option-result row of FACADE decides|the checker rejects an option-result row'` → 2 passed | 46 skipped
 - **C03.43** · closed · T-BLT-34 (1abc480a2)
   - `npx vitest run packages/translate/test/nested-option.test.ts -t 'C03.43'` → 1 passed | 13 skipped
 - **C03.44** · closed · T-BLT-35 (86bfd0eae)
@@ -388,12 +400,14 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C04.1** · closed · T-BUG-03 (192cb3b0c), T-VAL-01 (6e1872f90)
   - `rg -n 'unambiguousJson|\bunambiguous\b|\bretype\b|ambiguous' packages/drt/src packages/cli/src/commands/analyze.ts` → no match, exit 1
   - `npx vitest run packages/drt/test/compare.test.ts -t 'the canonical wire'` → 5 passed | 38 skipped
-- **C04.2** · closed · T-VAL-03 (bffc633b5), T-VAL-04 (80f3b7844), T-VAL-05 (7d955d4ba), T-VAL-06 (b499ec8df)
+- **C04.2** · closed · T-VAL-03 (bffc633b5), T-VAL-04 (80f3b7844), T-VAL-05 (7d955d4ba), T-VAL-06 (b499ec8df), T-TRK-55 (3af19e3da)
   - `rg -n 'tslValueEncoder|encodingInhabits|function codec\(|function tupleCodec|function keyKind' packages/*/src` → no match, exit 1
   - `npx vitest run packages/drt/test/arbitrary.test.ts -t 'refusal parity with the codec over the corpus'` → 1 passed | 54 skipped
   - `npx vitest run packages/translate/test/codec-block.test.ts` → 9 passed
+  - `rg -n 'mentions(RegExp|Date|Effect|Unknown)\(' packages/translate/src -g '!types.ts' -g '!regex-term.ts'` → 10 lines: translate/src/oracle.ts:199, translate/src/codec.ts:468, translate/src/codec.ts:469, translate/src/codec.ts:470, translate/src/codec.ts:471, translate/src/codec.ts:478, translate/src/codec.ts:484, translate/src/codec.ts:488, and 2 more
+  - `npx vitest run packages/translate/test/no-codec-agreement.test.ts` → 75 passed
 - **C04.3** · closed · T-SRC-01 (2bb987873), T-VAL-04 (80f3b7844)
-  - `rg -n 'function (unaliased|resolveDecl|resolveAlias|resolveType)\b' packages/*/src` → 2 lines: tsir/src/decls.ts:90, tsir/src/decls.ts:97
+  - `rg -n 'function (unaliased|resolveDecl|resolveAlias|resolveType)\b' packages/*/src` → 2 lines: tsir/src/decls.ts:91, tsir/src/decls.ts:98
   - `npx vitest run packages/tsir/test/value.codec.test.ts -t 'an alias-typed record keeps declaration order'` → 1 passed | 117 skipped
 - **C04.4** · closed · T-VAL-02 (206503fe2)
   - `rg -n 'unitsOf|UNITS_CACHE|stringUnits|charCodeAt\(i\)\)' packages/drt/src packages/cli/src packages/smt/src` → no match, exit 1
@@ -401,7 +415,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `rg -n 'function numLiteral\b|function leanStr\b' packages/translate/src` → no match, exit 1
   - `npx vitest run packages/translate/test/codec-block.test.ts -t 'the one writer of each Lean literal'` → 1 passed | 8 skipped
 - **C04.6** · closed · T-VAL-02 (206503fe2), T-VAL-05 (7d955d4ba)
-  - `npx vitest run packages/translate/test/oracle.test.ts -t 'T-P4-11, T-VAL-05'` → 1 passed | 15 skipped
+  - `npx vitest run packages/translate/test/oracle.test.ts -t 'T-P4-11, T-VAL-05'` → 1 passed | 6 skipped
   - `npx vitest run packages/translate/test/codec-block.test.ts -t 'the oracle file references the codecs and defines none'` → 1 passed | 8 skipped
 - **C04.7** · closed · T-VAL-03 (bffc633b5)
   - `npx vitest run packages/tsir/test/value.codec.test.ts -t 'probe regressions'` → 4 passed | 114 skipped
@@ -409,7 +423,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `rg -n 'until T-CHK-06' packages fixtures` → no match, exit 1
   - `npx vitest run packages/translate/test/throw-values.test.ts` → 5 passed
 - **C04.9** · closed · T-VAL-08 (1c6795bef)
-  - `rg -n 'decl\??\.k === "alias"|\bk === "alias"' packages/drt/src packages/smt/src packages/cli/src packages/translate/src` → 2 lines: translate/src/type-decls.ts:137, translate/src/program.ts:287
+  - `rg -n 'decl\??\.k === "alias"|\bk === "alias"' packages/drt/src packages/smt/src packages/cli/src packages/translate/src` → 2 lines: translate/src/type-decls.ts:138, translate/src/program.ts:293
   - `npx vitest run packages/translate/test/alias-lens.test.ts` → 204 passed
   - These two are kind dispatches, the allowlist T-VAL-08 recorded.
 - **C04.10** · closed · T-VAL-09 (468b9b0fb)
@@ -427,10 +441,10 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `rg -n 'leanBase|leanModuleSuffix|moduleIdentity|namespacePrefix' packages/cli/src scripts` → no match, exit 1
   - `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src packages/translate/src` → 1 line: smt/src/names.ts:152
   - `npx vitest run packages/tsir/test/ids.test.ts packages/smt/test/names.test.ts` → 23 passed
-  - `rg -n -F -e 'indexOf("#")' -e 'indexOf("#", ' -e 'split("#")' packages/*/src scripts/lib -g '!packages/tsir/src/ids.ts' -g '!packages/tsir/src/schema.ts'` → **11 lines: drt/src/run.ts:1567, translate/src/translation.ts:161, scripts/lib/census-generality.mjs:242, translate/src/funs.ts:324, translate/src/funs.ts:449, translate/src/model-run.ts:700, translate/src/model-run.ts:937, front/src/throws.ts:207, cli/src/commands/verify.ts:456, cli/src/claims.ts:1052, front/src/lower/expr.ts:1286**
-  - `rg -n -e "indexOf\(['\"]#" -e "split\(['\"]#" -e "\[\^#\]" packages/*/src scripts --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts'` → X
-  - `rg -n 'moduleOfId|moduleOfKey' packages/*/src` → X
-  - `npx vitest run tests/id-grammar-guard.test.ts tests/id-grammar-callers.test.ts packages/translate/test/id-grammar-names.test.ts` → X
+  - `rg -n -F -e 'indexOf("#")' -e 'indexOf("#", ' -e 'split("#")' packages/*/src scripts/lib -g '!packages/tsir/src/ids.ts' -g '!packages/tsir/src/schema.ts'` → no match, exit 1
+  - `rg -n -e "indexOf\(['\"]#" -e "split\(['\"]#" -e "\[\^#\]" packages/*/src scripts --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts'` → 2 lines: scripts/mutation-policy.mjs:387, scripts/check-harness.mjs:56
+  - `rg -n 'moduleOfId|moduleOfKey' packages/*/src` → no match, exit 1
+  - `npx vitest run tests/id-grammar-guard.test.ts tests/id-grammar-callers.test.ts packages/translate/test/id-grammar-names.test.ts` → 25 passed
 - **C05.4** · closed · T-NAME-01 (c49ef9254)
   - `npx vitest run packages/translate/test/lean-names.test.ts -t 'LeanNames.forDeclaration'` → 9 passed | 8 skipped
   - `rg -n 'withEmissionNames\(|declarationNames\(|reservingFresh\(' packages/translate/src -g '!lean-names.ts' -g '!scoped-names.ts'` → no match, exit 1
@@ -446,7 +460,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 
 - **C06.1** · closed · T-RUN-01 (567338754), T-RUN-07 (7d35e2975)
   - `rg -n 'runTs\b|ModuleWorker|tslToJs|decodeArgs' packages` → no match, exit 1
-  - `rg -n 'new Worker\(' packages/*/src` → 1 line: drt/src/tsrunner.ts:435
+  - `rg -n 'new Worker\(' packages/*/src` → 1 line: drt/src/tsrunner.ts:469
 - **C06.2** · closed · T-RUN-01 (567338754)
   - `rg -n 'tslToJs|decodeArgs' packages` → no match, exit 1
   - `npx vitest run packages/smt/test/reify.test.ts` → 28 passed
@@ -480,7 +494,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - Same exclusion as C06.11: the tests are cited by text, not run.
 - **C06.13** · closed · T-RUN-13 (93a2fe5b2)
   - `npx vitest run packages/cli/test/drt.test.ts -t 'T-RUN-13'` → 6 passed | 24 skipped
-  - `npx vitest run packages/cli/test/verify.test.ts -t 'T-RUN-13|lake-timeout|timed out'` → 12 passed | 30 skipped
+  - `npx vitest run packages/cli/test/verify-interrupt.test.ts -t 'T-RUN-13|lake-timeout|timed out'` → 12 passed
 - **C06.14** · closed · T-RUN-14 (e2c970b4f)
   - `npx vitest run packages/cli/test/oracle-build.test.ts -t 'T-RUN-14'` → 2 passed | 28 skipped
 
@@ -510,7 +524,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `rg -n 'export function corpusFunctions' packages/*/src` → 1 line: cli/src/pipeline/drt-corpus.ts:37
 - **C07.8** · closed · T-PIPE-04 (99823becf)
   - `npx vitest run packages/cli/test/pipeline.test.ts -t 'T-P2-58'` → 12 passed | 48 skipped
-  - `npx vitest run packages/cli/test/verify.test.ts -t 'pins another checkout'` → 1 passed | 41 skipped
+  - `npx vitest run packages/cli/test/verify-project.test.ts -t 'pins another checkout'` → 1 passed | 7 skipped
 - **C07.9** · closed · T-BUG-02 (0ff9656ac)
   - `npx vitest run packages/cli/test/analyze-type-valid.test.ts -t 'not named tsconfig.json'` → 1 passed | 3 skipped
 - **C07.10** · closed · T-PIPE-01 (eda04fcbd)
@@ -545,34 +559,36 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run packages/cli/test/claims.test.ts -t 'judgeSpec'` → 13 passed | 163 skipped
 - **C08.4** · closed · T-CLAIM-04 (8a2aa170e), T-CLAIM-05 (49c29a8df)
   - `npx vitest run packages/cli/test/claims.test.ts -t 'judgeFidelity'` → 8 passed | 168 skipped
-  - `rg -l '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → 1 line: drt/src/schema.ts
-  - The one file is DRT's input-domain check: its `ASSUMED` fields reach no report (`claims.ts` `judgeInputDomain` decides). See §4, D-08.
+  - `rg -l '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → no match, exit 1
 - **C08.5** · closed · T-CLAIM-02 (f472536e8), T-CLAIM-05 (49c29a8df)
   - `npx vitest run packages/cli/test/claims.test.ts -t 'judgeAssumption'` → 1 passed | 175 skipped
-- **C08.6** · closed · T-CLAIM-05 (49c29a8df)
+- **C08.6** · closed · T-CLAIM-05 (49c29a8df), T-TRK-56 (1af6c9e66)
   - `npx vitest run packages/cli/test/claims.test.ts -t 'every level of every property'` → 9 passed | 167 skipped
-  - `npx vitest run packages/cli/test/report.test.ts -t 'every level appears|T-PS-07'` → 2 passed | 67 skipped
+  - `npx vitest run packages/cli/test/report.test.ts -t 'every level appears|T-PS-07'` → 2 passed | 42 skipped
+  - `rg -n '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → no match, exit 1
+  - `rg -n 'describeDischarge|InputDomainDischarge\b' packages/drt/src` → no match, exit 1
+  - `npx vitest run tests/claim-level-words-guard.test.ts` → 9 passed
 - **C08.7** · closed · T-CLAIM-01 (d14b03cc3), T-CLAIM-02 (f472536e8), T-CLAIM-03 (3d2bfedb6), T-CLAIM-04 (8a2aa170e), T-CLAIM-05 (49c29a8df)
   - `npx vitest run packages/cli/test/claims.test.ts -t 'freshness'` → 14 passed | 162 skipped
-  - `npx vitest run packages/cli/test/report.test.ts -t 'a stale smt module|C08.7'` → 7 passed | 62 skipped
+  - `npx vitest run packages/cli/test/report.test.ts -t 'a stale smt module|C08.7'` → 7 passed | 37 skipped
 - **C08.8** · closed · T-CLAIM-05 (49c29a8df)
   - `npx vitest run packages/cli/test/claims.test.ts -t 'C08.8|are refused by name'` → 3 passed | 173 skipped
 - **C08.9** · closed · T-CLAIM-05 (49c29a8df)
   - `npx vitest run packages/cli/test/claims.test.ts -t 'C08.9'` → 2 passed | 174 skipped
-  - `npx vitest run packages/cli/test/report.test.ts -t 'C08.9'` → 2 passed | 67 skipped
+  - `npx vitest run packages/cli/test/report.test.ts -t 'C08.9'` → 2 passed | 42 skipped
 - **C08.10** · closed · T-CLAIM-08 (22974c8ed)
   - `rg -n 'deps' packages/cli/test/support/wide-child.ts` → 113:  // theoremBoundaries walks `deps` of the declaration a theorem is about (combineClaims, then claimInvariants on the result) / 114:  "verify.declarations.deps": () => { / 116:    w.verify.declarations.find((x: any) 
-  - `npx vitest run packages/cli/test/report.test.ts -t 'default-stack child'` → 19 passed | 50 skipped
+  - `npx vitest run packages/cli/test/report-wide.test.ts -t 'default-stack child'` → 19 passed | 6 skipped
 - **C08.11** · closed · T-CLAIM-09 (cb8ce450a)
-  - `npx vitest run packages/cli/test/report.test.ts -t 'T-CLAIM-09: the analyze bench'` → 3 passed | 66 skipped
+  - `npx vitest run packages/cli/test/report.test.ts -t 'T-CLAIM-09: the analyze bench'` → 3 passed | 41 skipped
 - **C08.12** · closed · T-CLAIM-07 (5352ed0f1)
   - `rg -n '\bexact\b *[?]?:|\.exact\b' packages/cli/src/claims.ts` → no match, exit 1
   - `npx vitest run packages/cli/test/claims.test.ts -t 'C08.12'` → 3 passed | 173 skipped
 - **C08.13** · closed · T-CLAIM-10 (18fecee3f)
-  - `npx vitest run packages/cli/test/report.test.ts -t 'C08.13'` → 6 passed | 63 skipped
+  - `npx vitest run packages/cli/test/report.test.ts -t 'C08.13'` → 6 passed | 38 skipped
   - `node scripts/check-report-claims.mjs` → exit 0
 - **C08.14** · closed · T-CLAIM-09 (cb8ce450a)
-  - `npx vitest run packages/cli/test/report.test.ts -t 'C08.14'` → 1 passed | 68 skipped
+  - `npx vitest run packages/cli/test/report-wide.test.ts -t 'C08.14'` → 1 passed | 24 skipped
 
 ### C09 checker adapter
 
@@ -590,7 +606,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C09.5** · closed · T-CHK-03 (369fa1bf3), T-CHK-04 (2ab5b846f)
   - `rg -n 'try \{' packages/front/src/lower/call-flows.ts packages/front/src/types/map-type.ts` → no match, exit 1
   - `npx vitest run packages/front/test/call-flows.test.ts -t 'checker panics'` → 3 passed | 349 skipped
-  - `npx vitest run packages/front/test/tsapi.test.ts -t 'panic'` → 4 passed | 58 skipped
+  - `npx vitest run packages/front/test/tsapi.test.ts -t 'panic'` → 5 passed | 59 skipped
 - **C09.6** · closed · T-CHK-08 (91aa545bd)
   - `npx vitest run packages/front/test/externals-params.test.ts -t 'C09.6'` → 2 passed | 12 skipped
 - **C09.7** · closed · T-CHK-09 (6a3b0d6c1)
@@ -602,7 +618,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C09.10** · closed · T-CHK-12 (e8008b9c6)
   - `npx vitest run packages/front/test/project-outside-root.test.ts packages/cli/test/project-outside-root.test.ts` → 39 passed
 - **C09.11** · closed · T-CHK-13 (a73d2f144)
-  - `npx vitest run packages/front/test/lower-panic.test.ts -t 'the 17 reached survivors|the set the traced targets reach'` → 11 passed | 340 skipped
+  - `npx vitest run packages/front/test/lower-panic.test.ts -t 'the 17 reached survivors|the set the traced targets reach'` → 12 passed | 141 skipped
   - `npx vitest run packages/front/test/panic-survivors.test.ts` → 34 passed
 - **C09.12** · closed · T-CHK-14 (e9d085f06)
   - `npx vitest run packages/front/test/mono-defaults.test.ts packages/translate/test/mono-defaults.test.ts` → 28 passed
@@ -670,9 +686,9 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run packages/front/test/numeric-literal-range.test.ts -t 'older cause'` → 14 passed
 - **C09.42** · closed · T-CHK-39 (b2d0b832c)
   - `npx vitest run packages/front/test/numeric-literal-range.test.ts` → 14 passed
-  - `rg -n 'except .TSL-E218., which' spec/components/008-tsl-diagnostics.md` → 246:`packages/front/test/lower-expr.test.ts`, except `TSL-E218`, which `packages/front/src/lower/module.ts` and
+  - `rg -n 'except .TSL-E218., which' spec/components/008-tsl-diagnostics.md` → 261:`packages/front/test/lower-expr.test.ts`, except `TSL-E218`, which `packages/front/src/lower/module.ts` and
 - **C09.43** · closed · T-CHK-40 (b9409addf)
-  - `npx vitest run packages/front/test/lower-panic.test.ts -t 'every census survivor of the four files'` → 66 passed | 285 skipped
+  - `npx vitest run packages/front/test/lower-panic.test.ts -t 'every census survivor of the four files'` → 66 passed | 87 skipped
 - **C09.44** · closed · T-CHK-41 (ebbf9a574)
   - `npx vitest run packages/front/test/empty-tuple.test.ts -t 'the scan catches the contained panic'` → 2 passed | 5 skipped
 - **C09.45** · closed · T-CHK-42 (a39cb5452)
@@ -680,7 +696,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C09.46** · closed · T-CHK-43 (7f398571f)
   - `npx vitest run packages/front/test/mono-inference.test.ts` → 8 passed
 - **C09.47** · closed · T-CHK-16 (b278cfe99)
-  - `rg -n '\.push\(\.\.\.' packages/*/src` → 3 lines: tsir/src/bulk.ts:4, tsir/src/bulk.ts:12, cli/src/claims.ts:570
+  - `rg -n '\.push\(\.\.\.' packages/*/src` → 3 lines: cli/src/claims.ts:570, tsir/src/bulk.ts:4, tsir/src/bulk.ts:12
   - `npx vitest run packages/tsir/test/spread-calls.test.ts` → 9 passed
   - The three hits are comments.
 - **C09.48** · closed · T-CHK-45 (1dbeef75d)
@@ -688,7 +704,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C09.49** · closed · T-CHK-46 (3ab160cb1)
   - `npx vitest run packages/front/test/overloaded-declaration.test.ts` → 10 passed
 - **C09.50** · closed · T-CHK-47 (74d5b0913)
-  - `npx vitest run packages/front/test/lower-panic.test.ts -t 'every census survivor of the four files'` → 66 passed | 285 skipped
+  - `npx vitest run packages/front/test/lower-panic.test.ts -t 'every census survivor of the four files'` → 66 passed | 87 skipped
   - `npx vitest run packages/front/test/panic-survivors.test.ts -t 'C09.50'` → 2 passed | 32 skipped
 - **C09.51** · closed · T-CHK-48 (c33600171)
   - `rg -nU '\} catch \{' packages/front/src/mono.ts packages/front/src/lower/module.ts` → no match, exit 1
@@ -711,7 +727,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
   - `npx vitest run packages/translate/test/declaration-scope.test.ts` → 6 passed
 - **C10.5** · closed · T-OUT-01 (9a168b0b2)
   - `rg -n 'fresh: \(' packages/translate/test` → no match, exit 1
-  - `rg -c 'expect\(' packages/translate/test | awk -F: '{s+=$2} END {print s}'` → 7178
+  - `rg -c 'expect\(' packages/translate/test | awk -F: '{s+=$2} END {print s}'` → 7732
 - **C10.6** · closed · T-OUT-02 (055d397d4)
   - `node scripts/check-translate-imports.mjs` → exit 0
   - `npx vitest run tests/check-translate-imports.test.ts` → 6 passed
@@ -765,17 +781,17 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 - **C11.2** · closed · T-SRC-02 (2e72f4d59)
   - `rg -lU 'new Set(<[^>]*>)?\(\[\s*"num",\s*"bigint",\s*"str",\s*"bool"' packages/*/src` → 1 line: tsir/src/decls.ts
 - **C11.3** · closed · T-SRC-01 (2bb987873), T-SRC-02 (2e72f4d59), T-TRK-48 (77396b999)
-  - `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|fieldValue|fieldValueType)\b' packages/front/src packages/translate/src` → **2 lines: front/src/unknown-holders.ts:4, translate/src/effect.ts:94**
-  - `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|resolveAlias|resolveType|fieldValueType)\b' packages/*/src` → X
-  - `rg -n '"resolve" in' packages/*/src` → X
-  - `npx vitest run packages/tsir/test/decls.test.ts tests/declaration-lens-guard.test.ts` → X
+  - `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|fieldValue|fieldValueType)\b' packages/front/src packages/translate/src` → no match, exit 1
+  - `rg -n '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|resolveAlias|resolveType|fieldValueType)\b' packages/*/src` → 5 lines: tsir/src/decls.ts:91, tsir/src/decls.ts:98, tsir/src/decls.ts:103, tsir/src/decls.ts:110, tsir/src/decls.ts:118
+  - `rg -n '"resolve" in' packages/*/src` → 1 line: tsir/src/decls.ts:27
+  - `npx vitest run packages/tsir/test/decls.test.ts tests/declaration-lens-guard.test.ts` → 34 passed
 - **C11.4** · closed · T-SRC-04 (447b27eeb)
   - `npx vitest run packages/front/test/ownership-local.test.ts packages/front/test/ownership-params.test.ts packages/front/test/receiver-mutation.test.ts -t 'admits'` → 24 passed | 2391 skipped
 - **C11.5** · closed · T-SRC-05 (7e3b14d37), T-TRK-48 (77396b999)
-  - `rg -n 'k === "alias"\) return' packages/front/src/ownership` → **1 line: front/src/ownership/exact.ts:1256**
+  - `rg -n 'k === "alias"\) return' packages/front/src/ownership` → no match, exit 1
   - `rg -nU 'while \([^)]*\.k === "ref"' packages/*/src` → no match, exit 1
   - `npx vitest run packages/front/test/alias-chains.test.ts` → 17 passed
-  - `npx vitest run packages/front/test/ownership-exact-alias-chain.test.ts` → X
+  - `npx vitest run packages/front/test/ownership-exact-alias-chain.test.ts` → 4 passed
 - **C11.6** · closed · T-SRC-05 (7e3b14d37)
   - `npx vitest run packages/front/test/alias-chains.test.ts -t 'spec wrapper'` → 11 passed | 6 skipped
   - `rg -n 'depth\s*(>|>=)\s*[0-9]+' packages/front/src/specs.ts || true` → no match
@@ -784,11 +800,11 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 ## 3. `fulfils` ledger
 
 - `grep -cE '^status: done$'` over the eight task files (T-P4-12, T-P3-12, T-P2-34, T-P2-57, T-P2-59, T-P2-58, T-P0-67, T-PS-07) → **8**.
-- The `.plan` phase exits that waited on the epics are unblocked by them. T-P2-EXIT, T-P3-EXIT, T-P4-EXIT and T-PS-EXIT are `todo`, and every `.tasks` task they name (T-BUG-01, -02, -04, T-FLOW-EXIT, T-VAL-EXIT, T-RUN-EXIT, T-CLAIM-EXIT) is `done`. T-P5-03c is `done`.
+- No `.plan` phase exit waits on the epics any more: every `.tasks` task that T-P2-EXIT, T-P3-EXIT, T-P4-EXIT and T-PS-EXIT name is `done`.
 
 ## 4. Decision verification
 
-"At `87316129`" is copied from the epic exit reports, or from the decision when it states the number. "Not recorded" means neither has it. "Not run" means this draft did not measure it; the last measurement is named, and the closing run must repeat it.
+"At `87316129`" is copied from the epic exit reports, or from the decision when it states the number. "Not recorded" means neither has it.
 
 ### D-02 flow positions
 
@@ -801,16 +817,19 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 | Goldens and corpus | — | 53 goldens and 158 corpus files byte-identical | pass |
 | `drt --profile pr` | not recorded | 142 functions, 27604 cases, 0 divergences | pass |
 
+Two comments in `ownership/exact.ts` (`:652`, `:806`) still name the deleted function `coerceValue`.
+
 ### D-03 built-in rows
 
 | Check | At `87316129` | Now | |
 |---|---|---|---|
-| Fact tables | 26 | one catalogue, `FACADE`, `EFFECT_ROWS`; no old table name outside the catalogue | pass |
-| Places that parse a built-in id | 12 | 1; `check-builtin-ids.mjs` exits 0 | pass |
-| Places that handle an owner alias | 12 | 1, plus two dead comparisons in `receiver-mutation.ts` | **fail**, T-TRK-49 |
-| The decision's probe | accepted, or Lean that did not build | the tests of C03.5, C03.9 to C03.12 give the decided results | pass |
-| A missing `FACADE` row fails `tsc` | not recorded | renaming one row gives a type error | pass |
-| Cost of adding a built-in | 12 files in 2 commits (T-P2-30) | 8 files (T-BLT-09's dry run, not repeated) | not run |
+| Fact tables | 26 | one catalogue, `FACADE`, `EFFECT_ROWS`, and nine lists of members in the front end | **fail**, T-TRK-58 |
+| Sets of `FormId`, and branches on one, outside the catalogue | not recorded | none but four named exemptions; the guard tests pass | pass |
+| Places that parse a built-in id | 12 | 1; `check-builtin-ids.mjs` and its self-test exit 0 | pass |
+| Places that handle an owner alias | 12 | 1; rule (d) of the same script refuses a new one | pass |
+| The decision's probe | accepted, or Lean that did not build | the six test files of C03.5 and C03.9 to C03.12 pass, 100 tests | pass |
+| A missing `FACADE` row fails `tsc` | not recorded | renaming the row `Array.some:idx` gives a type error in `facade.ts` | pass |
+| Cost of adding a built-in | 12 files in 2 commits (T-P2-30) | T-P6-99 added three string members in 1 commit with 3 source files (row, form, `FACADE`), 7 test files and fixtures, and 2 spec files. Since T-TRK-53 the SMT and reference-run tables must name the form too | pass |
 
 ### D-04 value codec
 
@@ -821,15 +840,15 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 | Corpus generated twice | not recorded | byte-identical both times | pass |
 | `TSL-E509` in the corpus | 0 | 0 | pass |
 | Oracle entries | 102 | 198 | pass |
-| PROVEN theorems | 586 | 956 of 956 | pass |
-| Nightly DRT, at least 10⁶ cases | 1 000 070 cases, 0 divergences | T-VAL-EXIT, 2026-12-01: 1 000 067 cases, 0 divergences | not run |
+| PROVEN theorems | 586 | 956 of 956; `verify --gate` writes the committed digest byte for byte | pass |
+| Nightly DRT, at least 10⁶ cases | 1 000 070 cases, 0 divergences | 142 functions, 1 000 090 cases, 0 divergences, 0 harness failures (28 min) | pass |
 
 ### D-05 translator linking and names
 
 | Check | At `87316129` | Now | |
 |---|---|---|---|
-| JSON walks over TSIR | six walkers | `program.ts` only | pass |
-| Id parsers outside the owner | about six | ten sources, 11 search hits | **fail**, T-TRK-47 |
+| JSON walks over TSIR in the translator | six walkers | `program.ts`, and three functions in `stmt.ts` and `unknown-match.ts` | **fail**, T-TRK-57 |
+| Id parsers outside the owner | about six | none; `id-grammar-guard.test.ts` keeps it so | pass |
 | Hand-built scopes in translator tests | 9 places | `rg -n 'fresh: \('` finds none | pass |
 | Deep imports of the translator | 4 files | none; `check-translate-imports.mjs` exits 0 | pass |
 | Emissions per declaration | up to 3 | 1 | pass |
@@ -843,7 +862,7 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 | `runTs`, `tslToJs`, `decodeArgs`, `TsRunOutcome` in `packages` | present | no match | pass |
 | `smt` depends on `drt` | yes | no | pass |
 | Runner property test | none | passes (1000 sequences) | pass |
-| `vitest run packages/smt` | 7.4 s, 168 tests (T-RUN-02) | 6.9 s, 271 tests | the expected drop is within noise, as `RUN-exit.md` §8 found |
+| `vitest run packages/smt` | 7.4 s, 168 tests (T-RUN-02) | 16.9 s, 362 tests, with 4 workers at load 42 | the expected drop is not shown; `RUN-exit.md` §8 found the same |
 | REFUTED rows without a Lean side | every row | 0 of 1 in the corpus report | pass |
 
 ### D-07 and D-12 pipeline and toolchain
@@ -851,13 +870,13 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 | Check | At `87316129` | Now | |
 |---|---|---|---|
 | Hard-coded toolchain paths in code | 24 | 0 outside `cli/src/lean/` | pass |
-| Seam rules L1 to L5 | none | `check-lean-seam.mjs` exits 0, 2166 files; the red proofs are its tests and `PIPE-exit.md` §2 | pass |
+| Seam rules L1 to L5 | none | `check-lean-seam.mjs` exits 0, 2352 files; the red proofs are its tests and `PIPE-exit.md` §2 | pass |
 | `TSL_LAKE=/nonexistent ts-lean verify` | not recorded | exit 2, names the path, no report | pass |
 | `analyze` on an ill-typed project | exit 0, false REFUTED | exit 2, `TSL-E001` | pass |
-| `pipeline.test.ts` without Lean | none | 60 passed in 5 s | pass |
+| `pipeline.test.ts` without Lean | none | 60 passed | pass |
 | `lean-scenarios.mjs --check` | none | 12 scenarios equal the real toolchain | pass |
-| Lines in `commands/verify.ts` | 1231 | 949, against an expected 450 (`PIPE-exit.md` §5: about two thirds is the report code) | pass on that reading |
-| D-12's revisit trigger (another package's source runs Lean) | — | has not fired | pass |
+| Lines in `commands/verify.ts` | 1231 | 982, against an expected 450 (`PIPE-exit.md` §5: about two thirds is the report code) | pass on that reading |
+| D-12's revisit trigger (another package's source runs Lean) | — | has not fired; `drt` starts Node and the oracle command it is given | pass |
 
 ### D-08 claim levels
 
@@ -865,10 +884,8 @@ One command failed once: `node scripts/check-report-claims.mjs` exited 1 at load
 |---|---|---|---|
 | Copies of the PROVEN rule | 4 | 1, `claims.ts` | pass |
 | Allowed-axiom lists | 2 | 1, `cli/src/lean/kernel-audit.ts` | pass |
-| No level word in `smt` or `drt` sources | not recorded | `drt/src/schema.ts` has six lines with `"ASSUMED"` | **fail as written** |
+| No level word in `smt` or `drt` sources | not recorded | none since T-TRK-56; `claim-level-words-guard.test.ts` keeps it so | pass |
 | Corpus claims gate | none | `check-report-claims.mjs` exits 0, 409 declarations | pass |
-
-The failing row is DRT's own check of a schema input domain (T-P5-07). Its `before` and `after` fields never leave the function: `inputDomainsOf` copies only the counts, and `claims.ts` `judgeInputDomain` decides. No finding covers it, so it is candidate 3 of §6(b).
 
 ### D-09 checker adapter and value sources
 
@@ -878,45 +895,60 @@ The failing row is DRT's own check of a schema input domain (T-P5-07). Its `befo
 | Flag masks and handle views outside the adapter | present | none | pass |
 | `withScratch` | present | none | pass |
 | Primitive-kind sets | 4 | 1, `decls.ts` | pass |
-| Lookup functions outside `decls.ts` | several | a second `recordOf` in `translate/src/effect.ts` | **fail**, T-TRK-48 |
-| Census time within 10 % | see `CHK-exit.md` §1.7 | T-CHK-07 measured ratios of 0.99 and 1.06 | not run |
+| Lookup functions outside `decls.ts` | several | none; `declaration-lens-guard.test.ts` keeps it so | pass |
+| Census time within 10 % | see `CHK-exit.md` §1.7 | T-CHK-07 against its base, `bench-front.mjs --qadi`, three pairs: ratios 0.79, 0.74 and 1.24, median 0.79 | pass; noisy, the load moved from 49 to 19 |
 
 ### D-10 "one X"
 
 | Command in the acceptance list | Output | Reading |
 |---|---|---|
-| `rg -n 'tsir/0\.[4-9]' packages/tsir/src` | 48 lines | Cannot be empty any more: later tasks took the schema to 0.17, each with its own CCR. What it protected still holds: no source but `version.ts` spells a version (`rg -n '"tsir/0\.[0-9]+"' packages/*/src -g '!version.ts'` → no match) |
-| `rg -ln 'function (resolveDecl\|unaliased)\b' packages` | `packages/tsir/src/decls.ts` | Passes, but does not see the `const resolveDecl` and the second `recordOf` of T-TRK-48 |
+| `rg -n 'tsir/0\.[4-9]' packages/tsir/src` | 48 lines | Cannot be empty any more: later tasks raised the schema version, each with its own CCR. What it protected still holds: no source but `version.ts` spells a version (`rg -n '"tsir/0\.[0-9]+"' packages/*/src -g '!version.ts'` → no match) |
+| `rg -ln 'function (resolveDecl\|unaliased)\b' packages` | `packages/tsir/src/decls.ts` | pass |
 | `rg -n 'ALLOWED_AXIOMS\s*[:=]' packages` | 1 line | pass |
 | `rg -n 'smt-analyze/[4-9]' packages` | 31 lines | Cannot be empty any more: T-CLAIM-09 moved the format to `smt-analyze/4`. It is the only version in the sources |
 
 ### D-11 regenerated artifacts
 
-- 130 commits since `87316129` touch the digest, the goldens or the Lean corpus. All but one carry a task id. The exception, `5e9b6179a`, is a merge of `main` into T-P6-52's own branch.
-- 47 of them change the digest's claims part. PROVEN goes from 586 to 956. Five commits lower it against the commit before them. T-P2-26 (586 to 582) and T-P2-138 (958 to 956) delete lemmas on purpose. The other three (T-P5-04b, T-P5-04c, T-P6-56) came from branches made in parallel, and the next regeneration raised the count again. Every task involved discusses the digest in its handoff log.
-- **Limit:** that last point was checked by searching the handoffs for the words "digest" and "claims part", not by reading each justification. The closing run must read them and list them here.
+- 134 commits since `87316129` touch the digest, the goldens or the Lean corpus, and each names a task. One of them, `5e9b6179a`, is a merge of `main` into T-P6-52's own branch. None is a stand-alone edit.
+- 48 of them change the digest's claims part. The verdict stays `pass` throughout. PROVEN goes from 586 to 956.
+- I read the handoff log of every task involved, and each change is explained there:
+
+| What changed | Tasks | The handoff's reason |
+|---|---|---|
+| More declarations, extracted or translated | T-CHK-11, T-CLAIM-10, T-P5-05, T-P5-06, T-P5-10, T-P5-09, T-BLT-22, T-P0-31, T-P0-45, T-P0-46, T-P0-74, T-P0-75, T-P0-79, T-P2-31, T-P5-03b, T-P6-71, T-P6-72, T-P6-74 | a new corpus module, or declarations that were refused and are now modelled; each count is given |
+| Fewer declarations | T-P2-25, T-P6-13 | a refused declaration became type-only; three generic types are no longer counted as refusals |
+| More theorems | T-P2-23, T-P2-31, T-P0-78, T-P2-119, T-P2-24, T-P0-46, T-P2-142, T-P5-04a to T-P5-04e, T-P5-13, T-P6-27, T-P6-71, T-P6-72, T-P2-28 | ported or new proofs, listed by name or module, all PROVEN |
+| Theorems renamed | T-BLT-13 | `atIndex_*` became `getIndex_*` with the model it proves |
+| Fewer theorems | T-P2-26 (586 to 582), T-P2-138 (958 to 956) | lemmas about hypotheses that no longer exist |
+| Theorems lost and restored | T-P5-04b, T-P5-04c, T-P5-04a, T-P5-04e, T-P6-56 | branches made in parallel each carried a digest without the others' theorems; the train regenerated it on the joined tree (T-P5-13 for the P5 ports, `e303e7dd5` for T-P6-56) |
+| Register entries added | T-P6-52, T-P6-54 (realm), T-P5-12 (input domains), T-P5-17 (sequential effects), T-P6-91 (function inputs), and with the corpus modules above | assumptions that were made and not recorded, or that a new module makes |
+| Register entries removed | T-P2-26, T-P2-23 (`20d228ae8`), T-P2-138, T-P6-79 | an external hypothesis that was proved or is no longer needed; four ids replaced by nine more exact ones |
 
 ## 5. Re-walk
 
 | Module | Interface today | If it were deleted | Leak found |
 |---|---|---|---|
 | `tsir/src/flows.ts` (851 lines) | flow sites of a program, read by exactness, the translator and SMT | five lists would come back | none |
-| `tsir/src/decls.ts` (119) | resolve a type to its declaration | six or more alias walks would come back | **yes:** six places look declarations up, or follow aliases, themselves (T-TRK-48) |
-| `tsir/src/ids.ts` (38) | module and name of an id | every message would parse ids | **yes:** ten sources do (T-TRK-47) |
-| `tsir/src/builtins/` | one row per built-in, one form per call shape | 26 tables would come back | two owner comparisons (T-TRK-49) |
-| `tsir/src/value.ts`, `ValueCodec` | encode, decode, inhabits | DRT, SMT and the oracle would each need a codec | none |
-| `translate/src/program.ts` (648) | the reference graph, linking | six walkers would come back | none |
+| `tsir/src/decls.ts` (120) | resolve a type to its declaration | six or more alias walks would come back | none |
+| `tsir/src/ids.ts` (38) | module and name of an id | every message would parse ids | none |
+| `tsir/src/builtins/` | one row per built-in, one form per call shape | 26 tables would come back | **yes:** nine lists of members in the front end, two of them repeated in the translator (T-TRK-58) |
+| `tsir/src/value.ts` (1173), `ValueCodec` | encode, decode, inhabits | DRT, SMT and the oracle would each need a codec | none; the no-codec reasons are in `codec.ts` `noCodecReason` |
+| `translate/src/program.ts` (657) | the reference graph, linking | six walkers would come back | **yes:** three walks of its kind elsewhere (T-TRK-57) |
 | `translate/src/lean-names.ts` (512) | the names of one declaration | every emitter would need the spelling rules | none |
 | `translate/src/translation.ts` (320) | `translate()` and its outcomes | the CLI would assemble files again | none |
-| `drt/src/tsrunner.ts` (652) | run a TypeScript function | two workers would come back | none |
+| `drt/src/tsrunner.ts` (686) | run a TypeScript function | two workers would come back | none |
 | `cli/src/replay-target.ts` (188) | the port SMT replays through | SMT would import DRT again | none |
 | `cli/src/pipeline/` | extract, translate, build, audit | each command would wire its own steps | none |
 | `cli/src/lean/` | the Lean toolchain | 24 paths and every spawn would come back | none |
-| `cli/src/claims.ts` (1840) | the only judge of a claim level | the PROVEN rule would be written again | none, but it is growing (§6(b), 4) |
-| `front/src/tsapi.ts` (882) | the checker, as named queries | 113 raw calls would come back | none |
+| `cli/src/claims.ts` (1840) | the only judge of a claim level | the PROVEN rule would be written again | none |
+| `front/src/tsapi.ts` (887) | the checker, as named queries | 113 raw calls would come back | none; every caller must wrap its reads, see programme 2 |
 | `front/src/value-sources.ts` (390) | where a value comes from | four freshness rules would come back | none |
 
-No module is shallow: each deletion spreads its complexity over several callers. The tests cross these interfaces, as the proofs of §2 show. Two weaknesses remain, both in §6(b): the largest files have doubled, and the "one owner" rules hold only where a gate checks them.
+No module is shallow: each deletion spreads its complexity over several callers, and the tests of §2 cross these interfaces.
+
+A rule held where a guard matches the thing itself, and broke where the guard or the search matches one spelling of it. T-TRK-47, 48, 49, 51, 52, 54 and 56 left guards, and none of those rules has broken since. T-TRK-57 and T-TRK-58 widen two guards for the same reason.
+
+The architecture review of 2026-12-23 covers the same modules in depth: `/tmp/claude-1002/s/323511946075/scratchpad/architecture-review-20261223-233010.html`, not committed. The HTML report with the before and after cards of this programme is left for the closing run, and goes to `/home/yopu/.local/state/tslean-reports/`.
 
 ## 6. Residuals
 
@@ -924,43 +956,83 @@ No module is shallow: each deletion spreads its complexity over several callers.
 
 | Finding | What came back | Task |
 |---|---|---|
-| C05.3 | ten sources parse TSIR ids by hand | T-TRK-47 |
-| C11.3, C11.5 | six copies of a lookup, or of an alias walk with a depth limit | T-TRK-48 |
-| C03.3 | two owner-alias comparisons, noted by `BLT-exit.md` §5.3 | T-TRK-49 |
+| C02.1 | three untyped walks over TSIR in the translator, against D-05's first structural gate | T-TRK-57 |
+| C03.1, C03.4 | nine lists of built-in members in the front end, two of them owner-blind | T-TRK-58 |
 
-The tasks are in the TRK epic, not the owning ones: those epic exits are `done`, and a `done` task cannot depend on an open one.
+T-TRK-57 waits for T-P6-163 and T-TRK-58 for T-P6-152, because each shares a source file with that task.
+
+Closed since the first draft: C05.3 (T-TRK-47), C11.3 and C11.5 (T-TRK-48), C03.3 (T-TRK-49), the `FormId` part of C03.1 and C03.6 (T-TRK-51 to T-TRK-54), C04.2 (T-TRK-55), C08.6 (T-TRK-56).
 
 ### (b) New candidates for the next architecture review
 
-1. **Three type relations accept a value past a nesting limit** · Strong, soundness
-   - Files: `front/src/lower/expr.ts:2976`, `front/src/ownership/exact.ts:630` and `:781`.
-   - Problem: `widerRecordFlow`, `missingOnWidening` and `nonRecordFlow` answer "no problem" when types nest deeper than 8 or 16. Checked with a scratch project: a wider record value in `Wide[]…` with 8 brackets is refused, and with 9 it is extracted. The other two refuse at 16 and extract at 17.
-   - Solution: refuse past the limit, as the type mapper does with `TSL-E118`.
-2. **The "one owner" searches are not gates** · Strong
-   - Files: the deletion checks of the epic exit reports; `scripts/check-steps/`.
-   - Problem: this is why four findings came back. T-TRK-47 to 49 guard only their own rules.
-   - Solution: one table-driven test holding every structural rule of D-02 to D-10.
-3. **DRT spells a claim level** · Worth exploring
-   - Files: `drt/src/schema.ts:140-159`.
-   - Problem: it decides `ASSUMED` or `validated` a second time, in fields only its tests read.
-   - Solution: return the counts and let `claims.ts` name the outcome.
-4. **The largest files keep growing** · Worth exploring
-   - Files: `front/src/lower/expr.ts` (1813 lines at `87316129`, 3968 now), `translate/src/expr.ts` (1324, 2717), `cli/src/claims.ts` (new, 1840).
-   - Problem: following one expression form means reading two files of thousands of lines.
-   - Solution: split by expression family, as T-P0-80 split `types.ts`.
-5. **`ts-lean report` hides a malformed Lean side** · Worth exploring
+The panel record `.tasks/reports/AR2-filing-plan.md` already takes six candidates of the 2026-12-23 review into programme 2: the checker adapter's panic rule, one module per built-in family, one verdict for refusals, the carrier module, the library-adapter seam and the oracle protocol. Its FORM and CARR epics also cover the growth of `front/src/lower/expr.ts` (1813 lines at `87316129`, 4429 now) and `translate/src/expr.ts` (1324, 3089). The candidates below are the ones it leaves open.
+
+1. **The "one owner" searches are not all gates** · Strong
+   - Files: the deletion checks of the epic exit reports; `tests/*-guard.test.ts`.
+   - Problem: ten findings have come back so far. Every rule that has its own guard holds; the others are searched only when an exit runs.
+   - Solution: one table-driven test holding every structural rule of D-02 to D-10. Programme 2 plans such a gate in its ARC epic.
+2. **The front end still walks TSIR as untyped JSON** · Worth exploring
+   - Files: `front/src/lower/module.ts:402-440` (three walks), `types/context.ts:556-575`, `adapters/effect.ts:781-787`.
+   - Problem: `mentionedDeclarations` decides on its own what refers to a declaration, as the translator's walkers did. D-05 covers only the translator, so this is not C02.1.
+   - Solution: use `tsir/src/walk.ts`, or move the reference part of `program.ts` into `tsir`.
+3. **`ts-lean report` hides a malformed Lean side** · Worth exploring
    - Files: `cli/src/commands/report.ts`, `cli/src/claims.ts`.
-   - Problem: checked: an smt row whose `lean` is `{"k":"diverge"}` or `{"k":"harness"}` without its fields gives exit 1, "internal error", and no file. The input is at fault, not the tool.
+   - Problem: an smt row whose `lean` is `{"k":"diverge"}` or `{"k":"harness"}` without its fields gives exit 1, "internal error", and no file. Checked on 2026-12-22; that code has not changed since.
    - Solution: refuse the input as a located usage error, exit 2.
+4. **The committed digest pins the size and hash of the report** · Worth exploring (candidate 7 of the 2026-12-23 review)
+   - Files: `cli/src/commands/verify.ts:818-832`, `cli/test/golden/corpus.report.digest.json`.
+   - Problem: the file changes when no claim does.
+   - Solution: commit only the claims part. The file is in D-11's closed class (R3) and specified by EL-COMP-013 §6, so a proposal must supersede D-11 R3, add a test that two runs are byte-identical, and pin every field that carries evidence.
+5. **The callers of `mangleIdent`** · Speculative (candidate 8 of that review)
+   - Files: `translate/src/stmt.ts:442`.
+   - Problem: the review says three sites skip `ctx.lean.local`; they do not. What remains is the fallback `|| stmt.name`, which would hide a missing name.
+   - Solution: make a missing name an internal error.
 6. **The start of the CCR pattern is untested** · Speculative
-   - Files: `scripts/check-plan.mjs:455`, `tests/check-plan.test.ts`.
-   - Problem: checked: with the `^` removed, all 235 tests pass.
+   - Files: `scripts/check-plan.mjs:503`, `tests/check-plan.test.ts`.
+   - Problem: with the `^` removed, all tests passed (checked on 2026-12-22; there is still no such case).
    - Solution: one case with text before `CCR-EL-`.
 7. **Two evidence documents are out of date** · Speculative
    - Files: `.reports/tsl/ci/README.md:43`, `.reports/pilot/MUTATION-DEMO.md:3`.
-   - Problem: the first says a local `pnpm check` runs the excluded test files, which stopped being true with T-TRK-46. The second says `scripts/mutation-demo.mjs` generated it; that script exists, but writes only the JSON file.
+   - Problem: the first says a local `pnpm check` runs the excluded test files, which stopped being true with T-TRK-46. The second says `scripts/mutation-demo.mjs` generated it; that script writes only the JSON file.
    - Solution: correct both sentences.
+
+Dropped from the first draft: the three type relations that gave up past a nesting limit. T-P6-82 (`6ac5e6df9`) replaced the limits by `RelatedPairs` (`ownership/exact.ts:637`).
 
 ## 7. Metrics
 
-Not written: see the verdict. The HTML report is not written either.
+The closing run repeats these on its own tree.
+
+| File | Commits since `87316129` | Lines then | Lines now |
+|---|---|---|---|
+| `front/src/lower/expr.ts` | 141 | 1813 | 4429 |
+| `translate/src/expr.ts` | 133 | 1324 | 3089 |
+| `front/src/types.ts` | 101 | 2282 | 13 (split into `types/` by T-P0-80) |
+| `front/src/lower/module.ts` | 73 | 1335 | 2559 |
+| `drt/src/run.ts` | 37 | 1122 | 1632 |
+| `translate/src/stmt.ts` | 36 | 720 | 1092 |
+| `front/src/ownership/exact.ts` | 34 | 1115 | 1470 |
+| `translate/src/funs.ts` | 32 | 362 | 554 |
+| `front/src/lower/call-flows.ts` | 31 | 310 | 1017 |
+| `translate/src/oracle.ts` | 30 | 634 | 582 |
+| `cli/src/commands/verify.ts` | 24 | 1231 | 982 |
+
+| Package | Test files then | Test files now | Tests now |
+|---|---|---|---|
+| `packages/cli` | 8 | 52 | 993 |
+| `packages/drt` | 5 | 31 | 534 |
+| `packages/front` | 43 | 224 | 10103 |
+| `packages/smt` | 11 | 20 | 362 |
+| `packages/translate` | 43 | 249 | 3797 |
+| `packages/tsir` | 5 | 43 | 2169 |
+| `tests` | 46 | 91 | 1458 |
+| `features` | 5 | 7 | 53 |
+| **Total** | 166, with 4411 tests | 717 | 19469 |
+
+"Then" is a run of the whole suite on `87316129`: 4408 passed, and the 3 known `evaluate-decision.differential` failures. That run prints no count per package. "Now" is the sentinel's green run on `a637a502f`, without the 7 test files that the `ci` profile leaves out.
+
+| `pnpm check` | Wall time | Load |
+|---|---|---|
+| before, T-M0-21's review on 2026-09-29 | 276 s | 105 falling to 40 |
+| now, the sentinel on `a637a502f`, 2026-12-25, `TSL_CHECK_PROFILE=ci` | 39 min 31 s, of which vitest 29 min | about 45 to 80 |
+
+The two runs are not the same work: the suite has more than four times as many tests, and the check has gained steps. That run passed with one load flake, `tests/heavy-queue.test.ts`, which then passed alone.
