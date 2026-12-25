@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/model-run.ts"
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/array-claimed-nils.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/test/fixtures/array-claimed-nils/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
