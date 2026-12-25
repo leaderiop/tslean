@@ -4,7 +4,7 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { declarationGroups } from "@ts-lean/tsir"
 import type { TsirTypeDecl, TsirField, TypeId } from "@ts-lean/tsir"
 import type { ClassDeclaration, EnumDeclaration, InterfaceDeclaration, Node, SourceFile, TypeAliasDeclaration } from "../tsapi.ts"
-import type { TypeNode } from "../tsapi.ts"
+import type { SymbolRef, TypeNode } from "../tsapi.ts"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "../tsapi.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { dataClassOf, registerDataClassRecord, serviceTable } from "../adapters/effect.ts"
@@ -35,13 +35,12 @@ export function collectTypeDecls(
   // and the collection runs again without it; the set-aside declarations are refused once the pass succeeds, `TSL-E218`
   // for the infinite literal (decided by class) and `TSL-E241` naming the query for any other panic. Each retry sets one more
   // declaration aside, so the loop ends. Only a `CheckerPanicError` is caught here: any other error is a defect and is thrown.
-  const asideKeys = new Set<string>()
-  const aside: { readonly statement: Node; readonly file: SourceFile; readonly panic: CheckerPanicError }[] = []
+  const aside = new Map<string, SetAside>()
   const checkpoint = checkpointTypeMap(ctx)
   for (;;) {
     const progress: CollectProgress = { current: undefined }
     try {
-      const collected = collectTypeDeclsOnce(ctx, files, asideKeys, progress)
+      const collected = collectTypeDeclsOnce(ctx, files, aside, progress)
       // A union refused by this pass after an object type claimed one of its variants (T-P2-77: positivity, a transitive
       // refusal) left that object on a record the checker path no longer gives it: the pass runs again with the union
       // unclaimable, so the object maps as if the union were never declared, whichever was declared first. Each retry
@@ -52,16 +51,15 @@ export function collectTypeDecls(
         for (const id of refusedClaims) caches(ctx).unclaimableUnions.add(id)
         continue
       }
-      for (const { statement, file, panic } of aside) refuseUnreadableDeclaration(ctx, statement, file, panic)
+      for (const { statement, file, panic } of aside.values()) refuseUnreadableDeclaration(ctx, statement, file, panic)
       return collected
     } catch (error) {
       const culprit = progress.current
       if (!(error instanceof CheckerPanicError) || culprit === undefined) throw error
       const key = declarationKey(culprit.statement, culprit.file)
-      if (asideKeys.has(key)) throw error
+      if (aside.has(key)) throw error
       rollbackTypeMap(ctx, checkpoint)
-      asideKeys.add(key)
-      aside.push({ ...culprit, panic: error })
+      aside.set(key, { ...culprit, panic: error })
     }
   }
 }
@@ -69,6 +67,13 @@ export function collectTypeDecls(
 /** The declaration the collection is working on, so a panic out of a pass names the one to set aside. */
 interface CollectProgress {
   current: { readonly statement: Node; readonly file: SourceFile } | undefined
+}
+
+/** A declaration the collection set aside, and the contained panic that did it. */
+interface SetAside {
+  readonly statement: Node
+  readonly file: SourceFile
+  readonly panic: CheckerPanicError
 }
 
 /** Cache the refusal of a declaration under each of its names, so every reference to it re-refuses. */
@@ -130,7 +135,7 @@ function isUnionAliasTarget(ctx: TypeMapContext, target: TypeNode | undefined): 
 function collectTypeDeclsOnce(
   ctx: TypeMapContext,
   files: readonly SourceFile[] | undefined,
-  asideKeys: ReadonlySet<string>,
+  aside: ReadonlyMap<string, SetAside>,
   progress: CollectProgress,
 ): ReadonlyMap<string, TsirTypeDecl> {
   type Gathered = {
@@ -139,6 +144,7 @@ function collectTypeDeclsOnce(
     file: SourceFile
     name: string
     id: TypeId
+    symbol: SymbolRef
     type: CheckerType
   }
   const gathered: Gathered[] = []
@@ -157,7 +163,7 @@ function collectTypeDeclsOnce(
       // A declaration that spells `1e999` is asked like any other (T-CHK-39, C09.40): the checker answers for a literal in a key
       // position it reads (`Omit<I, 1e999>`, `{ [k in 1e999]: X }`), and a query it cannot answer is an `InfiniteLiteralTypeError`
       // out of `certain`, which sets the declaration aside below and refuses it `TSL-E218` at the literal.
-      if (asideKeys.has(declarationKey(statement, file))) continue
+      if (aside.has(declarationKey(statement, file))) continue
       progress.current = { statement, file }
       const nameNode = declaration.name
       if (nameNode === undefined) continue
@@ -180,6 +186,7 @@ function collectTypeDeclsOnce(
         file,
         name,
         id: declared,
+        symbol: nameSymbol,
         type,
       })
     }
@@ -239,32 +246,35 @@ function collectTypeDeclsOnce(
   // syntax (the enum type handle's property relation is unreliable here).
   // The declaration holds the VALUES, as the enum of a literal union does
   // (T-P6-194): a value of the type is one of them, never a member's name.
-  // The parts of a merged enum share an id, so each part adds its values to
-  // the ones before it.
+  // Every part of a merged enum is read for each of them, the parts another
+  // file declares included (T-P6-200): the values are those of all the parts,
+  // and a part that is refused refuses the others as if it were in them.
   // Non-string enums register their name and member names as refused so a
   // member-literal value type re-refuses at the field site.
-  const enumValues = new Map<TypeId, Set<string>>()
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.EnumDeclaration) continue
-    // The gathered union is narrowed by the kind guard above.
-    const enumDecl = entry.declaration as EnumDeclaration
-    const memberNames: string[] = []
-    const values = enumValues.get(entry.id) ?? new Set<string>()
-    enumValues.set(entry.id, values)
+    const parts = certain(() => ctx.adapter.declarationsOf(entry.symbol))
+      .filter((part) => part.kind === SyntaxKind.EnumDeclaration) as unknown as readonly EnumDeclaration[]
+    // A part a contained panic set aside sets this one aside with the same panic, so no part registers the name.
+    for (const { statement, panic } of aside.values()) {
+      if (parts.some((part) => part === statement)) throw panic
+    }
+    const memberNames = parts.flatMap((part) => part.members.map((member) => propertyNameOf(ctx.adapter, member.name)))
+    const values = new Set<string>()
     let stringOnly = true
-    for (const member of enumDecl.members) {
-      const memberName = propertyNameOf(ctx.adapter, member.name)
-      memberNames.push(memberName)
-      const initializer = (member as { initializer?: Node }).initializer
-      if (initializer === undefined) {
-        stringOnly = false
-        break
+    for (const part of parts) {
+      for (const member of part.members) {
+        const initializer = (member as { initializer?: Node }).initializer
+        if (initializer === undefined) {
+          stringOnly = false
+          break
+        }
+        const initType = certain(() => ctx.adapter.typeAt(initializer))
+        const value = initType === undefined ? undefined : literalValue(ctx, initType)
+        if (typeof value === "string") values.add(value)
+        else stringOnly = false
       }
-      const initType = certain(() => ctx.adapter.typeAt(initializer))
-      const value = initType === undefined ? undefined : literalValue(ctx, initType)
-      if (typeof value === "string") values.add(value)
-      else stringOnly = false
     }
     if (stringOnly) {
       declareType(ctx, { k: "enum", id: entry.id, name: entry.name, members: [...values] }, entry.declaration, true)
@@ -279,7 +289,7 @@ function collectTypeDeclsOnce(
         caches(ctx).refusedEnums.add(`${entry.name}.${memberName}`)
       }
       caches(ctx).diagnostics.push(
-        typeDiagnostic(ctx, "TSL-E114", enumDecl, `enum ${entry.name}`),
+        typeDiagnostic(ctx, "TSL-E114", entry.declaration, `enum ${entry.name}`),
       )
     }
   }
@@ -307,7 +317,7 @@ function collectTypeDeclsOnce(
   const interfaceNames = new Set(gathered.filter((entry) => entry.kind === SyntaxKind.InterfaceDeclaration).flatMap((entry) => mergeKeys(entry.file, entry.declaration)))
   // An interface a contained panic set aside is not gathered, and still merges with its class (T-P6-102).
   const asideInterfaces = new Set((files ?? [ctx.sourceFile]).flatMap((file) => file.statements
-    .filter((statement) => statement.kind === SyntaxKind.InterfaceDeclaration && asideKeys.has(declarationKey(statement, file)))
+    .filter((statement) => statement.kind === SyntaxKind.InterfaceDeclaration && aside.has(declarationKey(statement, file)))
     .flatMap((statement) => mergeKeys(file, statement))))
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
