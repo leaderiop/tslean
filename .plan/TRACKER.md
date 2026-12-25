@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 26 |
-| `claimed` | 8 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 573 |
+| `done` | 574 |
 | `dropped` | 20 |
 | **total** | **635** |
 
@@ -680,7 +680,7 @@ Sizes: S = 290, M = 262, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-204](phases/P6-generality/tasks/T-P6-204-unknown-inside-a-literal.md) | An `unknown` value that lands inside an object literal, a tuple literal or a ternary at an `unknown` place is refused | front | M |  | T-P6-202 |  | `todo` | — |
 | [T-P6-205](phases/P6-generality/tasks/T-P6-205-refused-enum-member-names.md) | A refused enum also refuses the bare names of its members: a one-member enum `L { A = "l" }` beside it is refused TSL-E114 | front | S |  | T-P6-200 |  | `todo` | — |
 | [T-P6-206](phases/P6-generality/tasks/T-P6-206-library-containers-by-declaration.md) | An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set` | front | M | ★ | T-P6-205 |  | `todo` | — |
-| [T-P6-207](phases/P6-generality/tasks/T-P6-207-optional-element-of-both-nils.md) | `x?.[0]` on `T[] \| null \| undefined` is emitted as an `Option.bind` over a `TsLean.Nilable`, which Lean rejects | translate | S |  | — |  | `claimed` | wf175-impl-T-P6-207 |
+| [T-P6-207](phases/P6-generality/tasks/T-P6-207-optional-element-of-both-nils.md) | `x?.[0]` on `T[] \| null \| undefined` is emitted as an `Option.bind` over a `TsLean.Nilable`, which Lean rejects | translate | S |  | — |  | `done` | wf175-impl-T-P6-207 |
 | [T-P6-208](phases/P6-generality/tasks/T-P6-208-result-annotated-with-a-variant.md) | A function whose result is annotated with a type alias that is a variant of a union gets another record than the variant, and a return of its call as the union is rejected by Lean | front | S |  | — |  | `todo` | — |
 | [T-P6-209](phases/P6-generality/tasks/T-P6-209-constant-from-a-plain-object.md) | A constant read from a string-keyed plain object (`const B = A["q"]`) is emitted and rejected by Lean | translate | S |  | — |  | `todo` | — |
 | [T-P6-210](phases/P6-generality/tasks/T-P6-210-optional-list-of-unknown.md) | `xs?.[0]` on `unknown[] \| undefined` is refused TSL-E101 where `xs[0]` on `unknown[]` is accepted | front | S |  | — |  | `todo` | — |
