@@ -3,7 +3,7 @@ id: T-P6-161
 title: "`xs.find(claims)` with a type predicate gives the claimed variant's tag, a wrong value; a data field of the result is rejected by Lean"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf153-impl-T-P6-161
 claimed_at: 2026-12-25T00:31Z
 size: S
@@ -121,3 +121,26 @@ export function kind(xs: readonly (string | number)[]): number { const f = xs.fi
 - Not run: `npx vitest run packages/translate` whole and the pre-merge gate (approval only, §9 step 5).
 - Baseline-only: no full check run (§9.2).
 - Next: the implementer fixes F1 and F2; the next review covers the new diff, then the pre-merge gate.
+
+### 2026-12-25T01:48Z · wf153-impl-T-P6-161 · in-progress → review
+- Did (findings of the entry above; branch rebased onto b1c3519a5 without conflict):
+  - **F1 fixed**, `Run.holds` in `packages/translate/src/model-run.ts`: a `lit` type holds a value of its kind (`isNum` for a number), never compared by value, so `literal` stays emitted; an `enum` declaration holds a string.
+  - **Two more kinds with the same defect, found here and fixed:** `bigint` had no case (`bs.find((x): x is bigint => x === "a")` over `(string | bigint)[]` was emitted); a `Date` is `opaque`, which held every value (`ds.find((x): x is Date => typeof x === "string")` over `(string | Date)[]` was emitted, and the real compiler rejected its `rfl`). No value of the reference run is a `Date`. With these, every member kind of a `typeofUnion` (`MEMBER_KINDS`) is judged.
+  - **F2 fixed**, `constants.ts`: 9 false claims to a literal or a string union (all of F1), 4 to `bigint` or `Date`, 8 true claims beside them; the asserted count is 32. A true claim to `bigint` is a row of the reference-run test, because a constant list holding a `1n` was refused at extraction (`TSL-E100`). The test's `term` helper wrote every literal as a string; it now follows the kind.
+- Acceptance:
+  - `npx vitest run packages/translate/test/narrowing-find.test.ts` → exit 0, 6 passed.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+  - `npx vitest run packages/translate`: NOT run, the reviewer's pre-merge gate (§9.2).
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Affected tests: 47 files, 1249 passed, exit 0 (`narrowing-*`, `model-run*`, `mutation-model-run-*`, `mutation-expr-s*`, `constant*`, `conversion-point-guard*`, `facade*`, `recursive*`, `*union*` of the translate package, `tests/vitest-projects`, `tests/translate-form-guard`).
+- Cheap gates, exit 0: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-161`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` for 10, 11, 12, 13, 60, 70, 74, 82, 83, 84, 85 → exit 0, all ok.
+- Mutations: 12 applied, 12 killed by `narrowing-find.test.ts`, unmutated baseline green:
+  - `lit` case removed → `claimedLiteralText`; its number branch dropped → `literalNumber` (a true claim refused); number always held → `claimedLiteralNumber`; other kinds always held → `claimedLiteralText`; the value compared → `literal`.
+  - `enum` case removed → `claimedEnum`; never held → `letters`.
+  - `bigint` case removed → `claimedBig`; never held, any object held → the reference-run test. (One redundant assertion of that test was removed after this run; "never held" was applied again and is killed.)
+  - `Date` held → `claimedDate`; `opaque` never held → the reference-run test.
+- Tree: 61b30a544d5177aef584cb8c2a2cb558d02c2f2e before this entry.
+- Hubs: none held. Regenerated artifacts: unchanged. Flakes: none. Baseline-only: no full check run.
+- Deviations: the `bigint` and `Date` cases go beyond the text of F1 (same function, same failure, inside touches).
+- Open: `main` moved during the work (T-P6-163 and later); the reviewer rebases.
+- Next: the reviewer checks the new diff, then runs the pre-merge gate.
