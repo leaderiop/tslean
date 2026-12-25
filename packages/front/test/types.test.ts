@@ -509,7 +509,7 @@ describe("mapType refusals", () => {
     typesFixture(({ ctx, mapFieldType, mapParameterType }) => {
       for (const mapped of [mapFieldType("ManyUser", "text"), mapParameterType("takesText", 0)]) {
         expect(danglingRefs(ctx, mapped)).toEqual([])
-        expect(declarations(ctx).get(refId(mapped))).toMatchObject({ k: "enum", name: "Color2", members: ["Red", "Green"] })
+        expect(declarations(ctx).get(refId(mapped))).toMatchObject({ k: "enum", name: "Color2", members: ["red", "green"] })
       }
       const textOption = asType(mapParameterType("takesTextUnion", 0))
       expect(textOption).toMatchObject({ k: "option", none: "undef", some: { k: "ref" } })
@@ -558,7 +558,7 @@ describe("mapType refusals", () => {
       const table = declarations(ctx)
       const strId = [...table.keys()].find((id) => id.endsWith("enums.ts#StrAB"))
       expect(strId).toBeDefined()
-      expect(table.get(strId!)).toMatchObject({ k: "enum", members: ["A", "B"] })
+      expect(table.get(strId!)).toMatchObject({ k: "enum", members: ["a", "b"] })
       // `StrAB | undefined` flattens to `StrAB.A | StrAB.B | undefined`; `NumAB.A` is refused, `StrAB.A` is not:
       // the union maps as on main, an option over the literal-union enum of the members.
       const option = asType(mapParameter("takesStrOption"))

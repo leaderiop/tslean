@@ -237,6 +237,8 @@ function collectTypeDeclsOnce(
 
   // Pass 3 — enums: member names and initializers come from the declaration
   // syntax (the enum type handle's property relation is unreliable here).
+  // The declaration holds the VALUES, as the enum of a literal union does
+  // (T-P6-194): a value of the type is one of them, never a member's name.
   // Non-string enums register their name and member names as refused so a
   // member-literal value type re-refuses at the field site.
   for (const entry of gathered) {
@@ -245,6 +247,7 @@ function collectTypeDeclsOnce(
     // The gathered union is narrowed by the kind guard above.
     const enumDecl = entry.declaration as EnumDeclaration
     const memberNames: string[] = []
+    const values = new Set<string>()
     let stringOnly = true
     for (const member of enumDecl.members) {
       const memberName = propertyNameOf(ctx.adapter, member.name)
@@ -256,10 +259,11 @@ function collectTypeDeclsOnce(
       }
       const initType = certain(() => ctx.adapter.typeAt(initializer))
       const value = initType === undefined ? undefined : literalValue(ctx, initType)
-      if (typeof value !== "string") stringOnly = false
+      if (typeof value === "string") values.add(value)
+      else stringOnly = false
     }
     if (stringOnly) {
-      declareType(ctx, { k: "enum", id: entry.id, name: entry.name, members: memberNames }, entry.declaration, true)
+      declareType(ctx, { k: "enum", id: entry.id, name: entry.name, members: [...values] }, entry.declaration, true)
     } else {
       // T-CHK-26: the refused enum leaves `ids` (pass 2 registered every enum name), so no reference
       // site resolves it to a `ref` whose declaration is absent; the name refuses by kind instead.

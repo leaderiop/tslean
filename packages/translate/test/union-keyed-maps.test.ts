@@ -106,7 +106,7 @@ describe("maps keyed by a union of string literals or a string enum (T-P6-186)",
       return decl?.k === "enum" ? [...decl.members].sort().join("|") : undefined
     }
     expect(["getUnion", "getInline", "getAlias"].map(keyOf)).toEqual(["a|b", "a|b", "a|b"])
-    expect(["getEnum", "getEnumAlias"].map(keyOf)).toEqual(["Blue|Red", "Blue|Red"])
+    expect(["getEnum", "getEnumAlias"].map(keyOf)).toEqual(["blue|red", "blue|red"])
     expect(keyOf("later")).toBe("p|q")
   })
 

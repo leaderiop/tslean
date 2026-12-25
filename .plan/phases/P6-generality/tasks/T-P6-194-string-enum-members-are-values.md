@@ -3,7 +3,7 @@ id: T-P6-194
 title: "The TSIR of a string enum holds its member names, not its values: the codec rejects every real value of `enum Color { Red = \"red\" }`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf168-impl-T-P6-194
 claimed_at: 2026-12-25T06:58Z
 size: S

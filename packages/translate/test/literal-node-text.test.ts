@@ -166,9 +166,9 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
     // The written place is the FIELD the key denotes (`o[p]` with `p = "q"`).
     const written = (program.diagnostics as readonly { readonly code: string; readonly message: string }[]).find((d) => d.code === "TSL-E314")
     expect(written?.message).toContain("`o.q` is assigned in place")
-    // An enum member and a class member are named by their keys.
+    // An enum is the values of its members, however their names are spelled (T-P6-194); a class member is named by its key.
     const e = moduleOf(INPUT).types.find((d) => d.id === `t:${INPUT}#E`)
-    expect(e?.k === "enum" ? e.members : []).toEqual(["X", "\uFEFFY"])
+    expect(e?.k === "enum" ? e.members : []).toEqual(["x", "y"])
     expect(moduleOf(CLASSES).functions.map((f) => f.name).sort()).toEqual(["Named.m", "Named.\uFEFFm"])
   })
 
