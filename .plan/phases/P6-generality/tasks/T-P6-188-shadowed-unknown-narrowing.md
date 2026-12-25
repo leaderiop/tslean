@@ -3,9 +3,9 @@ id: T-P6-188
 title: "An `unknown` parameter that shadows another local and is narrowed by a `match` is emitted under a name Lean does not parse (`x#2_kind_N`)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf165-impl-T-P6-188
+claimed_at: 2026-12-25T06:01Z
 size: S
 priority: normal
 depends_on: []
