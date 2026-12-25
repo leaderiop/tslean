@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 41 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 582 |
+| `done` | 583 |
 | `dropped` | 20 |
 | **total** | **660** |
 
@@ -687,7 +687,7 @@ Sizes: S = 308, M = 269, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-211](phases/P6-generality/tasks/T-P6-211-core-names-not-rooted.md) | `xs?.[0]` is written `Option.bind` without `_root_`, so a sibling module `option.ts` that declares `bind` captures it | translate | S |  | — |  | `todo` | — |
 | [T-P6-212](phases/P6-generality/tasks/T-P6-212-schema-union-text-mapper.md) | The text mapper of an Effect `Schema.Union` constant (`mapSchemaUnionMembers`) is no longer reached: delete it, or name the type that needs it | front | S |  | T-P6-154 |  | `todo` | — |
 | [T-P6-213](phases/P6-generality/tasks/T-P6-213-read-of-a-record-of-unknown.md) | A property read of a `Record<string, unknown>` (`d[k]`, `d.q`) is refused TSL-E101 | front | S |  | — |  | `todo` | — |
-| [T-P6-214](phases/P6-generality/tasks/T-P6-214-unknown-field-by-a-literal-key.md) | `e["v"]` of a field declared `unknown` is refused after a test where `e.v` is accepted | front | S |  | — |  | `claimed` | wf177-impl-T-P6-214 |
+| [T-P6-214](phases/P6-generality/tasks/T-P6-214-unknown-field-by-a-literal-key.md) | `e["v"]` of a field declared `unknown` is refused after a test where `e.v` is accepted | front | S |  | — |  | `done` | wf177-impl-T-P6-214 |
 | [T-P6-215](phases/P6-generality/tasks/T-P6-215-element-of-a-narrowed-unknown-in-place.md) | `Array.isArray(v) ? show(v[0]) : ""` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value | front | S |  | — |  | `todo` | — |
 | [T-P6-216](phases/P6-generality/tasks/T-P6-216-reads-of-an-absent-tuple.md) | Reads of a tuple that are refused: `t?.[1]`, `t?.length`, and `t.length` where a member is `unknown` | translate | S |  | — |  | `claimed` | wf177-impl-T-P6-216 |
 | [T-P6-217](phases/P6-generality/tasks/T-P6-217-unchecked-element-returned-as-unknown.md) | With `noUncheckedIndexedAccess` off, `return xs[0]` from a function that returns `unknown` is refused TSL-E246 | front | S |  | — |  | `todo` | — |
