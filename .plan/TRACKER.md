@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 30 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 547 |
+| `done` | 548 |
 | `dropped` | 19 |
 | **total** | **614** |
 
@@ -646,7 +646,7 @@ Sizes: S = 272, M = 259, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-170](phases/P6-generality/tasks/T-P6-170-new-program-object-fields-are-not-fresh.md) | A write through a field of a new program object changes a constant the model keeps | front | S | ★ | T-TRK-58 |  | `dropped` | — |
 | [T-P6-171](phases/P6-generality/tasks/T-P6-171-literal-keyed-collections.md) | The elements of a `Set<1>` or `Set<true>` and the keys of a `Map<1, V>` are read as strings, so they are silently missing | translate | S | ★ | T-P6-168 |  | `done` | wf158-impl-T-P6-171 |
 | [T-P6-172](phases/P6-generality/tasks/T-P6-172-narrowed-read-in-a-constant.md) | A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module | translate | S |  | T-P6-161, T-P6-164 |  | `done` | wf158-impl-T-P6-172 |
-| [T-P6-173](phases/P6-generality/tasks/T-P6-173-is-array-of-an-unknown-element.md) | `Array.isArray(xs[0]) ? xs[0].length : 0` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E100 | front | S |  | T-P6-149 |  | `claimed` | wf161-impl-T-P6-173 |
+| [T-P6-173](phases/P6-generality/tasks/T-P6-173-is-array-of-an-unknown-element.md) | `Array.isArray(xs[0]) ? xs[0].length : 0` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E100 | front | S |  | T-P6-149 |  | `done` | wf161-impl-T-P6-173 |
 | [T-P6-174](phases/P6-generality/tasks/T-P6-174-fresh-container-assignment-targets.md) | A destructuring or for-of target stores a constant into a fresh container unseen, so a write through it changes a constant the model keeps | front | S | ★ | T-TRK-58 |  | `done` | wf160-impl-T-P6-174 |
 | [T-P6-175](phases/P6-generality/tasks/T-P6-175-nil-test-of-an-unknown-element.md) | `xs[0] !== null && xs[0] !== undefined` over `unknown[]`, and the same over a tuple member of type `unknown`, is refused TSL-E500 | translate | S |  | T-P6-149, T-P6-173 |  | `todo` | — |
 | [T-P6-176](phases/P6-generality/tasks/T-P6-176-variant-in-a-map.md) | A `Map` built from entries of one variant is refused at a map of the union (TSL-E512) | translate | S |  | T-P6-166 |  | `done` | wf161-impl-T-P6-176 |
