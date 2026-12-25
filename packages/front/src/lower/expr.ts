@@ -2934,7 +2934,21 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   } else {
     type = [thenBranch.type, elseBranch.type].reduce((t, branch) => carrierLifted(t, branch) ?? t, typed.type)
   }
-  return { k: "cond", test, then: thenBranch, else: elseBranch, type, span: ctxSpan(ctx, node) }
+  return { k: "cond", test, then: nilsAt(thenBranch, type), else: nilsAt(elseBranch, type), type, span: ctxSpan(ctx, node) }
+}
+
+/** An arm of a conditional of type `type` that is itself a conditional between `null` and `undefined`, at `type` (T-P6-152).
+ * The checker types such an arm `null | undefined`, which does not map, so it is lowered at the type its context demands,
+ * the declared `U | null | undefined`; the enclosing conditional has the checker's type, which holds only the variant its
+ * other arm builds (`UA | null | undefined`), and a `U` does not convert to that. The arm holds no value but nils, and
+ * `type` holds each of them, for the checker's type of a conditional holds its arms'. Every other arm is returned as it is. */
+function nilsAt(arm: TsirExpr, type: TsirType): TsirExpr {
+  if (arm.k !== "cond" || !holdsOnlyNils(arm)) return arm
+  return { ...arm, then: nilsAt(arm.then, type), else: nilsAt(arm.else, type), type }
+}
+
+function holdsOnlyNils(e: TsirExpr): boolean {
+  return e.k === "cond" ? holdsOnlyNils(e.then) && holdsOnlyNils(e.else) : e.type.k === "null" || e.type.k === "undef"
 }
 
 /** The checker's type of a conditional, `typed`, with the carrier where the branch's own lowered type `branch` holds
