@@ -3,9 +3,9 @@ id: T-P6-220
 title: "A constant whose initialiser reads an `unknown` field that holds `undefined` is refused TSL-E502 as an absent field"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf177-impl-T-P6-220
+claimed_at: 2026-12-25T14:41Z
 size: M
 priority: normal
 depends_on: [T-P6-204]
