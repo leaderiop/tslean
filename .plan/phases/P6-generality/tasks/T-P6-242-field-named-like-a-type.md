@@ -3,7 +3,7 @@ id: T-P6-242
 title: "A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf185-impl-T-P6-242
 claimed_at: 2026-12-25T23:39Z
 size: S
@@ -50,9 +50,9 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 2. One rule for both places. A type written from `_root_` cannot be captured by a field (a field named `_root_` apart: say what happens with it). Write it so only where a field of the structure has the name, or the corpus text changes and D-22 M1 to M5 apply.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -60,3 +60,29 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T23:57Z · wf185-impl-T-P6-242 · claimed → in-progress → review
+- **Rule.** `shapes.ts#structureFields` is now the one writer of the fields of a `structure`, for a canonical shape and for a nominal (recursive, union-holding) record. It gives the type of each field the names of the fields before it (`TypeContext.captured`), and `types.ts` writes every global name one of them captures from `_root_` (`globalName`). Only a captured name changes, so the corpus text does not. T-P6-254 has its place there: `line` is where a field's name is spelled.
+- **What `_root_` does not reach** (measured in Lean 4.34):
+  - a type that is being declared is a local: `_root_.App.M.Record_R` inside `Record_R` is an unknown identifier. So a field named like the root namespace is declared after the others, where it captures nothing;
+  - a field named `_root_` captures the prefix itself (the filed task had measured it only where nothing wrote the prefix). It is declared last. If its type names a type of the module after a field named like the root, that type is written by its own name (`Record_Late`), which the module's namespace answers first.
+  The order of a structure's fields is read by nothing: literals, updates and codecs name them.
+- **Same goal, found on the way:** a shape with a field named like a reference to a shape (`"TsLeanCorpus.Shapes.Shape_none"`) made the translator throw (`Cannot read properties of undefined (reading 'deps')`), because the shapes a shape depends on were read from its key, names included. They are read from the types.
+- **Guard changed** (`test/support/core-heads.ts`, touches amended on main first): `capturableTypeNames` no longer reports a type the module itself declares. An enclosing module cannot capture it. A test shows that it still reports another one.
+- **Left, loud, in T-P6-254** (extended, and it now waits on this task): one record with a field named like the root, one named like its own Lean type and one named `_root_` that mentions the record. No order and no spelling of the type covers all such records; it needs a field spelled apart.
+- **Not measured in the task, now measured:** `Unit` before an `undefined`, and the root namespace alone: both are rows. A name the emission does not write in a type (`Empty`, `Nat`, `JsNum`, `String`) captures nothing: a row.
+- Acceptance:
+  - `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, 7 passed (19 functions, 35 calls in Node and in Lean). Red on the sources of `main`: the translator throws on the quoted name; without that row's cause, the first and seventeenth mutants below are the old text, and Lean rejects it
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical (D-22 M1 to M5 do not apply; `86-drt-mutation-fresh` ok)
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Mutants, 37 by hand, all killed by `field-name-capture.test.ts` (4 survived the first run, and got rows):
+  - `isCaptured` always false; the whole name compared in place of its first component; the own name of a type of the module dropped, given to another module's type, or given without a capture → the Lean row, the row on references
+  - the order without the root, without `_root_`, or with the two swapped → the Lean row, the row on the order
+  - a field's name added never, or before its own type; `Option` of an optional field plain → the Lean row, the unit rows
+  - in a shape: enum, nested shape or alias without the captured names; the captured names not passed; the dependencies read from the names too → the Lean row, the alias row
+  - a nominal record without the captured names → the Lean row
+  - each `global(…)` of `leanType` and `effectLeanType` removed (20) → the row on every global name (`global(ref)`: the row on references)
+  - the own types of `capturableTypeNames` not excepted → `name-capture.test.ts` over every translator fixture (this was the failing run before the change)
+- Affected tests: the 35 test files of `packages/translate` that name a structure, a shape or `leanType`, `mutation-expr-s*`, `effect*`, the guards of `packages/translate` and `tests`, `claims.test.ts`: 59 of 60 files green, 1 failure (`name-capture.test.ts`, the guard above); after the guard's change `field-name-capture`, `name-capture`, `core-name-guard`, `cross-module-ref` → exit 0, 35 passed. `tests/vitest-projects.test.ts` → exit 0 (the new file is in `SPAWNING_TESTS`)
+- Cheap gates, after the rebase onto `main` e240e91ab: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-242`, `gen-loop-examples --check` → exit 0; `run-check --step` 11, 12, 13, 70, 74, 77, 79, 82, 83, 84, 85, 86 → exit 0
+- Deviations: no whole package suite and no full check (§9.2). No §8.1 hub held. No `spec/` change. baseline-only: not run.
