@@ -15,6 +15,7 @@ import type {
   TsirStmt,
   TsirType,
   TsirTypeDecl,
+  TsirVariant,
   TypeId,
 } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE, alignFunctionParams, fieldValueType, idModule, idName, isDateMember, isUnknownType, memberKindOf, pushAll, recordOf, stmtParts, typeTable, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
@@ -24,6 +25,7 @@ import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, isErrorClassShape, isRecordClassRefusal, mapType, programClassOf, recordClassOf, recordClassShape, restListOf, variantTagFields, withDetachedMapper, type CheckerType, type DetachedMapper, type RecordClassMembers } from "../types.ts"
 import { variantClassesOf } from "../types/context.ts"
+import { declaredUnionOf, mapNamedUnion, mapUnion } from "../types/map-type.ts"
 import { unionMembers } from "../types/substitution.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
@@ -684,9 +686,14 @@ function carrierFieldDeclared(ctx: LowerContext, node: Node): boolean {
   const symbols = memberSymbols(ctx, node)
   return symbols.some((symbol) => {
     if (ctx.adapter.symbolFacts(symbol).has("optional")) return false
-    const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
+    const declared = propertyType(ctx, symbol)
     return declared !== undefined && ctx.adapter.typeFacts(declared).has("unknown")
   })
+}
+
+/** The checker's type of a property, no test counted. */
+function propertyType(ctx: LowerContext, property: SymbolRef): CheckerType | undefined {
+  return certain(() => ctx.adapter.typeOfSymbol(property))
 }
 
 /** Is `obj.name` a field the type mapper typed as the `unknown` carrier (a required field typed exactly `unknown` of an
@@ -1429,8 +1436,8 @@ const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor"]
  * one guarded arm per member that reads its field (`k === m₁ ? rec.m₁ : … k === mₙ ? rec.mₙ : (undefined as never)`, the
  * fallback a recorded TSL-S4 assumption that fails the model, since the key's type is trusted, not checked), typed as
  * the checker types the access (the arms' field types joined). Where one of the fields is the `unknown` carrier the whole read
- * is one of it (T-P6-224), and where a test narrowed the read each arm reads what its field holds of that kind
- * ({@link memberReadType}). Spec 007 R-Exact: the
+ * is one of it (T-P6-224), and where a test narrowed the read each arm reads what its field holds of the kinds the test left
+ * ({@link memberReadTypes}). Spec 007 R-Exact: the
  * literal's runtime key set is its own keys, and each arm reads a declared field, as `rec["m"]` does.
  *
  * `undefined` when the access is not of that shape at its receiver (not a record, a key the program's constants fix,
@@ -1481,11 +1488,21 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
   // `rec?.[k]`: on an optional receiver each arm is the optional read `rec?.m` (the field's type, or `undefined`); on a
   // receiver that is never absent `?.` reads as `.`, so the arm is the plain read.
   const chained = optionalChain && obj.type.k === "option"
-  // A field that holds no value of the kind the read was narrowed to has no arm: its key reaches the failing fallback.
-  const reads = arms.flatMap(({ field, value }) => {
-    const at = carrierField(ctx, obj, field.name) ? type : memberReadType(ctx, chained ? orUndefined(field.type) : field.type, type)
-    return at === undefined ? [] : [{ value, read: { k: "field", obj, name: field.name, optionalChain: chained, type: at, span } satisfies TsirExpr }]
-  })
+  // A field that holds no value of the kinds the read was narrowed to has no arm: its key reaches the failing fallback.
+  const reads: { readonly value: string | number; readonly read: TsirExpr }[] = []
+  for (const { field, value } of arms) {
+    const declared = chained ? orUndefined(field.type) : field.type
+    const at = carrierField(ctx, obj, field.name) ? [type] : memberReadTypes(ctx, node, receiver, field.name, declared, type)
+    if ("code" in at) return at
+    const read = (t: TsirType): TsirExpr => ({ k: "field", obj, name: field.name, optionalChain: chained, type: t, span })
+    const [first, second] = at
+    if (first === undefined) continue
+    if (second === undefined) reads.push({ value, read: read(first) })
+    else {
+      const test: TsirExpr = { k: "eq", strict: true, negate: false, l: read(declared), r: libConstUndefined(span), type: { k: "bool" }, span }
+      reads.push({ value, read: { k: "cond", test, then: read(first), else: read(second), type, span } })
+    }
+  }
   // Each test is the comparison `k === m` lowers to (`lowerBinary`): `num` equality on numbers, strict `eq` otherwise (a
   // string-literal key is an enum of its literals, a literal or a `str`, all primitive identity types).
   const numeric = arms.every((arm) => typeof arm.value === "number")
@@ -1511,37 +1528,102 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
   return out
 }
 
-/** The type a field declared `declared` is read at, as one member of a keyed read the checker types `read` (T-P6-224). Where the
- * read was narrowed to one kind of value, that is the member of `declared` of the same kind (the `string` of a `string |
- * undefined` after `typeof t[k] === "string"`), which the translator takes out of the field, a wrong narrowing a model failure;
- * `undefined` where the field holds no value of that kind. Any other read is of the field as it is declared. */
-function memberReadType(ctx: LowerContext, declared: TsirType, read: TsirType): TsirType | undefined {
-  const [kind, ...others] = [...(kindsOf(ctx, read)?.keys() ?? [])]
+/** The types the field `name`, declared `declared`, is read at as one member of the keyed read `node` of `receiver`, which the
+ * checker types `read` (T-P6-224): the kinds of value the field holds that a test left in the read. The translator takes them out
+ * of the field, and a wrong narrowing is a model failure.
+ * - Every kind the field holds, or a type that does not say its kinds: the field as it is declared.
+ * - None: no type, for the field is no value of the read.
+ * - One kind: the field's member of it, the `string` of a `string | undefined` after `typeof t[k] === "string"`,
+ *   the variant of a tagged union after a test of its tag.
+ * - Several kinds: the union of the field's members of them, declared as the type mapper declares the type of `t.a` after the
+ *   same test, also where the read holds a kind more than the field does (`string | number` of `{ a: string | number | boolean;
+ *   b: bigint }` after `typeof t[k] !== "boolean"`).
+ * - A nil beside them: an option of these. Both nils alone have no one type: `undefined`, then `null`, two reads that a test
+ *   of the field tells apart. */
+function memberReadTypes(ctx: LowerContext, node: Node, receiver: Node, name: string, declared: TsirType, read: TsirType): readonly TsirType[] | Diagnostic {
+  const left = kindsOf(ctx, read)
   const held = kindsOf(ctx, declared)
-  if (kind === undefined || others.length > 0 || held === undefined) return declared
-  return held.get(kind)
+  if (left === undefined || held === undefined) return [declared]
+  const kept = [...held].filter(([kind, member]) => left.has(kind) || undecidedAgainst(member, left))
+  if (kept.length === held.size) return [declared]
+  const nils = (["undef", "null"] as const).filter((nil) => kept.some(([kind]) => kind === nil))
+  const present = kept.filter(([kind]) => kind !== "undef" && kind !== "null")
+  const [one, other] = present
+  if (one === undefined) return nils.map((k) => ({ k }))
+  const some = other === undefined ? one[1].type : keptUnion(ctx, node, receiver, name, new Set(present.map(([kind]) => kind)))
+  if ("code" in some) return some
+  const [nil, both] = nils
+  return [nil === undefined ? some : { k: "option", some, none: both === undefined ? nil : "both" }]
 }
 
-/** The members of a type, by the kind of value each holds, as the run-time tests of the language tell them apart; `undefined`
- * where the type does not say (the carrier, a function, a map, a refused type). */
-function kindsOf(ctx: LowerContext, type: TsirType): ReadonlyMap<string, TsirType> | undefined {
+/** The union of the members of the property `name` of `receiver` that are of a kind of `kept`, no nil among them, mapped as the
+ * checker's type of a narrowed read is: one declaration per set of members. */
+function keptUnion(ctx: LowerContext, node: Node, receiver: Node, name: string, kept: ReadonlySet<string>): TsirType | Diagnostic {
+  const property = receiverProperty(ctx, receiver, name)
+  const whole = property === undefined ? undefined : propertyType(ctx, property)
+  const parts = whole === undefined ? [] : unionMembers(ctx.adapter, whole)
+  const ofKind = parts.filter((part) => {
+    const mapped = mapType(ctx.types, part, node, 0)
+    return [...(kindsOf(ctx, mapped)?.keys() ?? [])].some((kind) => kept.has(kind))
+  })
+  const declared = declaredUnionOf(ctx.types, ofKind)
+  const union = declared === undefined ? mapUnion(ctx.types, ofKind, node, 0) : mapNamedUnion(ctx.types, ofKind, node, 0, declared)
+  return "code" in union ? refuseType(ctx, { refusal: union }) : union
+}
+
+/** A member of a type: its type and, where its values are objects, the family of them within which the kinds hold no common value,
+ * the variants of one tag field ({@link kindsOf}). */
+interface KindMember { readonly type: TsirType; readonly family?: string }
+
+/** May a value of `member`, whose kind is none of `left`, still be a value of a type of the kinds `left`? An object may be one of
+ * another family: a union that a test leaves may be told by another tag field than the union of the field is. */
+function undecidedAgainst(member: KindMember, left: ReadonlyMap<string, KindMember>): boolean {
+  return member.family !== undefined && [...left.values()].some((other) => other.family !== undefined && other.family !== member.family)
+}
+
+/** The members of a type, by the kind of value each holds, as the tests of the language tell them apart: a nil, a primitive, an
+ * array, a `Date` or a record, or the variant of a tagged union, by its tag. An object of another type (a function, a map, a
+ * tuple) is a kind of its own, named by its type. `undefined` where the type does not say whether it holds a nil or a primitive
+ * (the carrier, a refused type). The type mapper gives an alias as what it stands for, so no alias is looked through here; a type
+ * that named one would say no kinds. */
+function kindsOf(ctx: LowerContext, type: TsirType | Diagnostic): ReadonlyMap<string, KindMember> | undefined {
   if (isTypeDiagnostic(type)) return undefined
   const decls = declarations(ctx.types)
-  const held = unaliased(type, decls)
-  if (held.k === "undef" || held.k === "null" || held.k === "array") return new Map([[held.k, held]])
-  const nils = held.k !== "option" ? [] : held.none === "both" ? (["undef", "null"] as const) : [held.none]
-  const members = held.k === "option" ? [held.some] : typeofUnionDeclOf(ctx, held)?.members
+  const decl = type.k === "ref" ? decls.get(type.decl) : undefined
+  if (decl?.k === "union") return new Map(decl.variants.map((variant) => variantKind(decl, variant)))
+  const nils = type.k !== "option" ? [] : type.none === "both" ? (["undef", "null"] as const) : [type.none]
+  const members = type.k === "option" ? [type.some] : decl?.k === "typeofUnion" ? decl.members : undefined
   if (members === undefined) {
-    const kind = memberKindOf(held, (id) => decls.get(id)?.k)
-    return kind === undefined ? undefined : new Map([[kind, held]])
+    const kind = kindOf(type, decls)
+    return kind === undefined ? undefined : new Map([kind])
   }
-  const kinds = new Map<string, TsirType>(nils.map((k) => [k, { k }]))
+  const kinds = new Map<string, KindMember>(nils.map((k) => [k, { type: { k } }]))
   for (const member of members) {
     const inner = kindsOf(ctx, member)
     if (inner === undefined) return undefined
     for (const [kind, of] of inner) kinds.set(kind, of)
   }
   return kinds
+}
+
+/** The kind of a type that is no union ({@link kindsOf}). */
+function kindOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly [string, KindMember] | undefined {
+  if (type.k === "undef" || type.k === "null") return [type.k, { type }]
+  if (type.k === "array") return [type.k, { type, family: type.k }]
+  if (type.k === "fn" || type.k === "map" || type.k === "set" || type.k === "tuple") return [typeKey(type), { type, family: typeKey(type) }]
+  if (type.k === "ref") {
+    for (const decl of decls.values()) {
+      const variant = decl.k === "union" ? decl.variants.find(({ record }) => record === type.decl) : undefined
+      if (decl.k === "union" && variant !== undefined) return variantKind(decl, variant)
+    }
+  }
+  const kind = memberKindOf(type, (id) => decls.get(id)?.k)
+  return kind === undefined ? undefined : [kind, kind === "object" || kind === "record" ? { type, family: kind } : { type }]
+}
+
+/** The kind of a variant: its tag, which tells it from the other variants of any union with the same tag field. */
+function variantKind(union: Extract<TsirTypeDecl, { readonly k: "union" }>, variant: TsirVariant): readonly [string, KindMember] {
+  return [JSON.stringify([union.tagField, variant.tag]), { type: { k: "ref", decl: variant.record }, family: `tag ${union.tagField}` }]
 }
 
 /** `T | undefined`: an option has one absent value of each nil. */

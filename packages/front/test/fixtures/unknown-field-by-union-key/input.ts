@@ -16,7 +16,7 @@ export function mixedText(k: K, v: unknown, s: string | undefined): string { con
 export function mixedNumber(k: K, v: unknown, s: string | undefined): number { const t: Union = { a: v, b: s }; return typeof t[k] === "number" ? t[k] : 0 }
 export function mixedAbsent(k: K, v: unknown, s: string | undefined): unknown { const t: Union = { a: v, b: s }; return t[k] === undefined ? t[k] : 0 }
 export function mixedMapped(k: K, v: unknown, xs: readonly unknown[]): string[] { const t: { readonly a: unknown; readonly b: readonly unknown[] } = { a: v, b: xs }; return Array.isArray(t[k]) ? t[k].map((x) => typeof x) : [] }
-/** The type of a function says no kind, alone or beside `undefined`: the arm stays, for the translator to refuse. */
+/** A function is no string and no `undefined`. */
 export function undecided(k: K, v: unknown): string { const t: { readonly a: unknown; readonly b: () => string } = { a: v, b: () => "x" }; return typeof t[k] === "string" ? t[k] : "" }
 export function undecidedMember(k: K, v: unknown, f: (() => string) | undefined): unknown { const t: { readonly a: unknown; readonly b: (() => string) | undefined } = { a: v, b: f }; return t[k] === undefined ? t[k] : 0 }
 
@@ -28,3 +28,40 @@ export function plainWhole(k: K, s: string | undefined): string | number | undef
 export function chainedNil(k: K, s: string | null): string | null | undefined { const t = { a: s, b: undefined } as { readonly a: string | null; readonly b: undefined } | undefined; return t?.[k] }
 /** A field that holds `undefined` itself has one absent value under `?.`. */
 export function chained(k: K, s: string | undefined): string | undefined { const t = { a: s, b: "b" } as { readonly a: string | undefined; readonly b: string } | undefined; return t?.[k] }
+
+// A test leaves several kinds.
+type Text = string | undefined
+type Nilable = string | null | undefined
+type Kinds = string | number | boolean
+export function leftEach(k: K, s: Text): string | number { const t: { readonly a: Text; readonly b: number } = { a: s, b: 1 }; return t[k] !== undefined ? t[k] : "" }
+export function leftTwo(k: K, s: string | number | undefined): string | number { const t: { readonly a: string | number | undefined; readonly b: number } = { a: s, b: 1 }; return t[k] !== undefined ? t[k] : "" }
+export function leftOfThree(k: K, s: Kinds): string | number { const t: { readonly a: Kinds; readonly b: string } = { a: s, b: "b" }; return typeof t[k] !== "boolean" ? t[k] : "" }
+export function leftNull(k: K, s: Nilable, u: Text): string | null { const t: { readonly a: Nilable; readonly b: Text } = { a: s, b: u }; return t[k] !== undefined ? t[k] : "" }
+export function leftUndefined(k: K, s: Nilable): string | undefined { const t: { readonly a: Nilable; readonly b: Nilable } = { a: s, b: "b" }; return t[k] !== null ? t[k] : "" }
+export function leftBeside(k: K, s: Kinds, d: bigint): string | number | bigint { const t: { readonly a: Kinds; readonly b: bigint } = { a: s, b: d }; return typeof t[k] !== "boolean" ? t[k] : "" }
+export function leftBesideNil(k: K, s: Kinds | undefined, d: bigint): string | number | bigint | undefined { const t: { readonly a: Kinds | undefined; readonly b: bigint } = { a: s, b: d }; return typeof t[k] !== "boolean" ? t[k] : "" }
+export function leftBesideNull(k: K, s: string | number | null | undefined, d: bigint): string | number | bigint | null { const t: { readonly a: string | number | null | undefined; readonly b: bigint } = { a: s, b: d }; return t[k] !== undefined ? t[k] : "" }
+/** The type of `t.a` after the same test: the declaration `leftBeside` reads its arm at. */
+export function leftByName(s: Kinds): string | number { const t: { readonly a: Kinds } = { a: s }; return typeof t.a !== "boolean" ? t.a : "" }
+const isNumberOrNil = (v: string | number | null | undefined): v is number | null | undefined => v === null || v === undefined || typeof v === "number"
+export function leftNilsOnly(k: K, s: Nilable): number | null | undefined { const t: { readonly a: Nilable; readonly b: number } = { a: s, b: 1 }; return isNumberOrNil(t[k]) ? t[k] : 0 }
+
+// The values are objects.
+type Circle = { readonly kind: "circle"; readonly r: number }
+type Shape = Circle | { readonly kind: "square"; readonly w: number }
+type Pair = readonly [number, string]
+export function objectUnion(k: K, s: Shape | undefined, d: Shape): Shape { const t: { readonly a: Shape | undefined; readonly b: Shape } = { a: s, b: d }; return t[k] !== undefined ? t[k] : d }
+export function objectVariant(k: K, s: Circle | undefined, d: Shape): Shape { const t: { readonly a: Circle | undefined; readonly b: Shape } = { a: s, b: d }; return t[k] !== undefined ? t[k] : d }
+export function objectTuple(k: K, s: Pair | undefined, d: Pair): Pair { const t: { readonly a: Pair | undefined; readonly b: Pair } = { a: s, b: d }; return t[k] !== undefined ? t[k] : d }
+export function objectSet(k: K, s: ReadonlySet<string> | undefined, d: ReadonlySet<string>): number { const t: { readonly a: ReadonlySet<string> | undefined; readonly b: ReadonlySet<string> } = { a: s, b: d }; return t[k] !== undefined ? t[k].size : 0 }
+export function objectNone(k: K, s: Shape | undefined, d: Shape | undefined): unknown { const t: { readonly a: Shape | undefined; readonly b: Shape | undefined } = { a: s, b: d }; return t[k] === undefined ? t[k] : 0 }
+/** A test of the tag leaves variants, one, two of them or none. */
+type Shapes = Shape | { readonly kind: "line"; readonly l: number }
+export function tagOne(k: K, s: Shapes | undefined, d: Shapes): number { const t: { readonly a: Shapes | undefined; readonly b: Shapes } = { a: s, b: d }; return t[k] !== undefined && t[k].kind === "circle" ? t[k].r : 0 }
+export function tagTwo(k: K, s: Shapes, d: Circle): Shape { const t: { readonly a: Shapes; readonly b: Circle } = { a: s, b: d }; if (t[k].kind === "line") return d; return t[k] }
+export function tagNone(k: K, s: Shapes, d: Circle): number { const t: { readonly a: Shapes; readonly b: Circle } = { a: s, b: d }; return t[k].kind === "square" ? t[k].w : 0 }
+/** The two variants left are told by another tag field, `kind`: which of them the field holds is not decided, so it is read whole. */
+type One = { readonly kind: "p"; readonly code: "1" }
+type Two = { readonly kind: "q"; readonly code: "2" }
+type Codes = One | Two | { readonly kind: "q"; readonly code: "3" }
+export function tagOther(k: K, s: Codes, d: Codes): string { const t: { readonly a: Codes; readonly b: Codes } = { a: s, b: d }; if (t[k].code === "3") return ""; const x = t[k]; return x.code }

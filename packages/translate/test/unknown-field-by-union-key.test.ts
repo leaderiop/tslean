@@ -9,7 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-224: `t[k]` with `k: "a" | "b"` on a `const` object literal reads a field declared `unknown` as `t.a` does, wherever a
- * test narrowed it, also where another of its fields is no `unknown` value. Every function is run in Node (this process imports
+ * test narrowed it, also where another of its fields is no `unknown` value; and a field of any type at what the test left of it. Every function is run in Node (this process imports
  * the fixture) at every key and at values of each kind, and each run becomes a `#guard` on the emitted Lean, through the real
  * compiler. A key outside the union, which a predicate that lies lets through, fails the model and is never a value. */
 
@@ -19,6 +19,9 @@ const REL = `${DIR}/input.ts`
 const KEYS = ["a", "b"]
 const PAYLOADS: readonly unknown[] = [undefined, null, "s", "", 7, false, [], ["x", 1, null], { k: "v", w: 1 }, {}]
 const TEXTS: readonly unknown[] = [undefined, "t"]
+const NILABLE: readonly unknown[] = [undefined, null, "t", ""]
+const KINDS: readonly unknown[] = ["t", 7, true, false]
+const BIGS: readonly unknown[] = [5n]
 
 const product = (...sets: readonly (readonly unknown[])[]): readonly (readonly unknown[])[] =>
   sets.reduce<readonly (readonly unknown[])[]>((rows, set) => rows.flatMap((row) => set.map((v) => [...row, v])), [[]])
@@ -45,10 +48,33 @@ const ROWS: readonly Rows[] = [
   { fns: ["pickKind", "pickPresent", "pickChain"], args: product(KEYS, TEXTS) },
   { fns: ["pickMember"], args: product(KEYS, ["s", 7]) },
   { fns: ["lie", "lieUndefined", "lieMixed"], args: product(["a", "b", ""], PAYLOADS) },
+  { fns: ["leftEach", "leftTruthy", "leftChain", "objectMake"], args: product(KEYS, [...TEXTS, ""]) },
+  { fns: ["leftTwo"], args: product(KEYS, [undefined, "t", 7]) },
+  { fns: ["leftOfThree"], args: product(KEYS, KINDS) },
+  { fns: ["leftNull"], args: product(KEYS, NILABLE, TEXTS) },
+  { fns: ["leftNulls", "leftUndefined"], args: product(KEYS, NILABLE) },
+  // A string is no number and no nil: the predicate answers `false`.
+  { fns: ["leftNilsOnly"], args: product(KEYS, NILABLE) },
+  { fns: ["leftBeside"], args: product(KEYS, KINDS, BIGS) },
+  { fns: ["leftBesideNil"], args: product(KEYS, [undefined, ...KINDS], [undefined, ...BIGS]) },
+  { fns: ["leftBesideBothNils"], args: product(KEYS, [undefined, null, "t", 7], [...BIGS, true]) },
+  { fns: ["leftLiterals"], args: product(KEYS, ["x", "y", 7, true], BIGS) },
+  { fns: ["leftOfThreeKeys"], args: product([...KEYS, "c"], [undefined, ...KINDS], TEXTS, BIGS) },
+  { fns: ["objectUnion", "objectVariant", "objectTuple"], args: product(KEYS, [undefined, 7]) },
+  { fns: ["objectMap", "objectNoMap"], args: product(KEYS, [undefined, new Map(), new Map([["k", 1]])]) },
+  { fns: ["objectBesideText"], args: product(KEYS, [undefined, 7], TEXTS) },
+  { fns: ["objectListBesideText"], args: product(KEYS, [undefined, [], ["p", "q"]], TEXTS) },
+  { fns: ["objectDateBeside"], args: product(KEYS, [undefined, 7], [true]) },
+  { fns: ["tagOne", "tagTwo", "tagBeside"], args: product(KEYS, [0, 1, 2]) },
+  { fns: ["tagSwitch"], args: product(KEYS, [undefined, 0, 1, 2]) },
+  { fns: ["lieLeft"], args: product(["a", "b", ""], TEXTS) },
 ]
 /** Keys no arm reads: Node gives `undefined`, or a member of the prototype. */
-const LIES: Rows = { fns: ["lie", "lieUndefined", "lieMixed"], args: product(["c", "toString"], [undefined, 7]) }
-const HELPERS = ["show", "isKey"]
+const LIES: readonly Rows[] = [
+  { fns: ["lie", "lieUndefined", "lieMixed"], args: product(["c", "toString"], [undefined, 7]) },
+  { fns: ["lieLeft"], args: product(["c", "toString"], TEXTS) },
+]
+const HELPERS = ["show", "isKey", "isNumberOrNil", "area", "called", "pointOr", "present", "shapes"]
 
 interface Emitted {
   readonly mod: TsirModule
@@ -68,6 +94,17 @@ function carrier(v: unknown): string {
   return `(TsLean.Unknown.obj [${Object.entries(v as object).map(([k, x]) => `(${text(k)}, ${carrier(x)})`).join(", ")}])`
 }
 
+/** The kind a member of a union of kinds is the constructor of. */
+const kindTerm = (v: unknown): string => {
+  switch (typeof v) {
+    case "string": return `(.string ${text(v)})`
+    case "number": return `(.number (TsLean.JsNum.int (${v})))`
+    case "bigint": return `(.bigint (${v}))`
+    case "boolean": return `(.boolean ${v})`
+    default: throw new Error(`no kind of ${String(v)}`)
+  }
+}
+
 /** The Lean term of a value at a TSIR type. */
 function term(v: unknown, type: TsirType, mod: TsirModule): string {
   const t = unaliased(type, new Map(mod.types.map((d) => [d.id, d])))
@@ -82,13 +119,20 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return text(v as string)
     case "array":
       return `[${(v as unknown[]).map((x) => term(x, t.elem, mod)).join(", ")}]`
+    case "bigint":
+      return `(${v as bigint})`
+    case "undef":
+      return "()"
+    case "map":
+      return `(TsLean.JsMap.mk [${[...(v as Map<unknown, unknown>)].map(([k, x]) => `(.str ${term(k, t.key, mod)}, ${term(x, t.value, mod)})`).join(", ")}])`
     case "option":
-      return v === undefined ? "none" : `(some ${term(v, t.some, mod)})`
+      if (t.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${term(v, t.some, mod)})`
+      return v === undefined || v === null ? "none" : `(some ${term(v, t.some, mod)})`
     case "ref": {
       const decl = mod.types.find((d) => d.id === t.decl)
       // An enum is its text; a member of a union of primitives is the constructor of its kind.
       if (decl?.k === "enum") return text(v as string)
-      if (decl?.k === "typeofUnion") return `(${typeof v === "string" ? `.string ${text(v)}` : `.number (TsLean.JsNum.int (${v as number}))`})`
+      if (decl?.k === "typeofUnion") return kindTerm(v)
     }
   }
   throw new Error(`no Lean term at ${JSON.stringify(type)}`)
@@ -103,7 +147,7 @@ async function fixture(): Promise<Emitted> {
 }
 
 const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(e.mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
-const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x === undefined ? "undefined" : x)) ?? "undefined"
+const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x === undefined ? "undefined" : typeof x === "bigint" ? `${x}n` : x instanceof Map ? [...x] : x)) ?? "undefined"
 /** The emitted definition of `name`. */
 const defOf = (e: Emitted, name: string): string => new RegExp(`^def (?:${name}|«${name}») [\\s\\S]*?(?=\\n(?:def |end |--|$))`, "m").exec(e.text)![0]
 
@@ -135,7 +179,7 @@ describe("a field declared `unknown` read by a key of a union of literals (T-P6-
     expect([["whole", "a", null], ["whole", "b", null], ["text", "a", "s"], ["size", "a", [1]], ["mixedText", "b", 7, "t"], ["mixedIsUndefined", "b", 7, undefined], ["lie", "c", 7]].map(([fn, ...args]) => exports[fn as string]!(...args))).toEqual([
       null, 2, "s", 1, "t", undefined, undefined,
     ])
-    const guards = [...rows(ROWS).map(([fn, args]) => guard(e, fn, args, exports[fn]!(...args))), ...rows([LIES]).map(([fn, args]) => fails(e, fn, args))]
+    const guards = [...rows(ROWS).map(([fn, args]) => guard(e, fn, args, exports[fn]!(...args))), ...rows(LIES).map(([fn, args]) => fails(e, fn, args))]
     const outcome = await lean(probe(e, guards), { name: "UnknownFieldByUnionKeyProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
