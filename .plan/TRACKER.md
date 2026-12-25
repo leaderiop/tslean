@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 28 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 534 |
+| `done` | 535 |
 | `dropped` | 18 |
 | **total** | **595** |
 
@@ -637,7 +637,7 @@ Sizes: S = 255, M = 257, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-161](phases/P6-generality/tasks/T-P6-161-find-that-narrows-a-union.md) | `xs.find(claims)` with a type predicate gives the claimed variant's tag, a wrong value; a data field of the result is rejected by Lean | translate | S | ★ | T-P6-145 |  | `done` | wf153-impl-T-P6-161 |
 | [T-P6-162](phases/P6-generality/tasks/T-P6-162-collection-pass-union-anchor.md) | The collection pass still looks for the union of a refused `Object.prototype` field, which no longer reaches it | front | S |  | T-P6-147, T-P6-148 |  | `done` | wf153-impl-T-P6-162 |
 | [T-P6-163](phases/P6-generality/tasks/T-P6-163-nil-container-initialiser.md) | An array of nils or a function returning only a nil leaves a local's Lean type open | translate | S |  | T-P6-156 |  | `done` | wf155-impl-T-P6-163 |
-| [T-P6-164](phases/P6-generality/tasks/T-P6-164-value-narrowed-to-some-variants.md) | A value narrowed to some of its union's variants is emitted at the whole union (`u.k !== "b"` read as the declared rest) | translate | M |  | T-P6-134 |  | `claimed` | wf156-impl-T-P6-164 |
+| [T-P6-164](phases/P6-generality/tasks/T-P6-164-value-narrowed-to-some-variants.md) | A value narrowed to some of its union's variants is emitted at the whole union (`u.k !== "b"` read as the declared rest) | translate | M |  | T-P6-134 |  | `done` | wf156-impl-T-P6-164 |
 | [T-P6-165](phases/P6-generality/tasks/T-P6-165-omitted-argument-of-type-undefined.md) | A call that omits an optional parameter whose type is only `undefined` is refused | translate | S |  | T-P6-155 |  | `todo` | — |
 | [T-P6-166](phases/P6-generality/tasks/T-P6-166-variant-in-a-tuple-literal.md) | A variant of a tagged union in a tuple literal is refused at the union's tuple (TSL-E512) | translate | S |  | T-P6-152 |  | `todo` | — |
 | [T-P6-167](phases/P6-generality/tasks/T-P6-167-two-suites-beside-a-full-check.md) | The heavy-run queue admits two suites beside a live full check | process | S | ★ | T-P6-157 |  | `done` | wf155-impl-T-P6-167 |
