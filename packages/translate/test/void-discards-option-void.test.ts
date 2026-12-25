@@ -118,10 +118,10 @@ describe("a function declared void discards the value of an optional void call (
     }
     const emitted = moduleText(mod).join("\n")
     for (const name of ["exprBody", "blockBody", "unionParam", "returnInLoop", "returnInTry"]) {
-      // The declared result is `Unit`, not the `Option Unit` an inferred result would be.
+      // The declared result is `Unit`.
       expect(bodyOf(emitted, name), name).toMatch(/\) : TsLean\.JsResult \S+ Unit :=/)
-      // The value of the optional call is discarded where it lands (the call itself is a binding above, and stays).
-      expect(bodyOf(emitted, name), name).toMatch(/_root_\.Function\.const _ \(\) cond_\d+/)
+      // The value of the optional call is `undefined`, the callee absent or not (T-P6-155); the call itself is a binding, and stays.
+      expect(bodyOf(emitted, name), name).toMatch(/if \(cb\)\.isNone then do\s+pure \(\)\s+else do\s+let cb_some_\d+ ← [^\n]*\s+let cb_\d+ ← cb_some_\d+ \(\)/)
     }
   })
 
@@ -153,12 +153,11 @@ describe("a function declared void discards the value of an optional void call (
     }
   })
 
-  it("the rule is for a void target only: the same body at a number result (or an option of one) is refused TSL-E512", async () => {
+  it("the rule is for a void target only: the same body at a number or a string result is refused TSL-E512", async () => {
     const { mod } = await extracted()
     for (const [result, shown] of [
-      [{ k: "num" }, "void \\| undefined → num"],
-      [{ k: "option", some: { k: "num" }, none: "undef" }, "void \\| undefined → num \\| undefined"],
-      [{ k: "str" }, "void \\| undefined → str"],
+      [{ k: "num" }, "undef → num"],
+      [{ k: "str" }, "undef → str"],
     ] as const) {
       for (const name of ["exprBody", "blockBody"]) {
         const t = translate([withResult(mod, name, result as TsirType)]).declarations.get(id(name)) as { status: string; code?: string; detail?: string }

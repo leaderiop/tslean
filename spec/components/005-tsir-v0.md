@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.40 |
+> | Revision | 1.41 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.41 (2026-12-25): CCR-EL-384 — T-P6-155 (TSL-C3; ADR-EL-001) states in §4 what `void` beside `undefined` is: the type `undef`, never an option of `void`. No change of the format |
 > | Change History | 1.40 (2026-12-24): CCR-EL-376 — T-P6-108 (TSL-C3; ADR-EL-001; EL-COMP-007 revision 1.38 §6), `tsir/0.18`: one member of a `typeofUnion` may be a record (§3), last, alone or after the `Date`, and §6 states what each test answers for it and what the answer relies on |
 > | Change History | 1.39 (2026-12-23): CCR-EL-375 — T-P6-98 (TSL-C3; ADR-EL-001) states in §2 when two types of an overload set are the same: by the checker's identity, and a function type literal by what it states. No change of the format |
 > | Change History | 1.38 (2026-12-23): CCR-EL-369 — T-P6-93 (TSL-C3; ADR-EL-001) states in §2 the rule for a function declared with overload signatures (T-P6-85) and where its types come from: the signature its implementation writes, so a defaulted or destructuring parameter and an inferred result are what they are in any other function. No change of the format |
@@ -313,7 +314,7 @@ fields (it is the source object literal); a consumer builds the union value from
 | `bool` | — | Boolean. <!-- k:bool --> |
 | `undef` | — | Undefined. <!-- k:undef --> |
 | `null` | — | Null. <!-- k:null --> |
-| `void` | — | Void result. <!-- k:void --> |
+| `void` | — | Void result. Its one value is `undefined`, so `void \| undefined` is `undef` and never an `option` of `void`, which would hold `undefined` twice; the same holds for `T \| undefined` with `T` bound to `void` or `undefined`. <!-- k:void --> |
 | `lit` | `value` | One finite number, string, or boolean literal. <!-- k:lit --> |
 | `ref` | `decl: TypeId` | Named type. <!-- k:ref --> |
 | `array` | `elem`, `readonly` | Homogeneous array. <!-- k:array --> |

@@ -3,7 +3,7 @@ id: T-P6-155
 title: "An element read out of a `void[]` tests as present: `ys[0] === undefined` is false in Lean and true in Node"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf151-impl-T-P6-155
 claimed_at: 2026-12-25T00:10Z
 size: S

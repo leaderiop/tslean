@@ -353,6 +353,10 @@ export function mapUnion(
   if (none !== undefined && rest.length === 1) {
     const some = mapType(ctx, rest[0]!, at, depth + 1)
     if (isDiagnostic(some)) return some
+    // The one value of `void` is `undefined` in the model, so beside `undefined` it adds no value (T-P6-155), and neither does a
+    // type parameter bound to `undefined`. An option of it would hold `undefined` as `none` and as `some ()`, and an element
+    // read out of a `void[]` tested as present.
+    if (none === "undef" && (some.k === "void" || some.k === "undef")) return { k: "undef" }
     // A type parameter bound to an absent-able type (`T | undefined` with
     // `T = number | null`, `T = null`, `T = void` under `| null`) reaches
     // here as a nested absent value the checker's own union never shows: the

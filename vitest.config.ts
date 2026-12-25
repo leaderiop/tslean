@@ -270,6 +270,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/taken-nilable-elements.test.ts",
   "packages/translate/test/undefined-initialised-local.test.ts",
   "packages/translate/test/nil-container-local.test.ts",
+  "packages/translate/test/void-element-reads.test.ts",
   "packages/translate/test/array-of-nils-into-unknown.test.ts",
   "packages/translate/test/unknown-inspection.test.ts",
   "packages/translate/test/unknown-holder-loop.test.ts",
