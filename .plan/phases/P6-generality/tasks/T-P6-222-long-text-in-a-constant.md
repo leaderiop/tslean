@@ -35,6 +35,7 @@ touches:
   - "packages/translate/test/es-global-functions.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - "packages/translate/src/print.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
