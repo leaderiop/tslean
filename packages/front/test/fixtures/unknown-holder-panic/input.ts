@@ -34,3 +34,11 @@ export const holderTruthy = (v: unknown): number => {
   const f: { readonly value: unknown } = { value: v }
   return f.value ? 1 : 0
 }
+
+// T-P6-173: an element of `unknown[]` and a tuple member of type `unknown` narrowed by `Array.isArray` where they are read, and a
+// member declared `object`, which stays refused.
+export const elementLength = (xs: readonly unknown[]): number => (Array.isArray(xs[0]) ? xs[0].length : -1)
+
+export const memberHasNull = (t: readonly [unknown, string]): boolean => Array.isArray(t[0]) && t[0].some((x) => x === null)
+
+export const objectMember = (t: readonly [object, unknown]): number => (Array.isArray(t[0]) ? t[0].length : -1)

@@ -746,21 +746,26 @@ const UNKNOWN_LIST_TYPE: TsirType = { k: "array", elem: UNKNOWN_TYPE, readonly: 
  * one, and keeps its refusal. */
 function narrowedUnknownElement(ctx: LowerContext, node: Node): boolean {
   const view = node as unknown as { expression: Node; argumentExpression: Node }
-  return certain(() => {
-    const narrowed = ctx.adapter.typeAt(node)
-    if (narrowed === undefined || !ctx.adapter.typeFacts(narrowed).has("array")) return false
-    const [item] = ctx.adapter.typeArguments(narrowed) ?? []
-    if (item === undefined || !ctx.adapter.typeFacts(item).has("any")) return false
-    const receiver = ctx.adapter.typeAt(view.expression)
-    if (receiver === undefined) return false
-    const key = view.argumentExpression
-    const element = ctx.adapter.typeFacts(receiver).has("array")
-      ? ctx.adapter.typeArguments(receiver)?.[0]
-      : key.kind === SyntaxKind.NumericLiteral
-        ? ctx.adapter.tupleElements(receiver)?.[Number((key as unknown as { text: string }).text)]?.type
-        : undefined
-    return element !== undefined && ctx.adapter.typeFacts(element).has("unknown")
-  }) === true
+  const narrowed = certain(() => ctx.adapter.typeAt(node))
+  const item = narrowed === undefined ? undefined : arrayElementType(ctx, narrowed)
+  if (item === undefined || !ctx.adapter.typeFacts(item).has("any")) return false
+  const receiver = certain(() => ctx.adapter.typeAt(view.expression))
+  if (receiver === undefined) return false
+  const element = arrayElementType(ctx, receiver) ?? tupleMemberType(ctx, receiver, view.argumentExpression)
+  return element !== undefined && ctx.adapter.typeFacts(element).has("unknown")
+}
+
+/** The checker's type of the elements of the array `type`; `undefined` for any other type. */
+function arrayElementType(ctx: LowerContext, type: CheckerType): CheckerType | undefined {
+  // The `array` fact is lazy (a native round trip): asked inside `certain`.
+  const array = certain(() => ctx.adapter.typeFacts(type).has("array"))
+  return array === true ? certain(() => ctx.adapter.typeArguments(type))?.[0] : undefined
+}
+
+/** The checker's type of the member of the tuple `type` at the numeric literal `key`; `undefined` for any other type or key. */
+function tupleMemberType(ctx: LowerContext, type: CheckerType, key: Node): CheckerType | undefined {
+  if (key.kind !== SyntaxKind.NumericLiteral) return undefined
+  return certain(() => ctx.adapter.tupleElements(type))?.[Number((key as unknown as { text: string }).text)]?.type
 }
 
 // --- reads shared by the members of a union of a string and an array (T-P6-22) --------------------------

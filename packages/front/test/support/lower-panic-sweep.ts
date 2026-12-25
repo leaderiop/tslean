@@ -126,7 +126,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "unknown-inspection" },
   // T-P0-79: an explicit stack of holder records (an anonymous record's `unknown` slot) read back into inspections, a
   // `for…of` over a narrowed `unknown` field and over `Object.values` of it, the taking `pop`, and holders that stay
-  // refused, so a lost read never admits a stored `unknown` value.
+  // refused, so a lost read never admits a stored `unknown` value; and (T-P6-173) an element of `unknown[]` and a tuple member
+  // narrowed by `Array.isArray` in place.
   { fixture: "unknown-holder-panic" },
   // T-P5-09: `JSON.parse` typed at its call site (the guarded `unknown` sites, the ASSUMED cast targets and their refusals), so a
   // lost read of the cast's type or of the call's parent never types the call where the `any` must stay refused.
@@ -600,7 +601,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue"],
   "literal-union-keyed-record-access/refused": ["typeText"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "symbolAt", "primaryDeclaration", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType"],
-  "unknown-holder-panic": ["symbolAt", "primaryDeclaration", "typeAt", "typeOfSymbol", "?"],
+  "unknown-holder-panic": ["symbolAt", "primaryDeclaration", "typeAt", "typeOfSymbol", "?", "typeArguments", "tupleElements"],
   "adapter-json": ["parentOf", "typeAt"],
   "default-parameter-values": ["parameterType"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
