@@ -81,7 +81,7 @@ is emitted as `Option.bind x (fun present_1 => TsLean.Array.getIndex present_1 �
 - Open: filed T-P6-209 (a constant read from a plain object, `A["q"]`, is rejected by Lean's `rfl`, with or without a chain), T-P6-210 (`xs?.[0]` on `unknown[] | undefined` is refused by the front), T-P6-211 (`Option.bind` written without `_root_`). All loud.
 
 ### 2026-12-25T12:25Z · wf175-rev-T-P6-207 · review → done
-- Verdict: approved, merged under PROTOCOL §9.2. Base `e844d50dd`; `main` had not moved, so no rebase was needed. No tracker edit; `--touches-diff T-P6-207` → exit 0.
+- Verdict: approved, merged under PROTOCOL §9.2. The gate ran on base `e844d50dd`; `main` then gained one plan commit, `edc62bacd` (the task file of T-P6-154 only), so the branch was rebased with every patch unchanged (`git range-diff`) and only `check-plan` was run again. No tracker edit; `--touches-diff T-P6-207` → exit 0.
 - Diff: the index and the plain-object read take the receiver through `chainOption`, as calls and tags do; no special case. The deviations are accepted: `funs.ts` was amended on `main` first, and the parentheses are needed by the constants of the goal.
 - Red first: the test with `main`'s `expr.ts` and `funs.ts` → exit 1.
 - Probe (uncommitted, 34 functions, 7 constants, Node against Lean): aliases, `x![0]`, a nested plain object, a local assigned, `switch`, template, literals, a loop, a key read through `?.`, `x?.[x.length - 1]`, a `filter` before the index. Every row that ran agrees with Node. Refused, located: `x?.y` of a field of both nils, elements of both nils, `(x ?? y)?.[0]`, `(x || y)?.[0]`. Not judged: `m.get(k)?.[0]` on a map whose values hold both nils becomes an external of `Map#get`, which the probe does not declare.
