@@ -12,6 +12,11 @@ depends_on: [T-P6-211]
 human_gate: null
 touches:
   - "packages/translate/src/lean-names.ts"
+  - "packages/translate/test/mutation-names-lean-names.test.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/typeof-unions.ts"
+  - "packages/translate/src/type-decls.ts"
+  - "fixtures/README.md"
   - "packages/translate/test/derived-instance-names.test.ts"
   - "packages/translate/test/fixtures/derived-instance-names/**"
 kpis: [TSL-C3]
