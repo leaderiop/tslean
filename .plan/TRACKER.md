@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 32 |
-| `claimed` | 8 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 540 |
+| `done` | 541 |
 | `dropped` | 19 |
 | **total** | **607** |
 
@@ -642,7 +642,7 @@ Sizes: S = 266, M = 258, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-166](phases/P6-generality/tasks/T-P6-166-variant-in-a-tuple-literal.md) | A variant of a tagged union in a tuple literal is refused at the union's tuple (TSL-E512) | translate | S |  | T-P6-152 |  | `done` | wf156-impl-T-P6-166 |
 | [T-P6-167](phases/P6-generality/tasks/T-P6-167-two-suites-beside-a-full-check.md) | The heavy-run queue admits two suites beside a live full check | process | S | ★ | T-P6-157 |  | `done` | wf155-impl-T-P6-167 |
 | [T-P6-168](phases/P6-generality/tasks/T-P6-168-set-of-nils.md) | The elements of a `Set<undefined>` or `Set<null>` are read as strings, so the set is silently empty | front | S | ★ | T-P6-163 |  | `done` | wf157-impl-T-P6-168 |
-| [T-P6-169](phases/P6-generality/tasks/T-P6-169-local-function-never-called.md) | A local function that is never called, or that only throws, leaves a type open in Lean | translate | S |  | T-P6-163 |  | `claimed` | wf157-impl-T-P6-169 |
+| [T-P6-169](phases/P6-generality/tasks/T-P6-169-local-function-never-called.md) | A local function that is never called, or that only throws, leaves a type open in Lean | translate | S |  | T-P6-163 |  | `done` | wf157-impl-T-P6-169 |
 | [T-P6-170](phases/P6-generality/tasks/T-P6-170-new-program-object-fields-are-not-fresh.md) | A write through a field of a new program object changes a constant the model keeps | front | S | ★ | T-TRK-58 |  | `dropped` | — |
 | [T-P6-171](phases/P6-generality/tasks/T-P6-171-literal-keyed-collections.md) | The elements of a `Set<1>` or `Set<true>` and the keys of a `Map<1, V>` are read as strings, so they are silently missing | translate | S | ★ | T-P6-168 |  | `done` | wf158-impl-T-P6-171 |
 | [T-P6-172](phases/P6-generality/tasks/T-P6-172-narrowed-read-in-a-constant.md) | A constant whose initialiser narrows a union by a false predicate is emitted, and Lean rejects the module | translate | S |  | T-P6-161, T-P6-164 |  | `claimed` | wf158-impl-T-P6-172 |
