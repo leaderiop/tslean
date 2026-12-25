@@ -3,7 +3,7 @@ id: T-P6-162
 title: "The collection pass still looks for the union of a refused `Object.prototype` field, which no longer reaches it"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: wf153-impl-T-P6-162
 claimed_at: 2026-12-25T00:31Z
 size: S
@@ -35,8 +35,8 @@ Since T-P6-147 `mapDiscriminatedUnion` and `mapIntersection` refuse such a field
 1. Remove `union`, and label the refusal with `decl.name`; the span stays `declarationSpan(ctx, decl.id) ?? refusal.span`. Say in the comment which records reach the pass. T-P6-147 tried this change on its branch: `object-prototype-field.test.ts` gave the same results with and without it.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, unchanged
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
+- [x] `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, unchanged
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
 - [ ] `npx vitest run packages/front` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -45,3 +45,25 @@ Since T-P6-147 `mapDiscriminatedUnion` and `mapIntersection` refuse such a field
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-25T00:39Z · wf153-impl-T-P6-162 · in-progress → review
+- Did: `packages/front/src/types/collect.ts`: the pass before "Transitive refusal" no longer searches the union of a variant; the label is `decl.name`, the span `declarationSpan(ctx, decl.id) ?? refusal.span`. The comment names the records that reach the pass (interfaces, classes, the type literal of an alias) and why variants and intersections do not. No test changed.
+- Unreached, checked: before the removal, a `throw` where the pass found both a union and a refusal never fired in the 16 front test files that call `collectTypeDecls` or name this pass (779 passed). `mapSchemaUnionMembers`, read: its fields are `optional: false` and map to `str`, `num`, `bool`, `lit`, `array` or `ref`, none of which admits `undefined`.
+- Acceptance:
+  - `npx vitest run packages/front/test/object-prototype-field.test.ts` → exit 0, 21 passed, file unchanged (run together with the 15 other files above: 16 files, 779 passed, the same count as before the change)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical
+  - `npx vitest run packages/front` → not run: the reviewer's pre-merge gate (§9.2 rules 1 and 3); unticked
+  - `pnpm check` → deferred to the sentinel (§9.2); unticked
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check` → exit 0
+- Tree: code commit e508ea265; base 41c2c54cf
+- Baseline-only: not applicable, no full check run
+- Probes (each run against `object-prototype-field.test.ts`), 3 run, 3 killed:
+  - label emptied → 4 fail, among them "the field of the type is named and located, and its reader and caller are refused"
+  - span left at `refusal.span` → 2 fail, "the field of the type is named and located, …" and "the alias of a union is refused at its statement, …"
+  - pass disabled → 6 fail, among them "each name is refused, another is extracted: interface" and "… merged class"
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: none beyond the commands above
+- Deviations: none
+- Open: none.
+- Next: the reviewer runs the front suite and the static steps (§9.2 rule 3), then merges.
