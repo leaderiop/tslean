@@ -3,7 +3,7 @@ id: T-P6-202
 title: "The length of a list named from an `unknown` element after a nil test (`const x = xs[0]; if (Array.isArray(x)) return x.length`) is refused TSL-E500"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf170-impl-T-P6-202
 claimed_at: 2026-12-25T10:41Z
 size: S
@@ -91,7 +91,7 @@ The TSIR of `named` reads `x` in `x.length` at its declared `{}` (the empty reco
 ### 2026-12-25T11:43Z · wf170-rev-T-P6-202 · review → in-progress (changes requested)
 - Verdict: changes requested. The rule is right on every input tried; the whole `packages/front` suite is red because of it.
 - Findings:
-  - [ ] **F1.** `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1, 3 failed, 10246 passed (tree rebased onto `d55640813`). The 3 repeat when the two files run alone (load 38), and with `packages/front/src/lower/expr.ts` of `main` the same two files pass (273 passed), so they are this task's:
+  - [x] **F1.** `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1, 3 failed, 10246 passed (tree rebased onto `d55640813`). The 3 repeat when the two files run alone (load 38), and with `packages/front/src/lower/expr.ts` of `main` the same two files pass (273 passed), so they are this task's:
     - `lower-panic.test.ts`, "every contained read and certain wrap … is reached by the fixtures": `narrowedUnknownName`'s `certain(() => (shorthand === undefined ? …))` (`expr.ts:816`) is reached by no fixture of the contained-panic sweep;
     - `lower-panic.test.ts`, "the sweep's list of (target, adapter query) pairs …": `generic-constraint/package: ?` is reached and not listed;
     - `lower-panic-fixtures.test.ts`, "unknown-holder-panic: typeArguments": no longer reached there.
@@ -106,3 +106,24 @@ The TSIR of `named` reads `x` in `x.length` at its declared `{}` (the empty reco
 - Tracker diff: empty. Hub `packages/front/src/lower/expr.ts`: clean; T-P6-183 is merged and this branch is rebased onto it.
 - Baseline-only: no (F1)
 - Next: the implementer fixes F1; the next review repeats the `packages/front` suite.
+
+### 2026-12-25T11:55Z · wf170-impl-T-P6-202 · in-progress → review (F1)
+- Did: F1 fixed as the reviewer proposed. `narrowedUnknownName` (`packages/front/src/lower/expr.ts`) reads the name's initialiser first and asks `narrowedToAnyList` only for a `const` bound to an element access; the result of the rule is the same. `packages/front/test/fixtures/unknown-holder-panic/input.ts` has the function `namedElementLength`, so the contained-panic sweep reaches the rule. `SWEEP` is not edited.
+- Amended on `main` first (§6 step 3(b)): `touches` +`packages/front/test/fixtures/unknown-holder-panic/input.ts` (commit `478881d03`; no active task held it).
+- Tree: `1d3eef25c45f2f6a22c1ed46ddf98c8a0e306372` before this entry, rebased onto `478881d03`. Every run below is on it.
+- Finding and acceptance: `npx vitest run packages/front/test/lower-panic.test.ts packages/front/test/lower-panic-fixtures.test.ts packages/translate/test/named-unknown-list.test.ts packages/translate/test/unknown-element-after-nil-test.test.ts` → exit 0, 280 passed.
+- Affected tests: 60 files (`lower*`, `*unknown*`, `*is-array*`, `*predicate*`, `*panic*`, `*adapter*`, `*tsapi*`, `untagged-presence*` of front; `*unknown*`, `typeof-*`, `*claimed*`, `type-predicate*`, `present-index*`, `array-of-nils*` of translate; `tests/vitest-projects`; the source guards) → exit 0, 1524 passed.
+- Gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-202`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `tsl-census --corpus generality --check` → 0 each; `run-check --step` with the ten static steps of §9.2 rule 3 and 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens → exit 3 (its pass).
+- `pnpm check` → deferred to the sentinel (§9.2)
+- Mutations (hand-applied on the changed line, each alone, against `named-unknown-list.test.ts`), 5 of 5 killed:
+  - the name's list check dropped → "every other name is read at the type it was, and refused"
+  - the element's `unknown` fact dropped → the same test
+  - the access kind unchecked → all three tests
+  - the list check inverted → all three tests
+  - the rule never → "has an emission everywhere" and the Lean test
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Correction: the statement of the first entry that every name of an element is refused with `noUncheckedIndexedAccess` off is too broad (the reviewer emitted 4 that hold Node's value).
+- Deviations: the whole `packages/front` suite was not run again (§9.2, the reviewer's).
+- Baseline-only: not measured (no full check, §9.2)
+- Next: the reviewer repeats the `packages/front` suite.
