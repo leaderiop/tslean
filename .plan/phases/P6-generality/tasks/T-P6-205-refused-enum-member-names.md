@@ -3,7 +3,7 @@ id: T-P6-205
 title: "A refused enum also refuses the bare names of its members: a one-member enum `L { A = \"l\" }` beside it is refused TSL-E114"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf180-impl-T-P6-205
 claimed_at: 2026-12-25T16:16Z
 size: S
@@ -58,7 +58,7 @@ The mirror case, seen by injection of a contained panic only: the member of a pa
 - [x] Every enum refused before for its own values is refused still, with the same code
 - [x] The goldens and corpus checks exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Support for number enums.
@@ -85,3 +85,22 @@ The mirror case, seen by injection of a contained panic only: the member of a pa
 - Deviations: 1. touches widened at the claim (`naming.ts`, `classes.ts`, `context.ts`, `lower-panic.test.ts`). 2. `lower-panic.test.ts`: two rows name the new site of the owner read, which moved from `map-type.ts` to `classes.ts`; same kill, same outcome. 3. §7 exception (c) (deleted code) asks the implementer for the suites; the wave's assignment leaves them to the reviewer.
 - Open: T-P6-233 filed: an alias of `Record<"a" | "b", number>` is refused `TSL-E113` while its uses are extracted (older; the new test pins it at `AliasKeys`). Unchanged and sound: an enum of ANOTHER module is not in this module's collection, so `Mixed.C | "z"` over an imported `Mixed` maps to its two values, as before.
 - Next: review. T-P6-206 can follow the merge.
+
+### 2026-12-25T17:28Z · wf180-rev-T-P6-205 · review → done
+- Did: approved. Read the whole diff; no tracker on the branch. Two additions of the reviewer (§9.2 rule 2): 1. the rows `before`, `beforeUnion`, `after`, `afterUnion` (a refused enum whose symbol a namespace shares) in the task's test and fixture; 2. `stryker.config.skip.json` named the `lower-panic` row this task moved to `classes.ts`, so check-step 65 failed: the title is corrected, the file added to `touches` on `main` first (73c61b73d).
+- Red before: with `packages/front/src` of `main`, the task's test → 18 failed, 27 passed.
+- Acceptance: `npx vitest run packages/front/test/{refused-enum-member-names,merged-enum-refused-part,string-enum-values}.test.ts` → exit 0, Tests 75 passed (75).
+- Acceptance (second line): a probe of 76 declarations of my own (imported, merged, `const`, ambient, quoted, template, default-exported, namespaced enums; containers augmented by `declare global`), extracted by `main` and by the branch: every outcome equal, but `One1 { Auto = … }` and an alias of `NS.Record` (extracted now, as they must be) and `Inf.B` below.
+- Acceptance: `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each.
+- Pre-merge gate: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, Tests 10311 passed (10311), files 235, record 250ac64bd6a35f6d, on the tree before T-P6-210 merged. After the rebase onto it (one conflict, the append-only rows of `fixtures/README.md`, both kept): `{lower-panic,own-nested-class-types,types,types-detached,number-literal-unions,optional-list-of-unknown,unknown-passthrough-params}` of front and `{optional-list-of-unknown,optional-element-both-nils}` of translate → exit 0, Tests 321 passed (321).
+- Pre-merge gate, rebased: the static steps of §9.2 rule 3, with `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `88-census-generality-fresh` → exit 0, every step ok; the guards → Tests 259 passed (259); the wave's list of 8 files → Tests 312 passed (312); `npx vitest run packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-205` → exit 0 each.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Tree: 1041766f40dce0352db24474e64fa56bcf3d4399 (fd6d4413c, before this entry); base 6b6d58027
+- Baseline-only: not run (§9.2)
+- Probes: 20 hand mutants, 18 killed. `some` → `every` over the owner's declarations survived 128 tests; the new rows kill it. Equivalent: only the first declaration of the owner is read (the checker lists the enum before the namespace, in both orders of the source); `Map` left out of the container branch (`mapType` gives the same type, T-P6-233).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: the test file and its fixture; fd6d4413c
+- Deviations: 1 and 2 accepted. 3 accepted: the suite is run here, once.
+- Open: older and unchanged: a member of an enum refused for a literal past the double range (`Inf { A = 1e999, B = "infb" }`, `Inf.B`) is extracted as its value, since such an enum is excluded from the refused ones (T-CHK-39). `main` does so too, unless another refused enum had a member `B`. The value is right.
+- Next: T-P6-206.
