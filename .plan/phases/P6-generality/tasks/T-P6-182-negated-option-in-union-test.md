@@ -99,3 +99,6 @@ With `b: boolean` as the last operand, or with `&&` in place of the last `||`, t
 - Main moved (T-P6-176: `convert.ts`, `fixtures/README.md`): rebased, both README rows kept; typecheck, touches, corpus, loop examples, `--check-fresh` and static steps again, and 71 test files (its tests, this task's, option, map, union, convert, nil, guards) → green, 890 tests.
 - R4: corpus and goldens unchanged, so the digest is too. Flakes: none.
 - Baseline-only: not measured (no full check, §9.2). `pnpm check`: deferred to the sentinel (§9.2).
+
+### 2026-12-25T04:49Z · wf162-rev-T-P6-182 · correction to the entry above
+- The probe had 37 functions, of which 5 are refused (front or translator) and never reached Lean, and one (`xs.filter`) fails on both sides for an external the harness lacks: 31 were compared.
