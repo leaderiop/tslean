@@ -3,15 +3,21 @@ id: T-P6-232
 title: "A cast in a module constant that asserts a false tag is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf182-impl-T-P6-232
+claimed_at: 2026-12-25T23:29Z
 size: S
 priority: normal
 depends_on: [T-P6-222, T-P6-223]
 human_gate: null
 touches:
   - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/fixtures/mutation-model-run/harness.ts"
+  - "packages/translate/test/constant-long-text.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
+  - "packages/translate/test/mutation-model-run-exprs.test.ts"
+  - "packages/translate/test/mutation-model-run-stmts.test.ts"
   - "packages/translate/test/constant-false-tag-cast.test.ts"
   - "packages/translate/test/fixtures/constant-false-tag-cast/**"
   - "fixtures/README.md"
