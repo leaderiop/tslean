@@ -843,7 +843,7 @@ function refusePlainObjectRead(ctx: LowerContext, node: Node, obj: TsirExpr, nam
  * the union)? A primitive has none, whatever TSIR type holds it (a string, a literal, an enum, a union of literals): the
  * properties the checker lists for it are those of the library's `String`, with what a program adds there. Nor has a list, a tuple
  * or another type of the library (T-P6-206). A type parameter, as `this` in a class is, has those of its constraint. An
- * intersection answers no: the model holds one as a record alone, whose fields {@link declaresField} knows. */
+ * intersection (`string & { readonly z: number }`, a type predicate's claim) has those any of its constituents has. */
 function ownsMember(ctx: LowerContext, type: CheckerType, name: string): boolean {
   const { adapter } = ctx
   return certain(() => adapter.unionParts(type)).every((part) => {
@@ -852,6 +852,7 @@ function ownsMember(ctx: LowerContext, type: CheckerType, name: string): boolean
       const constraint = certain(() => adapter.baseConstraint(part))
       return constraint !== undefined && ownsMember(ctx, constraint, name)
     }
+    if (facts.has("intersection")) return certain(() => adapter.intersectionParts(part)).some((one) => ownsMember(ctx, one, name))
     if (!facts.has("object") || certain(() => facts.has("tuple")) || certain(() => adapter.libraryTypeName(part)) !== undefined) return false
     return certain(() => adapter.properties(part)).some((property) => adapter.symbolName(property) === name)
   })

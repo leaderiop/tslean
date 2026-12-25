@@ -131,3 +131,41 @@ export function patternNestedExtra(x: Held): number { const { r: { own } } = x; 
 export function patternElementExtra(xs: readonly [Rec, number]): number { const [{ own }] = xs; return own }
 export function patternTaggedExtra(x: Paired): number { const { own } = x; return own }
 export function patternLibraryMember(x: Rec): number { const { toString } = x; return 1 }
+
+// An intersection has the members any of its constituents declares, and no member the program adds to the library's. The last
+// three declare a member under the name of an added one, at a type the added one is not of (else the claim narrows nothing).
+type Open = { readonly date: number; readonly time: number } | { readonly date: number } | { readonly time: number }
+type Z = { readonly z: number }
+const isTextZ = (x: string): x is string & Z => x !== ""
+const isLitZ = (x: Lit): x is Lit & Z => x === "a"
+const isListZ = (x: readonly number[]): x is readonly number[] & Z => x.length > 0
+const isPairZ = (x: readonly [number, string]): x is readonly [number, string] & Z => x[0] > 0
+const isSetZ = (x: ReadonlySet<string>): x is ReadonlySet<string> & Z => x.size > 0
+const isOpenZ = (x: Open): x is Open & Z => "date" in x
+const isRecZ = (x: Rec): x is Rec & Z => x.a > 0
+const isTextOwn = (x: string): x is string & { readonly own: 1 } => x !== ""
+const isListOwn = (x: readonly number[]): x is readonly number[] & { readonly own: 1 } => x.length > 0
+const isOpenOwn = (x: Open): x is Open & { readonly own: 1 } => "date" in x
+export function textDeclared(x: string): number { return isTextZ(x) ? x.z : 0 }
+export function litDeclared(x: Lit): number { return isLitZ(x) ? x.z : 0 }
+export function listDeclared(x: readonly number[]): number { return isListZ(x) ? x.z : 0 }
+export function pairDeclared(x: readonly [number, string]): number { return isPairZ(x) ? x.z : 0 }
+export function setDeclared(x: ReadonlySet<string>): number { return isSetZ(x) ? x.z : 0 }
+export function openDeclared(x: Open): number { return isOpenZ(x) ? x.z : 0 }
+export function openChosenDeclared(x: Open, y: Open, b: boolean): number { return isOpenZ(x) && isOpenZ(y) ? (b ? x : y).z : 0 }
+export function recDeclared(x: Rec): number { return isRecZ(x) ? x.z : 0 }
+export function textOwnDeclared(x: string): number { return isTextOwn(x) ? x.own : 0 }
+export function listOwnDeclared(x: readonly number[]): number { return isListOwn(x) ? x.own : 0 }
+export function openOwnDeclared(x: Open): number { return isOpenOwn(x) ? x.own : 0 }
+export function textBothLength(x: string): number { return isTextZ(x) ? x.length : 0 }
+export function listBothLength(x: readonly number[]): number { return isListZ(x) ? x.length : 0 }
+
+export function textBothExtra(x: string): boolean { return isTextZ(x) ? x.toBool : false }
+export function textBothOwn(x: string): number { return isTextZ(x) ? x.own : 0 }
+export function litBothExtra(x: Lit): boolean { return isLitZ(x) ? x.toBool : false }
+export function listBothExtra(x: readonly number[]): boolean { return isListZ(x) ? x.isEmpty : false }
+export function listBothOwn(x: readonly number[]): number { return isListZ(x) ? x.own : 0 }
+export function pairBothExtra(x: readonly [number, string]): boolean { return isPairZ(x) ? x.isEmpty : false }
+export function setBothExtra(x: ReadonlySet<string>): number { return isSetZ(x) ? x.extra : 0 }
+export function openBothOwn(x: Open): number { return isOpenZ(x) ? x.own : 0 }
+export function recBothOwn(x: Rec): number { return isRecZ(x) ? x.own : 0 }

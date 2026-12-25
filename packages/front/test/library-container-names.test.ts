@@ -161,7 +161,18 @@ describe("a type the program merges with the library's stays the library's, with
     expect(read.outcome(file, name)).toBe("refused TSL-E214")
   })
 
-  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "has", "libraryTypeName", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
+  it.each([
+    "textDeclared", "litDeclared", "listDeclared", "pairDeclared", "setDeclared", "openDeclared", "openChosenDeclared", "recDeclared", "textOwnDeclared", "listOwnDeclared", "openOwnDeclared", "textBothLength", "listBothLength",
+  ])("%s, a read of a member that a constituent of an intersection has, is extracted", (name) => {
+    expect(read.outcome("module.ts", name)).toBe("extracted")
+  })
+
+  const INTERSECTION = ["textBothExtra", "textBothOwn", "litBothExtra", "listBothExtra", "listBothOwn", "pairBothExtra", "setBothExtra", "openBothOwn", "recBothOwn"]
+  it.each(INTERSECTION)("%s, a read of a member the program adds that no constituent of an intersection declares, is refused TSL-E214", (name) => {
+    expect(read.outcome("module.ts", name)).toBe("refused TSL-E214")
+  })
+
+  it.each(["symbolAt", "typeAt", "nonNullable", "unionParts", "intersectionParts", "baseConstraint", "has", "libraryTypeName", "properties"])("a panic at every `%s` of the check admits none", async (query) => {
     const asked = new RegExp(`at (?:Object\\.|FactSet\\.)?${query} `)
     let reads = 0
     probeNativeReads(() => {
@@ -173,7 +184,7 @@ describe("a type the program merges with the library's stays the library's, with
     try {
       const faulted = readerOf(await extractProgram(`${DIR}/merged/tsconfig.json`, { repoRoot: REPO }), `${DIR}/merged/`)
       expect(reads).toBeGreaterThan(0)
-      for (const [file, name] of [...ADDED, ...PRIMITIVE.map((name) => ["module.ts", name] as const)]) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
+      for (const [file, name] of [...ADDED, ...[...PRIMITIVE, ...INTERSECTION].map((name) => ["module.ts", name] as const)]) expect(faulted.outcome(file, name), name).toMatch(/^refused /)
     } finally {
       probeNativeReads(undefined)
     }

@@ -21,3 +21,7 @@ export interface Holder {
   readonly own: OwnId
 }
 export const holderId = (h: Holder): string => h.id
+
+// A member that one constituent of an intersection declares, claimed of a string by a type predicate (T-P6-206).
+const isScored = (s: string): s is string & { readonly score: number } => s !== ""
+export const scoreOf = (s: string): number => (isScored(s) ? s.score : 0)

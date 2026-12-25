@@ -608,7 +608,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "class-member-kinds": ["parentOf", "symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "?", "libraryTypeName", "properties", "primaryDeclaration", "sourceFileOf", "resolveAll"],
   "conditional-types": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "type-parameters-in-bodies": ["substitutionBase"],
-  "branded-string-intersection": ["typeAt"],
+  "branded-string-intersection": ["typeAt", "intersectionParts"],
   "substitution-base": ["substitutionBase"],
   "overloaded-functions": ["typeAt", "callSignatures", "get rest [as rest]", "get returnType [as returnType]", "unionParts", "typeSymbol", "primaryDeclaration", "get parameters [as parameters]", "parameterType", "isAssignable"],
   "overloaded-functions/refused": ["typeText", "unionParts", "callSignatures", "get parameters [as parameters]", "typeOfSymbol", "get returnType [as returnType]"],
