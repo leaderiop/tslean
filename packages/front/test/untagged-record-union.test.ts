@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { holdsOpenRecord } from "../src/ownership/exact.ts"
 import { extractCached, memoInTests } from "./support/extract-cache.ts"
 
 /** T-P6-160: records with no tag (tempo's `FormatStyleObj`), told apart by the presence of their fields, are one open record
@@ -79,6 +81,16 @@ describe("records with no tag map to one open record (T-P6-160)", () => {
     expect(recordAt(e, returned("mergedAsUnknown")!)).toEqual({ fields: { "a?": STR, "b?": STR }, exact: false })
   })
 
+  it("the record is located at the earliest type that maps to it", async () => {
+    const e = await extracted()
+    const open = moduleOf(e).types.filter((t) => t.k === "record" && !t.exact)
+    expect(open.length).toBeGreaterThan(5)
+    for (const decl of open) expect(decl.span, decl.name).toBeDefined()
+    // `string | Date | { a: string } | { b: string }`, mapped for the constant's name: the first type with that record.
+    const { start, end } = open.find((t) => t.name.startsWith("UntaggedAB-"))!.span!
+    expect(readFileSync(`${ROOT}/${INPUT}`, "utf8").slice(start, end)).toBe("besideText")
+  })
+
   it("beside primitives and a `Date` they are the record member of the sum", async () => {
     const e = await extracted()
     const beside = declOf(e, paramOf(e, "beside"))
@@ -145,5 +157,77 @@ describe("what stays refused (T-P6-160)", () => {
     for (const name of reads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
     expect(outcome(e, "exactRead")).toMatchObject({ status: "extracted" })
     refused(e, ["presence"], "TSL-E201")
+  })
+
+  it("a generic body that reads a field a member of its instance leaves out: TSL-E305 at the instance", async () => {
+    const e = await extracted()
+    const instances = (name: string) => e.outcomes.filter((o) => o.decl.includes(`:${INPUT}#${name}__`))
+    for (const name of ["direct", "inCallback", "ofOption"]) {
+      const open = instances(name).filter((o) => o.decl.includes("Untagged"))
+      expect(open, name).toMatchObject([{ status: "refused", codes: ["TSL-E305"] }])
+      expect(e.program.diagnostics.some((d) => d.message.includes("the field read .a reads `a`, which a member of the records with no tag") && d.span.start >= open[0]!.span!.start && d.span.end <= open[0]!.span!.end), name).toBe(true)
+    }
+    refused(e, ["directAt", "inCallbackAt", "ofOptionAt"], "TSL-E217")
+    for (const name of ["requiredAt", "directAtExact"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
+    refused(e, ["optionalInAll"], "TSL-E305")
+  })
+
+  it("a read the checker narrowed at what holds the union: TSL-E305 at every depth", async () => {
+    const e = await extracted()
+    const reads = ["narrowedList", "narrowedEvery", "narrowedHolder", "narrowedMap", "narrowedFunction", "narrowedTuple", "narrowedToTuple", "narrowedVariant", "narrowedUnion", "narrowedToUnion"]
+    refused(e, reads, "TSL-E305")
+    for (const name of reads) expect(messages(e, name), name).toContain("narrower than the records with no tag it is declared at")
+    for (const name of ["byTag", "byTypeof", "byPresence", "chooseChain", "narrowedChain"]) expect(outcome(e, name), name).toMatchObject({ status: "extracted" })
+  })
+
+  it("a field of a variant a value is rebuilt as: TSL-E305", async () => {
+    const e = await extracted()
+    refused(e, ["intoVariantField", "unionIntoUnion", "listAtVariantField"], "TSL-E305")
+    for (const name of ["intoVariantField", "unionIntoUnion"]) expect(messages(e, name), name).toContain("at `p.a`: a member of the value's union does not declare the field")
+    expect(messages(e, "listAtVariantField")).toContain("at `p`: the value there is an array")
+  })
+
+  it("a merge cast to a record that lacks a key it writes has the merge's own refusal", async () => {
+    const e = await extracted()
+    refused(e, ["mergedMissingKey", "mergedOver"], "TSL-E103")
+    expect(outcome(e, "mergedWithTag")).toMatchObject({ status: "extracted" })
+  })
+})
+
+describe("holdsOpenRecord (T-P6-160)", () => {
+  const ref = (decl: string): TsirType => ({ k: "ref", decl }) as TsirType
+  const record = (id: string, type: TsirType, exact: boolean) => ({ k: "record", id, name: id, fields: [{ name: "f", type, optional: false }], exact })
+  const decls = new Map(
+    [
+      record("open", STR, false),
+      record("exact", STR, true),
+      record("self", ref("self"), true),
+      record("holder", ref("open"), true),
+      { k: "alias", id: "alias", name: "alias", target: ref("open") },
+      { k: "union", id: "union", name: "union", tagField: "k", variants: [{ tag: "a", record: "exact" }, { tag: "b", record: "holder" }] },
+      { k: "typeofUnion", id: "sum", name: "sum", members: [STR, ref("open")] },
+    ].map((decl) => [decl.id, decl as unknown as TsirTypeDecl] as const),
+  )
+  const fn = (params: readonly TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null }) as TsirType
+  const lib = (arg: TsirType): TsirType => ({ k: "lib", model: "m", args: [STR, arg] }) as unknown as TsirType
+
+  it.each<[string, (of: TsirType) => TsirType]>([
+    ["itself", (of) => of],
+    ["an option", (of) => ({ k: "option", some: of, none: "undef" })],
+    ["a list", (of) => ({ k: "array", elem: of, readonly: true })],
+    ["a set", (of) => ({ k: "set", elem: of }) as TsirType],
+    ["a tuple", (of) => ({ k: "tuple", elems: [STR, of], readonly: true })],
+    ["a map", (of) => ({ k: "map", key: STR, value: of }) as TsirType],
+    ["a parameter", (of) => fn([of], STR)],
+    ["a result", (of) => fn([STR], of)],
+    ["a library type's argument", lib],
+  ])("in %s, and not when the record is exact", (_, at) => {
+    expect(holdsOpenRecord(at(ref("open")), decls)).toBe(true)
+    expect(holdsOpenRecord(at(ref("exact")), decls)).toBe(false)
+  })
+
+  it("through a field, an alias, a variant and a member; a record that holds itself ends", () => {
+    for (const id of ["holder", "alias", "union", "sum"]) expect(holdsOpenRecord(ref(id), decls), id).toBe(true)
+    expect(holdsOpenRecord(ref("self"), decls)).toBe(false)
   })
 })

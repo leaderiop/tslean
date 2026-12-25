@@ -39,7 +39,12 @@ const ROWS: readonly Row[] = [
   ...each(["treeName"], [{ name: "t", next: { sub: { name: "u", next: { leaf: "x" } } } }]),
   ...each(["made"], [0, 1, 2]),
   ...each(["reassigned", "chosen", "merged", "mergedOrNone", "mergedBeside", "listedOrNone", "inferred"], [true, false]),
-  ...each(["chosenOrNone"], [0, 1, 2]),
+  ...each(["chosenOrNone", "heldInSum"], [0, 1, 2]),
+  ...each(["heldInField", "heldLiterals", "heldInTuple", "heldTwice", "heldInArgument", "heldInBinding", "heldInOptional", "heldAsOption", "heldBeside", "heldCast", "heldSatisfies", "heldOwn"], [true, false]),
+  ...each(["nameOfHeld"], [{ p: { a: "1" } }, { p: {} }]),
+  ...each(["heldInCallback"], [[], [true, false]]),
+  { fn: "heldInList", args: [] },
+  { fn: "heldInConstant", args: [] },
   { fn: "listed", args: [] },
   { fn: "listedAsOption", args: [] },
   ...[true, false].map((low) => ({ fn: "madeBound", args: [low, 7] })),
@@ -70,6 +75,7 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
     const record = decl.members.at(-1)!
     return `(${typeofCtorName(e.names, decl, tag)} ${term(v, tag === "record" ? record : { k: "lit", value: v as string }, e)})`
   }
+  if (type.k === "tuple") return `(${type.elems.map((x, i) => term((v as readonly unknown[])[i], x, e)).join(", ")})`
   if (type.k === "array") return `[${(v as readonly unknown[]).map((x) => term(x, type.elem, e)).join(", ")}]`
   if (typeof v === "string") return str(v)
   if (typeof v === "number") return `(TsLean.JsNum.int ${v})`

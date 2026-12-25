@@ -134,6 +134,95 @@ export function mergedBeside(c: boolean): string | Loose {
   const y = { b: "2" }
   return { ...(c ? x : y) }
 }
+/** The same inside a literal, whose own type then holds the open record (T-P6-160, review F1). */
+export interface Held {
+  readonly p: Loose
+}
+export function heldInField(c: boolean): Held {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y }
+}
+export function heldLiterals(c: boolean): { readonly p: Loose; readonly n: number } {
+  return { p: c ? { a: "1" } : { b: "2" }, n: 1 }
+}
+export function heldInTuple(c: boolean): readonly [Loose, number] {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return [c ? x : y, 1]
+}
+export function heldTwice(c: boolean): { readonly q: Held } {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { q: { p: c ? x : y } }
+}
+export function nameOfHeld(h: Held): string {
+  return `${h.p.a ?? "none"} ${h.p.b ?? "none"}`
+}
+export function heldInArgument(c: boolean): string {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return nameOfHeld({ p: c ? x : y })
+}
+export function heldInList(): { readonly ps: readonly Loose[] } {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { ps: [x, y] }
+}
+export function heldInBinding(c: boolean): string {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  const z: Held = { p: c ? x : y }
+  return nameOfHeld(z)
+}
+export function heldInCallback(cs: readonly boolean[]): readonly Held[] {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return cs.map((c): Held => ({ p: c ? x : y }))
+}
+export function heldInOptional(c: boolean): { readonly p?: Loose; readonly n: number } {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y, n: 1 }
+}
+export function heldAsOption(c: boolean): Held | undefined {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y }
+}
+export function heldBeside(c: boolean): string | Held {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y }
+}
+export function heldInSum(n: number): { readonly p: string | Loose } {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: n === 0 ? "s" : n === 1 ? x : y }
+}
+export function heldCast(c: boolean): Held {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y } as Held
+}
+export function heldSatisfies(c: boolean): Held {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  return { p: c ? x : y } satisfies Held
+}
+const X = { a: "1" }
+const Y = { b: "2" }
+export const HELD_LIST: { readonly ps: readonly Loose[] } = { ps: [X, Y] }
+export function heldInConstant(): readonly Loose[] {
+  return HELD_LIST.ps
+}
+/** The context names no record that has the literal's fields: the literal's own type stands. */
+export function heldOwn(c: boolean): boolean {
+  const x = { a: "1" }
+  const y = { b: "2" }
+  const o = { p: c ? x : y }
+  return o.p ? true : false
+}
 /** And with no context, at the open record. */
 export function inferred(c: boolean): boolean {
   const x = { a: "1" }

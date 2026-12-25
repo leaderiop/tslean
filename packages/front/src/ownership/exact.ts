@@ -803,8 +803,17 @@ function widenDeclaration(
     return into === undefined || own === undefined || own.id === into.id ? undefined : widenRecord(own, into, decls, pairs, position)
   }
   if (target.k !== "union") return undefined
-  // The variant injection (`coerceValue`): a record of ANOTHER declaration lands in the union by the variant its
-  // discriminant names, which is rebuilt field by field; the variant record of this very union is only wrapped.
+  for (const [record, into] of variantInjections(source, target, decls)) {
+    const found = widenRecord(record, into, decls, pairs, position)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+/** The variant injection (`coerceValue`): a record (or each variant of a union) of ANOTHER declaration lands in the union
+ * `target` by the variant its discriminant names, which is rebuilt field by field, or by any when nothing names one; the
+ * variant record of this very union is only wrapped. */
+function variantInjections(source: TsirTypeDecl, target: UnionTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): readonly (readonly [RecordTypeDecl, RecordTypeDecl])[] {
   const sources: { readonly record: RecordTypeDecl; readonly tag: TsirTag | undefined }[] = []
   if (source.k === "record") sources.push({ record: source, tag: tagOfRecord(source, target.tagField, decls) })
   else if (source.k === "union") {
@@ -813,16 +822,13 @@ function widenDeclaration(
       if (record?.k === "record") sources.push({ record, tag: variant.tag })
     }
   }
-  for (const { record, tag } of sources) {
-    if (target.variants.some((v) => v.record === record.id)) continue
-    for (const variant of (target as UnionTypeDecl).variants) {
-      if (tag !== undefined && variant.tag !== tag) continue
+  return sources.flatMap(({ record, tag }) => {
+    if (target.variants.some((v) => v.record === record.id)) return []
+    return target.variants.flatMap((variant): (readonly [RecordTypeDecl, RecordTypeDecl])[] => {
       const into = decls.get(variant.record)
-      const found = into?.k === "record" ? widenRecord(record, into, decls, pairs, position) : undefined
-      if (found !== undefined) return found
-    }
-  }
-  return undefined
+      return into?.k === "record" && (tag === undefined || variant.tag === tag) ? [[record, into]] : []
+    })
+  })
 }
 
 /** The record of the record member of a union of primitive members (`string | Options`, T-P6-108), when it has one. */
@@ -937,10 +943,15 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
   if (targetDecl?.k === "record" || targetDecl?.k === "union") {
     const kind = nonRecordKind(src, decls)
     if (kind !== undefined) return { path: "", kind }
-    const undeclared = sourceUnion?.k === "record" && !sourceUnion.exact ? undeclaredField(sourceUnion, targetDecl, decls) : undefined
-    if (undeclared !== undefined) return { path: undeclared, kind: UNDECLARED_FIELD }
-    if (targetDecl.k !== "record" || src.k !== "ref") return undefined
+    if (src.k !== "ref") return undefined
     const sourceDecl = decls.get(src.decl)
+    if (targetDecl.k === "union") {
+      for (const [record, into] of sourceDecl === undefined ? [] : variantInjections(sourceDecl, targetDecl, decls)) {
+        const found = nonRecordPart({ k: "ref", decl: record.id }, { k: "ref", decl: into.id }, decls, pairs)
+        if (found !== undefined) return found
+      }
+      return undefined
+    }
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
         const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs)
@@ -949,6 +960,8 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
       return undefined
     }
     if (sourceDecl?.k !== "record") return undefined
+    const undeclared = sourceDecl.exact ? undefined : undeclaredField(sourceDecl, targetDecl)
+    if (undeclared !== undefined) return { path: undeclared, kind: UNDECLARED_FIELD }
     for (const slot of targetDecl.fields) {
       const own = sourceDecl.fields.find((f) => f.name === slot.name)
       const found = own === undefined ? undefined : inner(fieldValueType(own), fieldValueType(slot), slot.name)
@@ -996,19 +1009,54 @@ export const flowReason = (kind: string): string =>
     ? "a member of the value's union does not declare the field, so the value there may be of any type (records with no tag, spec 007 §6, T-P6-160)"
     : `the value there is ${kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them)`
 
-/** The first optional field of the open record `source` (records with no tag, T-P6-160) that `target`, or a variant of it,
- * declares: a member of the union leaves it out, so a value typed as that member may hold anything under the name, and
- * `target` would read it at the field's type. Another open record that leaves it optional says no more than `source`. */
-function undeclaredField(source: RecordTypeDecl, target: RecordTypeDecl | UnionTypeDecl, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
-  const targets = target.k === "record" ? [target] : target.variants.flatMap((variant) => decls.get(variant.record) ?? [])
-  return source.fields.find((own) => own.optional && targets.some((into) => into.k === "record" && into.fields.some((slot) => slot.name === own.name && (into.exact || !slot.optional))))?.name
+/** The first optional field of the open record `source` (records with no tag, T-P6-160) that `target` declares: a member of
+ * the union leaves it out, so a value typed as that member may hold anything under the name, and `target` would read it at
+ * the field's type. Another open record that leaves it optional says no more than `source`. */
+function undeclaredField(source: RecordTypeDecl, target: RecordTypeDecl): string | undefined {
+  return source.fields.find((own) => own.optional && target.fields.some((slot) => slot.name === own.name && (target.exact || !slot.optional)))?.name
 }
 
-/** The record a value of `type` is, or holds as the record member of its union, absent or not. */
-function heldRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
-  const at = unaliased(type, decls)
-  const held = at.k === "option" ? at.some : at
-  return recordOf(recordMemberType(held, decls) ?? held, decls)
+/** The parts a type is made of: a structural type's components, a declaration's fields, variants or members. */
+function partsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly TsirType[] {
+  switch (type.k) {
+    case "option":
+      return [type.some]
+    case "array":
+    case "set":
+      return [type.elem]
+    case "tuple":
+      return type.elems
+    case "map":
+      return [type.key, type.value]
+    case "fn":
+      return [...type.params, type.result]
+    case "lib":
+      return type.args
+    case "ref": {
+      const decl = decls.get(type.decl)
+      if (decl?.k === "alias") return [decl.target]
+      if (decl?.k === "record") return decl.fields.map((field) => field.type)
+      if (decl?.k === "union") return decl.variants.map((variant) => ({ k: "ref", decl: variant.record }))
+      return decl?.k === "typeofUnion" ? decl.members : []
+    }
+    default:
+      return []
+  }
+}
+
+/** Is `type` the open record of a union of records with no tag (T-P6-160), or does it hold one at any depth? */
+export function holdsOpenRecord(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  const seen = new Set<string>()
+  const holds = (part: TsirType): boolean => {
+    if (part.k === "ref") {
+      if (seen.has(part.decl)) return false
+      seen.add(part.decl)
+      const decl = decls.get(part.decl)
+      if (decl?.k === "record" && !decl.exact) return true
+    }
+    return partsOf(part, decls).some(holds)
+  }
+  return holds(type)
 }
 
 /** The declared types of the locals of a body: its parameters, its bindings and those of its lambdas. */
@@ -1028,26 +1076,70 @@ function localTypes(params: TsirFunction["params"], visit: (visitor: TsirVisitor
   return types
 }
 
-/** The open record (records with no tag, T-P6-160) that the place `expr` reads holds, when the checker narrowed the read to
- * another record: by an assignment (`const x: { a: S } | { b: S } = { a: s }`) or a type predicate. The model has no test
- * for the member, so the read has no conversion. */
+/** The open record (records with no tag, T-P6-160) that the place `expr` reads is, or holds at any depth, where the checker
+ * narrowed the read to another record: by an assignment (`const x: { a: S } | { b: S } = { a: s }`) or a type predicate, of
+ * the value or of what holds it (`xs is { a: S }[]`). The model has no test for the member, so the read has no conversion. */
 function narrowedOpenRecord(expr: TsirExpr, locals: ReadonlyMap<string, TsirType>, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
   const stored = ((): TsirType | undefined => {
     if (expr.k === "var") return locals.get(String(expr.ref))
-    if (expr.k === "field") {
-      const receiver = unaliased(expr.obj.type, decls)
-      return slotType(receiver.k === "option" ? receiver.some : receiver, expr.name, decls)
+    if (expr.k === "call") {
+      // A local function called at the type a predicate gave it (`f is () => { a: S }`).
+      const callee = locals.get(String(expr.callee))
+      const fn = callee === undefined ? undefined : presentPart(callee, decls)
+      return fn?.k === "fn" ? fn.result : undefined
     }
+    if (expr.k === "field") return slotType(presentPart(expr.obj.type, decls), expr.name, decls)
     if (expr.k !== "index") return undefined
-    const receiver = unaliased(expr.arr.type, decls)
-    const list = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
+    const list = presentPart(expr.arr.type, decls)
     if (list.k === "tuple") return expr.index.k === "lit" ? list.elems[Number(expr.index.value)] : undefined
     return list.k === "array" ? list.elem : undefined
   })()
-  const held = stored === undefined ? undefined : heldRecord(stored, decls)
-  if (held === undefined || held.exact) return undefined
-  const read = heldRecord(expr.type, decls)
-  return read === undefined || read.id === held.id ? undefined : held
+  return stored === undefined ? undefined : narrowedPart(stored, expr.type, decls, new RelatedPairs())
+}
+
+/** `type` without its alias and its option. */
+function presentPart(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType {
+  const at = unaliased(type, decls)
+  return at.k === "option" ? unaliased(at.some, decls) : at
+}
+
+/** `narrowedOpenRecord` for one pair of its walk: the type a place is declared at, and the type it is read at. */
+function narrowedPart(stored: TsirType, read: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs): RecordTypeDecl | undefined {
+  const own = presentPart(stored, decls)
+  const to = presentPart(read, decls)
+  if (typeKey(own) === typeKey(to) || !pairs.firstVisit(own, to)) return undefined
+  const first = (parts: readonly (readonly [TsirType, TsirType])[]): RecordTypeDecl | undefined => {
+    for (const [a, b] of parts) {
+      const found = narrowedPart(a, b, decls, pairs)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (own.k === "ref" && to.k === "ref") {
+    // The record of a union of primitive members is what a record is read from.
+    const [held, into] = [own, to].map((side) => recordOf(recordMemberType(side, decls), decls) ?? decls.get(side.decl))
+    if (held === undefined || into === undefined || held.id === into.id) return undefined
+    if (into.k === "union") return first(variantInjections(held, into, decls).map(([a, b]) => [{ k: "ref", decl: a.id }, { k: "ref", decl: b.id }]))
+    if (into.k !== "record") return undefined
+    if (held.k === "union") return first(variantInjections(into, held, decls).map(([a, b]) => [{ k: "ref", decl: b.id }, { k: "ref", decl: a.id }]))
+    if (held.k !== "record") return undefined
+    if (!held.exact) return held
+    return first(held.fields.flatMap((field) => into.fields.filter((slot) => slot.name === field.name).map((slot) => [field.type, slot.type] as const)))
+  }
+  if (own.k === "array" && to.k === "tuple") return first(to.elems.map((elem) => [own.elem, elem] as const))
+  // Any other two types of one shape: part by part.
+  if (own.k !== to.k || own.k === "ref") return undefined
+  const into = partsOf(to, decls)
+  return first(partsOf(own, decls).flatMap((part, i) => (into[i] === undefined ? [] : [[part, into[i]] as const])))
+}
+
+/** The optional field of an open record (records with no tag, T-P6-160) that `expr` reads: a member of the union leaves it
+ * out, so the value there may be of any type. The checker allows the read in a generic body only, whose type parameter an
+ * instance puts the union at: `<T extends { a?: S }>(t: T) => t.a`. */
+function undeclaredRead(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): RecordTypeDecl | undefined {
+  if (expr.k !== "field") return undefined
+  const record = recordOf(presentPart(expr.obj.type, decls), decls)
+  return record !== undefined && !record.exact && record.fields.some((field) => field.name === expr.name && field.optional) ? record : undefined
 }
 
 /** A short rendering of a type for a finding. */
@@ -1207,6 +1299,8 @@ export function analyzeExactness(
       expr: (expr) => {
         const open = narrowedOpenRecord(expr, locals, decls)
         if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6, T-P6-160)`)
+        const left = undeclaredRead(expr, decls)
+        if (left !== undefined && expr.k === "field") report(`${describeValue(expr)} reads \`${expr.name}\`, which a member of the records with no tag ${left.name} may not declare, so the value there may be of any type (spec 007 §6, T-P6-160)`)
         for (const read of reflectiveReads(expr)) check(read.value, read.deep, "reflective operation")
         const tested = expr.k === "typeTest" ? testedRecordMember(expr, decls) : undefined
         if (tested !== undefined) {

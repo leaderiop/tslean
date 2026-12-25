@@ -741,15 +741,21 @@ So its optional fields are not read, and what would read one is refused `TSL-E30
 
 * a flow, at every flow site and opaque site above and at any depth, of the open record into a type that declares one of its
   optional fields: an interface with the same fields, a variant of a tagged union, a member of the union (`x as { date: S }`).
+  Below a value the walk follows a record into the variant its tag names, as the variant injection does, so an open record at
+  a field of a variant is found too; so is there a value that is not an object record (an array at `{ length: number }`).
   Exactness does not excuse it. Another open record that leaves the field optional says no more, and is no such type;
-* a read that the checker narrowed to a member, or to some members, at a local, a constant, a field or an element declared at
-  the union: by an assignment (`const x: StyleObj = { date: "full" }`, then `x.date`) or by a type predicate. The model does
-  not hold which member the value is.
+* a read that the checker narrowed to a member, or to some members, at a local, a constant, a field, an element or a local
+  function's result declared at the union: by an assignment (`const x: StyleObj = { date: "full" }`, then `x.date`) or by a
+  type predicate. The model does not hold which member the value is. The declared type and the type read are compared at
+  every depth, so a predicate on what holds the union is found at the read of the holder (`xs is readonly { date: S }[]`,
+  `xs.every(isDate)`, `h is { f: { date: S } }`);
+* a read of such a field itself. The checker allows it in a generic body only, `<T extends { date?: S }>(t: T) => t.date`,
+  whose instance at the union reads the open record. The instance is refused, and a caller of it with it (`TSL-E217`).
 
 A field that every member requires is read as in any record. A value into the union follows *Widening*: `{ date: S }` leaves
 `time` out, so it is refused unless exact, and a value of the member that declares every field is not. The rule is wider than
-the reason for one case: a field optional in every member is refused at such a flow too, since the record does not tell it
-from one that a member leaves out.
+the reason for one case: a field optional in every member is refused at such a flow and at a read too, since the record does
+not tell it from one that a member leaves out.
 
 *A string-keyed plain object (T-P6-46).* `Object.entries(o)` of a value typed `Record<string, V>` or `{ [k: string]: V }`
 (the TSIR `map` marked `plain`), lowered to the call form `Object.entries:record` (EL-COMP-015 §5), is no finding. The type

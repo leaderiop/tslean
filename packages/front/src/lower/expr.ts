@@ -34,7 +34,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { effectChannels, lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
-import { RelatedPairs, noteArgumentNarrowings, type ArgumentNarrowing } from "../ownership/exact.ts"
+import { RelatedPairs, holdsOpenRecord, noteArgumentNarrowings, type ArgumentNarrowing } from "../ownership/exact.ts"
 import { jsonParseCallType } from "../adapters/json.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, elementNameType, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, valueDeclId, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
@@ -3175,7 +3175,12 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const refusal = checkMergeSource(ctx, source.node, source.value)
     if (refusal !== undefined) return refusal
   }
-  const demandedRecord = (demanded: TsirType | undefined): TsirType | undefined => recordContext(ctx, demanded)
+  // The record must declare every key the literal writes: a cast may name one that does not (T-P6-160).
+  const keys = ownKeysOf(sources)
+  const demandedRecord = (demanded: TsirType | undefined): TsirType | undefined => {
+    const record = recordContext(ctx, demanded)
+    return record !== undefined && declaresKeys(ctx, record, keys) ? record : undefined
+  }
   const typed = builtTypeAt(ctx, node, demandedRecord)
   const type = "type" in typed ? typed.type : demandedRecord(contextualType(ctx, node))
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
@@ -3518,13 +3523,17 @@ function variantsForRecord(record: Extract<TsirTypeDecl, { readonly k: "record" 
 
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
   const typed = typeAt(ctx, node)
+  const names = fields.map((f) => f.name)
   let decl = "type" in typed && typed.type.k === "ref" ? typed.type.decl : undefined
+  // A field whose value the checker infers as records with no tag (`{ p: c ? x : y }`, T-P6-160) is lowered at the type
+  // the context demands of it, so the literal is that record.
+  if ("type" in typed && holdsOpenRecord(typed.type, declarations(ctx.types))) decl = recordTaking(ctx, recordContext(ctx, contextualType(ctx, node)), names) ?? decl
   if (decl === undefined) {
     // The literal's own type is not a named record (`{}` has no properties,
     // `{ xs: [] }` has an unmappable `never[]` member): the record is the one
     // the context demands (declared return type, parameter, annotation), and
     // the literal must fit it.
-    decl = contextualRecordFor(ctx, node, fields.map((f) => f.name))
+    decl = contextualRecordFor(ctx, node, names)
   }
   if (decl === undefined) {
     // A literal whose record type stores an `unknown` value (T-P0-45) is refused with that type's own reason.
@@ -3660,14 +3669,19 @@ function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly stri
   // At a union of primitive members the literal is its record member (`f({})` at `number | Options`, T-P6-108).
   const union = context === undefined ? undefined : typeofUnionDeclOf(ctx, context)
   const mapped = union === undefined ? context : union.members.find((m) => m.k === "ref" && declarations(ctx.types).get(m.decl)?.k === "record")
-  if (mapped === undefined || mapped.k !== "ref") return undefined
-  const record = declarations(ctx.types).get(mapped.decl)
+  return recordTaking(ctx, mapped, names)
+}
+
+/** The declaration of `type` when it is a record that an object literal with exactly the fields `names` can be. */
+function recordTaking(ctx: LowerContext, type: TsirType | undefined, names: readonly string[]): TypeId | undefined {
+  if (type === undefined || type.k !== "ref") return undefined
+  const record = declarations(ctx.types).get(type.decl)
   if (record === undefined || record.k !== "record") return undefined
   const declared = new Set(record.fields.map((f) => f.name))
   if (names.some((n) => !declared.has(n))) return undefined
   const given = new Set(names)
   if (record.fields.some((f) => !f.optional && !given.has(f.name))) return undefined
-  return mapped.decl
+  return type.decl
 }
 
 /** The checker's contextual type of an expression, unmapped. */
@@ -3691,13 +3705,13 @@ function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
 }
 
 /** The type at which an expression that builds its value from others (a conditional, a merge of spreads, a list) is lowered:
- * the checker's, unless that is records with no tag (T-P6-160), which here only the checker's inference wrote. The value then
- * has the type its context demands, when there is one: `c ? a : b` returned as `{ x?: number; y?: number }` is each arm at
- * that record, where the open record of the two arms would not say which of the fields the value's type declares. `demanded`
- * is the part of the context's type that the expression builds. */
+ * the checker's, unless that is, or holds, records with no tag (T-P6-160), which here only the checker's inference wrote. The
+ * value then has the type its context demands, when there is one: `c ? a : b` returned as `{ x?: number; y?: number }` is each
+ * arm at that record, where the open record of the two arms would not say which of the fields the value's type declares; and
+ * `[c ? a : b, 1]` is the tuple its context names. `demanded` is the part of the context's type that the expression builds. */
 function builtTypeAt(ctx: LowerContext, node: Node, demanded: (context: TsirType | undefined) => TsirType | undefined): TypeAt {
   const typed = typeAt(ctx, node)
-  if (!("type" in typed) || !buildsOpenRecord(ctx, typed.type)) return typed
+  if (!("type" in typed) || !holdsOpenRecord(typed.type, declarations(ctx.types))) return typed
   const type = demanded(contextualType(ctx, node))
   return type === undefined ? typed : { type }
 }
@@ -3712,11 +3726,10 @@ function recordContext(ctx: LowerContext, context: TsirType | undefined): TsirTy
   return context !== undefined && isRecord(context) ? context : undefined
 }
 
-/** Is `type` the open record of a union of records with no tag (T-P6-160), an option of one, or a list of them? */
-function buildsOpenRecord(ctx: LowerContext, type: TsirType): boolean {
-  if (type.k === "option") return buildsOpenRecord(ctx, type.some)
-  if (type.k === "array") return buildsOpenRecord(ctx, type.elem)
-  return recordOf(type, declarations(ctx.types))?.exact === false
+/** Whether the record `type` has a field for each of `keys`, or is a variant whose union has the key as its tag. */
+function declaresKeys(ctx: LowerContext, type: TsirType, keys: readonly string[]): boolean {
+  const record = recordOf(type, declarations(ctx.types))
+  return record !== undefined && keys.every((key) => record.fields.some((field) => field.name === key) || variantTagFields(ctx.types, record.id).has(key))
 }
 
 /** The key JavaScript gives an object-literal property name (T-P2-50): a
