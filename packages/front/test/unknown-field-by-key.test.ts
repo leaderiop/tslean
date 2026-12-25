@@ -71,6 +71,8 @@ describe("what neither spelling admits (T-P6-214)", () => {
     ["union", "TSL-E101"],
     ["truthy", "TSL-E101"],
     ["optional", "TSL-E101"],
+    ["optionalMapped", "TSL-E100"],
+    ["optionalValues", "TSL-E100"],
     ["any", "TSL-E100"],
   ])("%s: %s", async (form, code) => {
     const refused = outcomes(await extracted(), "refused.ts")

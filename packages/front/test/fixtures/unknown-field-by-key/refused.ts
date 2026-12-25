@@ -13,3 +13,7 @@ export const optionalByName = (e: E): unknown => (e.extra !== undefined ? e.extr
 export const optionalByKey = (e: E): unknown => (e["extra"] !== undefined ? e["extra"] : 0)
 export const anyByName = (e: A): number => (Array.isArray(e.v) ? e.v.length : 0)
 export const anyByKey = (e: A): number => (Array.isArray(e["v"]) ? e["v"].length : 0)
+export const optionalMappedByName = (e: E): string[] => (Array.isArray(e.extra) ? e.extra.map((x) => typeof x) : [])
+export const optionalMappedByKey = (e: E): string[] => (Array.isArray(e["extra"]) ? e["extra"].map((x) => typeof x) : [])
+export const optionalValuesByName = (e: E): string[] => (typeof e.extra === "object" && e.extra !== null ? Object.values(e.extra).map((x) => typeof x) : [])
+export const optionalValuesByKey = (e: E): string[] => (typeof e["extra"] === "object" && e["extra"] !== null ? Object.values(e["extra"]).map((x) => typeof x) : [])
