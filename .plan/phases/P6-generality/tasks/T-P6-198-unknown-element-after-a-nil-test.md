@@ -12,6 +12,8 @@ depends_on: [T-P6-175]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/stmt.ts"
   - "packages/translate/test/unknown-element-after-nil-test.test.ts"
   - "packages/translate/test/fixtures/unknown-element-after-nil-test/**"
   - "packages/translate/test/unknown-element-nil-test.test.ts"
