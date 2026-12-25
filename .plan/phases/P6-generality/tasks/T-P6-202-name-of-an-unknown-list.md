@@ -3,7 +3,7 @@ id: T-P6-202
 title: "The length of a list named from an `unknown` element after a nil test (`const x = xs[0]; if (Array.isArray(x)) return x.length`) is refused TSL-E500"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf170-impl-T-P6-202
 claimed_at: 2026-12-25T10:41Z
 size: S
@@ -87,3 +87,22 @@ The TSIR of `named` reads `x` in `x.length` at its declared `{}` (the empty reco
 - Deviations: 1. `vitest.config.ts`: one `SPAWNING_TESTS` entry (§8). 2. The package suites were not run (§9.2, the reviewer's).
 - Open: an element of such a list bound or iterated (`x[0]`, `for (const e of x)`, `x.some(…)`) is still refused `TSL-E100`, loud; `x[0]` is refused so for a parameter declared `unknown` too. A second name (`const y = x`) and a name of a property (`v["k"]`) stay refused.
 - Next: the reviewer runs the `packages/front` and `packages/translate` suites and the static steps of §9.2 rule 3.
+
+### 2026-12-25T11:43Z · wf170-rev-T-P6-202 · review → in-progress (changes requested)
+- Verdict: changes requested. The rule is right on every input tried; the whole `packages/front` suite is red because of it.
+- Findings:
+  - [ ] **F1.** `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1, 3 failed, 10246 passed (tree rebased onto `d55640813`). The 3 repeat when the two files run alone (load 38), and with `packages/front/src/lower/expr.ts` of `main` the same two files pass (273 passed), so they are this task's:
+    - `lower-panic.test.ts`, "every contained read and certain wrap … is reached by the fixtures": `narrowedUnknownName`'s `certain(() => (shorthand === undefined ? …))` (`expr.ts:816`) is reached by no fixture of the contained-panic sweep;
+    - `lower-panic.test.ts`, "the sweep's list of (target, adapter query) pairs …": `generic-constraint/package: ?` is reached and not listed;
+    - `lower-panic-fixtures.test.ts`, "unknown-holder-panic: typeArguments": no longer reached there.
+    - Cause: `narrowedUnknownName` asks `narrowedToAnyList` first, for every local whose type has no TSIR type, so an earlier target takes the lines of `arrayElementType`.
+    - Constraint: `packages/front/test/support/lower-panic-sweep.ts` is held by T-P6-154 (plan commit `fe7a05f16`), so `SWEEP` cannot be edited here (§6 step 3(c)).
+    - A fix that needs no edit of it, tried and reverted by the reviewer: (a) in `narrowedUnknownName`, remove the first line and end with `return element.kind === SyntaxKind.ElementAccessExpression && narrowedToAnyList(ctx, node) && readsUnknownElement(ctx, element)`; (b) add to `packages/front/test/fixtures/unknown-holder-panic/input.ts` (first add it to `touches` on `main`, §6 step 3(b); no active task holds it): `export const namedElementLength = (xs: readonly unknown[]): number => { if (xs[0] === null || xs[0] === undefined) return -2; const x = xs[0]; return Array.isArray(x) ? x.length : -1 }`. With both, `npx vitest run packages/front/test/lower-panic-fixtures.test.ts packages/front/test/lower-panic.test.ts packages/translate/test/named-unknown-list.test.ts` → exit 0, 276 passed.
+    - Then run the two `lower-panic` files again, and the mutant "the name's list check dropped" on the new line.
+- Green on the same rebased tree: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-202`, the `--check` of the goldens, corpus and loop generators, `tsl-census --corpus generality --check` → 0 each; the static steps of §9.2 rule 3 → exit 3 (their pass); steps 71-census-freshness, 71-tsir-determinism, 72, 73, 74 → 0; the two acceptance files → 0; the source guards → 0; the 8 named files (`vitest-projects` … `adapter-effect`) → 0; `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4077 passed.
+- Mutations (hand-applied, 15, on the two acceptance files and `unknown-element-is-array`): 13 killed. 2 survive and are equivalent: the rule before the mapped type (`any[]` never maps), and an item `unknown` accepted too (`unknown[]` always maps, so the rule is not asked).
+- Probes (throwaway): 13 constants held Node's value in real Lean (names bound after `v is object`, `typeof … === "object"`, an annotation `object`, `readonly any[]` and `unknown[]` predicates, a nested list, a generic function, `||` and `&&`, a conditional, a template); a push, pop or write through the name, or a write of the list after it, is refused `TSL-E313`/`TSL-E314`. With `noUncheckedIndexedAccess` off, 4 of them are emitted and hold Node's value: the implementer's "each name of an element is refused" there is too broad (not a defect).
+- Deviations judged: the `SPAWNING_TESTS` entry is allowed (§8). The affected run left out `lower-panic*`, which any new `certain` in `packages/front/src` affects; that is how F1 got through.
+- Tracker diff: empty. Hub `packages/front/src/lower/expr.ts`: clean; T-P6-183 is merged and this branch is rebased onto it.
+- Baseline-only: no (F1)
+- Next: the implementer fixes F1; the next review repeats the `packages/front` suite.
