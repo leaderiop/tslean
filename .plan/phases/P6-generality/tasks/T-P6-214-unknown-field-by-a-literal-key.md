@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/unknown-field-by-key.test.ts"
+  - "packages/front/test/fixtures/panic/keys.ts"
   - "packages/front/test/fixtures/unknown-field-by-key/**"
   - "packages/translate/test/unknown-field-by-key.test.ts"
   - "packages/translate/test/fixtures/unknown-field-by-key/**"
