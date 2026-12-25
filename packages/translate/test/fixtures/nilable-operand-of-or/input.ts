@@ -84,6 +84,12 @@ export function zeroLeft(q: 0 | null | undefined): number {
 export function zeroOrSevenLeft(q: 0 | 7 | null | undefined): number {
   return q || 5
 }
+export function falseLeft(q: false | null | undefined, a: true | undefined): boolean | undefined {
+  return q || a
+}
+export function flagLeft(q: boolean | null | undefined): boolean | number {
+  return q || 5
+}
 export function zeroLeftOption(q: 0 | null | undefined, a: 5 | undefined): number | undefined {
   return q || a
 }

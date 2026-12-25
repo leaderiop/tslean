@@ -69,6 +69,8 @@ const ROWS: Readonly<Record<string, readonly (readonly Value[])[]>> = {
   aliased: product(nils(NUMBER), absent(NUMBER)),
   zeroLeft: product(nils([0])),
   zeroOrSevenLeft: product(nils([0, 7])),
+  falseLeft: product(nils([false]), absent([true])),
+  flagLeft: product(nils(BOOL)),
   zeroLeftOption: product(nils([0]), absent([5])),
   emptyLeft: product(nils(TEXT), absent(NUMBER)),
   emptyLeftPlain: product(nils(TEXT), NUMBER),
