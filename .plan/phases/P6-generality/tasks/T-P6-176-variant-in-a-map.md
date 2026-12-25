@@ -3,7 +3,7 @@ id: T-P6-176
 title: "A `Map` built from entries of one variant is refused at a map of the union (TSL-E512)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf161-impl-T-P6-176
 claimed_at: 2026-12-25T04:02Z
 size: S
@@ -54,7 +54,7 @@ export const one = (n: number): ReadonlyMap<string, U> => new Map([["k", { _tag:
 - [x] `npx vitest run packages/translate/test/variant-in-map.test.ts` → exit 0, red before the fix: Node against the real Lean compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The elements of a `Set`: they are primitives.
@@ -81,3 +81,16 @@ export const one = (n: number): ReadonlyMap<string, U> => new Map([["k", { _tag:
 - Deviations: 1. Instruction 1 names a `Record<string, U>`: one built by `Object.fromEntries` or passed on is converted. An object LITERAL at a `Record<string, V>` stays `TSL-E512` for every `V`, `number` included, because it is lowered as a record: another defect, filed as T-P6-185. 2. `vitest.config.ts`: one `SPAWNING_TESTS` entry.
 - Open: `new Map([["k", { _tag: "N", n }]])` at a union whose variant `N` has an optional field the literal lacks stays `TSL-E512`, though the literal is exact: it needs `missingField` in `packages/front/src/ownership/exact.ts` (held by T-P6-160) to read a map's values.
 - Next: the reviewer runs the `packages/translate` suite once.
+
+### 2026-12-25T04:39Z · wf161-rev-T-P6-176 · review → done
+- Verdict: approved (PROTOCOL §9.2, merged before the full check). One row added by the reviewer; no defect in the code.
+- Acceptance, re-run: `npx vitest run packages/translate/test/variant-in-map.test.ts packages/translate/test/convert.test.ts` → exit 0, 136 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Mutations of `mapIntoMap` (reviewer's own, 13): 12 killed (entries reversed; an identity value refused; the plain test inverted, and one way only; a key that needs a conversion accepted; `absent` ignored; the value planned the other way round; `calling` dropped, killed by `variant-in-map.test.ts` only; the map read untyped; the result typed as the source; the key read by another projection; a fixed binder). 1 survived: the depth not counted. Closed by the new row `maps nested deeper than the catalogue looks` in `convert.test.ts`, which kills it.
+- Probes (throwaway, through extract, translate, Node and the real Lean compiler): a mutable map converted and then written in a closure, by a callee, by `delete` and `clear`, after a call, through an option, a list, an outer map or a `let` is refused by the front end each time (`TSL-E313`, `E217`, `E100`); `w === s` is `TSL-E303`; `Object.keys`, a spread and `JSON.stringify` of a value whose excess key the conversion drops are `TSL-E305`. Emitted and elaborated: a union of primitives, tuples, `Nilable`, functions of fewer parameters, fractional keys; where the probe could state a guard, it agreed with Node.
+- Deviations accepted: T-P6-185 is filed and T-P6-EXIT depends on it; the `SPAWNING_TESTS` entry is exempt (§8); the exact literal that lacks an optional field stays a loud refusal.
+- Pre-merge gate on the tree rebased onto `0f489ca1e` (commit `d2bcdbbaf`):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 265 files, 3999 passed (record 3be1f80f07e3cec0)
+  - every source guard, `tests/vitest-projects.test.ts` and the seven other files the wave names → exit 0, 571 passed
+  - the static steps of §9.2 rule 3 → exit 3 (their pass), all ok; steps 53, 74, 86, 88 → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-176`, `check-registries`, `check-links`, `check-ccr` → exit 0
+- R4: no regenerated artifact listed; the corpus is unchanged. Baseline-only: yes for what ran (no failure); no full check (§9.2).
