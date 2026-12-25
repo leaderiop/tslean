@@ -3,7 +3,7 @@ id: T-P6-223
 title: "A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf178-impl-T-P6-223
 claimed_at: 2026-12-25T14:14Z
 size: M
@@ -165,3 +165,20 @@ is emitted as `if isExtra b then b.z else 0`, and Lean rejects it: "Invalid fiel
 - Deviations: `kindsPassed` is refused with `TSL-E500` and names the field, where it was `TSL-E512`.
 - Open: T-P6-225 and T-P6-232 as before. A cast of a union of kinds in a module constant is T-P6-232's cause.
 - Next: a new kind of type that holds records needs its arm in `claimsTag`.
+
+### 2026-12-25T18:38Z · wf178-rev-T-P6-223 · review → in-progress (changes requested)
+- Reviewed cede6e4ac (base 5e062a6d2). F4 and F5 are fixed: every form listed there gives Node's value, a model failure for a false claim, or a refusal. One gap of the same rule remains. "Every landing asks it" is false for an argument that has no flow site.
+- Types below: `B = { v }`, `S = { _tag: string; v }`, `A = { _tag: "A"; v }` (a variant of a union `U`), `X = { v; z: number }`, `KS = boolean | S`, `KA = boolean | A`; `isBA: (b: B) => b is A`, `isA: (s: S) => s is A`, `isX: (b: B) => b is X`, `isK: (x: KS) => x is KA`.
+- [ ] **F6 (silent wrong value, also on `main`; the title's defect in the other forms): a claimed value that is the argument of `Effect.succeed` or `Effect.fail`.** `effect.ts#operand` calls `emitExpr(expr, ctx)` with no landing type, and the argument has no flow site, so `checkHeldRecord` returns at `to === undefined`. The guard above it compares the claimed type with the channel, not the stored one.
+  - Wrong value: `isBA(b) ? Effect.map(Effect.succeed(b), (a) => a._tag) : Effect.succeed("n")` gives `undefined` in Node and "A" in Lean, run. The same with `const c = yield* Effect.succeed(b); return c._tag` in a `gen`, with `flatMap`, with `Effect.flatMap(e, (n) => Effect.succeed(b))`, with `Effect.succeed(t ? b : a)`, with a field `b.q`, with a name `const c = b`, and with `b: B | undefined` claimed `A | undefined`. `isBA(b) ? Effect.fail(b) : null` is emitted at the error type `Record_UA` the same way.
+  - Module rejected by Lean ("Application type mismatch"): `Effect.succeed(s)` and `Effect.fail(s)` after `isA(s)`; `Effect.succeed(b)` after `isX(b)`, whether `z` is read or only `v`; `Effect.succeed(x)` of an `x: KS` after `isK(x)`, and of an `x: boolean | B` claimed `KA` or narrowed and claimed `X`.
+  - Right already: `Effect.sync(() => s)`, `Effect.map(e, () => b)`, `Effect.succeed({ q: b })`, `Effect.succeed([b])`, a `return` of a `gen`, `Effect.succeed(xs)` after `xs.every(isA)`.
+- [ ] **F7 (same cause): the argument of an external library call at no typed flow site** (`emitArgs`, `library-args.ts`: "an argument at no typed site keeps its own type"). `isX(b) ? Array.of(b)[0]?.z ?? 1 : 0` is emitted on a list of `Record_B`: Lean says "Invalid field `z`", with the generated `External.lean`, and the module is lost. `isA(s) ? Array.of(s)[0]?._tag` passes the `Record_S` with no check of the tag and then answers "A" for any tag; `isBA(b)` likewise.
+  - Expected for both: the argument lands at the type the call takes it at (the channel, or its own type where the callee has no typed parameter), so that the rule of F1, F2 and F4 checks the tag, or refuses at the function. Better one rule for every value without a flow site than one per call. `packages/translate/src/effect.ts` is not in `touches`: amend them (§6.3) if the fix is there. Look at the other callers of `emitExpr` with no landing type (`effect.ts` lines 205, 261, 269, 277, 413, 414) for the same gap.
+- [ ] A row for each, killed by a mutant of its rule. The rows of an `Effect` run the computation, as the ones above were: `match e.run with | some (.ok e) => (e ()).run`.
+- Re-run: `npx vitest run packages/translate/test/field-added-by-predicate.test.ts` → exit 0, 4 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files identical; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan.mjs --touches-diff T-P6-223` → exit 0; no tracker in the diff. Not run: the package suite and the pre-merge gate (no approval).
+- Probes: the seven modules of the last round and six new ones (about 280 new functions: unions of kinds in every statement form, functions, nested records, asserts, library calls, effects), each function that is emitted run in Node and in real Lean. No wrong value outside F6 and F7. On `main` the functions of F6 are wrong too: no regression.
+- Reviewer mutants: 9 applied, 9 killed (parameter direction, rest list, library arguments, members of a union of kinds, `heldKinds`, the step of the record member, `assertedType`, `apart`, the refusal of a function).
+- Deviation accepted: `kindsPassed` at `TSL-E500`. `return isK(x) ? x : false` as a model failure for a false tag: accepted. T-P6-225 and T-P6-232 are separate causes.
+- Next rebase: `fixtures/README.md` conflicts with T-P6-214, append-only.
+- Baseline-only: n/a. train: no.
