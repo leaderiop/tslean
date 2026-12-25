@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/narrowing-filters.test.ts"
   - "packages/translate/test/fixtures/narrowing-filters/refused.ts"
   - "packages/translate/test/mutation-expr-s07.test.ts"
+  - "packages/translate/test/facade.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
