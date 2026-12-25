@@ -42,7 +42,7 @@ const ROWS: readonly Rows[] = [
   { fns: ["byNumber"], args: product([0, 1], PAYLOADS) },
   { fns: ["oneKey"], args: product(["a"], PAYLOADS) },
   { fns: ["mixedWhole", "mixedKind", "mixedText", "mixedNumber", "mixedNotUndefined", "mixedIsUndefined", "mixedIsNull"], args: product(KEYS, PAYLOADS, TEXTS) },
-  { fns: ["mixedSize", "mixedMapped"], args: product(KEYS, PAYLOADS, [[], ["x", null]]) },
+  { fns: ["mixedSize", "mixedMapped", "mixedSecond"], args: product(KEYS, PAYLOADS, [[], ["x", null]]) },
   { fns: ["mixedOptionalSize"], args: product(KEYS, PAYLOADS, [undefined, [], ["x", null]]) },
   { fns: ["lists"], args: product(KEYS, [[], ["x", null]]) },
   { fns: ["pickKind", "pickPresent", "pickChain"], args: product(KEYS, TEXTS) },

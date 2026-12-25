@@ -43,6 +43,8 @@ export function mixedIsUndefined(k: K, v: unknown, s: string | undefined): unkno
 export function mixedIsNull(k: K, v: unknown, s: string | undefined): unknown { const t: M = { a: v, b: s }; return t[k] === null ? t[k] : "not null" }
 export function mixedSize(k: K, v: unknown, xs: readonly unknown[]): number { const t: { readonly a: unknown; readonly b: readonly unknown[] } = { a: v, b: xs }; return Array.isArray(t[k]) ? t[k].length : -1 }
 export function mixedMapped(k: K, v: unknown, xs: readonly unknown[]): string[] { const t: { readonly a: unknown; readonly b: readonly unknown[] } = { a: v, b: xs }; return Array.isArray(t[k]) ? t[k].map((x) => typeof x) : [] }
+/** The `unknown` field is not the first one the key names. */
+export function mixedSecond(k: K, v: unknown, xs: readonly unknown[]): string[] { const t: { readonly a: readonly unknown[]; readonly b: unknown } = { a: xs, b: v }; return Array.isArray(t[k]) ? t[k].map((x) => typeof x) : [] }
 export function mixedOptionalSize(k: K, v: unknown, xs: readonly unknown[] | undefined): number { const t: { readonly a: unknown; readonly b: readonly unknown[] | undefined } = { a: v, b: xs }; return Array.isArray(t[k]) ? t[k].length : -1 }
 
 // --- the fields hold `unknown` values, or none ----------------------------------------------------------------------------
