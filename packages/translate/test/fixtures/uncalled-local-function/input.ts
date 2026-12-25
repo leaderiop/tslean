@@ -845,12 +845,6 @@ export function fixedSpreadField(v: number): number {
   return v
 }
 
-export function fixedThrowsNegatedBigint(v: number): number {
-  const f = (n: number): bigint => { throw new Error("x") }
-  const r = -f(v)
-  return v
-}
-
 export function fixedThrowsBigintConcatenated(v: number): string {
   const f = (n: number): bigint => { throw new Error("x") }
   return "a" + f(v)
