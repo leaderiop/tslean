@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.114 |
+> | Revision | 1.115 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.115 (2026-12-25): CCR-EL-388 — T-P6-176 (TSL-C3) narrows `TSL-E512`, no new code: a map lands in a map of the same keys and the same kind (an ES `Map`, or a string-keyed plain object) value by value, its entries in their order (`new Map([["k", { _tag: "A", a: n }]])` at `ReadonlyMap<string, U>`, `Map<string, number>` into `ReadonlyMap<string, number \| null>`). Refused as before: a map whose values have no conversion or would gain a field (nothing checks a map's values for an excess key), and an object literal at a `Record<string, V>`. |
 > | Change History | 1.114 (2026-12-25): CCR-EL-386 — T-P6-166 (TSL-C3; EL-COMP-016 revision 1.29) narrows `TSL-E512`, no new code: a tuple lands in a tuple type of the same length member by member (`[{ _tag: "A", a: n }, n]` at `readonly [U, number]`, `[number, string]` into `[number \| undefined, string]`), where only a member at `unknown` was converted. Refused as before: a tuple into an array, and a tuple with a member that has no conversion. The row's example is a tuple at an array type; its former one is now emitted. |
 > | Change History | 1.113 (2026-12-25): CCR-EL-385 — T-P6-168 widens `TSL-E113`, no new code: a `Set` or `ReadonlySet` of `undefined`, `null`, an option of a primitive (`number \| undefined`) or `bigint` is refused where the type is mapped, as such a map key is. A set of an option of an object stays `TSL-E304`, as a set of objects. The elements were read as strings, so `[...s]` and `for (const x of s)` over a non-empty set were empty in the emitted Lean. |
 > | Change History | 1.112 (2026-12-24): CCR-EL-381 — T-P6-109 (TSL-C3; ADR-EL-001; EL-COMP-018 revision 1.8) narrows `TSL-E117` and `TSL-E108`, no new code. String and number literals beside exactly one record, with or without a `Date` (`"full" \| "long" \| Style`, `1 \| 2 \| Style`), are the union of CCR-EL-376 and no longer `TSL-E117`. Refused `TSL-E117` as before: literals beside two records with no tag, an array and a record, a `Map`, a function, and a string `enum` beside a record. Refused `TSL-E103`: a record a literal is assignable to (`"a" \| { readonly length: number }`, `TSL-E117` before) and, as before, a bigint literal. `string & {}` is `string`, alone (`TSL-E108` before) and with string literals beside it (`TSL-E103` before). |
@@ -535,7 +536,8 @@ module that emits a conversion: identity, a record rebuilt field by field, a
 variant injected into its union (the variant record of the union itself, or a
 separately declared record rebuilt as the variant its discriminant names), an
 option (`some`, `none`, `Option.map`), an array element-wise, a tuple member by
-member into a tuple of the same length (CCR-EL-386), a function value
+member into a tuple of the same length (CCR-EL-386), a map value by value into a
+map of the same keys unless a value would gain a field (CCR-EL-388), a function value
 adapted over the parameters it declares (parameters contravariant, the result
 covariant), and the unwrap of an `assumeCast` over an option, `Option T` → `T`,
 whatever its assumption: the non-null assertion `x!` (`nonNull`) and the cast
@@ -568,7 +570,7 @@ Negative tests: `packages/translate/test/convert.test.ts`,
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, tuple, function value, the unwrap of `x!` or `x as T`, the union-arm projection of `s as V`) can turn into it. | `const xs: readonly number[] = pair` with `pair: readonly [number, number]` | Give the value the declared type (build it where it is declared), or change the declared type. |
+| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, tuple, map, function value, the unwrap of `x!` or `x as T`, the union-arm projection of `s as V`) can turn into it. | `const xs: readonly number[] = pair` with `pair: readonly [number, number]` | Give the value the declared type (build it where it is declared), or change the declared type. |
 
 `TSL-E513`–`TSL-E599` are reserved for the translator lane and MUST NOT be
 emitted until registered here.

@@ -36,6 +36,7 @@ import type { TypeofUnionDecl } from "./typeof-unions.ts"
  *  - `void | undefined` → `void`: the value is discarded (no caller reads a `void` value, T-FLOW-28);
  *  - array → array, element-wise (`List.map`);
  *  - tuple → tuple of the same length, member by member (T-P6-166);
+ *  - map → map of the same keys, value by value, in the same order (T-P6-176);
  *  - `fn` → `fn`: parameters converted contravariantly, the result covariantly, over the parameters the VALUE
  *    declares (a 1-parameter callback at a 3-parameter calling type is never expanded to 3);
  *  - the unwrap at an `assumeCast`, `Option T` → `T`, under its ASSUMED id: the non-null assertion `x!` (`a:nonNull.N`) and
@@ -414,11 +415,14 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   // tuple into an array has no conversion: it is a product, not a list.
   if (dst.k === "tuple" && src.k === "tuple" && dst.elems.length === src.elems.length) return tupleIntoTuple(src, dst, scope, depth, calling)
 
+  if (dst.k === "map" && src.k === "map") return mapIntoMap(src, dst, scope, depth, calling)
+
   if (dst.k === "fn" && src.k === "fn") return etaFunction(src, dst, scope, depth, calling)
 
   return undefined
 }
 
+type MapType = Extract<TsirType, { readonly k: "map" }>
 type TupleType = Extract<TsirType, { readonly k: "tuple" }>
 
 /** Whether every Lean term of `type` names its whole type. A bare `none` leaves the payload of an option open, and a lambda
@@ -442,6 +446,28 @@ function namesItsType(type: TsirType, scope: DeclarationScope): boolean {
   }
 }
 
+/** Types a term as `type` where the term may not say it ({@link namesItsType}). */
+const typedAs = (type: TsirType, scope: DeclarationScope): ((term: string) => string) => (namesItsType(type, scope) ? (term) => term : (term) => `(${term} : ${tyOf(type, scope)})`)
+
+/** A map into a map of the same keys, of the same kind (an ES `Map`, or a string-keyed plain object): each value lands in the
+ * target's value type, the entries kept in their order (T-P6-176). The result is another Lean value, never a second name of one
+ * JavaScript map that is written later: the front end refuses that write (`TSL-E313`). A value that would gain a field as
+ * `none` has no conversion: front `missingOnWidening` does not look into a map, so nothing would check it for an excess key. */
+function mapIntoMap(src: MapType, dst: MapType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  if (src.plain !== dst.plain || plan(src.key, dst.key, scope, depth + 1, calling) !== "identity") return undefined
+  const value = plan(src.value, dst.value, scope, depth + 1, calling)
+  if (value === undefined || value === "identity") return value
+  if (value.absent.length > 0) return undefined
+  const [from, into] = [typedAs(src, scope), typedAs(dst, scope)]
+  return {
+    apply: (term) => {
+      const p = scope.names.fresh("p")
+      return into(`(TsLean.JsMap.mk (_root_.List.map (fun ${p} => (${p}.1, ${value.apply(`${p}.2`)})) (TsLean.JsMap.entriesOf ${from(term)})))`)
+    },
+    absent: [],
+  }
+}
+
 /** A tuple into a tuple of the same length: each member lands in the target's member at its place, under one `match` on the
  * Lean product (`a × b × c` is `a × (b × c)`, which the anonymous constructor pattern spells flat), so the tuple is
  * evaluated once. `undefined` when a member has no conversion. The one member of a `[T]` is the Lean value itself. */
@@ -461,8 +487,7 @@ function tupleIntoTuple(src: TupleType, dst: TupleType, scope: DeclarationScope,
   }
   // Each side is typed where a term may not say it: a pattern needs the whole type of what it matches, and a member that lands
   // as a bare `none` names no payload to a `let` that holds the tuple.
-  const typed = (type: TupleType): ((term: string) => string) => (namesItsType(type, scope) ? (term) => term : (term) => `(${term} : ${tyOf(type, scope)})`)
-  const [from, into] = [typed(src), typed(dst)]
+  const [from, into] = [typedAs(src, scope), typedAs(dst, scope)]
   if (members.length === 1) return { apply: (term) => into(landed(0, term)), absent }
   return {
     apply: (term) => {

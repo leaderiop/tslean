@@ -3,7 +3,7 @@ id: T-P6-176
 title: "A `Map` built from entries of one variant is refused at a map of the union (TSL-E512)"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf161-impl-T-P6-176
 claimed_at: 2026-12-25T04:02Z
 size: S

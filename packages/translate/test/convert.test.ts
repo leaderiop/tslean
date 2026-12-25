@@ -94,7 +94,9 @@ function applied(c: Conversion, s: DeclarationScope): string {
 }
 
 const NOTE_NONE = "note := none"
-const mapOf = (value: TsirType): TsirType => ({ k: "map", key: STR, value }) as TsirType
+const mapOf = (value: TsirType, key: TsirType = STR): TsirType => ({ k: "map", key, value }) as TsirType
+/** `Record<string, value>`: a string-keyed plain object. */
+const plainOf = (value: TsirType): TsirType => ({ k: "map", key: STR, value, plain: true }) as TsirType
 /** `Result<number, never>`, whose Lean term may leave the error type open. */
 const RESULT = { k: "lib", model: "pkg:effect/Result#Result", args: [NUM, { k: "lib", model: "lib:ts/never#type", args: [] }] } as TsirType
 /** The Lean type of `(n: number) => number` in the probe's scope. */
@@ -137,6 +139,11 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "a tuple with a function", from: tuple(fn([NUM], NUM), R("VarA")), to: tuple(fn([NUM], NUM), R("Tag")), lean: `(match (v : (${FN} × TsLeanCorpus.Input.Record_VarA)) with | (e_1, e_2) => ((e_1, (TsLeanCorpus.Input.Union_Tag.A e_2)) : (${FN} × TsLeanCorpus.Input.Union_Tag)))`, absent: [] },
     { name: "a tuple of one nil is typed", from: tuple(NIL), to: tuple(option(R("Tag"))), lean: "(none : ((Option TsLeanCorpus.Input.Union_Tag)))", absent: [] },
     { name: "a tuple of one member is its member", from: tuple(R("Src")), to: tuple(R("Dst")), lean: `(let x := v; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))`, absent: ["[].note"] },
+    // maps (T-P6-176): value by value, the keys and their order kept, typed where no value names the whole type
+    { name: "map → map value by value", from: mapOf(R("VarA"), NUM), to: mapOf(R("Tag"), NUM), lean: "(TsLean.JsMap.mk (_root_.List.map (fun p_1 => (p_1.1, (TsLeanCorpus.Input.Union_Tag.A p_1.2))) (TsLean.JsMap.entriesOf v)))", absent: [] },
+    { name: "a string-keyed plain object into another", from: plainOf(R("VarA")), to: plainOf(R("Tag")), lean: "(TsLean.JsMap.mk (_root_.List.map (fun p_1 => (p_1.1, (TsLeanCorpus.Input.Union_Tag.A p_1.2))) (TsLean.JsMap.entriesOf v)))", absent: [] },
+    { name: "a map of options: the map read and the map built are typed", from: mapOf(option(R("VarA"))), to: mapOf(option(R("Tag"))), lean: "((TsLean.JsMap.mk (_root_.List.map (fun p_1 => (p_1.1, (_root_.Option.map (fun x => (TsLeanCorpus.Input.Union_Tag.A x)) p_1.2))) (TsLean.JsMap.entriesOf (v : (TsLean.JsMap (Option TsLeanCorpus.Input.Record_VarA)))))) : (TsLean.JsMap (Option TsLeanCorpus.Input.Union_Tag)))", absent: [] },
+    { name: "a map of maps", from: mapOf(mapOf(R("VarA"))), to: mapOf(mapOf(R("Tag"))), lean: "(TsLean.JsMap.mk (_root_.List.map (fun p_1 => (p_1.1, (TsLean.JsMap.mk (_root_.List.map (fun p_2 => (p_2.1, (TsLeanCorpus.Input.Union_Tag.A p_2.2))) (TsLean.JsMap.entriesOf p_1.2))))) (TsLean.JsMap.entriesOf v)))", absent: [] },
     // functions
     { name: "fn: a 1-parameter value at a 1-parameter calling type, parameter contravariant", from: fn([R("Dst")], NUM), to: fn([R("Src")], NUM), lean: `(fun p_1 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(param 1).note"] },
     { name: "fn: the result is covariant", from: fn([], R("Src")), to: fn([], R("Dst")), lean: `(fun () => v () >>= fun r_1 => pure (let x := r_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(result).note"] },
@@ -200,6 +207,7 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "a union into itself", from: R("Tag"), to: R("Tag") },
     { name: "a tuple and a readonly tuple of members of one Lean type", from: tuple(lit("x"), R("Src")), to: { k: "tuple", elems: [STR, R("SrcTwin")], readonly: true } },
     { name: "a tuple whose only other member type is a function of fewer parameters", from: tuple(fn([NUM], NUM), STR), to: tuple(fn([NUM, NUM], NUM), STR) },
+    { name: "a map whose value type is a function of fewer parameters", from: mapOf(fn([NUM], NUM)), to: mapOf(fn([NUM, NUM], NUM)) },
     { name: "option → option of the same payload", from: option(R("Src")), to: option(R("Src")) },
     { name: "fn → fn of the same types", from: fn([R("Src")], NUM), to: fn([R("Src")], NUM) },
     { name: "fn: a value of fewer parameters than its calling type, nothing to convert", from: fn([NUM], NUM), to: fn([NUM, NUM, NUM], NUM) },
@@ -222,6 +230,12 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "a tuple into a shorter tuple", from: tuple(R("VarA"), NUM, NUM), to: tuple(R("Tag"), NUM), detail: /\[VarA, num, num\] → \[Tag, num\] has no conversion/ },
     { name: "a tuple into a longer tuple", from: tuple(R("VarA"), NUM), to: tuple(R("Tag"), NUM, NUM), detail: /\[VarA, num\] → \[Tag, num, num\] has no conversion/ },
     { name: "a tuple into an array", from: tuple(NUM, NUM), to: array(NUM), detail: /\[num, num\] → num\[\] has no conversion/ },
+    { name: "a map whose values have no conversion", from: mapOf(R("Src")), to: mapOf(R("Strict")), detail: /Map<str, Src> → Map<str, Strict> has no conversion/ },
+    { name: "a map whose values would gain a field (no exactness check reads a map's values)", from: mapOf(R("Src")), to: mapOf(R("Dst")), detail: /Map<str, Src> → Map<str, Dst> has no conversion/ },
+    { name: "a map whose values would gain a field below them", from: mapOf(array(R("Src"))), to: mapOf(array(R("Dst"))), detail: /Map<str, Src\[\]> → Map<str, Dst\[\]> has no conversion/ },
+    { name: "a map into a map of other keys", from: mapOf(R("VarA"), NUM), to: mapOf(R("Tag")), detail: /Map<num, VarA> → Map<str, Tag> has no conversion/ },
+    { name: "a map into a map whose keys need a conversion", from: mapOf(R("VarA")), to: mapOf(R("Tag"), option(STR)), detail: /Map<str, VarA> → Map<str \| undefined, Tag> has no conversion/ },
+    { name: "an ES map into a plain object", from: mapOf(R("VarA")), to: plainOf(R("Tag")), detail: /Map<str, VarA> → Map<str, Tag> has no conversion/ },
     { name: "a function value that declares more parameters than its calling type", from: fn([NUM, NUM], NUM), to: fn([NUM], NUM), detail: /\(num, num\) => num → \(num\) => num has no conversion/ },
     { name: "an option into its payload where no assertion unwraps it", from: option(R("Src")), to: R("Src"), detail: /Src \| undefined → Src has no conversion/ },
     { name: "a boolean into a number", from: BOOL, to: NUM, detail: /bool → num has no conversion/ },
