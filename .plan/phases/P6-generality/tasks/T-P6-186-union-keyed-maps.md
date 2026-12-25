@@ -12,10 +12,14 @@ depends_on: [T-P6-181]
 human_gate: null
 touches:
   - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/naming.ts"
   - "packages/translate/test/union-keyed-maps.test.ts"
   - "packages/translate/test/fixtures/union-keyed-maps/**"
   - "packages/translate/test/collection-constructors-annotated.test.ts"
+  - "packages/translate/test/fixtures/collection-constructors-annotated/**"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/015-jscollections-semantics.md"
+  - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
