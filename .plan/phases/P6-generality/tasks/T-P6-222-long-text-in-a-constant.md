@@ -20,6 +20,9 @@ touches:
   - "packages/translate/test/mutation-stmt-constants.test.ts"
   - "packages/translate/test/constant-initialiser-17.test.ts"
   - "packages/translate/test/constant-from-plain-object.test.ts"
+  - "lean/TsLean/Map.lean"
+  - "proof/TsLeanProofs/PredicateAgreement.lean"
+  - "proof/TsLeanProofs/PermissionKey.lean"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
