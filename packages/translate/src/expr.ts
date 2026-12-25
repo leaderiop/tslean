@@ -41,7 +41,8 @@ import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./
  *            monadic only when `arr` or `index` is, or when the read is narrowed: the node's type is neither an
  *            option nor nil (`!(isOptionType(type) || isNilType(type))`), so the option is unwrapped with the failing
  *            `getDM`. An element of `unknown` values is the carrier, its absent value `.undef`: monadic only when read at
- *            a kind the checker narrowed it to (T-P6-100). A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
+ *            a kind the checker narrowed it to (T-P6-100). A tuple read is a projection, monadic through its operands,
+ *            `tupleReadNarrows`, or the same kind of a member of type `unknown` (T-P6-149).
  *            A read (a local, a constant, a field, an index) of an option of a union the checker narrowed (its kinds, or its
  *            variant) binds its payload's narrowing too (`narrowedPayload`, T-P6-97, T-P6-140), decided from the declared
  *            type of the place, not here; so does a present tuple member of such a union, or of a tagged union read
@@ -100,8 +101,11 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       return true
     case "index":
       // A tuple read (through aliases, like `emitIndex`) is the pure projection of a product: it binds only through its
-      // operands, or through the unwrapping of an optional member read at its narrowed type (`getDM`).
-      if (tupleOfType(expr.arr.type, decls) !== undefined) return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls)
+      // operands, or through the narrowing of the member (`getDM`): an optional one read at its value type, or one of type
+      // `unknown` read at a kind.
+      if (tupleOfType(expr.arr.type, decls) !== undefined) {
+        return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls) || (readsCarrierMember(expr, decls) && !isUnknownType(expr.type))
+      }
       // A property read of an `unknown` value is the fallible `getProp` (T-P0-45).
       if (isUnknownType(expr.arr.type)) return true
       // The read itself is pure (`getIndex` / `get`: an `Option`). It binds only through
@@ -118,6 +122,14 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
     default:
       return false
   }
+}
+
+/** Is `t[k]` a read of a tuple's member of type `unknown` (T-P6-149)? The member always exists, so the read is the carrier
+ * itself; the node's type may be a kind the checker narrowed the read to. Aliases are followed. */
+function readsCarrierMember(expr: Extract<TsirExpr, { readonly k: "index" }>, decls: TypeDecls): boolean {
+  if (expr.index.k !== "lit" || typeof expr.index.value !== "number") return false
+  const member = tupleOfType(expr.arr.type, decls)?.elems[expr.index.value]
+  return member !== undefined && isUnknownType(unaliased(member, decls))
 }
 
 /** Whether a `rel` operand is a string (a `string`, a string literal, a string enum, through aliases; a union of primitive
@@ -2314,7 +2326,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   return presentNarrowed(expr, { bindings: [...bindings, some.binding], doc: ident(some.name) }, ctx)
 }
 
-/** An element or property that is the `unknown` carrier, at the type it is read: the carrier itself, or the kind the
+/** An element, a tuple member or a property that is the `unknown` carrier, at the type it is read: the carrier itself, or the kind the
  * checker narrowed the read to (`typeof xs[0] === "string" ? xs[0].length : 0`), extracted as from a local declared
  * `unknown` (`narrow`), a wrong narrowing a model failure. */
 function carrierAt(read: Emission, useType: TsirType, ctx: DeclarationScope): Emission {
@@ -2464,6 +2476,7 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
   const arr = emitExpr(expr.arr, ctx)
   const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
+  if (readsCarrierMember(expr, declsOf(ctx))) return carrierAt({ bindings: arr.bindings, doc: read }, expr.type, ctx)
   if (!tupleReadNarrows(expr, declsOf(ctx))) return presentNarrowed(expr, { bindings: arr.bindings, doc: read }, ctx)
   // A `T | null | undefined` member (`TsLean.Nilable`, T-P6-56, review F1) read where the checker narrowed away one nil:
   // the option of the other, as for a local (`narrow`) or a record field.

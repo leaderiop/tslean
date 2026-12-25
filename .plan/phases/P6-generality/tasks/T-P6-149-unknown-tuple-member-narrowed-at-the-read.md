@@ -3,7 +3,7 @@ id: T-P6-149
 title: "A tuple member of type `unknown` narrowed where it is read: `typeof t[0] === \"string\" ? t[0].length : 0` emits ill-typed Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf153-impl-T-P6-149
 claimed_at: 2026-12-25T02:12Z
 size: S
