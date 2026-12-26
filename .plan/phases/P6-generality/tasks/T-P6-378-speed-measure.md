@@ -48,3 +48,6 @@ The study expects one task about 1.3 times faster and about twice the finished w
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T20:33Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- Compare with the table "Target: ten times" of D-33. For each row that is missed: the largest remaining cause, with its share, filed as a task.

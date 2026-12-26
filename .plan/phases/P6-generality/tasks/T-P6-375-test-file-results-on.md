@@ -55,3 +55,6 @@ In three days agents ran test files 11,774 times by name, 893 different files.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T20:33Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- Target (D-33, owner): the test part of the check of main takes 3 minutes for the middle change, against 27. Report the distribution over the last 100 merges, and name the ten test files that cost most in what is left.

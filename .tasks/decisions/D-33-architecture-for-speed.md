@@ -63,3 +63,16 @@ Of 32 threads, 25.3 were busy, 20.7 of them ours: the TypeScript checker 8.8 (ab
 | Lint, type check, git hooks | no lint step and no hooks exist; type check 0.1 core | nothing to win |
 | Lean compiler | 0.7 core | nothing now |
 | Fewer full checks of main | saves up to 5.5 cores, finds a red main later | no: T-P6-375 makes each one cheaper instead |
+
+## Target: ten times (owner, 2026-12-26: "we should make faster 10 times")
+
+| What | On 2026-12-26 | Target |
+|---|---|---|
+| Test part of the check of main, middle change | 27 min | 3 min |
+| Processor seconds of tests per merged change, middle change | about 10,000 | 1,000 |
+| Tests of one task's own change, first answer | not measured yet | under 10 s |
+| Finished tasks per day | 75 on the best day | as high as the freed processor allows; measured, not promised |
+
+The first three are waiting time and can fall ten times. One task from claim to merge cannot through tools alone: 52 % of an agent's time is thinking, so with every wait at zero it is 1.9 times faster. Affected tests, recorded TSIR and the stress lane reach 33 % in the replay, not 10 %. The rest has to come from the open checker, smaller front-end layers and cheaper tests; if the measure shows a gap, the slowest remaining cause gets a task of its own.
+
+The rule of this decision stays: no test is removed or weakened to reach a number.
