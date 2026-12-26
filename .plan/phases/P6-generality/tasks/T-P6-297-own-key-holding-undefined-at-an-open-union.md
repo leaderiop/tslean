@@ -3,12 +3,12 @@ id: T-P6-297
 title: "An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node"
 phase: P6
 lane: front
-status: claimed
+status: blocked
 owner: wf195-impl-T-P6-297
 claimed_at: 2026-12-26T10:55Z
 size: S
 priority: critical-path
-depends_on: []
+depends_on: [T-P6-293]
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
