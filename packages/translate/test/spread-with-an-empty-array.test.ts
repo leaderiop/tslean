@@ -8,7 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-263: an object literal that holds an empty list is the record its place demands, with a spread as without one. Every row
  * runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, in the real
@@ -115,10 +115,9 @@ async function fixture(): Promise<Emitted> {
 }
 
 const probe = (e: Emitted, guards: readonly string[]): string => {
-  const shape = (name: string): string => e.text.match(new RegExp(`^abbrev Record_${name} := (\\S+)$`, "m"))?.[1] ?? `Record_${name}`
   // A record that holds a map, and a tagged union, is compared by a `BEq` derived here.
-  const compared = [shape("Table"), shape("WideTable"), shape("Box"), ...e.mod.types.filter((each) => each.k === "union").map((each) => e.names.ref(each.id, each.k))]
-  return [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for TsLean.JsMap", ...compared.map((name) => `deriving instance BEq for ${name}`), ...guards].join("\n")
+  const compared = ["Record_Table", "Record_WideTable", "Record_Box", ...e.mod.types.filter((each) => each.k === "union").map((each) => e.names.ref(each.id, each.k))]
+  return [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for TsLean.JsMap", derivingInstance("BEq", compared, e.text), ...guards].join("\n")
 }
 
 function guardFor(name: string, args: Args, node: unknown, e: Emitted): string {
