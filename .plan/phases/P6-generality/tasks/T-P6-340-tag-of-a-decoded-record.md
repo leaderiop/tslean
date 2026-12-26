@@ -3,7 +3,7 @@ id: T-P6-340
 title: "`JSON.parse(s) as A` decodes a record without its tag: a text with `\"_tag\":\"Q\"`, or with no tag, is the variant `A` in Lean, a silent wrong value"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf196-impl-T-P6-340
 claimed_at: 2026-12-26T16:43Z
 size: S
@@ -61,9 +61,9 @@ With `t = "Q"` Node gives `"Q"`, `"Q"`, `"no"` and `undefined`; real Lean gives 
 3. Look at every other place a library row builds a program record from a value that is no TSIR expression, and say in the handoff what each does with a tag.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/json-parse-of-a-tag.test.ts` → exit 0, red before the change
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/json-parse-of-a-tag.test.ts` → exit 0, red before the change
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -71,3 +71,27 @@ With `t = "Q"` Node gives `"Q"`, `"Q"`, `"no"` and `undefined`; real Lean gives 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:48Z · wf196-impl-T-P6-340 · in-progress → review
+- Did: `lean/TsLean/Lib/Json.lean`: `dTag`, the decoder of one value and no other, with six `#guard`s. `forms.ts`: a `TypeResolver` may say the tags a reader takes from a type (`tags`), and the shape of a record carries them; absent means "not known". `expr.ts`: the call of a row hands it `recordTags`, unchanged and still the one owner of the rule. `adapters/json.ts`: `decoderOf` compares each tag, under `dField`, before it reads the fields; a record whose tags are not known has no emission (`TSL-E500`), so the check cannot be lost silently. New test and fixture, `adapter-json.test.ts` says that its record has no tag, a provenance row, a `SPAWNING_TESTS` entry.
+- Acceptance, on c76c3bb1d (base 0a8ea1221), lean 4.34.0:
+  - `npx vitest run packages/translate/test/json-parse-of-a-tag.test.ts` → exit 0, 7 passed. Red before: with the change of `packages/*/src` and `lean/` taken out, 4 failed, and Lean rejects 100 of the `#guard`s.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Tests: 23 files, 658 passed, exit 0: the new test, `adapter-json` (translate, front), `facade`, `lean-reserved-names`, `text-cast-to-a-tag`, `unsound-programs`, `mutation-forms`, `mutation-facade*`, `mutation-expr-s*`, `vitest-projects`, `suite-record`, `translate-form-guard`, cli `scale-bound` and `pipeline`. The guards, `tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 267 passed. `packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-340` (13 paths, all inside), `check-lean-axioms TsLean`, and `--check` of the goldens, corpus, loop examples, tokens and grids → exit 0. `run-check --step` of the static steps of §9.2 rule 3 and 71, 73 → exit 3, its pass; 72, 75, 76 with `TSL_PARTIAL_OK=1` → exit 0.
+- Baseline-only: yes (no failing test in what was run)
+- Mutations, 11 of 11 killed. By `json-parse-of-a-tag.test.ts`, unless said: `recordTags` not handed to the row; no tag handed; the comparison left out of the decoder; the row's refusal without tags; `decoderOf`'s refusal without tags; only the first tag compared; a text compared as a boolean and the reverse; a tag name with a lone surrogate; the shape without its tags. The row's refusal without Lean names → `adapter-json.test.ts`. `dTag` that takes any value → the `#guard`s of `Json.lean`.
+- Regenerated artifacts: unchanged. The digest, generated again, is byte-identical.
+- Hub `packages/translate/src/expr.ts`: clean with T-P6-293 (`git merge-tree`). Hub `packages/tsir/src/builtins/forms.ts`: no other holder.
+- Accepted programs lost: none. A run whose text has another tag, or none, is now the model failure `unsupported` where it was a wrong value.
+- Other places that build a program record from a value that is no TSIR expression (instruction 3):
+  - `JSON.parse(s)` at `unknown`: a cast (`as unknown as A`) is refused (`TSL-E101`), a type predicate to `A` too (`TSL-E305`), an annotation without a cast (`TSL-E100`). In a module constant a parse has no reference run (`TSL-E502`).
+  - `Object.fromEntries(…) as unknown as A` → `TSL-E101`; `structuredClone(…) as A` → `TSL-E213`; a declared external that returns `A`, called with a text → `TSL-E217` in the probe.
+  - `Object.assign` and `Object.freeze` are opaque externals: the tag of a literal argument is checked where the literal is made (T-P6-243), and the result is held as a record with its `_tag` field, or taken at its type.
+  - A literal field that no variant leaves out (a record of no union, one that lands at a union, a variant of two unions told apart by two fields) has no decoder: `TSL-E100`, before and after. A record whose `_tag` is a `string` keeps Node's value.
+  - The value codec of the DRT gate drops a wrong tag at the type of a variant: filed as T-P6-352.
+- Flakes: none
+- Deviations: 1. `touches` +`packages/translate/src/expr.ts` and +`packages/translate/test/adapter-json.test.ts`, in the claim: `recordTags` is there and only the call of the row has its declarations. 2. The task asks for Node's value from "a record that has a tag as a field and lands at a union"; that program is refused, and the test says so. 3. The draft was made before the claim, while the hub `expr.ts` was full; everything above but the red run was run again after the claim.
+- Open: T-P6-352, which T-P6-316 and T-P6-EXIT wait on.
+- Next: a row that builds a record of the program reads `types.tags`.
