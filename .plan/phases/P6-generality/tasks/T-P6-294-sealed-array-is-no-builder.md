@@ -3,7 +3,7 @@ id: T-P6-294
 title: "`push`, `pop` and `sort` on a sealed or frozen local array complete in the model, and Node throws"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf191-impl-T-P6-294
 claimed_at: 2026-12-26T10:45Z
 size: S

@@ -1,7 +1,7 @@
 import { exprParts, isPrimitiveType, placeExprs, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
-import { freshnessWitness, isFreshStorage, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
+import { freshnessWitness, isFreshStorage, isWritableStorage, restrictsItsOperand, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
@@ -17,7 +17,8 @@ import { localSourceName } from "./context.ts"
  *
  * The rule is the sound minimum. A call to a receiver-mutating built-in
  * (the catalogue's `writes` fact, verified against ECMA-262) is accepted only when the
- * mutated operand is FRESH STORAGE (`isFreshStorage`, `value-sources.ts`): it allocates
+ * mutated operand is FRESH STORAGE the call can still write (`isWritableStorage`, `value-sources.ts`;
+ * `Object.freeze`, `seal` and `preventExtensions` accept any fresh storage, `isFreshStorage`): it allocates
  * the value the call mutates, or it IS (through a conditional, a logical operator, a
  * cast, or a mutator that returns its operand) fresh storage, so no name, parameter,
  * field or other expression can observe the update: an array literal (spread
@@ -31,7 +32,8 @@ import { localSourceName } from "./context.ts"
  * shape that fixture has, and it is refused. Everything that is not provably
  * fresh is refused: a local, a parameter, a field or element reached through
  * either, a module constant, the result of a user call, a conditional with a
- * shared branch; the message names the source (`freshnessWitness`).
+ * shared branch; the message names the source (`freshnessWitness`). So is a write of storage that
+ * `Object.freeze`, `seal` or `preventExtensions` returned (T-P6-294): JavaScript throws there.
  *
  * Walked with the total visitor (`@ts-lean/tsir` (`walk.ts`)): a call inside a condition, a
  * loop header, a lambda body, an object field or a `genBlock` is seen as well
@@ -45,18 +47,20 @@ export interface ReceiverMutation {
   readonly operand: TsirExpr | null
   /** How the operand is described in the message. */
   readonly what: string
+  /** The operand is fresh storage, or a local that holds one, which a call restricted (`Object.seal([1])`, T-P6-294). */
+  readonly restricted: boolean
 }
 
 /** The lowering's reading of a user call's result (T-P6-75): it judges one declaration before the program is whole, so
- * it reads every user call as a fresh result, PROVISIONALLY. A builder admitted on that reading only is re-judged once
- * the program is whole, by {@link provisionalBuilderRefusals} under the program's `freshResults` (`ownership/local.ts`),
+ * it reads every user call as a fresh result the program can write, PROVISIONALLY. A builder admitted on that reading only is re-judged once
+ * the program is whole, by {@link provisionalBuilderRefusals} under the program's `writableResults` (`ownership/local.ts`),
  * from `extract.ts`: a callee that is not in that set (a function value, a function the program does not hold, a
- * function that may keep or share what it returns) refuses the declaration `TSL-E313` there. */
+ * function that may keep or share what it returns, or that returns it sealed) refuses the declaration `TSL-E313` there. */
 export const PROVISIONAL_FRESH_RESULTS: FreshResults = { has: () => true }
 
-/** Every receiver-mutating call in `root` whose mutated operand is not fresh
- * storage (`isFreshStorage`, `value-sources.ts`), in walk order. `params` are the ids of the function's parameters
- * (they only sharpen the message). `fresh` is the user calls with a fresh result the builder rule reads
+/** Every receiver-mutating call in `root` whose mutated operand is not fresh storage it can write
+ * (`isWritableStorage`, `value-sources.ts`), in walk order. `params` are the ids of the function's parameters
+ * (they only sharpen the message). `fresh` is the user calls with a fresh, writable result the builder rule reads
  * ({@link admittedLocalBuilders}); the default is the lowering's provisional reading. */
 export function findReceiverMutations(
   root: readonly TsirStmt[] | TsirExpr,
@@ -65,6 +69,12 @@ export function findReceiverMutations(
 ): ReceiverMutation[] {
   const found: ReceiverMutation[] = []
   const builders = Array.isArray(root) ? admittedLocalBuilders(root as readonly TsirStmt[], fresh) : new Set<TsirExpr>()
+  /** Whether `operand` is fresh storage that a call restricted. */
+  const isRestricted = (operand: TsirExpr): boolean => isFreshStorage(operand, fresh) && !isWritableStorage(operand, fresh)
+  const restrictedLocals = new Set<string>()
+  const stmt = (s: TsirStmt): void => {
+    if (s.k === "let" && s.init !== null && isRestricted(s.init)) restrictedLocals.add(String(s.id))
+  }
   const visit = (expr: TsirExpr): void => {
     const write = writeCallOf(expr)
     if (write === undefined) return
@@ -72,16 +82,17 @@ export function findReceiverMutations(
     if (builders.has(expr)) return
     const { operand } = write
     // An indirect invocation is refused whatever it is called on: the invoked function is not in the IR.
-    if (write.indirect !== true && operand !== null && isFreshStorage(operand)) return
+    if (write.indirect !== true && operand !== null && (restrictsItsOperand(write) ? isFreshStorage(operand) : isWritableStorage(operand))) return
     found.push({
       call: expr,
       write,
       operand,
       what: operand === null ? "a receiver the lowering did not keep" : (freshnessWitness(operand, params) ?? "a fresh value"),
+      restricted: operand !== null && (isRestricted(operand) || restrictedLocals.has(localOf(operand) ?? "")),
     })
   }
-  if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { expr: visit })
-  else walkExpr(root as TsirExpr, { expr: visit })
+  if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt, expr: visit })
+  else walkExpr(root as TsirExpr, { stmt, expr: visit })
   return found
 }
 
@@ -109,6 +120,8 @@ function receiverMutationDetail(first: ReceiverMutation, more: number): string {
   const others = more === 0 ? "" : ` (and ${more} more in this declaration)`
   const { ref } = first.write
   const label = `${ref.spelledOwner}${ref.placement === "instance" ? "#" : "."}${ref.member}`
+  if (first.restricted && !first.write.indirect)
+    return `\`${label}\` mutates ${target}, ${first.what}, whose storage \`Object.freeze\`, \`Object.seal\` or \`Object.preventExtensions\` restricted: JavaScript throws a \`TypeError\` when the write needs what was taken away, and the value semantics has no such state${others}`
   return first.write.indirect === true
     ? `\`${label}\` invokes a function value the IR does not carry, so a receiver-mutating callee (\`xs.push.call(xs, 1)\`) or a callee that writes its arguments would vanish; the value semantics cannot carry that update${others}`
     : `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${others}`
@@ -117,7 +130,7 @@ function receiverMutationDetail(first: ReceiverMutation, more: number): string {
 /** The re-judgement of a lowered body's builders once the program is whole (T-P6-75, spec 007 §4a *A user call's fresh
  * result*): the `TSL-E313` message (without the code's title) and span of the first receiver-mutating call that the
  * lowering admitted on its provisional reading of a user call ({@link PROVISIONAL_FRESH_RESULTS}) and that `fresh`, the
- * program's `freshResults`, no longer admits, or `undefined` when there is none. Only those calls count: every other
+ * program's `writableResults`, no longer admits, or `undefined` when there is none. Only those calls count: every other
  * call was judged by the lowering already, under the same rule. */
 export function provisionalBuilderRefusals(
   body: readonly TsirStmt[],
@@ -412,8 +425,8 @@ function isReceiverRead(expr: TsirExpr): boolean {
  *
  * - declared in the function body itself, or in the block body of a lambda (T-P2-140: each lambda body is its own frame,
  *   judged exactly as the function body is; not in a `genBlock`), by a `let` or `const` whose initialiser is fresh
- *   storage (`isFreshStorage`: `[]`, `new Map()`, `[...xs]`, `xs.slice()`): the function (or that call of the lambda)
- *   allocated it and owns it;
+ *   storage the program can still extend and write (`isWritableStorage`: `[]`, `new Map()`, `[...xs]`, `xs.slice()`; not
+ *   `Object.seal([1])`, T-P6-294): the function (or that call of the lambda) allocated it and owns it;
  * - never assigned, as a whole or in a place below it;
  * - used only in that body (no lambda captures it, no occurrence lies in another lambda, an enclosing frame or a
  *   `genBlock`): a builder of an outer frame that a lambda captures stays refused, since the lambda may run any number of
@@ -458,8 +471,8 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
     }
     switch (s.k) {
       case "let":
-        // T-P6-75: the result of a user call whose callee returns only fresh, unshared values is fresh storage here too.
-        if (s.init !== null && isFreshStorage(s.init, fresh)) declared.set(String(s.id), frame)
+        // T-P6-75: the result of a user call whose callee returns only fresh, unshared, writable values counts here too.
+        if (s.init !== null && isWritableStorage(s.init, fresh)) declared.set(String(s.id), frame)
         if (s.init !== null) visitExpr(s.init, frame)
         return
       case "assign":
@@ -620,7 +633,7 @@ function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
  * - `e` is `const e = m.get(k)`, `m` a local initialised by `new Map()` (empty: every value it holds was `set` by the
  *   function) and `k` a local or parameter of a primitive type or of a string enum that is never assigned (the key the
  *   push writes back to is the key the get read);
- * - every value `set` into `m` is fresh storage, `m` is written only by `set`, `delete` and `clear`, and at least one
+ * - every value `set` into `m` is fresh storage a push can extend (`isWritableStorage`), `m` is written only by `set`, `delete` and `clear`, and at least one
  *   `set` of `m` is in the source (the rewrite adds `set` calls: their external is registered by a source call node);
  * - `m`'s values are read only by such initialisers, and each initialiser's local is itself used only as below (tested
  *   against `undefined`, written back at least once): every `m.get` of the body is one, and `m` is otherwise only the receiver of a
@@ -687,7 +700,7 @@ export function desugarMapWriteBacks(body: readonly TsirStmt[], decls: DeclTable
         const member = `${call.ref.owner}#${call.ref.member}`
         if (call.row.facts.writes !== null) {
           if (member === "Map#set") {
-            ok = e.k === "extCall" && isFreshStorage(e.args[1]!)
+            ok = e.k === "extCall" && isWritableStorage(e.args[1]!)
             if (e.k === "extCall") setCalls.set(map, e)
             sets += 1
           } else if (member !== "Map#delete" && member !== "Map#clear") ok = false

@@ -9,7 +9,7 @@ import type {
   TsirType,
 } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import { everyRoot, isFreshStorage, isUniquelyOwned, NO_FRESH_RESULTS, valueRoots, valueShape, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
+import { everyRoot, isFreshStorage, isUniquelyOwned, isWritableStorage, NO_FRESH_RESULTS, valueRoots, valueShape, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
 import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
 /** The ownership codes this analysis emits. They are registered
@@ -1147,11 +1147,49 @@ export function freshResults(functions: readonly TsirFunction[], retains: Retent
   }
 }
 
-/** {@link freshResults} of a whole program, over its own retention summary: the fact the lowering's builder rule is
- * re-judged by (`provisionalBuilderRefusals`, `lower/receiver-mutation.ts`, from `extract.ts`). */
+/** {@link freshResults} of a whole program, over its own retention summary: what the parameter-mutation refinement reads
+ * (`refineMutationEffects`, `effects.ts`). */
 export function programFreshResults(program: TsirProgram): ReadonlySet<string> {
   const functions = program.modules.flatMap((m) => m.functions)
   return freshResults(functions, retentionFixpoint(functions).oracle)
+}
+
+/** The functions of `fresh` ({@link freshResults}) whose every result the caller can still extend and write (T-P6-294):
+ * every value a `return` hands back is `isWritableStorage`, where a returned bare local is every value the body gives it
+ * (`const o = Object.seal([1]); return o` is not in the set, `mk()` of a callee that seals is not either). A local the
+ * body restricts in place (`Object.seal(o)`) needs no test: that call writes a local, which the lowering refuses.
+ * The greatest fixpoint, as in {@link freshResults}: a smaller set makes fewer values writable. */
+export function writableResults(functions: readonly TsirFunction[], fresh: ReadonlySet<string>): ReadonlySet<string> {
+  const returned = functions
+    .filter((fn) => fresh.has(String(fn.id)))
+    .map((fn) => ({ id: String(fn.id), values: ownReturns(fn.body).flatMap((r) => (r.value === null ? [] : valuesOf(fn.body, r.value))) }))
+  let writable = fresh
+  for (;;) {
+    const current = writable
+    const next = new Set(returned.filter(({ values }) => values.every((value) => isWritableStorage(value, current))).map(({ id }) => id))
+    if (next.size === current.size) return current
+    writable = next
+  }
+}
+
+/** The values `expr` can be: every initialiser and whole assignment of a bare local, else `expr` itself. */
+function valuesOf(body: readonly TsirStmt[], expr: TsirExpr): readonly TsirExpr[] {
+  if (expr.k !== "var") return [expr]
+  const local = String(expr.ref)
+  const values: TsirExpr[] = []
+  walkStmts(body, {
+    stmt: (s) => {
+      if (s.k === "let" && String(s.id) === local && s.init !== null) values.push(s.init)
+      if (s.k === "assign" && s.target.k === "local" && String(s.target.local) === local) values.push(s.value)
+    },
+  })
+  return values
+}
+
+/** {@link writableResults} of a whole program: the fact the lowering's builder rule is re-judged by
+ * (`provisionalBuilderRefusals`, `lower/receiver-mutation.ts`, from `extract.ts`). */
+export function programWritableResults(program: TsirProgram): ReadonlySet<string> {
+  return writableResults(program.modules.flatMap((m) => m.functions), programFreshResults(program))
 }
 
 /** The TSL-E300 finding of one deep mutation, or `undefined` (T-P0-44: every

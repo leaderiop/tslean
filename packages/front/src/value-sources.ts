@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
-import { exprParts, idName, isPrimitiveType, type ArrayItem, type LocalId, type ObjectSource, type TsirExpr } from "@ts-lean/tsir"
-import { builtinCallOf, type BuiltinRef } from "@ts-lean/tsir/builtins"
+import { exprParts, idName, isPrimitiveType, type ArrayItem, type LocalId, type ObjectSource, type TsirExpr, type TsirType } from "@ts-lean/tsir"
+import { builtinCallOf, isDateValueType, type BuiltinRef } from "@ts-lean/tsir/builtins"
 
 /** Value sources (D-09 "SRC: value sources", T-SRC-03).
  *
@@ -326,6 +326,39 @@ export function isFreshStorage(expr: TsirExpr, fresh: FreshResults = NO_FRESH_RE
   if (shape.allocates) return true
   const identical = shape.sources.filter(isSource)
   return identical.length > 0 && identical.every((source) => isFreshStorage(source.of, fresh))
+}
+
+/** The `Object` / `Reflect` statics that take away the right to extend an object, or to write its properties (ECMA-262
+ * §7.3.14 SetIntegrityLevel, §10.1.4 [[PreventExtensions]]). Each succeeds on an object it, or another of them, has
+ * already restricted, so its own operand need not be writable. */
+const RESTRICTING_MEMBERS: ReadonlySet<string> = new Set(["freeze", "seal", "preventExtensions"])
+export const restrictsItsOperand = (write: WriteCall): boolean => write.target === "arg0" && RESTRICTING_MEMBERS.has(write.ref.member)
+
+/** A value whose updates write an internal slot ([[MapData]], [[SetData]], [[DateValue]]), never a property: an integrity
+ * level says nothing about the slot, so `Object.freeze(new Map()).set(k, v)` completes. A plain object carried as a
+ * `map` (`Record<string, V>`) keeps its entries in properties. */
+const updatesASlot = (type: TsirType): boolean => (type.k === "map" && type.plain !== true) || type.k === "set" || isDateValueType(type)
+
+/** Whether the storage `write` returns can still be extended and written wherever its operand could. A method of the value
+ * itself (`xs.sort()`, `m.set(k, v)`) and `Object.assign` store values and change no attribute; an integrity level leaves
+ * a slot alone; every other static that returns its operand (`Object.defineProperty`, `Object.setPrototypeOf`) may make a
+ * property read-only or take the methods away. */
+const keepsWritable = (write: WriteCall): boolean =>
+  write.target === "receiver" ||
+  (write.ref.owner === "Object" && write.ref.member === "assign") ||
+  (restrictsItsOperand(write) && write.operand !== null && updatesASlot(write.operand.type))
+
+/** Fresh storage the program can still extend and write (T-P6-294): the node allocates it, or it IS (through `is` sources)
+ * such storage and no call on the way restricted it. Freshness alone says that no other name sees a write, not that the
+ * write succeeds: `Object.seal([1])` is fresh, and `push` on it throws a `TypeError` where the emitted update completes.
+ * `writable` names the user calls whose result is such storage (`writableResults`, `ownership/local.ts`). */
+export function isWritableStorage(expr: TsirExpr, writable: FreshResults = NO_FRESH_RESULTS): boolean {
+  const shape = valueShape(expr, writable)
+  if (shape.allocates) return true
+  const write = writeCallOf(expr)
+  if (write !== undefined && !keepsWritable(write)) return false
+  const identical = shape.sources.filter(isSource)
+  return identical.length > 0 && identical.every((source) => isWritableStorage(source.of, writable))
 }
 
 /** Fresh storage that holds no value another name can reach: no local held (a

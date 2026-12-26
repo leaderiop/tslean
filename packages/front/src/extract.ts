@@ -15,7 +15,7 @@ import type { HandOffReliance } from "./ownership/external.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource } from "./ownership/callers.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
-import { programFreshResults } from "./ownership/local.ts"
+import { programWritableResults } from "./ownership/local.ts"
 import { provisionalBuilderRefusals } from "./lower/receiver-mutation.ts"
 import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
@@ -270,14 +270,15 @@ export async function extractProgram(
 }
 
 /** The declarations whose local builder the lowering admitted on its provisional reading of a user call's result and the
- * program's fresh-result fact does not (T-P6-75): each is refused `TSL-E313` at the first such call. A callee refused
- * at extraction is not in the program, so it contributes no fact (its callers are refused `TSL-E217` in any case). */
+ * program's fact (a fresh result the caller can still write, T-P6-75, T-P6-294) does not: each is
+ * refused `TSL-E313` at the first such call. A callee refused at extraction is not in the program, so it contributes no
+ * fact (its callers are refused `TSL-E217` in any case). */
 function provisionalRefusals(program: TsirProgram): LateRefusal[] {
-  const fresh = programFreshResults(program)
+  const writable = programWritableResults(program)
   const refusals: LateRefusal[] = []
   for (const module of program.modules) {
     for (const fn of module.functions) {
-      const refused = provisionalBuilderRefusals(fn.body, new Set(fn.params.map((p) => String(p.id))), fresh)
+      const refused = provisionalBuilderRefusals(fn.body, new Set(fn.params.map((p) => String(p.id))), writable)
       if (refused !== undefined) refusals.push({ decl: fn.id, code: "TSL-E313", message: refused.message, span: refused.span })
     }
   }
