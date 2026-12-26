@@ -272,7 +272,8 @@ function programOfRoot(tsconfig: string, root: string): Pick<ProgramRequest, "fi
   return { files: texts, ...(targets.length === 0 ? {} : { installed: { links: Object.fromEntries(targets), packages } }) }
 }
 
-/** The request for `tsconfig` (relative to `root`, or absolute below it) with its options in one order. */
+/** The request for `tsconfig` (relative to `root`, or absolute below it) with its options in one order. A helper may give
+ * the repository itself as `root`: its programs are found where they are. */
 export function programRequest(tsconfig: string, options: ProgramOptions & { readonly root?: string } = {}): ProgramRequest {
   const root = options.root === undefined ? REPO : resolve(options.root)
   const path = below(root, resolve(root, tsconfig))
@@ -282,7 +283,7 @@ export function programRequest(tsconfig: string, options: ProgramOptions & { rea
     ...(options.onlyModule === undefined ? {} : { onlyModule: options.onlyModule }),
     ...(options.keepReceiverMutation === undefined ? {} : { keepReceiverMutation: options.keepReceiverMutation }),
     ...(options.illTyped === undefined ? {} : { illTyped: options.illTyped }),
-    ...(options.root === undefined ? {} : programOfRoot(path, root)),
+    ...(root === REPO ? {} : programOfRoot(path, root)),
   }
 }
 

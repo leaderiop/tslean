@@ -131,6 +131,7 @@ describe("the name of a recording is the content of its program", () => {
     writeFileSync(join(two, "node_modules/p/index.d.ts"), "export const x: 1")
     expect(recordingName(programRequest("tsconfig.json", { root: two }))).not.toBe(name)
     expect(() => programRequest(join(one, "tsconfig.json"), { root: two })).toThrow(/is outside/)
+    expect(programRequest("fixtures/tsconfig.json", { root: `${REPO}/` })).toEqual({ tsconfig: "fixtures/tsconfig.json" })
     // the same files in the repository are another request: they are recorded where they are
     const plain = tree({ "tsconfig.json": CONFIG, "input.ts": "" })
     expect(recordingName(programRequest("tsconfig.json"), plain)).not.toBe(recordingName(programRequest("tsconfig.json", { root: plain })))
