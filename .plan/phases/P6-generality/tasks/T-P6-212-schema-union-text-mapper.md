@@ -19,6 +19,7 @@ touches:
   - "packages/front/src/types/context.ts"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
+  - "stryker.config.skip.json"
   - "packages/front/src/lower/literal-text.ts"
   - "packages/front/test/schema-union-text-mapper.test.ts"
   - "packages/front/test/fixtures/schema-union-text-mapper/**"
