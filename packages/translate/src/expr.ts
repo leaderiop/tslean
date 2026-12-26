@@ -13,10 +13,11 @@ import { asFnName, ctorName, tagFnName, tagTerm, unionOf, variantOf } from "./un
 import { shapeOfRecord } from "./shapes.ts"
 import { hasDateMember, hasRecordMember, memberOfTag, memberTagOf, memberTags, typeofAsFnName, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
-import { applyConversion, conversion, leanKey, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
+import { applyConversion, conversion, leanKey, NARROW_FAIL, siteOf, spreadPresentAt, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
+import { flatLadderFits } from "./funs.ts"
 import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
@@ -741,6 +742,14 @@ function landingClaims(expr: TsirExpr, site: ReturnType<typeof siteOf>, override
   return { claim, asStored, landing, own, converts, asserted: drops ? assertedType(own.type, landing, ctx) : undefined }
 }
 
+/** Does the conditional `expr` land at its flow site as it is, neither checked nor converted? It reads no place, so nothing is claimed
+ * of one ({@link LandingClaims.claim}). */
+function landsUnchanged(expr: Conditional, ctx: DeclarationScope): boolean {
+  const { own, converts, asserted } = landingClaims(expr, siteOf(ctx.flows, expr), {}, ctx)
+  const converted = converts?.(own.type)
+  return own.rebuild === undefined && asserted === undefined && (converted === undefined || (!(converted instanceof TranslatorRefusal) && converted.k === "identity"))
+}
+
 /** The types the emission checks the value of `expr` to be where it lands ({@link landingClaims}): what a type predicate claims of the
  * place it reads, and what the place it lands at says, a cast's type included. A value that is not of each of them is a model failure.
  * The reference run of a constant (`model-run.ts`) judges the value by this answer (T-P6-232). */
@@ -790,19 +799,17 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     }
     case "strConcat": {
       const bindings: string[] = []
-      const parts = expr.parts.map((part) => {
+      const parts = concatenated(expr).map((part) => {
         const e = emitExpr(part, ctx)
         pushAll(bindings, e.bindings)
         const s = stringPart(arg(e.doc), part.type, ctx)
         if (s === undefined) return refuse("TSL-E500", `a \`${part.type.k}\` value in a string concatenation has no exact ToString in the model`)
-        if (s.monadic === undefined) return raw(s.pure)
+        if (s.monadic === undefined) return arg(raw(s.pure))
         const bound = bindMonadic("str", s.monadic, ctx)
         bindings.push(bound.binding)
-        return raw(`(TsLean.JsString.ofUtf16 ${bound.name})`)
+        return `(TsLean.JsString.ofUtf16 ${bound.name})`
       })
-      const empty = raw(jsStringTerm(""))
-      const combined = parts.length === 0 ? empty : parts.reduce((l, r) => raw(`(TsLean.JsString.append ${arg(l)} ${arg(r)})`))
-      return { bindings, doc: combined }
+      return { bindings, doc: raw(appended(parts)) }
     }
     case "eq": {
       // `null` and `undefined` are different values (ECMA-262 §7.2.14), and an
@@ -1002,27 +1009,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return boolLogic(expr.op, l, r, ctx)
     }
     case "cond": {
+      const chain = conditionalRungs(expr, ctx)
       // A constructor test of an `unknown` local whose `then` arm reads it at that kind: a match (T-P0-76).
-      const guard = carrierGuard(expr.test, ctx)
+      const guard = chain === undefined ? carrierGuard(expr.test, ctx) : undefined
       if (guard !== undefined && readsNarrowed(expr.then, guard.id, guard.extractor)) return matchedConditional(expr, guard, ctx)
-      const t = emitTest(expr.test, ctx)
       // Each branch is a value of the conditional's type: its flow site converts it (`emitExpr`).
-      const arm0 = emitExpr(expr.then, ctx)
-      const arm1 = emitExpr(expr.else, ctx)
-      // A conditional whose arms are both the absent value (`cb?.()` over a callback that returns `void`: the present
-      // arm's value converts to `none` too) leaves the payload type of its `Option` to nothing: Lean cannot infer it, so
-      // the result type is ascribed (T-FLOW-17). Any other conditional has an arm that fixes the type, and is unchanged.
-      const absent = (e: Emission): boolean => render(e.doc) === "none"
-      const anchored = (e: Emission): Emission =>
-        absent(arm0) && absent(arm1) && declResolver(declsOf(ctx)).resolve(expr.type).k === "option" ? { bindings: e.bindings, doc: raw(`(none : ${tyOf(expr.type, ctx)})`) } : e
-      const a = anchored(arm0)
-      const b = anchored(arm1)
-      if (a.bindings.length === 0 && b.bindings.length === 0) {
-        return { bindings: t.bindings, doc: paren(leanIf(t.doc, a.doc, b.doc)) }
-      }
-      const bound = bindMonadic("cond", "", ctx)
-      const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
-      return { bindings: [...t.bindings, ...conditionalBinding(bound, render(t.doc), branch(a), branch(b))], doc: ident(bound.name) }
+      const rungs = (chain ?? [expr]).map((rung) => ({ test: emitTest(rung.test, ctx), then: emitExpr(rung.then, ctx) }))
+      const otherwise = emitExpr((chain?.at(-1) ?? expr).else, ctx)
+      return (chain === undefined ? undefined : flatConditional(expr, rungs, otherwise, ctx)) ?? rungs.reduceRight((rest, rung) => conditional(rung.test, rung.then, rest, expr.type, ctx), otherwise)
     }
     case "field": {
       const receiver = storedReceiver(expr, ctx)
@@ -1646,12 +1640,16 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         const s = suppliers[base]!
         acc = s.k === "props" ? arg(s.doc) : spreadReadAt(s.read(), s.source, slot, ctx)
       }
-      for (const s of suppliers.slice(base + 1)) {
-        // Only optional spread keys remain after the base: each payload converts at the slot, and its `none` keeps
-        // the value decided so far (T-FLOW-26).
-        if (s.k === "props") continue
-        acc = spreadReadAt(s.read(), s.source, slot, ctx, acc)
-      }
+      // Only optional spread keys remain after the base: each payload converts at the slot, and its `none` keeps
+      // the value decided so far (T-FLOW-26).
+      const refining = suppliers.slice(base + 1).filter((s): s is Extract<Supplier, { readonly k: "spread" }> => s.k === "spread")
+      if (flatChains.enabled && refining.length >= FLAT_CHAIN_MIN && (acc !== undefined || slot.optional)) {
+        // The last one present is the value, in a list and not one inside the other (T-P6-234).
+        const items = refining.map((s) => spreadPresentAt(s.read(), s.source, slot, ctx)).reverse()
+        if (slot.optional && acc !== undefined) items.push(acc)
+        const found = `(_root_.List.findSome? (fun o => o) [${items.join(", ")}])`
+        acc = slot.optional ? found : `(${found}.getD ${acc})`
+      } else for (const s of refining) acc = spreadReadAt(s.read(), s.source, slot, ctx, acc)
       if (acc === undefined) {
         if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
         acc = "none"
@@ -1685,6 +1683,9 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         pushAll(bindings, e.bindings)
         if (e.doc.k === "ident") {
           items.push({ k: "spread", name: render(e.doc), decl, value: source.value })
+        } else if (flatChains.enabled && lets.length >= JOIN_RUN) {
+          // Each `let` holds the ones after it: past this many, a source is read where it is used (T-P6-234). It is a pure term.
+          items.push({ k: "spread", name: arg(e.doc), decl, value: source.value })
         } else {
           const name = ctx.names.fresh("spread")
           lets.push(`let ${name} := ${render(e.doc)}`)
@@ -2757,6 +2758,108 @@ export function thunkList(head: string, items: readonly { readonly bindings: rea
     pushAll(lines, indentBlock([...item.bindings, `pure ${item.value}${i === items.length - 1 ? "]" : ","}`], 6))
   })
   return lines
+}
+
+/** T-P6-234: how many operands of an associative operator ({@link joined}) are nested to the left before the term is split. Lean
+ * elaborates one level per nested operand and fails at 250 to 300 of them. Few source terms have as many as this, and those with
+ * fewer keep the text they had. */
+export const JOIN_RUN = 32
+
+/** The terms `items`, at least one, joined in order by the associative operator `join`. More than {@link JOIN_RUN} are split in
+ * halves, so the depth of the term grows with the logarithm of their number; `run` writes a part that is not split. */
+function joined(items: readonly string[], join: (left: string, right: string) => string, run: (items: readonly string[]) => string): string {
+  if (items.length <= JOIN_RUN) return run(items)
+  const half = Math.ceil(items.length / 2)
+  return join(joined(items.slice(0, half), join, run), joined(items.slice(half), join, run))
+}
+
+/** The concatenation of the texts `parts`. */
+function appended(parts: readonly string[]): string {
+  if (parts.length === 0) return jsStringTerm("")
+  const append = (l: string, r: string): string => `(TsLean.JsString.append ${l} ${r})`
+  const nested = (items: readonly string[]): string => items.reduce(append)
+  return flatChains.enabled ? joined(parts, append, nested) : nested(parts)
+}
+
+/** Does one of `tests`, at least one, hold? As halves of more than {@link JOIN_RUN}, whose runs are lists: Lean's compiler makes a
+ * branch of each `||`, and does not finish 2000 of them. */
+export function anyOf(tests: readonly string[]): string {
+  if (!flatChains.enabled || tests.length <= JOIN_RUN) return tests.join(" || ")
+  return joined(tests, (l, r) => `(${l} || ${r})`, (items) => `(_root_.List.or [${items.join(", ")}])`)
+}
+
+/** The parts of a concatenation. One that starts with a concatenation (`a + b + c`) takes its parts for its own, which gives the
+ * same term and one list for {@link joined} to split. */
+function concatenated(expr: Extract<TsirExpr, { readonly k: "strConcat" }>): readonly TsirExpr[] {
+  const parts: TsirExpr[] = []
+  let e = expr
+  for (;;) {
+    const [first, ...rest] = e.parts
+    parts.unshift(...rest)
+    if (first === undefined) return parts
+    if (first.k !== "strConcat") return [first, ...parts]
+    e = first
+  }
+}
+
+/** A conditional from its emissions: `then` and `otherwise` run only on the path that reaches them. */
+function conditional(test: Emission, then: Emission, otherwise: Emission, type: TsirType, ctx: DeclarationScope): Emission {
+  // A conditional whose arms are both the absent value (`cb?.()` over a callback that returns `void`: the present
+  // arm's value converts to `none` too) leaves the payload type of its `Option` to nothing: Lean cannot infer it, so
+  // the result type is ascribed (T-FLOW-17). Any other conditional has an arm that fixes the type, and is unchanged.
+  const absent = [then, otherwise].every((e) => render(e.doc) === "none") && declResolver(declsOf(ctx)).resolve(type).k === "option"
+  const [a, b] = absent ? [then, otherwise].map((e) => ({ bindings: e.bindings, doc: raw(`(none : ${tyOf(type, ctx)})`) })) as [Emission, Emission] : [then, otherwise]
+  if (a.bindings.length === 0 && b.bindings.length === 0) return { bindings: test.bindings, doc: paren(leanIf(test.doc, a.doc, b.doc)) }
+  const bound = bindMonadic("cond", "", ctx)
+  const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
+  return { bindings: [...test.bindings, ...conditionalBinding(bound, render(test.doc), branch(a), branch(b))], doc: ident(bound.name) }
+}
+
+type Conditional = Extract<TsirExpr, { readonly k: "cond" }>
+interface EmittedConditional {
+  readonly test: Emission
+  readonly then: Emission
+}
+
+/** T-P6-234: `a ? x : b ? y : … : z`, flat. Nested, each `if` sits in the `else` of the one before it, and Lean fails at about 100 of
+ * them, at about 40 when a term is fallible.
+ *  - Terms that are all pure are one term: the first value present in the list of `if a then some x else none`, else `z`. Evaluating
+ *    each of them gives the same value as stopping at the first.
+ *  - Otherwise it is the flat form of an `else if` ladder (T-OUT-23, `stmt.ts`): the tests are thunks run in order up to the first true
+ *    one, and one `match` on its index runs the value it selects.
+ *  - `undefined`, and the conditionals are nested, when a test after the first writes a local ({@link writesLocal}), or when the form is
+ *    more than Lean compiles ({@link flatLadderFits}): the nested one is then refused for its depth. */
+function flatConditional(expr: Conditional, rungs: readonly EmittedConditional[], otherwise: Emission, ctx: DeclarationScope): Emission | undefined {
+  const [first, ...later] = rungs.map((rung) => rung.test)
+  const values = [...rungs.map((rung) => rung.then), otherwise]
+  const lean = tyOf(heldAs(expr, expr.type, ctx), ctx)
+  if ([...later, ...values].every((e) => e.bindings.length === 0)) {
+    const items = rungs.map(({ test, then }) => render(leanIf(test.doc, raw(`some ${arg(then.doc)}`), ident("none"))))
+    return { bindings: first!.bindings, doc: raw(`((_root_.List.findSome? (fun o => o) [${items.join(", ")}] : _root_.Option ${lean}).getD ${arg(otherwise.doc)})`) }
+  }
+  const arms = values.map((e) => [...e.bindings, `pure (${render(e.doc)} : ${lean})`])
+  if (later.some((test) => writesLocal(test.bindings)) || !flatLadderFits(arms)) return undefined
+  const selected = bindMonadic("sel", "", ctx)
+  const bound = bindMonadic("cond", "", ctx)
+  const tests = rungs.map(({ test }, k) => ({ bindings: k === 0 ? [] : test.bindings, value: `(if ${render(test.doc)} then some ${k} else none)` }))
+  return {
+    bindings: [
+      ...first!.bindings,
+      ...thunkList(`${selected.binding}_root_.List.findSomeM? (fun x => x ())`, tests),
+      `${bound.binding}match ${selected.name} with`,
+      ...arms.flatMap((lines, k) => [`  | ${k < rungs.length ? `some ${k}` : "_"} => do`, ...indentBlock(lines, 4)]),
+    ],
+    doc: ident(bound.name),
+  }
+}
+
+/** The conditionals of `a ? x : b ? y : … : z`, when they are at least {@link FLAT_CHAIN_MIN}. A conditional joins the chain when it
+ * lands in the one before it as it is. */
+function conditionalRungs(expr: Conditional, ctx: DeclarationScope): readonly Conditional[] | undefined {
+  if (!flatChains.enabled) return undefined
+  const rungs = [expr]
+  for (let next = expr.else; next.k === "cond" && landsUnchanged(next, ctx); next = next.else) rungs.push(next)
+  return rungs.length >= FLAT_CHAIN_MIN ? rungs : undefined
 }
 
 /** The operands of the chain of `expr`'s operator that `expr` heads (both sides: `||`, `&&` and `??` are associative in

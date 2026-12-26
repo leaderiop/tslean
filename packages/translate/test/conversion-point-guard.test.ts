@@ -20,7 +20,8 @@ import { describe, expect, it } from "vitest"
  *    `expr.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case), and from
  *    `expr.ts#checkedClaims` and `model-run.ts#landingOf`. `checkedClaims` emits nothing: it gives the reference run the answer of
  *    `landingClaims`, by which it judges a value (T-P6-232). `landingOf` asks whether the
- *    emission checks a read narrowed to a nil or passes its option on (T-P6-180).
+ *    emission checks a read narrowed to a nil or passes its option on (T-P6-180). `expr.ts#landsUnchanged` emits nothing either: it
+ *    asks whether a conditional lands in the one before it as it is, by `landingClaims` again, so that both are one chain (T-P6-234).
  * Counts and enclosing functions are pinned, so renaming a helper cannot make the guard vacuous. */
 
 /** If a regular-expression literal starts at `i` (a `/` after an operator, bracket or the start, not a comment),
@@ -136,7 +137,7 @@ const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
   "applyConversion(": ["expr.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const
-const R3_EXTERNAL: readonly string[] = ["expr.ts#emitExpr", "expr.ts#checkedClaims", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
+const R3_EXTERNAL: readonly string[] = ["expr.ts#emitExpr", "expr.ts#checkedClaims", "expr.ts#landsUnchanged", "stmt.ts#emitKeptIndex", "model-run.ts#landingOf"]
 
 /** The name of the top-level `function` declaration that encloses `offset` in comment-stripped source. */
 export function enclosingFunction(stripped: string, offset: number): string {
@@ -257,7 +258,7 @@ export function violationsIn(file: string, source: string): string[] {
 const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // T-P6-134: `leanKey` tells whether a type predicate narrows the elements of a `filter` to another Lean type (a
   // type-identity query, as in `effect.ts`: the narrowing converts nothing).
-  "expr.ts": ["applyConversion", "conversion", "leanKey", "NARROW_FAIL", "siteOf", "spreadReadAt", "ConversionSite"],
+  "expr.ts": ["applyConversion", "conversion", "leanKey", "NARROW_FAIL", "siteOf", "spreadPresentAt", "spreadReadAt", "ConversionSite"],
   "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],
   // T-P5-03b: the Effect adapter asks whether two channels are one Lean type (a type-identity query, not the conversion
   // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).

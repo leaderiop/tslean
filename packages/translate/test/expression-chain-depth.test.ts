@@ -205,12 +205,12 @@ const ROWS: readonly Row[] = [
     deepWhenNested: false,
   },
   { name: "hitNullish120", result: "num", body: `  return ${each(120, (k) => `at(x, ${k}) ?? `)}-1\n`, inputs: hitInputs(120), shape: "flat", deepWhenNested: false },
-  // still too deep: each operand is a conditional nested 60 deep (its own bindings), refused located by the depth check
+  // still too deep: an operand is a conditional nested 60 deep in the value of another (each with its own bindings; T-P6-234 flattens those after the `:`), refused located by the depth check
   { name: "deepOperands", result: "bool", body: `  return ${each(9, (k) => `x === ${k} || `)}${deepCond(60)}\n`, inputs: [], shape: "refused", deepWhenNested: true },
 ]
 
 function deepCond(m: number): string {
-  return m === 0 ? "x === 99" : `(x > ${m} ? x !== ${m + 1} : ${deepCond(m - 1)})`
+  return m === 0 ? "x === 99" : `(x > ${m} ? ${deepCond(m - 1)} : x !== ${m + 1})`
 }
 
 const HELPERS = `function hit(x: number, k: number): boolean {

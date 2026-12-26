@@ -3,7 +3,7 @@ id: T-P6-234
 title: "A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf182-impl-T-P6-234
 claimed_at: 2026-12-26T00:21Z
 size: S

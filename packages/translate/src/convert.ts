@@ -872,10 +872,35 @@ export function keptIndexConversion(kept: Emission, element: TsirType, declared:
  * `earlier`, the value the sources before it decided (`none` when there is none, T-FLOW-26). A read that would rebuild a
  * record with a field filled by `none` is refused, because the spread's key set is checked at the spread, not at the
  * field, and nothing observes the excess key there. */
-export function spreadReadAt(read: string, source: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, slot: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, scope: DeclarationScope, earlier?: string): string {
+export function spreadReadAt(read: string, source: SpreadField, slot: SpreadField, scope: DeclarationScope, earlier?: string): string {
+  const at = spreadConversion(source, slot, scope)
+  if (!source.optional) return at === null ? read : at(read)
+  if (!slot.optional && earlier === undefined) {
+    throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has only optional sources (the checker rejects a required slot no source always supplies)`)
+  }
+  // Nothing earlier and nothing to convert: the source's option is the slot's value.
+  if (earlier === undefined && at === null) return read
+  const payload = scope.names.fresh("present")
+  const value = at === null ? payload : at(payload)
+  return `(match ${read} with | some ${payload} => ${slot.optional ? `some ${value}` : value} | none => ${earlier ?? "none"})`
+}
+
+/** The option an optional key of a spread source gives the slot: its payload at the slot, or `none` when the key is absent. The
+ * value of a slot with many such sources is the last one present (T-P6-234). */
+export function spreadPresentAt(read: string, source: SpreadField, slot: SpreadField, scope: DeclarationScope): string {
+  const at = spreadConversion(source, slot, scope)
+  if (at === null) return read
+  const payload = scope.names.fresh("present")
+  return `(match ${read} with | some ${payload} => some ${at(payload)} | none => none)`
+}
+
+type SpreadField = { readonly name: string; readonly type: TsirType; readonly optional: boolean }
+
+/** How the value a spread reads converts to the slot's, or `null` when it is that value. */
+function spreadConversion(source: SpreadField, slot: SpreadField, scope: DeclarationScope): ((term: string) => string) | null {
   // An optional key's `none` never reaches the conversion: only its payload converts, to the slot's payload type
   // (`some` is added below for an optional slot). A required key's value converts to the slot's value type.
-  const payloadOf = (field: typeof slot): TsirType => {
+  const payloadOf = (field: SpreadField): TsirType => {
     const value = fieldValueType(field)
     return value.k === "option" ? value.some : value
   }
@@ -886,13 +911,5 @@ export function spreadReadAt(read: string, source: { readonly name: string; read
   if (c.k !== "identity" && (c.k !== "term" || c.absent.length > 0)) {
     throw new TranslatorRefusal("TSL-E512", `slot at sources.spread.${slot.name}: the spread's field converts through a position nothing checks for an excess key (${c.k === "term" ? c.absent.join(", ") : c.k})`)
   }
-  const at = (term: string): string => (c.k === "identity" ? term : c.apply(term))
-  if (!source.optional) return at(read)
-  if (!slot.optional && earlier === undefined) {
-    throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has only optional sources (the checker rejects a required slot no source always supplies)`)
-  }
-  // Nothing earlier and nothing to convert: the source's option is the slot's value.
-  if (earlier === undefined && c.k === "identity") return read
-  const payload = scope.names.fresh("present")
-  return `(match ${read} with | some ${payload} => ${slot.optional ? `some ${at(payload)}` : at(payload)} | none => ${earlier ?? "none"})`
+  return c.k === "identity" ? null : c.apply
 }

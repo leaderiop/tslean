@@ -6,7 +6,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
-import { FLAT_CHAIN_MIN, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, anyOf, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
@@ -1139,7 +1139,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
       // T-P0-35): its bindings run before the `if` that reads it, inside the
       // `else` of the previous arm.
       bindings: tests.flatMap((t) => t.bindings),
-      joined: tests.map((t) => renderDoc(t.doc)).join(" || "),
+      joined: anyOf(tests.map((t) => renderDoc(t.doc))),
       then: emitBlock(stripSwitchBreaks(c.body), ctx, inner).lines,
     }
   })
