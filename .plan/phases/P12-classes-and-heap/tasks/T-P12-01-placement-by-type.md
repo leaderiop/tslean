@@ -63,3 +63,7 @@ Types that are assignable to each other share the choice, so one mutable use can
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:39Z · wf196-impl-T-P8-01 · plan amendment (PROTOCOL §6.3)
+- From the memo of T-P8-01 (`.plan/reports/P8-heap-memo.md`, on `main` when that task is done).
+- Arrays, `Map`, `Set` and `Date` are object types too, and an array type is what spreads the most. Count them apart, and count how many can stay inside the object that holds them because no other name reaches them (memo section 5, rule 4).

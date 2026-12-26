@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - ".plan/reports/P8-heap-memo.md"
+  - ".plan/reports/P8-heap-memo/**"
 kpis: []
 adrs: []
 evidence: []

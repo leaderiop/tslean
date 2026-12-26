@@ -60,3 +60,9 @@ A 65-line experiment connected a flat object with its pure version; a nested one
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:39Z · wf196-impl-T-P8-01 · plan amendment (PROTOCOL §6.3)
+- From the memo of T-P8-01 (`.plan/reports/P8-heap-memo.md`, on `main` when that task is done).
+- The invariant of a reachable heap needs a third clause beside the two of ADR-EL-020: every address inside a held object is held. Without it a method that Node runs "leaves the model" on a heap no program reaches (memo experiment 1). Prove that allocation and a write keep it.
+- The border theorem has a hypothesis that the parts of the tree are different objects; without it the statement is false. It is part of the printed claim, never a silent note.
+- The store of a class is sealed over `Std.ExtTreeMap`, not a function: 4000 objects took 24 s against 0.1 s when run.

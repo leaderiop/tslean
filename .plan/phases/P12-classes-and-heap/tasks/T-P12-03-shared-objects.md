@@ -75,3 +75,7 @@ A type placed in the heap is translated with addresses.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:39Z · wf196-impl-T-P8-01 · plan amendment (PROTOCOL §6.3)
+- From the memo of T-P8-01 (`.plan/reports/P8-heap-memo.md`, on `main` when that task is done).
+- Where the parts of an object may be shared, the heap function stands alone and no pure version is offered for it. zod's `ParseContext`, whose children share `common`, is of this kind (memo experiment 3).
