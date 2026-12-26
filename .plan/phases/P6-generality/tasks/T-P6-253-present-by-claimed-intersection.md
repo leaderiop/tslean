@@ -3,7 +3,7 @@ id: T-P6-253
 title: "A place `T | undefined` that a type predicate claims is `string & { … }` keeps its option: `e.length` is emitted at `Option JsNum`, and a false claim reads `undefined` where Node throws"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf185-impl-T-P6-253
 claimed_at: 2026-12-25T23:55:19Z
 size: S
@@ -51,7 +51,7 @@ The checker's type `string & Truth` has no TSIR shape, so `lowerIdentifier` keep
 - [x] `npx vitest run packages/translate/test/present-by-claimed-intersection.test.ts packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the first red before the fix, Node against real Lean
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A field the intersection claims (T-P6-223, T-P6-244).
@@ -84,3 +84,15 @@ The checker's type `string & Truth` has no TSIR shape, so `lowerIdentifier` keep
 - Deviations: 1. The claim was made while 10.1 % of the processor was idle, under the 25 % the load guard of §14 asks for: the script printed the reading and did not test it. The work after it waited for 26.4 %. 2. The change was drafted in a detached worktree before the claim, while the hub was full; the branch was made after it. 3. The first run of the affected tests failed one test, `objectElement` (`Array.isArray` of an element declared `object`): the rule had admitted it. Such a type holds `any` and stays refused TSL-E100 at a field and an element; a name keeps the reading it has on `main`. 4. touches +`fixtures/README.md` in the claim (provenance row).
 - Open: T-P6-264, a value made of such a read (`const c = e`, `e ?? d`, a pattern, a spread, `filter`) is refused; T-P6-265, `NonNullable<T>` and an optional field typed `T` are refused. Both loud, both on `main` before.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-26T00:50Z · wf185-rev-T-P6-253 · review → done
+- Verdict: approved, merge first (§9.2). Tree rebased onto eb34474c3; the later commits of `main` change plan files only.
+- Acceptance, my own runs: `npx vitest run packages/translate/test/present-by-claimed-intersection.test.ts packages/translate/test/field-added-by-predicate.test.ts` → 0; with the `expr.ts` of `main` both tests of the new file fail. `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → 0
+- Probes, about 50 functions, Node against the real Lean: the nil asked of a claimed name, field, element and member (`=== undefined`, `=== null`, `typeof`, truthiness, `switch`, `=== p`), `+`, a template, `?.`, aliases, a record, a boolean, a loop, a nested list, generic functions with an early return, a truth test and a list; `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` off. Every row that was emitted and evaluated is Node's value or a model failure; none is a wrong value. The rest is refused, located.
+- Mutants: 25 of `expr.ts`, 19 killed (the `any` guard by `packages/front/test/unknown-element-is-array.test.ts`). 6 survive, no program found that tells them apart: `any`/`unknown` not undecided; the three guards of a receiver whose type is refused (the declaration is refused either way); a variant without the field (the checker refuses the read); an unbound type parameter. The test itself: a row of the table of failures dropped → red.
+- Finding, closed here (§9.2 rule 2): the survivor of the implementer's log ("no program found") has one for three of its facts. Rows added, each red under its mutant: `unresolvedIndex` (`indexedAccess`), `unresolvedConditional` (`conditional`), `voidKept` (`void`); and `neverMember` (a member of a tuple taken as maybe absent).
+- Finding, closed here: the new test reaches a child process and was not in `SPAWNING_TESTS`: `tests/vitest-projects.test.ts` failed, 0 after the entry in `vitest.config.ts` (§8, the array only).
+- Pre-merge gate: `heavy.mjs --kind suite -- npx vitest run packages/front` → 0, 10393 passed (no record: the `SPAWNING_TESTS` entry was committed during it, no file of front changed); `packages/translate` → 0, 4255 passed, record a2b301f86fd14b21; `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff` → 0; the static steps of §9.2 → 3 (their pass); steps 71 (both), 72, 73 → 0; `tsl-census --corpus generality --check` → 0; the digest test of `verify.test.ts` → 0; every source guard → 0; the eight named files → 0 after the entry above.
+- Deviations judged: 1 the load guard on the claim, disclosed, no effect on the result; 2 no edit of the primary checkout, accepted; 3 right, and its guard has a killer; 4 made on `main` in the claim.
+- R4: no regenerated artifact changed. Tracker diff on the branch: empty. hub packages/front/src/lower/expr.ts: clean with T-P6-206.
+- Baseline-only: no full check run (§9.2). Flakes: none.
