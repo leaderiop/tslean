@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/accepted-then-rejected.test.ts"
   - "packages/translate/test/fixtures/accepted-then-rejected/**"
   - "fixtures/README.md"
+  - "packages/front/src/extract.ts"
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
