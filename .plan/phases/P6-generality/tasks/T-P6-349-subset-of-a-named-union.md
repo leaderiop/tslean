@@ -1,0 +1,65 @@
+---
+id: T-P6-349
+title: "An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-279, T-P6-295]
+human_gate: null
+touches:
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/test/subset-of-a-named-union.test.ts"
+  - "packages/front/test/fixtures/subset-of-a-named-union/**"
+  - "packages/translate/test/subset-of-a-named-union.test.ts"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: [ADR-EL-024]
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-349 — a union that is part of a named union
+
+> **Filed 2026-12-26 by wf191-rev-T-P6-295**, from a probe of the review of T-P6-295. The same on the tree before that task. Loud: the caller's module fails in Lean.
+
+## Goal
+A union has one TSIR type in every module, whatever other unions the module declares.
+
+## Why
+```ts
+// shared.ts
+export function mk(n: number): { readonly k: "leaf"; readonly n: number } | { readonly k: "none" } { return n > 1 ? { k: "leaf", n } : { k: "none" } }
+export type Shape = { readonly k: "leaf"; readonly n: number } | { readonly k: "none" } | { readonly k: "more"; readonly s: string }
+export function area(s: Shape): number { return s.k === "leaf" ? s.n : s.k === "none" ? 3 : s.s.length }
+// user.ts
+import { area, mk } from "./shared.ts"
+export function widen(n: number): number { return area(mk(n)) }
+```
+In `shared.ts` the result of `mk` is `Union_Shape`: `namedUnionOf` takes a named union that has every variant wanted, because a value of it narrowed by control flow is still that value. In `user.ts`, which has no `Shape`, the same result is a union of two variants. The call converts it to `Shape`, and Lean says "has type `Union_leaf_none_…` but is expected to have type `Shared.Union_Shape`". T-P6-295 gives two declarations of one union one Lean type; these are declarations of two unions.
+
+## Read first
+- `packages/front/src/types/structural.ts`: `namedUnionOf`
+- `packages/front/src/types/map-type.ts`: `mapUnion`, `declaredUnionOf`
+- `packages/translate/src/shapes.ts`: what makes two unions one
+
+## Instructions
+1. Red first: the program above; a parameter, a field, a constant and a list in the place of the result; and a value of `Shape` narrowed by a test, which must keep the type of the value.
+2. Tell a type that is written from a type that control flow narrowed. The first has its own variants, the second the union of the value. Do not make the answer depend on the declarations of the module.
+3. List every golden that changes, with the reason.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/subset-of-a-named-union.test.ts packages/translate/test/subset-of-a-named-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- Two declarations of one union (T-P6-295); a member of a union that no alias declares (T-P6-279).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
