@@ -8,7 +8,7 @@
 import { writeFileSync } from "node:fs"
 import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName, pushAll } from "@ts-lean/tsir"
-import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, DeclId, DeclTable, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
@@ -16,7 +16,7 @@ import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type R
 import { callersInSource } from "./ownership/callers.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { programWritableResults } from "./ownership/local.ts"
-import { provisionalBuilderRefusals } from "./lower/receiver-mutation.ts"
+import { provisionalBuilderRefusals, rebuildUnionWrites, uncarriedWriteRefusal } from "./lower/receiver-mutation.ts"
 import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_SEVEN } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
 import { EFFECT_APPLICATIONS, effectAssumptions } from "./adapters/effect.ts"
@@ -152,6 +152,9 @@ export async function extractProgram(
       // whole program's fact re-judges them here, before any pass reads the program as final.
       // (TEST ONLY `keepReceiverMutation` keeps every declaration `TSL-E313` would refuse, these included.)
       if (options.keepReceiverMutation !== true) refuseAfterLowering(program, outcomes, provisionalRefusals(program))
+      // A field write no other name observes is carried only into one known record (T-P6-296): the lowering admitted it by its
+      // names alone, and the declarations of the whole program say what its local is.
+      if (options.keepReceiverMutation !== true) refuseAfterLowering(program, outcomes, uncarriedWriteRefusals(program))
       // Clock reads (H-18, T-P6-60): each is one fresh value of the run, so one where a place of the program can run twice, or
       // where no clock reaches, is refused. Judged on the program before the ownership refusals, which only remove
       // declarations: a use of a reader removed later is refused anyway (`TSL-E217`).
@@ -202,6 +205,9 @@ export async function extractProgram(
       // literal (T-P6-24): on the final program, so the constant and R-Exact's judgement of it are the ones that stand.
       if (options.reportOwnershipOnly !== true) listExactConstantReflection(program)
       attachOwnershipFacts(program)
+      // A field write on a union local becomes the rebuild of the variant it holds (T-P6-296): last, since every pass above
+      // judges the write as the source makes it, in place.
+      if (options.reportOwnershipOnly !== true) rebuildUnionFieldWrites(program)
       resetTrustAssumptionIds()
       annotateTrust(program, project, options.repoRoot, policy, anyScans)
       // Spec 007 §10: every report states the realm assumptions verbatim; they
@@ -283,6 +289,29 @@ function provisionalRefusals(program: TsirProgram): LateRefusal[] {
     }
   }
   return refusals
+}
+
+/** The type declarations of every module of the program, by id. */
+const typeDeclarationsOf = (program: TsirProgram): DeclTable => new Map(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
+
+/** The declarations that hold a field write the emission does not carry (T-P6-296): each is refused `TSL-E314` at the first one. */
+function uncarriedWriteRefusals(program: TsirProgram): LateRefusal[] {
+  const decls = typeDeclarationsOf(program)
+  return program.modules.flatMap((module) =>
+    [...module.functions.map((fn) => ({ id: fn.id, root: fn.body })), ...module.constants.map((constant) => ({ id: constant.id, root: constant.value }))].flatMap(({ id, root }) => {
+      const refused = uncarriedWriteRefusal(root, decls)
+      return refused === undefined ? [] : [{ decl: id, code: "TSL-E314" as const, message: refused.message, span: refused.span }]
+    }),
+  )
+}
+
+/** Every field write on a union local of the final program as the rebuild of the record it holds (`rebuildUnionWrites`, T-P6-296). */
+function rebuildUnionFieldWrites(program: TsirProgram): void {
+  const decls = typeDeclarationsOf(program)
+  for (const module of program.modules) {
+    for (const fn of module.functions) (fn as { body: typeof fn.body }).body = rebuildUnionWrites(fn.body, decls)
+    for (const constant of module.constants) (constant as { value: typeof constant.value }).value = rebuildUnionWrites(constant.value, decls)
+  }
 }
 
 /** Internal error unless the program's declaration ids are unique (T-P6-35): every function and constant id across

@@ -10,6 +10,7 @@ import { bindCarrierName, bindElementName, bindLocal, bug, elementNameType, fres
 import { absentElementType, lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, provenPresent, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { assignedIdentifiers } from "../ownership/captures.ts"
+import { recordWrittenValue } from "./receiver-mutation.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -851,6 +852,14 @@ function assignmentTarget(ctx: LowerContext, node: Node): AssignmentTarget | und
   return { place: rooted.place, read: rooted.read, compoundToken: isCompound ? view.operatorToken : null, valueNode: view.right }
 }
 
+/** The field `name` of the place `base`. What the field is written into is recorded with it: the place alone does not say which
+ * variant of a union `base` is narrowed to (T-P6-296). */
+function fieldPlace(base: { readonly place: Place; readonly read: TsirExpr }, name: string, type: TsirType, location: SourceSpan): { place: Place; read: TsirExpr } {
+  const place: Place = { k: "field", base: base.place, name }
+  recordWrittenValue(place, base.read)
+  return { place, read: { k: "field", obj: base.read, name, optionalChain: false, type, span: location } }
+}
+
 function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr } | undefined {
   const type = typeAt(ctx, node)
   const location = span(ctx, node)
@@ -870,10 +879,7 @@ function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr 
       if (base === undefined) return undefined
       const name = identifierText(nameNode)
       if (name === undefined) return undefined
-      return {
-        place: { k: "field", base: base.place, name },
-        read: { k: "field", obj: base.read, name, optionalChain: false, type, span: location },
-      }
+      return fieldPlace(base, name, type, location)
     }
     case SyntaxKind.ElementAccessExpression: {
       const [objectNode, indexNode] = childNodes(node)
@@ -884,10 +890,7 @@ function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr 
       const key = recordElementKey(ctx, node, base.read, indexNode)
       if (key !== undefined) {
         if (typeof key !== "string") return undefined
-        return {
-          place: { k: "field", base: base.place, name: key },
-          read: { k: "field", obj: base.read, name: key, optionalChain: false, type, span: location },
-        }
+        return fieldPlace(base, key, type, location)
       }
       const index = lowerExpr(ctx, indexNode)
       if ("code" in index) return undefined

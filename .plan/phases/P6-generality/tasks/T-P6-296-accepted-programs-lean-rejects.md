@@ -3,7 +3,7 @@ id: T-P6-296
 title: "A field write on a `let` of a tagged union is emitted, and Lean rejects the project"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf191-impl-T-P6-296
 claimed_at: 2026-12-26T19:51Z
 size: S

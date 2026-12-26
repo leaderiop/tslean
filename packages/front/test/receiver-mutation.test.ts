@@ -2,10 +2,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
-import { FIELD_SHAPES, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
+import { FIELD_SHAPES, type TsirExpr, type TsirStmt, type TsirTypeDecl } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
-import { admittedInteriorAssignments, admittedLocalBuilders, findInteriorAssignments, findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
+import { admittedInteriorAssignments, admittedLocalBuilders, findInteriorAssignments, findReceiverMutations, rebuildUnionWrites, recordWrittenValue, refuseReceiverMutation, uncarriedWriteRefusal } from "../src/lower/receiver-mutation.ts"
 import { localSourceName } from "../src/lower/context.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
@@ -716,5 +716,48 @@ describe("T-P2-139 `out.splice(…)` on an owned local builder: admitted only wi
       { k: "return", value: varOf("l:out") },
     ]
     expect(admittedLocalBuilders(body).has(update)).toBe(true)
+  })
+})
+
+/** T-P6-296: the write into a union local on a body built by hand; the programs are in
+ * `packages/translate/test/accepted-then-rejected.test.ts`. */
+describe("T-P6-296 rebuildUnionWrites", () => {
+  const span = { file: REL, start: 0, end: 0, line: 1, column: 1 }
+  const ref = (decl: string) => ({ k: "ref", decl })
+  const decls = new Map<string, TsirTypeDecl>([
+    ["t:U", { k: "union", id: "t:U", name: "U", tagField: "kind", variants: [{ tag: "c", record: "t:C" }, { tag: "d", record: "t:D" }] }],
+    ["t:C", { k: "record", id: "t:C", name: "C", exact: true, fields: [{ name: "r", type: { k: "num" }, optional: false, readonly: false }] }],
+  ] as unknown as [string, TsirTypeDecl][])
+  /** `let s: U = { r: 1 }; if (true) { true }; s.r = s.r; return s`, the write's place recorded as read at `type`. */
+  const bodyOf = (type?: string): readonly TsirStmt[] => {
+    const read = { k: "var", ref: "l:s", type: ref(type ?? "t:U"), span }
+    const target = { k: "field", base: { k: "local", local: "l:s" }, name: "r" }
+    if (type !== undefined) recordWrittenValue(target as never, read as never)
+    const yes = { k: "lit", value: true, type: { k: "bool" }, span }
+    return [
+      { k: "let", id: "l:s", name: "s", type: ref("t:U"), mutable: true, init: { k: "object", decl: "t:C", fields: [], type: ref("t:C"), span } },
+      { k: "if", cond: yes, then: [{ k: "expr", expr: { ...yes } }], else: [] },
+      { k: "assign", target, value: { k: "field", obj: read, name: "r", optionalChain: false, type: { k: "num" }, span } },
+      { k: "return", value: { k: "var", ref: "l:s", type: ref("t:C"), span } },
+    ] as unknown as TsirStmt[]
+  }
+
+  it("rebuilds the record the place is read at, shares no expression, and keeps every other statement as it is", () => {
+    const body = bodyOf("t:C")
+    const rebuilt = rebuildUnionWrites(body, decls)
+    expect(rebuilt[2]).toMatchObject({ k: "assign", target: { k: "local", local: "l:s" }, value: { k: "spreadUpdate", base: { k: "var", ref: "l:s", type: ref("t:C") }, fields: [{ name: "r" }], type: ref("t:C") } })
+    for (const i of [0, 1, 3]) expect(rebuilt[i]).toBe(body[i])
+    // The write reads the old field: the read of `s` in it and the spread's are two nodes.
+    const [, , write] = rebuilt as unknown as readonly { readonly value: { readonly base: unknown; readonly fields: readonly { readonly value: { readonly obj: unknown } }[] } }[]
+    expect(write!.value.fields[0]!.value.obj).toEqual(write!.value.base)
+    expect(write!.value.fields[0]!.value.obj).not.toBe(write!.value.base)
+    expect(uncarriedWriteRefusal(body, decls)).toBeUndefined()
+  })
+
+  it("leaves a write whose variant is not known in place, and refuses it", () => {
+    for (const body of [bodyOf(), bodyOf("t:U")]) {
+      expect(rebuildUnionWrites(body, decls)).toBe(body)
+      expect(uncarriedWriteRefusal(body, decls)?.message).toContain("`s.r` is assigned in place")
+    }
   })
 })

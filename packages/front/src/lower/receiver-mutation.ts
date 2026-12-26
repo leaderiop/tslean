@@ -1,4 +1,4 @@
-import { exprParts, isPrimitiveType, placeExprs, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { exprParts, isPrimitiveType, placeExprs, recordOf, resolveDecl, stmtParts, walkExpr, walkStmts, type DeclTable, type Diagnostic, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf, builtinRef, catalogueRows } from "@ts-lean/tsir/builtins"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, isWritableStorage, restrictsItsOperand, writeCallOf, type FreshResults, type WriteCall } from "../value-sources.ts"
@@ -181,7 +181,8 @@ export function provisionalBuilderRefusals(
  * Deciding that a given place is unaliased in general needs the escape analysis
  * of T-P3-02/T-P3-08, which is not wired. Until it is, every interior assignment
  * is refused (rebuild the value instead: `o = { ...o, n: 2 }`) except the one
- * syntactic shape {@link admittedInteriorAssignments} proves unaliased (T-P0-48). */
+ * syntactic shape {@link unaliasedFieldWrites} proves unaliased (T-P0-48), where one record is known to be
+ * written ({@link writeForm}, T-P6-296). */
 export interface InteriorAssignment {
   readonly stmt: Extract<TsirStmt, { k: "assign" }>
   /** The place, rendered for the message (`o.n`, `xs[…]`, `b.items[…]`). */
@@ -200,6 +201,15 @@ function renderPlace(place: Place, names: ReadonlyMap<string, string>): string {
 }
 
 type AssignStmt = Extract<TsirStmt, { k: "assign" }>
+
+/** The value a field place writes into, as the checker types a read of it there (`s` of `s.r = 4`, narrowed to one variant of
+ * its union): a place has no type of its own in the IR, and a local's type is the one it is declared at. The lowering records
+ * it (`placeOf`, `stmt.ts`). A place with none recorded is not known to be narrowed. */
+const WRITTEN_VALUES = new WeakMap<Place, TsirExpr>()
+
+export function recordWrittenValue(place: Place, written: TsirExpr): void {
+  WRITTEN_VALUES.set(place, written)
+}
 
 /** A plain, writable record allocation reached WITHOUT passing through any call (T-P0-48 review F1): an object
  * literal, a spread literal (`{ ...q, n: 2 }`, `{ ...a, ...b }`), or a conditional or cast whose every arm is one.
@@ -222,10 +232,16 @@ function isPlainRecordAllocation(expr: TsirExpr): boolean {
   }
 }
 
-/** The interior assignments of `root` that need no refusal (T-P0-48): a DEPTH-1 FIELD place `o.f` (plain or
+/** A depth-1 field assignment `o.f = v` whose root no other name holds, and the type `o` is declared at. */
+interface UnaliasedWrite {
+  readonly stmt: AssignStmt
+  readonly declared: TsirType
+}
+
+/** The interior assignments of `root` that no other name can observe (T-P0-48): a DEPTH-1 FIELD place `o.f` (plain or
  * compound) whose root `o` is
  *
- * - declared by a `let` (`mutable`) of a record type (`ref`), initialised by a plain record allocation that
+ * - declared by a `let` (`mutable`) of a declared type (`ref`: a record or a union), initialised by a plain record allocation that
  *   passes through no call ({@link isPlainRecordAllocation}: an object literal, a spread literal, a conditional
  *   or cast of these; never a call result such as `Object.freeze({ n: 1 })`, whose fields are read-only);
  * - used only in the function body (or lambda body) that declares it: no lambda captures it, and no
@@ -236,13 +252,13 @@ function isPlainRecordAllocation(expr: TsirExpr): boolean {
  * Every other occurrence (a bare `o` bound, passed, stored, captured, compared or iterated, a whole-local
  * rebinding `o = …`, a deeper or index place rooted at `o`) can make a second name hold the value, so the
  * root is not admitted and all its interior assignments stay TSL-E314. Then no other name, element,
- * closure or callee can observe `o`, and the emitted rebinding `o := { o with f := v }` IS the JavaScript
- * update. An index place stays refused whatever its root: the translator has no emission for it
+ * closure or callee can observe `o`, and a rebinding of `o` to the updated record IS the JavaScript
+ * update; {@link writeForm} says which rebinding. An index place stays refused whatever its root: the translator has no emission for it
  * (`packages/translate/src/stmt.ts`, TSL-E500), and an array's `length` is no record field. */
-export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr): ReadonlySet<AssignStmt> {
+function unaliasedFieldWrites(root: readonly TsirStmt[] | TsirExpr): readonly UnaliasedWrite[] {
   /** A frame is the body a local lives in: the root, a lambda body, a `genBlock` body. */
   type Frame = object
-  const declared = new Map<string, Frame>()
+  const declared = new Map<string, { readonly frame: Frame; readonly type: TsirType }>()
   const occurrences: { readonly local: string; readonly frame: Frame }[] = []
   const candidates: { readonly stmt: AssignStmt; readonly local: string; readonly frame: Frame }[] = []
   const bad = new Set<string>()
@@ -261,7 +277,7 @@ export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr
   const visitStmt = (s: TsirStmt, frame: Frame): void => {
     switch (s.k) {
       case "let":
-        if (s.mutable && s.type.k === "ref" && s.init !== null && isPlainRecordAllocation(s.init)) declared.set(String(s.id), frame)
+        if (s.mutable && s.type.k === "ref" && s.init !== null && isPlainRecordAllocation(s.init)) declared.set(String(s.id), { frame, type: s.type })
         if (s.init !== null) visitExpr(s.init, frame)
         return
       case "assign": {
@@ -321,9 +337,82 @@ export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr
   if (Array.isArray(root)) visitStmts(root as readonly TsirStmt[], {})
   else visitExpr(root as TsirExpr, {})
   for (const { local, frame } of [...occurrences, ...candidates]) {
-    if (declared.get(local) !== frame) bad.add(local)
+    if (declared.get(local)?.frame !== frame) bad.add(local)
   }
-  return new Set(candidates.filter((c) => declared.has(c.local) && !bad.has(c.local)).map((c) => c.stmt))
+  return candidates.flatMap(({ stmt, local }) => {
+    const root = bad.has(local) ? undefined : declared.get(local)
+    return root === undefined ? [] : [{ stmt, declared: root.type }]
+  })
+}
+
+/** The interior assignments of `root` that no other name can observe ({@link unaliasedFieldWrites}): the lowering refuses every
+ * other one. Whether the emission carries one of these is judged on the whole program ({@link uncarriedWriteRefusal}). */
+export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr): ReadonlySet<AssignStmt> {
+  return new Set(unaliasedFieldWrites(root).map((write) => write.stmt))
+}
+
+/** How the emission carries an unaliased field write (T-P6-296). The value of `o` is updated as ONE record that has the field:
+ *
+ * - `update`: `o` is declared at that record, and the emitted `o := { o with f := v }` is its update;
+ * - the written value: `o` is declared at a union, whose Lean value is no structure, and the checker knows at the write which
+ *   record it holds (a variant, the record of `string | R`). The write is the rebuild of that record, `o = { ...o, f: v }`
+ *   ({@link rebuildUnionWrites});
+ * - `undefined`: no such record is known. The union is not narrowed to one of its members at the write (a field they share), or
+ *   the field is none of the record's (`o.toString = f` writes a member every object has). Refused. */
+function writeForm({ stmt, declared }: UnaliasedWrite, decls: DeclTable): "update" | TsirExpr | undefined {
+  if (stmt.target.k !== "field") return undefined
+  const { name } = stmt.target
+  const root = resolveDecl(declared, decls)
+  if (root?.k === "record") return root.fields.some((f) => f.name === name) ? "update" : undefined
+  const written = WRITTEN_VALUES.get(stmt.target)
+  const record = recordOf(written?.type, decls)
+  // The record of a variant leaves its tag out, and the literal that rebuilds it gives one (`s.kind = "c"`).
+  const held = record !== undefined && (record.fields.some((f) => f.name === name) || (root?.k === "union" && root.tagField === name))
+  return held ? written : undefined
+}
+
+/** The `TSL-E314` message (without the code's title) and span of the first unaliased write of `root` that the emission does not
+ * carry ({@link writeForm}), or `undefined` when there is none. `decls` are the type declarations of the program. */
+export function uncarriedWriteRefusal(root: readonly TsirStmt[] | TsirExpr, decls: DeclTable): { readonly message: string; readonly span: Diagnostic["span"] } | undefined {
+  const [first, ...rest] = unaliasedFieldWrites(root).filter((write) => writeForm(write, decls) === undefined)
+  if (first === undefined) return undefined
+  const more = rest.length === 0 ? "" : ` (and ${rest.length} more in this declaration)`
+  return {
+    message: `\`${renderPlace(first.stmt.target, new Map())}\` is assigned in place; the emitted Lean rebuilds the record that is written, and no single record with that field is known here (a union is narrowed to one of its members first, by its tag)${more}`,
+    span: first.stmt.value.span,
+  }
+}
+
+/** `root` with each write into the known record of a union local as the rebuild of that record (T-P6-296): `s.r = 4` is
+ * `s = { ...s, r: 4 }`, read at the variant. The two are one program only while no other name and no later reader holds the
+ * object the write changes, and they are judged by different rules: the ownership passes see a write in place (a `finally`
+ * block that writes what `return s` handed out, R-Escape), and no spread whose value R-Exact would judge. So this runs on the
+ * final program, once every pass has judged the write. Pure: a node that holds no such write is returned as it is. */
+export function rebuildUnionWrites<Root extends readonly TsirStmt[] | TsirExpr>(root: Root, decls: DeclTable): Root {
+  const rebuilt = new Map<object, TsirStmt>()
+  for (const write of unaliasedFieldWrites(root)) {
+    const base = writeForm(write, decls)
+    const { target, value } = write.stmt
+    if (base === undefined || base === "update" || target.k !== "field") continue
+    rebuilt.set(write.stmt, { ...write.stmt, target: target.base, value: { k: "spreadUpdate", base: { ...base }, fields: [{ name: target.name, value }], type: base.type, span: value.span } })
+  }
+  if (rebuilt.size === 0) return root
+  // Every node of the IR is a plain object or an array; one with nothing replaced below it keeps its identity.
+  const visit = (node: unknown): unknown => {
+    if (node === null || typeof node !== "object") return node
+    const replaced = rebuilt.get(node)
+    if (replaced !== undefined) return replaced
+    if (Array.isArray(node)) {
+      const items = node.map(visit)
+      return items.some((item, i) => item !== node[i]) ? items : node
+    }
+    const changed = Object.entries(node).flatMap(([key, part]) => {
+      const now = visit(part)
+      return now === part ? [] : [[key, now] as const]
+    })
+    return changed.length === 0 ? node : { ...node, ...Object.fromEntries(changed) }
+  }
+  return visit(root) as Root
 }
 
 /** Every assignment whose target is not a whole local, in walk order, except the
