@@ -304,9 +304,12 @@ function bindName(ctx: LowerContext, node: Node, type: TsirType, absent: Element
 
 /** The refusal of a declaration that states `type` for the value `init` of `node`, an `unknown` value or a list of them the checker
  * types `any` (`const s: string = v[0]` after `Array.isArray(v)`, T-P6-215): `any` is assignable to every type, so no test of
- * the program proved the claim. `undefined` where the declaration states the carrier (`unknown`), and for every other value. */
+ * the program proved the claim. A list of `unknown` values is such a claim too, for a value that no test proved a list
+ * (`const xs: unknown[] = v[0]`). `undefined` where the declaration states no more than `init` is (`unknown` for either, a list
+ * of `unknown` values for a list), and for every value the checker types otherwise than `any`. */
 function unprovenClaim(ctx: LowerContext, node: Node, init: TsirExpr, type: TsirType): Diagnostic | undefined {
-  if (!isCarrierType(init.type) || isCarrierType(type)) return undefined
+  if (!isCarrierType(init.type)) return undefined
+  if (isUnknownType(type) || (!isUnknownType(init.type) && isCarrierType(type))) return undefined
   const value = typeAt(ctx, node)
   if (!isAnyRefusal(value)) return undefined
   ctx.diagnostics.push(value)

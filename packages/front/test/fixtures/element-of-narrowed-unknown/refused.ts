@@ -30,6 +30,23 @@ export function statedList(v: unknown): number { if (!Array.isArray(v)) return 0
 export function statedPattern(v: unknown): string { if (!Array.isArray(v)) return ""; const [x]: string[] = v; return x ?? "" }
 export function statedName(v: unknown): string { if (!Array.isArray(v)) return ""; const x = v[0]; const y: string = x; return y }
 
+// A stated list of `unknown` values: no test proved the element a list.
+type Items = readonly unknown[]
+export function itemsWhole(v: unknown): string { if (!Array.isArray(v)) return ""; const x: unknown[] = v[0]; return show(x) }
+export function itemsLength(v: unknown): number { if (!Array.isArray(v)) return 0; const x: unknown[] = v[0]; return x.length }
+export function itemsMapped(v: unknown): readonly string[] { if (!Array.isArray(v)) return []; const x: unknown[] = v[0]; return x.map((y) => show(y)) }
+export function itemsLet(v: unknown): number { if (!Array.isArray(v)) return 0; let x: unknown[] = v[0]; return x.length }
+export function itemsAlias(v: unknown): number { if (!Array.isArray(v)) return 0; const x: Items = v[0]; return x.length }
+export function itemsName(v: unknown): number { if (!Array.isArray(v)) return 0; const x = v[0]; const y: unknown[] = x; return y.length }
+export function itemsPattern(v: unknown): string { if (!Array.isArray(v)) return ""; const [y]: readonly unknown[] = v[0]; return show(y) }
+export function itemsLoop(v: unknown): number { let n = 0; if (Array.isArray(v)) { for (const x of v) { const y: unknown[] = x; n += y.length } } return n }
+export function itemsCallback(v: unknown): readonly number[] { return Array.isArray(v) ? v.map((x) => { const y: unknown[] = x; return y.length }) : [] }
+export function itemsArm(v: unknown): number { if (!Array.isArray(v)) return 0; const x: unknown[] = v.length > 1 ? v[1] : v[0]; return x.length }
+export function itemsAfterNil(v: unknown): number { if (!Array.isArray(v) || v[0] === null || v[0] === undefined) return 0; const x: unknown[] = v[0]; return x.length }
+export function itemsOfInner(v: unknown): number { if (!Array.isArray(v) || !Array.isArray(v[0])) return 0; const x: unknown[] = v[0][0]; return x.length }
+export function itemsOfKept(v: unknown): number { if (!Array.isArray(v)) return 0; const x: unknown[] = v.filter((y) => y !== null)[0]; return x.length }
+export function itemsOfItems(v: unknown): number { if (!Array.isArray(v)) return 0; const x: unknown[][] = v; return x.length }
+
 // A list of typed elements, a union of kinds, an operand, a store.
 function isNums(v: unknown): v is number[] { return Array.isArray(v) }
 function isKey(v: unknown): v is string | number { return typeof v === "string" || typeof v === "number" }

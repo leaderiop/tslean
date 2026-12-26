@@ -55,6 +55,12 @@ export function listNameMapped(v: unknown): readonly string[] { if (!Array.isArr
 export function listAssigned(v: unknown): readonly string[] { if (!Array.isArray(v)) return []; let ys = v; if (ys.length > 1) ys = [1]; return ys.map((x) => show(x)) }
 export function listAtUnknown(v: unknown): string { if (!Array.isArray(v)) return "no"; const ys: unknown = v; return Array.isArray(ys) ? show(ys[0]) : show(ys) }
 export function listAtUnknownLet(v: unknown): string { if (!Array.isArray(v)) return "no"; let ys: unknown = v; if (v.length > 1) ys = "long"; return show(ys) }
+export function listStated(v: unknown): readonly string[] { if (!Array.isArray(v)) return []; const y: unknown[] = v; return y.map((x) => show(x)) }
+export function listStatedLet(v: unknown): readonly string[] { if (!Array.isArray(v)) return []; let y: unknown[] = v; if (y.length > 1) y = [1]; return y.map((x) => show(x)) }
+export function listStatedPattern(v: unknown): string { if (!Array.isArray(v)) return "no"; const [y]: readonly unknown[] = v; return show(y) }
+export function innerStated(v: unknown): readonly string[] { if (!Array.isArray(v) || !Array.isArray(v[0])) return ["no"]; const y: unknown[] = v[0]; return y.map((x) => show(x)) }
+export function innerStatedPattern(v: unknown): string { if (!Array.isArray(v) || !Array.isArray(v[0])) return "no"; const [y]: readonly unknown[] = v[0]; return show(y) }
+export function innerStatedOfName(v: unknown): number { if (!Array.isArray(v)) return -1; const x = v[0]; if (!Array.isArray(x)) return -2; const y: unknown[] = x; return y.length }
 export function literalAtUnknown(n: number): string { const v: unknown = n > 0 ? [undefined, null] : [null, undefined]; return Array.isArray(v) ? show(v[0]) : "no" }
 export function inCallback(v: unknown): readonly boolean[] { return Array.isArray(v) ? v.map((x) => { const y = x; return y === null }) : [] }
 

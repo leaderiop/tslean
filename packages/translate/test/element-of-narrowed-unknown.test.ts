@@ -40,6 +40,7 @@ const ROWS: readonly Rows[] = [
     fns: [
       "ofParameter", "ofEarlyReturn", "isNull", "isUndefined", "text", "presentOnly", "switched", "included", "inner", "innerMapped", "innerEach", "innerSome", "innerCounts",
       "returned", "held", "arm", "bound", "boundList", "boundTwice", "boundShorthand", "boundArm", "assigned", "pattern", "listName", "listNameMapped", "listAssigned", "listAtUnknown", "listAtUnknownLet", "inCallback",
+      "listStated", "listStatedLet", "listStatedPattern", "innerStated", "innerStatedPattern", "innerStatedOfName",
       "reboundParameter", "reboundKey", "reboundObject", "kept", "keptTwice", "keptFirst", "keptReturned", "keptName", "keptEach", "valuesOfInner",
     ],
     values: VALUES,
