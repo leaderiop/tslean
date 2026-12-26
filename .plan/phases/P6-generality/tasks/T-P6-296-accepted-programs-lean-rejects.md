@@ -3,7 +3,7 @@ id: T-P6-296
 title: "A field write on a `let` of a tagged union is emitted, and Lean rejects the project"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf191-impl-T-P6-296
 claimed_at: 2026-12-26T19:51Z
 size: S
@@ -55,7 +55,7 @@ The first has an external whose result type Lean cannot infer. The second is adm
 ## Acceptance criteria
 - [x] `npx vitest run packages/translate/test/accepted-then-rejected.test.ts` → exit 0, red before the fix, and the fixture builds in real Lean
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A model of `Object.assign`.
@@ -83,3 +83,16 @@ The first has an external whose result type Lean cannot infer. The second is adm
   - `vitest.config.ts`: one line of `SPAWNING_TESTS` (append-only list).
 - Not changed, refused before and after: `s!.f = v` and a second write through a cast (`TSL-E215`), and a write on a `let` of an intersection type (`TSL-E314`).
 - Open: the `Object.assign` program of *Why* is T-P6-241's, with its sample.
+
+### 2026-12-26T21:31Z · wf191-rev-T-P6-296 · review → done (approved)
+- Verdict: approved, merged under §9.2. `pnpm check` exits 0: deferred to the sentinel (§9.2). baseline-only: yes, one failing test, which `main` alone fails too (below).
+- Read: the diff against the task, both trackers untouched, `check-plan --touches-diff T-P6-296` → exit 0. The three deviations are sound; the second is closed here: T-P6-337 merged, so EL-COMP-007 §4a, R-InteriorAssignment, now states the carried write (revision 1.49, `touches` amended on `main` first).
+- Added by the reviewer:
+  - A row for the place and the count of the refusal: the mutant that reports another write survived before it.
+  - T-P6-363 merged during the review, and its guard refuses a new translator test that starts the front end. `accepted-then-rejected.test.ts` reads recorded TSIR now. Its refusal rows moved to `packages/front/test/receiver-mutation.test.ts`, with a row that counts the 52 rebuilds of the fixture and the two writes left in place.
+- Mutants, by hand, on the final tests (`receiver-mutation.test.ts -t T-P6-296`): 24 run, 24 killed. They are the written value not recorded (by dot, by key); rebuild or base typed at the union; refusal at another write, with another code, for the first module only, for no constant, not at all, under `keepReceiverMutation`; a record always taken as carried, or never; variant field unchecked; tag no field, tag name not compared, tag of any union; no rebuild in nested bodies, after the first write, of constants, of functions; rebuild before the ownership passes, before their facts, in the ownership report; base node shared.
+- Probes, about 60 programs in real Lean against Node: a union of another module, a boolean tag, a recursive union, a generic function, async writes, early `continue`/`break`, labelled loops, a throwing call in `try`, two tags, untagged unions, compound and logical assignments, a tag written into records with a required or an optional tag. Every accepted one agrees with Node or fails in Lean for the cause below; every other one is refused.
+- Filed: T-P6-394. `JSON.parse` in a `try` that carries a local is emitted and Lean rejects it, for a plain `let` too.
+- Pre-merge gate, on the rebased tree: `heavy.mjs --parts` → exit 3, so the front suite ran whole: 11568 passed, 1 failed; `packages/translate` → exit 0, 4663 passed (record 5f3dfa7cc5018922). Static steps → exit 3 (their pass); steps 71, 71, 72, 73, 88, 89-unsound-programs → exit 0; loop examples, registries, links, ccr, `check-plan` → exit 0; guards and `recorded-tsir-fresh` → 291 passed; the fixed list with `scale-bound` and `pipeline` → 384 passed; the corpus digest → 1 passed. No regenerated artifact of the task (R4: nothing to regenerate; the `--check` forms are green).
+- After the last rebase (T-P6-364, T-P6-365: translator tests and recordings, no `src`): recordings, guards, both test files of the task, `vitest-projects`, `typecheck:packages`, hygiene, extract callers, spec checks → exit 0.
+- Red on `main`, not of this task: `receiver-mutation.test.ts`, "is set by no production source: not the CLI, not a generator, not a script". `scripts/record-tsir.mjs` (T-P6-363) names `keepReceiverMutation`. Run alone in the primary checkout at 41000c226: fails the same.
