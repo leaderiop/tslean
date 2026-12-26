@@ -3,7 +3,7 @@ id: T-P6-379
 title: "The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf200-impl-T-P6-379
 claimed_at: 2026-12-26T20:11Z
 size: S
@@ -42,10 +42,28 @@ Reproduce: `npx vitest run --maxWorkers=1 packages/translate/test/false-theorems
 2. Add a row that runs the callers twice in one process and compares the answers.
 
 ## Acceptance criteria
-- [ ] the command above → exit 0, red before the change
-- [ ] a row runs every caller twice and gets the same answers, red before the change
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] the command above → exit 0, red before the change
+- [x] a row runs every caller twice and gets the same answers, red before the change
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T20:25Z · wf200-impl-T-P6-379 · in-progress → review
+- Did: each run of a program in Node has modules of its own. `inNode(path, call)` of `support/unsound-programs.ts` clears the module registry, loads the module at `path` and calls it; the runs take turns, since two that load at once would share modules again. `callsOf(path)` gives the calls of `outside/callers.ts` with a `node` that goes through `inNode`, so a new caller cannot forget it and no caller puts anything back. Both test files and the controls of the false theorems use them. `outside/callers.ts` did not have to change.
+- State found: `zn` was one of several. Without the clearing, a second pass also changes the closed runs h12mod, h12let, readCfg, readTab and readCfgN, and the call of readTab from outside.
+- Acceptance:
+  - `npx vitest run --maxWorkers=1 packages/translate/test/false-theorems.test.ts packages/translate/test/unsound-programs.test.ts` → before the change exit 1 (2 failed, 25 passed, the message of the task); after it exit 0 (29 passed), run on the commit
+  - the row "each program and each caller gives the same answer when all of them run again, in the other order" compares all 551 runs; red without the clearing (mutant 1)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-379` exit 0; `npx vitest run tests/unsound-programs-open-tasks.test.ts tests/vitest-projects.test.ts tests/suite-record.test.ts` exit 0 (77 passed); the two files with `name-capture.test.ts` in one worker exit 0 (61 passed). No generator reads a changed file.
+- Tree: 7497c737b5749151fb7180f6b54d6393b87c040e (code commit 327e73b95); base 8bfc77cef
+- Baseline-only: no full check run (§9.2)
+- Probes: 5 mutants, 5 killed, each by `unsound-programs.test.ts`. (1) no `vi.resetModules()` → the row of the second pass; (2) the runs do not take turns → the same row; (3) `callsOf` calls the `node` of the list it loaded → the same row; (4) `last = run`, so a run that rejects stops the later ones → "a run whose outcome is no value of the model is an error, and the runs after it take place"; (5) no `catch` around a module that throws while it loads → the file fails in `beforeAll`.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit 327e73b95
+- Deviations: 1. the scan for other test files that share a fixture with state was only a search for a top-level `let` in the fixtures, not for every constant object; none it found is run by two test files.
+- Open: none
+- Next: `vi.resetModules()` clears the whole registry of the worker, so a later test file of that worker evaluates its packages again. The pair took 67 s before, and 54 s and 84 s after (1-minute load about 49 at the last one, not recorded at the others), so the cost of that was not measured.
