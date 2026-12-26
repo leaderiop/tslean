@@ -474,7 +474,8 @@ The cast asserts that the parsed value is a `T`; TypeScript does not check it. T
 reads the parsed value, and a value that is not a `T` is a model failure (the ASSUMED `cast` fact violated, never a
 value of `T` made up). The translator spells the decoder from `T` (`decoderOf`, `packages/translate/src/adapters/json.ts`).
 A record keeps the fields it declares and drops any other key of the JSON object: the cast value is not exact
-(EL-COMP-007 §6), so no reflective read sees the difference. -/
+(EL-COMP-007 §6), so no reflective read sees the difference. The tag of a variant is no field of its Lean record, and a
+reader takes it from the type: the decoder compares it (`dTag`), so an object with another tag, or none, is no `T`. -/
 
 /-- A decoder: the `α` a parsed value is, if it is one. -/
 abbrev Decoder (α : Type) := Unknown → Option α
@@ -529,6 +530,10 @@ def dOptField (fs : List (JsString × Unknown)) (key : String) (d : Decoder α) 
   match lookup fs key with
   | some v => (d v).map some
   | none => if Unknown.objectPrototypeKeys.contains key then none else some none
+
+/-- The value `w` and no other: the tag of a variant, which `T` says and the Lean record of the variant leaves out. Under
+`dField` the key is there too. -/
+def dTag (w : Unknown) : Decoder Unit := fun v => if v == w then some () else none
 
 /-- `JSON.parse(s) as T` for the decoder `d` of `T`: the parse, then the decoder; a parsed value that is not a `T` is a
 model failure (`unsupported`). -/
@@ -692,6 +697,17 @@ private def castRun (d : Decoder α) (t : String) : Option (Except (JsFault Unit
   "{\"y\":\"a\"}" = some (.error (.model .unsupported))
 #guard castRun (dObject fun fs => (dField fs "x" dNum).bind fun x => (dOptField fs "y" dStr).map fun y => (x, y))
   "{\"x\":1,\"y\":null}" = some (.error (.model .unsupported))
+-- a variant `{ _tag: "A"; x: number }`: another tag, a tag of another kind or none is a model failure
+#guard castRun (dObject fun fs => (dField fs "_tag" (dTag (.str (JsString.ofString "A")))).bind fun _ => dField fs "x" dNum)
+  "{\"x\":1,\"_tag\":\"A\"}" = some (.ok (.int 1))
+#guard castRun (dObject fun fs => (dField fs "_tag" (dTag (.str (JsString.ofString "A")))).bind fun _ => dField fs "x" dNum)
+  "{\"_tag\":\"Q\",\"x\":1}" = some (.error (.model .unsupported))
+#guard castRun (dObject fun fs => (dField fs "_tag" (dTag (.str (JsString.ofString "A")))).bind fun _ => dField fs "x" dNum)
+  "{\"_tag\":true,\"x\":1}" = some (.error (.model .unsupported))
+#guard castRun (dObject fun fs => (dField fs "_tag" (dTag (.str (JsString.ofString "A")))).bind fun _ => dField fs "x" dNum)
+  "{\"x\":1}" = some (.error (.model .unsupported))
+#guard castRun (dObject fun fs => dField fs "ok" (dTag (.bool true))) "{\"ok\":true}" = some (.ok ())
+#guard castRun (dObject fun fs => dField fs "ok" (dTag (.bool true))) "{\"ok\":false}" = some (.error (.model .unsupported))
 -- an absent optional `toString` is `Object.prototype.toString` in JavaScript (a function): not decoded
 #guard castRun (dObject fun fs => dOptField fs "toString" dStr) "{}" = some (.error (.model .unsupported))
 #guard castRun (dObject fun fs => dOptField fs "label" dStr) "{}" = some (.ok none)

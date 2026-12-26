@@ -1295,7 +1295,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           argTypes: expr.args.map((a) => a.type),
           resultType: rowResult,
           argExprs: expr.args,
-          types,
+          types: { ...types, tags: (type) => recordTags(type, ctx) },
           lean: { type: (type) => tyOf(type, ctx), field: projName, fresh: (base) => ctx.names.fresh(base) },
         })
         if (emitted instanceof TranslatorRefusal) throw emitted

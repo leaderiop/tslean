@@ -4,6 +4,7 @@ import type { JsonParseShape, JsonShape } from "@ts-lean/tsir/builtins"
 import type { FacadeCall, FacadeEmission, FacadeLean, FacadeRow } from "../facade.ts"
 import { leanStringLiteral } from "../print.ts"
 import { TranslatorRefusal } from "../refusal.ts"
+import { tagTerm } from "../unions.ts"
 
 /** The JSON adapter's translator half (T-P5-06, T-P5-10, ADR-EL-016): the facade row of the `JSON.stringify` form.
  *
@@ -71,12 +72,13 @@ export const JSON_STRINGIFY_ROW: FacadeRow = {
 }
 
 /** Every Lean name the `JSON.parse` row and `decoderOf` may emit (`facade.test.ts` checks each one exists). */
-export const JSON_PARSE_NAMES: readonly string[] = ["parse", "parseAs", "syntaxError", "dNum", "dStr", "dBool", "dNil", "dNullable", "dArray", "dObject", "dField", "dOptField"].map((n) => `${J}.${n}`)
+export const JSON_PARSE_NAMES: readonly string[] = ["parse", "parseAs", "syntaxError", "dNum", "dStr", "dBool", "dNil", "dNullable", "dArray", "dObject", "dField", "dOptField", "dTag"].map((n) => `${J}.${n}`)
 
 /** The decoder term of a cast target's shape (`TsLean.Json.Decoder α`, T-P5-09): one combinator per node. A record reads
  * each declared field of the JSON object in declaration order (`dField`, or `dOptField` for a field an absent key may
  * leave out) and builds the structure from the decoded values; any other key of the object is dropped (the cast value is
- * not exact, EL-COMP-007 §6). */
+ * not exact, EL-COMP-007 §6). The tags of the record come first: a reader takes them from the type, so an object with another
+ * one, or none, is no value of it (T-P6-340). */
 export function decoderOf(shape: JsonParseShape, lean: FacadeLean): string {
   switch (shape.k) {
     case "num":
@@ -100,7 +102,9 @@ export function decoderOf(shape: JsonParseShape, lean: FacadeLean): string {
         (rest, f, i) => `(${J}.${f.optional ? "dOptField" : "dField"} ${fs} ${leanStringLiteral(f.key)} ${decoderOf(f.value, lean)}).bind (fun ${values[i]!} => ${rest})`,
         built,
       )
-      return `(${J}.dObject (fun ${fs} => ${body}))`
+      if (shape.tags === undefined) throw new TranslatorRefusal("TSL-E500", "`JSON.parse` cast to a record has no emission without the tags of its type")
+      const checked = [...shape.tags].reduceRight((rest, [name, tag]) => `(${J}.dField ${fs} ${leanStringLiteral(name)} (${J}.dTag (${typeof tag === "string" ? ".str" : ".bool"} ${tagTerm(tag)}))).bind (fun _ => ${rest})`, body)
+      return `(${J}.dObject (fun ${fs} => ${checked}))`
     }
   }
 }
@@ -118,7 +122,7 @@ export const JSON_PARSE_ROW: FacadeRow = {
     if (isUnknownType(call.resultType)) return { fn: `${J}.parse`, monadic: true, args: [`${J}.syntaxError`, text] }
     const shape = jsonParseShape(call.resultType, call.types ?? { resolve: (t) => t })
     if (typeof shape === "string") return new TranslatorRefusal("TSL-E500", `\`JSON.parse\` cast to ${shape} has no emission`)
-    if (call.lean === undefined && JSON.stringify(shape).includes('"k":"object"')) return new TranslatorRefusal("TSL-E500", "`JSON.parse` cast to a record has no emission without its Lean names")
+    if ((call.lean === undefined || call.types?.tags === undefined) && JSON.stringify(shape).includes('"k":"object"')) return new TranslatorRefusal("TSL-E500", "`JSON.parse` cast to a record has no emission without its Lean names and its tags")
     return { fn: `${J}.parseAs`, monadic: true, args: [decoderOf(shape, call.lean ?? NO_NAMES), `${J}.syntaxError`, text] }
   },
 }

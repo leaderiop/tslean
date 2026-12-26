@@ -316,6 +316,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/present-index-narrowing.test.ts",
   "packages/translate/test/index-variant-narrowing.test.ts",
   "packages/translate/test/tag-of-a-claimed-variant.test.ts",
+  "packages/translate/test/json-parse-of-a-tag.test.ts",
   "packages/translate/test/text-cast-to-a-tag.test.ts",
   "packages/translate/test/tag-test-of-another-discriminant.test.ts",
   "packages/translate/test/present-index-optional-binding.test.ts",

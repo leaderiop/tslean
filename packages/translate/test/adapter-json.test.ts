@@ -139,11 +139,11 @@ describe("the encoder of a record built by an object literal", () => {
  * `#guard`s pin the parser to Node. */
 describe("the JSON.parse row", () => {
   const POINT: TsirType = { k: "ref", decl: "t:a.ts#Point" }
-  const types = declResolver(
+  const types = { ...declResolver(
     new Map([
       ["t:a.ts#Point", { k: "record", id: "t:a.ts#Point", name: "Point", exact: true, fields: [{ name: "x", type: NUM, optional: false }, { name: "tags", type: arr(STR), optional: false }, { name: "note", type: STR, optional: true }] }],
     ] as never),
-  )
+  ), tags: () => new Map<string, string>() }
   const call = (resultType: TsirType) => ({ form: "JSON.parse" as const, receiver: null, args: ["s"], bareArgs: ["s"], receiverType: null, argTypes: [STR], resultType, types, lean: LEAN })
   const decoderFor = (type: TsirType): string => {
     const shape = jsonParseShape(type, types)

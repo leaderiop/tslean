@@ -4,7 +4,7 @@ import { builtinRef } from "./ref.ts"
 import type { BuiltinRef } from "./ref.ts"
 import { typeTable, unaliased } from "../decls.ts"
 import type { DeclTable } from "../decls.ts"
-import type { TsirExpr, TsirField, TsirType } from "../schema.ts"
+import type { TsirExpr, TsirField, TsirTag, TsirType } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
 import { LASTINDEX_FREE_FORMS } from "./catalogue.ts"
 import { isRegExpMatchResultType, isRegExpValueType, REGEXP_MATCH_ARRAY_TYPE } from "./regex.ts"
@@ -219,6 +219,9 @@ export interface TypeResolver {
   /** The declared fields, in declaration order, of the record a type names (aliases followed); `undefined` for every
    * other type. Absent: no type is taken to name a record, conservatively (T-P5-10). */
   readonly fields?: (type: TsirType) => readonly TsirField[] | undefined
+  /** The tags a reader of the record a type names takes from the type and not from the value, by field name (T-P6-340). The
+   * translator's, whose Lean records leave them out (`expr.ts#recordTags`). Absent: not known, which is not "none". */
+  readonly tags?: (type: TsirType) => ReadonlyMap<string, TsirTag>
 }
 export interface CallShapeFacts {
   readonly callbacks: ReadonlyMap<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">
@@ -788,12 +791,13 @@ export function jsonStringifyRejection(type: TsirType, element: boolean, witness
 /** The value `JSON.parse(s) as T` decodes the parsed JSON value into, as a tree over `T` (T-P5-09, `TsLean.Json`): the
  * translator spells one `TsLean.Json` decoder per node. `object` lists the record's DECLARED fields (the JSON object's
  * other keys are dropped: the cast value is not exact, EL-COMP-007 §6), each `optional` when an absent key is the
- * field's absent value. */
+ * field's absent value. `tags` are the tags a reader of the record takes from its type ({@link TypeResolver.tags}), which the
+ * parsed object must have: `undefined` where the resolver does not say them, and then the shape has no decoder. */
 export type JsonParseShape =
   | { readonly k: "num" | "str" | "bool" | "nil" }
   | { readonly k: "nullable"; readonly some: JsonParseShape }
   | { readonly k: "array"; readonly elem: JsonParseShape }
-  | { readonly k: "object"; readonly record: TsirType; readonly fields: readonly JsonParseField[] }
+  | { readonly k: "object"; readonly record: TsirType; readonly fields: readonly JsonParseField[]; readonly tags: ReadonlyMap<string, TsirTag> | undefined }
 
 /** One declared field of a decoded record: its key, its value's shape, and whether an absent key is admitted (`k?: T`
  * or `k: T | undefined`: the Lean value is `none`). */
@@ -854,7 +858,10 @@ export function jsonParseShape(type: TsirType, types: TypeResolver, seen: Readon
         if (typeof shape === "string") return shape
         decoded.push({ key: field.name, value: shape, optional })
       }
-      return { k: "object", record: resolved, fields: decoded }
+      const tags = types.tags?.(resolved)
+      const lone = [...(tags?.keys() ?? [])].find(hasLoneSurrogate)
+      if (lone !== undefined) return `a record tag with a lone surrogate (${JSON.stringify(lone)})`
+      return { k: "object", record: resolved, fields: decoded, tags }
     }
     default:
       return `a \`${resolved.k}\` target (only numbers, strings, booleans, null, arrays and records of them are modelled)`

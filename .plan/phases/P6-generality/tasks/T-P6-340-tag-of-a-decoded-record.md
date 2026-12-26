@@ -3,7 +3,7 @@ id: T-P6-340
 title: "`JSON.parse(s) as A` decodes a record without its tag: a text with `\"_tag\":\"Q\"`, or with no tag, is the variant `A` in Lean, a silent wrong value"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf196-impl-T-P6-340
 claimed_at: 2026-12-26T16:43Z
 size: S
