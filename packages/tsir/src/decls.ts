@@ -100,6 +100,26 @@ export function unaliased(type: TsirType, decls: DeclTable): TsirType {
   return resolved.k === "unresolved" ? type : resolved.ty
 }
 
+/** The type whose operations a value of `type` has: the primitive type of a literal (`"xyz"` is a `string`, `1` a `number`) and
+ *  of a union of string literals (an enum declaration), any other type itself, aliases followed. The checker gives a value its
+ *  narrowest type and Lean holds it at the primitive's carrier, so an operation that depends on what its operand is asks this,
+ *  never the kind of the operand's own type (T-P6-228). */
+export function baseTypeOf(type: TsirType, decls: DeclTable): TsirType {
+  const resolved = followAliases(decls, type)
+  if (resolved.k === "decl") return resolved.decl.k === "enum" ? { k: "str" } : resolved.ty
+  const own = resolved.k === "unresolved" ? type : resolved.ty
+  if (own.k !== "lit") return own
+  return typeof own.value === "string" ? { k: "str" } : typeof own.value === "number" ? { k: "num" } : { k: "bool" }
+}
+
+/** The type of an element of `receiver` read by its index, an option of a receiver looked through (`xs?.[i]`): an array's
+ *  element, a string's one-unit string (a `string`, whatever literal the receiver is); undefined for any other receiver. */
+export function indexedElementOf(receiver: TsirType, decls: DeclTable): TsirType | undefined {
+  const resolved = unaliased(receiver, decls)
+  const base = baseTypeOf(resolved.k === "option" ? resolved.some : resolved, decls)
+  return base.k === "array" ? base.elem : base.k === "str" ? base : undefined
+}
+
 export function recordOf(type: TsirType | undefined, decls: DeclTable): RecordDecl | undefined {
   if (type === undefined) return undefined
   const decl = resolveDecl(type, decls)

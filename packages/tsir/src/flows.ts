@@ -1,4 +1,4 @@
-import { fieldValueType, programTypeTable, recordsOf } from "./decls.ts"
+import { baseTypeOf, fieldValueType, programTypeTable, recordsOf } from "./decls.ts"
 import type { RecordDecl, TypeTable } from "./decls.ts"
 import type { ArrayItem, ExprField, ExternalId, LibModelId, ObjectSource, Place, SourceSpan, SwitchCase, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType } from "./schema.ts"
 
@@ -759,7 +759,7 @@ class Enumeration {
   }
 
   private elementOfIterable(iterable: TsirType): TsirType {
-    const shape = this.shape(iterable)
+    const shape = baseTypeOf(iterable, { resolve: (id) => this.context.types.decl(id) })
     switch (shape.k) {
       case "array":
       case "set":

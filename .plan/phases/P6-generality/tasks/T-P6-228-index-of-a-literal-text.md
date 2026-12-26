@@ -3,7 +3,7 @@ id: T-P6-228
 title: "An index read of a text whose type is a literal is emitted as an array read and rejected by Lean"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf189-impl-T-P6-228
 claimed_at: 2026-12-26T12:09Z
 size: S

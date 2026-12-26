@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, baseTypeOf, exprParts, maxOf, pushAll, stmtParts, unaliased, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { isEffectScope } from "./effect.ts"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
@@ -1422,7 +1422,7 @@ function iteratesOpen(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Dec
 function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const iterable = iterableList(stmt.iterable, ctx, iteratesOpen(stmt, ctx, flow))
   const name = ctx.lean.local(String(stmt.binding))
-  const elem = iterableElem(stmt.iterable.type)
+  const elem = iterableElem(baseTypeOf(stmt.iterable.type, declsOf(ctx)))
   if (elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).

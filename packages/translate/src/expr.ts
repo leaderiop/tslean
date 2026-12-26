@@ -29,7 +29,7 @@ import { builtinConstant, builtinRef, declResolver, isDateValueType, isErrorValu
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
-import { unaliased } from "@ts-lean/tsir"
+import { baseTypeOf, indexedElementOf, unaliased } from "@ts-lean/tsir"
 import { claimedType, functionType, isUnplaced, keepsFields, lackedByCall, lackedField, namesOf, present, valueBranches } from "./held-types.ts"
 import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./effect.ts"
 import { handsFunctionOn, holdsFunction, onlyThrows, opensErrorType } from "./open-functions.ts"
@@ -1095,7 +1095,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const objDoc = chainOption(obj, expr.obj.type, declResolver(declsOf(ctx))).doc
         // `length` is a built-in member row (D-03), not a record projection:
         // `List.length` is a `Nat`, the row is the `JsNum` (`Array.length`).
-        const lengthRow = expr.name === "length" ? lengthRowOf(held) : undefined
+        const lengthRow = expr.name === "length" ? lengthRowOf(held, ctx) : undefined
         if (lengthRow !== undefined) {
           return { bindings: obj.bindings, doc: raw(`(_root_.Option.map ${lengthRow} ${arg(objDoc)})`) }
         }
@@ -1117,7 +1117,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const call = combinator === "bind" ? `${arg(objDoc)} ${projection}` : `${projection} ${arg(objDoc)}`
         return { bindings: obj.bindings, doc: raw(`(_root_.Option.${combinator} ${call})`) }
       }
-      const plainLength = expr.name === "length" ? lengthRowOf(held) : undefined
+      const plainLength = expr.name === "length" ? lengthRowOf(held, ctx) : undefined
       if (plainLength !== undefined) return { bindings: obj.bindings, doc: raw(`(${plainLength} ${arg(obj.doc)})`) }
       const stored = fieldTypeOf(expr.obj.type, expr.name, ctx)
       // A field declared `T | null | undefined` (the carrier `TsLean.Nilable`, T-P6-56, review F1) read where the checker
@@ -2378,11 +2378,7 @@ function storedType(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined
   if (expr.k !== "index") return undefined
   const tuple = receiverTuple(expr.arr.type, ctx)
   if (tuple !== undefined) return expr.index.k === "lit" && typeof expr.index.value === "number" ? tuple.elems[expr.index.value] : undefined
-  const types = declResolver(declsOf(ctx))
-  const receiver = types.resolve(expr.arr.type)
-  const array = receiver.k === "option" ? types.resolve(receiver.some) : receiver
-  // A string's elements are its one-unit strings.
-  return array.k === "array" ? array.elem : array.k === "str" ? array : undefined
+  return indexedElementOf(expr.arr.type, declsOf(ctx))
 }
 
 /** Is an operand of the tested `&&` / `||` `expr` (at any depth) an option held at a wider union than it is read at
@@ -2679,22 +2675,11 @@ function nilableLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Dec
   const view = { ...expr, l: { ...expr.l, type: asUndef } } as Extract<TsirExpr, { readonly k: "logic" }>
   return valueLogic(view, lOption, emitExpr(expr.r, ctx), view.l.type, ctx, (term) => {
     const present = ctx.names.fresh("present")
-    const some = kindTruthiness(present, payload, ctx)
+    // The type may say too much: that of `q || 5` with `q: 0 | null | undefined` is `5`, always truthy, and the `0` it holds before
+    // the test was yielded (T-P6-184). `truthiness` tests a literal as its kind.
+    const some = truthiness(present, payload, ctx)
     return some === undefined ? undefined : optionTest(term, present, payload, some, ctx)
   })
-}
-
-/** {@link truthiness} of a value held in the Lean type of `type`, of which `type` may say too much: the type of `q || 5` with
- * `q: 0 | null | undefined` is `5`, always truthy, and the `0` it holds before the test was yielded (T-P6-184). A literal is
- * tested as its kind, in a union of primitive members too: ToBoolean is a function of the value alone (ECMA-262 §7.1.2). */
-function kindTruthiness(term: string, type: TsirType, ctx: DeclarationScope): string | undefined {
-  const decls = declsOf(ctx)
-  const kind = (t: TsirType): TsirType => {
-    const at = declResolver(decls).resolve(t)
-    return at.k !== "lit" ? t : typeof at.value === "string" ? { k: "str" } : typeof at.value === "number" ? { k: "num" } : { k: "bool" }
-  }
-  const union = typeofUnionOf(type, decls)
-  return union === undefined ? truthiness(term, kind(type), ctx) : memberTest(term, union, (_, member) => kind(member), ctx)
 }
 
 /** The truthiness of the value `term` of a union of primitive members: one arm per constructor, the member tested at the
@@ -3187,7 +3172,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   // receiver (`chainOption`, T-P6-207).
   const payload = chainPayload(expr.arr.type, types)
   const chained = payload !== undefined
-  const receiver = payload ?? types.resolve(expr.arr.type)
+  const receiver = baseTypeOf(payload ?? expr.arr.type, declsOf(ctx))
   // Only a string and an array have elements, at a number: a key of anything else, or a string key, names a property, which a
   // type predicate may claim (`x["z"]`, T-P6-244).
   if (!["str", "array"].includes(receiver.k) || !isNumberPayload(presentType(expr.index.type, ctx))) {
@@ -3750,17 +3735,17 @@ function neverNullish(type: TsirType, ctx: DeclarationScope): boolean {
  * (T-P2-36). Any other iterable (a tuple, an option) has no emission. `open`: nothing in the loop gives the functions it
  * holds their type, so it carries its own (T-P6-190). */
 export function iterableList(expr: TsirExpr, ctx: DeclarationScope, open = false): { readonly bindings: readonly string[]; readonly text: string } {
-  const type = expr.type
+  const type = baseTypeOf(expr.type, declsOf(ctx))
   if (type.k !== "array" && type.k !== "set" && type.k !== "str" && type.k !== "map") {
     return refuse("TSL-E500", `\`for…of\` over a \`${type.k}\` value has no emission (arrays, sets, strings and maps only)`)
   }
   const read = emitExpr(expr, ctx)
-  const e = open ? ascribed(read, type, ctx) : read
+  const e = open ? ascribed(read, expr.type, ctx) : read
   const text = type.k === "set" ? setValues(arg(e.doc), type.elem) : type.k === "str" ? codePoints(arg(e.doc)) : type.k === "map" ? mapEntries(arg(e.doc), type.key) : render(e.doc)
   return { bindings: e.bindings, text }
 }
 
-/** The element type of a `for…of` over `type` (see {@link iterableList}): a string's code point is a string, a map's
+/** The element type of a `for…of` over `type`, a {@link baseTypeOf} (see {@link iterableList}): a string's code point is a string, a map's
  * entry the pair `[key, value]` (a Lean product); `undefined` for an iterable without an emission. */
 export function iterableElem(type: TsirType): TsirType | undefined {
   if (type.k === "array" || type.k === "set") return type.elem
@@ -3794,10 +3779,11 @@ function setValues(set: string, elem: TsirType): string {
 }
 
 /** The built-in `length` row for a receiver type: the array row, or the string
- * row for a string (or string-literal) receiver; `undefined` for any other type. */
-function lengthRowOf(type: TsirType): string | undefined {
+ * row for a receiver that is a string of any type ({@link baseTypeOf}); `undefined` for any other type. */
+function lengthRowOf(receiver: TsirType, ctx: DeclarationScope): string | undefined {
+  const type = baseTypeOf(receiver, declsOf(ctx))
   if (type.k === "array") return "TsLean.Array.length"
-  if (type.k === "str" || type.k === "lit") return "TsLean.JsString.length"
+  if (type.k === "str") return "TsLean.JsString.length"
   return undefined
 }
 
@@ -3809,7 +3795,7 @@ function lengthRowOf(type: TsirType): string | undefined {
 function hasProperty(type: TsirType, name: string, ctx: DeclarationScope): boolean {
   if (fieldTypeOf(type, name, ctx) !== undefined) return true
   if (name === "size") return type.k === "set" || type.k === "map"
-  return name === "length" && (type.k === "str" || type.k === "array" || (type.k === "lit" && typeof type.value === "string") || resolveDecl(type, declsOf(ctx))?.k === "enum")
+  return name === "length" && lengthRowOf(type, ctx) !== undefined
 }
 
 /** What a refusal calls the type `type`: the name it is declared by, or its kind. */

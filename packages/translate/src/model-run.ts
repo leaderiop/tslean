@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, constantFlows, exprParts, fieldValueType, functionFlows, idName, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf, walkExpr } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, constantFlows, exprParts, fieldValueType, functionFlows, idName, indexedElementOf, isDateMember, isUnknownType, logicLeftFlows, programFlowContext, recordOf, walkExpr } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -1439,8 +1439,7 @@ class Run {
     if (e.k !== "index") return undefined
     const list = this.present(e.arr.type)
     if (list.k === "tuple") return e.index.k === "lit" && typeof e.index.value === "number" ? list.elems[e.index.value] : undefined
-    // A string's elements are its one-unit strings.
-    return list.k === "array" ? list.elem : list.k === "str" ? list : undefined
+    return indexedElementOf(e.arr.type, decls)
   }
 
   /** The value of `obj`, whose field `name` is read ({@link receiver}): read at the union its place is declared at where `name` is that
