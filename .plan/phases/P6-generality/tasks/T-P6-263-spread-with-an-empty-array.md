@@ -4,7 +4,7 @@ title: "A record literal with a spread and an empty array (`{ ...r, kids: [] }`)
 phase: P6
 lane: front
 status: claimed
-owner: wf190-impl-T-P6-263
+owner: wf198-impl-T-P6-263
 claimed_at: 2026-12-26T12:19Z
 size: S
 priority: normal
