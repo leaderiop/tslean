@@ -1,0 +1,66 @@
+---
+id: T-P6-298
+title: "Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: [T-P6-277, T-P6-297]
+human_gate: null
+touches:
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/test/marked-optional-at-open-union.test.ts"
+  - "packages/front/test/fixtures/marked-optional-at-open-union/**"
+  - "packages/translate/test/marked-optional-at-open-union.test.ts"
+  - "packages/translate/test/fixtures/marked-optional-at-open-union/**"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+kpis: [TSL-S2, TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-298 — which optional field of an open record may hold `undefined`
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf192-impl-T-P6-297. The rule of T-P6-297 is right without this; it is wider than it must be, and one flow from outside passes it.
+
+## Goal
+The open record of a union of records with no tag tells a field that is there only with a value from one that may be there and `undefined`.
+
+## Why
+The TSIR has one field for `c?: string` under `exactOptionalPropertyTypes` and for `c?: string | undefined` (or any optional field with that flag off), and `mapUntaggedRecords` gives a field that one member requires and another leaves out the same form too. T-P6-277 adds the marker that tells them apart. Without it:
+
+1. Wrong value, for an argument from outside the verified code only:
+```ts
+type V = { readonly a: number; readonly c?: string | undefined } | { readonly b: string }
+type Three = { readonly a: number } | { readonly b: string } | { readonly c: string }
+export function hasC(v: V): boolean { const t: Three = v; return "c" in t }   // hasC({ a: 0, c: undefined }): Node true, Lean false
+```
+`V` and `Three` are one record, so there is no flow to refuse. The reliance `a:realm.6.hasC.1` says that a value typed as a member without `c` holds no `c`, and this well-typed value does. No verified caller can build it (T-P6-297).
+
+2. Refused, and need not be (`TSL-E305`, T-P6-297): `const w: { a: number; b?: string } = { a: 0 }; const u: { a: number } | { b: string } = w` under `exactOptionalPropertyTypes`, and `{ a: 0, c: s }` with `s: string | undefined` at `V`, whose `"c" in v` is refused anyway.
+
+## Read first
+- `packages/front/src/ownership/exact.ts`: `nilKey`, `mayHoldNil`, `mayHoldNilKey`
+- `packages/front/src/types/map-type.ts`: `mapUntaggedRecords`; T-P6-277 and its marker; T-P6-297
+
+## Instructions
+1. Red first, with both optional flags on and off: the function of 1 against Node, and the flows of 2.
+2. With the marker, a slot of the open record that is not marked holds a key only with a value, and only a source that is not marked may flow into it. A marked slot takes any. `V` and `Three` are then two records.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/marked-optional-at-open-union.test.ts packages/translate/test/marked-optional-at-open-union.test.ts` → exit 0, red before the fix
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The marker itself (T-P6-277).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
