@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 70 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 601 |
+| `done` | 602 |
 | `dropped` | 20 |
 | **total** | **709** |
 
@@ -707,7 +707,7 @@ Sizes: S = 350, M = 276, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-231](phases/P6-generality/tasks/T-P6-231-spread-of-a-text.md) | `[...s]` over a text is refused TSL-E512, where `for…of` over it is emitted | translate | S |  | T-P6-230 |  | `todo` | — |
 | [T-P6-232](phases/P6-generality/tasks/T-P6-232-false-tag-cast-in-a-constant.md) | A cast in a module constant that asserts a false tag is emitted and Lean rejects the module | translate | S |  | T-P6-222, T-P6-223 |  | `done` | wf182-impl-T-P6-232 |
 | [T-P6-233](phases/P6-generality/tasks/T-P6-233-record-literal-keys-alias.md) | An alias of a `Record` keyed by literals or a string enum is refused TSL-E113, while every use of the alias is extracted | front | S |  | T-P6-205, T-P6-206 |  | `todo` | — |
-| [T-P6-234](phases/P6-generality/tasks/T-P6-234-concatenation-of-many-parts.md) | A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-222 |  | `claimed` | wf182-impl-T-P6-234 |
+| [T-P6-234](phases/P6-generality/tasks/T-P6-234-concatenation-of-many-parts.md) | A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-222 |  | `done` | wf182-impl-T-P6-234 |
 | [T-P6-235](phases/P6-generality/tasks/T-P6-235-library-member-by-key.md) | `xs["length"]`, `s["length"]` and `set["size"]` are extracted as index reads at a string: the emitted Lean does not elaborate | front | S |  | T-P6-206, T-P6-214 |  | `todo` | — |
 | [T-P6-236](phases/P6-generality/tasks/T-P6-236-constant-text-limit.md) | A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it | translate | S |  | T-P6-222, T-P6-227, T-P6-234 |  | `todo` | — |
 | [T-P6-237](phases/P6-generality/tasks/T-P6-237-alias-of-an-effect-type.md) | An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>` | front | S |  | — |  | `done` | wf185-impl-T-P6-237 |
