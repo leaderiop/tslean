@@ -19,10 +19,12 @@ touches:
   - "packages/translate/test/fixtures/json-parse-of-a-tag/**"
   - "packages/translate/test/adapter-json.test.ts"
   - "fixtures/README.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-420
 ---
 
 # T-P6-340 — the tag of a decoded record
