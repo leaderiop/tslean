@@ -24,6 +24,7 @@ touches:
   - "packages/translate/src/effect.ts"
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/derived-field-names.test.ts"
+  - "packages/cli/test/drt-derived-field-names.test.ts"
   - "packages/translate/test/fixtures/derived-field-names/**"
   - "packages/translate/test/field-name-capture.test.ts"
   - "packages/translate/test/fixtures/field-name-capture/recursive.ts"
