@@ -3,12 +3,12 @@ id: T-P6-380
 title: "A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice"
 phase: P6
 lane: front
-status: blocked
+status: claimed
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: M
 priority: normal
-depends_on: [T-P6-293]
+depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
@@ -58,3 +58,6 @@ A chain of generic unions of 4 variants, each variant with two fields of the nex
 - Blocked by T-P6-293, which holds `packages/front/test/lower-panic.test.ts`. Unblocking condition: T-P6-293 `done`, or that file given to this task. The work is finished on branch `tsl/O7-mapped-once`, on top of `tsl/O7-one-visit` (T-P6-335, T-P6-381).
 - One line of that file must change: the named kill `structural.ts|certain(() => ctx.adapter.indexInfos(type)).length === 0 &&` in `panic-packages/rest` is pinned at read 34, and the mapper now makes 33 reads there. Read 29 is right: with the `certain` removed, reads 29 and 30 fail and no other of the 33 does. On main read 34 fails for no change: the pin is empty there already.
 - `packages/front/src/types/collect.ts` leaves `touches`: it needed no change.
+
+### 2026-12-26T22:30Z · obj-O7 · blocked → claimed
+- The orchestrator shares `packages/front/test/lower-panic.test.ts` with T-P6-293 for line 314 only, the one number `read: 34` → `read: 29`. Reason: T-P6-293 changes only lines 709 and 714, so git merges both. Nothing else in the file is covered.
