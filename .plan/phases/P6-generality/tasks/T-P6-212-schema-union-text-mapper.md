@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-154, T-P6-206]
+depends_on: [T-P6-154, T-P6-206, T-P6-237]
 human_gate: null
 touches:
   - "packages/front/src/types/schema.ts"
