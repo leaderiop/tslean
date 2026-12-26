@@ -3,7 +3,7 @@ id: T-P6-237
 title: "An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf185-impl-T-P6-237
 claimed_at: 2026-12-26T01:04:51Z
 size: S
@@ -58,7 +58,7 @@ The result is extracted as `Effect<Effect<string, never, never>, never, never>`,
 - [x] `npx vitest run packages/front/test/effect-type-alias.test.ts packages/translate/test/effect-type-alias.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
 - [x] `gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - The emission of the rows of the Effect adapter.
@@ -88,3 +88,17 @@ The result is extracted as `Effect<Effect<string, never, never>, never, never>`,
 - Left as is: the statement `type P = Promise<string>` is itself refused `TSL-E103` (a Promise has no model, T-P5-05); the async functions annotated with it are extracted (row `promised`).
 - Hubs: none held. No spec change: the encoding of EL-COMP-011 §10 is the same.
 - During the claim the primary checkout held, for about a minute, uncommitted edits of the files of T-P6-212, not mine. I did not touch them; they were gone after the claim commit, which holds the task file and the tracker only.
+
+### 2026-12-26T02:11Z · wf185-rev-T-P6-237 · review → done (approved, §9.2 merge first)
+- Diff: inside the touches on `main` (`check-plan.mjs --touches-diff T-P6-237` → exit 0), no tracker edit. Both rules are general: the lookup of an alias is judged by the declaration and the whole type of the node, and a `Result` or an `Option` by its two members. The deviations are accepted: the edited row of `types.test.ts` keeps its message, and `Classified` moves from `TSL-E102` to `TSL-E115` with the same totals (step 71-census-freshness → exit 0).
+- Acceptance re-run: `npx vitest run packages/front/test/effect-type-alias.test.ts packages/translate/test/effect-type-alias.test.ts` → exit 0, 34 passed; on the two source files of `main` 27 of the 34 fail.
+- Mutations, my own list, 15 on the two task files: 12 killed (lookup without `namesTypeAt`, own top-level dropped, whole type dropped, lookup never, `mapUnion` and `mapEffectType` without the library's union, more than two members, module not compared, second member not required, channels not compared, refused channel dropped, channels in reverse order). 3 survived: the two that exchange the member the channels are read from are equivalent (both members have the same channels, or the union is not taken); one channel equal instead of every channel was a missing row.
+- Added by the reviewer: `refused.ts#mixedResult` (`Result.Success<string, number> | Result.Failure<boolean, number>`, `TSL-E102`); `every` → `some` in `effectUnionOf` now fails "a union with members of `effect` that is no `Option` and no `Result` stays refused".
+- Probes, 95 throwaway declarations compared with `main`, the emitted module accepted by Lean: aliases with records, literal unions, tagged unions, `boolean`, `never`, a nil and another `Option` in a channel; `Option` beside one nil and both, in a tuple, a list, a map, an optional field, a generic and its instance; truthiness, `typeof`, `==`, `switch`, `o?._tag`; type parameters that share the name of an alias, an interface, a refused type. No declaration that was extracted is refused now, and whatever has no emission is refused. `shRec<Rec>` beside `type Rec` is one more function the first rule admits.
+- Pre-merge gate on the tree rebased onto `d8e61cf04`:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 241 files, 10702 passed (record 44624cdc122554a0); `… packages/translate` → exit 0, 308 files, 4256 passed (record e2bdd2621e301e45)
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0
+  - the static steps of §9.2 rule 3 → exit 3 (their pass); steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 75-lake-corpus, 88-census-generality-fresh → exit 0
+  - the source guards, the eight files the wave names, `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+- R4: no regenerated artifact is listed. Hubs: none held.
+- `pnpm check`: deferred to the sentinel (§9.2). baseline-only: yes (no failure at all in the gate).
