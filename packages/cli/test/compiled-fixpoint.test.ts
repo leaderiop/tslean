@@ -7,8 +7,8 @@ import { fromJson, toJson } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { OracleProcess } from "../../drt/src/run.ts"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import { processToolchain, resolveLake } from "../src/lean/index.ts"
-import { scanSources } from "../src/lean/source-scan.ts"
+import { auditLibrary, processToolchain, resolveLake } from "../src/lean/index.ts"
+import type { LeanToolchain } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
@@ -202,18 +202,24 @@ describe("no verdict rests on compiled code", () => {
 })
 
 describe("the source scan names every spelling of a refused constant", () => {
-  const scan = (text: string, file = "X.lean"): string[] => {
+  // A toolchain that runs nothing: the kernel audit does not complete (one `incomplete` finding), and the library's own files are scanned.
+  const none: LeanToolchain = { id: "none", build: () => ({ exit: 1, diagnostics: [], lines: [] }), elaborate: () => ({ exit: 1, diagnostics: [], lines: [] }), version: () => "" }
+  /** The findings of the scan in the file `<srcDir>/<library>/X.lean`. */
+  const scan = (text: string, library = "Lib", srcDir = "."): string[] => {
     const dir = tempDir("tsl-compiled-fixpoint-scan-")
-    mkdirSync(join(dir, file, ".."), { recursive: true })
-    writeFileSync(join(dir, file), `${text}\n`)
-    return scanSources([file], dir).map((f) => `${f.line}: ${f.detail}`)
+    mkdirSync(join(dir, srcDir, library), { recursive: true })
+    writeFileSync(join(dir, "lakefile.toml"), `name = "scan"\n\n[[lean_lib]]\nname = "${library}"\nsrcDir = "${srcDir}"\n`)
+    writeFileSync(join(dir, srcDir, library, "X.lean"), `${text}\n`)
+    const { findings } = auditLibrary(none, dir, library)
+    expect(findings.at(-1)?.kind).toBe("incomplete")
+    return findings.slice(0, -1).map((f) => ("line" in f ? `${f.line}: ${f.detail}` : JSON.stringify(f)))
   }
   const token = (name: string, at = 1): string[] => [`${at}: forbidden Lean token ${JSON.stringify(name)}`]
 
   it("in a generated, a library and a proof file alike", () => {
-    for (const file of ["TsLeanProject/Index.lean", "TsLean/Num.lean", "proofs/FixProofs.lean"]) {
-      expect(scan("theorem t : p := by native_decide", file), file).toEqual(token("native_decide"))
-      expect(scan("theorem t : p := Lean.ofReduceBool a b rfl", file), file).toEqual(token("ofReduceBool"))
+    for (const [library, srcDir] of [["TsLeanProject", "."], ["TsLean", "lean"], ["FixProofs", "proofs"]] as const) {
+      expect(scan("theorem t : p := by native_decide", library, srcDir), library).toEqual(token("native_decide"))
+      expect(scan("theorem t : p := Lean.ofReduceBool a b rfl", library, srcDir), library).toEqual(token("ofReduceBool"))
     }
   })
 
