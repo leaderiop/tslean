@@ -93,8 +93,8 @@ function committedTree(root) {
 /** What pnpm and vitest keep about the installation and earlier runs: times and paths, no code. */
 const NOT_INSTALLED_CODE = new Set([".modules.yaml", ".pnpm-workspace-state-v1.json", ".vite", ".vite-temp"])
 
-/** The content of every installed package, the same in every worktree with the same installation. */
-function installedPackages(root) {
+/** The content of every installed package, the same in every worktree with the same installation. Also in the keys of `output-baseline.mjs`. */
+export function installedPackages(root) {
   if (statSync(path.join(root, "node_modules", ".pnpm", "lock.yaml"), { throwIfNoEntry: false }) === undefined) throw new Unknown("no packages are installed")
   const hash = createHash("sha256")
   const walk = (dir) => {

@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -21,7 +21,7 @@ export const withContentHash = ({ contentHash: _, ...program }) => ({ ...program
 export const decodeTsirProgram = (program) => program
 `
 const FRONT = `
-import { appendFileSync, readFileSync } from "node:fs"
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { withContentHash } from "../../tsir/src/index.ts"
 const rule = (text) => text.replaceAll("cat", "dog")
@@ -37,7 +37,7 @@ export async function extractProgram(tsconfig, { repoRoot, onLoaded }) {
   if (asked("throw")) throw new TypeError("no answer in " + repoRoot)
   if (asked("flaky")) throw new Error("process " + process.pid)
   if (asked("die")) process.exit(7)
-  if (asked("loop")) for (;;);
+  if (asked("loop")) { writeFileSync(process.env.TMPDIR + "/loops", ""); for (;;); }
   if (asked("edit")) appendFileSync(path.join(repoRoot, "packages/front/notes.txt"), "x")
   const program = withContentHash({ modules: [{ path: tsconfig, text: rule(text) }], ...(asked("root") ? { at: repoRoot } : {}), ...(asked("env") ? { env: process.env.TSL_LEAK ?? "clean" } : {}) })
   return { program, outcomes: [{ decl: tsconfig, status: asked("refuse") ? "refused" : "extracted" }] }
@@ -47,7 +47,7 @@ const TRANSLATE = `
 export function translate(modules) {
   const [{ path, text }] = modules
   if (text.includes("!untranslatable")) throw new Error("no Lean")
-  return { files: { "Root.lean": "-- lean\\n" + text }, declarations: new Map([[path, { status: "translated" }]]), projectRefusals: [] }
+  return { files: { "Root.lean": "-- lean\\n" + text }, declarations: new Map([[path, { status: "translated", by: new Map([["size", 1n]]), zero: -0 }]]), projectRefusals: [] }
 }
 `
 
@@ -93,6 +93,8 @@ const ran = async (options: Options = {}) => {
 }
 const names = (result: { changed: readonly { program: string }[] }) => result.changed.map(({ program }) => path.dirname(program))
 const kinds = (result: { changed: readonly { parts: readonly { kind: string; name: string }[] }[] }) => result.changed.map(({ parts }) => parts.map(({ kind, name }) => `${kind} ${name}`))
+/** The processes that run programs for this test. */
+const workers = () => spawnSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" }).stdout.split("\n").filter((line) => line.includes("output-worker.mjs") && line.includes(store()))
 const stored = (area: string) => {
   const top = path.join(store(), area)
   return existsSync(top) ? readdirSync(top, { recursive: true, encoding: "utf8" }).filter((name) => /\.(?:gz|json)$/.test(name)).map((name) => path.join(top, name)) : []
@@ -159,7 +161,9 @@ describe("what is reported", () => {
     expect(kinds(await compare())).toEqual([["outcome front"], ["outcome front"], ["outcome front"]])
     expect((await compare({ stage: "translate" })).changed).toEqual([])
     edit("packages/translate/src/index.ts", '"translated"', '"done"')
-    expect(kinds(await compare({ stage: "translate" }))).toEqual([["outcome translate"], ["outcome translate"], ["outcome translate"]])
+    const translated = await compare({ stage: "translate" })
+    expect(kinds(translated)).toEqual([["outcome translate"], ["outcome translate"], ["outcome translate"]])
+    expect(translated.changed[0]?.parts[0]?.to).toBe(`declarations ["${C}/tsconfig.json",{"status":"done","by":{"Map":[["size","<bigint 1>"]]},"zero":"<number -0>"}]`)
     expect(kinds(await compare({ stage: "front", filters: [A, C] }))).toEqual([["outcome front"], ["outcome front"]])
   })
 
@@ -208,6 +212,25 @@ describe("a result is used again only when nothing that made it changed", () => 
     expect(await ran({ root: other })).toEqual([0, 0])
     // A text names no checkout, and neither does the content hash made over it.
     expect(await compare({ root: other, fresh: true })).toMatchObject({ changed: [], unlike: [], before: { ran: 3 }, after: { ran: 3 } })
+  })
+
+  it("a link, and what pnpm links into a package, are the same in a commit and on the disk", async () => {
+    symlinkSync("input.ts", path.join(root, A, "link.ts"))
+    commit()
+    put("packages/front/node_modules/dep/index.js", "2")
+    expect(await ran()).toEqual([3, 0])
+    unlinkSync(path.join(root, A, "link.ts"))
+    symlinkSync("tsconfig.json", path.join(root, A, "link.ts"))
+    expect(await ran()).toEqual([0, 1])
+  })
+
+  it("two programs of one directory are two results", async () => {
+    put(`${A}/other.ts`, "other\n")
+    put(`${A}/tsconfig.other.json`, JSON.stringify({ files: ["other.ts"] }))
+    commit()
+    expect(await ran()).toEqual([4, 0])
+    edit("packages/front/src/extract.ts", '"dog"', '"cow"')
+    expect((await compare()).changed.map(({ program }) => program)).toEqual([`${A}/tsconfig.json`])
   })
 
   it("two agents that start at once: one runs the programs", async () => {
@@ -264,10 +287,14 @@ describe("a result is used again only when nothing that made it changed", () => 
         expect(await ran()).toEqual([0, 0])
       }
     }
+    // A text that can be read but is another one.
+    const other = writeBlob(store(), "other")
+    for (const file of stored("texts")) if (!file.includes(other)) copyFileSync(path.join(store(), "texts", other.slice(0, 2), `${other}.gz`), file)
+    expect(await ran()).toEqual([3, 0])
     // A record whose result was edited no longer has its sum.
     for (const file of stored("records")) writeFileSync(file, readFileSync(file, "utf8").replace(/"text":"\w+"/, `"text":"${sha256("")}"`))
     writeBlob(store(), "")
-    expect(await ran()).toEqual([3, 0])
+    expect(await compare({ stage: "front" })).toMatchObject({ changed: [], before: { ran: 3 }, after: { ran: 0 } })
   })
 
   it("--fresh runs everything, names a stored result that was wrong, and corrects it", async () => {
@@ -358,6 +385,17 @@ describe("a result that cannot be trusted is not stored", () => {
     expect(first.unfinished).toEqual([])
     commit()
     expect(await compare({ limits })).toMatchObject({ changed: [], unfinished: [`${A}/tsconfig.json`], before: { ran: 0 }, after: { ran: 0 } })
+    // Another limit is another question.
+    expect(await ran({ limits: { front: 0.6, translate: 0.5 } })).toEqual([3, 0])
+  })
+
+  it("a comparison that fails leaves no process running", async () => {
+    edit(`${A}/input.ts`, "a cat", "!loop")
+    put("packages/other/x.ts", "export const x = 1\n")
+    edit("packages/front/src/extract.ts", "// @ts-nocheck", '// @ts-nocheck\nimport "../../other/x.ts"')
+    await expect(compare()).rejects.toThrow("packages/other/x.ts")
+    await sleep(500)
+    expect(workers()).toEqual([])
   })
 })
 
@@ -389,8 +427,8 @@ describe("the command", () => {
     expect(start("--base", `${base}`, "--head", "task").stdout).toContain(`${base} → ${git("rev-parse", "HEAD").slice(0, 9)}`)
   })
 
-  it.each([["--filter", "nowhere"], ["--package", "cli"], ["--jobs", "0"], ["--jobs", "many"], ["--base", "gone"], ["--what"]])("%s %s: exit 2", (...args) => {
-    expect(start(...args)).toMatchObject({ status: 2, stdout: "", stderr: expect.stringMatching(/^compare-outputs: ./) })
+  it.each([["no program", "--filter", "nowhere"], ["front or translate", "--package", "cli"], ["--jobs needs", "--jobs", "0"], ["--lines needs", "--lines", "many"], ["gone", "--base", "gone"], ["--what", "--what"]])("%s: exit 2", (why, ...args) => {
+    expect(start(...args)).toMatchObject({ status: 2, stdout: "", stderr: expect.stringMatching(new RegExp(`^compare-outputs: .*${why}`)) })
   })
 
   it("a store that was wrong is exit 2", () => {
@@ -407,8 +445,7 @@ describe("the command", () => {
     commit()
     const child = spawn(process.execPath, [TOOL], { cwd: root, stdio: "ignore", env: { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache") } })
     const ended = new Promise((resolve) => child.on("exit", resolve))
-    const workers = () => spawnSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" }).stdout.split("\n").filter((line) => line.includes("output-worker.mjs") && line.includes(store()))
-    while (workers().length === 0) await sleep(50)
+    while (!readdirSync(dir, { recursive: true, encoding: "utf8" }).some((name) => name.endsWith("/loops"))) await sleep(50)
     child.kill(signal)
     await ended
     while (workers().length > 0) await sleep(50)

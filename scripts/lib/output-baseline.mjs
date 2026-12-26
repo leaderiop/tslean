@@ -320,8 +320,9 @@ async function outputsOf(side, programs, context) {
   const keys = keysOf(side, context.limits)
   const results = new Map(programs.map((program) => [program, {}]))
   const counts = { ran: new Set(), unlike: [], unsteady: [] }
-  const known = new Map()
-  const intact = (id) => (known.has(id) ? known.get(id) : known.set(id, readBlob(store, id) !== null).get(id))
+  /** The texts that were read and are whole. A missing one is asked for again: another agent may have made it since. */
+  const whole = new Set()
+  const intact = (id) => whole.has(id) || (readBlob(store, id) !== null && whole.add(id) !== null)
   const toStore = new Map()
 
   const runStage = async (stage) => {
@@ -377,7 +378,6 @@ async function outputsOf(side, programs, context) {
   if (fresh || complete()) await run()
   else {
     // Agents that start on the same commit at once: one runs the programs, the others wait for its results.
-    known.clear()
     const slot = await acquireSlot({ dir: path.join(store, "locks", keys.code()), slots: 1, signals: false, log })
     try {
       await run()
