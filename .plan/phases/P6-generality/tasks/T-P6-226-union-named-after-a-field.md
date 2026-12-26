@@ -3,7 +3,7 @@ id: T-P6-226
 title: "A union written in place in a field of an alias is declared under the field's name, and takes the declaration of an alias or of another field with that name"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf180-impl-T-P6-226
 claimed_at: 2026-12-26T02:11Z
 size: S

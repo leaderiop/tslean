@@ -724,8 +724,7 @@ export function mapAliasTargetNode(
   targetNode: TypeNode,
   at: Node,
   depth: number,
-  nameHint?: string,
-  sourceId?: number,
+  alias: string,
 ): TsirType | Diagnostic | undefined {
   // A union of object types is at the declaration of its members, whatever node names it (T-P6-154): `U | undefined`, `Maybe<U>`,
   // `M & {}` and the type of an Effect `Schema.Union` constant. A union type node that declares the union is mapped below, from its
@@ -733,7 +732,7 @@ export function mapAliasTargetNode(
   const whole = certain(() => ctx.adapter.typeAt(targetNode))
   const parts = whole === undefined ? [] : certain(() => ctx.adapter.unionParts(whole))
   const union = declaredUnionOf(ctx, parts)
-  const declares = targetNode.kind === SyntaxKind.UnionType && at.kind === SyntaxKind.TypeAliasDeclaration && (at as unknown as TypeAliasDeclaration).type === targetNode && union === nameHint
+  const declares = targetNode.kind === SyntaxKind.UnionType && union === alias
   if (union !== undefined && !declares) return mapNamedUnion(ctx, parts, at, depth, union)
   if (targetNode.kind === SyntaxKind.UnionType || targetNode.kind === SyntaxKind.IntersectionType) {
     const unionNode = targetNode as UnionTypeNode
@@ -745,10 +744,10 @@ export function mapAliasTargetNode(
       // nodes no longer align with the parts, so the schema-text fallback
       // (which reads a member's node) is not offered (T-P5-02).
       const flat = members.flatMap((member) => certain(() => ctx.adapter.unionParts(member)))
-      return mapUnion(ctx, flat, at, depth, nameHint)
+      return mapUnion(ctx, flat, at, depth, union)
     }
     return targetNode.kind === SyntaxKind.UnionType
-      ? mapUnion(ctx, members, at, depth, nameHint, unionNode.types)
+      ? mapUnion(ctx, members, at, depth, union, unionNode.types)
       : mapIntersection(ctx, members, at, depth)
   }
   if (targetNode.kind === SyntaxKind.TupleType) {
@@ -779,15 +778,11 @@ export function mapAliasTargetNode(
       const memberName = propertyNameOf(ctx.adapter, signature.name)
       const optional = signature.postfixToken?.kind === SyntaxKind.QuestionToken
       const propShape = { name: memberName, optional }
-      // Decompose nestable member type nodes syntactically; only leaves fall
-      // back to the checker handle.
-      let mapped: TsirType | Diagnostic | undefined =
-        mapAliasTargetNode(ctx, signature.type, at, depth + 1, memberName)
-      if (mapped === undefined) {
-        const memberType = certain(() => ctx.adapter.typeAt(signature.type))
-        if (memberType === undefined) return undefined
-        mapped = mapPropertyField(ctx, propShape, memberType, at, depth + 1)
-      }
+      // A field is no alias (T-P6-226): its type is mapped as the field of a value is, so a union written in it has no name but the
+      // one of an alias with its members, and the record is the one the values of the type have.
+      const memberType = certain(() => ctx.adapter.typeAt(signature.type))
+      if (memberType === undefined) return undefined
+      const mapped = mapPropertyField(ctx, propShape, memberType, at, depth + 1)
       if (isDiagnostic(mapped)) return mapped
       fields.push({ name: memberName, type: mapped, optional })
     }
@@ -807,7 +802,7 @@ export function mapAliasTargetNode(
       const schemaCall = schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))
       if (schemaCall !== undefined) {
         if (schemaCall.startsWith("Schema.Union(")) {
-          return mapSchemaUnionMembers(ctx, schemaCall, at, depth, nameHint)
+          return mapSchemaUnionMembers(ctx, schemaCall, at, depth, alias)
         }
         // Schema.Struct consts map to a single record ref.
         const record = mapSchemaTypeText(ctx, schemaCall, at, depth)
@@ -817,7 +812,7 @@ export function mapAliasTargetNode(
     const symbol = exprName === undefined ? undefined : certain(() => ctx.adapter.symbolAt(exprName))
     const resolved = symbol === undefined ? undefined : certain(() => ctx.adapter.typeOfSymbol(symbol))
     if (resolved === undefined) return undefined
-    return mapType(ctx, resolved, at, depth, nameHint)
+    return mapType(ctx, resolved, at, depth)
   }
   if (targetNode.kind === SyntaxKind.TypeReference) {
     const reference = targetNode as unknown as {
@@ -873,8 +868,5 @@ export function mapAliasTargetNode(
     }
   }
   const resolved = certain(() => ctx.adapter.typeAt(targetNode))
-  if (resolved === undefined || (sourceId !== undefined && ctx.adapter.typeId(resolved) === sourceId)) {
-    return undefined
-  }
-  return mapType(ctx, resolved, at, depth, nameHint)
+  return resolved === undefined ? undefined : mapType(ctx, resolved, at, depth)
 }

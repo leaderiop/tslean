@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.11 · **Date:** 2026-12-25
+> **Document ID:** EL-COMP-018 · **Revision:** 1.12 · **Date:** 2026-12-26
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226) |
 
 ## What maps
 
@@ -151,6 +151,14 @@ then the first in the source. A generic alias, and an alias of a namespace or of
 module, declares no union here. The choice is read from the declarations, so it does not
 depend on which alias is mapped first. An alias whose union is refused refuses every type
 with its members, with the same code.
+
+Only that alias gives a union a name (revision 1.12, T-P6-226). A union no alias of the module
+declares is the declared union with the same variants, when one is mapped before it, and else is
+named by its tags and a digest of its variants, wherever it is written: a field, a parameter
+and a constant give it no name. So `type S = { R: P | Q }` declares nothing under
+`R`, whatever alias, interface, enum or class has that name, and the unions at two fields of
+one name are two declarations unless they have the same variants. A field of an alias's type
+literal is mapped as the field of a value is, so the alias and its values have one record.
 
 ## What refuses
 

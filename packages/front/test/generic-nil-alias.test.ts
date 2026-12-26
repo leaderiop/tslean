@@ -59,7 +59,7 @@ describe("a union is at the declaration of its members, however it is written (T
   it("in place, in an array and in a field", async () => {
     const { parameters, fields } = await fixture()
     expect(parameters("place")).toEqual(["Opt<U, null>", "Opt<U, undef>", "U", "Opt<U, null>[]"])
-    expect(fields("RecordU2PlaceU")).toEqual({ u: "Opt<U, undef>", place: "Opt<U, null>", U2: "Opt<U2, undef>" })
+    expect(fields("RecordU2PlaceU")).toEqual({ u: "Opt<U, undef>", place: "Opt<U, null>", U2: "Opt<UnionOkNo, undef>" })
     expect(fields("UX")).toEqual({ n: "Opt<U, undef>" })
   })
 
@@ -102,7 +102,7 @@ describe("a union is at the declaration of its members, however it is written (T
   it("declares each union once", async () => {
     const { module } = await fixture()
     const unions = module.types.filter((t) => t.k === "union").map((t) => bareName(t.name))
-    expect([...unions].sort()).toEqual(["Alone", "Group", "MaybeFlag", "NumRes", "Own", "P", "Q", "R", "Tree", "U", "U2", "UnionQR", "Wide"])
+    expect([...unions].sort()).toEqual(["Alone", "Group", "MaybeFlag", "NumRes", "Own", "P", "Q", "R", "Tree", "U", "UnionOkNo", "UnionQR", "Wide"])
   })
 
   it("the statement of the alias that declares a union is its site, and the member nodes are its variants'", async () => {

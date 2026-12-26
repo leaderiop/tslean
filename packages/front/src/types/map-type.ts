@@ -23,7 +23,6 @@ export function mapType(
   type: CheckerType,
   at: Node,
   depth = 0,
-  nameHint?: string,
 ): TsirType | Diagnostic {
   const maxDepth = ctx.maxDepth ?? 32
   if (depth > maxDepth) {
@@ -127,12 +126,12 @@ export function mapType(
   if (facts.has("indexedAccess")) {
     return typeDiagnostic(ctx, "TSL-E116", at, "unresolved indexed-access type")
   }
-  if (facts.has("conditional")) return mapConditional(ctx, type, at, depth, nameHint)
+  if (facts.has("conditional")) return mapConditional(ctx, type, at, depth)
   // A substitution type (`NoInfer<T>`; the checker's form of `T` in a conditional's true branch) is its base type (T-P6-65): a
   // bound base gives its binding, an unbound one refuses naming itself. Its constraint would widen it, so an unread base refuses.
   if (facts.has("substitution")) {
     const base = certain(() => adapter.substitutionBase(type))
-    if (base !== undefined) return mapType(ctx, base, at, depth + 1, nameHint)
+    if (base !== undefined) return mapType(ctx, base, at, depth + 1)
     return typeDiagnostic(ctx, "TSL-E111", at, "the base type of a substitution type is unreadable")
   }
   if (facts.has("typeParameter")) {
@@ -165,7 +164,7 @@ export function mapType(
     // map.
     const union = declaredUnionOf(ctx, parts)
     if (union !== undefined) return mapNamedUnion(ctx, parts, at, depth, union)
-    return mapUnion(ctx, parts, at, depth, nameHint)
+    return mapUnion(ctx, parts, at, depth)
   }
   if (facts.has("intersection")) {
     return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)
@@ -255,13 +254,13 @@ function unboundTypeParameterDetail(ctx: TypeMapContext, symbol: SymbolRef | und
  * reaches here: the checker resolves it to its branch, distributing over a union member by member, and the mapper maps that
  * branch. A deferred one is resolved only by the checker's own instantiation at the monomorphized instance being lowered
  * (`instantiateConditional`); the front end never evaluates one. Otherwise it is refused TSL-E105, naming its check type. */
-function mapConditional(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number, nameHint?: string): TsirType | Diagnostic {
+function mapConditional(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
   const instantiated = ctx.instantiateConditional?.(type)
   if (instantiated?.k === "ambiguous") {
     return typeDiagnostic(ctx, "TSL-E105", at, `unresolved conditional type: the call sites of this instance resolve it to different types (check type ${checkTypeText(ctx, type, at)})`)
   }
   if (instantiated !== undefined && !ctx.adapter.typeFacts(instantiated.type).has("conditional")) {
-    return mapType(ctx, instantiated.type, at, depth + 1, nameHint)
+    return mapType(ctx, instantiated.type, at, depth + 1)
   }
   const deferred = instantiated?.type ?? type
   const alias = certain(() => ctx.adapter.aliasSymbol(deferred))
@@ -375,12 +374,15 @@ export function mapNamedUnion(ctx: TypeMapContext, parts: readonly CheckerType[]
   return none === undefined ? ref : { k: "option", some: ref, none }
 }
 
+/** A union given by its members. `union` is the alias of the module that declares them ({@link declaredUnionOf}), and nothing
+ * else is a name: not the field, the parameter or the constant the union is written at (T-P6-226). A union no alias declares is
+ * the declared one with the same variants (`namedUnionOf`) or is named by its variants, so it takes no other declaration's place. */
 export function mapUnion(
   ctx: TypeMapContext,
   given: readonly CheckerType[],
   at: Node,
   depth: number,
-  nameHint?: string,
+  union?: string,
   givenNodes?: readonly Node[],
 ): TsirType | Diagnostic {
   // The checker does not distribute `NoInfer` into a union: `NoInfer<A | undefined> | undefined` has the members `A` and
@@ -426,7 +428,7 @@ export function mapUnion(
     return { k: "option", some, none }
   }
   if (none !== undefined) {
-    const inner = mapUnion(ctx, rest, at, depth + 1, nameHint)
+    const inner = mapUnion(ctx, rest, at, depth + 1, union)
     if (isDiagnostic(inner)) return inner
     return { k: "option", some: inner, none }
   }
@@ -466,9 +468,8 @@ export function mapUnion(
       return { k: "bool" }
     }
     if (literals.every((v) => typeof v === "string")) {
-      // Enums keep the T-P0-05 synthesized name (member-derived): the alias
-      // nameHint is reserved for unions, where recursion needs the stable
-      // self-ref name.
+      // Enums keep the T-P0-05 synthesized name (member-derived): only a union
+      // has the alias's, as recursion needs the stable self-ref name.
       // The name is a concatenation, so the identity is decided by the members (T-P2-51): an enum with the same name and
       // other members, or a user declaration of that name, sends this one to its structural name.
       const members = [...literals].sort()
@@ -492,7 +493,7 @@ export function mapUnion(
   }
 
   if (rest.every((p) => ctx.adapter.typeFacts(p).has("object"))) {
-    return mapDiscriminatedUnion(ctx, rest, at, depth, nameHint, memberNodes)
+    return mapDiscriminatedUnion(ctx, rest, at, depth, union, memberNodes)
   }
   const hasObject = rest.some((p) => ctx.adapter.typeFacts(p).has("object"))
   if (rest.some((p) => inexactStringLiteral(ctx, p))) return typeDiagnostic(ctx, "TSL-E103", at, "a member's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown")
@@ -787,19 +788,19 @@ function mapArrayMember(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
  * is in flight takes it. */
 export function variantRecordIdentity(
   ctx: TypeMapContext,
-  nameHint: string | undefined,
+  union: string | undefined,
   namedId: TypeId | undefined,
   tagValue: TsirTag,
   fields: readonly TsirField[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  if (nameHint === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [variantName(tagValue)], fields, at)
+  if (union === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [variantName(tagValue)], fields, at)
   const identity = synthesizedIdentity(
     ctx,
-    `${nameHint}${capitalize(variantName(tagValue))}`,
-    canonicalJson({ tag: tagValue, union: nameHint }),
+    `${union}${capitalize(variantName(tagValue))}`,
+    canonicalJson({ tag: tagValue, union }),
     (existing) => isVariantOf(ctx, namedId, tagValue, existing.id),
-    new Set([nameHint, ...caches(ctx).reservedNames]),
+    new Set([union, ...caches(ctx).reservedNames]),
     at,
   )
   if (!isDiagnostic(identity)) caches(ctx).reservedNames.add(identity.name)
@@ -812,16 +813,16 @@ export function variantRecordIdentity(
  * are two declarations. */
 export function unionIdentity(
   ctx: TypeMapContext,
-  nameHint: string | undefined,
+  union: string | undefined,
   name: string,
   tagField: string,
   variants: readonly TsirVariant[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  const finalName = nameHint === undefined ? structuralName(name, canonicalJson({ tagField, variants })) : name
+  const finalName = union === undefined ? structuralName(name, canonicalJson({ tagField, variants })) : name
   const id = declIdOrRefusal(ctx, ctx.sourceFile, finalName, at)
   if (isDiagnostic(id)) return id
-  if (nameHint === undefined) {
+  if (union === undefined) {
     const existing = caches(ctx).decls.get(id)
     if (existing !== undefined && !(existing.k === "union" && canonicalJson({ tagField: existing.tagField, variants: existing.variants }) === canonicalJson({ tagField, variants }))) {
       return typeDiagnostic(ctx, "TSL-E108", at, `${finalName}: two different structural types have the same identity digest`)
@@ -843,7 +844,7 @@ function mapDiscriminatedUnion(
   members: readonly CheckerType[],
   at: Node,
   depth: number,
-  nameHint?: string,
+  union?: string,
   memberNodes?: readonly Node[],
 ): TsirType | Diagnostic {
   if (members.length === 0) {
@@ -879,12 +880,12 @@ function mapDiscriminatedUnion(
     }
     if (tagValues.length === 0) continue
 
-    const name = nameHint ?? synthesizedName("Union", tagValues.map(variantName))
+    const name = union ?? synthesizedName("Union", tagValues.map(variantName))
     // A NAMED union (an alias) has its declaration name, hence its id, before
     // its members map (a member field refers back to it). An unnamed union has
     // no self reference: its identity is its tag field and variant records, so
     // its id is decided once they are mapped (T-CHK-11).
-    const namedId = nameHint === undefined ? undefined : declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+    const namedId = union === undefined ? undefined : declIdOrRefusal(ctx, ctx.sourceFile, name, at)
     if (namedId !== undefined && isDiagnostic(namedId)) return namedId
     // Transaction (T-P0-29): members of a mutually recursive group register
     // and may finish while this union is in flight, holding refs to it. If
@@ -969,7 +970,7 @@ function mapDiscriminatedUnion(
         break
       }
       const tagValue = memberTag
-      const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, at)
+      const variantRecord = variantRecordIdentity(ctx, union, namedId, tagValue, fields, at)
       if (isDiagnostic(variantRecord)) {
         rollbackTypeMap(ctx, preRegistration)
         return variantRecord
@@ -985,7 +986,7 @@ function mapDiscriminatedUnion(
       // union (`Policy | undefined` flattens to its members, an array literal
       // of variants infers their union) is that union: a second same-shape
       // inductive would be a different Lean type.
-      if (nameHint === undefined) {
+      if (union === undefined) {
         const named = namedUnionOf(ctx, tagField, variants, memberDecls, members)
         if (named !== undefined) {
           rollbackTypeMap(ctx, preRegistration)
@@ -1002,7 +1003,7 @@ function mapDiscriminatedUnion(
           return ref
         }
       }
-      const identity = unionIdentity(ctx, nameHint, name, tagField, variants, at)
+      const identity = unionIdentity(ctx, union, name, tagField, variants, at)
       if (isDiagnostic(identity)) {
         rollbackTypeMap(ctx, preRegistration)
         return identity
