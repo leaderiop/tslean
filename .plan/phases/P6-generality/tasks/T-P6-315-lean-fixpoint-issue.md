@@ -3,9 +3,9 @@ id: T-P6-315
 title: "Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf194-impl-T-P6-315
+claimed_at: 2026-12-26T16:37Z
 size: S
 priority: normal
 depends_on: []
@@ -18,7 +18,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-419
 ---
 
 # T-P6-315 — Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused
