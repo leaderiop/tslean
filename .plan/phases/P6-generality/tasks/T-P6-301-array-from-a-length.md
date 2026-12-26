@@ -17,6 +17,8 @@ touches:
   - "packages/front/test/fixtures/claimed-element-types/**"
   - "packages/translate/test/claimed-element-types.test.ts"
   - "packages/translate/test/fixtures/claimed-element-types/**"
+  - "packages/translate/test/fixtures/container-of-a-claimed-record/input.ts"
+  - "packages/translate/test/fixtures/container-of-a-claimed-record/refused.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/README.md"

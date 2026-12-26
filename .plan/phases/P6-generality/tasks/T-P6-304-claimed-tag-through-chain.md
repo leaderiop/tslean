@@ -1,0 +1,57 @@
+---
+id: T-P6-304
+title: "The translator throws a `TypeError` on `xs.find(isA)?._tag === \"A\"` where the predicate `isA` claims a `_tag` the record does not have"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/claimed-tag-through-chain.test.ts"
+  - "packages/translate/test/fixtures/claimed-tag-through-chain/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-304 — claimed tag through an optional chain
+
+> **Filed 2026-12-26 by wf193-impl-T-P6-301**, found while probing T-P6-301 (the same on the unchanged tree: the call is the modelled `find`).
+
+## Goal
+A tag that a type predicate claims, read through `?.`, is refused like the same read without the chain, never a crash.
+
+## Why
+```ts
+export interface B { readonly v: number | undefined }
+const isA = (b: B): b is { readonly _tag: "A"; readonly v: number | undefined } => true
+export function f(xs: readonly B[]): boolean { return xs.find(isA)?._tag === "A" }
+```
+
+`TypeError: Cannot read properties of undefined (reading 'name')` at `refuseField` (`packages/translate/src/expr.ts`): the caller tests `presentType(expr.arg.type)`, and hands the message the type with its `undefined`, which is no record. `const r = xs.findLast(isA); r !== undefined && r._tag === "A"` is refused `TSL-E500` as it should be. The exception takes the whole module with it.
+
+## Read first
+- `packages/translate/src/expr.ts`: `refuseField` and its callers
+- T-P6-225 (the refusal of a field a predicate claims)
+
+## Instructions
+1. Red first: the program above, with `find` and `findLast`, `===` and `!==`, and a tag of another name.
+2. Correct every caller that hands `refuseField` a type that may be an option, not this one alone.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/claimed-tag-through-chain.test.ts` → exit 0, red before the fix
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A model of the claimed field.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
