@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.44 |
+> | Revision | 1.45 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.45 (2026-12-26): CCR-EL-409 — T-P6-294 (TSL-S2) adds *Writable storage* to §1 and asks for it in §4a: a value that `Object.freeze`, `Object.seal` or `Object.preventExtensions` returned is fresh, but not storage the program can still extend and write, so a write of it is refused `TSL-E313` (a local builder it initialises, a temporary, an array stored in a map entry, the result of a user function that returns one). It was emitted as an update that completes where JavaScript throws a `TypeError`. A `Map`, a `Set` and a `Date` are updated in an internal slot, which no integrity level reaches: they stay admitted. |
 > | Change History | 1.44 (2026-12-25): CCR-EL-394 — T-P6-178 (TSL-C3; EL-COMP-018 revision 1.10) admits in §6 *Records with no tag* the presence test `"date" in x` and the read of the field it, an assignment or a type predicate narrows, each with a located `a:realm.6` reliance unless the value is exact. The narrowed value itself stays `TSL-E305`, in an object spread too. |
 > | Change History | 1.43 (2026-12-25): CCR-EL-393 — T-P6-195 (TSL-C3) admits in §4a, *The write-back of a map entry*, a key of a string enum or of a union of string literals beside a key of a primitive type. |
 > | Change History | 1.42 (2026-12-25): CCR-EL-387 — T-P6-160 (TSL-C3; EL-COMP-005 revision 1.42 §3, EL-COMP-018 revision 1.9) adds §6 *Records with no tag*: a field that a member of such a union leaves out is never read at the type another member gives it, `TSL-E305`. |
@@ -89,6 +90,18 @@ JavaScript counterexample showing what the functional model would get wrong with
   (D-09): the ownership analyses (§3, §4, §4a) and the exactness and effect passes read it
   instead of each listing node kinds. Only the TOP-LEVEL storage is fresh: a copy
   (`xs.slice()`) holds its source's elements, and `{ inner: a }` holds `a`.
+- **Writable storage** (T-P6-294, CCR-EL-409) — fresh storage the program can still extend and write.
+  Freshness says that no other name sees a write, not that the write succeeds: `Object.freeze`,
+  `Object.seal` and `Object.preventExtensions` return their operand, so `Object.seal([1])` is fresh,
+  and `push` on it throws a `TypeError` (ECMA-262 §7.3.14, §10.1.4). An allocation is writable
+  storage; a conditional, a logical expression or a cast is when every value it can be is; a method
+  that returns its receiver (`sort`, `Map#set`) and `Object.assign` return writable storage when
+  their operand is; the three restricting members return it only for a `Map`, a `Set` or a `Date`,
+  whose updates write an internal slot that no integrity level reaches (`Object.freeze(new
+  Map()).set(k, v)` completes), never for an array, a record or a `Record<string, V>`; no other
+  static that returns its operand does (`Object.defineProperty`, `Object.setPrototypeOf`, refused
+  `TSL-E310` in any case). `isWritableStorage`, same module. The rule does not ask which write
+  follows: `Object.seal([2, 1]).sort()` completes in JavaScript and is refused.
 - **Uniquely owned** — fresh storage that holds no value another name, or the outside,
   reaches: no local, parameter or capture it holds, no value of unknown origin (a call
   result, a module constant, what a callback returns), and none stored into it by a mutator
@@ -221,7 +234,9 @@ unknown-owner argument somewhere is refused — not downgraded per site.
 array, `Date`, `DataView`, `ArrayBuffer` writers; iterator advance; and the statics
 `Object.assign`/`defineProperty`/`freeze`/… and `Reflect`/`Atomics` writers, whose
 mutated operand is the FIRST argument) is admitted only when the mutated operand is
-**fresh storage** (§1; the older text called it a *fresh temporary*): an expression that allocates
+**fresh storage** (§1; the older text called it a *fresh temporary*), and writable storage (§1)
+unless the member is itself `Object.freeze`, `seal` or `preventExtensions`, which succeed on a
+restricted object: an expression that allocates
 the value the call mutates, or is it, so no name, parameter, field or other expression can observe
 the update. The table is
 the built-in catalogue (`packages/tsir/src/builtins/`, the `facts.writes` of each row), checked member by member against the TypeScript
@@ -259,8 +274,8 @@ or a `try`'s state like any assigned local), when all of these hold:
   `unshift`, `pop`, `shift`, `splice` (T-P2-139, with the arguments *The splice rebinding* states),
   `Map#set`, `delete`, `clear`, `Set#add`, `delete`, `clear` (the members whose update the value
   model has: `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`);
-- the local is declared in a frame's own body, by a `let`/`const` initialised with fresh storage
-  (§1), and is never assigned. A frame is the function's body or the block body of a lambda
+- the local is declared in a frame's own body, by a `let`/`const` initialised with writable
+  storage (§1: `const o = Object.seal([1])` is no builder), and is never assigned. A frame is the function's body or the block body of a lambda
   (T-P2-140, *A lambda's own builder*); a generator block is none;
 - every other occurrence of the local only READS it without holding it: a field or element read
   (`out.length`, `out[0]`), the receiver of a built-in that returns a value, a fresh copy or a part
@@ -299,7 +314,7 @@ of its result (the removed elements: `const removed = out.splice(0, 1)`).
 *The write-back of a map entry.* `const e = m.get(k); … e.push(v)` writes the array STORED in
 `m`. It is admitted, and lowered to the update of the map, `m.set(k, [...e, v])` (`[v, ...e]`
 for `unshift`), when `m` is such a builder, initialised by `new Map()` with every value it is
-given by `set` fresh storage, and no value of `m` can reach another name: every `m.get` of the body
+given by `set` writable storage (§1), and no value of `m` can reach another name: every `m.get` of the body
 initialises a local that is itself only tested against `undefined` and written back, and `m` is
 otherwise only the receiver of a built-in that hands out no stored value and takes no callback
 (`m.has`, `m.size`, its writes) or the operand of `return m` (an iteration `for (const entry of m)`,
@@ -360,7 +375,11 @@ declaration before the program is whole, so it reads every user call's result as
 PROVISIONALLY; once every declaration is lowered, the extraction re-judges each function body under
 the whole program's fact, before any other post-lowering pass reads the program, and a builder that
 only the provisional reading admitted refuses its declaration `TSL-E313` (witness: the local). Its
-callers follow (`TSL-E217`). Refused rows, never modelled as a copy: a callee that returns a
+callers follow (`TSL-E217`). The fact is narrower than a fresh result (T-P6-294): every value the
+callee's `return`s hand back is writable storage too, a returned local through each value the body
+gives it and a call through its own callee (`writableResults`, a greatest fixpoint of the same
+kind), so `const o = mk(); o.push(2)` is refused when `mk` returns `Object.seal([1])` on any path.
+Refused rows, never modelled as a copy: a callee that returns a
 parameter (always, on one path, in a nested block), a module constant, or a local it captured,
 aliased, threw or stored (a store into module state or a parameter's field refuses the callee
 itself, `TSL-E313` / `TSL-E314`, and its caller `TSL-E217`); fresh storage holding an argument
