@@ -3,9 +3,9 @@ id: T-P6-259
 title: "A call with no argument of a function a module constant holds (`const held: () => number = five`) is emitted without `()`, and Lean rejects the module"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf190-impl-T-P6-259
+claimed_at: 2026-12-26T16:14Z
 size: S
 priority: normal
 depends_on: [T-P6-232]

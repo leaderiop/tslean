@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 206 |
-| `claimed` | 9 |
+| `todo` | 205 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
@@ -732,7 +732,7 @@ Sizes: S = 398, M = 339, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-256](phases/P6-generality/tasks/T-P6-256-literal-of-many-elements.md) | A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-227 |  | `todo` | — |
 | [T-P6-257](phases/P6-generality/tasks/T-P6-257-instanceof-of-a-keyed-read.md) | `t[k] instanceof Date` with a union key, beside a field of primitives, leaves `Date \| (string & Date)`, and is refused | front | S |  | T-P6-224, T-P6-212, T-P11-14 |  | `todo` | — |
 | [T-P6-258](phases/P6-generality/tasks/T-P6-258-parameter-of-an-effect-callback.md) | The callback of an Effect row that declares another parameter type than it is given emits Lean that does not elaborate | translate | S |  | T-P6-225 |  | `done` | wf190-impl-T-P6-258 |
-| [T-P6-259](phases/P6-generality/tasks/T-P6-259-call-of-a-function-a-constant-holds.md) | A call with no argument of a function a module constant holds (`const held: () => number = five`) is emitted without `()`, and Lean rejects the module | translate | S |  | T-P6-232 |  | `todo` | — |
+| [T-P6-259](phases/P6-generality/tasks/T-P6-259-call-of-a-function-a-constant-holds.md) | A call with no argument of a function a module constant holds (`const held: () => number = five`) is emitted without `()`, and Lean rejects the module | translate | S |  | T-P6-232 |  | `claimed` | wf190-impl-T-P6-259 |
 | [T-P6-260](phases/P6-generality/tasks/T-P6-260-inferred-type-across-declarations.md) | A function with no result annotation that returns a tested `unknown` value, and a generic function called with one, are refused | front | M |  | T-P6-221, T-P13-03 |  | `todo` | — |
 | [T-P6-261](phases/P6-generality/tasks/T-P6-261-callback-without-parameters.md) | A callback that declares no parameter (`ns.map(() => 1)`) makes the call an opaque external | front | M |  | — |  | `todo` | — |
 | [T-P6-262](phases/P6-generality/tasks/T-P6-262-claimed-result-of-a-module-function.md) | A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module | translate | S |  | T-P6-232, T-P6-259 |  | `todo` | — |
