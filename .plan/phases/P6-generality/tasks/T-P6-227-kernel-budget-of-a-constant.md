@@ -3,9 +3,9 @@ id: T-P6-227
 title: "The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf185-impl-T-P6-227
+claimed_at: 2026-12-26T00:21Z
 size: M
 priority: normal
 depends_on: [T-P6-222, T-P6-232]
@@ -42,7 +42,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit (PROTOCOL §8)
+ccr: CCR-EL-400
 ---
 
 # T-P6-227 — a constant over a list of 40 elements is refused, and Lean computes it
