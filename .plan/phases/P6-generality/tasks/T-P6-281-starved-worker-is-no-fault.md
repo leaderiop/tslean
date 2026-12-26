@@ -13,6 +13,13 @@ human_gate: null
 touches:
   - "packages/drt/src/tsrunner.ts"
   - "packages/drt/test/tsrunner.test.ts"
+  - "packages/drt/test/tsrunner.fixtures.ts"
+  - "packages/drt/test/starved-worker.test.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/effect.ts"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
