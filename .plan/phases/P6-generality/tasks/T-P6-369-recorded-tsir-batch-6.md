@@ -3,7 +3,7 @@ id: T-P6-369
 title: "Move translator tests onto recorded TSIR, batch 6 of 6"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf198-impl-T-P6-369
 claimed_at: 2026-12-26T22:28Z
 size: M
@@ -77,9 +77,9 @@ Each moved file stops rerunning when only the front end changes.
 6. `literal-node-text.test.ts` was left by batch 3 (T-P6-366), because T-P6-390 held `scripts/check-extract-callers.mjs`, whose list names it. Its option `keepEffectComputations` has had no effect since T-P5-03b: `fixture(true)` can read what `fixture()` reads (the types of `effect.ts` are equal, its functions are the same five), and its entry leaves the list.
 
 ## Acceptance criteria
-- [ ] The same number of tests and assertions before and after, per file
-- [ ] For five files of the batch, a hand-made fault in the translator is caught before and after
-- [ ] `tests/translate-front-free.json` is shorter by the files moved
+- [x] The same number of tests and assertions before and after, per file
+- [x] For five files of the batch, a hand-made fault in the translator is caught before and after
+- [x] `tests/translate-front-free.json` is shorter by the files moved
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -91,3 +91,37 @@ Each moved file stops rerunning when only the front end changes.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T22:49Z · wf198-impl-T-P6-369 · claimed → in-progress → review
+- Note: the assignment said "a reviewer requested changes" and that a worktree existed. Neither did: the task was `todo` with an empty log. It was worked as the new claim its notes also name.
+- Did: 36 test files read `recorded()`: the import, the call and one line `const recorded = …` each; no line with `expect(` changed. 39 recordings and 36 lists are new.
+- Also: the recording of `optional-list-of-unknown` (of T-P6-367) is made again. It was stale **on main**: T-P6-367 landed just before T-P6-218, which had made five others again for the same change and could not see this one. The only difference is the element type of the literal in `element(["a"])` at `unknown[]`, `str` → `unknown` (and the content hash); its test passes, in the real Lean compiler. Without this `tests/recorded-tsir-fresh.test.ts` is red.
+- Left, in T-P6-368 now (`plan(amend)` 7186deaf3), because an active task holds them:
+  - by T-P6-293: `flatmap-result`, `uncalled-local-function`, `array-sort`, `array-to-sorted`, `claimed-element-types`, `container-of-a-claimed-record`, `library-callback-flows`, `loud-emission-failures`, `nonnull-in-chain`, `optional-chain-calls`
+  - by T-P6-390 (`scripts/check-extract-callers.mjs`): `literal-node-text`
+  - `unnamed-union-across-modules` read recorded TSIR before this task. All twelve left `touches` in the claim commit.
+- Acceptance:
+  - same tests and assertions: `npx vitest run --maxWorkers=4 <the 36 files>` before and after → exit 0 both, 143 tests, the same names per file; `expect(` in the text: equal in each file
+  - the run after was made with a `throw` as first line of `packages/front/src/extract.ts` (taken out again)
+  - hand-made faults, each over all 36 files, before and after the move, with the same list of failing tests:
+    - `unknown-match.ts` the constructors of `=== null` and `=== undefined` swapped → 2 (`unknown-constructor-match`, `unknown-inspection`)
+    - `unions.ts` `tsTag` always gives the first tag → 7 (`union-helper-names`, `union-narrowing-paths`, `union-tag-binder`, `unknown-field-by-union-key`, `variant-shape-collision`)
+    - `unions.ts` `tsAs_<tag>` gives `none` → 10, in 8 files (also `unknown-inside-literals`, `variant-cast`, `variant-in-map`)
+    - `typeof-unions.ts` `tsTypeof` always gives the first kind → 5 (`unchecked-element-as-unknown`, `unknown-field-by-union-key`, `untagged-presence-test`, `untagged-record-union`, `value-of-narrowed-unions`)
+    - `facade.ts` `Object.entries` emitted as `fromEntries` → 3 (`literal-at-a-record`, `unknown-record-entries`)
+    - `convert.ts` the two nils of a `Nilable` swapped at `unknown` → 0 before and after: no file of this batch reads it. `nilable-union-conditional` kills it
+  - `tests/translate-front-free.json`: `toMove` 127 → 91, the 36 files
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Implementer mutations: no guard or branch is new in the code. A moved file put back on the list, and a moved file that imports the front end again → `translate-front-free-guard`, red both times; a fixture edited without a new recording → `zero-arg-call`, red with the command
+- Gates, on the tree rebased onto main 7186deaf3 (with T-P6-362):
+  - `node scripts/record-tsir.mjs --check` → exit 0, 259 recordings, 49.4 s; the directory is 3.9 MB on disk
+  - the 17 static steps of §9.2 rule 3 → exit 3, their pass
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-369` → exit 0
+  - `npx vitest run --maxWorkers=4` with `tests/*guard*`, `packages/*/test/*guard*`, `recorded-tsir`, `recorded-tsir-fresh`, `optional-list-of-unknown`, `check-extract-callers`, `vitest-projects`, `test-tree-purity`, `longest-first-order`, `suite-record` and the 36 files → **exit 1**: 619 passed, 1 failed, next line
+  - **red on main, not of this task:** `tests/test-tree-purity.test.ts` "holds for every test-side .ts file" names `packages/front/test/receiver-mutation.test.ts:660, 661, 670`. It fails the same way in the primary checkout, and this branch does not touch `packages/front`. T-P6-366 reported it too; not corrected here
+  - not run: whole package suites and the full check (§9.2: the reviewer's and the sentinel's)
+- Time of the 36 files: summed 109 s before, 28 s after; wall 32 s and 9 s. One run each on a busy machine, so an indication only
+- Deviations: the recording of `optional-list-of-unknown`, which is not of this batch (inside `touches`, `recorded/**`).
+- For the reviewer: T-P6-366 changes how a recording is named when a comment of a fixture holds a path. If it merges first, run `node scripts/record-tsir.mjs` after the rebase, then `--check`.
+- Regenerated artifacts: unchanged; no source of a package is touched. hub: none held. Flakes: none. Baseline-only: not applicable (no full check, §9.2)
+- Open: T-P6-368 (the eleven files left)
