@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -201,13 +201,13 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - F1 to F5 of the first review are fixed, and I found no new false theorem (about 75 probe programs: tags through spreads, casts, conditions, narrowing, maps and nested records; both nils through aliases; written and computed fractions; callbacks). The rule is sound. What stops the merge is over-refusal: calls whose callback calls are known are refused, among them the form that EL-COMP-008 itself recommends. The pre-merge gate on the rebased tree shows it (18 failures).
 - The branch is rebased by me onto `main` at 53ab2fbe2 (histories: spec 1.418, EL-COMP-008 1.126). Work from this head. Reviewer commits: the row `fromWritten` (kills the mutant that drops `items !== "entries"` in `judge`), and `expected-failures.json` of T-P6-309 without the twenty rows of this task (all twenty are right now; `touches` amended on main, 53ab2fbe2).
 - Findings:
-  - [ ] **F6 (code; `callbackCheck`). A callback whose calls the member's algorithm fixes is refused as "calls not known".** Instruction 3: a loss the run sees stops the run, it does not refuse. Each form is `extracted` on `main` and has a test there. In one general rule (what the callback is given, per member and operand type), not one case each:
+  - [x] **F6 (code; `callbackCheck`). A callback whose calls the member's algorithm fixes is refused as "calls not known".** Instruction 3: a loss the run sees stops the run, it does not refuse. Each form is `extracted` on `main` and has a test there. In one general rule (what the callback is given, per member and operand type), not one case each:
     - `Array.from({ length: n }, () => 0)`, `(_, i) => i`, `(x: number | undefined) => …`, `(x: number = 5) => …`, `(x: void) => …`: an exact array-like calls it with `undefined` and each index below ToLength(`length`) (ECMA-262 §23.1.2.1). A fraction as `length` ends the run (`nonIntegral`). This is the "How to fix" text of `TSL-E214` in EL-COMP-008 since T-P6-301 (`Array.from({ length: n }, () => 0)`), so the branch refuses its own advice. `packages/front/src/lower/claimed-results.ts` (T-P6-301) already says what each of these callbacks is given: use the same facts, no second table.
     - `s.replace("a", (m, at, all) => …)` and `replaceAll`: the three arguments of a string pattern are the match, its position and the text (§22.1.3.19, §22.1.3.20).
     - `JSON.stringify(v, (k, x) => …)` with a primitive `v`: one call, with `""` and `v` (§25.5.2).
     - a rest callback (`ys.map((...p) => …)`, `every`, `sort((...p: number[]) => …)`, `replace("a", (...xs) => …)`): the emission adapts it to the calling type, which has a fixed arity (T-CHK-25), so `fn.rest` is no reason to refuse; run the adapted callback.
     - If one of these cannot be run, say why by the algorithm, and correct the advice in EL-COMP-008.
-  - [ ] **F7 (tests). Pins of `main` are red** and no handoff names them; run the whole `packages/front`, `packages/translate` and `packages/cli` suites before the next handoff, not a chosen list. After F6, change only the ones that are unsafe, each with its reason:
+  - [x] **F7 (tests). Pins of `main` are red** and no handoff names them; run the whole `packages/front`, `packages/translate` and `packages/cli` suites before the next handoff, not a chosen list. After F6, change only the ones that are unsafe, each with its reason:
     - front: `choice-width` (`sameWidthKeys`), `claimed-element-types` (the `ok*` rows), `flag-dependent-types` (8 tests: `keysOf*`, `hasOwn*`, `namesOfOptional`, `propertyIsEnumerableOfOptional`), `rest-function-types` (`okReplaceRest`), `rest-params` (`Array.map`, `Array.every`), and this task's own `overwrites` (no diagnostic has the message the test expects on the rebased tree, though the code is still `TSL-E214`; T-P6-301 refuses `Object.assign` of claimed types: check which rule speaks first).
     - translate: `claimed-element-types` (`filled`, `counted`, `absent`, `defaulted`, `replaced`, `replacedEither`), `rest-params` (the rest comparator of `sort`).
     - cli: `reliance-id-collision` (`keys`; the declaration is gone from the report).
@@ -217,3 +217,32 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - Mutations: 21 applied to the new code, 20 killed; the survivor is killed by the added row.
 - hub packages/translate/src/expr.ts: clean with T-P6-251.
 - Baseline-only: no
+
+### 2026-12-26T19:25Z · wf191-impl-T-P6-293 · in-progress → review
+- Did, by finding:
+  - **F6.** One reading of what a library callback is given, `handedByOperands` (`packages/tsir/src/builtins/flow-facts.ts`), beside the rows of the catalogue. The claims of T-P6-301 (`claimed-results.ts`, whose own copy is gone), the calling type and `callbackCheck` all read it.
+    - `Array.from({ length: n }, f)` written at the call: `undefined` or the value given there, and the index, for each index below ToLength(`length`). A fraction as `length` ends the run. A tuple of unlike members and `{ length: 2, 0: "a" }` too: each element is converted to the type the parameter declares.
+    - `replace` and `replaceAll` of a text: the match, its position, the text, at each match (`TsLean.External.positions`, tested against Node). A regular expression stays refused: nothing says where it matches.
+    - `JSON.stringify(v, f)`: one call when `f` answers a scalar, and `v` is a scalar or unread. An answer that is an object is visited, so it stays refused.
+    - A rest parameter takes all that is passed; a parameter past it gets `undefined`; an optional callback is run when it is there. `Map#forEach` and `Set#forEach` have their row.
+    - A parameter the callback leaves unread has the type of what it is given (`(_: string, i) => i`), as T-P6-301 already accepts it.
+    - `External.lean`: the 16 numbered variants (`called0` to `compared2`) are five functions that take the call as a function.
+  - **F7.** Still accepted, pins of `main` unchanged: the `ok*` rows but two, `okReplaceRest`, `Array.map`, `Array.every`, all of translate `claimed-element-types`. Two pins this branch had weakened are those of `main` again (`block-lambda` `mapRest`, `json-stringify-absent` `textReplacer*`).
+    - Refused, with the reason in the test: `Object.keys` of two keys and every optional-key read of `flag-dependent-types` (`{}` and `{ a: undefined }` are one value); `okValuesAbsent` and `okAssignExact`, now `keysValuesAbsent` and `keysAssignExact`, for the same reason.
+    - A program that stays accepted: `sameWidthKeys`, `keysOfRequired` and the reliance row `keys` have one key. `overwrites` has a target without the key, so this task's rule speaks.
+    - The rest comparator of `sort` is pinned at `External.compared`. `arityMoreSort` and `arityMoreSome` were refused `TSL-E512`; they are emitted, with `undefined` past what the member passes.
+    - `conversion-point-guard`: one more caller of `conversion(`, for an element handed to a callback, which is no TSIR expression (as T-P6-258).
+- Acceptance: the three files of the first criterion, with `external-operands` and `builtins-flow-facts`: exit 0, 129 passed. `tsl-census --corpus generality --check`: exit 0. `pnpm check`: deferred to the sentinel (§9.2).
+- Suites through the queue, on this tree: front exit 0, 11157 passed; cli exit 0, 995 passed; tsir exit 0, 2222 passed; translate exit 1, 4602 passed, 2 failed, both in `false-theorems.test.ts` (`await_module_object`). That is T-P6-379, a defect of `main`: `unsound-programs` leaves `ro.v = 5` in a module of the same worker. The file alone: 11 passed.
+- Check-steps, exit 0: 10 to 13, 50, 51, 53, 70, 71 (both), 72 to 77, 79, 80 (both), 81 to 86, 88, 89 (both), 90. Guards with `scale-bound`, `pipeline`, `vitest-projects`: exit 0, 344 passed. `typecheck:packages`, front hygiene, `check-plan`, `--touches-diff`, the three spec checks, `check-lean-axioms TsLean`, the four generators with `--check`: exit 0.
+- Tree: f5dee559d0d9c46d99b0076c242994344d04dc4e; base 6d9e24026 (before this entry)
+- Baseline-only: yes (the two of T-P6-379)
+- Probes: 29 mutations of the new code by hand, 26 killed. Two survivors decided nothing and are deleted (`member !== "from"`, `max 1` in `positions`); the third (an element converted with a key it may have unseen) is killed by a new row, `TSL-E512`.
+- Regenerated artifacts: the digest and `verify/report.json` (820 bytes, the note of `a:function-input`); verdict, steps and summary are equal. Goldens, corpus and loop examples unchanged.
+- Flakes: none
+- Evidence: records b357517adc433f4c (front), ea9b392bffe9b4aa (cli), 8fa3c680d6811c46 (tsir)
+- Deviations:
+  1. `const o = { length: n }; Array.from(o, f)`, which `main` accepts, is refused `TSL-E214`: the type of `o` does not say which indexes it has. The front end can show that `o` is exact, but the rule is in `ownership/exact.ts`, which T-P6-297 holds. Filed as T-P6-355; EL-COMP-008 says to write the object at the call.
+  2. Estimate miss: four more source files. `claimed-results.ts` and `lower/expr.ts` were edited a few minutes before their amendment on main; nobody held the first, and the second is a hub.
+- Open: T-P6-355.
+- Next: against `main` at f02450498 the branch conflicts only in the histories of `spec/README.md` and EL-COMP-008 (§8: keep both, renumber). Hubs: `front/src/lower/expr.ts` is clean with T-P6-263, `translate/src/expr.ts` with T-P6-340. The digest needs its generator after the rebase.
