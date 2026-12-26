@@ -3,7 +3,7 @@ id: T-P6-234
 title: "A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf182-impl-T-P6-234
 claimed_at: 2026-12-26T00:21Z
 size: S
@@ -100,3 +100,22 @@ Lean answers `maximum recursion depth has been reached` and rejects the module. 
   3. Instruction 3 is not done here: `model-run.ts` is held by T-P6-227. The count of copies is never too low for the new form, so no constant is wrongly emitted; one of 1200 parts of a byte is still refused, located. T-P6-236 takes it (its Instruction 4, edge on this task).
 - Open: T-P6-273 (types of some 250 members, terms nested to the limit of the source), T-P6-274 (each conditional spread doubles the term: 12 took 21 s, 14 did not end in 100 s). A chain of conditionals with more code than the compile bound is refused although Lean takes some of them (120 values of 7 factors).
 - Next: the reviewer runs the whole suites of `packages/translate`. T-P6-227 should probe a constant with a long flat chain after its rebase: on `main` the run refuses it from about 30 conditionals.
+
+### 2026-12-26T04:56Z · wf182-rev-T-P6-234 · review → in-progress (changes requested)
+- Verdict: changes requested, for one defect in the code. Everything else is approved as it stands.
+- [ ] **F1, `expr.ts#concatenated`: `parts.unshift(...rest)` spreads an input-sized array into a call.** Two consequences:
+  - `npx vitest run packages/tsir/test/spread-calls.test.ts` → exit 1: `packages/translate/src/expr.ts:2814: parts.unshift(...rest)` is not listed as bounded (T-CHK-16). It is green without this diff's line, so the sentinel would be red. The parts of a template have no bound, so an entry in `BOUNDED` would be false.
+  - A hand-built `strConcat` of 130000 parts makes `translate` throw `RangeError: Maximum call stack size exceeded` (100000 are emitted), where the Goal is a value or a located refusal. The `unshift` also moves every part once per link of a chain.
+  - Fix: gather the lists of parts and join them once, with no spread into a call, for example `groups.push(rest)` per link, then `groups.reverse().flat()`. Add a row to `concatenation-of-many-parts.test.ts` with 130000 parts or more that only translates. No touch is missing.
+- Then: that guard, the task's test and `gen-corpus-lean --check`; the suite of `packages/translate` is the next review's.
+- Deviations 1 to 5: accepted. The changed row of `expression-chain-depth` still pins its refusal; the two entries of `conversion-point-guard` are true.
+- Run on the tree rebased onto 25f579eb6:
+  - whole suite of `packages/translate` → exit 0, 4268 tests, 311 files (record 852e8922574bd7dd)
+  - guards of the repository and the listed files (22 files) → 1 failed (F1), 578 passed
+  - the 17 static steps of §9.2 rule 3 → exit 3, all ok; steps 53, 71 (both), 72, 73, 75 → ok
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`, `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff` → exit 0; `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+  - before the rebase: the task's test, `expression-chain-depth`, `conversion-point-guard` → exit 0, 37 tests
+- Probes (removed): some 40 functions and 50 constants, flat and nested, Node against Lean: chains over literal, mixed and nullable values, arrays, records, tagged variants, generics, narrowed reads, in loops, `try`, recursion and templates; Effect and async bodies compiled only; spreads of two fields and of calls. No wrong value, and no form accepted when nested is refused when flat.
+- Mutations: 23 of mine, 20 killed (one of them, the last value read from the first conditional, by not ending in 900 s). Survivors: `landsUnchanged` without `rebuild` and `asserted` (as the implementer says: it only shortens a chain); `arg(raw(s.pure))` as `s.pure` (equivalent: every pure text of `stringPart` is an atom or in parentheses); the `option` test in `conditional` (moved code, not new).
+- hub `packages/translate/src/expr.ts`: clean with T-P6-225; `fixtures/README.md` conflicts (append-only).
+- Baseline-only: not run (no full check)
