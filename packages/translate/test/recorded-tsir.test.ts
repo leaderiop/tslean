@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import { withContentHash } from "@ts-lean/tsir"
 import { RECORDED_DIR, REPO, asked, decodeRecording, packRecording, programInputs, programRequest, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "./support/recorded-program.ts"
 import { ProjectErrors, checkAsked, reader, wholeAndGreen } from "./support/recorded-tsir.ts"
@@ -57,6 +57,7 @@ describe("the files a program can read are found without TypeScript", () => {
       "node_modules/dep/package.json": `{ "version": "2.0.0", "dependencies": { "@s/lib": "*" } }`, "node_modules/@s/lib/node_modules/dep/package.json": `{ "version": "2.0.1", "dependencies": { "@s/lib": "*" } }`,
       "node_modules/peer/package.json": `{ "version": "3.0.0" }`, "node_modules/@types/deep/package.json": `{ "version": "4.0.0" }`, "node_modules/dev/package.json": `{ "version": "5.0.0" }`,
     }, ["app/input.ts", "app/tsconfig.json"], ["@s/lib@1.0.0", "@types/deep@4.0.0", "@types/s__lib@1.0.1", "dep@2.0.1", "opt@absent", "peer@3.0.0"]],
+    ["two configs that extend each other, each once", { "app/tsconfig.json": `{ "extends": "./b.json", "files": ["input.ts"] }`, "app/b.json": `{ "extends": "./tsconfig.json" }`, "app/input.ts": "" }, ["app/b.json", "app/input.ts", "app/tsconfig.json"]],
     ["its own `files`, when the base it extends selects nothing", { "app/tsconfig.json": `{ "extends": "./base.json", "files": ["input.ts"] }`, "app/base.json": "{}", "app/input.ts": "", "app/other.ts": "" }, ["app/base.json", "app/input.ts", "app/tsconfig.json"]],
     ["each package.json from a file up to the root, and that of an imported directory, but nothing they name", {
       "app/tsconfig.json": CONFIG, "app/input.ts": `import "../lib/deep/a.ts"\nimport "../dir"`, "lib/deep/a.ts": "", "dir/package.json": `{ "main": "./m.ts" }`, "dir/m.ts": "",
@@ -268,6 +269,17 @@ describe("a test reads its recording or fails with the command", () => {
   it("fails for a program that is not on the list of the test, or without a list", async () => {
     await expect(reader(TEST, place(good, [])).recorded("tsconfig.json", { root })).rejects.toThrow(/not on its list[^]*record-tsir\.mjs packages\/translate\/test\/some\.test\.ts/)
     await expect(reader("packages/translate/test/other.test.ts", place(good)).recorded("tsconfig.json", { root })).rejects.toThrow("not on its list")
+  })
+
+  it("reads the committed recordings in a run that is not the script's, whatever directory is set", async () => {
+    vi.stubEnv("TSL_RECORD_TSIR", undefined)
+    vi.stubEnv("TSL_RECORD_TSIR_DIRECTORY", tree({}))
+    try {
+      const { recorded } = reader("packages/translate/test/constant-line-sites.test.ts")
+      await expect(recorded("packages/translate/test/fixtures/constant-line-sites/tsconfig.json")).resolves.toMatchObject({ program: { modules: [{}] } })
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it("reports what is on the list and was not asked for", () => {

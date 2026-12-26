@@ -117,6 +117,16 @@ describe("the check sees each fault and names the command", { timeout: 120_000 }
     expect(await problems(dir)).toEqual([expect.stringMatching(/^packages\/translate\/.* cannot be recorded any more: .*TypeScript accepts it/)])
   })
 
+  it("the command: exit 1 with the reason for a program it cannot record, and what it can record is made all the same", () => {
+    const dir = copy()
+    writeFileSync(join(dir, LIST), JSON.stringify([{ tsconfig: CONFIG, illTyped: true }, { tsconfig: CONFIG }]))
+    const good = text(dir)
+    rmSync(join(dir, recordingFile(NAME)))
+    const run = spawnSync(process.execPath, ["scripts/record-tsir.mjs", "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
+    expect([run.status, run.stdout, run.stderr]).toEqual([1, expect.stringContaining("1 recording(s) written"), expect.stringMatching(/^record-tsir: packages\/translate\/.*TypeScript accepts it/)])
+    expect(text(dir)).toBe(good)
+  })
+
   it("the command: exit 1 with the problem, then it is put right, then exit 0; a repair does not touch what is good", () => {
     const dir = copy()
     const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/record-tsir.mjs", ...args, "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
@@ -282,6 +292,9 @@ describe("what is recorded", { timeout: 120_000 }, () => {
     symlinkSync(join(REPO, "node_modules"), join(dirs.at(-1)!, "node_modules"))
     const request = linked()
     expect(await recorded(request)).toMatchObject({ result: { program: { modules: [{ path: "input.ts" }] } } })
+    // its root is not in the repository: a message that names an installed file has the neutral form of the repository
+    const wrong = { ...request, files: { ...request.files, "input.ts": `import * as o from "effect/Option"\nexport const a: number = o\n` } }
+    expect(await record(wrong)).toMatch(/typeof import\(\\"<repository>\/node_modules\/[^"]*effect/)
     const other = { ...request, installed: { ...request.installed!, packages: request.installed!.packages.map((name) => name.replace(/^effect@.*/, "effect@0.0.1")) } }
     await expect(record(other)).rejects.toThrow(/was recorded with other installed packages: effect@[^,]*, effect@0\.0\.1$/)
     // so the check of an old recording names the test that has to run again
