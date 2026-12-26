@@ -3,7 +3,7 @@ id: T-P6-218
 title: "A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf198-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
@@ -73,9 +73,9 @@ The arguments packed for a rest parameter are such a list (review of T-P6-204). 
 3. If the text of `TSL-E101` in the spec changes, reserve a CCR in the claim.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/literal-of-unknown-values.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/literal-of-unknown-values.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -105,3 +105,20 @@ The arguments packed for a rest parameter are such a list (review of T-P6-204). 
 ### 2026-12-26T19:27Z · wf198-impl-T-P6-218 · blocked → in-progress
 - Taken over from wf189-impl-T-P6-218 by assignment of the orchestrator: T-P6-263 and T-P6-295 are `done`. Hub `packages/front/src/lower/expr.ts` shared 2/2.
 - `touches` += `packages/front/test/support/lower-panic-sweep.ts`, the last edit of the branch; no active task holds it.
+
+### 2026-12-26T21:03Z · wf198-impl-T-P6-218 · in-progress → review
+- Did: `"parentOf"` left the row `flag-dependent-types` of `SWEEP` (an earlier target sweeps those lines); rebased three times, last onto `main` at 13ca41e9e (T-P6-263, T-P6-326, T-P6-337 and T-P6-363 are in). The qadi census is regenerated: 98 of 986 extracted, `main` has 97 (`starOneView` of `FieldPath.ts`, `TSL-E214` before).
+- Conflict resolved: `packages/front/src/lower/expr.ts`, `lowerObjectLiteral`. T-P6-263 rewrote how a literal with a spread takes the record its place demands (`literalRecordType`, `updatedRecord`), which does what this branch had added there. Its code stands; the branch's version and its `valuesOf` are gone. What is left of this task in that function is the plain object at an `unknown` place, for several literals spread into one as well. `refused.ts` of `literal-at-a-record` is T-P6-263's; a Node-vs-Lean row of `spreadOther` is added to its test. `literal-of-unknown-values.test.ts` still reads the front end: it is listed as `arriving` in `tests/translate-front-free.json`.
+- Acceptance, on the final tree unless said:
+  - `npx vitest run --maxWorkers=6` on 41 files (`literal-of-unknown-values`, the panic sweeps, `unknown-*` of front and translate, `convert`, `mutation-convert`, `cli/scale-bound`, `cli/pipeline`, …) → exit 0, 1198 passed. Red before: on `main` 44 functions of the fixture are refused by the front end and others by the translator.
+  - On the earlier rebased trees: 56 front and cli files → 0, 1960 passed; 113 translate and guard files → 0, 752 passed; 59 files, every `*guard*` test included → 0, 1653 passed; `cli/verify` digest row → 0.
+  - `translate-front-free-guard`, `recorded-tsir-fresh`, `recorded-tsir`, `vitest-projects` → 0, 77 passed.
+  - `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check` → 0, no file changes.
+  - check-steps 71 (both), 72, 73, 88, 89-unsound-programs → 0; the 17 static steps of §9.2 → 3 (their pass); `pnpm typecheck:packages`, front hygiene, registries, links, ccr, `check-plan.mjs --touches-diff T-P6-218` → 0. 89-generality-proofs → 0 on the first rebased tree.
+  - `pnpm check`: deferred to the sentinel (§9.2). baseline-only: not measured.
+- Output of 603 fixture projects, `main` at 72722d424 against the branch rebased onto it (a hash of the TSIR, the Lean text, each outcome): 25 differ, none because an accepted declaration is refused. They are accepted now, or a list is converted to the carrier item by item where a `map` converted it. One refusal has another code: `h02a2` of `unsound-programs`, `TSL-E214` → `TSL-E101` (`{}` at `unknown` is a value now, the cast of it is not). Not repeated after the later rebases, which touched neither file of this task. `nil-key-at-open-union/recursive` is left out: its translation does not end on `main` either (T-P6-388).
+- Mutants after the conflict: 39 run, 37 killed by the tests named in their file (`literal-of-unknown-values`, `literal-at-a-record`, `reflection-on-const-object-literals`, `constant-false-tag-cast`). 7 older ones changed code that is gone. The two survivors are those of the entry of 12:47Z, judged equivalent there: every list stored (`unknown-uses.ts`), the first member of a union for the list.
+- Probe where this rule meets T-P6-263 (an empty list, a spread, a variant, a conditional and a function, each with an `unknown` member): 8 functions on 5 values, 40 guards in Lean → all Node's value.
+- One failure on the way: `literal-at-a-record` in a run that built `TsLean.Lib.Json` from several test processes at once (`no such file … Json.ilean`); after `lake build TsLean` it passed alone (1-minute load 47).
+- hub `packages/front/src/lower/expr.ts`: clean against `tsl/T-P6-293-external-lossy-value` (its conflicts are `fixtures/README.md`, `spec/README.md`, `spec/components/008-tsl-diagnostics.md`, append-only).
+- Open: a literal assigned to an `unknown` place (T-P6-268), an operand of `??` and `||` or under an untested `as const` (T-P6-219), a spread at an `unknown` place (T-P6-285). First review: nobody has reviewed this branch before.
