@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -122,10 +122,10 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 5. Say in the handoff how the TSL-C3 census moves, and why each declaration that is lost was not safe.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/external-lossy-arguments.test.ts packages/translate/test/external-lossy-arguments.test.ts packages/tsir/test/external-determinism.test.ts` → exit 0, red before the fix
-- [ ] The false theorems of table W1 no longer elaborate in real Lean, or their program is refused
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after the regeneration, each lost declaration explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/external-lossy-arguments.test.ts packages/translate/test/external-lossy-arguments.test.ts packages/tsir/test/external-determinism.test.ts` → exit 0, red before the fix
+- [x] The false theorems of table W1 no longer elaborate in real Lean, or their program is refused
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after the regeneration, each lost declaration explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -133,3 +133,28 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T14:32Z · wf191-impl-T-P6-293 · in-progress → review
+- Did: one table says what each ES member reads of each operand (`packages/tsir/src/builtins/external-operands.ts`, default: everything), read by the front end (refusal `TSL-E214`, `external-reads.ts`), the translator (`packages/translate/src/external-operands.ts`, `TSL-E500` for a program that did not come from the front end) and the naming of the constants (`externals.ts`, `program.ts`). For what the encoding drops and the member reads, in this order: (a) the call fixes it (a written fraction, `-0`, `null` or `undefined`): it is in the name of the constant, so two such calls are two constants; (b) the run has it: `lean/TsLean/External.lean` ends the call in a model fault (`nonIntegral`, `signOfZero`), and a callback is first run on every call the member can make; (c) otherwise the call is refused. The callback of `Array.from` and `groupBy` has a flow site now (`flow-facts.ts`): the catalogue said what it receives, and only calls with a receiver were typed. Outside externals (instruction 4), a function input, the handler of a port operation and an operand an Effect row calls are one register entry, `a:function-input.<name>.<n>` (ASSUMED). It now says also that the function tells apart no two values the model holds as one; nothing else has to be filed. Spec: EL-COMP-013 1.28 §3, EL-COMP-008 1.125 (`TSL-E214`), CCR-EL-408.
+- Table W1: `toFixed`, `join`, `JSON.stringify` of a number, `toLocaleString`: the calls of the false theorems are applied to different constants, or fail in the model. Key order, `Function#toString`, `Object.isFrozen`, `findLastIndex` with a callback the model cannot run, and an own key that holds `undefined`: refused `TSL-E214`. The negative control of `packages/translate/test/external-lossy-arguments.test.ts` states each false theorem in real Lean: it fails, and holds once the two constants are made one.
+- Acceptance:
+  - the three files of the first criterion: exit 0. Before the fix the front file has 16 red of 33 (run again with `external-reads.ts` of main), and the translate file did not exist: its false theorems were proved.
+  - `node scripts/tsl-census.mjs --corpus generality --check`: exit 0, TSL-C3 124/525 before and after. No scored declaration is lost, and none of `fixtures/apps` (275/335 before and after; 956 theorems PROVEN).
+  - `pnpm check`: deferred to the sentinel (§9.2).
+- Tests, on this tree: the affected front and tsir list (95 files) 7987 passed; the affected translate and cli list, every `mutation-expr-s*` file included, 1611 passed; the guards and `packages/tsir/test` 2465 passed. Steps 11, 50, 51, 70 to 77, 79 to 86, 88 and 90 exit 0. Spec checks, `check-plan`, `--touches-diff` and `check-lean-axioms TsLean` clean.
+- Tree: a963bbd9724002180272290864157edf447b21ac (before this entry); base 4c6cb212b
+- hub packages/translate/src/expr.ts: clean with T-P6-243 (`tsl/T-P6-243-text-cast-to-a-tag`). T-P6-228 is merged; its conflict in `iterableList` is resolved here: `ascribed(read, expr.type, ctx)` of that task, then `iteratedList` of this one.
+- Baseline-only: no
+- Probes: 53 hand-applied mutants of the table, the judgement, the emission, the names, the flow site and the Lean definitions, 52 killed (one more was of code that is deleted now). The survivor removes `params.length !== flow.params.length` of `flow-facts.ts`: no static row passes a callback another value and iterates its first argument, so it is equivalent today. It stays as the default for a new row.
+- Regenerated artifacts: four TSIR goldens and `.reports/tsl/drt/pr.json` (the hashes of the programs whose register note is longer), the corpus digest (bytes and hash; claims unchanged). `lean/TsLeanCorpus` unchanged.
+- Flakes: none of a test. Step 51 went over my own limits of 500 s and 380 s (load average 35 to 48): `lean/TsLean/Tests/GridDateZones.lean` alone takes 8 minutes of processor time when it is built again. The build ran to its end (exit 0, 8 min 52 s), then the step (exit 0).
+- Evidence: this branch
+- Deviations:
+  1. The sign of a zero is a run-time fault for the members that read it, not a blanket refusal: `x.toLocaleString()` stays, and fails in the model at 0.
+  2. A fraction that the program writes is named, not failed: the call has a constant of its own.
+  3. A callback is run on every call the member can make, so the model may fail where JavaScript stops earlier. It never answers where JavaScript differs.
+  4. `Number.isInteger`, `isSafeInteger`, `isNaN` and `isFinite` read nothing that is lost: each has one answer for all fractions.
+  5. Commit 49f273e60 on main added `packages/front/test/lower-panic.test.ts` to `touches` while T-P6-212 held it. I read the list of holders only after the commit. 434172a5b takes it back; the file was edited after T-P6-212 was done (070b0c4de).
+- Lost declarations, all in test fixtures, and why each was unsafe: `JSON.stringify`, `Object.keys`, `values` and `entries` of a record of two or more keys, or of an optional key (the Lean record has no order, and no difference between an absent key and one that holds `undefined`); a one-key record that holds `null` or `undefined`; a function replacer, a callback with a rest parameter or with more parameters than the member is known to pass (the model cannot say what it does); a numeric key of `groupBy` (a fraction); a sort by default text of records (each may have its own `toString`); a call of a package function without a contract on an object or a function (it may read anything). `fromTuples` (`Array.from` of tuples to a callback that takes a list) has no conversion: `TSL-E512`.
+- Open: A union of string literals as the first argument of `Array.from` with a callback is refused, not typed (sound; no declaration of the corpora has it).
+- Next: a new ES member reads everything until it has a row in `GROUPS`; the row cites the clause of its algorithm.
