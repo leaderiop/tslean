@@ -22,6 +22,7 @@ touches:
   - "spec/README.md"
   - "packages/translate/test/comments-and-checker-panic.test.ts"
   - "packages/translate/test/fixtures/comments-and-checker-panic/**"
+  - "packages/front/test/fixtures/panic/empties.ts"
 kpis: []
 adrs: []
 evidence: []
