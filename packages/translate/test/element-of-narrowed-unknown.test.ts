@@ -113,14 +113,14 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 /** The nils a parameter's type admits. */
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : type.none === "both" ? [undefined, null] : [type.none === "undef" ? undefined : null])
 
-async function modules(): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+async function modules(config = "tsconfig.json"): Promise<readonly TsirModule[]> {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/${config}`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   return program.modules
 }
 
-async function fixture(): Promise<Emitted> {
-  const mod = (await modules()).find((m) => m.path === REL) as TsirModule
+async function fixture(config?: string): Promise<Emitted> {
+  const mod = (await modules(config)).find((m) => m.path === REL) as TsirModule
   expect([...translate([mod]).declarations.values()].filter((d) => d.status === "refused")).toEqual([])
   return { mod, text: moduleText(mod).join("\n") }
 }
@@ -174,6 +174,13 @@ describe("an element of an `unknown` value narrowed by `Array.isArray` (T-P6-215
     const constants = e.mod.constants.map((c) => `-- ${c.name} Node: ${shown(exports[c.name])}\n#guard ${c.name} == ${term(exports[c.name], c.type, e.mod)}`)
     expect(constants).toHaveLength(4)
     const outcome = await lean(probe(e, [...guards(e, exports), ...constants]), { name: "ElementOfNarrowedUnknownProbe" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("with `noUncheckedIndexedAccess` off, every row agrees with Node too: `any` and `unknown` admit the element that is not there", { timeout: 900000 }, async () => {
+    const e = await fixture("tsconfig.unchecked.json")
+    const outcome = await lean(probe(e, guards(e, await load())), { name: "ElementOfNarrowedUnknownUnchecked" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })

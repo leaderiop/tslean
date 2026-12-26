@@ -98,16 +98,16 @@ interface Emitted {
   readonly text: string
 }
 
-async function fixture(dir = DIR): Promise<Emitted> {
+async function fixture(dir = DIR, refused: Readonly<Record<string, string>> = Object.fromEntries(REFUSED.map((name) => [name, "TSL-E101"]))): Promise<Emitted> {
   const rel = `${dir}/input.ts`
   const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
   const failed = outcomes.flatMap((o) => (o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted" ? [[o.decl.slice(`v:${rel}#`.length), o.codes.join()]] : []))
-  expect(failed).toEqual([])
+  expect(Object.fromEntries(failed)).toEqual(refused)
   const mod = program.modules.find((m) => m.path === rel) as TsirModule
   return { rel, mod, text: moduleText(mod).join("\n") }
 }
 
-const unchecked = (): Promise<Emitted> => fixture(UNCHECKED)
+const unchecked = (): Promise<Emitted> => fixture(UNCHECKED, {})
 
 const shown = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x === undefined ? "undefined" : typeof x === "number" && !Number.isFinite(x) ? String(x) : x))
 

@@ -182,7 +182,7 @@ const SURVIVORS: readonly Survivor[] = [
   },
   {
     key: "expr.ts:282/:280", how: "proof",
-    sites: ["src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(node))", "src/lower/expr.ts|const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))"],
+    sites: ["src/lower/expr.ts|const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))"],
     text: "`declaredTypeOf` is asked only when `typeAt(node)` of a local reference is unmappable, and a miss keeps that unmappable (diagnostic-shaped) type; `lowerFunctionLike` refuses any function that still carries one (the function-level guard that the comment at the call names), and a local binding exists only inside a function body, so there is no accepting path around the guard. Attempts: `hardening` and `mono` reach the line; faulted at every read, one-shot and recurring: no violation. T-CHK-40 counter-fixtures (`panic-survivors`: `usePickOr` and `useFirstSet`, instances whose narrowed `T & {}` has no TSIR shape where the declared `T` does; `narrowedNull`, `narrowedOpt`, `narrowedLet`, narrowings whose type does map), each wrap removed in turn and every read faulted one-shot and recurring: no violation",
   },
   {

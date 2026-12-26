@@ -154,10 +154,11 @@ describe("a place that a type predicate claims present by an intersection (T-P6-
 
   it("is refused where the place has no one declared type to keep, or one with no emission", async () => {
     const { mod, refused } = await fixture(`${DIR}/refused.ts`)
-    expect([...refused].sort()).toEqual([["keys", "TSL-E108"], ["unknownBang", "TSL-E108"], ["unknownItem", "TSL-E108"], ["variants", "TSL-E108"]])
+    expect([...refused].sort()).toEqual([["keys", "TSL-E108"], ["unknownBang", "TSL-E108"], ["variants", "TSL-E108"]])
     // A member that holds `null`, read through a chain, may be either nil.
     expect(mod.functions.find((f) => f.name === "chainedNull")!.body[0]).toMatchObject({ value: { then: { type: { k: "option", some: { k: "str" }, none: "both" } } } })
     const untranslated = [...translate([mod]).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [] : [[id.split("#")[1], d]] as const))
-    expect(untranslated).toEqual([["chainedNull", expect.objectContaining({ code: "TSL-E500" })], ["nested", expect.objectContaining({ code: "TSL-E507" })], ["orElse__opt(str,undef)", expect.objectContaining({ code: "TSL-E500", detail: expect.stringContaining("nested option type") })]])
+    // An element of a list of `unknown` values is the carrier, as a name declared `unknown` is (T-P6-215): no conversion to the claimed type.
+    expect(untranslated).toEqual([["chainedNull", expect.objectContaining({ code: "TSL-E500" })], ["nested", expect.objectContaining({ code: "TSL-E507" })], ["orElse__opt(str,undef)", expect.objectContaining({ code: "TSL-E500", detail: expect.stringContaining("nested option type") })], ["unknownItem", expect.objectContaining({ code: "TSL-E512" })]])
   })
 })
