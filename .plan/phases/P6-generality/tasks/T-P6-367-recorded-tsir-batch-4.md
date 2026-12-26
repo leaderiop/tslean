@@ -3,9 +3,9 @@ id: T-P6-367
 title: "Move translator tests onto recorded TSIR, batch 4 of 6"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-367
+claimed_at: 2026-12-26T21:27Z
 size: M
 priority: critical-path
 depends_on: [T-P6-363]
@@ -19,7 +19,6 @@ touches:
   - "packages/translate/test/nilable-operand-of-or.test.ts"
   - "packages/translate/test/nilable-union-alias.test.ts"
   - "packages/translate/test/nilable-union-conditional.test.ts"
-  - "packages/translate/test/nonnull-in-chain.test.ts"
   - "packages/translate/test/null-and-undefined-option.test.ts"
   - "packages/translate/test/null-undef.test.ts"
   - "packages/translate/test/nullish-binder.test.ts"
@@ -33,7 +32,6 @@ touches:
   - "packages/translate/test/open-function-types.test.ts"
   - "packages/translate/test/option-eq.test.ts"
   - "packages/translate/test/option-truthiness-if.test.ts"
-  - "packages/translate/test/optional-chain-calls.test.ts"
   - "packages/translate/test/optional-chain-in-union-test.test.ts"
   - "packages/translate/test/optional-chain-tag.test.ts"
   - "packages/translate/test/optional-element-both-nils.test.ts"
