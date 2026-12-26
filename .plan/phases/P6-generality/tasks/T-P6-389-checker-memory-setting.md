@@ -3,7 +3,7 @@ id: T-P6-389
 title: "Start the TypeScript checker with a setting that spends less processor time on memory cleaning"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf201-impl-T-P6-389
 claimed_at: 2026-12-26T20:25Z
 size: S
@@ -38,9 +38,9 @@ The checker is 43 % of our processor time (8.8 of 20.7 cores over ten minutes, a
 3. A comment states what the variable does and the numbers.
 
 ## Acceptance criteria
-- [ ] Processor time of the checker per fixture is at least 15 % lower
-- [ ] `GOGC` set by the caller wins, and the process environment is unchanged after a start and after a failed start
-- [ ] TSIR of all fixtures is byte-identical
+- [x] Processor time of the checker per fixture is at least 15 % lower
+- [x] `GOGC` set by the caller wins, and the process environment is unchanged after a start and after a failed start
+- [x] TSIR of all fixtures is byte-identical
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -51,6 +51,50 @@ The checker is 43 % of our processor time (8.8 of 20.7 cores over ten minutes, a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T21:20Z · wf201-impl-T-P6-389 · claimed → in-progress → review
+- Did: `withApi` in `packages/front/src/tsapi.ts` starts the checker through `startChecker`, which sets `GOGC=250` for the one synchronous call of the constructor unless the caller has set `GOGC`, and removes it also when the start throws. `packages/front/test/checker-memory.test.ts` (12 tests) reads the environment of the real checker from `/proc` and makes a real start fail; no double.
+- **The value is 250, not the 400 of the Goal** (Instruction 2): at 400 the largest program of `scale-sweep.test.ts` (20,000 interfaces with a literal each, the highest peak by default) needs 954 MiB against 509, 87 % more.
+- Measured (scratch script; user + system time and `VmHWM` of the checker process, read before it is closed; load 31 to 60):
+  - `fixtures/apps`, 52 files, the values in turn on each file, against 100:
+
+    | value | rounds | processor time less, pooled | each round | highest peak |
+    |---|---|---|---|---|
+    | 100 | 6 | | | 278 MiB |
+    | 200 | 3 | 12.8 % | 13.0, 10.7, 14.8 | 324 MiB |
+    | 250 | 6 | **15.2 %** | 16.6, 14.8, 17.1, 15.5, 14.8, 12.8 | 363 MiB |
+    | 300 | 6 | 13.7 % | 13.9, 12.3, 15.5, 13.9, 14.3, 12.3 | 421 MiB |
+    | 400 | 3 | 19.8 % | 19.9, 18.7, 21.1 | 415 MiB |
+
+    Wall time per file, 100 → 250: 796 → 732 ms and 881 → 844 ms.
+  - Sweep programs, peak in MiB (each reading) and mean processor time:
+
+    | program | 100 | 200 | 250 | 300 | 400 |
+    |---|---|---|---|---|---|
+    | interfaces with literals | 573, 479, 476; 12.9 s | 780, 763; 12.2 s | 652, 777; 12.6 s | 808, 699, 736; 12.4 s | 954; 11.5 s |
+    | chain of 20,000 functions | 367, 351; 19.0 s | 547, 503; 16.4 s | 601; 17.1 s | 702, 699; 15.1 s | 859; 13.8 s |
+    | object of 50,000 fields | 448, 493; 8.1 s | 652; 6.8 s | 690; 7.0 s | 863, 775; 7.2 s | 788; 7.0 s |
+
+  - Generality corpora, one reading each at 100, 200, 300, 400 (250 was not measured there), processor ms: compare-versions 640, 550, 440, 450; std-semver 1050, 950, 910, 990; luxon 1300, 1060, 1090, 1070; tempo 1390, 1370, 1660, 1500; zod 2120, 1980, 1990, 2030. Highest peak 277 MiB (zod at 400). For tempo and zod the gain is inside the noise.
+- Acceptance:
+  - at least 15 % less per fixture: the script above, exit 0, 15.2 % pooled over six rounds. **Narrow**: three of the six rounds are below 15 %.
+  - caller wins, environment unchanged: `npx vitest run packages/front/test/checker-memory.test.ts` → exit 0, 12 passed
+  - TSIR identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 53 goldens byte-identical; the interleaved runs: no TSIR differs between the values, 312 file rounds; the sweep and the five corpora: one hash per program at every value
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Gates:
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-plan.mjs --touches-diff T-P6-389` → exit 0
+  - `gen-corpus-lean.mjs --check` → exit 0, 158 files; `gen-loop-examples.mjs --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 70-front-hygiene 71-census-freshness 71-tsir-determinism 72-tsir-goldens 73-assumptions 85-extract-callers` → exit 0 (these three ran before the last commit, which changes only how `process` is typed)
+  - `npx vitest run --maxWorkers=4` on checker-memory, front-hygiene, diagnostics, project-outside-root, catch-panic-not-defect, vitest-projects, suite-record, cli pipeline and scale-bound, and every `*guard*` test → exit 0, 24 files, 1103 passed
+  - `npx vitest run packages/front/test/scale-sweep.test.ts` → exit 0, 32 passed
+- Tree: 664c7ee9650d034e7bba07571586b89e9710d021 before this entry; base 77d612912
+- Baseline-only: yes (no failure in what was run)
+- Probes: 9 mutants, 9 killed, all by `checker-memory.test.ts`: caller check removed, by truthiness, inverted → "the checker runs with ..."; variable not set, other value, `withApi` past `startChecker` → "GOGC of the caller not set: the checker runs with GOGC=250"; not restored, restored as the text `undefined` → "keeps its environment, during and after"; restored only on success → "keeps its environment when the checker does not start".
+- Regenerated artifacts: unchanged
+- Flakes: none. The first run of `front-hygiene.test.ts` failed 6 tests on a defect of this change (`tsapi.ts` used the `process` stub of `packages/cli`), fixed in the second commit.
+- Evidence: the tables above; the script was scratch and is removed.
+- Deviations: (1) 250 in place of 400, by Instruction 2. (2) The peak bound of one half holds for the largest program (+ 40 % on the means; readings overlap) and the object (+ 47 %), not for the chain of functions (+ 67 %, 359 → 601 MiB), which stays below what the largest one takes. (3) The corpora were not measured at 250 itself.
+- Open: checkers started outside `withApi` keep Go's default (`check-assumptions.mjs`, three mutation scripts, two tests), as Instruction 1 asks. D-33 still says 23 % for this task; about 15 % is what it gives.
+- Next: the whole front suite is the gate here (`tsapi.ts`, §9.2 step 3). Whoever accepts more memory per checker gets about 20 % by changing `CHECKER_GOGC` to 400.
 
 ### 2026-12-26T22:18Z · orchestrator · plan amendment (PROTOCOL §6.3, §10; answer to wf201-rev-T-P6-389)
 - Decision: `CHECKER_GOGC` stays 250 and the bound of the peak becomes 65 %. This changes a limit after the measurement missed it, so here is why: the 50 % was my guess, written to stop a checker from filling the memory. The measured peak is 816 MiB instead of 534 for the largest program we have, 356 instead of 278 MiB for a fixture. At 22:20 UTC, 13 checkers used 1.4 GiB together and 64 GiB were free, while the processor is the limit of the project. A caller with little memory sets `GOGC`.
