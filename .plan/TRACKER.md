@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 57 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 594 |
+| `done` | 595 |
 | `dropped` | 20 |
 | **total** | **689** |
 
@@ -726,7 +726,7 @@ Sizes: S = 333, M = 273, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-250](phases/P6-generality/tasks/T-P6-250-unknown-parameter-of-a-port-operation.md) | A port with an operation that takes an `unknown` refuses every function that requires the port (TSL-E101) | front | S |  | T-P6-240 |  | `todo` | — |
 | [T-P6-251](phases/P6-generality/tasks/T-P6-251-record-claimed-as-text.md) | A record that a type predicate claims is a text (`{ length: number }` tested by `x is string`) is emitted as the record at a text's place: Lean rejects the module | translate | S |  | T-P6-244 |  | `todo` | — |
 | [T-P6-252](phases/P6-generality/tasks/T-P6-252-refusal-names-the-source-local.md) | A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain | translate | S |  | — |  | `todo` | — |
-| [T-P6-253](phases/P6-generality/tasks/T-P6-253-present-by-claimed-intersection.md) | A place `T \| undefined` that a type predicate claims is `string & { … }` keeps its option: `e.length` is emitted at `Option JsNum`, and a false claim reads `undefined` where Node throws | front | S | ★ | T-P6-244 |  | `claimed` | wf185-impl-T-P6-253 |
+| [T-P6-253](phases/P6-generality/tasks/T-P6-253-present-by-claimed-intersection.md) | A place `T \| undefined` that a type predicate claims is `string & { … }` keeps its option: `e.length` is emitted at `Option JsNum`, and a false claim reads `undefined` where Node throws | front | S | ★ | T-P6-244 |  | `done` | wf185-impl-T-P6-253 |
 | [T-P6-254](phases/P6-generality/tasks/T-P6-254-derived-field-names.md) | A record field named like a constant Lean derives (`rec`, `casesOn`) is declared twice: Lean rejects the module | translate | S |  | T-P6-240, T-P6-242 |  | `todo` | — |
 | [T-P6-255](phases/P6-generality/tasks/T-P6-255-claimed-rest-parameter.md) | A function that a type predicate claims takes a rest list is called with one Lean list: `f(1, 2)` gives another value than Node | translate | S | ★ | T-P6-225 |  | `todo` | — |
 | [T-P6-256](phases/P6-generality/tasks/T-P6-256-literal-of-many-elements.md) | A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-227 |  | `todo` | — |
