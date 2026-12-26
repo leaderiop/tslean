@@ -3,7 +3,7 @@ id: T-P6-218
 title: "A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf198-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
@@ -125,16 +125,32 @@ The arguments packed for a rest parameter are such a list (review of T-P6-204). 
 
 ### 2026-12-26T21:26Z · wf198-rev-T-P6-218 · review → in-progress (changes requested)
 Reviewed at ebbd55f74, rebased onto `main` at 949f0e5b9 (T-P6-365 is in). Two findings; the rest of the branch stands.
-- [ ] **F1, the rule stops at one reader (`packages/front/src/lower/expr.ts`, `inspectionOperand`).** A member of a literal at an `unknown` place is at one, but `inspectionOperand` still asks only the checker's contextual type, which such a member has not. So an `unknown` value narrowed to a union of kinds, or to a typed array by a predicate, is refused `TSL-E101` in the literal, and accepted at `{ v: x }` for a `Box` or at `[x]` for a list:
+- [x] **F1, the rule stops at one reader (`packages/front/src/lower/expr.ts`, `inspectionOperand`).** A member of a literal at an `unknown` place is at one, but `inspectionOperand` still asks only the checker's contextual type, which such a member has not. So an `unknown` value narrowed to a union of kinds, or to a typed array by a predicate, is refused `TSL-E101` in the literal, and accepted at `{ v: x }` for a `Box` or at `[x]` for a list:
   - `x === null || x === undefined ? show([x])`, `… show({ v: x })`, `… box({ v: { x } })`: a nil test, which instruction 1 names;
   - `typeof x === "string" || typeof x === "number" ? show([x])`, `… show({ x })`; `typeof x === "boolean" || x === undefined ? list([x, { x }])`;
   - `isNums(x) ? show([x])`, `… show({ v: x })` with `isNums(v: unknown): v is readonly number[]`;
   - the same reads as an element (`show({ e: l[0] })`), a `const` (`const e = l[0]`) and a property (`show([b.v])`).
   The comment of the function already says that a member of a literal that lands at `unknown` is such an operand. Tried by the reviewer: `if (landsAtUnknown(ctx, node)) return true` before the `takesTheValue` test (the `any` context keeps its own) admits all of them, each with Node's value in Lean on 9 values; 31 files of `unknown-*`, `literal-*` and `element-of-narrowed-unknown` stay green (513). Not committed: it is the implementer's. Add a Node-vs-Lean row for each form, with the mutant that removes the line. Say it in the `TSL-E101` text of CCR-EL-403.
-- [ ] **F2, two recordings are stale since T-P6-365 merged.** `npx vitest run tests/recorded-tsir-fresh.test.ts` → 1: the two of `element-of-narrowed-unknown.test.ts` (`tsconfig.json`, `tsconfig.unchecked.json`), first at `functions.34.body.0.value.else.type.readonly`, `true` → `false`: the list is typed by its `unknown` place now. After F1: `node scripts/record-tsir.mjs --all`, explain each change, and add `packages/translate/test/recorded/**` to `touches` by a plan commit (§6.3).
+- [x] **F2, two recordings are stale since T-P6-365 merged.** `npx vitest run tests/recorded-tsir-fresh.test.ts` → 1: the two of `element-of-narrowed-unknown.test.ts` (`tsconfig.json`, `tsconfig.unchecked.json`), first at `functions.34.body.0.value.else.type.readonly`, `true` → `false`: the list is typed by its `unknown` place now. After F1: `node scripts/record-tsir.mjs --all`, explain each change, and add `packages/translate/test/recorded/**` to `touches` by a plan commit (§6.3).
 
 Evidence:
 - Acceptance and affected tests: 12 files → 0, 370 passed. `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples --check` → 0. Typecheck, front hygiene, `check-plan`, `--touches-diff`, registries, links, ccr → 0. 71-census-freshness → 0 (98/986) on the second run; the first had modules `extraction-failed`, not the same in its two replays, at a 1-minute load near 60. Tracker diff empty.
 - Mutants: 22, 20 killed. The two survivors are the declared ones, and are equivalent as far as the reviewer can reach: 22 forms made for them (unions of a list and a record, a text, a number, a tuple; lists of a holder beside a nil or a number, of sets, maps, functions, generic instances) give the same outcomes with each mutant.
 - Probes: 77 functions, those accepted run on 9 values of the carrier: no wrong value (some with `-0` or a fraction are a failure of the model, as the number alone is). 12, 24 and 40 levels of nesting and a list of 400 objects: 0.95 s to extract, `main` 0.77 s.
 - The pre-merge gate was not run (not approved). baseline-only: not measured.
+
+### 2026-12-26T21:48Z · wf198-impl-T-P6-218 · in-progress → review
+Both findings are fixed; rebased onto `main` at 4caaf6fa4 (T-P6-296, T-P6-364 and T-P6-379 are in).
+- **F1.** `inspectionOperand` asks `landsAtUnknown` first, the one rule of what lands at an `unknown` place, and keeps the checker's context for `any` alone. 19 functions are new in `input.ts`: a nil test, a union of kinds and a list of numbers, each as an item, a field and nested, in an arm, under `as const` and `satisfies`, spread, returned, declared, and read as an element, a `const` and a property. Each runs on 13 values (15 lists for those over a list) in Node and in Lean, equal. Before F1, 18 of them were refused (`TSL-E101`; `TSL-E217` for the caller of one); `nilArms`, whose arms narrow to one nil, was accepted already. The `TSL-E101` row, the two CCR-EL-403 entries and the fixture row say it.
+- What stays refused, with rows in `refused.ts`: a literal below a `satisfies` of another type than its place's keeps the checker's type (`keptKinds`, `keptNumbers`): now `TSL-E512` of the translator, `TSL-E101` of the front end before; `show([x ?? 1])` (T-P6-219), an argument of a typed parameter. `[...x]` of a value narrowed to `readonly number[]` stays `TSL-E101` as `list(x)` does: it is read as a list, not as a member. `rest(...[x])` stays `TSL-E214` for any `x`: the checker types that list as a tuple.
+- **F2.** `node scripts/record-tsir.mjs --all` wrote 5 recordings, not 2: T-P6-364 added three programs. A diff of the documents shows one cause in all: a list literal at an `unknown` place, or at a list of them, is typed by that place. `element-of-narrowed-unknown` (both configs: `keptReturned` `readonly`, and the lists of `OF_LIST`, `BOUND`, `KEPT`, `INNER`), `array-claimed-nils` (`unkLoop`, `unknownDeep`, `unkTest`), `binder-of-a-number-field` (`runsKind`, whose record written in place is another one then), `claimed-rest-parameter` (the lists given in `argumentCalls`, `takesL`, `plain`, `prefixed`, …). The tests that read them pass unchanged. `touches` += `packages/translate/test/recorded/**` (ae3eb0611).
+- Mutants of the changed function: `if (landsAtUnknown…)` removed → `literal-of-unknown-values` (19 declarations refused, a helper among them) and `unknown-inspection` (3 tests); the function as it was before F1 → `literal-of-unknown-values`; the `any` branch false → `unknown-inspection` (3 tests). Survivor: the older `if (!takesTheValue…)` before the `any` branch. `Array.isArray(x ?? [1])` and `Array.isArray(x!)` are refused without it too; no input found that shows it, and it is left as it was.
+- Runs. On the tree before the last rebase, which brought two test files and a support file of the unsound programs and plan files:
+  - 64 affected files (`*unknown*` and the panic sweeps of front, `*unknown*`, `literal-*`, `claimed-*`, `convert*`, `recorded-tsir` and the readers of the five recordings in translate, `recorded-tsir-fresh`, `translate-front-free-guard`, `vitest-projects`, `cli/scale-bound`, `cli/pipeline`) → 0, 1614 passed.
+  - every `*guard*` test → 0, 271 passed; the digest row of `cli/verify` → 0.
+  - the 17 static steps of §9.2 → 0; steps 71 (both), 72, 73, 88, 89-unsound-programs → 0.
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples --check` → 0; `pnpm typecheck:packages`, front hygiene, `check-plan`, `--touches-diff T-P6-218`, registries, links, ccr → 0.
+- After the last rebase: `literal-of-unknown-values`, `recorded-tsir-fresh`, `unsound-programs`, `false-theorems` → 0; ccr → 0.
+- `pnpm check`: deferred to the sentinel (§9.2). The whole package suites are the reviewer's. baseline-only: not measured.
+- hub `packages/front/src/lower/expr.ts`: clean against `tsl/T-P6-293-external-lossy-value`. Its conflicts are the two spec files (append-only) and two recordings (`array-claimed-nils`, `claimed-rest-parameter`): the one that lands second runs `node scripts/record-tsir.mjs --all`.
+- Conflict of the rebase over T-P6-296: the entries of CCR-EL-424 are kept, those of this task are 1.428 (README) and 1.131 (EL-COMP-008).
