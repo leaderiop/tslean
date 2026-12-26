@@ -2,13 +2,15 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { Place, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { isLeanDerivedName, projName } from "../src/names.ts"
 import type { DeclarationScope } from "../src/scope.ts"
 import { assignPlace } from "../src/stmt.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { ONE_PATH, moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-254: Lean declares `R.rec`, `R.casesOn`, `R.mk` and others with every structure `R`, so the projection of a field
  * of that name was a second declaration, and Lean rejected the module. Such a field, and one named `_root_`, is now
@@ -32,7 +34,7 @@ const OF_A_NUMBER: readonly (readonly [string, number, number])[] = [
 
 describe("a field that has the name of a constant Lean derives (T-P6-254)", () => {
   it("Node and the real Lean compiler agree on records that are written, read, updated, converted and narrowed", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
     const translation = translate(program.modules)
     expect([...translation.declarations.values()].filter((d) => d.status === "refused")).toEqual([])

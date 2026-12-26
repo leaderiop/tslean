@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt } from "@ts-lean/tsir"
-import { ProjectErrors, extractTypeValid } from "../../front/src/extract.ts"
 import { FLAT_CHAIN_MIN, flatChains, writesLocal } from "../src/expr.ts"
 import { elaboration, elaborationDepth } from "../src/funs.ts"
 import { translate } from "../src/translation.ts"
@@ -11,6 +10,9 @@ import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { BOOL, C, COUNTER, NUM, REL, TYPES, call, counterOf, e, field, fn, let_, lit, local, num, ret, strictEq, when } from "./support/backward-module.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-OUT-23 (C10.20, D-05): a long `else if` ladder, or a long `||` / `&&` / `??` chain, failed the whole module in Lean
  * with `maximum recursion depth has been reached` at its function: the nested emission put each rung's test and `if` in
@@ -244,12 +246,12 @@ export function loaderFixtureSource(): string {
  * Translation, Node and Lean
  * ------------------------------------------------------------------ */
 
-/** The fixture's module, extracted once for the file (T-P6-126: the extraction takes seconds, and in every test it ran
- * them into their timeout under load). It is frozen, so a test that changed it would throw rather than reach the next. */
+/** The fixture's module, read once for the file (T-P6-126). It is frozen, so a test that changed it would throw rather than
+ * reach the next. */
 let mod: TsirModule
 
 beforeAll(async () => {
-  const { program } = await extractTypeValid(`${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${FIXTURE}/tsconfig.json`)
   mod = deepFreeze(program.modules.find((m) => m.path === `${FIXTURE}/input.ts`) as TsirModule)
 }, 180_000)
 
@@ -598,7 +600,7 @@ describe("long ladders and chains elaborate in Lean with Node's values; what is 
   })
 
   it("a chain past the loader's nesting bound is refused TSL-E006 at its line and column, before translation", async () => {
-    const refused = await extractTypeValid(`${LOADER_FIXTURE}/tsconfig.json`, { repoRoot: REPO }).then(
+    const refused = await recorded(`${LOADER_FIXTURE}/tsconfig.json`).then(
       () => undefined,
       (error: unknown) => error,
     )

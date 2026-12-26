@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-32: `Date.UTC(…)` is the call form `Date.UTC` (ECMA-262 §21.4.3.4), emitted as `TsLean.JsDate.utc` over the
  * time-value model of `lean/TsLean/Lib/Date.lean`, where it was the opaque external `DateConstructor.UTC`. Each row runs
@@ -67,7 +69,7 @@ function term(v: number, type: TsirType): string {
 const result = (v: number): string => term(v, { k: "num" })
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

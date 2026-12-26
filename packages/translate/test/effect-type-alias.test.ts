@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { Effect, Option, Result } from "effect"
 import { expect, it } from "vitest"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-237: a function that names an `Effect`, a `Result` or an `Option` by an alias computes in Lean what it does in Node, also
  * where the library's type stands beside a nil of the program (`OS | undefined`: `undefined` is not `Option.none()`). */
@@ -78,7 +80,7 @@ const VALUES: readonly (readonly [string, readonly Arg[]])[] = [
 const NILABLE_RESULT = new Set(["first"])
 
 it("an alias of a type of `effect` is emitted, and Lean agrees with Node", { timeout: 900000 }, async () => {
-  const { program } = await extractTypeValid("packages/translate/test/fixtures/effect-type-alias/tsconfig.json", { repoRoot: REPO })
+  const { program } = await recorded("packages/translate/test/fixtures/effect-type-alias/tsconfig.json")
   const mod = program.modules.find((m) => m.path === INPUT)!
   const translation = translate([mod])
   const names = [...new Set([...COMPUTATIONS, ...VALUES].map(([name]) => name))]

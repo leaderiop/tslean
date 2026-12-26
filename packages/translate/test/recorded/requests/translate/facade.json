@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/string-literal-receiver/tsconfig.json","illTyped":true},
+  {"tsconfig":"packages/translate/test/fixtures/string-literal-receiver/tsconfig.json"}
+]

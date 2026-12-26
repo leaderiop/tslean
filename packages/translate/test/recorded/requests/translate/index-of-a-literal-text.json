@@ -1,0 +1,5 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/index-of-a-literal-text/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/index-of-a-literal-text/tsconfig.refused.json"},
+  {"tsconfig":"packages/translate/test/fixtures/index-of-a-literal-text/tsconfig.unchecked.json"}
+]

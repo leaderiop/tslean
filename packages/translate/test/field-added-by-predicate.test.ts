@@ -4,12 +4,14 @@ import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-223: a type predicate adds a field to a record (`b is B & { z: number }`), and the Lean value is still the record its place
  * is declared at. One rule over what that record declares: a use of a field it lacks is refused where it is made, and every other
@@ -257,7 +259,7 @@ const REFUSALS = new Map<string, string>([
 ])
 
 const fixture = async (path: string): Promise<TsirModule> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted" && !o.decl.endsWith("#LabelsTag"))).toEqual([])
   return program.modules.find((m) => m.path === path) as TsirModule
 }

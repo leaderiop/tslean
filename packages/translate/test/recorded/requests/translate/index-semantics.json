@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/index-semantics/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/index-semantics/unchecked/tsconfig.json"}
+]

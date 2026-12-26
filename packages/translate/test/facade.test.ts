@@ -10,10 +10,12 @@ import { TranslatorRefusal } from "../src/refusal.ts"
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram, extractTypeValid, ProjectErrors } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { ProjectErrors, recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-BLT-07: the translator emits a library call by its recorded FORM. `FACADE` is the whole of its library
  * knowledge, keyed by the closed union `FormId` (D-03 §8). */
@@ -449,7 +451,7 @@ describe("split on a string-literal receiver agrees with Node (real Lean)", () =
     // array) that the TypeScript declaration rejects (TS2554 "Expected 1-2 arguments"), so no type-valid project holds it
     // and this is the one fixture extracted by the untyped door (T-PIPE-07, owner decision (2) of
     // `scripts/check-extract-callers.mjs`). The next test pins that the type-valid door refuses exactly that.
-    const { program } = await extractProgram("packages/translate/test/fixtures/string-literal-receiver/tsconfig.json", { repoRoot: REPO })
+    const { program } = await recorded("packages/translate/test/fixtures/string-literal-receiver/tsconfig.json", { illTyped: true })
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     const body = moduleText(mod).join("\n")
     expect(body).toContain("TsLean.JsString.split s (some sep) none")
@@ -471,7 +473,7 @@ describe("split on a string-literal receiver agrees with Node (real Lean)", () =
   })
 
   it("the fixture is extracted by the untyped door because TypeScript rejects `s.split()` (TS2554), and for no other reason", async () => {
-    const error = await extractTypeValid("packages/translate/test/fixtures/string-literal-receiver/tsconfig.json", { repoRoot: REPO }).then(
+    const error = await recorded("packages/translate/test/fixtures/string-literal-receiver/tsconfig.json").then(
       () => undefined,
       (e: unknown) => e,
     )

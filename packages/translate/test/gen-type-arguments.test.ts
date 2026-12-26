@@ -2,11 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
+const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-FLOW-18 (C01.14, D-02): the success type declared on an `Effect.gen` block is a flow position, decided by the one site
@@ -28,7 +29,7 @@ const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : 
 const optStr = (s: string | undefined): string => (s === undefined ? "none" : `(some ${str(s)})`)
 
 async function twins(): Promise<{ readonly mod: TsirModule; readonly status: (name: string) => string | undefined; readonly findings: (name: string) => readonly string[] }> {
-  const { program, outcomes, exactnessFindings } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes, exactnessFindings } = await recorded(`${DIR}/tsconfig.json`)
   return {
     mod: program.modules.find((m) => m.path === INPUT) as TsirModule,
     status: (name) => outcomes.find((o) => o.decl === `v:${INPUT}#${name}`)?.status,
@@ -38,7 +39,7 @@ async function twins(): Promise<{ readonly mod: TsirModule; readonly status: (na
 
 /** The gen rows, through the production pipeline (no test-only option: T-P5-03b removed the TSL-E400 gate). */
 async function blocks(): Promise<{ readonly mod: TsirModule; readonly status: (name: string) => string | undefined; readonly findings: (name: string) => readonly string[] }> {
-  const { program, outcomes, exactnessFindings } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes, exactnessFindings } = await recorded(`${DIR}/tsconfig.json`)
   return {
     mod: program.modules.find((m) => m.path === BLOCKS) as TsirModule,
     status: (name) => outcomes.find((o) => o.decl === `v:${BLOCKS}#${name}`)?.status,

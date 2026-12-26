@@ -3,10 +3,12 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { fieldValueType, isUnknownType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-215: an element of an `unknown` value that `Array.isArray` narrowed (the checker types it `any`) is the carrier wherever it
  * is read: tested, returned, bound to a name, read again as a list; so are the elements `filter` keeps of such a list and the
@@ -115,7 +117,7 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
 const nilsOf = (type: TsirType): readonly unknown[] => (type.k !== "option" ? [] : type.none === "both" ? [undefined, null] : [type.none === "undef" ? undefined : null])
 
 async function modules(config = "tsconfig.json"): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/${config}`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/${config}`)
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   return program.modules
 }

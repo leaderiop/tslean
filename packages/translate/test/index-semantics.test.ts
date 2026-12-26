@@ -2,10 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
+const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-BLT-13: the bracket read `xs[i]` / `s[i]` is a property lookup, not `.at()`:
@@ -106,7 +107,7 @@ function guardFor(row: Row, node: unknown): string {
 /** `refused`: the declarations of the fixture the front end refuses, with the code each carries; every other one is extracted. */
 async function fixture(dir: string, refused: Readonly<Record<string, string>> = {}): Promise<{ readonly mod: TsirModule; readonly rel: string }> {
   const rel = `packages/translate/test/fixtures/index-semantics/${dir}input.ts`
-  const { program, outcomes } = await extractTypeValid(`packages/translate/test/fixtures/index-semantics/${dir}tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`packages/translate/test/fixtures/index-semantics/${dir}tsconfig.json`)
   const ours = outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`))
   expect(ours.filter((o) => o.status !== "extracted").map((o) => o.decl.slice(`v:${rel}#`.length)).sort()).toEqual(Object.keys(refused).sort())
   for (const [name, code] of Object.entries(refused)) expect(JSON.stringify(ours.find((o) => o.decl === `v:${rel}#${name}`)), name).toContain(code)

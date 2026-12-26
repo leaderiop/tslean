@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/cross-module-ref/core-heads/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/cross-module-ref/tsconfig.json"}
+]

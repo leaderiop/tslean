@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { FACADE } from "../src/facade.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import { reference, runConstant, show } from "../src/model-run.ts"
@@ -11,6 +10,9 @@ import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-18: the ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the conversions `String(x)`,
  * `Number(x)`, `Boolean(x)` called without `new` are library calls with forms (`globalThis.*`) and `FACADE` rows onto
@@ -21,7 +23,7 @@ const DIR = "packages/translate/test/fixtures/es-global-functions"
 const REL = `${DIR}/input.ts`
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
@@ -139,7 +141,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
   it("module constants from the global functions elaborate to the Node value or are refused TSL-E502 (real Lean)", { timeout: 600000 }, async () => {
     const dir = `${DIR}/constants`
     const rel = `${dir}/input.ts`
-    const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${dir}/tsconfig.json`)
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
     const mod = program.modules.find((m) => m.path === rel) as TsirModule
     const translated = (checked: boolean): Translation => {

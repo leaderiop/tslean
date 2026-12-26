@@ -4,10 +4,12 @@ import { Effect } from "effect"
 import { beforeAll, describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-258: the value a row of `Effect` hands to its callback lands at the parameter the callback declares. Each function of
  * `input.ts` is run in Node and in the real Lean compiler, on the same arguments. */
@@ -42,7 +44,7 @@ const CASES: readonly (readonly [string, Args])[] = [
 let modules: readonly TsirModule[]
 let status: ReadonlyMap<string, { readonly status: string; readonly codes: readonly string[] }>
 beforeAll(async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   modules = program.modules
   status = new Map(outcomes.map((o) => [o.decl, o]))
 }, 600000)

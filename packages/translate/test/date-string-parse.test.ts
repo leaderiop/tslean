@@ -2,13 +2,15 @@ import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { programReadsLocalTime, ZONE_VARIABLE } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 // @ts-expect-error -- a plain ES module of the grid generators, with no declaration file
 import { readSnapshot, ZONES } from "../../../scripts/grids/date-zones.mjs"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-55 (D-17; ECMA-262 §21.4.1.32, §21.4.3.2): `new Date(s)` and `Date.parse(s)` of a string translate to
  * `TsLean.JsDate.ofString` / `TsLean.JsDate.parse` (`lean/TsLean/Lib/DateParse.lean`) over the zone instance the emitted
@@ -108,7 +110,7 @@ function nodeAnswers(zone: string, rows: readonly Row[]): number[] {
 }
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

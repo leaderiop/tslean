@@ -3,13 +3,15 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { idName } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { ONE_PATH, moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-245: `structure Record_Holder … deriving Repr, BEq` makes Lean declare `instReprRecord_Holder` and
  * `instBEqRecord_Holder` in the namespace it stands in. In a module's, a function or a constant of that name was declared a
@@ -28,7 +30,7 @@ const USE = `${DIR}/use.ts`
 const prefix = (path: string): string => namespacePrefix(path, DEFAULT_LEAN_ROOT)
 
 async function fixture(): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
   return program.modules
 }

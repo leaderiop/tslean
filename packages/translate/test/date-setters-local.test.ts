@@ -3,9 +3,11 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-53 (spec 007 §4a, CCR-EL-313, D-17): a `Date` setter on an OWNED, NON-ESCAPING local `Date` is admitted exactly
  * where a write to a local builder is (T-P2-31: declared in its frame by fresh storage, never assigned, aliased, captured
@@ -69,7 +71,7 @@ function term(v: unknown, type: TsirType): string {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly refused: readonly string[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const refused = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted").map((o) => `${o.decl} ${JSON.stringify(o)}`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, refused }
 }
@@ -164,7 +166,7 @@ const ALIAS: Readonly<Record<string, { readonly code: string; readonly node: (ex
 
 describe("the alias grid: a setter on a `Date` another name can observe is refused, never a copy (T-P6-53)", () => {
   it("each row is refused at extraction with its code and freshness witness; Node shows why a copy would be wrong", async () => {
-    const { program, outcomes } = await extractTypeValid(`${ALIAS_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${ALIAS_DIR}/tsconfig.json`)
     const exports = (await import(pathToFileURL(join(REPO, ALIAS_REL)).href)) as Record<string, Fn>
     for (const [name, row] of Object.entries(ALIAS)) {
       const outcome = outcomes.find((o) => o.decl === `v:${ALIAS_REL}#${name}`)

@@ -2,10 +2,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P0-68: a property of a function value (a TypeScript expando assignment `f.v = 5`, or `length`/`name`). On the
  * T-P2-56 branch `fVal`/`hVal` were extracted and the emitted Lean did not elaborate (`Invalid field 'v': The
@@ -17,7 +19,7 @@ const REL = `${DIR}/input.ts`
 const id = (name: string): string => `v:${REL}#${name}`
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly diagnostics: readonly Diagnostic[]; readonly outcomes: ReadonlyMap<string, { readonly status: string; readonly codes: readonly string[]; readonly span?: { readonly line: number } }> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, diagnostics: program.diagnostics, outcomes: new Map(outcomes.map((o) => [o.decl, o as never])) }
 }
 

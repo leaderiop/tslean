@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/es-global-functions/constants/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/es-global-functions/tsconfig.json"}
+]

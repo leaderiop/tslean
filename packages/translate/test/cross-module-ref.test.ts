@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { idModule, idName } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
@@ -10,7 +9,9 @@ import { indexProgram } from "../src/program.ts"
 import { besideDeclarations, capturableNames, capturableTypeNames, freeNames } from "./support/core-heads.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
+const recorded = recordings(import.meta.url)
 const prefix = (path: string): string => namespacePrefix(path, DEFAULT_LEAN_ROOT)
 const translateAll = (modules: readonly TsirModule[]): Translation => translate(modules, { root: DEFAULT_LEAN_ROOT })
 /** The module's file without its import header. */
@@ -56,7 +57,7 @@ const CYCLE_B = `${DIR}/cycle-b.ts`
 const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
 async function fixture(): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status !== "extracted")).toEqual([])
   return program.modules
 }
@@ -320,7 +321,7 @@ const INNER_CORE = `${CORE}/outer/inner.ts`
 
 describe("Lean core names are never captured by a module named like their namespace (T-P2-55 review)", () => {
   async function coreFixture(): Promise<readonly TsirModule[]> {
-    const { program, outcomes } = await extractTypeValid(`${CORE}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${CORE}/tsconfig.json`)
     expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
     return program.modules
   }

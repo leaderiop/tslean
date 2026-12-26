@@ -1,0 +1,5 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/flow-conversions/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/flow-conversions/unchecked/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/flow-rule-probes/tsconfig.json"}
+]

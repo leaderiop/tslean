@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P5-03b (EL-COMP-011 rev 1.2 §10): the translator's Effect emission.
  *
@@ -32,7 +34,7 @@ async function fixture(): Promise<{
   readonly mod: (path: string) => TsirModule
   readonly status: (path: string, name: string) => { readonly status: string; readonly codes: readonly string[] } | undefined
 }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return {
     mod: (path) => program.modules.find((m) => m.path === path) as TsirModule,
     status: (path, name) => {

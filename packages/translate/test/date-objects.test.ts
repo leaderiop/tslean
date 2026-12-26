@@ -3,12 +3,14 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DATE_VALUE_TYPE, ERROR_VALUE_TYPE, isDateValueType } from "@ts-lean/tsir/builtins"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { DATE_NO_CODEC, mentionsDate } from "../src/codec.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-52: `Date` objects under realm.7 (spec 007 §10, D-17). A `Date` is the time-value cell `TsLean.JsDate.Cell` of
  * `lean/TsLean/Lib/Date.lean`: `new Date(t)` (TimeClip of a Number), `new Date(d)` (the slot read of ECMA-262 §21.4.2.1
@@ -83,7 +85,7 @@ function result(v: unknown): string {
 }
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

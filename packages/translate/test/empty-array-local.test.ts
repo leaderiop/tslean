@@ -3,9 +3,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-BLT-35 (C03.44). An empty array literal bound to a typed local (`const xs: number[] = []`) was emitted as a bare
  * `(TsLean.List.ofArray [])`: the `let` carries no ascription, so Lean could not synthesize the element type
@@ -21,7 +23,7 @@ const OPTIONAL = ["optUndefEmpty", "optNullEmpty", "optUndefOne", "optCondEmpty"
 const AMBIGUOUS = "optAmbiguousEmpty"
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string; codes?: readonly string[] }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 
@@ -118,7 +120,7 @@ describe("an empty array literal into an optional or nullable slot lands as `som
 
   it("an ambiguous context is refused located TSL-E116 at the literal, never typed by a silent pick", async () => {
     const { outcomes } = await fixture()
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
     const refused = outcomes.find((o) => o.decl === `v:${REL}#${AMBIGUOUS}`)
     expect(refused?.status).toBe("refused")
     expect(refused?.codes).toEqual(["TSL-E116"])

@@ -2,7 +2,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirField, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
@@ -11,6 +10,9 @@ import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
 import { leanType } from "../src/types.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-242: a field of a Lean structure is a local name in the types of the fields after it, so a field named `Option`,
  * `List`, `Bool`, `Int`, `Unit`, `TsLean` or like the root namespace captured the type of a later field, and Lean rejected
@@ -23,7 +25,7 @@ const RECURSIVE = `${DIR}/recursive.ts`
 const OTHER = `${DIR}/other.ts`
 
 async function fixture(): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
   return program.modules
 }

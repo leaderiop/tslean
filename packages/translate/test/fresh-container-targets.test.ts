@@ -2,9 +2,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-174: the module-state scan saw a store into an element of a fresh container only as `c[k] = v`. A constant stored by a
  * destructuring target, a for-of head or a target in parentheses was taken for a read, so a write through the element counted
@@ -23,7 +25,7 @@ const refused = { status: "refused", codes: ["TSL-E217"] }
 const num = (v: number): string => `(TsLean.JsNum.int (${v}))`
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly statusOf: (name: string) => unknown }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const byName = new Map(outcomes.map((o) => [o.decl, { status: o.status, codes: o.codes }]))
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, statusOf: (name) => byName.get(`v:${REL}#${name}`) }
 }

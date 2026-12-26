@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/date-setters-local/alias/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/date-setters-local/tsconfig.json"}
+]

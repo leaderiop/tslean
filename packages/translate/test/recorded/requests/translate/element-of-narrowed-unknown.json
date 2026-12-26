@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/element-of-narrowed-unknown/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/element-of-narrowed-unknown/tsconfig.unchecked.json"}
+]

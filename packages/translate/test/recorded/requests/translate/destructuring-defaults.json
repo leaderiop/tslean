@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/destructuring-defaults/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/destructuring-defaults/unchecked/tsconfig.json"}
+]

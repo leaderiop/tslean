@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/expression-chain-depth/loader/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/expression-chain-depth/tsconfig.json"}
+]

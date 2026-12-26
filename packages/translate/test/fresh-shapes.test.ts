@@ -2,7 +2,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
@@ -10,7 +9,9 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import * as js from "./fixtures/fresh-shapes/input.ts"
 import * as shapes from "../../front/test/fixtures/fresh-shapes/input.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
+const recorded = recordings(import.meta.url)
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-SRC-04 (D-09): the shapes the freshness predicates stopped refusing agree with Node.
@@ -105,7 +106,7 @@ function guards(): string[] {
 }
 
 async function extract(): Promise<{ readonly input: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes: readonly string[] }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { input: program.modules.find((m) => m.path === INPUT) as TsirModule, outcomes }
 }
 
@@ -160,7 +161,7 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
   })
 
   it("every reassigned-local and parameter admission is still refused at lowering in production: no Lean is emitted for it", async () => {
-    const { outcomes } = await extractTypeValid(`${FRONT_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { outcomes } = await recorded(`${FRONT_DIR}/tsconfig.json`)
     const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${FRONT_DIR}/input.ts#${name}`)
     const refusedBy = new Map<string, readonly string[]>([
       // T-P2-31: an assigned local is not an owned local builder (the other `*Fresh` locals are: see the next test).
@@ -174,7 +175,7 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
   })
 
   it("T-P2-31: the fresh local builders extract (a push on an owned, non-escaping local is a rebinding) and agree with Node", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${FRONT_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${FRONT_DIR}/tsconfig.json`)
     const builders = ["condFresh", "sliceFresh", "castFresh", "logicFresh", "concatFresh", "mapFresh", "sortFresh", "literalFresh"]
     for (const name of builders) expect(outcomes.find((o) => o.decl === `v:${FRONT_DIR}/input.ts#${name}`), name).toMatchObject({ status: "extracted", codes: [] })
     const mod = program.modules.find((m) => m.path === `${FRONT_DIR}/input.ts`) as TsirModule
@@ -348,7 +349,7 @@ function interiorTerm(v: unknown): string {
 }
 
 async function interiorFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid(`${INTERIOR_DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${INTERIOR_DIR}/tsconfig.json`)
   const mine = outcomes.filter((o) => o.decl.startsWith(`v:${INTERIOR_REL}#`))
   expect(mine.map((o) => o.decl.split("#")[1]).sort()).toEqual([...new Set(INTERIOR_ROWS.map((r) => r.fn))].sort())
   expect(mine.filter((o) => o.status !== "extracted")).toEqual([])

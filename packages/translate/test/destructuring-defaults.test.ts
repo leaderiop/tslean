@@ -3,11 +3,12 @@ import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
+const recorded = recordings(import.meta.url)
 const codec = valueCodec(typeTable([]))
 
 /** T-P6-86: a default value in a destructuring declaration is evaluated, and taken, exactly when the read is
@@ -93,7 +94,7 @@ function guards(exports: Record<string, Fn>, generic: ReadonlySet<string>): read
 }
 
 async function extracted(config: string): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
-  const { program, outcomes } = await extractTypeValid(config, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(config)
   return { mod: program.modules.find((m) => m.path === REL)!, outcomes }
 }
 

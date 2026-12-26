@@ -1,0 +1,5 @@
+[
+  {"tsconfig":"packages/front/test/fixtures/fresh-shapes/tsconfig.json"},
+  {"tsconfig":"packages/front/test/fixtures/receiver-mutation/interior/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/fresh-shapes/tsconfig.json"}
+]
