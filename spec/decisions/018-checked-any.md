@@ -106,9 +106,11 @@ example : (text "abc").get "at" = .error .model := rfl
 example : (Js.arr []).get "map" = .error .model := rfl
 example : (Js.obj []).get "toString" = .error .model := rfl
 example (n : Int) : (Js.num n).get "toFixed" = .error .model := rfl
+example (b : Bool) : (Js.bool b).get "valueOf" = .error .model := rfl
 example : (Js.obj [("toString", .null)]).get "toString" = .ok .null := rfl
 -- absent names. Node: `undefined`
 example (n : Int) : (Js.num n).get "a" = .ok .undefined := rfl
+example (b : Bool) : (Js.bool b).get "a" = .ok .undefined := rfl
 example : (text "abc").get "3" = .ok .undefined := rfl
 example : (Js.arr [.null]).get "01" = .ok .undefined := rfl
 example : (Js.obj []).get "length" = .ok .undefined := rfl

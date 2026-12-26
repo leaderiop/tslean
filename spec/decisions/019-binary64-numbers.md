@@ -15,7 +15,7 @@ ADR-EL-008 rejected a full IEEE-754 model because of its cost. That reason is ou
 
 **The meaning of `number` is Lean's `Float`**, the exact 64-bit value. Lean's `==` on `Float` is JavaScript's `===`, and Lean's `=` is `Object.is`, because the model has one `NaN` and two zeros. JavaScript code cannot tell two `NaN`s apart except through typed arrays, which are not modelled.
 
-**Integers are a proved shortcut.** For safe integers each operator equals the integer operator under its range condition, except where the result can be `-0`. The integers have one zero, so no integer is `-0`. The facade `TsLean.Spec` rewrites with these lemmas, so a proof about safe integers never shows a float.
+**Integers are a proved shortcut.** For safe integers each operator equals the integer operator under its range condition, except where the result can be `-0`. The integers have one zero, so no integer is `-0`. The lemma for `/` also needs that the division is exact: `7 / 2` is `3.5` and no integer. The facade `TsLean.Spec` rewrites with these lemmas, so a proof about safe integers never shows a float.
 
 **The rule for `-0`.** A lemma for an operator that can give `-0` from integers has one of two forms. Either it has the condition that the result is not `-0`, and it is an equality. Or it has no such condition, and it is about `==`. The second form is enough for a comparison. It does not allow a rewrite inside every operation, because `1 / x` and `Object.is` still see the sign. The operators, each checked on Node 26.13.0:
 
@@ -44,10 +44,12 @@ example : ((0.0 : Float) == -0.0) = true := by decide
 example : (0.0 : Float) ≠ -0.0 := by decide
 example : (Float.nan == Float.nan) = false := by decide
 example : (0.0 / 0.0 : Float) = Float.nan := by decide
--- the integer shortcut holds when the result is not zero, and `+` and `-` need no condition for it
+-- the integer shortcut holds when the result is an integer other than zero; `+` and `-` also give the zero
 example : Float.ofInt 6 * Float.ofInt (-5) = Float.ofInt (6 * -5) := by decide +kernel
 example : -(Float.ofInt 6) = Float.ofInt (-6) := by decide +kernel
 example : Float.ofInt 6 / Float.ofInt (-3) = Float.ofInt (Int.tdiv 6 (-3)) := by decide +kernel
+-- a division that is not exact has no integer result, also about `==`
+example : (Float.ofInt 7 / Float.ofInt 2 == Float.ofInt (Int.tdiv 7 2)) = false := by decide +kernel
 example : Float.ofInt 5 - Float.ofInt 5 = Float.ofInt (5 - 5) := by decide +kernel
 example : Float.ofInt (-5) + Float.ofInt 5 = Float.ofInt (-5 + 5) := by decide +kernel
 -- a result of zero can be `-0`, which is no integer: `0 * -5`, `-(0)` and `0 / -5`
