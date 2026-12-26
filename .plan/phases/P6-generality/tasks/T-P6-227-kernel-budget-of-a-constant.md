@@ -236,3 +236,12 @@ export const SECOND: number = size(N, FIRST)
 - Also: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-227`, `check-lean-axioms.mjs TsLean` → exit 0; the 17 static steps of §9.2 → exit 3 (its pass), all ok; `packages/cli/test/verify.test.ts` → exit 0 (the digest does not move).
 - Hubs: none held. Deviations: no whole package suite and no full check (§9.2).
 - Probes kept, in the worktree: `.tmp/rev2/h.mjs`, `i.mjs` (the forms) and `r.mjs` (the generator, `SEED` and `COUNT`), run with `edge.mjs` as in the last entry; `.tmp/mut7.py` (the mutants).
+
+### 2026-12-26T10:11Z · wf189-impl-T-P6-227 · review → review
+- Did: rebased onto `main` 71744b2c2, no conflict. No code changed: `git range-diff` shows the nine commits equal to those up to 6ac6dd4e7. The third review was cut off by the reboot of 2026-12-26 and left no result; a fresh one can start. F7 and F8 are answered in the entry above.
+- Re-run on the rebased tree:
+  - `npx vitest run packages/translate/test/constant-kernel-budget.test.ts` → exit 0, 201 passed (26 s; Lean results may come from the probe cache)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-227`, `check-registries`, `check-links`, `check-ccr` → exit 0
+- Not run again: the 55 files, the mutants, the Lean measurements and the other generators of the entry above. What `main` gained since f0538c9b8 is the heavy-run queue, its test and plan files.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2).
