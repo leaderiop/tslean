@@ -183,7 +183,8 @@ describe("what stays refused (T-P6-160)", () => {
   it("a field of a variant a value is rebuilt as: TSL-E305", async () => {
     const e = await extracted()
     refused(e, ["intoVariantField", "unionIntoUnion", "listAtVariantField"], "TSL-E305")
-    for (const name of ["intoVariantField", "unionIntoUnion"]) expect(messages(e, name), name).toContain("at `p.a`: a member of the value's union does not declare the field")
+    // The literal is the variant its tag names (T-P6-263), so the value lands at the field `p` itself.
+    for (const [name, path] of [["intoVariantField", "a"], ["unionIntoUnion", "p.a"]] as const) expect(messages(e, name), name).toContain(`at \`${path}\`: a member of the value's union does not declare the field`)
     expect(messages(e, "listAtVariantField")).toContain("at `p`: the value there is an array")
   })
 

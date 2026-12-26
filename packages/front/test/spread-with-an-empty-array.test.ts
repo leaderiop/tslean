@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest"
+import type { TsirExpr, TsirModule, TsirStmt } from "@ts-lean/tsir"
+import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
+
+/** T-P6-263: an object literal that holds an empty list (`never[]` for the checker) is lowered at the record its place demands,
+ * with a spread as without one: the value spread with the fields written over it where its other fields are the record's, and
+ * the merge, which converts each copied field, where they are not. The fixture is the translator's, whose test runs every
+ * function of `input.ts` in Node and in Lean. */
+
+const REPO = new URL("../../..", import.meta.url).pathname.replace(/\/$/, "")
+const DIR = "packages/translate/test/fixtures/spread-with-an-empty-array"
+
+const extracted = memoInTests(async () => {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const mod = program.modules.find((m) => m.path === `${DIR}/input.ts`) as TsirModule
+  const returned = (name: string): TsirExpr => (mod.functions.find((f) => f.name === name)!.body.find((s) => s.k === "return") as Extract<TsirStmt, { readonly k: "return" }>).value!
+  const nameOf = (value: TsirExpr): string | undefined => (value.type.k === "ref" ? mod.types.find((t) => t.id === (value.type as { readonly decl: string }).decl)?.name : undefined)
+  const refused = outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/refused.ts#`)).map((o) => [o.decl.split("#")[1]!, o.codes.join()] as const)
+  return { returned, nameOf, refused: Object.fromEntries(refused) }
+})
+
+describe("an object literal that holds an empty list, with a spread (T-P6-263)", () => {
+  it.each([
+    // The other fields of the value spread are those of the record: they are kept as they are.
+    ["own", "spreadUpdate", "F"],
+    ["added", "spreadUpdate", "F"],
+    ["optional", "spreadUpdate", "F"],
+    ["nils", "spreadUpdate", "F"],
+    ["kinds", "spreadUpdate", "F"],
+    ["optionalList", "spreadUpdate", "OptKids"],
+    ["undefinedKept", "spreadUpdate", "Und"],
+    ["tagWritten", "spreadUpdate", "UA"],
+    ["table", "spreadUpdate", "Table"],
+    // One of them has another type, or the record leaves it out, or the tag is copied: each is converted. (`UA` is the variant of `U`.)
+    ["toWide", "spreadMerge", "Wide"],
+    ["toOptional", "spreadMerge", "Opt"],
+    ["undefinedWider", "spreadMerge", "UndWide"],
+    ["extraKey", "spreadMerge", "F"],
+    ["wideTable", "spreadMerge", "WideTable"],
+    ["tagSpread", "spreadMerge", "UA"],
+    ["tagReplaced", "spreadMerge", "UB"],
+    ["several", "spreadMerge", "Both"],
+    ["bothSides", "spreadMerge", "F"],
+    // No spread: the same record.
+    ["optionalPlain", "object", "F"],
+    ["nilsPlain", "object", "F"],
+    ["tagPlain", "object", "UA"],
+  ])("%s is a %s at %s", { timeout: 120000 }, async (name, kind, record) => {
+    const x = await extracted()
+    const value = x.returned(name)
+    expect([value.k, x.nameOf(value)]).toEqual([kind, record])
+  })
+
+  it("is refused where no place fixes its record, and where its keys at run time are not the record's", { timeout: 120000 }, async () => {
+    expect((await extracted()).refused).toEqual({
+      noPlace: "TSL-E116",
+      noPlacePlain: "TSL-E116",
+      inferred: "TSL-E116",
+      castDrops: "TSL-E116",
+      castDropsPlain: "TSL-E116",
+      castMissing: "TSL-E116",
+      castOneSide: "TSL-E116",
+      tagOfUnion: "TSL-E116",
+      tagSides: "TSL-E116",
+      tagMaybe: "TSL-E116",
+      tagOneSide: "TSL-E116",
+      tagOptional: "TSL-E116",
+      keys: "TSL-E305",
+      keysBuilt: "TSL-E305",
+      // Control: a value whose keys are the record's.
+      keysExact: "",
+      later: "TSL-E305",
+      spreadOption: "TSL-E116",
+    })
+  })
+})

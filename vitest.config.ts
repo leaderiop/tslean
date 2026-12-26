@@ -294,6 +294,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/shapes.test.ts",
   "packages/translate/test/spread-merge-optional.test.ts",
   "packages/translate/test/spread-merge.test.ts",
+  "packages/translate/test/spread-with-an-empty-array.test.ts",
   "packages/translate/test/string-includes.test.ts",
   "packages/translate/test/string-trim.test.ts",
   "packages/translate/test/string-or-array-unions.test.ts",
