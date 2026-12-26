@@ -15,11 +15,11 @@ import { asFnName, unionOf } from "./unions.ts"
 
 type Operands = ReturnType<typeof externalOperands>
 
-/** The details the call fixes, or `undefined` when it fixes none. */
+/** The details the call and its types fix, or `undefined` when they fix none. */
 export function fixedDetails(operands: Operands): FixedDetails | undefined {
   const of = (operand: Operands["args"][number] | undefined): string | undefined => (operand !== undefined && "check" in operand && operand.fixed ? operand.fixed : undefined)
-  const [receiver, args] = [of(operands.receiver), operands.args.map(of)]
-  return receiver === undefined && args.every((text) => text === undefined) ? undefined : { receiver, args }
+  const [receiver, args, result] = [of(operands.receiver), operands.args.map(of), of(operands.result)]
+  return [receiver, ...args, result].every((text) => text === undefined) ? undefined : { receiver, args, result }
 }
 
 const LOST: Readonly<Record<OperandLoss, string>> = {
@@ -99,12 +99,13 @@ export function checkedOperands(call: ExternalCall, operands: Operands, terms: {
   }
   const checkOf = (operand: Operands["args"][number] | undefined): OperandCheck => {
     if (operand === undefined) return { k: "none" }
-    if ("lost" in operand) return refuse("TSL-E500", `the external call \`${call.ext}\` has no emission: it may read ${LOST[operand.lost]}, which its Lean operand does not have (T-P6-293; the front end refuses it, TSL-E214)`)
+    if ("lost" in operand) return refuse("TSL-E500", `the external call \`${call.ext}\` has no emission: it may read ${LOST[operand.lost]}, which its Lean form does not have (T-P6-293; the front end refuses it, TSL-E214)`)
     return operand.check
   }
   const isCallback = (check: OperandCheck): boolean => check.k === "calls" || check.k === "folds" || check.k === "compares"
   const value = (check: OperandCheck, term: string): string => (check.k === "none" || isCallback(check) ? term : bind("operand", `TsLean.External.kept ${term} ${checkTerm(check, ctx)}`))
   const receiver = terms.receiver === null ? null : value(checkOf(operands.receiver), terms.receiver)
+  checkOf(operands.result)
   const checks = operands.args.map(checkOf)
   const values = checks.map((check, i) => value(check, terms.args[i]!))
   const at = (index: OperandIndex): string => (index === "receiver" ? receiver! : values[index]!)

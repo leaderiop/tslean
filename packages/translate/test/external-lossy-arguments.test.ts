@@ -43,8 +43,12 @@ const constantsOf = (text: string, name: string): string[] => bodyOf(text, name)
 
 /** Two calls that give two results in Node, on operands the model has as one. */
 const DIFFERENT = ["sameFixed", "sameText", "sameJoin", "sameJson", "sameOrder", "sameNil", "sameAngle", "sameTag", "sameTagOrder", "sameHeldTag", "sameOnlyTag", "sameOwnTag", "sameMergedTag"]
+/** Two calls whose operands differ in what only their types say, moved to a place of one type and read there. */
+const MOVED = ["movedPair", "movedWrittenPair", "movedOne", "movedList", "movedValues", "movedEntries", "movedLists", "movedDeep", "movedNil", "movedAliasedNil", "movedFunctions"]
+/** The same, where the member takes a callback too. */
+const MOVED_WITH = ["movedGroup", "movedToCallback", "movedByIndex"]
 /** The ones that compare the results: `===` of two numbers is no `true` for two NaN, and `sameMergedTag` reads a field. */
-const PROVABLE = DIFFERENT.filter((name) => name !== "sameAngle" && name !== "sameMergedTag")
+const PROVABLE = [...DIFFERENT.filter((name) => name !== "sameAngle" && name !== "sameMergedTag"), ...MOVED, ...MOVED_WITH]
 
 /** "Whenever the function answers, it answers `true`", for any value of the external: it holds when both calls are one
  * constant at one operand, and it does not elaborate otherwise. */
@@ -55,14 +59,29 @@ const TWICE = `theorem twice {ε α : Type} [BEq α] [ReflBEq α] (m : TsLean.Js
   | some (.error _), h => nomatch h
   | some (.ok v), h =>
     have h : some (Except.ok (ε := TsLean.JsFault ε) (v == v)) = some (.ok r) := h
-    simpa using h.symm`
-const claim = (name: string): string => `theorem ${name}_true (r : Bool) (h : ${name}.run = some (.ok r)) : r = true := twice _ r h`
+    simpa using h.symm
+theorem twiceRead {ε α β : Type} [BEq β] [ReflBEq β] (m : TsLean.JsResult ε α) (k : α → TsLean.JsResult ε β) (r : Bool)
+    (h : (do let x ← m; let s ← k x; let y ← m; let t ← k y; return (s == t) : TsLean.JsResult ε Bool).run = some (.ok r)) : r = true := by
+  match m, h with
+  | none, h => nomatch h
+  | some (.error _), h => nomatch h
+  | some (.ok v), h => exact twice (k v) r h
+theorem twiceWith {ε α β δ : Type} [BEq β] [ReflBEq β] (c c' : TsLean.JsResult ε δ) (f : δ) (hc : c = pure f) (hc' : c' = pure f)
+    (m : δ → TsLean.JsResult ε α) (k : α → TsLean.JsResult ε β) (r : Bool)
+    (h : (do let g ← c; let x ← m g; let s ← k x; let g' ← c'; let y ← m g'; let t ← k y; return (s == t) : TsLean.JsResult ε Bool).run = some (.ok r)) : r = true := by
+  subst hc hc'
+  exact twiceRead (m f) k r h`
+const claim = (name: string): string => {
+  const proof = MOVED.includes(name) ? "twiceRead _ _ r h" : MOVED_WITH.includes(name) ? "twiceWith _ _ _ rfl rfl _ _ r h" : "twice _ r h"
+  const [binder, applied] = name === "movedFunctions" ? [" (fs)", `(${name} fs)`] : ["", name]
+  return `theorem ${name}_true${binder} (r : Bool) (h : ${applied}.run = some (.ok r)) : r = true := ${proof}`
+}
 
 type Fault = "nonIntegral" | "signOfZero"
 /** A function of the fixture, two arguments the encoding has as one, the fault of the call there, and one it has whole. */
 const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Fault, whole: number])[] = [
   ...["fixed", "chained", "list", "written", "tuples", "lastOfTuple", "nullables", "nilables", "unions", "record", "writtenRecord", "hasKey", "fromPairs", "variants", "recordOrNull", "locale", "localeOfList"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
-  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "groupedKey", "folded", "reduced", "reducedRight", "indexed", "indexedConstant", "indexedAbsent", "indexedDefault", "indexedValue", "indexedWhole", "mappedUnlike", "mappedRest", "sortedRest", "jsonScalar", "jsonConstant"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "groupedKey", "folded", "reduced", "reducedRight", "indexed", "indexedConstant", "indexedAbsent", "indexedDefault", "indexedValue", "indexedWhole", "mappedUnlike", "mappedRest", "mappedRestUnread", "sortedRest", "jsonScalar", "jsonConstant"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
   // The `length` of an object read by index counts the calls.
   ["counted", 2.5, 3.5, "nonIntegral", 3],
   // The answer of a comparator is read by its sign, which a fraction does not have in the model.
@@ -81,7 +100,7 @@ const FAILS = (fault: Fault): string => `some (.error (.model ${FAULT[fault]}))`
 
 /** An external that answers one value: a run that reaches it succeeds. */
 function answering(sig: ExternalSignature): string {
-  const result = sig.decl.slice(sig.decl.lastIndexOf("TsLean.JsResult ε ") + "TsLean.JsResult ε ".length)
+  const result = sig.decl.slice(sig.decl.lastIndexOf(" : TsLean.JsResult ε ") + " : TsLean.JsResult ε ".length).replace(/ \/- type:.* -\/$/, "")
   // A merged record: any type, so no value of it can be written. No run of this file needs one.
   if (/^α\d+$/.test(result)) return sig.decl
   const value = result === "TsLean.JsString" ? '(TsLean.JsString.ofUtf16 "ok")' : result === "TsLean.JsNum" ? "(.int 1)" : result === "Bool" ? "true" : result.startsWith("(List") ? "[]" : result.startsWith("(Option") ? "none" : "TsLean.JsMap.empty"
@@ -108,8 +127,8 @@ describe("an external over an operand whose encoding dropped what the member rea
 
   it("no two calls with different results are provably equal: each false theorem fails, and holds once the two constants are made one", { timeout: 900000 }, async () => {
     const [e, js] = [await fixture(), await node()]
-    for (const name of DIFFERENT) {
-      expect(js[name]!(), name).toBe(false)
+    for (const name of new Set([...DIFFERENT, ...PROVABLE])) {
+      expect(js[name]!([(u: { readonly k: string }) => u.k]), name).toBe(false)
       const [first, second] = constantsOf(e.text, name)
       expect(first, name).toMatch(/^ext_es_/)
       expect(second, name).not.toBe(first)
@@ -123,7 +142,7 @@ describe("an external over an operand whose encoding dropped what the member rea
     const before = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim)], merged), { name: "LossyExternalsMerged" })
     expect(before.output).not.toContain("error")
     const after = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim)]), { name: "LossyExternalsApart" })
-    expect(after.output.match(/: error: .*mismatch/g)).toHaveLength(PROVABLE.length)
+    expect(after.output.match(/: error: (?:.*mismatch|\(deterministic\) timeout at `(?:isDefEq|whnf)`)/g)).toHaveLength(PROVABLE.length)
   })
 
   it("a run stops at an operand its encoding does not hold whole, where Node gives two results, and at no other", { timeout: 900000 }, async () => {

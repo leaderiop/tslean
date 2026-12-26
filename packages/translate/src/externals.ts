@@ -28,9 +28,13 @@ import { indexProgram } from "./program.ts"
  * The same holds of what the encoding of an operand drops and the call site
  * fixes (T-P6-293): `(0.25).toFixed(2)` and `(0.75).toFixed(2)` are applied to
  * the one `JsNum.frac`, and two object literals with another key order to one
- * record. The written detail (`externalOperands`, `fixed`) is a comment after
- * the parameter's type, so it is part of the hash and those calls call two
- * constants. `external-operands.ts` has the operands whose value decides.
+ * record. And of what only a type says, inside a declaration or where the encoding
+ * is shared: a list of the variant `X` and one of the variant `Y` are one list of
+ * the shape they share, and `Array.from` moves either into a list of `X | Y`,
+ * whose tags are then read. Each such detail (`externalOperands`, `fixed`) is a
+ * comment after the type of the parameter or of the result, so it is part of the
+ * hash and those calls call two constants. `external-operands.ts` has the
+ * operands whose value decides.
  *
  * External.lean is imported by every corpus module, so it cannot mention
  * module-local record types: every `ref`/`opaque`/`lib` type in a signature
@@ -55,10 +59,12 @@ export interface ExternalSignature {
   readonly id: string
 }
 
-/** What a call site fixes of the details its operands' encodings drop: a text per operand, `undefined` for none. */
+/** What a call site and its types fix of the details the encodings of its operands and of its result drop: a text for each,
+ * `undefined` for none. */
 export interface FixedDetails {
   readonly receiver?: string | undefined
   readonly args: readonly (string | undefined)[]
+  readonly result?: string | undefined
 }
 
 /** `text` as a Lean comment after a type: every character but a plain one escaped, so it neither ends the comment nor opens
@@ -125,7 +131,7 @@ export function externalSignature(
   const member = receiver !== undefined && receiver.k === "option" ? receiver.some : receiver
   const marks = member === undefined ? fixed.args : [fixed.receiver, ...fixed.args]
   const params = (member === undefined ? args : [member, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars)}${fixedMark(marks[i])})`)
-  const resultText = `TsLean.JsResult ε ${generalisedType(result, vars)}`
+  const resultText = `TsLean.JsResult ε ${generalisedType(result, vars)}${fixedMark(fixed.result)}`
   const signature = `${params.join(" ")} : ${resultText}`.trim()
   const hash = createHash("sha256").update(signature).digest("hex").slice(0, 8)
   const stem = id.replace(/^x:/, "").replaceAll(/[^a-zA-Z0-9_]/g, "_")

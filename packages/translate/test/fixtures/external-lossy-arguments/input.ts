@@ -26,6 +26,41 @@ export const sameMergedTag = (): boolean => {
   const q: U = { k: "y", v: 1 }
   return tagOf(Object.assign({ w: 1 }, p)) === tagOf(Object.assign({ w: 1 }, q))
 }
+// What only the type of a moved operand says, read at the type of the result or of the callback: the tag of a variant, the nil of a field.
+type X = { k: "x"; v: number }
+type Y = { k: "y"; v: number }
+type Nil = { a: string | null | undefined }
+type Boxed = { w: { u: U } }
+const px: X = { k: "x", v: 1 }
+const py: Y = { k: "y", v: 1 }
+const tag = (u: U): string => u.k
+const tags = (xs: readonly U[]): string => xs.map(tag).join()
+const listed = (xs: readonly string[]): string => xs.join()
+export const movedPair = (): boolean => { const p: readonly [X, Y] = [px, py]; const q: readonly [Y, X] = [py, px]; return tags(Array.from(p)) === tags(Array.from(q)) }
+export const movedWrittenPair = (): boolean => tags(Array.from([{ k: "x", v: 1 }, { k: "y", v: 1 }] satisfies [U, U])) === tags(Array.from([{ k: "y", v: 1 }, { k: "x", v: 1 }] satisfies [U, U]))
+export const movedOne = (): boolean => tags(Array.of<U>(px)) === tags(Array.of<U>(py))
+export const movedList = (): boolean => { const xs: X[] = [px]; const ys: Y[] = [py]; return tags(Array.from<U>(xs)) === tags(Array.from<U>(ys)) }
+export const movedValues = (): boolean => tags(Object.values<U>({ a: px })) === tags(Object.values<U>({ a: py }))
+const inGroup = (m: ReadonlyMap<string, readonly U[]>): string => tags(m.get("a") ?? [])
+export const movedGroup = (): boolean => { const xs: X[] = [px]; const ys: Y[] = [py]; const h = (): string => "a"; return inGroup(Map.groupBy<string, U>(xs, h)) === inGroup(Map.groupBy<string, U>(ys, h)) }
+const inRecord = (o: Record<string, U>): string => { const u = o["a"]; return u === undefined ? "" : u.k }
+export const movedEntries = (): boolean => { const xs: [string, X][] = [["a", px]]; const ys: [string, Y][] = [["a", py]]; return inRecord(Object.fromEntries<U>(xs)) === inRecord(Object.fromEntries<U>(ys)) }
+const inLists = (xs: readonly (readonly U[])[]): string => xs.map(tags).join()
+export const movedLists = (): boolean => { const xs: X[][] = [[px]]; const ys: Y[][] = [[py]]; return inLists(Array.from<U[]>(xs)) === inLists(Array.from<U[]>(ys)) }
+const inBoxes = (xs: readonly Boxed[]): string => xs.map((b) => b.w.u.k).join()
+export const movedDeep = (): boolean => { const xs: { w: { u: X } }[] = [{ w: { u: px } }]; const ys: { w: { u: Y } }[] = [{ w: { u: py } }]; return inBoxes(Array.from<Boxed>(xs)) === inBoxes(Array.from<Boxed>(ys)) }
+const nils = (xs: readonly Nil[]): string => xs.map((o) => (o.a === null ? "null" : "undefined")).join()
+export const movedNil = (): boolean => { const xs: { a: string | null }[] = [{ a: null }]; const ys: { a: string | undefined }[] = [{ a: undefined }]; return nils(Array.from<Nil>(xs)) === nils(Array.from<Nil>(ys)) }
+type Null = string | null
+type Undefined = string | undefined
+const which = (xs: readonly (string | null | undefined)[]): string => xs.map((x) => (x === null ? "null" : "undefined")).join()
+export const movedAliasedNil = (): boolean => { const xs: Null[] = [null]; const ys: Undefined[] = [undefined]; return which(Array.from<string | null | undefined>(xs)) === which(Array.from<string | null | undefined>(ys)) }
+export const movedToCallback = (): boolean => { const p: readonly [X, Y] = [px, py]; const q: readonly [Y, X] = [py, px]; return listed(Array.from(p, tag)) === listed(Array.from(q, tag)) }
+export const movedByIndex = (): boolean => listed(Array.from({ length: 1, 0: { k: "x", v: 1 } satisfies U }, tag)) === listed(Array.from({ length: 1, 0: { k: "y", v: 1 } satisfies U }, tag))
+const callX = (fs: readonly ((x: X) => string)[]): string => fs.map((g) => g({ k: "x", v: 1 })).join()
+const callY = (fs: readonly ((y: Y) => string)[]): string => fs.map((g) => g({ k: "y", v: 1 })).join()
+/** One list of functions, given to two types: here the type of the result says the tag, not that of the operand. */
+export const movedFunctions = (fs: readonly ((u: U) => string)[]): boolean => callX(Array.from<(x: X) => string>(fs)) === callY(Array.from<(y: Y) => string>(fs))
 /** Equal calls are still one constant. */
 export const equalFixed = (): boolean => { const a = 0.25; const b = 0.25; return a.toFixed(2) === b.toFixed(2) }
 
@@ -94,6 +129,7 @@ export const replacedPadded = (x: number, s: string): string => s.replace("a", (
 // A rest parameter takes all the member passes.
 export const replacedRest = (x: number, s: string): string => s.replace("a", (...p: (string | number)[]) => (p.length * x > 1 ? "b" : "c"))
 export const mappedRest = (x: number): string[] => Array.from([3], (...p: number[]) => (p.length === 2 && (p[0] ?? 0) * x > 1 ? "a" : "b"))
+export const mappedRestUnread = (x: number): string[] => Array.from([3], (...p: number[]) => (3 * x > 1 ? "a" : "b"))
 export const sortedRest = (x: number): string[] => ["b", "a"].toSorted((...p: string[]) => (p.length * x > 1 ? 1 : -1))
 
 /** The callback is not called on an empty array, nor a fold without a seed on one element. */

@@ -22,7 +22,6 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ["heldKeyOrder", "es/JSON#stringify", "argument 1", KEYS],
   ["absentKey", "es/ObjectConstructor#hasOwn", "argument 1", KEYS],
   ["ownUndefined", "es/ObjectConstructor#hasOwn", "argument 1", KEYS],
-  ["whichNil", "es/JSON#stringify", "argument 1", KEYS],
   ["overwrites", "es/ObjectConstructor#assign", "argument 2", KEYS],
   ["functionText", "es/Function#prototype.toString", "its receiver", CODE],
   ["heldFunction", "es/Array#prototype.join", "its receiver", CODE],
@@ -41,9 +40,9 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ["viaParameter", "es/ArrayConstructor#from", "argument 1", KEYS],
 ]
 const ACCEPTED = [
-  "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed", "optionalComparator",
+  "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed", "optionalComparator", "whichNil",
   "groupedByNumber", "groupedByChoice", "entriesOfMap", "writtenTag", "writtenTags", "writtenOrNull", "onlyTag", "ownTag", "mergedTag",
-  "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "paddedReplacer", "eachOfPair",
+  "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "restUnread", "paddedReplacer", "eachOfPair",
 ]
 
 describe("an external over an operand whose encoding drops what it may read (T-P6-293)", () => {

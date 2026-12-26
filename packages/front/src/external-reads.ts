@@ -45,7 +45,7 @@ function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable
     return `\`${name}\` ${why}, and the model would hold it as one fixed function of them, so two calls would be provably equal (T-P6-89)`
   }
   const operands = externalOperands(call, types)
-  const judged = [...(operands.receiver === undefined ? [] : [{ what: "its receiver", operand: operands.receiver }]), ...operands.args.map((operand, i) => ({ what: `argument ${i + 1}`, operand }))]
+  const judged = [...(operands.receiver === undefined ? [] : [{ what: "its receiver", operand: operands.receiver }]), ...operands.args.map((operand, i) => ({ what: `argument ${i + 1}`, operand })), ...(operands.result === undefined ? [] : [{ what: "its result", operand: operands.result }])]
   for (const { what, operand } of judged) {
     if ("lost" in operand) return `\`${name}\` may read what the model drops from its operands: ${what} ${LOSSES[operand.lost]}, so two calls with different results would be provably equal (T-P6-293)`
   }

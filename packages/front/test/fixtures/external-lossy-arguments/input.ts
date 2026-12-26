@@ -14,7 +14,6 @@ export const keyList = (): boolean => { const p: P = { a: 1, b: 2 }; const q: P 
 export const heldKeyOrder = (n: number): string => { const o = { p: { a: n, b: n } }; return JSON.stringify(o, null, 2) }
 export const absentKey = (c: boolean): boolean => { const o: { a?: number | undefined } = c ? {} : { a: undefined }; return Object.hasOwn(o, "a") }
 export const ownUndefined = (): boolean => { const o: { readonly a?: number | undefined } = { a: undefined }; const p: { readonly a?: number | undefined } = {}; return Object.hasOwn(o, "a") === Object.hasOwn(p, "a") }
-export const whichNil = (x: string | null): string => { const o = { x }; return JSON.stringify(o, null, 2) }
 export const overwrites = (c: boolean): { b: number; a?: number | undefined } => { const o: { a?: number | undefined } = c ? {} : { a: undefined }; return Object.assign({ b: 1 }, o) }
 const inc1 = (x: number): number => x + 1
 const inc2 = (y: number): number => y + 1
@@ -43,6 +42,8 @@ export const fractions = (x: number): string => [x, 0.25].join()
 export const writtenZeros = (): number => Math.atan2(0, -4) - Math.atan2(-0, -4)
 export const writtenKeys = (n: number): string => JSON.stringify({ b: n, a: n }, null, 2)
 export const oneKey = (n: number): string => { const o = { n }; return JSON.stringify(o, null, 2) }
+// Which nil an absent value is, its type says.
+export const whichNil = (x: string | null): string => { const o = { x }; return JSON.stringify(o, null, 2) }
 export const oneKeyList = (n: number): string[] => { const o = { n }; return Object.keys(o) }
 export const requiredKey = (n: number, k: string): boolean => { const o = { b: n, a: n }; return Object.hasOwn(o, k) }
 export const assigned = (a: number): Q => Object.assign({ a }, { a: 2 })
@@ -59,6 +60,7 @@ export const replacerConstant = (n: number): string => JSON.stringify(n, () => 1
 export const absentReplacer = (n: number, f?: (k: string, v: number) => number): string => JSON.stringify(n, f)
 // A rest parameter takes what the member passes; a parameter past it gets `undefined`.
 export const restFrom = (xs: readonly number[]): number[] => Array.from(xs, (...p: number[]) => p.length)
+export const restUnread = (xs: readonly number[]): number[] => Array.from(xs, (...p: number[]) => 1)
 export const restReplacer = (s: string): string => s.replace("a", (...p: (string | number)[]) => String(p.length))
 export const restComparator = (xs: readonly number[]): number[] => xs.toSorted((...p: number[]) => (p[0] ?? 0) - (p[1] ?? 0))
 export const paddedReplacer = (s: string): string => s.replace("a", (m: string, at: number, all: string, more?: number) => (more === undefined ? m : ""))
