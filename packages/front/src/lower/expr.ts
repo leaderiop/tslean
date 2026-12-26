@@ -1108,7 +1108,7 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   }
   const arr = lowerExpr(ctx, view.expression)
   if (isDiagnostic(arr)) return arr
-  // An opaque value is refused whatever the key: nothing more is asked of the checker.
+  // An opaque value is refused whatever the key, before any query of its type.
   const errorRead = refuseErrorValueRead(ctx, node, arr, typeof key === "string" ? key : undefined)
   if (errorRead !== undefined) return errorRead
   const isLibraryValue = !hasOwnKeys(ctx, arr)
