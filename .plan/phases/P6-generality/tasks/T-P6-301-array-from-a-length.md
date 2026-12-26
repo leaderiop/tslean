@@ -3,7 +3,7 @@ id: T-P6-301
 title: "`Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf193-impl-T-P6-301
 claimed_at: 2026-12-26T11:22Z
 size: S
@@ -103,3 +103,23 @@ What was checked and holds:
 - About 100 probes: reads that could be folded away before `unread` (`x !== undefined`, `??`, `?.`, a tag), spread over `length`, `globalThis.Array.from`, `Array.from?.`, optional receivers, overloaded, reassigned and parenthesised predicates, `null`/`undefined`/literal/tuple elements, objects with more keys than their type (`TSL-E305`), `Object.assign` of unions (`TSL-E103`, `TSL-E108`), `concat` of a list, `match` with a text and `flatMap<number[]>` (refused by the translator): none is a false claim.
 - Not run: rebase, R4 and the pre-merge gate (§9 step 2.5 is for an approval).
 - Baseline-only: not judged. train: no.
+
+### 2026-12-26T14:52Z · wf193-impl-T-P6-301 · in-progress → review
+- Did, by finding:
+  - [x] **F1.** `countedDepth` judges the type parameter `D` the result counts, read from the parameter `depth?: D` of the resolved signature. A `D` of `number` holds whatever is given. Else, where the depth is left out or may be `undefined`, `D` must take 1, and every other value must be a whole number of 0 to 21. Refused now: `d?: 2`, `d: 2 | undefined`, `b ? 2 : undefined`, `o.d`, `d?: 0`, `flat<A, 2>(undefined)`, `flat<A, 2>(undefined!)`. `xs.flat<A, 2>()` is covered here too: the modelled call of a member of `JUDGED_FORMS` (`Array::flat`) is judged as well, in `lowerCall`; with `xs?.` and a tuple receiver the same. Kept: `flat()`, `flat(undefined)`, `flat<A, 1>()`, `d?: 1`, `d?: number`, `d?: 1 | 2`, a default, a tested `d`.
+  - [x] **F2.** `argumentsOfReplacer` is closed: a search that is not known to be a text is judged with only the match known, so each later parameter the function reads must take every value. `admits` splits a union that is given (an enum into its texts, a union of kinds into its members), and `carriesElements` and `isScalar` read the same `alternativesOf`. The enum rows are refused for `replace`, `replaceAll` and the generic instance; kept with `at: number`.
+  - `JSON.stringify(x, (k: string, v: string) => v)` over an enum is accepted by this rule (`b ? "a" : "b"` is extracted). For a parameter `x: "a" | "b"` it is still refused, by another rule and code: `TSL-E305` of `ownership/exact.ts`, which refuses `JSON.stringify(x)` without a replacer too. That is another cause in a file T-P6-297 holds: filed as **T-P6-339**.
+  - [x] **F3.** `value.plain !== true` stays and is unreachable: `Array.from` takes an iterable, which a string-keyed object is not, or an object that declares a `length`, and the mapper gives that one a record (`Record<string, number> & { length: number }`, a type predicate, a cast) or refuses it (`TSL-E104`). Eleven programs tried; the reason is in the code.
+  - [x] Rows for both, with Node's answer; the §12 table says what a missing depth, a union of texts and another search do; the `TSL-E214` row of EL-COMP-008 names `d?: 2`.
+- Changed code of a refusal: `s.replace(/a/, (m, p1: boolean) => …)` and `(...parts: string[]) => …` (no form takes them) are `TSL-E214` where they were `TSL-E313`; two rows of `packages/front/test/regex-match-all.test.ts` say so (touches amended on main). Over all fixture projects, extracted before and after, these two are the only outcomes that moved outside this task's own rows.
+- Acceptance: `npx vitest run packages/front/test/claimed-element-types.test.ts packages/translate/test/claimed-element-types.test.ts packages/front/test/regex-match-all.test.ts packages/translate/test/regex-match-all.test.ts` exit 0 (96 tests). Red: with the two source files of the reviewed commit, 20 of the 88 tests of the first two files fail.
+- `pnpm check`: deferred to the sentinel (§9.2), not run.
+- Other runs: 218 test files (each whose fixtures hold one of these members, the guards, `mutation-scope`, `lower-panic`): 217 passed, 1 failure, `lower-panic` "every contained read … is reached by the fixtures" (the new read of the depth). Two rows in the panic fixture reach it; then `npx vitest run packages/front/test/lower-panic*.test.ts` exit 0 (407 tests). The other files were not run again after that fixture change. Steps 10, 11, 12, 13, 60, 65, 66, 67, 70, 71 (both), 72, 73, 74, 77, 79, 82 to 86 exit 0; `gen-loop-examples --check`, `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr` exit 0; `--touches-diff T-P6-301` clean. No whole package suite was run.
+- Mutants (front test): 33 applied by hand to the changed rules, 31 killed. Survivors: F3 above; `given.length > 0`, which only a node the checker gives no type can reach (`never` has a row, `flatAsserted`).
+- Tree: 1a37045db5199b0769bbe25121e20f5601149a6e before this entry; base 6a0e92d20
+- Baseline-only: no
+- Regenerated artifacts: unchanged
+- hub `packages/front/src/lower/expr.ts`: clean (`git merge-tree` with T-P6-263)
+- Flakes: none
+- Deviations: the panic rows use `xs.flat()` and `xs.flat<A, 2>()`, not `xs.flat(d)`: the last needs `lower-panic-sweep.ts`, which T-P6-277 holds.
+- Next: review.
