@@ -56,6 +56,7 @@
   {"tsconfig":"packages/translate/test/fixtures/es-global-functions/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/exponentiation/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/expression-chain-depth/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/external-lossy-arguments/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/false-theorems/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/field-added-by-predicate/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/field-name-capture/tsconfig.json"},
