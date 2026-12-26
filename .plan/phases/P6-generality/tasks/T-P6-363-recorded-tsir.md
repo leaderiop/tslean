@@ -3,7 +3,7 @@ id: T-P6-363
 title: "Translator tests read a recorded TSIR document instead of starting the TypeScript front end"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-363
 claimed_at: 2026-12-26T18:12Z
 size: L
@@ -58,7 +58,7 @@ A test asks for the TSIR of its program and gets a committed document, named by 
 - [x] The three moved files give the same assertions and pass with the front end made to throw
 - [x] The time of the freshness test is in the handoff, and it is under 60 s on a quiet machine
 - [x] Total size of the recordings per file and an estimate for all files are in the handoff; above 50 MB, store them compressed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -168,3 +168,29 @@ A test asks for the TSIR of its program and gets a committed document, named by 
 - For the batches: the root `package.json` is in every name, so a change of it (3 in the last 30 days) renames every recording. `node scripts/record-tsir.mjs` puts that right, except for programs a test writes, which have no `package.json` of the repository.
 - Regenerated artifacts: unchanged. hub: none held. Flakes: none.
 - Open: T-P6-385, T-P6-387
+
+### 2026-12-26T20:38Z · wf198-rev-T-P6-363 · review → done (approved, §9.2)
+- Verdict: approved. F1 to F6 are fixed at their cause; each was reproduced again with programs of the reviewer.
+- Probes:
+  - F1: 592 configs of `packages/{translate,front}/test/fixtures` and `fixtures/`, recorded in this worktree (TMPDIR in it) and in a second one with a longer path (TMPDIR=/tmp): name and text equal for 591; the other, `zod@ca42965`, is an error in both (its base config is not in the repository). 77 to 79 s each with 7 threads at a load of about 35
+  - F2 to F5: `effect` without a link is TS2307 with TMPDIR in the worktree too; with a linked `node_modules` it resolves; `"type"` of package.json changes the name and the answer
+  - forms the scan does not know (`typeRoots`, `rootDirs`, `types: ["*"]`, an escaped specifier, `${configDir}`): each is refused by the writer, none is recorded under a name that lacks the file
+- Acceptance:
+  - `node scripts/record-tsir.mjs --check` → exit 0, 3 recordings, 1.8 s
+  - a `throw` as first line of `packages/front/src/extract.ts`: the three moved files → 9 passed; `array-sort` (not moved) → failed with it; taken out again
+  - planted stale, missing and unused: `tests/recorded-tsir-fresh.test.ts` → passed
+  - the time and size figures are the implementer's; the time agrees with the 77 s above for 592 programs
+- Mutants: 38 of the reviewer; 33 killed, 5 survived. Four got a row by the reviewer, and each row was shown to kill its mutant:
+  - the guard against configs that extend each other → "two configs that extend each other, each once"
+  - the repository of a program of its own files (`repository: root`), which would have let the path of an installed file into a text → "a program that links to the installed packages …"
+  - the failures of `write` → "the command: exit 1 with the reason for a program it cannot record …"
+  - `TSL_RECORD_TSIR_DIRECTORY` obeyed in a run that is not the script's → "reads the committed recordings in a run that is not the script's …"
+  - no row: `if (failures.length > 0) return failures` in `recordTests`. Without it the script tries 30 times and still exits 1, with a worse message; a test would need a red test file in the repository
+- Deviations 1 to 3 and the root `package.json` in every name: accepted. A change of the name costs one run of the script, and leaving the file out was F4.
+- Pre-merge gate:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 334 files, 4651 tests. No record: the branch was rebased over plan commits near its start. It ran before the four rows and before the last rebases; what came after was judged by the runs below
+  - on the rebased tree: the 17 static steps → exit 3, their pass; `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff` → exit 0; tracker diff empty
+  - on the rebased tree: all source guards, the listed files of the wave, `recorded-tsir`, `recorded-tsir-fresh`, the three moved files, `check-extract-callers`, `test-tree-purity`, `longest-first-order`, `suite-record`, `comments-and-checker-panic` → exit 0, 33 files, 790 tests
+  - after T-P6-337 merged (`translate/src/convert.ts`, `front/src`), on the last rebased tree: the static steps → exit 3, `typecheck:packages` → exit 0, all guards, the recording tests, the three moved files and the tests T-P6-337 changed in translate → exit 0, 26 files, 478 tests
+- `fixtures/README.md` conflicted in the rebases (append-only): every row kept.
+- Regenerated artifacts: none listed. Full check: deferred to the sentinel (§9.2). Baseline-only: not applicable. Flakes: none.
