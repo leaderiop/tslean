@@ -3,9 +3,9 @@ id: T-P6-263
 title: "A record literal with a spread and an empty array (`{ ...r, kids: [] }`) is refused TSL-E116"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf190-impl-T-P6-263
+claimed_at: 2026-12-26T12:19Z
 size: S
 priority: normal
 depends_on: [T-P6-253]

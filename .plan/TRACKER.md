@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 12 |
+| `todo` | 77 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 0 |
@@ -736,7 +736,7 @@ Sizes: S = 366, M = 282, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-260](phases/P6-generality/tasks/T-P6-260-inferred-type-across-declarations.md) | A function with no result annotation that returns a tested `unknown` value, and a generic function called with one, are refused | front | M |  | T-P6-221 |  | `todo` | — |
 | [T-P6-261](phases/P6-generality/tasks/T-P6-261-callback-without-parameters.md) | A callback that declares no parameter (`ns.map(() => 1)`) makes the call an opaque external | front | M |  | T-P6-221 |  | `todo` | — |
 | [T-P6-262](phases/P6-generality/tasks/T-P6-262-claimed-result-of-a-module-function.md) | A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module | translate | S |  | T-P6-232, T-P6-259 |  | `todo` | — |
-| [T-P6-263](phases/P6-generality/tasks/T-P6-263-spread-with-an-empty-array.md) | A record literal with a spread and an empty array (`{ ...r, kids: [] }`) is refused TSL-E116 | front | S |  | T-P6-253 |  | `todo` | — |
+| [T-P6-263](phases/P6-generality/tasks/T-P6-263-spread-with-an-empty-array.md) | A record literal with a spread and an empty array (`{ ...r, kids: [] }`) is refused TSL-E116 | front | S |  | T-P6-253 |  | `claimed` | wf190-impl-T-P6-263 |
 | [T-P6-264](phases/P6-generality/tasks/T-P6-264-value-of-a-shapeless-claim.md) | A value made of a place whose claimed type has no shape (`const c = e` after `x is string & { … }`, `e ?? d`, `{ ...o, f: o.f }`, `xs.filter(q)`) is refused TSL-E108 | front | S |  | T-P6-253, T-P6-221 |  | `todo` | — |
 | [T-P6-265](phases/P6-generality/tasks/T-P6-265-nonnull-type-parameter.md) | An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108) | front | S |  | T-P6-253, T-P6-212 |  | `todo` | — |
 | [T-P6-266](phases/P6-generality/tasks/T-P6-266-copied-member-of-an-added-base.md) | A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy | front | S |  | T-P6-206 |  | `todo` | — |
