@@ -5,12 +5,13 @@ import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { difference, jsonDifference, lineDifference } from "../scripts/compare-outputs.mjs"
-import { compareOutputs, programsOf, unitOf, unitsNamedIn } from "../scripts/lib/output-baseline.mjs"
+import { compareOutputs, programsOf, refusePackagesAbove, unitOf, unitsNamedIn } from "../scripts/lib/output-baseline.mjs"
 import { MAX_AGE_MS, prune, readBlob, readResult, sha256, writeBlob, writeResult } from "../scripts/lib/output-store.mjs"
 
 /**
  * The comparison of all outputs (T-P6-390) on a small repository with stand-ins for the front end and the translator. The
- * stand-in front end joins the files of the tsconfig, with every `cat` made a `dog`; a line `!x` in a source makes it do x.
+ * stand-in front end joins the files of the tsconfig, with every `cat` made a `dog`; a line `!x` in a source makes it do x. The
+ * values of its outcome are `!value <expression>`, its fields `!fields <expression>`, and `!raise <expression>` is thrown.
  */
 
 const TOOL = path.resolve("scripts/compare-outputs.mjs")
@@ -22,7 +23,7 @@ export const withContentHash = ({ contentHash: _, ...program }) => ({ ...program
 export const decodeTsirProgram = (program) => program
 `
 const FRONT = `
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { withContentHash } from "../../tsir/src/index.ts"
 const rule = (text) => text.replaceAll("cat", "dog")
@@ -33,20 +34,31 @@ export async function extractProgram(tsconfig, { repoRoot, onLoaded }) {
   let text = JSON.parse(readFileSync(path.join(repoRoot, tsconfig), "utf8")).files.map((file) => load(path.join(dir, file))).join("")
   for (const [, file] of text.matchAll(/^import "(.*)"$/gm)) text += load(path.join(dir, file))
   const asked = (what) => text.includes("!" + what)
+  const given = (what) => (0, eval)("(" + (new RegExp("^!" + what + " (.*)$", "m").exec(text)?.[1] ?? "undefined") + ")")
+  if (asked("installed")) load(path.join(repoRoot, "node_modules/dep/index.js"))
   if (asked("stray")) load(path.join(repoRoot, "package.json"))
   onLoaded({ sourceFiles: read.map((fileName) => ({ fileName })), errors: asked("illtyped") ? [{ code: "TSL-E001", message: "ill-typed" }] : [] })
   if (asked("throw")) throw new TypeError("no answer in " + repoRoot)
   if (asked("flaky")) throw new Error("process " + process.pid)
+  if (asked("raise")) throw given("raise")
+  if (asked("alternate")) {
+    // One error, then another one, on each side.
+    appendFileSync(process.env.TMPDIR + "/asked", "x")
+    throw new Error(readFileSync(process.env.TMPDIR + "/asked", "utf8").length % 2 === 1 ? "first" : "second")
+  }
+  if (asked("once") && !existsSync(process.env.TMPDIR + "/once")) { writeFileSync(process.env.TMPDIR + "/once", ""); process.exit(7) }
   if (asked("die")) process.exit(7)
+  if (asked("hang")) await new Promise(() => {})
   if (asked("loop")) { writeFileSync(process.env.TMPDIR + "/loops", ""); for (;;); }
   if (asked("edit")) appendFileSync(path.join(repoRoot, "packages/front/notes.txt"), "x")
-  const program = withContentHash({ modules: [{ path: tsconfig, text: rule(text) }], ...(asked("root") ? { at: repoRoot } : {}), ...(asked("env") ? { env: process.env.TSL_LEAK ?? "clean" } : {}) })
-  return { program, outcomes: [{ decl: tsconfig, status: asked("refuse") ? "refused" : "extracted" }] }
+  const program = withContentHash({ modules: [{ path: tsconfig, text: rule(text) }], ...(asked("root") ? { at: repoRoot } : {}), ...(asked("env") ? { env: process.env.TSL_LEAK ?? "clean", zone: process.env.TZ } : {}) })
+  return { program, outcomes: [{ decl: tsconfig, status: asked("refuse") ? "refused" : "extracted", ...(asked("root") ? { at: repoRoot } : {}), ...(asked("value") ? { value: given("value") } : {}) }], ...given("fields") }
 }
 `
 const TRANSLATE = `
 export function translate(modules) {
   const [{ path, text }] = modules
+  if (text.includes("!fatal")) process.exit(7)
   if (text.includes("!untranslatable")) throw new Error("no Lean")
   return { files: { "Root.lean": "-- lean\\n" + text }, declarations: new Map([[path, { status: "translated", by: new Map([["size", 1n]]), zero: -0 }]]), projectRefusals: [] }
 }
@@ -132,7 +144,7 @@ afterEach(() => {
 describe("what is reported", () => {
   it("nothing, where nothing changed", async () => {
     const result = await compare()
-    expect(result).toMatchObject({ programs: 3, changed: [], added: [], removed: [], unfinished: [], unlike: [], unsteady: [], before: { ran: 3, stored: 0 }, after: { ran: 0, stored: 3 } })
+    expect(result).toMatchObject({ programs: 3, changed: [], added: [], removed: [], notCompared: [], unfinished: [], throwing: [], unlike: [], unsteady: [], before: { ran: 3, stored: 0 }, after: { ran: 0, stored: 3 } })
   })
 
   it("the one program a line of a fixture changes, and only it", async () => {
@@ -168,7 +180,7 @@ describe("what is reported", () => {
     edit("packages/translate/src/index.ts", '"translated"', '"done"')
     const translated = await compare({ stage: "translate" })
     expect(kinds(translated)).toEqual([["outcome translate"], ["outcome translate"], ["outcome translate"]])
-    expect(translated.changed[0]?.parts[0]?.to).toBe(`declarations ["${C}/tsconfig.json",{"status":"done","by":{"Map":[["size","<bigint 1>"]]},"zero":"<number -0>"}]`)
+    expect(translated.changed[0]?.parts[0]?.to).toBe(`declarations Map ["${C}/tsconfig.json",{"status":"done","by":Map[["size",1n]],"zero":-0}]\nprojectRefusals []`)
     expect(kinds(await compare({ stage: "front", filters: [A, C] }))).toEqual([["outcome front"], ["outcome front"]])
   })
 
@@ -311,7 +323,8 @@ describe("a result is used again only when nothing that made it changed", () => 
   it("the caller's environment does not reach a program", async () => {
     edit(`${A}/input.ts`, "a cat", "!env")
     vi.stubEnv("TSL_LEAK", "leaked")
-    expect((await compare()).changed[0]?.parts[0]?.to).toContain('"env":"clean"')
+    vi.stubEnv("TZ", "Asia/Tokyo")
+    expect((await compare()).changed[0]?.parts[0]?.to).toContain('"env":"clean","zone":"UTC"')
   })
 
   it("a damaged or missing text and a damaged record are made again", async () => {
@@ -363,6 +376,15 @@ describe("a result is used again only when nothing that made it changed", () => 
     await expect(compare()).rejects.toThrow("set TMPDIR")
     put("pnpm-lock.yaml", "one\n")
     expect(await ran({ fresh: true })).toEqual([3, 3])
+    // A patch and the settings of pnpm decide what is installed, too.
+    vi.stubEnv("TMPDIR", path.join(dir, "tmp"))
+    for (const file of ["patches/dep.patch", ".npmrc"]) {
+      rmSync(path.join(dir, "pnpm.log"))
+      put(file, "x\n")
+      await compare({ fresh: true, filters: [A] })
+      expect(existsSync(path.join(dir, "pnpm.log")), file).toBe(true)
+      rmSync(path.join(root, file))
+    }
     // Those of any other directory are never the right ones.
     vi.stubEnv("TMPDIR", path.join(dir, "elsewhere", "tmp"))
     mkdirSync(path.join(dir, "elsewhere", "tmp"), { recursive: true })
@@ -409,19 +431,83 @@ describe("a result that cannot be trusted is not stored", () => {
   it("an error a program throws twice is its outcome; the TSIR of the other side stays", async () => {
     edit(`${A}/input.ts`, "a cat", "!throw")
     const result = await compare()
-    expect(result.changed[0]?.parts.map(({ kind, name, to }) => [kind, name, to])).toEqual([["outcome", "front", "front throws TypeError: no answer in <root>"], ["TSIR", "front", null], ["outcome", "translate", null], ["Lean", "translate", null]])
+    expect(result.changed[0]?.parts.map(({ kind, name, to }) => [kind, name, to])).toEqual([["outcome", "front", 'front throws TypeError {"name":"TypeError","message":"no answer in <root>"}'], ["TSIR", "front", null], ["outcome", "translate", null], ["Lean", "translate", null]])
     expect(await ran()).toEqual([0, 0])
     edit(`${A}/input.ts`, "!throw", "!untranslatable")
     expect((await compare()).changed[0]?.parts.at(-1)).toMatchObject({ kind: "Lean", to: null })
     expect(await ran()).toEqual([0, 0])
   })
 
-  it.each([["flaky", "throws Error: process"], ["die", "ends its process"]])("a program that is %s is named and not stored", async (what, outcome) => {
-    edit(`${A}/input.ts`, "a cat", `!${what}`)
+  const DIED = "front ends its process (its process ended with 7: )"
+  const second = 'front throws Error {"name":"Error","message":"second"}'
+  it.each([
+    ["dies", "die", DIED],
+    ["throws two different errors, the same two on both sides", "alternate", second],
+    ["throws another error each time", "flaky", expect.stringContaining("front throws Error")],
+  ])("a program that %s is not compared and not stored, whatever changed", async (_what, how, failure) => {
+    edit(`${A}/input.ts`, "a cat", `!${how} cat`)
+    fixture(B, "b cat\n")
+    commit()
+    const silent = { program: `${A}/tsconfig.json`, stage: "front", before: failure, after: failure }
+    expect(await compare()).toMatchObject({ changed: [], notCompared: [silent], throwing: [], unsteady: [`${A}/tsconfig.json (front)`], before: { ran: 3 }, after: { ran: 1 } })
+    edit("packages/front/src/extract.ts", '"dog"', '"cow"')
     const result = await compare()
-    expect(result.unsteady).toEqual([`${A}/tsconfig.json (front)`])
-    expect(result.changed[0]?.parts[0]?.to).toContain(outcome)
-    expect(await ran()).toEqual([0, 1])
+    expect(result).toMatchObject({ notCompared: [silent], before: { ran: 1 }, after: { ran: 3 } })
+    // What the others say is still said.
+    expect(names(result)).toEqual([B])
+    // The output of the translator is not known either.
+    expect((await compare({ stage: "translate", filters: [A] })).notCompared).toEqual([silent])
+  })
+
+  it("a program that hangs is not compared", async () => {
+    edit(`${A}/input.ts`, "a cat", "!hang")
+    commit()
+    const { notCompared, changed } = await compare({ filters: [A], stage: "front", hangs: () => 300 })
+    expect(notCompared).toEqual([{ program: `${A}/tsconfig.json`, stage: "front", before: "front ends its process (it waited without an end)", after: "front ends its process (it waited without an end)" }])
+    expect(changed).toEqual([])
+    expect(workers()).toEqual([])
+  })
+
+  it("a program with an answer on one side only is not compared, and no change", async () => {
+    edit(`${A}/input.ts`, "a cat", "!die")
+    expect(await compare()).toMatchObject({ changed: [], notCompared: [{ before: null, after: DIED }] })
+    commit()
+    edit(`${A}/input.ts`, "!die", "a cat")
+    expect(await compare()).toMatchObject({ changed: [], notCompared: [{ before: DIED, after: null }] })
+  })
+
+  it("a translator that dies leaves the TSIR compared", async () => {
+    edit(`${A}/input.ts`, "a cat", "!fatal")
+    const result = await compare()
+    expect(result.notCompared).toEqual([{ program: `${A}/tsconfig.json`, stage: "translate", before: null, after: "translate ends its process (its process ended with 7: )" }])
+    expect(kinds(result)).toEqual([["TSIR front"]])
+    expect((await compare({ stage: "front" })).notCompared).toEqual([])
+  })
+
+  it("a program that dies once and then answers is compared by its answer", async () => {
+    edit(`${A}/input.ts`, "a cat", "!once")
+    commit()
+    expect(await compare()).toMatchObject({ changed: [], notCompared: [], unsteady: [`${A}/tsconfig.json (front)`], before: { ran: 3 }, after: { ran: 1 } })
+  })
+
+  it("a program that throws on both sides has no output to compare, and is counted", async () => {
+    edit(`${A}/input.ts`, "a cat", "!throw")
+    fixture(B, "!untranslatable\n")
+    expect((await compare()).throwing).toEqual([])
+    commit()
+    expect(await compare()).toMatchObject({ changed: [], notCompared: [], throwing: [`${A}/tsconfig.json`, `${B}/tsconfig.json`], after: { ran: 0 } })
+    expect((await compare({ stage: "front" })).throwing).toEqual([`${A}/tsconfig.json`])
+    // Two stages that throw, one on each side, are a change.
+    fixture(A, "!untranslatable\n")
+    expect(await compare({ filters: [A] })).toMatchObject({ changed: [{ program: `${A}/tsconfig.json` }], throwing: [] })
+  })
+
+  it("a program may read an installed package, and code may load one", async () => {
+    edit(`${A}/input.ts`, "a cat", "!installed")
+    edit("packages/front/src/extract.ts", "// @ts-nocheck", '// @ts-nocheck\nimport "../../../node_modules/dep/index.js"')
+    commit()
+    expect(await ran()).toEqual([3, 0])
+    expect(await ran()).toEqual([0, 0])
   })
 
   it("a program without an end is an outcome of its own", async () => {
@@ -446,8 +532,95 @@ describe("a result that cannot be trusted is not stored", () => {
   })
 })
 
+describe("the outcome holds every value in full", () => {
+  /** One program for each pair: its outcome before, and after. */
+  const pairs = (how: string, list: readonly (readonly [string, string])[]) => {
+    list.forEach(([from], index) => fixture(`fixtures/v${index}`, `!${how} ${from}\n`))
+    commit()
+    list.forEach(([, to], index) => fixture(`fixtures/v${index}`, `!${how} ${to}\n`))
+    return compare({ stage: "front", filters: ["fixtures/v"] })
+  }
+  const outcomes = (result: Awaited<ReturnType<typeof compare>>) => result.changed.map(({ program, parts }) => [program, parts.find(({ kind }) => kind === "outcome")?.to])
+
+  it("two values that are not the same are a change", async () => {
+    const list = [
+      ["[undefined]", "[null]", "[null]"],
+      ["{}", "{ a: undefined }", '{"a":undefined}'],
+      ["undefined", '"undefined"', '"undefined"'],
+      ["1", "NaN", "NaN"],
+      ["null", "Infinity", "Infinity"],
+      ["0", "-0", "-0"],
+      ["1", "1n", "1n"],
+      ["[[1]]", "new Set([[1]])", "Set[[1]]"],
+      ["new Set([1])", "new Set([2])", "Set[2]"],
+      ["{ Map: [[1, 2]] }", "new Map([[1, 2]])", "Map[[1,2]]"],
+      ['new Error("one")', 'new Error("two")', 'Error {"name":"Error","message":"two"}'],
+      ['new Error("one")', 'new TypeError("one")', 'TypeError {"name":"TypeError","message":"one"}'],
+      ['new Error("one")', 'new Error("one", { cause: 1 })', 'Error {"name":"Error","message":"one","cause":1}'],
+      ['"1970-01-01T00:00:00.000Z"', "new Date(0)", "Date(0)"],
+      ["/a/", "/a/g", 'RegExp("/a/g",0)'],
+      ["{}", "Object.defineProperty({}, 'a', { value: 1 })", '{"a":1}'],
+    ] as const
+    const result = await pairs("value", list.map(([from, to]) => [from, to]))
+    expect(new Map(outcomes(result) as [string, string][])).toEqual(new Map(list.map(([, , text], index) => {
+      const program = `fixtures/v${index}/tsconfig.json`
+      return [program, `projectErrors []\noutcomes[] {"decl":"${program}","status":"extracted","value":${text}}`]
+    })))
+  })
+
+  it("a list, a map, one item and none are not the same field", async () => {
+    const result = await pairs("fields", [["{ x: [] }", "{}"], ["{ x: [] }", "{ x: new Map() }"], ["{ x: 1 }", "{ x: [1] }"], ["{ x: [[1, 2]] }", "{ x: new Map([[1, 2]]) }"]])
+    expect(outcomes(result).map(([, text]) => text?.split("\n")[2])).toEqual([undefined, "x Map[]", "x[] 1", "x Map [1,2]"])
+  })
+
+  it("whatever is thrown is told in full", async () => {
+    const result = await pairs("raise", [['"one"', '"two"'], ['Object.assign(new Error("x"), { code: 1 })', 'Object.assign(new Error("x"), { code: 2 })']])
+    expect(outcomes(result).map(([, text]) => text)).toEqual(['front throws "two"', 'front throws Error {"name":"Error","message":"x","code":2}'])
+  })
+
+  it.each([
+    ["a function", "value () => 1"],
+    ["a symbol", "value Symbol()"],
+    ["a field named by a symbol", "value { [Symbol()]: 1 }"],
+    ["a value of the class Uint8Array", "value new Uint8Array(1)"],
+    ["a value of the class Array", "value [1, , 2]"],
+    ["a value of the class Array", "value Object.assign([1], { index: 0 })"],
+    ["a value of the class Map", "value Object.assign(new Map(), { index: 0 })"],
+    ["a value of the class Set", "value Object.assign(new Set(), { index: 0 })"],
+    ["a value of the class Date", "value Object.assign(new Date(0), { index: 0 })"],
+    ["a value of the class RegExp", "value Object.assign(/a/, { index: 0 })"],
+    ["a value that holds itself", "value (() => { const a = []; a.push(a); return a })()"],
+    ["a function", "raise () => 1"],
+  ])("%s, which has no text, stops the comparison: %s", async (what, how) => {
+    edit(`${A}/input.ts`, "a cat", `!${how}`)
+    await expect(compare({ stage: "front", filters: [A] })).rejects.toThrow(`${A}/tsconfig.json (front): its result holds ${what}`)
+  })
+})
+
 describe("the command", () => {
-  const start = (...args: string[]) => spawnSync(process.execPath, [TOOL, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache") } })
+  const start = (...args: string[]) => spawnSync(process.execPath, [TOOL, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache"), GIT_DIR: path.join(dir, "of-another-tree") } })
+
+  it("a program without an answer on both sides is exit 2, and in the last line", () => {
+    fixture(A, "!die cat\n")
+    fixture(B, "!throw\n")
+    commit()
+    const base = git("rev-parse", "--short=9", "HEAD")
+    const report = (after: string) => [
+      `NOT COMPARED, no answer: ${A}/tsconfig.json (front)`,
+      "    before: front ends its process (its process ended with 7: )",
+      "    after: front ends its process (its process ended with 7: )",
+      `not the same answer twice, not stored: ${A}/tsconfig.json (front)`,
+      `compare-outputs: 0 of 3 programs changed (outcome 0, TSIR 0, Lean 0); 0 new, 0 gone; 1 NOT COMPARED; 1 with an error thrown on both sides; ${base} → worktree; before ${after}\n`,
+    ].join("\n")
+    expect(start()).toMatchObject({ status: 2, stdout: report("3 run, 0 from the store; after 1 run, 2 from the store") })
+    edit("packages/front/src/extract.ts", '"dog"', '"cow"')
+    expect(start()).toMatchObject({ status: 2, stdout: report("1 run, 2 from the store; after 3 run, 0 from the store") })
+    // A change beside it does not hide it.
+    fixture(C, "c cat\n")
+    const { status, stdout } = start()
+    expect(status).toBe(2)
+    expect(stdout).toContain("1 of 3 programs changed")
+  })
 
   it("compares with the commit the branch started from, says what changed, and ends with one line", () => {
     const base = git("rev-parse", "--short=9", "HEAD")
@@ -502,6 +675,12 @@ describe("the command", () => {
 })
 
 describe("its parts", () => {
+  it("a checkout with no directory above it that the worktree shares, such as one in /tmp", () => {
+    expect(() => refusePackagesAbove(`/${path.basename(dir)}/checkout`, root, false)).not.toThrow()
+    mkdirSync(path.join(dir, "other/node_modules"), { recursive: true })
+    expect(() => refusePackagesAbove(path.join(dir, "other/checkout"), "/repo", false)).toThrow("set TMPDIR")
+  })
+
   it("a program is a tsconfig of a fixture directory", () => {
     const files = ["packages/a/test/fixtures/x/tsconfig.json", "packages/a/test/fixtures/x/tsconfig.other.json", "fixtures/tsconfig.json", "packages/a/tsconfig.json", "packages/a/test/fixtures/x/node_modules/p/tsconfig.json", "fixtures/x/not-a-tsconfig.json"]
     expect(programsOf(new Map(files.map((file) => [file, ""])))).toEqual([files[2], files[0], files[1]])

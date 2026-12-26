@@ -16,14 +16,15 @@
  * A program is a tsconfig below `packages/<pkg>/test/fixtures` or `fixtures`; a source no tsconfig names is not run. A result is
  * kept for all agents of the machine and used again only when nothing that made it has changed: `scripts/lib/output-baseline.mjs`.
  *
- * Exit 0: no program changed. 1: some did, each is listed. 2: no comparison, or one that cannot be trusted. A program only one
- * side has is counted as new or gone and is no change. The last line is for the handoff.
+ * Exit 0: every program both sides have was compared, and none changed. 1: some did, each is listed. 2: no comparison, or one
+ * that cannot be trusted: a stored result was wrong, or a program gave no answer on a side (its process died or hung twice, or it
+ * threw two different errors). A program only one side has is counted as new or gone and is no change. The last line is for the
+ * handoff; it also counts the programs that have no output to compare, because they throw or do not end on both sides.
  */
-import { spawnSync } from "node:child_process"
 import os from "node:os"
 import { pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
-import { CannotCompare, compareOutputs } from "./lib/output-baseline.mjs"
+import { CannotCompare, compareOutputs, git } from "./lib/output-baseline.mjs"
 
 /** Programs shown with their differences; the others are named. */
 const SHOWN = 20
@@ -86,6 +87,7 @@ export function report(result, { base, head, lines }) {
     out.push(`${entry.program} (${kindsOf(entry).join(", ")})`)
     if (index < SHOWN) for (const part of entry.parts) out.push(`  ${part.kind}${part.kind === "outcome" ? ` of ${part.name}` : ""}`, ...difference(part, lines).map((line) => `    ${line}`))
   }
+  for (const { program, stage, before, after } of result.notCompared) out.push(`NOT COMPARED, no answer: ${program} (${stage})`, ...[["before", before], ["after", after]].map(([name, failure]) => short(`    ${name}: ${failure ?? "an answer"}`)))
   for (const program of result.unsteady) out.push(`not the same answer twice, not stored: ${program}`)
   for (const program of result.unlike) out.push(`THE STORE WAS WRONG, and is corrected: ${program}`)
   const count = (kind) => result.changed.filter((entry) => kindsOf(entry).includes(kind)).length
@@ -94,7 +96,9 @@ export function report(result, { base, head, lines }) {
     [
       `compare-outputs: ${result.changed.length} of ${plural(result.programs, "program")} changed (outcome ${count("outcome")}, TSIR ${count("TSIR")}, Lean ${count("Lean")})`,
       `${result.added.length} new, ${result.removed.length} gone`,
+      ...(result.notCompared.length > 0 ? [`${result.notCompared.length} NOT COMPARED`] : []),
       ...(result.unfinished.length > 0 ? [`${result.unfinished.length} without an end on both sides`] : []),
+      ...(result.throwing.length > 0 ? [`${result.throwing.length} with an error thrown on both sides`] : []),
       `${base.slice(0, 9)} → ${head === null ? "worktree" : head.slice(0, 9)}`,
       side("before", result.before),
       side("after", result.after),
@@ -117,16 +121,12 @@ function options(argv) {
     return value
   }
   if (values.package !== undefined && !["front", "translate"].includes(values.package)) throw new CannotCompare("--package is front or translate")
-  const git = (...args) => {
-    const result = spawnSync("git", args, { encoding: "utf8" })
-    if (result.status !== 0) throw new CannotCompare(`git ${args.join(" ")}: ${result.stderr.trim()}`)
-    return result.stdout.trim()
-  }
-  const commit = (name) => git("rev-parse", "--verify", "--end-of-options", `${name}^{commit}`)
+  const ask = (...args) => git(process.cwd(), args).trim()
+  const commit = (name) => ask("rev-parse", "--verify", "--end-of-options", `${name}^{commit}`)
   const head = values.head === undefined ? null : commit(values.head)
   return {
-    root: git("rev-parse", "--show-toplevel"),
-    base: values.base === undefined ? git("merge-base", head ?? "HEAD", "main") : commit(values.base),
+    root: ask("rev-parse", "--show-toplevel"),
+    base: values.base === undefined ? ask("merge-base", head ?? "HEAD", "main") : commit(values.base),
     head,
     stage: values.package ?? null,
     filters: values.filter ?? [],
@@ -142,7 +142,7 @@ async function main(argv) {
     const chosen = options(argv)
     const result = await compareOutputs({ ...chosen, log: (line) => console.error(`compare-outputs: ${line}`) })
     console.log(report(result, chosen))
-    return result.unlike.length > 0 ? 2 : result.changed.length > 0 ? 1 : 0
+    return result.unlike.length + result.notCompared.length > 0 ? 2 : result.changed.length > 0 ? 1 : 0
   } catch (error) {
     console.error(`compare-outputs: ${error.message}`)
     return 2

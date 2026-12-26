@@ -16,7 +16,9 @@
  * What makes a key wrong is found and not stored: a run reports the code and the sources it read, and one outside the key
  * is an error (code) or leaves the result out of the store (sources). A result of a worktree is stored only when no file changed
  * during the run. A program that throws or whose process dies is asked again in a new process: the second answer counts, and
- * is stored only when both threw the same error.
+ * is stored only when both threw the same error. When the second one is no answer of the program either (its process died or
+ * hung, or it threw another error than before), that stage of the program is NOT COMPARED: two failures that read the same say
+ * nothing about the output.
  *
  * The store is `${XDG_CACHE_HOME:-~/.cache}/tslean/output-baseline`; deleting it is always safe.
  */
@@ -35,8 +37,11 @@ const WORKER = path.join(import.meta.dirname, "output-worker.mjs")
  * and a tenth of a second in the translator.
  */
 export const LIMITS = { front: 120, translate: 20 }
-/** A job that waits this long without using the processor hangs: its process is ended like one that died. */
-const HANGS_MS = 10 * 60_000
+/**
+ * Milliseconds after which a job hangs that has not used its processor time: its process is ended like one that died. A job
+ * that gets a twentieth of a processor on a full machine does not hang.
+ */
+const hangsAfter = (limit) => Math.max(10 * 60_000, limit * 20_000)
 
 /** The programs that make a result, in every key: a new version of them starts a new store. */
 const CODE = [import.meta.filename, WORKER].map((file) => sha256(readFileSync(file)))
@@ -46,7 +51,7 @@ const SCRATCH = "tsl-compare-outputs-"
 /** The comparison cannot be made, or cannot be trusted. */
 export class CannotCompare extends Error {}
 
-const isUnder = (file, dir) => file === dir || file.startsWith(`${dir}/`)
+const isUnder = (file, dir) => file === dir || file.startsWith(dir.endsWith("/") ? dir : `${dir}/`)
 
 // ---------------------------------------------------------------------------
 // What a commit or a worktree holds: `files`, the path of every file that counts → the id git gives its content.
@@ -55,7 +60,7 @@ const AREAS = ["packages", "fixtures", "patches", "package.json", "pnpm-lock.yam
 const LINK = "link "
 
 /** The output of git. The caller's GIT_* variables could name another tree. */
-function git(root, args, options = {}) {
+export function git(root, args, options = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")))
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8", env, maxBuffer: 1 << 28, ...options })
   if (result.error !== undefined || result.status !== 0) throw new CannotCompare(`git ${args.join(" ")}: ${String(result.stderr ?? result.error).trim()}`)
@@ -137,7 +142,7 @@ function worktree(root) {
  * TypeScript looks for packages in every directory above a program. Above a checkout it may find those of the worktree when they
  * are the same ones, and what the worktree finds above itself, but nothing else.
  */
-function refusePackagesAbove(checkout, root, sameInstallation) {
+export function refusePackagesAbove(checkout, root, sameInstallation) {
   for (let dir = path.dirname(checkout); !isUnder(root, dir) || dir === root; dir = path.dirname(dir)) {
     if (existsSync(path.join(dir, "node_modules")) && !(dir === root && sameInstallation)) throw new CannotCompare(`a program of another commit would find the packages of ${dir}: set TMPDIR to a directory outside it`)
   }
@@ -271,7 +276,7 @@ function processorTime(pid) {
 }
 
 /** One process of the checkout `root`. `run(job, limit)` resolves to its answer, `{ unfinished }` or `{ died }`. */
-function startWorker({ root, store, temp, children }) {
+function startWorker({ root, store, temp, children, hangs }) {
   if (children.closed === true) throw new CannotCompare("the comparison is over")
   const env = { PATH: process.env.PATH, HOME: os.homedir(), TMPDIR: temp, LANG: "C.UTF-8", TZ: "UTC" }
   const child = fork(WORKER, [store], { cwd: root, env, execArgv: ["--no-warnings", "--max-old-space-size=4096"], stdio: ["ignore", "ignore", "pipe", "ipc"] })
@@ -302,7 +307,7 @@ function startWorker({ root, store, temp, children }) {
       const watch = setInterval(() => {
         const used = (processorTime(child.pid) ?? before) - before
         if (used > limit) ended = { unfinished: true }
-        else if (performance.now() - since > Math.max(HANGS_MS, limit * 20_000)) ended = { died: "it waited without an end" }
+        else if (performance.now() - since > hangs(limit)) ended = { died: "it waited without an end" }
         else return
         child.kill("SIGKILL")
         settle(ended)
@@ -351,7 +356,23 @@ async function runJobs(jobs, context, accept) {
 // ---------------------------------------------------------------------------
 // The two sides
 
-/** The results of `programs` on one side: `{ results: program → { front, translate? }, ran, stored, unlike, unsteady }`. */
+/** Why a stage gave no text: `failed` of its result. The first two are answers of the program, the last one is none. */
+const ENDLESS = "endless"
+const THROWS = "throws"
+const NO_ANSWER = "no answer"
+
+/** What became of a job that gave no text, in words, or null when it gave one. */
+function failureOf(stage, answer, limit) {
+  if (answer.unfinished === true) return { failed: ENDLESS, words: `${stage} does not end within ${limit} s of processor time` }
+  if (answer.died !== undefined) return { failed: NO_ANSWER, words: `${stage} ends its process (${answer.died})` }
+  if (answer.threw !== undefined) return { failed: answer.unsteady === true ? NO_ANSWER : THROWS, words: `${stage} throws ${answer.threw}` }
+  return null
+}
+
+/**
+ * The results of `programs` on one side: `{ results: program → { front, translate? }, ran, stored, unlike, unsteady }`, where the
+ * result of a stage is `{ text, outcome, failed? }`.
+ */
 async function outputsOf(side, programs, context) {
   const { store, fresh, stages, log } = context
   const keys = keysOf(side, context.limits)
@@ -367,7 +388,7 @@ async function outputsOf(side, programs, context) {
     for (const program of programs) {
       const front = results.get(program).front
       if (stage === "translate" && front.text === null) {
-        results.get(program).translate = { text: null, outcome: null }
+        results.get(program).translate = { text: null, outcome: null, ...(front.failed === NO_ANSWER ? { failed: NO_ANSWER } : {}) }
         continue
       }
       const key = stage === "front" ? keys.front(program) : keys.translate(front.text)
@@ -385,12 +406,9 @@ async function outputsOf(side, programs, context) {
     await runJobs(missing, { ...context, root: side.checkout() }, (job, answer) => {
       const stray = (answer.code ?? []).filter((file) => !keys.isKnownCode(stage, file))
       if (stray.length > 0) throw new CannotCompare(`the code of ${stage} loads ${stray[0]}, which is in no package it depends on: its results have no key`)
-      const failed =
-        answer.unfinished === true ? `does not end within ${context.limits[stage]} s of processor time`
-        : answer.died !== undefined ? `ends its process (${answer.died})`
-        : answer.threw !== undefined ? `throws ${answer.threw}`
-        : null
-      const result = failed === null ? { text: answer.text, outcome: answer.outcome } : { text: null, outcome: writeBlob(store, `${stage} ${failed}`), ...(answer.unfinished === true ? { unfinished: true } : {}) }
+      if (answer.unknown !== undefined) throw new CannotCompare(`${job.program} (${stage}): ${answer.unknown}, which output-worker.mjs cannot write down in full: teach it to`)
+      const failure = failureOf(stage, answer, context.limits[stage])
+      const result = failure === null ? { text: answer.text, outcome: answer.outcome } : { text: null, outcome: writeBlob(store, failure.words), failed: failure.failed }
       take(job, result)
       job.programs.forEach((program) => counts.ran.add(program))
       if (answer.unsteady === true) counts.unsteady.push(`${job.program} (${stage})`)
@@ -427,9 +445,9 @@ async function outputsOf(side, programs, context) {
 
 /**
  * Compares the output of every program at `base` with that of the worktree at `root`, or of the commit `head`.
- * `stage` "front" or "translate" compares the output of one package only.
+ * `stage` "front" or "translate" compares the output of one package only. A program of `notCompared` has a side with no answer.
  */
-export async function compareOutputs({ root, base, head = null, filters = [], stage = null, parts, fresh = false, limits = LIMITS, store = storeDirectory(), log = () => {} }) {
+export async function compareOutputs({ root, base, head = null, filters = [], stage = null, parts, fresh = false, limits = LIMITS, hangs = hangsAfter, store = storeDirectory(), log = () => {} }) {
   const children = new Set()
   let temporary = null
   const scratch = () => (temporary ??= realpathSync(mkdtempSync(path.join(os.tmpdir(), `${SCRATCH}${process.pid}-`))))
@@ -446,7 +464,7 @@ export async function compareOutputs({ root, base, head = null, filters = [], st
     const after = head === null ? here : commitSide(head, here, root, scratch)
     const temp = path.join(scratch(), "tmp")
     mkdirSync(temp)
-    const context = { store, fresh, parts, limits, log, temp, children, stages: stage === "front" ? ["front"] : ["front", "translate"] }
+    const context = { store, fresh, parts, limits, hangs, log, temp, children, stages: stage === "front" ? ["front"] : ["front", "translate"] }
     const chosen = (side) => programsOf(side.files).filter((program) => filters.length === 0 || filters.some((filter) => program.includes(filter)))
     const [old, now] = [chosen(before), chosen(after)]
     if (old.length + now.length === 0) throw new CannotCompare("no program has a name like that")
@@ -454,12 +472,19 @@ export async function compareOutputs({ root, base, head = null, filters = [], st
     const is = await outputsOf(after, now, context)
     prune(store)
     const text = (id) => (id === null ? null : readBlob(store, id))
+    const failureText = ({ failed, outcome }) => (failed === undefined ? null : text(outcome))
     const compared = stage === null ? ["front", "translate"] : [stage]
     const changed = []
+    const notCompared = []
+    const failedOnBoth = { [ENDLESS]: [], [THROWS]: [] }
     for (const program of now) {
       const [a, b] = [was.results.get(program), is.results.get(program)]
       if (a === undefined) continue
-      const parts = compared.flatMap((name) => [
+      const unanswered = (name) => a[name].failed === NO_ANSWER || b[name].failed === NO_ANSWER
+      const silent = context.stages.find(unanswered)
+      if (silent !== undefined) notCompared.push({ program, stage: silent, before: failureText(a[silent]), after: failureText(b[silent]) })
+      for (const [failed, programs] of Object.entries(failedOnBoth)) if (context.stages.some((name) => a[name].failed === failed && b[name].failed === failed)) programs.push(program)
+      const parts = compared.filter((name) => !unanswered(name)).flatMap((name) => [
         { kind: "outcome", name, from: a[name].outcome, to: b[name].outcome },
         { kind: name === "front" ? "TSIR" : "Lean", name, from: a[name].text, to: b[name].text },
       ]).filter(({ from, to }) => from !== to)
@@ -470,7 +495,9 @@ export async function compareOutputs({ root, base, head = null, filters = [], st
       changed,
       added: now.filter((program) => !was.results.has(program)),
       removed: old.filter((program) => !is.results.has(program)),
-      unfinished: now.filter((program) => [was, is].every(({ results }) => Object.values(results.get(program) ?? {}).some((result) => result.unfinished === true))),
+      notCompared,
+      unfinished: failedOnBoth[ENDLESS],
+      throwing: failedOnBoth[THROWS],
       before: { ran: was.ran, stored: was.stored },
       after: { ran: is.ran, stored: is.stored },
       unlike: [...new Set([...was.unlike, ...is.unlike])],

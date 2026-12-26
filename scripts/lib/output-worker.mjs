@@ -36,20 +36,45 @@ registerHooks({
 const escapedRoot = JSON.stringify(root).slice(1, -1)
 const neutral = (text) => text.replaceAll(escapedRoot, "<root>")
 
-/** JSON of any value: what JSON has no word for is spelled out, never dropped. */
-const json = (value) =>
-  JSON.stringify(value, (_key, item) => {
-    if (item instanceof Map) return { Map: [...item] }
-    if (item instanceof Set) return { Set: [...item] }
-    if (typeof item === "bigint" || typeof item === "function" || (typeof item === "number" && (!Number.isFinite(item) || Object.is(item, -0)))) return `<${typeof item} ${Object.is(item, -0) ? "-0" : String(item)}>`
-    return item
-  })
+/** A value this file has no complete spelling for. Its comparison would miss a change, so there is none. */
+class Unknown extends Error {}
 
-/** Every field of a result, one line for each of its items. */
+const inBraces = (value, keys, within) => `{${keys.map((key) => `${JSON.stringify(key)}:${spell(value[key], within)}`).join(",")}}`
+
+/**
+ * A value in full: two values with the same text are the same. Plain data is spelled as JSON; what JSON has no word for gets one
+ * without quotes, which no string can look like. The stack of an error is left out: it names lines of code that did not decide it.
+ */
+function spell(value, within = []) {
+  if (typeof value === "string") return JSON.stringify(value)
+  if (typeof value === "bigint") return `${value}n`
+  if (typeof value === "number") return Object.is(value, -0) ? "-0" : String(value)
+  if (value === null || value === undefined || typeof value === "boolean") return String(value)
+  if (typeof value !== "object") throw new Unknown(`its result holds a ${typeof value}`)
+  if (within.includes(value)) throw new Unknown("its result holds a value that holds itself")
+  const inside = [...within, value]
+  const list = (items) => `[${items.map((item) => spell(item, inside)).join(",")}]`
+  const own = Reflect.ownKeys(value)
+  if (own.some((key) => typeof key === "symbol")) throw new Unknown("its result holds a field named by a symbol")
+  const type = Object.getPrototypeOf(value)
+  if (type === Object.prototype || type === null) return inBraces(value, own, inside)
+  // An array without holes and with no field of its own has its items and its length.
+  if (type === Array.prototype && own.length === value.length + 1) return list(value)
+  if (type === Map.prototype && own.length === 0) return `Map${list([...value])}`
+  if (type === Set.prototype && own.length === 0) return `Set${list([...value])}`
+  if (type === Date.prototype && own.length === 0) return `Date(${value.getTime()})`
+  if (type === RegExp.prototype && own.length === 1) return `RegExp(${JSON.stringify(String(value))},${value.lastIndex})`
+  if (value instanceof Error) return `${type.constructor.name} ${inBraces(value, [...new Set(["name", "message", ...own])].filter((key) => key !== "stack"), inside)}`
+  throw new Unknown(`its result holds a value of the class ${type.constructor?.name}`)
+}
+
+/** Every field of a result, one line for each item of a list or a map. */
 const lines = (result) =>
   Object.entries(result).flatMap(([field, value]) => {
-    const items = value instanceof Map ? [...value] : Array.isArray(value) ? value : [value]
-    return items.map((item) => `${field} ${json(item)}`)
+    const whole = spell(value)
+    if (Array.isArray(value) && value.length > 0) return value.map((item) => `${field}[] ${spell(item)}`)
+    if (value instanceof Map && value.size > 0) return [...value].map((entry) => `${field} Map ${spell(entry)}`)
+    return [`${field} ${whole}`]
   })
 
 const keep = (text) => writeBlob(store, text)
@@ -72,8 +97,17 @@ const stages = {
     const { translate } = await import(path.join(root, "packages/translate/src/index.ts"))
     const { decodeTsirProgram } = await import(path.join(root, "packages/tsir/src/index.ts"))
     const { files, ...rest } = translate(decodeTsirProgram(JSON.parse(readBlob(store, tsir))).modules)
-    return { text: keep(json(files)), outcome: keep(lines(rest).join("\n")) }
+    return { text: keep(spell(files)), outcome: keep(lines(rest).join("\n")) }
   },
+}
+
+/** Anything can be thrown. */
+function failure(error) {
+  try {
+    return error instanceof Unknown ? { unknown: error.message } : { threw: neutral(spell(error)) }
+  } catch (unknown) {
+    return { unknown: unknown.message }
+  }
 }
 
 process.on("message", async (job) => {
@@ -82,7 +116,7 @@ process.on("message", async (job) => {
   try {
     answer = await stages[stage](job)
   } catch (error) {
-    answer = { threw: neutral(`${error?.name}: ${error?.message}`) }
+    answer = failure(error)
   }
   process.send({ ...answer, code: [...loaded[stage]] })
 })
