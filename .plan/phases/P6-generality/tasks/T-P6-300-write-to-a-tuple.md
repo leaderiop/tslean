@@ -68,8 +68,8 @@ export function tup(): number { const t: [number[]] = [[1, 2]]; t.pop(); return 
   - Mutants: below, none survives
   - `pnpm check` exits 0: deferred to the sentinel (§9.2), not run, unticked
 - Accepted programs that are lost: only in-place `Array` members on a tuple.
-  - `[T[]]`, every builder member (pop, push, shift, unshift, splice): a wrong value was proved. `const t: [number[]] = [[1, 2]]; t.push([3]); return 0` was right by luck: the update wrote the inner list, and nothing read it.
-  - Other tuples (`[number]`, `[number, number]`): the emitted Lean did not compile and failed the whole `verify`.
+  - `[T[]]` with `pop`, `shift`, `splice`: the emitted update has the type of a list and drops an element of the inner list, so a wrong value was proved. A program that never reads the tuple again (`t.pop(); return 0`) was right only because nothing looked.
+  - `[T[]]` with `push`, `unshift`, and other tuples (`[number]`, `[number, number]`) with any builder member: by its types the emitted Lean does not compile (read from the text here; built in the inventory for `[number]` and a pair), which fails the whole `verify`.
   - `const x = t.pop()`, temporaries (`([2, 1] as [number, number]).sort()`) and map entries: extracted, then refused by the translator (`TSL-E500`, `TSL-E512`), so no proof is lost.
   - Kept: reads, copies (`t.slice()`, `[...t]`) and writes of the copy, `Object.seal`, `Object.assign` of the same tuple type, `[...number[]]` (an array), arrays of tuples, every array.
 - Instruction 3: `t[0] = v` and `xs.length = 0` are `TSL-E314` whatever the type (pinned); after `Array.isArray(t)` the type is still the tuple, refused (pinned). A union that holds a tuple is `TSL-E103`; a write through an array-typed second name, a parameter or a field was `TSL-E313` already.
