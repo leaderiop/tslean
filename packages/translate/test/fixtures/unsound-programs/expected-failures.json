@@ -51,21 +51,6 @@
   "T-P6-298": [
     "s03.ts#hasC called"
   ],
-  "T-P6-300": [
-    "h26.ts#h26a",
-    "h26.ts#h26a2",
-    "h26.ts#h26w",
-    "r5.ts#t1",
-    "r5.ts#t2",
-    "r7.ts#u1",
-    "r7.ts#u2",
-    "r7.ts#u3",
-    "r7.ts#u7",
-    "r7.ts#u8",
-    "r7.ts#u11",
-    "r7.ts#u12D",
-    "s11.ts#tup"
-  ],
   "T-P6-301": [
     "h22.ts#h22fr",
     "r2.ts#r22a",

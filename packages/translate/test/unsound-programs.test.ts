@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
-import type { Call } from "./fixtures/unsound-programs/outside/callers.ts"
+import type { Call } from "./fixtures/unsound-programs/outside/call.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { aloneFile, evaluate, exportedFunctions, inNode, judge, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
 import type { Extracted, NodeOutcome, Row, Run } from "./support/unsound-programs.ts"
@@ -78,13 +78,11 @@ describe("the programs whose type says something false", () => {
 
   it("the list names open tasks only", () => {
     const status = new Map<string, string>()
-    const roots = [...readdirSync(join(REPO, ".plan/phases")).map((d) => `.plan/phases/${d}/tasks`), ...readdirSync(join(REPO, ".tasks/epics")).map((d) => `.tasks/epics/${d}`)]
-    for (const root of roots) {
-      if (!existsSync(join(REPO, root))) continue
-      for (const f of readdirSync(join(REPO, root)).filter((x) => x.startsWith("T-"))) {
-        const text = readFileSync(join(REPO, root, f), "utf8")
-        status.set(/^id: "?([\w-]+)/m.exec(text)?.[1] ?? f, /^status: "?([\w-]+)/m.exec(text)?.[1] ?? "none")
-      }
+    const entries = (dir: string): readonly string[] => readdirSync(join(REPO, dir)).map((name) => `${dir}/${name}`)
+    const phases = entries(".plan/phases").filter((phase) => entries(phase).includes(`${phase}/tasks`)).flatMap((phase) => entries(`${phase}/tasks`))
+    for (const file of [...phases, ...entries(".tasks/epics").flatMap(entries)].filter((path) => /\/T-[^/]*\.md$/.test(path))) {
+      const text = readFileSync(join(REPO, file), "utf8")
+      status.set(/^id: "?([\w-]+)/m.exec(text)?.[1] ?? file, /^status: "?([\w-]+)/m.exec(text)?.[1] ?? "none")
     }
     expect(Object.keys(EXPECTED).filter((id) => !["todo", "claimed", "in-progress", "review", "blocked"].includes(status.get(id) ?? "unknown")), "tasks that are closed or do not exist").toEqual([])
   })

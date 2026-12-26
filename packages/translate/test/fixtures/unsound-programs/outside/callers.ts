@@ -1,5 +1,6 @@
 // Code outside the verified project that calls it with values its types allow, no cast. `args` (or `lean`, for a function) is the
 // call as the model has it; `node` is the call in JavaScript, with what the caller does meanwhile.
+import type { Call } from "./call.ts"
 import { call2, optB, typeofA } from "../src/lib.ts"
 import { h08cb, h08cb2 } from "../src/h08.ts"
 import { h09cb } from "../src/h09.ts"
@@ -16,16 +17,6 @@ import { hasC } from "../src/s03.ts"
 import { gap, twice, voidCb, readCfgN, cfg as cfgN } from "../src/s11.ts"
 import { leak, za, zb, zc, zd, ze, zg, zh, zi, zj, zn } from "../src/z1.ts"
 import { y4, y5, y6, y7, y8, y9, y10, y11, y12 } from "../src/z2.ts"
-
-export interface Call {
-  readonly file: string
-  readonly name: string
-  readonly args?: readonly unknown[]
-  readonly lean?: string
-  /** The assumption, recorded with the module, that this caller breaks: the function claims nothing about it. */
-  readonly breaks?: { readonly assumption: string; readonly says: RegExp }
-  readonly node: () => unknown
-}
 
 const PURE = "(fun _ => pure ())"
 const text = (s: string): string => `(TsLean.JsString.ofString ${JSON.stringify(s)})`
