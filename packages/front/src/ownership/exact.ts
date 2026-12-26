@@ -1,4 +1,4 @@
-import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, recordOf, recordsOf, resolveDecl, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, memberKindOf, programFlows, recordOf, recordsOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -971,7 +971,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     }
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
-        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, variantOrigins(origins, sourceDecl, decls.get(variant.record), decls))
+        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, origins)
         if (found !== undefined) return found
       }
       return undefined
@@ -1126,18 +1126,15 @@ function writtenBy(sources: readonly ObjectSource[], name: string, decls: Readon
   return { writers, always: false }
 }
 
-/** The origins of a value of the tagged union `union` that may be its variant `record`: one with other tags is none. */
+/** The origins of a value of the tagged union `union` that may be its variant `record`: one written with another tag is none. */
 function variantOrigins(origins: readonly Origin[], union: TsirTypeDecl | undefined, record: TsirTypeDecl | undefined, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
   if (union?.k !== "union") return origins
   const own = union.variants.filter((variant) => variant.record === record?.id).map((variant) => variant.tag)
   return origins.filter((origin) => tagsOf(origin, union.tagField, decls)?.some((tag) => own.includes(tag)) !== false)
 }
 
-/** The tags at `tagField` that a value of `origin` may have: those of a union by that field, or what is written there; undefined
- * where neither says. */
+/** The tags that are written at `tagField` in a value of `origin`; undefined where it does not show each. */
 function tagsOf(origin: Origin, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly TsirTag[] | undefined {
-  const decl = resolveDecl(origin.type, decls)
-  if (origin.build === undefined && decl?.k === "union") return decl.tagField === tagField ? decl.variants.map((variant) => variant.tag) : undefined
   const written = fieldOrigins([origin], tagField, decls).map(({ type }) => (type.k === "lit" && (typeof type.value === "string" || typeof type.value === "boolean") ? type.value : undefined))
   return written.length === 0 || written.includes(undefined) ? undefined : (written as readonly TsirTag[])
 }

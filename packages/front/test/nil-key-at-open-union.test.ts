@@ -39,7 +39,8 @@ const KEPT = [
   "fieldBelow", "argumentBelow", "variantBelow", "elementBuilt", "updatedBelow", "mergedBelow", "builtTwice", "recursiveFull", "defaultFull",
   "memberBuilt", "membersApart", "elementsOfBuilt", "fieldOfSpread", "writtenOver", "writtenOverInBoth", "writtenOverBelow", "textBelow",
   "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
-  "forced", "castBuild", "variantsApart", "variantsByType", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
+  "forced", "castBuild", "variantsApart", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
+  "writtenOverByArmsBelow", "castOption", "eitherSpread", "generatedFrom", "frozen",
 ]
 
 describe.each([
@@ -119,5 +120,10 @@ describe("the argument of a library call, by each rule that takes its parameter 
     expect(full).toMatchObject({ k: "related" })
     expect(empty).toMatchObject({ k: "flow", path })
     expect(unknown).toMatchObject({ k: "flow", path })
+  })
+
+  it("takesIterable: what no list shows of its elements is known by their type", () => {
+    const set: TsirExpr = { k: "var", ref: "l:held" as never, type: { k: "set", elem: { k: "num" } }, span }
+    expect(relationsOf("takesIterable", [set])).toMatchObject([{ k: "flow", path: "[].u.b" }])
   })
 })

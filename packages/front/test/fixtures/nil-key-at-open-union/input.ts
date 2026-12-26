@@ -531,9 +531,6 @@ export function castBuild(b: string | undefined): Holder {
 export function variantsApart(c: boolean, b: string | undefined, w: Built): Pair {
   return c ? { k: "x", u: w } : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } }
 }
-export function variantsByType(c: boolean, b: string | undefined, p: { readonly k: "x"; readonly u: Built } | { readonly k: "y"; readonly u: Full }): Pair {
-  return c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } }
-}
 export function writtenOverByArms(c: boolean, b: string | undefined): U {
   return { a: 0, ...(c ? { b } : {}), ...(c ? { b: "x" } : { b: "y" }) }
 }
@@ -549,3 +546,20 @@ export function valuesFull(b: string | undefined): readonly U[] {
 export function generated(bs: readonly (string | undefined)[]): readonly U[] {
   return bs.map<U>((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))
 }
+export function writtenOverByArmsBelow(c: boolean, b: string | undefined, w: Built): Holder {
+  return { ...(c ? { u: w } : {}), ...(c ? { u: { a: 0, ...(b !== undefined ? { b } : {}) } } : { u: { a: 0, ...(b !== undefined ? { b } : {}) } }) }
+}
+export function castOption(c: boolean, b: string | undefined): U {
+  return (c ? undefined : { a: 0, ...(b !== undefined ? { b } : {}) }) as U
+}
+export function eitherSpread(c: boolean, b: string | undefined): readonly U[] {
+  return [...(c ? [{ a: 0, ...(b !== undefined ? { b } : {}) }] : [{ a: 1, ...(b !== undefined ? { b } : {}) }])]
+}
+export function generatedFrom(bs: readonly (string | undefined)[]): readonly U[] {
+  return Array.from<string | undefined, U>(bs, (b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))
+}
+/** The library constrains the type of the argument, so it is related at the constraint first. */
+export function frozen(b: string | undefined): Frozen {
+  return Object.freeze<Frozen, string>({ u: { a: 0, ...(b !== undefined ? { b } : {}) } })
+}
+type Frozen = { readonly u: U }

@@ -10,6 +10,7 @@ declare const built: Built
 declare const maybe: Built | undefined
 declare const pair: readonly [string, Built]
 declare const listed: readonly Built[]
+declare const held: ReadonlySet<Built>
 
 declare function takesPair(value: readonly [string | symbol, Holder]): void
 declare function takesPairOfList(value: readonly [Holder, symbol]): void
@@ -18,6 +19,7 @@ declare function takesProperty(value: { readonly v: Holder; readonly [key: strin
 declare function takesIndexed(value: { readonly [key: string]: Holder | symbol }): void
 declare function takesList(value: ArrayLike<Holder | symbol>): void
 declare function takesListOfPair(value: ArrayLike<Holder | string | symbol>): void
+declare function takesIterable(value: Iterable<Holder | symbol>): void
 declare function takesEither(value: Holder | symbol | undefined): void
 declare function takesDeclared<T extends Holder>(value: { readonly v: T; readonly w?: symbol }): void
 
@@ -29,5 +31,6 @@ takesProperty({ v: built })
 takesIndexed({ v: built })
 takesList(listed)
 takesListOfPair(pair)
+takesIterable(held)
 takesEither(maybe)
 takesDeclared({ v: built })
