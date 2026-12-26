@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/fixtures/unsound-programs/**"
   - "scripts/check-steps/89-unsound-programs.mjs"
   - "packages/translate/test/support/unsound-programs.ts"
+  - "packages/translate/test/name-capture.test.ts"
   - "tests/step-record.test.ts"
   - "fixtures/README.md"
   - "spec/process/definitions-of-done.md"
