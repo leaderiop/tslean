@@ -41,7 +41,7 @@ describe("only the documented tags are read as a specification", () => {
     // The documented form: whatever follows the space is meant as a tag.
     "//@ ensure x", "//@ pre x > 0", "//@ ts-ignore", "//@", "//@ ",
     // No space: a letter dropped, added, replaced or swapped, another case, and text run into the tag.
-    "//@ensure x", "//@require x > 0", "//@reqiures x > 0", "//@esnures x", "//@ensrue x", "//@exatc x", "//@exat x", "//@Requires x > 0", "//@ENSURES x",
+    "//@ensure x", "//@require x > 0", "//@reqiures x > 0", "//@esnures x", "//@ensrue x", "//@exatc x", "//@exat x", "//@exect x", "//@Requires x > 0", "//@ENSURES x",
     "//@ensures(x > 0)", "//@ensures__result > 0", "//@requiresx > 0", "//@ensure(x)", "//@requires", "//@exact x y",
     // No name after the `@`.
     "//@(requires x)", "//@@requires x",
