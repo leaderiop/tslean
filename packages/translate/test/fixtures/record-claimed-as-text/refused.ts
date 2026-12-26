@@ -1,5 +1,6 @@
 /** T-P6-251: each exported function reads a value at the kind a type predicate, or a `typeof` test, takes it to, where the place holds a
- * record, or a union of kinds with one: refused, whatever reads it. `kept` and `keptCarrier` are emitted beside them. */
+ * record, a union of kinds with one, a value of a library, or `{}`: refused, whatever reads it. `kept` and `keptCarrier` are emitted beside them. */
+import { Effect } from "effect"
 interface Len { readonly length: number }
 interface Opt { readonly length?: number }
 interface Sized { readonly size: number }
@@ -72,3 +73,26 @@ export function asFnKinds(x: boolean | Len): number { const q = (y: boolean | Le
 const K: Len = { length: 3 }
 export const constant: number = isText(K) ? K.length : 0
 export const constantText: string = isText(K) ? K : ""
+/** `{}` holds any value, and the model does not see into it. */
+export function anyTypeof(x: {}): string { const q = (y: {}): y is string => true; return q(x) ? typeof x : "no" }
+export function anyTypeofTest(x: {}): boolean { const q = (y: {}): y is string => true; return q(x) ? typeof x === "string" : false }
+export function anyPathTest(h: { readonly v: {} }): boolean { const q = (y: {}): y is string => true; return q(h.v) ? typeof h.v === "string" : false }
+export function anyIsArray(x: {}): boolean { const q = (y: {}): y is readonly number[] => true; return q(x) ? Array.isArray(x) : false }
+export function anyInstanceof(x: {}): boolean { const q = (y: {}): y is Date => true; return q(x) ? x instanceof Date : false }
+export function anyTruth(x: {}): number { const q = (y: {}): y is number => true; return q(x) ? (x ? 1 : 2) : 0 }
+export function anyDateTruth(x: {}): number { const q = (y: {}): y is Date => true; return q(x) ? (x ? 1 : 2) : 0 }
+export function anyText(x: {}): string { const q = (y: {}): y is string => true; return q(x) ? x : "" }
+export function anyPathText(h: { readonly v: {} }): string { const q = (y: {}): y is string => true; return q(h.v) ? h.v : "" }
+export function anyLiteral(x: {}): string { const q = (y: {}): y is "a" | "b" => true; return q(x) ? x : "" }
+export function anyList(x: {}): number { const q = (y: {}): y is readonly number[] => true; return q(x) ? x.length : 0 }
+export function anySet(x: {}): number { const q = (y: {}): y is ReadonlySet<string> => true; return q(x) ? x.size : 0 }
+export function anyField(x: {}): number { const q = (y: {}): y is { readonly k: number } => true; return q(x) ? x.k : 0 }
+export function anyVariant(x: {}): number { const q = (y: {}): y is { readonly k: "a" } | { readonly k: "b" } => true; return q(x) ? (x.k === "a" ? 1 : 2) : 0 }
+export function anyKinds(x: {}): string | number { const q = (y: {}): y is string | number => true; return q(x) ? x : 0 }
+export function anyCall(x: {}): number { const q = (y: {}): y is () => number => true; return q(x) ? x() : 0 }
+export function anyDate(x: {}): number { const q = (y: {}): y is Date => true; return q(x) ? x.getTime() : 0 }
+export function anyEffect(x: {}): Effect.Effect<number> { const q = (y: {}): y is Effect.Effect<number> => true; return q(x) ? x : Effect.succeed(1) }
+export function anyCoalesced(x: {} | undefined): string { const q = (y: {} | undefined): y is string | undefined => true; return q(x) ? x ?? "" : "" }
+export function dateCall(x: Date): number { const q = (y: Date): y is Date & (() => number) => true; return q(x) ? x() : 0 }
+export function effectCall(x: Effect.Effect<number>): number { const q = (y: Effect.Effect<number>): y is Effect.Effect<number> & (() => number) => true; return q(x) ? x() : 0 }
+export function plainRecord(x: Readonly<Record<string, number>>): number { const q = (y: Readonly<Record<string, number>>): y is { readonly a: number } => true; return q(x) ? x.a : 0 }

@@ -9,9 +9,10 @@ import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
-/** T-P6-251: a type predicate claims that a record is another kind of value (`x is string` of a `{ length: number }`), and the Lean
- * value is still the record. A question about its kind has the answer of the record, which is Node's, and a read of the value at the
- * kind claimed is refused, whatever it is read for. Each module is elaborated by the real compiler. */
+/** T-P6-251: a type predicate claims that a record, `{}` or a value of a library is another kind of value (`x is string` of a
+ * `{ length: number }`), and the Lean value is still the one stored. A question about its kind has the answer of the value stored, which is
+ * Node's, or is refused where its type does not decide it (`{}`), and a read of the value at the kind claimed is refused, whatever it is
+ * read for. Each module is elaborated by the real compiler. */
 
 const DIR = "packages/translate/test/fixtures/record-claimed-as-text"
 const REL = `${DIR}/input.ts`
@@ -36,10 +37,14 @@ const CASES = new Map<string, readonly Args[]>([
   ...rows("kindsKind kindsTest kindsTruth kindsNull kindsUndefined kindsList", ...[true, false, ...LENS].map(one)),
   ...rows("asTuple", [[]], [[1, 2]]),
   ...rows("sameText", ["a"], ["ccc"]),
+  ...rows("anyNil", [undefined], [{}]),
+  ...rows("anyPresent", [{}]),
   ...rows("constantKind constantTest constantTruth constantList", []),
 ])
 
 const taken = (held: string, claimed: string): string => `a value stored as a \`${held}\` that a type predicate or a test takes to a type the model has no narrowing to (\`${claimed}\`) has no emission`
+/** `{}`, an `Effect` and an `Option`, as a refusal names them. */
+const [ANY, EFFECT, OPTION] = ["lib:ts/__type#type", "pkg:effect/Effect#Effect", "pkg:effect/Option#Option"]
 const said = (names: string, text: string): readonly (readonly [string, string])[] => names.split(" ").map((name) => [name, text])
 const REFUSALS = new Map<string, string>([
   ...said("length returned passed named unusedName path pathReturned chain optional optionPresent coalesced element elementRead member loop closure", taken("Len", "str")),
@@ -59,6 +64,25 @@ const REFUSALS = new Map<string, string>([
   ...said("emptyDate", taken("Empty", "es/Date")),
   ...said("kinds kindsLength kindsRest kindsRestLength kindsToKinds", taken("BooleanOrLen", "str")),
   ...said("kindsList", taken("BooleanOrLen", "array")),
+  // A test of `{}` names the type held, as it does where nothing is claimed.
+  ...said("anyTypeof", "the type test `typeof` on a `lib` value is not decided by its static type"),
+  ...said("anyTypeofTest anyPathTest", 'the type test `typeof "string"` on a `lib` value is not decided by its static type'),
+  ...said("anyIsArray", "the type test `isArray` on a `lib` value is not decided by its static type"),
+  ...said("anyInstanceof", "`instanceof Date` on a `lib` value that holds no `Date` has no emission"),
+  ...said("anyTruth anyDateTruth", "the truthiness of a `lib` value is not decided by its static type"),
+  ...said("anyText anyPathText anyCoalesced", taken(ANY, "str")),
+  ...said("anyLiteral", taken(ANY, "EnumAB")),
+  ...said("anyList", taken(ANY, "array")),
+  ...said("anySet", taken(ANY, "set")),
+  ...said("anyField", taken(ANY, "RecordK-71ac909169b2")),
+  ...said("anyVariant", taken(ANY, "UnionAB-291f5d0d4c96")),
+  ...said("anyKinds", taken(ANY, "StringOrNumber")),
+  ...said("anyCall", taken(ANY, "fn")),
+  ...said("anyDate", taken(ANY, "es/Date")),
+  ...said("anyEffect", taken(ANY, EFFECT)),
+  ...said("dateCall", taken("es/Date", "fn")),
+  ...said("effectCall", taken(EFFECT, "fn")),
+  ...said("plainRecord", taken("map", "RecordA-3478c8e44367")),
 ])
 
 const fixture = async (path: string): Promise<TsirModule> => {
@@ -80,6 +104,9 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return `[${(v as Args).map((x) => term(x, type.elem, mod)).join(", ")}]`
     case "tuple":
       return `(${(v as Args).map((x, i) => term(x, type.elems[i]!, mod)).join(", ")})`
+    case "lib":
+      // `{}`, which holds an empty object here.
+      return "(TsLean.TslValue.recV [])"
     case "option":
       return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
     case "ref": {
@@ -141,5 +168,39 @@ describe("a record that a type predicate claims is another kind of value (T-P6-2
     expect(emit({ k: "typeTest", op: "typeof", arg: f, value: null, type: str, span })).toContain('(TsLean.JsString.ofUtf16 "function")')
     expect(emit({ k: "field", obj: f, name: "length", optionalChain: false, type: num, span })).toContain(taken("fn", "R"))
     for (const op of ["isNull", "isUndef"]) expect(emit({ k: "typeTest", op, arg: { k: "var", ref: "l:x", type: str, span }, value: null, type: { k: "bool" }, span })).toBe("return false")
+  })
+
+  // Of these the source has no claim that TypeScript accepts, or none that shows the kind by itself, so they are TSIR.
+  const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+  const read = (held: unknown, claimed: unknown, test?: string, result?: unknown): string => {
+    const x = { k: "var", ref: "l:x", type: claimed, span }
+    const expr = test === undefined ? x : { k: "typeTest", op: test, arg: x, value: null, type: { k: test === "typeof" ? "str" : "bool" }, span }
+    const { outcome, bodyLines } = translateOne({ expr: expr as TsirExpr }, { params: { x: held as TsirType }, ...(result === undefined ? {} : { result: result as TsirType }) })
+    return outcome.status === "emitted" ? bodyLines.join("\n") : outcome.detail
+  }
+  const fn = { k: "fn", params: [{ k: "num" }], result: { k: "num" }, throws: null }
+  const lib = (model: string): unknown => ({ k: "lib", model, args: [] })
+  const es = (name: string): unknown => ({ k: "opaque", origin: { k: "lib", name } })
+
+  it("is the container that is stored where it is claimed to be a function", () => {
+    const num = { k: "num" }
+    for (const held of [{ k: "set", elem: num }, { k: "map", key: { k: "str" }, value: num }, { k: "array", elem: num, readonly: true }, { k: "tuple", elems: [num, num], readonly: true }]) {
+      const name = held.k
+      expect(read(held, fn), name).toContain(taken(name, "fn"))
+      expect(read(held, fn, "typeof"), name).toContain('(TsLean.JsString.ofUtf16 "object")')
+    }
+  })
+
+  it("is as it is where it is claimed to be another value the model does not see into, and refused where that one has a carrier of its own", () => {
+    const [any, error, date, regExp, option] = [lib("lib:ts/__type#type"), es("es/Error"), es("es/Date"), es("es/RegExp"), { ...lib(OPTION), args: [{ k: "num" }] }]
+    for (const [held, claimed] of [[any, lib("lib:ts/Handle#type")], [any, error], [error, es("es/TypeError")], [lib("pkg:a/M#A"), lib("pkg:a/M#B")]]) expect(read(held, claimed), JSON.stringify(claimed)).toBe("return x")
+    const handle = lib("lib:ts/Handle#type")
+    expect(read(any, handle, undefined, { k: "option", some: handle, none: "undef" })).toBe("return (some x)")
+    expect(read(any, option)).toContain(taken(ANY, OPTION))
+    expect(read(option, any)).toContain(taken(OPTION, ANY))
+    expect(read(error, date)).toContain(taken("es/Error", "es/Date"))
+    expect(read(any, regExp)).toContain(taken(ANY, "es/RegExp"))
+    expect(read(date, regExp)).toContain(taken("es/Date", "es/RegExp"))
+    expect(read(option, { ...lib(EFFECT), args: [{ k: "num" }, { k: "num" }, { k: "num" }] })).toContain(taken(OPTION, EFFECT))
   })
 })

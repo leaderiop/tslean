@@ -1546,7 +1546,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // `x instanceof Date` (`tsir/0.17`, T-P6-57): decided by the operand's type, or the union's `Date` constructor.
       if (expr.op === "instanceof") {
         const test = instanceofDateTerm(held, arg(a.doc), ctx)
-        return test === undefined ? refuse("TSL-E500", `\`instanceof ${String(expr.value)}\` on a \`${expr.arg.type.k}\` value that holds no \`Date\` has no emission`) : { bindings: a.bindings, doc: raw(test) }
+        return test === undefined ? refuse("TSL-E500", `\`instanceof ${String(expr.value)}\` on a \`${held.k}\` value that holds no \`Date\` has no emission`) : { bindings: a.bindings, doc: raw(test) }
       }
       // `typeof x === "…"` on a statically-typed operand is decided by the type the value is held at
       // (ECMA-262 §13.5.3): an option is its absent value's tag (`undefined`
@@ -1568,7 +1568,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A runtime type test the static type does not decide (an operand of an
       // opaque or library type, or an option of one) would need a dynamic
       // value representation the typed carriers do not have.
-      return refuse("TSL-E500", `the type test \`${expr.op}${expr.value === null ? "" : ` ${JSON.stringify(expr.value)}`}\` on a \`${expr.arg.type.k}\` value is not decided by its static type`)
+      return refuse("TSL-E500", `the type test \`${expr.op}${expr.value === null ? "" : ` ${JSON.stringify(expr.value)}`}\` on a \`${held.k}\` value is not decided by its static type`)
     }
     case "rel":
       return emitRel(expr, ctx)
@@ -1986,14 +1986,21 @@ function claimsAnotherKind(held: TsirType, claimed: TsirType, ctx: DeclarationSc
   if (isNilType(claimed)) return false
   const decls = declsOf(ctx)
   if (typeofUnionOf(held, decls) !== undefined) return typeofUnionOf(claimed, decls) === undefined && typeofNarrowing(held, claimed, decls, ctx.lean) === undefined
-  const kind = containerKind(held, ctx)
-  return kind !== undefined && kind !== containerKind(claimed, ctx)
+  const kind = valueKind(held, ctx)
+  return kind !== undefined && kind !== valueKind(claimed, ctx)
 }
 
-/** The kind of a value that holds others: a container of the model, or a record, the one of a tagged union included. `undefined` for a type
- * of any other value. */
-function containerKind(type: TsirType, ctx: DeclarationScope): "array" | "tuple" | "set" | "map" | "fn" | "record" | undefined {
+/** The Lean type of a value the model does not see into: `{}`, and a value of a library that has no carrier of its own. */
+const UNINTERPRETED = "TsLean.TslValue"
+
+/** The kind of a value whose type a claim can take to another kind ({@link claimsAnotherKind}): a container of the model; a record, the one
+ * of a tagged union included; and a value of a library type or an opaque one, by its carrier. That is the one of its own model (a `Date`,
+ * an `Effect`, whatever its type arguments), or the one all others share, `{}` included: a guard that narrows between two of those leaves
+ * the value as it is. `undefined` for a type of any other value: a primitive, a union of kinds, and the carrier of `unknown`, which is
+ * inspected at run time. */
+function valueKind(type: TsirType, ctx: DeclarationScope): string | undefined {
   if (type.k === "array" || type.k === "tuple" || type.k === "set" || type.k === "map" || type.k === "fn") return type.k
+  if (type.k === "lib" || (type.k === "opaque" && !isUnknownType(type))) return tyOf(type, ctx) === UNINTERPRETED ? UNINTERPRETED : typeName(type, ctx)
   return recordsOf(type, declsOf(ctx)).length > 0 ? "record" : undefined
 }
 
@@ -3984,9 +3991,10 @@ function hasProperty(type: TsirType, name: string, ctx: DeclarationScope): boole
   return name === "length" && lengthRowOf(type, ctx) !== undefined
 }
 
-/** What a refusal calls the type `type`: the name it is declared by, or its kind. */
+/** What a refusal calls the type `type`: the name it is declared by (the id of its model for a library type), or its kind. */
 function typeName(type: TsirType, ctx: DeclarationScope): string {
   if (type.k === "ref") return resolveDecl(type, declsOf(ctx))?.name ?? type.k
+  if (type.k === "lib") return type.model
   if (type.k !== "opaque") return type.k
   return type.origin.k === "package" ? type.origin.export : type.origin.name
 }

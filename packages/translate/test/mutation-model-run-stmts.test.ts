@@ -37,8 +37,9 @@ describe("bindings and assignments", () => {
   })
   it("`o.a.b = v` updates the whole value of the root local", () => {
     const o = objectOf({ a: objectOf({ b: lit(1), c: lit(2) }) })
-    expect(body([letOf("o", o), assign(place({ k: "field", base: place({ k: "field", base: L("o"), name: "a" }), name: "b" }), lit(5)), ret(local("o"))])).toBe(`{a: {b: 5, c: 2}}`)
-    expect(body([letOf("o", o, recordT({ a: recordT({ b: NUM, c: NUM }), d: NUM })), assign(place({ k: "field", base: L("o"), name: "d" }), lit(5)), ret(local("o"))])).toBe(`{a: {b: 1, c: 2}, d: 5}`)
+    expect(body([letOf("o", o), assign(place({ k: "field", base: place({ k: "field", base: L("o"), name: "a" }), name: "b" }), lit(5)), ret(local("o", o.type))])).toBe(`{a: {b: 5, c: 2}}`)
+    const wide = recordT({ a: recordT({ b: NUM, c: NUM }), d: NUM })
+    expect(body([letOf("o", o, wide), assign(place({ k: "field", base: L("o"), name: "d" }), lit(5)), ret(local("o", wide))])).toBe(`{a: {b: 1, c: 2}, d: 5}`)
   })
   it("assignments the run has no row for are undecided", () => {
     expect(body([letOf("a", nums(1)), assign(place({ k: "index", base: L("a"), index: lit(0) }), lit(2)), ret(lit(0))])).toBe("undecided: an assignment to an array element")

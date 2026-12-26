@@ -55,3 +55,6 @@ export const constantKind: string = isText(K) ? typeof K : "no"
 export const constantTest: boolean = isText(K) ? typeof K === "string" : true
 export const constantTruth: boolean = isText(K) ? !K : true
 export const constantList: boolean = isList(K) ? Array.isArray(K) : true
+/** `{}` holds any value, so its kind is not known, and only a nil test has an answer (T-P6-251). */
+export function anyNil(x: {} | undefined): boolean { const q = (y: {} | undefined): y is string | undefined => true; return q(x) ? x === undefined : true }
+export function anyPresent(x: {}): boolean { const q = (y: {}): y is Date => true; return q(x) ? x === undefined : true }
