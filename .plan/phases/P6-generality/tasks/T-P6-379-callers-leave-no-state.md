@@ -3,7 +3,7 @@ id: T-P6-379
 title: "The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf200-impl-T-P6-379
 claimed_at: 2026-12-26T20:11Z
 size: S

@@ -3,10 +3,9 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
-import type { Call } from "./fixtures/unsound-programs/outside/call.ts"
 import { REPO } from "./support/lean-probe.ts"
-import { aloneFile, answeredExternals, evaluate, exportedFunctions, inNode, judge, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
-import type { Extracted, NodeOutcome, Row, Run } from "./support/unsound-programs.ts"
+import { aloneFile, answeredExternals, callsOf, evaluate, exportedFunctions, inNode, judge, load, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
+import type { Extracted, NodeOutcome, OutsideCall, Row, Run } from "./support/unsound-programs.ts"
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
 // gives Node's value, on every commit. `fixtures/README.md` says where they come from. No program is excused here: one whose
@@ -19,32 +18,36 @@ const SHARED = "lib.ts"
 const EXPECTED = JSON.parse(readFileSync(join(REPO, DIR, "expected-failures.json"), "utf8")) as Record<string, readonly string[]>
 const suite = readSuite(DIR)
 
+/** A run that Node has still to do. */
+type Program = Omit<Run, "node"> & Pick<OutsideCall, "breaks" | "node">
+
+let programs: readonly Program[]
 let extracted: Extracted
 let rows: readonly Row[]
 /** Every function that an accepted run reaches. */
 let run: ReadonlySet<string>
 
-const load = (path: string): Promise<Record<string, unknown>> => import(pathToFileURL(join(REPO, DIR, path)).href) as Promise<Record<string, unknown>>
-
-/** Each exported function that takes nothing, run by Node. A module that throws while it loads throws at each of its functions. */
-async function closedRuns(): Promise<readonly Run[]> {
-  const runs: Run[] = []
+/** Each exported function that takes nothing. A module that throws while it loads throws at each of its functions. */
+async function closedPrograms(): Promise<readonly Program[]> {
+  const closed: Program[] = []
   for (const [file, statements] of suite.files) {
-    const module = await load(`src/${file}`).catch((error: unknown) => ({ error }))
+    const path = `${DIR}/src/${file}`
+    const module = await load<Record<string, unknown>>(path).catch(() => undefined)
     for (const name of exportedFunctions(statements)) {
-      const f = "error" in module ? () => { throw module.error } : (module as Record<string, unknown>)[name]
+      const f = module === undefined ? () => undefined : module[name]
       if (typeof f !== "function") throw new Error(`${file}#${name} is no function`)
-      if (f.length === 0) runs.push({ key: `${file}#${name}`, file, name, node: await inNode(() => f()) })
+      if (f.length === 0) closed.push({ key: `${file}#${name}`, file, name, node: () => inNode<Record<string, () => unknown>>(path, (m) => m[name]!()) })
     }
   }
-  return runs
+  return closed
 }
 
+const ranByNode = (all: readonly Program[]) => Promise.all(all.map(async (p) => ({ ...p, node: await p.node() })))
+
 beforeAll(async () => {
-  const closed = await closedRuns()
-  const { CALLS } = (await load("outside/callers.ts")) as { readonly CALLS: readonly Call[] }
-  const calls = await Promise.all(CALLS.map(async (c) => ({ ...c, key: `${c.file}#${c.name} called`, node: await inNode(c.node) })))
-  const runs: readonly (Run & Pick<Call, "breaks">)[] = [...closed, ...calls]
+  const closed = await closedPrograms()
+  programs = [...closed, ...(await callsOf(`${DIR}/outside/callers.ts`))]
+  const runs = await ranByNode(programs)
   expect(new Set(runs.map((r) => r.key)).size).toBe(runs.length)
   extracted = await translated(join(DIR, "tsconfig.json"), REPO)
   run = new Set(runs.filter((r) => extracted.declaration(r.file, r.name) !== undefined).flatMap((r) => [...reachOf(suite, r.file, r.name)]))
@@ -53,7 +56,7 @@ beforeAll(async () => {
   let alone: Awaited<ReturnType<typeof evaluate>>
   try {
     const each = await translated(join(project.root, "tsconfig.json"), project.root)
-    alone = await evaluate(each, closed.filter((r) => r.file !== SHARED).map((r) => ({ ...r, file: aloneFile(r.file, r.name) })), "UnsoundAlone")
+    alone = await evaluate(each, runs.slice(0, closed.length).filter((r) => r.file !== SHARED).map((r) => ({ ...r, file: aloneFile(r.file, r.name) })), "UnsoundAlone")
   } finally {
     project.remove()
   }
@@ -81,6 +84,19 @@ describe("the programs whose type says something false", () => {
     const closed = rows.filter((r) => !r.key.endsWith(" called") && !r.key.startsWith(`${SHARED}#`))
     expect(closed.length).toBeGreaterThan(400)
     expect(closed.filter((r) => r.alone === undefined || r.alone === r.together).map((r) => r.key)).toEqual([])
+  })
+
+  it("each program and each caller gives the same answer when all of them run again, in the other order", async () => {
+    const again = await ranByNode([...programs].reverse())
+    expect(again.reverse().map((r) => [r.key, r.node])).toEqual(rows.map((r) => [r.key, r.node]))
+  })
+
+  it("a run whose outcome is no value of the model is an error, and the runs after it take place", async () => {
+    type Z1 = { readonly leak: () => { v: number } }
+    const write = (m: Z1): number => ++m.leak().v
+    const runs = [inNode<Z1>(`${DIR}/src/z1.ts`, write), inNode<Z1>(`${DIR}/src/z1.ts`, () => { throw write }), inNode<Z1>(`${DIR}/src/z1.ts`, write)]
+    const one = { status: "fulfilled", value: { k: "ok", value: { k: "int", digits: "1" } } }
+    expect(await Promise.allSettled(runs)).toEqual([one, { status: "rejected", reason: expect.any(Error) }, one])
   })
 
   it("every exported function that is accepted is run", () => {

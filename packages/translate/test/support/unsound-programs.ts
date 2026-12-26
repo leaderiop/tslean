@@ -1,13 +1,16 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { idName, resolveShared, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TslValue, TsirModule } from "@ts-lean/tsir"
+import { vi } from "vitest"
 import { compareValues, parseLeanLine } from "../../../drt/src/compare.ts"
 import type { LeanAnswer } from "../../../drt/src/compare.ts"
 import { extractTypeValid } from "../../../front/src/extract.ts"
 import { translate } from "../../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../../src/translation.ts"
+import type { Call } from "../fixtures/unsound-programs/outside/call.ts"
 import { REPO, lean } from "./lean-probe.ts"
 
 /** T-P6-309: runs a directory of programs whose TypeScript type says something false, and judges each one: it is refused, it
@@ -132,10 +135,37 @@ export type NodeOutcome = { readonly k: "ok"; readonly value: TslValue } | { rea
 
 const codec = valueCodec(typeTable([]))
 
-/** What `call` does in Node. */
-export async function inNode(call: () => unknown): Promise<NodeOutcome> {
+/** The module at `path`, from the root of the repository. */
+export const load = <M>(path: string): Promise<M> => import(pathToFileURL(join(REPO, path)).href) as Promise<M>
+
+/** Settled when the run that was asked for last has ended. */
+let last: Promise<unknown> = Promise.resolve()
+
+/** What `call` does in Node with the module at `path`. Each run has modules of its own: a program may write to an object of its
+ * module, and the test files of one worker share what `import()` loaded (`isolate: false`), so a second run would start from
+ * what the first one left. The runs take turns, since two that load at the same time would share modules again. */
+export function inNode<M>(path: string, call: (module: M) => unknown): Promise<NodeOutcome> {
+  const run = last.then(() => outcomeOf(async () => {
+    vi.resetModules()
+    return call(await load<M>(path))
+  }))
+  last = Promise.allSettled([run])
+  return run
+}
+
+/** A call from outside the project. Only `node` runs it, in modules of its own. */
+export type OutsideCall = Omit<Call, "node"> & { readonly key: string; readonly node: () => Promise<NodeOutcome> }
+
+/** The calls of a module that exports `CALLS`. */
+export async function callsOf(path: string): Promise<readonly OutsideCall[]> {
+  type Callers = { readonly CALLS: readonly Call[] }
+  const { CALLS } = await load<Callers>(path)
+  return CALLS.map((c, i) => ({ ...c, key: `${c.file}#${c.name} called`, node: () => inNode<Callers>(path, (callers) => callers.CALLS[i]!.node()) }))
+}
+
+async function outcomeOf(run: () => Promise<unknown>): Promise<NodeOutcome> {
   try {
-    return { k: "ok", value: codec.encodeUntyped(await call()) }
+    return { k: "ok", value: codec.encodeUntyped(await run()) }
   } catch (error) {
     if (error instanceof Error) return { k: "threw", name: error.name, value: codec.encodeUntyped({ name: error.name, message: error.message }) }
     return { k: "threw", name: typeof error, value: codec.encodeUntyped(error) }
