@@ -213,15 +213,27 @@ const LEAN_KEYWORDS = new Set(["let", "mut", "fun", "do", "if", "then", "else", 
 /** The completion proof of a module constant (`funs.ts#emitConstant`). Its words are the syntax of a tactic, not identifiers: a
  * declaration or a local named `decide`, `kernel` or `by` does not capture them (`constant-long-text.test.ts`, `proofWords`). Only
  * this exact text is left out, so the same words anywhere else are judged. */
-const COMPLETION_PROOF = "(by decide +kernel)"
+const COMPLETION_PROOF = /\(by decide \+kernel\)/
 
-/** Tokens of emitted Lean with comments and string literals removed: each is
- * an identifier (`«…»` kept whole) with whether it follows a `.` (a
+/** One component of a Lean name: quoted (`«…»`, which may hold any text but `»`) or plain. */
+const COMPONENT = "(?:«[^»]*»|[\\p{L}_][\\p{L}\\p{N}_'!?]*)"
+
+/** What is read whole in emitted Lean: a quoted name, a string literal, a comment and {@link COMPLETION_PROOF}. */
+const LEXEME = new RegExp(`«[^»]*»|"(?:[^"\\\\]|\\\\[\\s\\S])*"|--[^\\n]*|/-[\\s\\S]*?-/|${COMPLETION_PROOF.source}`, "g")
+
+/** Emitted Lean with its quoted names kept, its string literals emptied, and without its comments and completion proofs. The
+ * name of a generic instance holds its type arguments (`«lit__lit("a -- b")»`), so it may hold a quote or the mark of a
+ * comment, as a string may hold that mark or a `«`: the text is read once, and what opens first decides (T-P6-309). */
+const codeOf = (text: string): string =>
+  text.replace(LEXEME, (part) => (part.startsWith("«") ? part : part.startsWith('"') ? '""' : " "))
+
+/** Tokens of emitted Lean, read by {@link codeOf}: each is an identifier
+ * (`«…»` kept whole) with whether it follows a `.` (a
  * projection or a qualified name's tail, never a variable). */
 function tokens(text: string): { readonly name: string; readonly dotted: boolean; readonly field: boolean }[] {
-  const clean = text.replaceAll(COMPLETION_PROOF, "").replace(/--[^\n]*/g, "").replace(/\/-[\s\S]*?-\//g, "").replace(/"(?:[^"\\]|\\.)*"/g, '""')
+  const clean = codeOf(text)
   const out: { name: string; dotted: boolean; field: boolean }[] = []
-  const re = /«[^»]*»|[\p{L}_][\p{L}\p{N}_'!?]*(?:\.(?:«[^»]*»|[\p{L}_][\p{L}\p{N}_'!?]*))*/gu
+  const re = new RegExp(`«[^»]*»|${COMPONENT}(?:\\.${COMPONENT})*`, "gu")
   for (let m = re.exec(clean); m !== null; m = re.exec(clean)) {
     const before = clean[m.index - 1]
     // A structure-instance field (`{ f := v }`, `{ b with f := v }`) is a
@@ -238,12 +250,15 @@ function tokens(text: string): { readonly name: string; readonly dotted: boolean
  * `let (a, b) ←`, `let x :: rest :=`, `fun (x : T)`, `fun x =>`, `fun () =>`,
  * `for x in`, `| .ret x`, `| some x, some y`, `| some x =>`. */
 function binders(text: string): string[] {
-  const clean = text.replace(/--[^\n]*/g, "")
+  // The patterns below read the punctuation between the names, so a quoted name stands as its number: what it holds
+  // (`«f__lit("let x := 1")»`) introduces nothing, and a `=` in the name of a type ends no annotation.
+  const quoted: string[] = []
+  const clean = codeOf(text).replace(/«[^»]*»/g, (name) => `«${quoted.push(name) - 1}»`)
   const out: string[] = []
-  const id = "(«[^»]*»|[\\p{L}_][\\p{L}\\p{N}_']*)"
+  const id = `(${COMPONENT})`
   const add = (source: RegExp): void => {
     const re = new RegExp(source.source, "gu")
-    for (const m of clean.matchAll(re)) for (const g of m.slice(1)) if (g !== undefined) out.push(g)
+    for (const m of clean.matchAll(re)) for (const g of m.slice(1)) if (g !== undefined) out.push(g.startsWith("«") ? quoted[Number(g.slice(1, -1))]! : g)
   }
   add(new RegExp(`let (?:mut )?${id}(?: :[^=←]*)? (?:←|:=)`, "g"))
   add(new RegExp(`let \\(${id}, ${id}\\) ←`, "g"))
@@ -258,6 +273,10 @@ function binders(text: string): string[] {
   return out
 }
 
+/** The first component of every name `text`, declarations of a module, declares. */
+const declaredHeads = (text: string): ReadonlySet<string> =>
+  new Set([...codeOf(text).matchAll(new RegExp(`^\\s*(?:structure|abbrev|inductive|opaque|def) (${COMPONENT})`, "gmu"))].map((m) => m[1]!))
+
 interface Checked {
   readonly declarations: number
   readonly invented: number
@@ -271,7 +290,7 @@ function checkModule(mod: TsirModule, translation: Translation, problems: string
   const text = translation.files[identity.file]!
   const lines = text.split("\n")
   const typeBlock = lines.slice(lines.findIndex((l) => l.startsWith("namespace ")) + 2, lines.indexOf(`end ${identity.lean}`)).join("\n")
-  const typeNames = new Set(typeBlock.match(/(?<=^|\n)\s*(?:structure|abbrev|inductive|opaque|def) ([^\s]+)/g)?.map((m) => m.trim().split(/\s+/)[1]!.split(".")[0]!) ?? [])
+  const typeNames = declaredHeads(typeBlock)
   const moduleNames = declarationNames(null, mod, DEFAULT_LEAN_ROOT)
   let declarations = 0
   let inventedCount = 0
@@ -280,7 +299,7 @@ function checkModule(mod: TsirModule, translation: Translation, problems: string
     declarations++
     inventedCount += outcome.invented.length
     const chunk = declarationLines(translation, outcome, text).join("\n")
-    const head = /^\s*def ([^\s]+)/.exec(chunk)
+    const head = new RegExp(`^\\s*def (${COMPONENT}(?:\\.${COMPONENT})*)`, "u").exec(chunk)
     if (head === null) {
       problems.push(`${label} ${outcome.id}: its text starts with no \`def\`, so no name of it is judged`)
       continue
@@ -404,6 +423,77 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
     // The vocabulary can only be hit by an exact spelling; `Record_X` bases
     // (a function named so) still get names.
     expect(supply([])("Record_X")).toBe("Record_X_1")
+  })
+
+  describe("a quoted name, a string and a comment are read in one pass (T-P6-309)", () => {
+    const names = (text: string): readonly string[] => tokens(text).map((t) => t.name)
+
+    it.each([
+      ["a quoted name that holds a string", 'f «lit("a")» b', ["f", '«lit("a")»', "b"]],
+      ["one that holds a string with a quote in it", 'f «lit("a\\"b")» b', ["f", '«lit("a\\"b")»', "b"]],
+      ["one that holds the mark of a line comment", "f «a -- b» c", ["f", "«a -- b»", "c"]],
+      ["one that holds the marks of a block comment", "f «a /- b» c «d -/ e» g", ["f", "«a /- b»", "c", "«d -/ e»", "g"]],
+      ["one that holds the proof of a constant", "f «(by decide +kernel)» c", ["f", "«(by decide +kernel)»", "c"]],
+      ["the proof of a constant", "f (by decide +kernel) c (by decide)", ["f", "c", "by", "decide"]],
+      ["a string that holds the mark of a line comment", 'f "a -- b" c', ["f", "c"]],
+      ["a string that holds the marks of a block comment", 'f "a /- b" c "d -/ e" g', ["f", "c", "g"]],
+      ["a string that holds a quoted name, whole or in part", 'f "«a»" b "«" c "»" d', ["f", "b", "c", "d"]],
+      ["a string that holds a quote", 'f "a \\" b" c', ["f", "c"]],
+      ["a line comment that holds a quote and a `«`", 'f -- a " b « c\ng "h" i', ["f", "g", "i"]],
+      ["a block comment that holds a quote, a `«` and a line comment", 'f /- a " b « c\n-- d -/ g "h" i', ["f", "g", "i"]],
+    ])("tokens: %s", (_, text, expected) => {
+      expect(names(text)).toEqual(expected)
+    })
+
+    it.each([
+      ["a quoted name that holds the mark of a line comment", 'let «a -- b» := f\nlet c ← g', ["«a -- b»", "c"]],
+      ["a quoted name that holds a binder", 'g «f("let x := 1; fun y => for z in")» a', []],
+      ["a type with a quoted name that holds a `=`", 'let x : «T("a=b")» := f', ["x"]],
+      ["a string that holds the mark of a line comment, before a binder", 'f "a -- b"; let c := g', ["c"]],
+      ["a string that holds a binder", 'f "let x := 1"', []],
+      ["a comment that holds a binder", "f /- let x := 1 -/ g -- let y := 2", []],
+      ["two quoted names of one pattern", "| some «a.b», some «c d» => e", ["«a.b»", "«c d»"]],
+      ["a plain name with a mark", "let x? := f", ["x?"]],
+    ])("binders: %s", (_, text, expected) => {
+      expect(binders(text)).toEqual(expected)
+    })
+
+    it("the names a module declares", () => {
+      const text = 'structure Record_P where\ndef Union_U.«tsAs_b c» := x\n  def «f("a b.c")» := y\n/- a comment\nstructure Word -/\ndef g := z'
+      expect([...declaredHeads(text)]).toEqual(["Record_P", "Union_U", '«f("a b.c")»', "g"])
+    })
+
+    it("over a generic instance whose type argument is a hard text: the emission is right, and a wrong name in it is reported", { timeout: 600000 }, async () => {
+      const path = "packages/translate/test/fixtures/unsound-programs/src/h19.ts"
+      const { program } = await extractTypeValid("packages/translate/test/fixtures/unsound-programs/tsconfig.json", { repoRoot: REPO })
+      const lib = "packages/translate/test/fixtures/unsound-programs/src/lib.ts"
+      const modules = program.modules.filter((m) => m.path === path || m.path === lib)
+      const judged = (instance: string, edit: (text: string) => string = (text) => text): { readonly text: string; readonly problems: readonly string[] } => {
+        // The instance of `lit("a")` under another type argument, in every place its id stands.
+        const asText = (s: string): string => JSON.stringify(s).slice(1, -1)
+        const renamed = JSON.parse(JSON.stringify(modules).replaceAll(asText('lit__lit("a")'), asText(instance))) as TsirModule[]
+        const translation = translateWith(renamed)
+        const file = translation.modules.get(path)!.file
+        const text = edit(translation.files[file]!)
+        const problems: string[] = []
+        checkModule(renamed.find((m) => m.path === path)!, { ...translation, files: { ...translation.files, [file]: text } }, problems, "h19")
+        return { text, problems }
+      }
+      for (const instance of ['lit__lit("a")', 'lit__lit("a -- b")', 'lit__lit("a /- b")', 'lit__lit("let x := 1")', 'lit__lit("fun q => q")']) {
+        const { text, problems } = judged(instance)
+        expect(text, instance).toContain(`def «${instance}»`)
+        expect(problems, instance).toEqual([])
+        // Its two calls, written with one component (a qualified name is not judged), name another instance: the name
+        // differs from the right one only inside the string, after the mark of a comment where it holds one.
+        const wrong = `${instance.slice(0, -2)}!")`
+        const after = judged(instance, (t) => t.replace(/[\w.]+\.(«[^»]*»)/g, (whole, name: string) => (name === `«${instance}»` ? `«${wrong}»` : whole)))
+        expect(after.problems, instance).toHaveLength(2)
+        for (const problem of after.problems) expect(problem).toContain(`free identifier \`«${wrong}»\` is not source`)
+        // A wrong name in the instance itself is reported under its whole name.
+        const inside = judged(instance, (t) => t.replace(`def «${instance}»`, `def «${instance}» wrongName`))
+        expect(inside.problems, instance).toEqual([`h19 «${instance}»: free identifier \`wrongName\` is not source, invented, closed or vocabulary`])
+      }
+    })
   })
 
   it("over every TSIR golden of the corpus, and adversarially respelled", { timeout: 600000 }, () => {
