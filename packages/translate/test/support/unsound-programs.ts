@@ -399,7 +399,8 @@ export function judge(node: NodeOutcome, lean: LeanOutcome): Fault | undefined {
     case "rejected":
       return "rejected by Lean"
     case "open":
-      return lean.answers.some((a) => agrees(node, a)) ? undefined : "false statement"
+      // Every answer leads to a fault of the model: that is the outcome, as for a term with no external.
+      return lean.answers.some((a) => agrees(node, a)) || lean.answers.every((a) => a.k === "fail") ? undefined : "false statement"
     case "answer": {
       const { answer } = lean
       if (answer.k === "fail") return undefined
@@ -451,3 +452,7 @@ export function wrongRows(rows: readonly Row[], expected: Readonly<Record<string
     passing: listed.filter((l) => !wrongKeys.has(l.key)).map((l) => `${l.task}: ${l.key}`),
   }
 }
+
+/** The tasks of `expected` that are closed or do not exist. A program waits for a task that somebody will do. */
+export const closedTasks = (expected: Readonly<Record<string, unknown>>, status: ReadonlyMap<string, string>): readonly string[] =>
+  Object.keys(expected).filter((id) => !["todo", "claimed", "in-progress", "review", "blocked"].includes(status.get(id) ?? "unknown"))

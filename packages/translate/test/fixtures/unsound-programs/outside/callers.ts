@@ -13,7 +13,7 @@ import { v3, v4, v9 } from "../src/r3.ts"
 import { t5 } from "../src/r5.ts"
 import { g1, g2, g3, g4, g5, lk, w1 } from "../src/r6.ts"
 import { o4, o5, o6, readCfg, readTab, cfg, tab } from "../src/r8.ts"
-import { hasC } from "../src/s03.ts"
+import { hasC, lenB } from "../src/s03.ts"
 import { gap, twice, voidCb, readCfgN, cfg as cfgN } from "../src/s11.ts"
 import { leak, za, zb, zc, zd, ze, zg, zh, zi, zj, zn } from "../src/z1.ts"
 import { y4, y5, y6, y7, y8, y9, y10, y11, y12 } from "../src/z2.ts"
@@ -62,6 +62,7 @@ export const CALLS: readonly Call[] = [
   { file: "r8.ts", name: "readTab", args: [], node: () => { tab.push(2); return readTab() } },
   { file: "s11.ts", name: "readCfgN", args: [], node: () => { cfgN.n = 9; return readCfgN() } },
   { file: "s03.ts", name: "hasC", args: [{ a: 0, c: undefined }], node: () => hasC({ a: 0, c: undefined }) },
+  { file: "s03.ts", name: "lenB", args: [{ b: "s" }], node: () => lenB({ b: "s" }) },
   { file: "n01.ts", name: "chainIndex", args: [{ a: [] }], node: () => chainIndex({ a: [] }) },
   { file: "r6.ts", name: "g1", lean: "(fun _ => pure (.int 0))", breaks: { assumption: "a:function-input.g1.", says: /state it keeps/ }, node: () => { let c = 0; return g1(() => c++) } },
   { file: "r6.ts", name: "g3", lean: "{ v := .int 1 } [.int 1] (fun _ => pure (.int 0))", node: () => { const o = { v: 1 }; return g3(o, [1], () => { o.v = 5; return 0 }) } },

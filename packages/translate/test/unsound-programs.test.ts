@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { Call } from "./fixtures/unsound-programs/outside/call.ts"
 import { REPO } from "./support/lean-probe.ts"
-import { aloneFile, evaluate, exportedFunctions, inNode, judge, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
+import { aloneFile, answeredExternals, closedTasks, evaluate, exportedFunctions, inNode, judge, reachOf, readSuite, sliceOf, statementsOf, translated, verdictOf, wrongRows, writeAlone } from "./support/unsound-programs.ts"
 import type { Extracted, NodeOutcome, Row, Run } from "./support/unsound-programs.ts"
 
 // T-P6-309 (KPI TSL-S2): the programs whose TypeScript type says something false. Each one is refused, leaves the model, or
@@ -84,7 +84,7 @@ describe("the programs whose type says something false", () => {
       const text = readFileSync(join(REPO, file), "utf8")
       status.set(/^id: "?([\w-]+)/m.exec(text)?.[1] ?? file, /^status: "?([\w-]+)/m.exec(text)?.[1] ?? "none")
     }
-    expect(Object.keys(EXPECTED).filter((id) => !["todo", "claimed", "in-progress", "review", "blocked"].includes(status.get(id) ?? "unknown")), "tasks that are closed or do not exist").toEqual([])
+    expect(closedTasks(EXPECTED, status), "tasks that are closed or do not exist").toEqual([])
   })
 
   it("every exported function that is accepted is run", () => {
@@ -118,6 +118,9 @@ describe("the judge", () => {
   it("a program with an external is right when some answer of the external gives Node's value", () => {
     expect(judge(int(1), { k: "open", answers: [lean(2), lean(1)] })).toBeUndefined()
     expect(judge(int(1), { k: "open", answers: [lean(2), lean(3)] })).toBe("false statement")
+    const fault = { k: "fail", reason: "modelIncompleteness" } as const
+    expect(judge(int(1), { k: "open", answers: [fault, fault] })).toBeUndefined()
+    expect(judge(int(1), { k: "open", answers: [fault, lean(2)] })).toBe("false statement")
   })
 
   it("a changed program that gives another value than Lean is a fault, in the row of a real run", () => {
@@ -149,6 +152,25 @@ describe("the judge", () => {
     expect(wrongRows([{ ...row, node: int(2) }], { T: ["a"] })).toEqual({ unlisted: [], passing: ["T: a"] })
     expect(wrongRows([row], { T: ["a", "b"] })).toEqual({ unlisted: [], passing: ["T: b"] })
     expect(() => wrongRows([row], { T: ["a"], U: ["a"] })).toThrow("listed twice")
+    const status = new Map([["T-1", "todo"], ["T-2", "done"], ["T-3", "review"], ["T-4", "dropped"]])
+    expect(closedTasks({ "T-1": [], "T-2": [], "T-3": [], "T-4": [], "T-5": [] }, status)).toEqual(["T-2", "T-4", "T-5"])
+  })
+
+  it("the answer of an external may depend on its name and on each operand, and no external keeps its `opaque`", () => {
+    expect(answeredExternals("opaque ext_f {ε : Type} {α0 : Type} (p0 : α0) (p1 : TsLean.JsNum) : TsLean.JsResult ε α0")).toBe(
+      'def ext_f {ε : Type} {α0 : Type} (p0 : α0) (p1 : TsLean.JsNum) [UnsoundPrograms.Tell α0] [UnsoundPrograms.Answer α0] : TsLean.JsResult ε α0 := UnsoundPrograms.answer (some p0) ["ext_f", UnsoundPrograms.Tell.tell p0, UnsoundPrograms.Tell.tell p1]',
+    )
+    expect(() => answeredExternals("opaque ext_f : TsLean.JsNum")).toThrow("an external of another form")
+  })
+
+  it("the check step runs this file and passes its exit code on", async () => {
+    const step = (await import(pathToFileURL(join(REPO, "scripts/check-steps/89-unsound-programs.mjs")).href)) as { readonly run: (o: { readonly spawn: (node: string, argv: readonly string[]) => object }) => number }
+    const argv: string[] = []
+    expect(step.run({ spawn: (_node, a) => (argv.push(...a), { status: 1 }) })).toBe(1)
+    expect(argv.at(-1)).toBe("packages/translate/test/unsound-programs.test.ts")
+    expect(step.run({ spawn: () => ({ status: 0 }) })).toBe(0)
+    expect(step.run({ spawn: () => ({ status: null }) })).toBe(1)
+    expect(() => step.run({ spawn: () => ({ error: new Error("no vitest") }) })).toThrow("no vitest")
   })
 })
 
