@@ -54,7 +54,7 @@ describe("the files a program can read are found without TypeScript", () => {
       "app/tsconfig.json": CONFIG, "app/input.ts": `import "@s/lib"`,
       "node_modules/@s/lib/package.json": `{ "version": "1.0.0", "dependencies": { "dep": "*" }, "peerDependencies": { "peer": "*" }, "optionalDependencies": { "opt": "*" }, "devDependencies": { "dev": "*" } }`,
       "node_modules/@types/s__lib/package.json": `{ "version": "1.0.1", "dependencies": { "@types/deep": "*" } }`,
-      "node_modules/dep/package.json": `{ "version": "2.0.0", "dependencies": { "@s/lib": "*" } }`, "node_modules/@s/lib/node_modules/dep/package.json": `{ "version": "2.0.1" }`,
+      "node_modules/dep/package.json": `{ "version": "2.0.0", "dependencies": { "@s/lib": "*" } }`, "node_modules/@s/lib/node_modules/dep/package.json": `{ "version": "2.0.1", "dependencies": { "@s/lib": "*" } }`,
       "node_modules/peer/package.json": `{ "version": "3.0.0" }`, "node_modules/@types/deep/package.json": `{ "version": "4.0.0" }`, "node_modules/dev/package.json": `{ "version": "5.0.0" }`,
     }, ["app/input.ts", "app/tsconfig.json"], ["@s/lib@1.0.0", "@types/deep@4.0.0", "@types/s__lib@1.0.1", "dep@2.0.1", "opt@absent", "peer@3.0.0"]],
     ["its own `files`, when the base it extends selects nothing", { "app/tsconfig.json": `{ "extends": "./base.json", "files": ["input.ts"] }`, "app/base.json": "{}", "app/input.ts": "", "app/other.ts": "" }, ["app/base.json", "app/input.ts", "app/tsconfig.json"]],
@@ -74,6 +74,15 @@ describe("the files a program can read are found without TypeScript", () => {
     expect(found.outside).toEqual([join(outer, "outside.ts")])
     const wide = tree({ "root/tsconfig.json": `{ "include": ["../beside"] }`, "beside/b.ts": "" })
     expect(programInputs("tsconfig.json", join(wide, "root")).outside).toEqual([join(wide, "beside/b.ts")])
+  })
+
+  it("looks for what a linked package depends on beside its real place, and for no package above the root", () => {
+    const outer = tree({
+      "root/tsconfig.json": CONFIG, "root/input.ts": `import "p"\nimport "above"`, "node_modules/above/package.json": `{ "version": "9.0.0" }`,
+      "root/node_modules/.store/p/node_modules/p/package.json": `{ "version": "1.0.0", "dependencies": { "q": "*" } }`, "root/node_modules/.store/p/node_modules/q/package.json": `{ "version": "2.0.0" }`,
+    })
+    symlinkSync(join(outer, "root/node_modules/.store/p/node_modules/p"), join(outer, "root/node_modules/p"))
+    expect(programInputs("tsconfig.json", join(outer, "root")).packages).toEqual(["above@absent", "p@1.0.0", "q@2.0.0"])
   })
 
   it("refuses a symbolic link among them, and leaves node_modules alone", () => {
@@ -163,10 +172,10 @@ describe("the name of a recording is the content of its program", () => {
       for (const [file, text] of Object.entries({ "in/tsconfig.json": CONFIG, "in/input.ts": "", ...files })) writeFileSync(join(root, file), text.replace("<here>", join(root, "in")))
       return programRequest("tsconfig.json", { root: join(root, "in") })
     }
-    expect(request({ "in/input.ts": `import "<here>/a.ts"` })).toThrow(/^input\.ts of tsconfig\.json names .* by its absolute path/)
+    expect(request({ "in/input.ts": `import "<here>/a.ts"` })).toThrow(/^input\.ts of tsconfig\.json names .*\/in by its absolute path/)
     expect(request({ "in/input.ts": `// ${REPO}` })).toThrow(`names ${REPO} by its absolute path`)
     expect(request({ "in/input.ts": `import "../out.ts"`, "out.ts": "" })).toThrow(/names .*\/out\.ts outside its root/)
-    expect(request({ "in/input.ts": `// ${REPO}-other` })).not.toThrow()
+    expect(request({ "in/input.ts": `// ${REPO}-other and ${REPO}.old` })).not.toThrow()
   })
 })
 

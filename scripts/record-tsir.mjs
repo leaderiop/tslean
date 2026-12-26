@@ -232,7 +232,7 @@ export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = de
     const again = `Make it again with\n    ${RECORD_COMMAND} ${request === undefined ? tests[0] : "--all"}`
     try {
       const { text, request: own } = readRecording(directory, name)
-      held.push({ name, tests, request: request ?? own, text, again })
+      held.push({ name, tests, request: own, text, again })
     } catch (error) {
       problems.push(`stale recording ${inDirectory(directory, recordingFile(name))} for ${tests.join(", ")}: ${error.message}. ${again}`)
     }

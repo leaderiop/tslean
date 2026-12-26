@@ -155,6 +155,10 @@ it("a test file run by the script makes its recording and its list, the same as 
 
 it("after a red run the list keeps what it had, and a recording that cannot be read is made again", { timeout: 120_000 }, () => {
   const dir = copy()
+  const foreign = "requests/translate/unnamed-union-across-modules.json"
+  const foreignFile = join(dir, recordingFile(recordingName((JSON.parse(readFileSync(join(DIRECTORY, foreign), "utf8")) as ReturnType<typeof programRequest>[])[0]!)))
+  copyFileSync(join(DIRECTORY, foreign), join(dir, foreign))
+  writeFileSync(foreignFile, "damaged too")
   const run = () => spawnSync(process.execPath, ["scripts/record-tsir.mjs", TEST, "--directory", dir, "--jobs", "1"], { cwd: REPO, encoding: "utf8" })
   const good = text(dir)
   const other = { tsconfig: "packages/translate/test/fixtures/loops/tsconfig.json" }
@@ -167,6 +171,7 @@ it("after a red run the list keeps what it had, and a recording that cannot be r
   writeFileSync(join(dir, recordingFile(NAME)), "damaged")
   expect(run().status).toBe(0)
   expect(text(dir)).toBe(good)
+  expect(readFileSync(foreignFile, "utf8"), "the recording of another test is not this run's").toBe("damaged too")
   expect(JSON.parse(readFileSync(join(dir, LIST), "utf8"))).toEqual([{ tsconfig: CONFIG }])
 })
 
@@ -209,6 +214,9 @@ describe("what is recorded", { timeout: 120_000 }, () => {
     expect(await record(program(files)())).toBe(first)
     expect(decodeRecording(first).recording).toMatchObject({ result: { outcomes: [{ decl: "v:input.ts#f", status: "extracted" }] } })
     expect(first).not.toContain(tmpdir())
+    // all of its files are in its name, so it may read one in a way no scan finds
+    const own = { ...files, "package.json": `{ "type": "module", "imports": { "#b": "./b.ts" } }`, "b.ts": "export const b = 1\n", "input.ts": `import { b } from "#b"\nexport const a = b\n` }
+    expect(await record(program(own)())).toContain('"v:input.ts#a"')
   })
 
   /** The recording of the same program of a repository at two places, one with a longer path. */
@@ -255,8 +263,14 @@ describe("what is recorded", { timeout: 120_000 }, () => {
       }
       const empty = emptyPlace()
       expect(emptyPlace(["/no/such/directory", surrounded, empty])).toBe(empty)
-      mkdirSync(join(surrounded, "below"))
-      expect(() => emptyPlace([join(surrounded, "below")])).toThrow(/has a node_modules or a package\.json in it or above it/)
+      for (const name of ["node_modules", "package.json"]) {
+        const dir = mkdtempSync(join(empty, "recorded-fresh-"))
+        dirs.push(dir)
+        mkdirSync(join(dir, "below"))
+        expect(emptyPlace([join(dir, "below")])).toBe(join(dir, "below"))
+        mkdirSync(join(dir, name))
+        expect(() => emptyPlace([join(dir, "below")]), name).toThrow(/has a node_modules or a package\.json in it or above it/)
+      }
     } finally {
       if (outer === undefined) delete process.env["TMPDIR"]
       else process.env["TMPDIR"] = outer
