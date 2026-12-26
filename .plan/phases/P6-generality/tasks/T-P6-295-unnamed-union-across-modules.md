@@ -63,6 +63,8 @@ touches:
   - "packages/translate/test/emission-throw-sweep.test.ts"
   - "spec/components/009-discriminated-unions.md"
   - "packages/front/src/types/structural.ts"
+  - "packages/translate/test/narrowed-to-some-variants.test.ts"
+  - "packages/translate/test/variant-in-tuple.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
