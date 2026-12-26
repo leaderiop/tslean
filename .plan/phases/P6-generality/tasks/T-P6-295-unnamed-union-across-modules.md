@@ -59,6 +59,7 @@ touches:
   - "packages/translate/test/support/lean-probe.ts"
   - "packages/translate/test/cross-module-ref.test.ts"
   - ".reports/tsl/verify/report.json"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
