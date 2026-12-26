@@ -37,6 +37,8 @@ export function b(n: number): number { return makesNum(numOf) ? numOf(n) + 1 : 0
 
 `b` is emitted as `let numOf_7 ← numOf n; TsLean.JsNum.add numOf_7 …`, and Lean rejects it: `numOf_7` is an `Option`. The same for a function that gives a record and is claimed to give a variant (`tagR(ofQ(1))`), and for the module constants that call either. `expr.ts#claimedResult` reads the declared type of the callee from `localType`, which knows the locals and the constants, not the functions of the program. A local or a constant (`const held: (n: number) => … = numOf`) is checked.
 
+Added 2026-12-26 by wf185-impl-T-P6-255, also loud: a constant whose initialiser takes fewer parameters than its type says. With `const f: (xs: readonly unknown[]) => number = () => 3`, `takes(f)` is emitted as `takes f`, and Lean rejects the module, as `f` is a value and no function there. `mutation-expr-s02.test.ts` ("is not a thunk when the read's own function type takes a parameter") pins that text. The call `f([1])` is rejected in the same way.
+
 ## Read first
 - `packages/translate/src/expr.ts`: `claimedResult`, `checksResult`, `localType`, `calleeParams`, the `call` case
 - `packages/translate/src/model-run.ts`: `Run.callExpr`, which judges the result by `checksResult`, so it follows the fix

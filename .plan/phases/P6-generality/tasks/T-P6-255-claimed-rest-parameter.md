@@ -41,6 +41,13 @@ export function rLocal(n: number): number { const f: L = (xs) => xs.length; if (
 
 `L` and `R` have one Lean type, `List Unknown → JsResult ε JsNum`, so `expr.ts#sameHeldType` says that nothing is claimed. The conversion of a value that lands asks one thing more, `convert.ts#restMarks`: a rest list is not the parameter of a function that takes one list. A claim does not ask it.
 
+Added 2026-12-26 by wf185-impl-T-P6-255, from probes on the branch of T-P6-225. Also silent, with the same cause:
+- **A constant whose initialiser takes other parameters than its type says**, with no claim: `const f: (...xs: readonly unknown[]) => number = (x) => (typeof x === "number" ? 1 : 2)`; `f(1, 2)` hands `x` the list, so it is 2 in Lean and 1 in Node. The constant is a function of the module, which `localType` does not know.
+- **An `Effect` that holds the function** (`e is Effect<R>` of an `Effect<L>`): `convert.ts#restMarks` answers nothing for a library type, so it needs a case for its arguments (`touches` +convert.ts, held by T-P6-234 on this date).
+- **A variant of a tagged union**: `sameShape`, `classNarrowing` and `memberFieldReceiver` compare Lean types without the marks. So does the comparison by which `emitExpr` passes a claimed container as it is stored.
+
+A `call` has no type for its callee, and the front-end has packed its arguments by the type claimed. The packed list has the span of the call, which no written argument has, so the two are told apart: `f([1, 2, 3])` of an `f` claimed an `R` is 3 in Node and can be emitted.
+
 ## Read first
 - `packages/translate/src/expr.ts`: `sameHeldType`, `claimsTag` (the case of a function), `claimedContainer`, `elementNarrowing`; `packages/translate/src/convert.ts`: `restMarks`, `conversion`
 - `packages/translate/src/held-types.ts`: `sameType`, the same question about two TSIR types
