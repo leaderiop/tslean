@@ -158,6 +158,33 @@ export function pushed(w: Nil): readonly U[] {
   xs.push(w)
   return xs
 }
+/** Records that hold themselves: the walk meets the two types of the build again below it, where no build shows the key. */
+type Chained = { readonly a: number; readonly h: Chain | undefined } | { readonly b: string; readonly h: Chain | undefined }
+interface Chain {
+  readonly v: Chained
+}
+interface NilChain {
+  readonly v: { a: number; b?: string | undefined; h: NilChain | undefined }
+}
+export function sameBelow(b: string | undefined, h: NilChain | undefined): Chained {
+  return { a: 0, h, ...(b !== undefined ? { b } : {}) }
+}
+export function sameBelowOrNone(n: number, b: string | undefined, h: NilChain | undefined): Chained | undefined {
+  return n === 0 ? undefined : { a: 0, h, ...(b !== undefined ? { b } : {}) }
+}
+export function sameBelowBesideText(b: string | undefined, h: NilChain | undefined): string | Chained {
+  return { a: 0, h, ...(b !== undefined ? { b } : {}) }
+}
+type Listed = { readonly a: number; readonly h: List } | { readonly b: string; readonly h: List }
+interface List {
+  readonly vs: readonly Listed[]
+}
+interface NilList {
+  readonly vs: readonly { a: number; b?: string | undefined; h: NilList }[]
+}
+export function sameBelowInList(b: string | undefined, h: NilList): Listed {
+  return { a: 0, h, ...(b !== undefined ? { b } : {}) }
+}
 
 // --- The key holds a value whenever it is there: admitted.
 export function valued(b: string): U {
@@ -225,4 +252,13 @@ export function closedMerge(c: boolean): { readonly a: number; readonly b?: stri
 export function widerInList(): readonly ({ readonly a: number } | { readonly b: string } | { readonly d: number })[] {
   const us: readonly U[] = [{ a: 1 }]
   return us
+}
+interface FullChain {
+  readonly v: { a: number; b: string; h: FullChain | undefined }
+}
+export function fullBelow(b: string | undefined, h: FullChain | undefined): Chained {
+  return { a: 0, h, ...(b !== undefined ? { b } : {}) }
+}
+export function ownBelow(b: string | undefined, h: Chain | undefined): Chained {
+  return { a: 0, h, ...(b !== undefined ? { b } : {}) }
 }

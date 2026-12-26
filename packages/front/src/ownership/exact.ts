@@ -627,12 +627,14 @@ function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>)
 export const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
 
 /** The pairs of types one walk of a flow relation has related (T-P6-82), and the answer to "is this one new?". A walk stops
- * at a pair it met before, never at a depth: the first visit relates everything below the pair, so a second one finds
- * nothing more, and a counter would answer "nothing found" for a flow below it. The pairs are finite, so every walk ends:
+ * at a pair it met before, never at a depth: the first visit relates everything below the pair, so a second one that asks
+ * the same finds nothing more, and a counter would answer "nothing found" for a flow below it. The pairs are finite, and so
+ * is what is asked of one, so every walk ends:
  * each side is a part of the type the walk began at or of a declaration, or a type built once from such a part (a field's
  * option, `fieldValueType`; a variant's reference; the entry tuple of a `Map` read as an iterable), and none is built from
  * a built one. A pair is ordered: a function's parameters are related from the target's to the value's. `position` separates
- * visits whose findings mean different things. One value per walk: a finding is reported once per walk, so a value shared by
+ * visits that do not ask the same: whatever a walk's answer for a pair depends on besides the two types is in it (where the
+ * pair is, what is excused there). One value per walk: a finding is reported once per walk, so a value shared by
  * two walks would hide the second one's. */
 export class RelatedPairs {
   private readonly seen = new Set<string>()
@@ -893,7 +895,7 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
  * static types relate: records field by field (union variants each), arrays
  * and tuples element-wise, options, Map / Set components, functions
  * (parameters contravariantly, the result covariantly), library type
- * arguments. A walk relates a pair of types once (T-P6-82). A record flowing
+ * arguments. A walk relates a pair of types once for what is excused there (T-P6-82). A record flowing
  * into records with no tag is found too where it may hold a key without a value
  * (`nilKey`); `valued` names the fields of the value itself that are known to
  * hold one whenever they are there (`valuedFields`). */
@@ -903,12 +905,13 @@ export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<s
 
 const NONE_VALUED: ReadonlySet<string> = new Set()
 
-/** `nonRecordFlow` for one pair of its walk. */
+/** `nonRecordFlow` for one pair of its walk. `valued` is part of the visit: it excuses fields of the value itself and none
+ * below it, so a recursive record met again below the value can hold there the key it was excused for (T-P6-297). */
 function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, valued: ReadonlySet<string> = NONE_VALUED): { readonly path: string; readonly kind: string } | undefined {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
-  if (!pairs.firstVisit(src, dst)) return undefined
+  if (!pairs.firstVisit(src, dst, JSON.stringify([...valued]))) return undefined
   const inner = (a: TsirType, b: TsirType, step: string): { readonly path: string; readonly kind: string } | undefined => {
     const found = nonRecordPart(a, b, decls, pairs)
     return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }

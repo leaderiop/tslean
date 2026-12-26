@@ -18,10 +18,12 @@ const LOST: Readonly<Record<string, string>> = {
   ofResult: "`b`", functionResult: "`(result).b`", assigned: "`b`", besideText: "`b`", arm: "`b`", copied: "`b`", merged: "`b`", mergedAtUnion: "`b`", copiedAtUnion: "`b`",
   mergedElse: "`b`", firstArm: "`b`", lastArm: "`b`", taggedArm: "`b`", copiedOrNone: "`b`", requiredElsewhere: "`n`", sameNameBelow: "`u.b`", copiedRequired: "`n`",
   instance: "`b`", ofConstant: "`b`", pushed: "`b`",
+  sameBelow: "`h.v.b`", sameBelowOrNone: "`h.v.b`", sameBelowBesideText: "`h.v.b`", sameBelowInList: "`h.vs.[].b`",
 }
 const KEPT = [
   "hasB", "valued", "every", "leftOut", "leftOutInArm", "leftOutOrNone", "leftOutBesideText", "leftOutNested", "overridden", "present",
   "leftOutInArms", "overriddenInside", "leftOutTagged", "copiedUnion", "builtCommon", "common", "wide", "wider", "closed", "closedMerge", "widerInList",
+  "fullBelow", "ownBelow",
 ]
 
 describe.each([
