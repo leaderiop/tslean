@@ -3,6 +3,7 @@
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-05](../../.research/evidence/EVIDENCE-LOG.md#ev-05-the-extractor-accepts-code-that-tsc-rejects) and [EV-20](../../.research/evidence/EVIDENCE-LOG.md#ev-20-semantic-diagnostics-include-effect-language-service-suggestions)
 > **Change:** CCR-EL-092, CCR-EL-262 (2026-12-01: the H-14 amendment "Types are an input", clauses (a) to (e); the Decision paragraph rewritten to match; the former title "Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required")
+> **Planned change (CCR-EL-415):** [ADR-EL-018](./018-checked-any.md) (Proposed) narrows clause (d) to the uses of `any` when T-P11-20 lands, and replaces it, with "no dynamic type is added", when T-P13-02 lands. [ADR-EL-023](./023-contracts-with-a-witness.md) (Proposed) changes clause (c) for results of external calls when T-P11-26 lands. Until then this text holds in full.
 
 ## Context
 

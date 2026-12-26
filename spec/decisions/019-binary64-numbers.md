@@ -1,0 +1,88 @@
+# ADR-EL-019: A JavaScript number is a binary64 value, Lean's `Float`, with proved shortcuts for safe integers
+> **Status:** Proposed — conditional on the trial of T-P11-04
+> **Date:** 2026-12-26
+> **Extracted-from:** [D-31](../../.tasks/decisions/D-31-coverage-programme.md) decision D4 and the [coverage study](../../.plan/reports/coverage-study-2026-12-26.md) §4.8
+> **Change:** CCR-EL-415
+> **Will replace:** [ADR-EL-008](./008-jsnum-checked-safe-integers.md), when T-P11-05 lands, and only if the trial passes the stop rule below. Until then ADR-EL-008 holds
+
+## Context
+
+ADR-EL-008 keeps every fraction as one value, `frac`, and folds `-0` into `0`. That loses what later code can see. `0.25` and `0.75` became the same argument of an external, and Lean proved that their texts are equal (S6 of the study). The present answer is to refuse such calls, which is true but leaves all code with fractions out.
+
+ADR-EL-008 rejected a full IEEE-754 model because of its cost. That reason is out of date: since Lean 4.33 `Float` is a definition over a logical model, and the pinned Lean 4.34.0 computes with it in the kernel. What is missing is lemmas, automation and speed.
+
+## Decision
+
+**The meaning of `number` is Lean's `Float`**, the exact 64-bit value. Lean's `==` on `Float` is JavaScript's `===`, and Lean's `=` is `Object.is`, because the model has one `NaN` and two zeros. JavaScript code cannot tell two `NaN`s apart except through typed arrays, which are not modelled.
+
+**Integers are a proved shortcut.** For safe integers each operator equals the integer operator under its range condition. The facade `TsLean.Spec` rewrites with these lemmas, so a proof about safe integers never shows a float. `*` needs one condition more, because `0 * -5` is `-0`.
+
+**What core does not give is defined here on the model.** `floor`, `ceil`, `round`, `pow` and `toString` are opaque in core 4.34.0, and `trunc` and `%` do not exist there. `sqrt` is defined and computes. Core's `toString` prints `0.1 + 0.2` as `0.300000`, so it must never be used for a JavaScript text. Each operator is compared with Node bit by bit on edge values.
+
+**One assumption stays, named and tested:** the JavaScript engine follows IEEE 754 binary64 as ECMA-262 says.
+
+Checked on Lean 4.34.0 (the block is one complete file, and its proofs use only `propext`, `Classical.choice` and `Quot.sound`):
+
+```lean
+example : (0.1 + 0.2 : Float) ≠ 0.3 := by decide
+example : (0.25 : Float) ≠ 0.75 := by decide
+-- `==` is `===`; `=` is `Object.is`
+example : ((0.0 : Float) == -0.0) = true := by decide
+example : (0.0 : Float) ≠ -0.0 := by decide
+example : (Float.nan == Float.nan) = false := by decide
+example : (0.0 / 0.0 : Float) = Float.nan := by decide
+-- the condition of the integer shortcut for `*`: `0 * -5` is `-0`
+example : Float.ofInt 0 * Float.ofInt (-5) ≠ Float.ofInt 0 := by decide
+example : (Float.ofInt 0 * Float.ofInt (-5) == Float.ofInt 0) = true := by decide
+-- above 2^53 the result is rounded, as in Node
+example : (9007199254740992 + 1 : Float) = 9007199254740992 := by decide +kernel
+-- `sqrt` computes; core has no law of addition for the automation to use
+example : Float.sqrt 4.0 = 2.0 := by decide +kernel
+/-- error: `grind` failed -/
+#guard_msgs (substring := true) in example (a b : Float) : a + b = b + a := by grind
+```
+
+**Speed**, measured again for this decision on a loaded machine: a loop of 1,000 additions takes the kernel about 7.4 s, so 7 ms for one, and the same loop over exact rationals about 0.34 s. This is why a proof about integers must not run on floats.
+
+### Stop rule of the trial
+
+T-P11-04 rebuilds the library, the corpus, the proofs and the three generality libraries on a branch. It commits the baseline of `main` first: the theorems, the build times and the machine. The limits are written here before anything was measured, so that the result cannot choose them. They are a judgement, and they are changed only by an amendment of this text made before the measurement.
+
+`Float` is adopted only if **all** of these hold:
+
+1. **Truth.** Every operator of T-P11-02 equals Node bit by bit on its grid. There is no allowance here.
+2. **No theorem is lost.** Every theorem that is PROVEN on the baseline is PROVEN on the branch, with no new axiom. A statement about safe integers gets no hypothesis other than the safe range of its operands and results. The one other change allowed is the correction of a statement about zero that Node contradicts because of `-0`.
+3. **Few proofs change.** At most 10 % of the hand-written theorems of `proof/TsLeanProofs` need another proof text; a mere renaming does not count.
+4. **The build stays usable.** The processor time of a clean `lake build` of library, corpus and proofs is at most 1.5 times the baseline, and no module that took more than 10 s takes more than 3 times as long.
+5. **No constant is lost.** No module constant that is accepted on the baseline is refused for the kernel's work (`TSL-E502`).
+
+**If one limit is broken**, the narrower form is taken: `JsNum` stays for safe integers, and a double is used for every other number, `-0` included. This ADR is then amended with the measured cost, and ADR-EL-008 is narrowed and not replaced. The known price is one value with two possible forms, so a canonical form must be proved, and each operator has a case at the border. If only limit 1 is broken, no form is adopted until the operator is right.
+
+## Changes to older decisions
+
+All of these happen when T-P11-05 lands, and none before. Until then ADR-EL-008 holds in full.
+
+| Decision | Clause | Change |
+|---|---|---|
+| ADR-EL-008 | The domain `int`, `frac`, `nan`, `posInf`, `negInf` | Replaced by `Float` |
+| ADR-EL-008 | An unsafe result is `ModelError.unsafeNumber`, and a use of a fraction `nonIntegral` | Dropped: both have Node's value. The safe range becomes the condition of a lemma |
+| ADR-EL-008 | `-0` folds into `0`, and operations that see the sign are refused | Dropped: `-0` is a value |
+| ADR-EL-008 | "Model full IEEE-754 in the Lean kernel now" is rejected | The reason no longer holds since Lean 4.33 |
+| ADR-EL-008 | The engine assumption | Kept, extended from safe integers to all of binary64 |
+| ADR-EL-007 | The model errors `unsafeNumber`, `nonIntegral` and `signOfZero` | No number operation produces them any more; the carrier itself does not change |
+
+## Alternatives considered
+
+- **Keep `frac`.** This lost because every fraction is then the same value, and each new use of a number needs another refusal to stay true.
+- **Rationals as the meaning.** This lost because `0.1 + 0.2` would be `0.3`, and Node says otherwise. Rationals stay useful as a proof tool for error bounds.
+- **An own definition of the double.** This lost as the first step because it needs its own proof or tests that it is right. It can come later as a faster form that is proved equal; a rough test for the study was about ten times faster.
+- **Mathlib with FloatLib.** This lost because D-31 decides against Mathlib. lean-hardware-float does without it, and its ideas may be used after a licence check.
+- **Adopt without a trial.** This lost because the cost for the integer proofs, which are most of the present ones, is not known.
+
+## Consequences
+
+**Positive**: `0.1 + 0.2`, `7 / 2`, `-0` and values above 2^53 give Node's answer, and the false equalities between fractions disappear at the root.
+
+**Negative**: the integer lemmas and the missing operators must be written and proved. A computation on floats in the kernel is slow. Regenerated Lean text changes in most of the corpus.
+
+**Trade-off accepted**: more work in the library and slower evaluation, for one meaning that is right for every number.

@@ -4,6 +4,7 @@
 > **Extracted-from:** [Research review D-1](../../.research/08-review.md#5-design-decisions-resolving-the-contradictions) and [EV-07/EV-22](../../.research/evidence/EVIDENCE-LOG.md#ev-07-lean-434-capabilities-the-blueprint-relies-on)
 > **Change:** CCR-EL-094; amended by CCR-EL-159 (T-P2-32: the implemented lowering carries early exits as outcomes instead of refusing them) and by CCR-EL-274 (T-P2-61: a `try` that assigns locals declared outside it carries them, T-P2-33; `TSL-E505` keeps only the backward-function cases)
 > **Owner decision:** the CCR-EL-159 amendment was approved by the human owner on 2026-09-30 (DECISIONS-NEEDED resolution log: "keep the amendment"); the ADR moves Proposed → Accepted in its amended form at T-P2-EXIT.
+> **Planned change (CCR-EL-415):** [ADR-EL-020](./020-state-and-heap-by-type.md) (Proposed) keeps the state at a `throw`, which removes the reason of the remaining `TSL-E505` cases when T-P10-02 lands. Until then this text holds in full.
 
 ## Context
 

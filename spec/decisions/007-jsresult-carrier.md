@@ -3,6 +3,7 @@
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-07, EV-21 and EV-22](../../.research/evidence/EVIDENCE-LOG.md#ev-07-lean-434-capabilities-the-blueprint-relies-on)
 > **Change:** CCR-EL-094, CCR-EL-117
+> **Planned change (CCR-EL-415):** [ADR-EL-020](./020-state-and-heap-by-type.md) (Proposed) gives a function that uses a state cell a carrier with state when T-P10-01 and T-P10-02 land; every other function stays in `JsResult`. [ADR-EL-019](./019-binary64-numbers.md) (Proposed) ends the use of the three number errors if its trial passes, when T-P11-05 lands. Until then this text holds in full.
 
 ## Context
 

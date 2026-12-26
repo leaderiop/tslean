@@ -70,3 +70,31 @@ entries:
     file: "017-rename-ts-lean.md"
     title: "The product is renamed ts-lean and its scope is any TypeScript project"
     status: Proposed — conditional on H-3
+  - id: "ADR-EL-018"
+    file: "018-checked-any.md"
+    title: "`any` and `unknown` are one universal value that is tested at each typed use; a failed test is a fault, never an answer"
+    status: Proposed
+  - id: "ADR-EL-019"
+    file: "019-binary64-numbers.md"
+    title: "A JavaScript number is a binary64 value, Lean's `Float`, with proved shortcuts for safe integers"
+    status: Proposed — conditional on the trial of T-P11-04
+  - id: "ADR-EL-020"
+    file: "020-state-and-heap-by-type.md"
+    title: "State is threaded so that it survives a `throw`; a type is a value or an address for the whole program; the identity of unknown objects is a fresh unknown bit"
+    status: Proposed
+  - id: "ADR-EL-021"
+    file: "021-classes-as-closed-sums.md"
+    title: "A class hierarchy is one closed sum with a dispatcher per method, and a method receives the whole object"
+    status: Proposed
+  - id: "ADR-EL-022"
+    file: "022-async-yield-points.md"
+    title: "`await` is a yield point: facts about shared state are checked again after it, and until yield points are modelled a guard refuses or states each such read"
+    status: Proposed
+  - id: "ADR-EL-023"
+    file: "023-contracts-with-a-witness.md"
+    title: "External code has a contract with a witness that Lean checks and a test against the real package, or the default \"any value or a throw\"; `.d.ts` files are never trusted"
+    status: Proposed
+  - id: "ADR-EL-024"
+    file: "024-one-lean-type-per-type.md"
+    title: "A TypeScript type has one Lean type in the whole program; a conversion between two copies is not enough"
+    status: Proposed

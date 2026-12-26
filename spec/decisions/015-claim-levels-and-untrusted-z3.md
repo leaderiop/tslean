@@ -3,6 +3,7 @@
 > **Date:** 2026-09-26
 > **Extracted-from:** [SMT/Z3 research](../../.research/11-smt-z3.md) and [target architecture §6](../../.plan/ARCHITECTURE.md#6-claim-levels-report-semantics)
 > **Change:** CCR-EL-096
+> **Planned change (CCR-EL-415):** the five levels stay. [ADR-EL-022](./022-async-yield-points.md) (Proposed) adds one of four labels to async results, in T-P14-02 and T-P14-04. [ADR-EL-023](./023-contracts-with-a-witness.md) (Proposed) adds the test status of a contract, and reports a theorem over a contract that failed its test as "not valid", in T-P11-25. Until then this text holds in full.
 
 ## Context
 

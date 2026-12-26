@@ -3,6 +3,7 @@
 > **Date:** 2026-09-26
 > **Extracted-from:** [Aeneas for TypeScript §3](../../.research/07-aeneas-for-typescript.md#3-the-hard-part-typescript-has-no-ownership) and [research review D-4 through D-6](../../.research/08-review.md#5-design-decisions-resolving-the-contradictions)
 > **Change:** CCR-EL-096
+> **Planned change (CCR-EL-415):** [ADR-EL-020](./020-state-and-heap-by-type.md) (Proposed) changes the clauses on object identity and on shared mutable values, in T-P10-02, T-P10-03, T-P10-05 and T-P12-03. [ADR-EL-022](./022-async-yield-points.md) (Proposed) guards and later replaces the realm assumption on shared state across `await`, in T-P6-302 and T-P14-04. [ADR-EL-018](./018-checked-any.md) (Proposed) adds a third way to the clause on reflective operations, in T-P11-18. [ADR-EL-023](./023-contracts-with-a-witness.md) (Proposed) extends external contracts and gives calls without one a default, in T-P11-24 and T-P11-26. Until its task lands, each clause holds.
 
 ## Context
 

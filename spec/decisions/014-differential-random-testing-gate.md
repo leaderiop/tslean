@@ -3,6 +3,7 @@
 > **Date:** 2026-09-26
 > **Extracted-from:** [research review D-8](../../.research/08-review.md#5-design-decisions-resolving-the-contradictions) and [Aeneas for TypeScript §6](../../.research/07-aeneas-for-typescript.md#6-where-ts-lean-can-beat-aeneas-on-trust-drt-built-in)
 > **Change:** CCR-EL-096; amended by CCR-EL-284 (T-P4-15, 2026-12-03: the generators draw trees and do not draw function values; the two generator sentences of the Decision rewritten to match, the former text kept in the Amendment section; the status stays Proposed)
+> **Planned change (CCR-EL-415):** the reason given for drawing inputs as trees ends for types that [ADR-EL-020](./020-state-and-heap-by-type.md) (Proposed) places in the heap, when T-P12-03 lands: they are tested with inputs that share an object. Until then this text holds in full.
 
 ## Context
 

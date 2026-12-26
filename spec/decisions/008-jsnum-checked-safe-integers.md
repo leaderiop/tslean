@@ -3,6 +3,7 @@
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-04 and EV-17](../../.research/evidence/EVIDENCE-LOG.md#ev-04-number--nat-divergence-demonstrated-on-a-shipped-fixture), with carrier feasibility from [EV-07/EV-22](../../.research/evidence/EVIDENCE-LOG.md#ev-07-lean-434-capabilities-the-blueprint-relies-on)
 > **Change:** CCR-EL-094, CCR-EL-117
+> **Planned change (CCR-EL-415):** [ADR-EL-019](./019-binary64-numbers.md) (Proposed) replaces this decision when T-P11-05 lands, only if the trial of T-P11-04 passes its stop rule. If it does not, this decision is narrowed to safe integers. Until then this text holds in full.
 
 ## Context
 
