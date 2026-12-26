@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 235 |
-| `claimed` | 13 |
+| `claimed` | 12 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 635 |
+| `done` | 636 |
 | `dropped` | 20 |
 | **total** | **920** |
 
@@ -838,7 +838,7 @@ Sizes: S = 417, M = 361, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-362](phases/P6-generality/tasks/T-P6-362-split-model-run.md) | Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result | translate | L | ★ | — |  | `claimed` | wf198-impl-T-P6-362 |
 | [T-P6-363](phases/P6-generality/tasks/T-P6-363-recorded-tsir.md) | Translator tests read a recorded TSIR document instead of starting the TypeScript front end | translate | L | ★ | — |  | `done` | wf198-impl-T-P6-363 |
 | [T-P6-364](phases/P6-generality/tasks/T-P6-364-recorded-tsir-batch-1.md) | Move translator tests onto recorded TSIR, batch 1 of 6 | translate | M | ★ | T-P6-363 |  | `claimed` | wf198-impl-T-P6-364 |
-| [T-P6-365](phases/P6-generality/tasks/T-P6-365-recorded-tsir-batch-2.md) | Move translator tests onto recorded TSIR, batch 2 of 6 | translate | M | ★ | T-P6-363 |  | `claimed` | wf198-impl-T-P6-365 |
+| [T-P6-365](phases/P6-generality/tasks/T-P6-365-recorded-tsir-batch-2.md) | Move translator tests onto recorded TSIR, batch 2 of 6 | translate | M | ★ | T-P6-363 |  | `done` | wf198-impl-T-P6-365 |
 | [T-P6-366](phases/P6-generality/tasks/T-P6-366-recorded-tsir-batch-3.md) | Move translator tests onto recorded TSIR, batch 3 of 6 | translate | M | ★ | T-P6-363 |  | `todo` | — |
 | [T-P6-367](phases/P6-generality/tasks/T-P6-367-recorded-tsir-batch-4.md) | Move translator tests onto recorded TSIR, batch 4 of 6 | translate | M | ★ | T-P6-363 |  | `todo` | — |
 | [T-P6-368](phases/P6-generality/tasks/T-P6-368-recorded-tsir-batch-5.md) | Move translator tests onto recorded TSIR, batch 5 of 6 | translate | M | ★ | T-P6-363 |  | `todo` | — |
