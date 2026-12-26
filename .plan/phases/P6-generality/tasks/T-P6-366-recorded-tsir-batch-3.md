@@ -3,7 +3,7 @@ id: T-P6-366
 title: "Move translator tests onto recorded TSIR, batch 3 of 6"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-366
 claimed_at: 2026-12-26T21:12Z
 size: M
@@ -84,7 +84,7 @@ Each moved file stops rerunning when only the front end changes.
 - [x] The same number of tests and assertions before and after, per file
 - [x] For five files of the batch, a hand-made fault in the translator is caught before and after
 - [x] `tests/translate-front-free.json` is shorter by the files moved
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -135,3 +135,21 @@ Each moved file stops rerunning when only the front end changes.
   2. `vitest.config.ts`: one row of `SPAWNING_TESTS` for the parity file (§8).
 - Regenerated artifacts: unchanged; no source of a package is touched. hub: none held. Flakes: none. Baseline-only: not applicable (no full check, §9.2)
 - Open: T-P6-369 (the four files left)
+
+### 2026-12-26T23:20Z · wf198-rev-T-P6-366 · review → done · approved
+- Diff against Deliverables, Out of scope, Pitfalls and §7: 35 files change only the import, the call and `const recorded`; `lambda-builders` and `name-capture` as the handoff says. No `src` of a package is touched. Tracker diff empty; `node scripts/check-plan.mjs --touches-diff T-P6-366` → exit 0. The deviations are justified: each file was added by `plan(amend)` before its edit, and both recorder fixes are the general rule.
+- Acceptance, run again in a worktree of my own:
+  - the 37 files with a `throw` as first line of `packages/front/src/extract.ts`: 229 tests, 227 passed, 2 failed (`lean-reserved-names` "the committed token table …", `mono-defaults` "control: …"). Both were the first Lake build of the fresh worktree, started by several processes at once (`error: no such file or directory … Effect.olean`); the two files then passed, 7 of 7, with the same `throw` in place (load 68). No file starts the front end
+  - `expect(` and `it(` in the text, main against branch: equal in each file but `lambda-builders` (29 → 22 and 8 → 6; the 7 and the 2 are in the parity file)
+  - hand-made faults of my own, on nine files with the tests of main and with those of the branch, the same list of failing tests in both: `add` emitted as `sub` (lambda-builders, local-builder-rebinding, loops, map-size-write-back, mixed-logical-condition, module-statements and others), `gt` as `ge` (loops, map-size-write-back, math-computed-member, nested-option), `builders.ts` the blocks of an `if` are no frame (literal-keyed-lookups, local-builder-rebinding, map-size-write-back). Two more faults (`ne` as `lt`, `mapEntries` empty) are seen by neither
+- Mutations of the recorder, 10, on `recorded-tsir.test.ts`: 7 killed at once, 3 survived and got rows **added by the reviewer**, each now killed: the JavaScript rule for `.mjs`/`.cjs` only as `.js`, and without `.jsx` → the row of a JavaScript file now has all four kinds; `<reference types>` with a subpath not cut to its package → a line `sub/client` in the row of the references
+- Probes: `record()` on seven more programs (quotes, slashes and ticks in regular expressions, nested templates, a comment in an import type, JSDoc in TypeScript, `types="./local"`): the name holds what TypeScript read, or the writer refuses to record it (`/[//]/` before an import on the same line). TypeScript 7 does not resolve `types="./local"`, so leaving it out is right
+- Rebased twice over T-P6-218, T-P6-367, T-P6-362 and T-P6-389. One conflict, `tests/translate-front-free.json`: both batches off the list, three end-to-end entries. `node scripts/record-tsir.mjs --all`: 14 written, 3 dropped (T-P6-218 changed what the front end gives for literals of unknown values; the names of T-P6-367 that a comment had made), and the new fixture `literal-of-unknown-values` recorded for `name-capture`
+- Pre-merge gate on the rebased tree:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → RECORDED, exit 0, 4786 passed (4786), files 342 passed (342); record 5ed64e3222797917, tree e5ad80acba3eaa24
+  - an earlier run on the tree before the last recording: 4785 passed, 1 failed, `name-capture` "over every translator fixture", for the missing recording of `literal-of-unknown-values`; made, see above
+  - the 17 static steps → exit 3, their pass; `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` → exit 0
+  - `tests/recorded-tsir-fresh.test.ts`, `recorded-tsir`, `name-capture`, `vitest-projects`, the front-free guard → exit 0, 113 passed
+  - the source guards, the extra files of the wave and `test-tree-purity`: 653 passed, 1 failed, `test-tree-purity` "holds for every test-side .ts file" on `packages/front/test/receiver-mutation.test.ts`, red on main alone too and fixed there by 718587e1f; after the rebase onto it `npx vitest run tests/test-tree-purity.test.ts tests/unsound-programs-open-tasks.test.ts` → exit 0
+- To know for tasks in progress: `name-capture` walks every fixture, so a branch that adds or edits a fixture whose own test still starts the front end (the `arriving` list) must run `node scripts/record-tsir.mjs packages/translate/test/name-capture.test.ts` after its rebase; the test says so
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Baseline-only: not applicable. hub: none held
