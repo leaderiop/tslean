@@ -144,8 +144,17 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
   it("threads, stopped and continued children, and programs that replace a thread are followed to their end", () => {
     put("many.mjs", 'import fs from "node:fs"; import { Worker } from "node:worker_threads"\nif (process.argv[2]) await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((done) => new Worker(`require("fs").readFileSync("t/${i}"); require("fs").promises.readFile("p/${i}")`, { eval: true }).on("exit", done))))\n')
     for (let i = 0; i < 8; i += 1) for (const folder of ["t", "p"]) put(`${folder}/${i}`, "x")
-    const { looks } = trace(`${process.execPath} many.mjs go; sh -c 'kill -STOP $$; cat a/two.txt' & sleep 0.3; kill -CONT $!; wait`)
+    const { looks, stdout } = trace(`${process.execPath} many.mjs go; sh -c 'kill -STOP $$; echo on; cat a/two.txt' & sleep 0.5; echo waited; kill -CONT $!; wait`)
+    expect(stdout, "a stopped process stays stopped").toBe("waited\non\n2\n")
     expect(looks).toEqual(expect.arrayContaining([...Array.from({ length: 8 }, (_, i) => [`t/${i}`, `p/${i}`]).flat(), "a/two.txt"]))
+  })
+
+  it.each(["fork", "vfork"])("a child made with %s is followed", (make) => {
+    writeFileSync(path.join(dir, "child.c"), `#include <sys/wait.h>\n#include <unistd.h>\nint main(void) { if (${make}() == 0) { execl("/bin/cat", "cat", "a/two.txt", (char *)0); _exit(1); } int s; wait(&s); return s != 0; }\n`)
+    expect(spawnSync("cc", ["-o", path.join(dir, "child"), path.join(dir, "child.c")]).status).toBe(0)
+    const { looks, status } = trace(path.join(dir, "child"))
+    expect(status).toBe(0)
+    expect(looks).toContain("a/two.txt")
   })
 
   it("a log that ends in the middle of a line gives no key", () => {
@@ -346,6 +355,8 @@ describe("the judgement", () => {
   it("reads the test files of a check: the colours, the red ones, and only the first run of a file", () => {
     const text = " \u001b[32m✓\u001b[39m |unit| tests/a.test.ts (3 tests) 12\u001b[2mms\u001b[22m\n ❯ |spawning| packages/p/test/b.test.ts (10 tests | 1 failed) 91ms\n ✓ |spawning| packages/p/test/b.test.ts (10 tests) 5ms\n     ✓ a name 646ms\n ✓ |unit| tests/c.test.ts (1 test | 1 skipped)\n"
     expect(Object.fromEntries(readCheckLog(text))).toEqual({ "tests/a.test.ts": { red: false, ms: 12 }, "packages/p/test/b.test.ts": { red: true, ms: 91 }, "tests/c.test.ts": { red: false, ms: 0 } })
+    const again = " ❯ |unit| tests/a.test.ts (3 tests | 1 failed) 12ms\n ❯ |unit| tests/b.test.ts (3 tests | 1 failed) 12ms\n  tests/a.test.ts: LOAD FLAKE\n  tests/b.test.ts: STAYS RED: it fails alone too\n"
+    expect(Object.fromEntries(readCheckLog(again))).toEqual({ "tests/a.test.ts": { red: false, ms: 12 }, "tests/b.test.ts": { red: true, ms: 12 } })
   })
 
   it("a file is skipped when it has a key and nothing on its list changed; skipped and red is wrong", () => {
@@ -448,6 +459,11 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   ])("no key for a test that depends on %s", async (_, body, reason) => {
     test("no-key", body)
     expect(await measured("tests/no-key.test.ts")).toMatchObject({ none: reason, key: null })
+  })
+
+  it("a folder that was only asked about may change while the test runs", async () => {
+    test("asks", '  expect(fs.existsSync("fixtures")).toBe(true)\n  fs.writeFileSync("fixtures/new.txt", "7\\n")\n  fs.rmSync("fixtures/new.txt")')
+    expect(await measured("tests/asks.test.ts")).toMatchObject({ none: null })
   })
 
   it("the other date keeps the class, the text of a given time and the measured times", async () => {

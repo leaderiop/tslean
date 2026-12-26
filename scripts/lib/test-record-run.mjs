@@ -6,7 +6,7 @@
  * test file would seem to read every test folder. Here vitest gets the one file and the settings of its project, which
  * the caller took from vitest.config.ts; that file is a part of every key.
  *
- * Exit code 0: every test passed, and there is at least one. The last line of the output is the counts, as JSON.
+ * Exit code 0: every test that ran passed, and at least one ran (else vitest calls the file skipped, or failed). The last line of the output is the counts, as JSON.
  */
 import path from "node:path"
 import { createVitest } from "vitest/node"
@@ -22,7 +22,7 @@ await vitest.standalone()
 const { testModules, unhandledErrors } = await vitest.runTestSpecifications([vitest.getRootProject().createSpecification(path.resolve(file))], false)
 const counts = { passed: 0, failed: 0, skipped: 0 }
 for (const module of testModules) for (const each of module.children.allTests()) counts[each.result().state] = (counts[each.result().state] ?? 0) + 1
-const green = unhandledErrors.length === 0 && testModules.length === 1 && testModules[0].state() === "passed" && counts.failed === 0 && counts.passed > 0
+const green = unhandledErrors.length === 0 && testModules.length === 1 && testModules[0].state() === "passed" && counts.failed === 0
 await vitest.close()
 console.log(JSON.stringify(counts))
 // A test may leave a handle open; vitest ends its own run the same way.

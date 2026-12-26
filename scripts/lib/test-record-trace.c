@@ -4,7 +4,7 @@
  *
  *   operation, result (0 or the error number), path[, second path]
  *
- *   r  opened for reading            w  opened and emptied, or created by this open     o  opened for writing, content kept
+ *   r  opened, content kept          w  opened and emptied, or created by this open
  *   s  asked about (stat, access, readlink, extended attributes, chdir)                 l  listed (a directory)
  *   x  started as a program          d  created as a directory                          m  put in place (rename, link: second path is the source)
  *   u  removed                       n  a socket of a network (path: `family:` and its number), or a connection to a local
@@ -284,13 +284,12 @@ static void leave(pid_t tid, const struct user_regs_struct *regs) {
   char kind = t->call->kind;
   if (kind == 'O' || kind == 's') resolve(t->path, t->second);
   if (kind == 'O') {
-    int access = t->flags & O_ACCMODE;
     if (error != 0) kind = 'r';
     else {
       char real[PATH_MAX];
       link_target(real, sizeof real, "/proc/%d/fd/%d", tid, (int)result);
       if ((t->flags & O_CREAT && t->flags & O_EXCL) || t->flags & O_TRUNC || (t->flags & O_TMPFILE) == O_TMPFILE) kind = 'w';
-      else kind = access == O_WRONLY && !(t->flags & O_PATH) ? 'o' : 'r';
+      else kind = 'r';
       if (real[0] == '/') snprintf(t->second, sizeof t->second, "%s", strcmp(real, t->path) == 0 ? "" : real);
     }
   }

@@ -602,12 +602,16 @@ export function judge(before, after, records, run) {
   return { skipped, ran, wrong: skipped.filter(({ red }) => red) }
 }
 
-/** The test files in the output of a check, `Map<file, { red, ms }>`; the first run counts, not the one of a file alone afterwards. */
+/**
+ * The test files in the output of a check, `Map<file, { red, ms }>`. The first run of a file counts, unless the check itself found
+ * that the load made it red (`LOAD FLAKE`, scripts/lib/load-flakes.mjs): no change of a file did that.
+ */
 export function readCheckLog(text) {
   const files = new Map()
   const plain = text.replace(/\u001b\[[\d;]*m/g, "")
   for (const [, mark, file, ms] of plain.matchAll(/^ ([✓❯×↓]) \|[\w-]+\| (\S+\.test\.ts) \(\d+ tests?[^)]*\)(?: (\d+)ms)?/gm)) {
     if (!files.has(file)) files.set(file, { red: mark === "❯" || mark === "×", ms: Number(ms ?? 0) })
   }
+  for (const [, file] of plain.matchAll(/^ {2}(\S+\.test\.ts): LOAD FLAKE$/gm)) if (files.has(file)) files.get(file).red = false
   return files
 }
