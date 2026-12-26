@@ -1,12 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import { runDrt } from "../../drt/src/index.ts"
-import type { Place, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { processToolchain, resolveLake } from "../../cli/src/lean/index.ts"
-import { corpusFunctions } from "../../cli/src/pipeline/drt-corpus.ts"
-import { buildProgramOracle } from "../../cli/src/pipeline/oracle-build.ts"
+import type { Place, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { isLeanDerivedName, projName } from "../src/names.ts"
 import type { DeclarationScope } from "../src/scope.ts"
@@ -20,42 +15,42 @@ import { ONE_PATH, moduleOf } from "./support/translate-one.ts"
  * spelled with a prime, by one function that every place that writes a field asks (`names.ts#projName`).
  *
  * The names are read from Lean's environment, not from a list: the second test asks Lean what it declares under each kind
- * of structure the emission writes. The first runs every function of the fixture in Node and in the compiled oracle. */
+ * of structure the emission writes. Every function of the fixture, with its codecs and ports, is run in Node and in the
+ * compiled oracle by `packages/cli/test/drt-derived-field-names.test.ts`: only a test of `packages/cli` builds one. */
 
 const DIR = "packages/translate/test/fixtures/derived-field-names"
-const SEED = 0x254
+const RECORDS = `${DIR}/records.ts`
+const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
-async function fixture(): Promise<readonly TsirModule[]> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
-  return program.modules
-}
+/** Functions of a number, each at -2 and at 3. */
+const OF_A_NUMBER: readonly (readonly [string, number, number])[] = [
+  ["grown", 214, 219],
+  ["merged", -18, 51],
+  ["fixed", 1, 6],
+  ["sideFrom", -4, 3],
+]
 
 describe("a field that has the name of a constant Lean derives (T-P6-254)", () => {
-  it("every function of the fixture answers in Lean what it answers in Node, its records and ports passed in and out", { timeout: 1800000 }, async () => {
-    const modules = await fixture()
-    const translation = translate(modules)
+  it("Node and the real Lean compiler agree on records that are written, read, updated, converted and narrowed", { timeout: 600000 }, async () => {
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => `${o.decl} ${o.codes.join(",")}`)).toEqual([])
+    const translation = translate(program.modules)
     expect([...translation.declarations.values()].filter((d) => d.status === "refused")).toEqual([])
-    const dir = mkdtempSync(join(tmpdir(), "tsl-derived-field-names-"))
-    try {
-      const oracle = buildProgramOracle(processToolchain(resolveLake()), { modules: [...modules], repository: REPO }, dir)
-      if ("unavailable" in oracle) throw new Error(oracle.unavailable)
-      const { functions, codec, literals } = corpusFunctions([...modules], REPO, { effects: "run" })
-      expect(functions.map((f) => f.name).sort()).toEqual(modules.flatMap((m) => [...m.functions, ...m.constants.filter((c) => c.exported)].map((f) => f.name)).sort())
-      const report = await runDrt({
-        functions, codec, literals, oracle, modules: modules.map((m) => ({ path: m.path, tsirHash: "0".repeat(64) })),
-        seed: SEED, casesPerFunction: 40, timeoutMs: 20000, profile: "test", maxShrinks: 30,
-      })
-      // The rest is reached through these: a helper that is not exported, a constructor.
-      expect(report.notRun.filter((f) => !/^(?:not exported: |a class member )/.test(f.reason))).toEqual([])
-      expect(report.divergences).toEqual([])
-      expect(report.totals.harness).toBe(0)
-      expect(report.verdict).toBe("pass")
-      // Each function returned a value on both sides, it did not only fail alike.
-      for (const f of report.functions) expect(f.ok, f.key).toBeGreaterThan(f.key.endsWith("#FIXED") ? 0 : 4)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
+    const node = (await import(pathToFileURL(join(REPO, RECORDS)).href)) as Record<string, (...args: unknown[]) => unknown>
+    const guard = (name: string, arg: unknown, term: string, expected: number): string => {
+      expect(node[name]!(arg), `${name} in Node`).toBe(expected)
+      const { lean: ref } = translation.declarations.get(`v:${RECORDS}#${name}`) as { readonly lean: string }
+      return `#guard (match (${ref} (ε := Empty) ${term}).run with | some (.ok v) => decide (v = ${num(expected)}) | _ => false)`
     }
+    const guards = [
+      ...OF_A_NUMBER.flatMap(([name, low, high]) => [guard(name, -2, num(-2), low), guard(name, 3, num(3), high)]),
+      guard("untied", { TsLeanCorpus: 5, Record_Knot: 1, List: 2, _root_: [] }, `{ TsLeanCorpus := ${num(5)}, Record_Knot := ${num(1)}, List := ${num(2)}, _root_' := [] }`, 6),
+      guard("picked", [{ mk: 4, rec: 1 }, { mk: 5 }], `[{ mk' := ${num(4)}, rec' := some ${num(1)}, below' := none }, { mk' := ${num(5)}, rec' := none, below' := none }]`, 10),
+    ]
+    const file = translation.files[translation.modules.get(RECORDS)!.file]!
+    const result = await lean(`${HEADER(program.modules)}\n${file.slice(file.indexOf("namespace "))}\n${guards.join("\n")}\n`, { name: "DerivedFieldRecords" })
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 
   it("what Lean declares under a structure is what the rule spells apart, for every kind of structure the emission writes", { timeout: 600000 }, async () => {

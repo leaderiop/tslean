@@ -41,6 +41,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/drt-class-type-positions.test.ts",
   "packages/cli/test/drt-class-heritage.test.ts",
   "packages/cli/test/drt-class-member-kinds.test.ts",
+  "packages/cli/test/drt-derived-field-names.test.ts",
   "packages/cli/test/drt-gate.test.ts",
   "packages/cli/test/drt-generic-type-declarations.test.ts",
   "packages/cli/test/drt-literal-tag-unions.test.ts",
