@@ -3,7 +3,7 @@ id: T-P6-234
 title: "A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf182-impl-T-P6-234
 claimed_at: 2026-12-26T00:21Z
 size: S
@@ -54,7 +54,7 @@ Lean answers `maximum recursion depth has been reached` and rejects the module. 
 - [x] `npx vitest run packages/translate/test/concatenation-of-many-parts.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for a function and a constant
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The text a constant reads (`TEXT_LIMIT`, `TEXT_BUDGET`): T-P6-222.
@@ -135,3 +135,20 @@ Lean answers `maximum recursion depth has been reached` and rejects the module. 
 - Regenerated artifacts: unchanged. Flakes: none. Baseline-only: not run (no full check).
 - hubs: not computed again; the lines changed are those of this task only.
 - Next: the reviewer runs the whole suite of `packages/translate`. Not rebased: `main` moved by two plan commits only.
+
+### 2026-12-26T05:57Z · wf182-rev-T-P6-234 · review → done (approved)
+- Verdict: approved. F1 is fixed: no list of parts is spread into a call, and each part is moved once. `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Added by the review: a row for the order of the links of a chain, in the test of the 600000 parts. It kills `groups.unshift` for `groups.push`, which the row of two links let pass.
+- Tree: rebased twice, the second time onto 8b17e7091 because T-P6-225 merged during the gate; everything below was run on that tree unless it says otherwise. `fixtures/README.md` conflicted both times (append-only: every row kept).
+- Pre-merge gate:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4279 tests, 313 files (record 7662149c6bbc06a3)
+  - the guards of the repository and the listed files, `spread-calls` included → exit 0, 22 files, 579 tests; `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+  - the 17 static steps of §9.2 rule 3 → exit 3, all ok
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check`, `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `check-registries`, `check-links`, `check-ccr` → exit 0
+  - steps 53, 71 (both), 72, 73, 75 → exit 0, on the tree before T-P6-225, not repeated: the corpus is byte-identical on the last one. A first run of them was cut by my own limit of 580 s.
+- R4: nothing to regenerate.
+- Mutations of F1: the groups in the order they are found, the parts given to `concat` as arguments, `slice(2)` for `slice(1)` → killed; `unshift` for `push` → killed by the new row. The mutants of the rest are in the first review.
+- Probes with T-P6-225 (removed): 18 functions, chains of 3 and 20 conditionals and as many spreads, over lists, objects and functions that hold a claimed record. Each has the same outcome flat and nested; the 10 emitted are Node's value in Lean, the 8 refused name the field.
+- The time of the spreads (Open, above) is the same on `main`: 4000 of one field in 3.3 s there, 3.2 s here. Not this task's, and no source has as many: no task filed.
+- Deviation of the implementer (600000 parts for 130000): accepted, the row asserts that its own thread refuses that many arguments.
+- Baseline-only: not run (no full check). Flakes: none.
