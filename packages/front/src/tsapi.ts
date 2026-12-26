@@ -1013,17 +1013,19 @@ export interface ApiSession {
  * saves the most and is not used: many checkers run side by side, and it takes nearly twice the memory for a large program. */
 const CHECKER_GOGC = "250"
 
+/** The one part of node's `process` this module uses. Declared here, so that this file compiles without the stubs of another package. */
+declare const process: { readonly env: Record<string, string | undefined> }
+
 /** Start the checker process with {@link CHECKER_GOGC}, unless the caller has set `GOGC` (an empty value included). The API has
  * no option for the environment of the process, which is copied from ours inside the constructor: the variable is set for that
  * one synchronous call only, and removed also when the start throws. */
 function startChecker(cwd: string): API {
-  const env: Record<string, string | undefined> = process.env
-  if (env.GOGC !== undefined) return new API({ cwd })
-  env.GOGC = CHECKER_GOGC
+  if (process.env.GOGC !== undefined) return new API({ cwd })
+  process.env.GOGC = CHECKER_GOGC
   try {
     return new API({ cwd })
   } finally {
-    delete env.GOGC
+    delete process.env.GOGC
   }
 }
 
