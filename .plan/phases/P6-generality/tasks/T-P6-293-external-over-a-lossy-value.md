@@ -60,6 +60,8 @@ touches:
   - "packages/tsir/src/builtins/flow-facts.ts"
   - "packages/tsir/test/builtins-flow-facts.test.ts"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/tsir/src/decls.ts"
+  - "packages/tsir/test/decls.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
