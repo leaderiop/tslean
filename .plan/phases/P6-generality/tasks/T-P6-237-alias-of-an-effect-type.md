@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/effect-type-alias.test.ts"
   - "packages/translate/test/fixtures/effect-type-alias/**"
   - "fixtures/README.md"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
