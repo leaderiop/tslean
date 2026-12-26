@@ -21,6 +21,9 @@ touches:
   - "packages/translate/src/typeof-unions.ts"
   - "packages/translate/src/type-decls.ts"
   - "spec/README.md"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "proof/TsLeanProofs/MatcherUnion.lean"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
