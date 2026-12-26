@@ -196,7 +196,9 @@ export type SpecExpressions = readonly TsirExpr[]
 // The extraction spec pass (T-PS-12): `//@ requires` / `//@ ensures` lines
 // reach `TsirFunction.specs`.
 //
-// 1. Every module's source text is scanned for `//@` lines. A malformed line
+// 1. Every module's source text is scanned for `//@` lines; one that carries
+//    the tag of another tool (`//@ts-ignore`) is a plain comment
+//    (`isSpecLine`). A malformed line
 //    (unknown keyword, empty expression) is TSL-E260; a block that does not
 //    sit directly above an extracted function is TSL-E261; an annotated
 //    function with a parameter named `__result` is TSL-E263. Each is a
@@ -266,6 +268,36 @@ function lineSpan(file: string, line: number, lineStart: number, start: number, 
   return { file, start, end, line, column: start - lineStart + 1 }
 }
 
+/** The documented specification tags. */
+const SPEC_TAGS = ["requires", "ensures", "exact"] as const
+
+/** The number of letters to add, drop, replace or swap with the next one to make `a` of `b` (optimal string alignment). */
+function editDistance(a: string, b: string): number {
+  let before: number[] = []
+  let above = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j += 1) {
+      const swapped = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? before[j - 2]! + 1 : Infinity
+      row.push(Math.min(above[j]! + 1, row[j - 1]! + 1, above[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1), swapped))
+    }
+    before = above
+    above = row
+  }
+  return above[b.length]!
+}
+
+/** Whether a trimmed line is a specification comment (T-P6-326). `//@` with a space after it, or with no name, is the documented
+ * form: whatever follows is read as one, so a wrong tag has its message. A name that touches the `@` is the form of the tags of other
+ * tools (`//@ts-ignore`, `//@jsx h`, `//@Input() x` commented out), so there the name decides: a specification tag, one with more
+ * text run into it (`//@ensures__result`), or one misspelled by up to a third of its letters is a specification; any other name is
+ * a plain comment, as `// @ts-ignore` is. */
+function isSpecLine(trimmed: string): boolean {
+  if (!trimmed.startsWith("//@")) return false
+  const name = /^[\p{L}\p{N}_$-]+/u.exec(trimmed.slice(3))?.[0].toLowerCase()
+  return name === undefined || SPEC_TAGS.some((tag) => name.startsWith(tag) || editDistance(name, tag) <= Math.floor(tag.length / 3))
+}
+
 /** Scan one module's source text for annotation blocks (exported for tests). */
 export function scanSpecAnnotations(file: string, text: string): readonly AnnotationBlock[] {
   const blocks: AnnotationBlock[] = []
@@ -278,7 +310,7 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
   let index = 0
   while (index < lines.length) {
     const first = lines[index]!
-    if (!first.text.trimStart().startsWith("//@")) {
+    if (!isSpecLine(first.text.trim())) {
       index += 1
       continue
     }
@@ -291,8 +323,8 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
     for (; cursor < lines.length; cursor += 1) {
       const { text: lineText, start } = lines[cursor]!
       const trimmed = lineText.trim()
-      if (trimmed === "" || (trimmed.startsWith("//") && !trimmed.startsWith("//@"))) continue
-      if (!trimmed.startsWith("//@")) break
+      if (trimmed === "" || (trimmed.startsWith("//") && !isSpecLine(trimmed))) continue
+      if (!isSpecLine(trimmed)) break
       const lineNo = cursor + 1
       const at = start + lineText.indexOf("//@")
       blockEnd = start + lineText.trimEnd().length

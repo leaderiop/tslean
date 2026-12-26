@@ -13,9 +13,11 @@ const DIR = "packages/front/test/fixtures/empty-tuple"
 /** An empty tuple type `[]` or literal never loses the program (T-CHK-20, C09.19).
  * The checker panics on `typeAt` of the `[]` expression node; the trust scan
  * (`scanAnyTypedValues`) asked it through `certain`, whose throw ended the whole
- * extraction (siblings included). The scan now contains the panic, records the node
+ * extraction (siblings included). The scan contains a panic, records the node
  * as an unknown, and an unknown refuses the declaration holding it (`TSL-E241`):
- * never "no `any` here", never a throw out of the pipeline. */
+ * never "no `any` here", never a throw out of the pipeline. Since T-P6-326 the
+ * adapter answers this one panic (the type is the empty tuple, `TSL-E115`), so
+ * the tests of a panic inject theirs. */
 describe("empty tuple never loses the program (T-CHK-20)", () => {
   for (const [name, refused] of [
     ["return", "emptyLit"],
@@ -28,11 +30,11 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
       expect(ok?.status).toBe("extracted")
       const bad = outcomes.find((o) => o.decl === `v:${dir}/input.ts#${refused}`)
       expect(bad?.status).toBe("refused")
-      expect(bad?.codes).toEqual(["TSL-E241"])
+      expect(bad?.codes).toEqual(["TSL-E115"])
       const names = program.modules.flatMap((m) => m.functions.map((f) => f.name))
       expect(names).toContain("ok")
       expect(names).not.toContain(refused)
-      expect(program.diagnostics.filter((d) => d.code === "TSL-E241" && d.span.file.endsWith(`${name}/input.ts`))).toHaveLength(1)
+      expect(program.diagnostics.filter((d) => d.code === "TSL-E115" && d.span.file.endsWith(`${name}/input.ts`))).toHaveLength(1)
     })
   }
 
@@ -127,19 +129,27 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
     expect(faulted.outcomes.find((o) => o.decl === `v:${dir}/input.ts#ok`)?.status).toBe("extracted")
   })
 
-  /** The scan contains the contained checker panic, never a defect of its own (T-CHK-41, C09.44). The control is the
-   * real panic: the checker cannot type the `[]` node, the scan records it as an unknown (which refuses `emptyLit`
-   * above) and goes on. A `TypeError` out of the adapter's `typeAt` (no native panic, so no `CheckerPanicError`) is a
+  /** The scan contains the contained checker panic, never a defect of its own (T-CHK-41, C09.44). The control is a
+   * panic at every read: the scan records each node as an unknown, the `[]` node among them, and goes on. A `TypeError` out of the adapter's `typeAt` (no native panic, so no `CheckerPanicError`) is a
    * defect: it is thrown, never recorded as an unknown node and read as the checker panicking. */
   describe("the scan catches the contained panic, not everything (T-CHK-41)", () => {
     const tsconfig = `${DIR}/return/tsconfig.json`
     const inputOf = (sourceFiles: readonly { readonly fileName: string }[]) => sourceFiles.find((candidate) => candidate.fileName.endsWith("/empty-tuple/return/input.ts"))!
 
-    it("control: the [] node the checker panics on is recorded as an unknown", () => {
+    it("control: a node the checker panics on is recorded as an unknown, and with no panic there is none", () => {
       withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ adapter, sourceFiles }) => {
         const file = inputOf(sourceFiles) as Parameters<typeof scanAnyTypedValues>[0]
         const text = file.getFullText()
-        const scan = scanAnyTypedValues(file, adapter, repositoryRoot())
+        expect(scanAnyTypedValues(file, adapter, repositoryRoot())).toEqual({ anyValues: [], unknowns: [] })
+        probeNativeReads(() => {
+          throw new Error("injected checker panic")
+        })
+        let scan: ReturnType<typeof scanAnyTypedValues>
+        try {
+          scan = scanAnyTypedValues(file, adapter, repositoryRoot())
+        } finally {
+          probeNativeReads(undefined)
+        }
         const at = text.indexOf("return []") + "return ".length
         expect(scan.unknowns.length).toBeGreaterThan(0)
         expect(scan.unknowns.some((unknown) => unknown.start === at && unknown.end === at + 2), JSON.stringify(scan.unknowns)).toBe(true)

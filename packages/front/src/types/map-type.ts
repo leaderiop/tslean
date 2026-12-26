@@ -456,9 +456,8 @@ export function mapUnion(
   // The checker does not distribute `NoInfer` into a union: `NoInfer<A | undefined> | undefined` has the members `A` and
   // `undefined`, and mapped member by member it would be an option of an option, which no Lean type stands for (T-P6-65).
   const parts = flatMembers(ctx.adapter, given)
-  // The nodes are read by position: a member that became several has none.
-  const memberNodes = parts.length === given.length ? givenNodes : undefined
-  const { rest, none } = splitNils(ctx, parts)
+  const { rest: present, none } = splitNils(ctx, parts)
+  const rest = withoutEmptyLists(ctx, present, at, depth)
   if (rest.length === 0) {
     return none === "undef"
       ? { k: "undef" }
@@ -466,6 +465,9 @@ export function mapUnion(
         ? { k: "null" }
         : typeDiagnostic(ctx, "TSL-E103", at, "union of only null and undefined")
   }
+  // The nodes are read by position: a union that lost a member or gained one has none.
+  const memberNodes = parts.length === given.length && rest.length === present.length ? givenNodes : undefined
+  if (none === undefined && rest.length === 1 && present.length > 1) return mapType(ctx, rest[0]!, at, depth + 1)
   // `T | null | undefined` (T-P6-56): an option whose `none` is `both`, one Lean carrier with two absent values
   // (`TsLean.Nullish`: `undef`, `null`, `val`), so `null === undefined` stays false (ECMA-262 §7.2.15) and `x === null`,
   // `x === undefined`, truthiness and `??` are exact. Before T-P6-56 it was refused (TSL-E123): the option had ONE absent
@@ -782,6 +784,33 @@ function mapUntaggedRecords(ctx: TypeMapContext, members: readonly CheckerType[]
 function recordName(ctx: TypeMapContext, member: TsirType): string {
   const id = (member as Extract<TsirType, { readonly k: "ref" }>).decl
   return capitalize(caches(ctx).decls.get(id)?.name ?? idName(id))
+}
+
+/** Whether a union member is a list that holds nothing: the empty tuple `[]`, or an array of `never`, which are the two types the
+ * checker gives the literal `[]`. */
+function isEmptyList(ctx: TypeMapContext, part: CheckerType): boolean {
+  const facts = ctx.adapter.typeFacts(part)
+  const kind = certain(() => (facts.has("tuple") ? "tuple" : facts.has("array") ? "array" : undefined))
+  if (kind === "tuple") return certain(() => ctx.adapter.tupleElements(part))?.length === 0
+  if (kind === undefined) return false
+  const element = certain(() => ctx.adapter.typeArguments(part))?.[0]
+  return element !== undefined && ctx.adapter.typeFacts(element).has("never")
+}
+
+/** The members of a union without its empty lists, when another member maps to an array (T-P6-326): the one value of `[]` is a value
+ * of `T[]` for every `T`, so the union adds nothing to the array. The checker keeps it apart where the array is no plain one
+ * (`RegExpMatchArray | []` for `s.match(r) ?? []`). Beside no array (`[string] | []`, a record) the member stays, and is refused. */
+function withoutEmptyLists(ctx: TypeMapContext, members: readonly CheckerType[], at: Node, depth: number): readonly CheckerType[] {
+  if (members.length < 2) return members
+  const others = members.filter((part) => !isEmptyList(ctx, part))
+  if (others.length === members.length) return members
+  const checkpoint = checkpointTypeMap(ctx)
+  const beside = others.some((part) => {
+    const mapped = stringArrayCandidate(ctx, part) ? mapType(ctx, part, at, depth + 1) : undefined
+    return mapped !== undefined && !isDiagnostic(mapped) && mapped.k === "array"
+  })
+  rollbackTypeMap(ctx, checkpoint)
+  return beside ? others : members
 }
 
 /** The ES match arrays, which the mapper maps to the array they are (`REGEXP_MATCH_ARRAY_TYPE`, T-P6-44). */

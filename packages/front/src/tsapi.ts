@@ -89,7 +89,7 @@ import type {
   TypeParameter,
 } from "typescript/unstable/sync"
 import { NodeFlags, SyntaxKind } from "typescript/unstable/ast"
-import type { CallExpression, Expression, Node, SourceFile, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
+import type { CallExpression, Expression, Node, SourceFile, TupleTypeNode, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
 export { DiagnosticCategory } from "typescript/unstable/sync"
 export type {
@@ -413,6 +413,33 @@ function isInfiniteValuePanic(error: unknown): boolean {
   return /unsupported value: [+-]?Inf\b/.test(error instanceof Error ? error.message : String(error))
 }
 
+/** The native checker (7.0.2; fixed in 7.1.2) panics writing the type of an empty array literal that is an empty tuple, which is
+ * what `[]` is where its context has a member `0` (`(s.match(/a/g) ?? []).length`, `const e: [] = []`, `[] as const`). A literal's
+ * type is a copy of the type it is made of, and the empty tuple is its own target, so the copy says it is a target and holds a
+ * reference (T-P6-326). No other type is such a copy, so the panic itself says what the type is. */
+function isEmptyTupleLiteralPanic(error: unknown): boolean {
+  return /TypeData is \*checker\.TypeReference, not \*checker\.TupleType/.test(error instanceof Error ? error.message : String(error))
+}
+
+/** The answer of `read`, or that of `instead` where the checker panicked on the type of an empty tuple literal (T-P6-326): inside
+ * `contain`, so any other panic, and one that `instead` has no answer for, is contained as ever. */
+function pastEmptyTuple<A>(read: () => A, instead: () => A | undefined): A {
+  try {
+    return read()
+  } catch (error) {
+    const answer = isEmptyTupleLiteralPanic(error) ? instead() : undefined
+    if (answer === undefined) throw error
+    return answer
+  }
+}
+
+/** The first type node `[]` in `node`. The operand of an operator (`readonly []`) is another type. */
+function emptyTupleNode(node: Node): Node | undefined {
+  if (node.kind === SyntaxKind.TypeOperator) return undefined
+  if (node.kind === SyntaxKind.TupleType && (node as TupleTypeNode).elements.length === 0) return node
+  return node.forEachChild(emptyTupleNode)
+}
+
 /** What `certain` throws when a query it ran was a contained checker panic: the answer exists but cannot be read, and a caller
  * that read the miss as "nothing there" would accept something else. A catcher that owns a declaration (the type collection,
  * the lowering's per-declaration containment) refuses that declaration `TSL-E241` and keeps the rest of the project; it
@@ -607,6 +634,32 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return out
   }
 
+  let emptyTuple: Type | undefined
+  /** The type `[]`, which no query makes: the one the ES library writes, in `Promise.all<T extends readonly unknown[] | []>`.
+   * `undefined` for a `lib` without it. It stands for the type of a literal in a `const` context too, which is `readonly []`: the
+   * panic does not tell the two apart, and neither has a TSIR type. */
+  const emptyTupleType = (): Type | undefined => {
+    if (emptyTuple !== undefined) return emptyTuple
+    const owner = checker.resolveName("PromiseConstructor", SymbolFlags.Interface)
+    const member = owner === undefined ? undefined : checker.getPropertyOfType(checker.getDeclaredTypeOfSymbol(owner), "all")
+    for (const declaration of member === undefined ? [] : resolveAll(member)) {
+      const node = emptyTupleNode(declaration)
+      if (node !== undefined) return (emptyTuple = checker.getTypeAtLocation(node))
+    }
+    return undefined
+  }
+  const typeAtNode = (node: Node): Type | undefined => pastEmptyTuple(() => checker.getTypeAtLocation([node])[0], emptyTupleType)
+  /** The parts of a type one of which may be the type of an empty tuple literal: those of the widened type, the type of a variable
+   * the value initialises, whose empty tuple is no copy. */
+  const partsOf = <A>(type: Type, read: (type: Type) => A): A =>
+    pastEmptyTuple(
+      () => read(type),
+      () => {
+        const widened = checker.getWidenedType(type)
+        return widened === undefined ? undefined : read(widened)
+      },
+    )
+
   const adapter: CheckerAdapter = {
     symbolAt: (node) => wrapSymbol(contain(() => checker.getSymbolAtLocation(node), undefined)),
     symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined)) as readonly (SymbolRef | undefined)[])),
@@ -645,11 +698,11 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     isLibraryType: (symbol) => declaredByLibrary(unwrapSymbol(symbol)),
     parentSymbol: (symbol) => wrapSymbol(contain(() => unwrapSymbol(symbol).getParent(), undefined)),
 
-    typeAt: (node) => wrapType(contain(() => checker.getTypeAtLocation([node])[0], undefined)),
-    typesAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getTypeAtLocation(nodes), nodes.map(() => undefined)) as readonly (TypeRef | undefined)[])),
-    typeOfSymbol: (symbol) => wrapType(contain(() => checker.getTypeOfSymbol(unwrapSymbol(symbol)), undefined)),
-    contextualType: (node) => wrapType(contain(() => checker.getContextualType(node as Expression), undefined)),
-    nonNullable: (type) => wrapType(contain(() => checker.getNonNullableType(unwrapType(type)), undefined)),
+    typeAt: (node) => wrapType(contain(() => typeAtNode(node), undefined)),
+    typesAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => pastEmptyTuple(() => checker.getTypeAtLocation(nodes), () => nodes.map(typeAtNode)), nodes.map(() => undefined)) as readonly (TypeRef | undefined)[])),
+    typeOfSymbol: (symbol) => wrapType(contain(() => pastEmptyTuple(() => checker.getTypeOfSymbol(unwrapSymbol(symbol)), emptyTupleType), undefined)),
+    contextualType: (node) => wrapType(contain(() => pastEmptyTuple(() => checker.getContextualType(node as Expression), emptyTupleType), undefined)),
+    nonNullable: (type) => wrapType(contain(() => pastEmptyTuple(() => checker.getNonNullableType(unwrapType(type)), emptyTupleType), undefined)),
     typeId: (type) => unwrapType(type).id,
     typeFacts: (type) => decodeTypeFacts(checker, unwrapType(type)),
     typeText: (type, at) => contain(() => checker.typeToString(unwrapType(type), at), ""),
@@ -663,7 +716,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     },
     unionParts: (ref) => {
       const type = unwrapType(ref)
-      return wrapTypes(contain(() => (view(type).isUnionType() ? view(type).getTypes() ?? [] : [type]), [type]))
+      return wrapTypes(contain(() => partsOf(type, (of) => (view(of).isUnionType() ? view(of).getTypes() ?? [] : [of])), [type]))
     },
     intersectionParts: (ref) => {
       const type = unwrapType(ref)
@@ -690,7 +743,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       // reference flag gates the call (a documented miss, never a panic). A panic on a
       // genuine reference is a contained one: callers that need the answer use `certain`.
       if (!isReference(type)) return undefined
-      const args = contain<readonly (Type | undefined)[] | undefined>(() => checker.getTypeArguments(type as never), undefined)
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => partsOf(type, (of) => checker.getTypeArguments(of as never)), undefined)
       if (args === undefined || args.some((a) => a === undefined)) return undefined
       return wrapTypes(args as readonly Type[])
     },
@@ -698,8 +751,10 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const type = unwrapType(ref)
       if (!isReference(type)) return undefined
       if (!contain(() => checker.isTupleType(type), false)) return undefined
-      const args = contain<readonly (Type | undefined)[] | undefined>(() => checker.getTypeArguments(type as never), undefined)
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => partsOf(type, (of) => checker.getTypeArguments(of as never)), undefined)
       if (args === undefined || args.some((a) => a === undefined)) return undefined
+      // The empty tuple has no element, and no flags to read (T-P6-326).
+      if (args.length === 0) return []
       // Element flags are materialized data on the handle; on a reference they live on the target.
       const own = view(type).elementFlags
       const flags = own ?? contain(() => view(type).getTarget?.()?.elementFlags, undefined)

@@ -3,7 +3,7 @@ id: T-P6-326
 title: "`// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf196-impl-T-P6-326
 claimed_at: 2026-12-26T17:04:10Z
 size: S
