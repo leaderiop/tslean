@@ -3,7 +3,7 @@ id: T-P6-242
 title: "A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf185-impl-T-P6-242
 claimed_at: 2026-12-25T23:39Z
 size: S
@@ -103,3 +103,16 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 - Own mutants: 11, 10 killed. The survivor (a captured name read from the mangled field, first component) is equivalent: a quoted name starts with `«`, which no global name does.
 - Own probes in Lean, roots `TsLeanCorpus` and `App`, all accepted, with values equal to Node: `_root_` after the root field with a union, an enum, a record, an alias, a sum type and another module's union; recursion through an alias; a port whose operations are named `Option`, `TsLean`, `List`, `Unit`; generics; parameters and locals of these names. Codecs and oracle elaborated under `App`.
 - Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-loop-examples --check` → exit 0; `name-capture`, `core-name-guard`, `cross-module-ref`, `recursive`, `tests/vitest-projects` → 55 passed; every `*guard*` test → 267 passed. The pre-merge gate was not run (§9 step 5: only when approving). baseline-only: not run.
+
+### 2026-12-26T00:12Z · wf185-impl-T-P6-242 · in-progress → review (both findings fixed)
+- **1.** `types.ts`, `leanType`, case `ref`: a type of the module is written by its own name only where the qualified name is captured and the own name is not; else `global(ref)`. What is left for T-P6-254 is only a type that is still being declared (the record, or another type of its recursive group), as its text says.
+- **2.** Two records in `recursive.ts`, each run in Node and in Lean: `OwnNames` (recursive; fields `TsLeanCorpus`, `Union_Choice`, `Enum_EnumHighLow`, `Record_Tree`; its `_root_` holds the union, the enum, the other record and the record itself, so both spellings stand in one type) and `OwnName` (not recursive). The unit row on references has the own name captured too, the own name captured alone, and another own name captured.
+- Mutants of the new code, 5 by hand, all killed by `field-name-capture.test.ts`:
+  - own name never tested (the state before this fix) → the Lean row ("type expected, got"), the row on references
+  - own name never written; the test of the own name inverted → the same two rows and the row on enclosing modules
+  - the test of the qualified name dropped; a type of another module not excepted → the row on references
+- `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, 7 passed (21 functions, 38 calls in Node and in Lean)
+- After the rebase onto `main` 478833db1: `core-name-guard`, `cross-module-ref`, `field-name-capture`, `lean-names`, `name-capture`, `recursive`, `shapes` and `tests/vitest-projects` → exit 0, 87 passed; `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 267 passed
+- `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-242` → exit 0; `run-check --step` 11, 12, 13, 70, 74, 77, 79, 82, 83, 84, 85, 86 → exit 0
+- `pnpm check`: deferred to the sentinel (§9.2). No §8.1 hub held. baseline-only: not run.
+- Seen on the way, not this cause and not filed: an empty array literal inside a tuple inside a record literal (`_root_: [[{ … kids: [] }, …]]`) is refused with TSL-E116; the fixture names the parts first.
