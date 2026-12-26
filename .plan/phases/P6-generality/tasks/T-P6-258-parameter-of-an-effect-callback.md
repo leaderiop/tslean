@@ -3,7 +3,7 @@ id: T-P6-258
 title: "The callback of an Effect row that declares another parameter type than it is given emits Lean that does not elaborate"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf190-impl-T-P6-258
 claimed_at: 2026-12-26T15:38:12+01:00
 size: S
@@ -59,7 +59,7 @@ export function caught(l: L): Effect.Effect<number> { return Effect.catch(Effect
 - [x] `npx vitest run packages/translate/test/effect-callback-parameter.test.ts` → exit 0, red before the fix; each function gives Node's value in real Lean, or is refused and the rest of the module elaborates
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A field that only a type predicate gives the value (T-P6-225: refused).
@@ -86,3 +86,17 @@ export function caught(l: L): Effect.Effect<number> { return Effect.catch(Effect
 - Deviations: 1. touches amended on main: `effect-gen-emission.test.ts` and its `refused.ts` (they pinned `catchTagNamed` as refused; it is emitted now), `conversion-point-guard.test.ts` (its list of the callers of `conversion` names `effect.ts#parameterOf`, with the reason), `spec/README.md`, `011-effect-adapter.md` (after T-P6-301, which held it, merged). 2. A default and a pattern stay refused `TSL-E500`: the front end puts them in a block body, which no row emits (T-P6-343).
 - Open: T-P6-342 (the value given to a row is at no flow site: a filled optional field, a channel of `succeed` / `fail`), T-P6-343 (a callback with a block body, a default, a pattern or a name).
 - Next: every export of `input.ts` must have a row in `CASES` (the test checks it).
+
+### 2026-12-26T15:43Z · wf190-rev-T-P6-258 · review → done
+- Verdict: approved, merged at once under PROTOCOL §9.2. No finding.
+- Diff: inside the touches on main (`check-plan.mjs --touches-diff T-P6-258` → exit 0), no tracker edited.
+- Deviations judged: 1. `conversion-point-guard.test.ts` names `effect.ts#parameterOf` as a caller of `conversion`: accepted. The value handed over is no TSIR expression, so `emitExpr` cannot convert it, and the catalogue stays the only one. 2. A default and a pattern stay `TSL-E500` (T-P6-343): another cause, the body with statements. 3. A filled optional field is refused (T-P6-342): needed for soundness, since no check for an excess key stands behind it.
+- Rebased onto ffeb83b91. One conflict, in the append-only Change History of `spec/README.md`: both entries kept, this one renumbered to revision 1.418. `check-registries`, `check-links`, `check-ccr` → exit 0. R4: no regenerated artifact changes.
+- Acceptance: `npx vitest run packages/translate/test/effect-callback-parameter.test.ts` → exit 0, 2 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files; `gen-loop-examples.mjs --check` → exit 0.
+- Mutations: 16 by hand on `parameterOf`, `callback` and the `catchTag` branch, 16 killed, 0 survivors: the refusal, the filled field, the rest parameter (5), `calling`, the fresh name, `_`, the binder's type, the landing in the 4 shapes, the variant `catchTag` hands on.
+- Probes (thrown away): about 60 functions, with every emitted one accepted by Lean. The front end refuses what would see that the value has more keys or another identity (`JSON.stringify`, `Object.keys`, a spread that is not first, a landing at an optional field, `in`, `===`, `includes`), a list or a string at `{ length }`, and a list that is written later. A field that only a claim gives is refused, also through a rest parameter; a nested record, both nils, a bigint union, nested rows and names `p`, `p_1`, a shadowed `x` are emitted right.
+- Pre-merge gate on the rebased tree: `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4563 passed (record a9904a25a3ab9ec8); the static steps of §9.2 rule 3 → exit 3 (their pass); 53-loop-examples, 71-census-freshness, 88-census-generality-fresh, 75-lake-corpus → exit 3 (pass); every source guard → exit 0, 267 passed; the named files of the wave → exit 0, 312 passed; `verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0, digest unchanged; `scale-bound`, `pipeline`, `effect-oracle-drt` of cli → exit 0, 71 passed; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0.
+- main moved after the gate by plan commits only: nothing to run again.
+- Tree: a6759216939a338d3db80059bb66eebed3605eb9 before this entry
+- Baseline-only: no full check run, deferred to the sentinel (§9.2)
+- Flakes: none
