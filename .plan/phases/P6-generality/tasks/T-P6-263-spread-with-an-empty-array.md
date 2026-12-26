@@ -17,6 +17,8 @@ touches:
   - "packages/translate/test/spread-with-an-empty-array.test.ts"
   - "packages/translate/test/fixtures/spread-with-an-empty-array/**"
   - "fixtures/README.md"
+  - "packages/translate/test/fixtures/literal-at-a-record/refused.ts"
+  - "packages/front/test/untagged-record-union.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
