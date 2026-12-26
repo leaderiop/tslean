@@ -3,10 +3,12 @@
 
     LEAN_PATH=... python3 scale.py <empty work directory>        (lean and LEAN_PATH as in Core.lean's users)
 
-N classes, W objects: allocate each, add one to each, return the first. One `simp` call proves the answer 1 from every
-start heap. R: a record with one store per class. F: a family of stores indexed by the class. S: one store of a sum of
-the classes. B: one map from address and field to a boxed value. Printed: seconds without + for the proof (user time,
-best of 2).
+N classes of K number fields, W objects: allocate each, add one to T fields of each, one statement per field, return a
+field of the first object. One `simp` call proves the answer 1 from every start heap. R: a record with one store per
+class. F: a family of stores indexed by the class. S: one store of a sum of the classes. B: one store from address and
+field to a boxed value. All stores are sealed tree maps, and each has one proved rule for a read after a write.
+Printed: seconds without + for the proof (user time, best of 3; each round runs every form once, so a change of load
+hits all of them). Exit 1 if a proof fails or runs out of time.
 """
 import os
 import resource
@@ -17,9 +19,10 @@ WORK = sys.argv[1]
 
 
 def head(): return "import Core\nopen TsLean\nset_option maxRecDepth 100000\nset_option maxHeartbeats 4000000\nnamespace B\n"
-def gen(kind,N,W):
+def gen(kind,N,W,K,T):
     o=head(); L="Has.look, Has.put, Has.store, Has.next, Has.tick"
-    for i in range(N): o+=f"structure C{i} where n : Int\n"
+    flds=' '.join(f"n{j}" for j in range(K)); zeros=', '.join(['0']*K)
+    for i in range(N): o+=f"structure C{i} where ({flds} : Int)\n"
     if kind=='R':
         o+="structure Heap where\n  next : Nat\n"+"".join(f"  m{i} : HeapMemo.Store C{i}\n" for i in range(N))
         for i in range(N): o+=f"instance : HeapMemo.Has Heap C{i} := ⟨(·.m{i}), fun h s => {{ h with m{i} := s }}, (·.next), fun h => {{ h with next := h.next + 1 }}⟩\n"
@@ -54,35 +57,56 @@ def new {C} [Cls C] (c : C) : HeapMemo.St Heap String (HeapMemo.Ref C) := fun h 
 """
         L="put, Cls.inj, Cls.prj"
     if kind=='B':
-        o+="inductive Val where | num (n : Int) | ref (a : Nat) | str (s : String)\ninductive Fld where "+" ".join(f"| f{i}" for i in range(N))+"\n  deriving DecidableEq\n"
-        o+="""structure Heap where
+        o+="inductive Val where | num (n : Int) | ref (a : Nat) | str (s : String)\ninductive Fld where "+" ".join(f"| f{i}_{j}" for i in range(N) for j in range(K))+"\n  deriving DecidableEq\n"
+        fs=[f"f{i}_{j}" for i in range(N) for j in range(K)]
+        o+="def Fld.num : Fld → Nat "+" ".join(f"| .{f} => {q}" for q,f in enumerate(fs))+"\n"
+        o+="def Fld.at : Nat → Fld "+" ".join(f"| {q+1} => .{f}" for q,f in enumerate(fs[1:]))+" | _ => .f0_0\n"
+        o+="theorem Fld.at_num (f : Fld) : Fld.at f.num = f := by cases f <;> rfl\n"
+        o+="""structure Boxes where
+  objs : Std.ExtTreeMap (Nat × Nat) Val (compareLex (compareOn (·.1)) (compareOn (·.2)))
+def Boxes.look (s : Boxes) (a : Nat) (f : Fld) : Option Val := s.objs[(a, f.num)]?
+def Boxes.put (s : Boxes) (a : Nat) (f : Fld) (v : Val) : Boxes := ⟨s.objs.insert (a, f.num) v⟩
+theorem Fld.idx (f g : Fld) : f.num = g.num ↔ f = g :=
+  ⟨fun h => by rw [← Fld.at_num f, h, Fld.at_num], fun h => h ▸ rfl⟩
+@[simp] theorem Boxes.look_put (s : Boxes) (a b : Nat) (f g : Fld) (v : Val) :
+    (s.put a f v).look b g = if b = a ∧ g = f then some v else s.look b g := by
+  have key : compareLex (compareOn (·.1)) (compareOn (·.2)) (a, f.num) (b, g.num) = .eq ↔ b = a ∧ g = f := by
+    rw [compareLex_eq_eq]
+    exact and_congr (Nat.compare_eq_eq.trans eq_comm) (Nat.compare_eq_eq.trans ((Fld.idx f g).trans eq_comm))
+  simp only [look, put, Std.ExtTreeMap.getElem?_insert, key]
+structure Heap where
   next : Nat
-  cells : Nat → Fld → Option Val
+  cells : Boxes
 def getN (a : Nat) (f : Fld) : HeapMemo.St Heap String Int := fun h =>
-  match h.cells a f with
+  match h.cells.look a f with
   | some (.num n) => some (.ok n, h)
   | _ => some (.error (.model .unsupported), h)
-def put (h : Heap) (a : Nat) (f : Fld) (v : Val) : Heap := { h with cells := fun b g => if b = a ∧ g = f then some v else h.cells b g }
+def put (h : Heap) (a : Nat) (f : Fld) (v : Val) : Heap := { h with cells := h.cells.put a f v }
+def putAll (h : Heap) (a : Nat) : List (Fld × Val) → Heap
+  | [] => h
+  | (f, v) :: fs => putAll (put h a f v) a fs
 def setF (a : Nat) (f : Fld) (v : Val) : HeapMemo.St Heap String Unit := fun h => some (.ok (), put h a f v)
-def new (f : Fld) (v : Val) : HeapMemo.St Heap String Nat := fun h => some (.ok h.next, { put h h.next f v with next := h.next + 1 })
-@[simp] theorem e1 (a f h) : (getN a f).exec h = match h.cells a f with
+def new (fs : List (Fld × Val)) : HeapMemo.St Heap String Nat := fun h => some (.ok h.next, { putAll h h.next fs with next := h.next + 1 })
+@[simp] theorem e1 (a f h) : (getN a f).exec h = match h.cells.look a f with
   | some (.num n) => some (.ok n, h)
   | _ => some (.error (.model .unsupported), h) := rfl
 @[simp] theorem e2 (a f v h) : (setF a f v).exec h = some (.ok (), put h a f v) := rfl
-@[simp] theorem e3 (f v h) : (new f v).exec h = some (.ok h.next, { put h h.next f v with next := h.next + 1 }) := rfl
+@[simp] theorem e3 (fs h) : (new fs).exec h = some (.ok h.next, { putAll h h.next fs with next := h.next + 1 }) := rfl
 """
-        L="put"
+        L="put, putAll"
     o+="open HeapMemo\n"
     o+=f"def prog : HeapMemo.St Heap String Int := do\n"
     for w in range(W):
         c=w%N
-        o+= f"  let o{w} ← new .f{c} (.num 0)\n" if kind=='B' else f"  let o{w} ← {'new' if kind=='S' else 'alloc'} (⟨0⟩ : C{c})\n"
+        o+= f"  let o{w} ← new [{', '.join(f'(.f{c}_{j}, .num 0)' for j in range(K))}]\n" if kind=='B' else f"  let o{w} ← {'new' if kind=='S' else 'alloc'} (⟨{zeros}⟩ : C{c})\n"
     for w in range(W):
         c=w%N
-        if kind=='B': o+=f"  let x ← getN o{w} .f{c}\n  setF o{w} .f{c} (.num (x + 1))\n"
-        elif kind=='S': o+=f"  let x ← B.get o{w}\n  B.set o{w} {{ x with n := x.n + 1 }}\n"
-        else: o+=f"  let x ← o{w}.get\n  o{w}.set {{ x with n := x.n + 1 }}\n"
-    o+= "  B.getN o0 .f0\n" if kind=='B' else ("  let r ← B.get o0\n  pure r.n\n" if kind=='S' else "  let r ← o0.get\n  pure r.n\n")
+        for q in range(w,w+T):
+            j=q%K
+            if kind=='B': o+=f"  let x ← getN o{w} .f{c}_{j}\n  setF o{w} .f{c}_{j} (.num (x + 1))\n"
+            elif kind=='S': o+=f"  let x ← B.get o{w}\n  B.set o{w} {{ x with n{j} := x.n{j} + 1 }}\n"
+            else: o+=f"  let x ← o{w}.get\n  o{w}.set {{ x with n{j} := x.n{j} + 1 }}\n"
+    o+= "  B.getN o0 .f0_0\n" if kind=='B' else ("  let r ← B.get o0\n  pure r.n0\n" if kind=='S' else "  let r ← o0.get\n  pure r.n0\n")
     o+="end B\n"
     base=o
     thm=f"namespace B\nopen HeapMemo\ntheorem t (h : Heap) : (prog.exec h).map (·.1) = some (.ok 1) := by simp [prog, {L}, Nat.add_assoc]\nend B\n"
@@ -92,15 +116,24 @@ def t(f):
     a=resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime
     r=subprocess.run(['lean',os.path.join(WORK,f)],capture_output=True,text=True,timeout=280)
     return resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime-a, r.returncode, r.stdout[:200]
-print('N,W |',' | '.join('RFSB'))
-for N,Wn in [(1,5),(1,10),(1,20),(5,5),(5,10),(5,20),(20,5),(20,20),(5,40)]:
-    row=[]
-    for k in 'RFSB':
-        base,thm=gen(k,N,Wn)
+FORMS='RFSB'
+failed=False
+print('N,W,K,T |',' | '.join(FORMS))
+for row in [(1,5,1,1),(1,10,1,1),(1,20,1,1),(5,5,1,1),(5,10,1,1),(5,20,1,1),(20,5,1,1),(20,20,1,1),(5,40,1,1),
+            (5,10,4,1),(5,10,4,4),(5,10,8,1),(5,10,8,8),(5,20,4,1),(5,20,4,4)]:
+    name='_'.join(map(str,row)); best={}; bad={}
+    for k in FORMS:
+        base,thm=gen(k,*row)
         for i,text in enumerate((base,base+thm)):
-            with open(os.path.join(WORK,f'b_{k}_{N}_{Wn}_{i}.lean'),'w') as out: out.write(text)
-        try:
-            z=min(t(f'b_{k}_{N}_{Wn}_0.lean')[0] for _ in range(2)); o=[t(f'b_{k}_{N}_{Wn}_1.lean') for _ in range(2)]
-            m=min(x[0] for x in o); row.append(f'{z:.2f}+{m-z:.2f}'+('' if o[0][1]==0 else '!FAIL '+o[0][2][:80].replace('\n',' ')))
-        except subprocess.TimeoutExpired: row.append('timeout')
-    print(N,Wn,'|',' | '.join(row),flush=True)
+            with open(os.path.join(WORK,f'b_{k}_{name}_{i}.lean'),'w') as out: out.write(text)
+    for _ in range(3):
+        for k in FORMS:
+            if k in bad: continue
+            for i in (0,1):
+                try: sec,code,text=t(f'b_{k}_{name}_{i}.lean')
+                except subprocess.TimeoutExpired: bad[k]='timeout'; break
+                if code!=0: bad[k]='FAIL '+text[:80].replace('\n',' '); break
+                best[k,i]=min(sec,best.get((k,i),sec))
+    failed=failed or bool(bad)
+    print(*row,'|',' | '.join(bad[k] if k in bad else f'{best[k,0]:.2f}+{best[k,1]-best[k,0]:.2f}' for k in FORMS),flush=True)
+sys.exit(failed)

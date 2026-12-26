@@ -8,12 +8,13 @@
 
 **Build the typed heap of ADR-EL-020: one record with one store per class, one address counter, and a generated border theorem to the pure version. The two cases that were open, a nested object and a `Map` of objects, are both proved** *[ran]*. Nothing found here speaks for another model.
 
-The experiments add four conditions to the design:
+The experiments add five conditions to the design:
 
 1. **The border theorem needs a hypothesis: the parts of the object are different objects.** Without it the theorem is false, and Lean proves the counterexample. The hypothesis belongs in the printed claim.
 2. **Where parts are shared on purpose, there is no pure version.** The heap function then stands alone. zod's `ParseContext` is such a case, and its proofs are short.
 3. **The invariant of a reachable heap has a third clause:** every address inside a held object is held. ADR-EL-020 lists only two.
 4. **A store is a sealed tree map, not a function.** The proofs are the same, and a run with 4,000 objects takes under 0.1 s instead of 8 to 24 s.
+5. **The border theorem of a method that allocates says three more things**, or its caller loses every other object of the class (section 5, rule 6).
 
 No separation logic now. In-place list reversal took 23 lines of proof without it.
 
@@ -60,27 +61,39 @@ Two conclusions. The heap pays only together with classes, so P12 is the right p
 
 **C.** The [README](https://github.com/AeneasVerif/aeneas) says the team is "in the process of extending the functional model with reasoning based on separation logic", for unsafe and concurrent code (read today). It is the same move as ours, a second tier beside a pure one. Nothing is published that we could reuse. We cannot copy its first tier for shared objects, because TypeScript types say nothing about ownership.
 
-**D.** [Heap parameterization](https://github.com/strata-org/Strata/blob/main/StrataLaurel/Implementation/HeapParameterization.lean) gives the heap only to procedures that reach it, through all calls: writers get it in and out, readers only in. We take this rule; ADR-EL-020 has it for the carrier. Its heap is a map from reference to field to `$Box`, with a `nextReference` counter (read today). We take the counter and not the boxes: each read would need a type test, and section 4 shows no gain in proof time. Boxes would fit objects with computed keys, which belong to P13.
+**D.** [Heap parameterization](https://github.com/strata-org/Strata/blob/main/StrataLaurel/Implementation/HeapParameterization.lean) gives the heap only to procedures that reach it, through all calls: writers get it in and out, readers only in. We take this rule; ADR-EL-020 has it for the carrier. Its heap is a map from reference to field to `$Box`, with a `nextReference` counter (read today). We take the counter and not the boxes: each read would need a type test, and the heap would no longer be typed. Proof time does not decide it (section 4). Boxes would fit objects with computed keys, which belong to P13.
 
 **E.** They prove that separation logic can cover JavaScript objects, and they show the price of the full object model: prototype chains and property descriptors in each specification. Gillian-JS is for ES5 ([repository](https://github.com/GillianPlatform/Gillian), read today). ts-lean refuses those features or treats them as assumptions about the realm, so its heap can be typed.
 
 ## 4. Which form of typed heap?
 
-Four forms, each with the same program: allocate W objects of N classes, add one to each, return the first. One `simp` call proves the answer from every start heap *[ran]*. Seconds of proof, without the definitions:
+Four forms, each with the same program: allocate W objects of N classes with K number fields, add one to T fields of each, return a field of the first. One `simp` call proves the answer from every start heap *[ran]*. Every form has a sealed tree map as its store, with one proved rule for a read after a write. Seconds of proof, without the definitions:
 
-| N classes, W objects | one store per class, in a record | stores indexed by class | one store of a sum | boxed fields |
-|---|---:|---:|---:|---:|
-| 1, 10 | 0.32 | 0.34 | 0.38 | 0.39 |
-| 5, 10 | 0.27 | 0.38 | 0.43 | 0.42 |
-| 5, 20 | 0.98 | 1.22 | 1.36 | 1.83 |
-| 20, 20 | 1.17 | 1.26 | 1.56 | 1.65 |
-| 5, 40 | 4.01 | 4.69 | 5.14 | 7.65 |
+| N classes, W objects | K fields, T written | one store per class, in a record | stores indexed by class | one store of a sum | boxed fields |
+|---|---|---:|---:|---:|---:|
+| 1, 5 | 1, 1 | 0.13 | 0.15 | 0.09 | 0.06 |
+| 1, 10 | 1, 1 | 0.36 | 0.36 | 0.37 | 0.26 |
+| 1, 20 | 1, 1 | 1.35 | 1.33 | 1.39 | 1.00 |
+| 5, 5 | 1, 1 | 0.13 | 0.13 | 0.21 | 0.13 |
+| 5, 10 | 1, 1 | 0.27 | 0.38 | 0.41 | 0.25 |
+| 5, 20 | 1, 1 | 1.19 | 1.20 | 1.45 | 0.94 |
+| 20, 5 | 1, 1 | 0.10 | 0.13 | 0.20 | 0.08 |
+| 20, 20 | 1, 1 | 1.15 | 1.51 | 1.78 | 0.97 |
+| 5, 40 | 1, 1 | 4.05 | 4.16 | 5.44 | 3.86 |
+| 5, 10 | 4, 1 | 0.32 | 0.45 | 0.46 | 0.36 |
+| 5, 10 | 4, 4 | 1.06 | 1.29 | 1.40 | 1.40 |
+| 5, 10 | 8, 1 | 0.35 | 0.41 | 0.50 | 0.50 |
+| 5, 10 | 8, 8 | 2.67 | 2.87 | 2.86 | 4.07 |
+| 5, 20 | 4, 1 | 1.31 | 1.35 | 1.60 | 1.41 |
+| 5, 20 | 4, 4 | 5.26 | 5.58 | 5.72 | 6.05 |
 
-Best of 2 runs on a busy machine; differences below about 20 % mean nothing.
+Best of 3 runs on a busy machine; differences below about 20 % mean nothing.
 
-- **The record wins or ties with several classes, and a write to one class leaves the others unchanged by `rfl`.** With one store of a sum, this needs the fact that the address held the first class.
+- **Boxes are faster or equal when a class has one field (5 to 28 % in the rows above 0.2 s), and slower when it has several (8 to 52 %).** With several fields, an allocation writes one box per field, and each later read passes all of them. Proof time is no strong reason for or against boxes.
+- **The reasons for the record are in the types.** In a boxed heap a field declared `number` can hold a string, and an object can have only some of its fields. So each read tests the box and has a branch that leaves the model, and each `Rep` needs one clause per field to exclude it. In the record, one fact says that the address holds an object of the class, with all its fields.
+- **Of the three typed forms, the record is the fastest or within 0.04 s of it in every row**, and a write to one class leaves the others unchanged by `rfl`. With one store of a sum, this needs the fact that the address held the first class.
 - The sum store has one advantage: an address holds one object by construction. The record needs the invariant of ADR-EL-020, whose proof is there.
-- **All forms grow with the square of the number of objects in one function**: 4 times for twice the objects. So a proof must go function by function, with the border theorem at each call, and never by unfolding a whole program.
+- **All forms grow with about the square of the number of objects in one function**: about 4 times for twice the objects. So a proof must go function by function, with the border theorem at each call, and never by unfolding a whole program.
 
 **The store.** The study's experiment used `Nat → Option C`. Each write adds a closure, and each read walks through all of them. `Std.ExtTreeMap` behind two rules (what a write changes, and equality from equal reads) replaced it. Of the proofs of section 5, only one witness and one statement had to change.
 
@@ -101,7 +114,7 @@ Each file compiles without `sorry`. Every theorem that was printed uses only `pr
 | # | File | Program | Result | Proof |
 |---:|---|---|---|---:|
 | 1 | `Nested.lean` | `Pair` with two `Cell` fields; a method writes both | border theorem with frame | 9 lines |
-| 2 | `Registry.lean` | `Map<string, Counter>`; `bump` updates an entry or allocates one | border theorem, on the real `JsMap` | 60 lines and 73 lines of lemmas |
+| 2 | `Registry.lean` | `Map<string, Counter>`; `bump` updates an entry or allocates one | border theorem with frame, on the real `JsMap`; a caller with two registries | 64 lines and 73 lines of lemmas; two registries: 9 lines and 12 of lemmas |
 | 3 | `Shared.lean` | zod's contexts that share `common` | an issue added by a child is seen by the parent | 7 and 5 lines |
 | 4 | `Linked.lean` | mutable list: add one to all, reverse in place, a cycle | specifications; `len` of a cycle gives no result | 22, 23 and 7 lines |
 | 5 | `Fixtures.lean` | E300, E301, E303, E304, E307, E314 of `fixtures/ownership/negative` | Node's answer, from every start heap | 1 to 4 lines |
@@ -113,6 +126,8 @@ Each file compiles without `sorry`. Every theorem that was printed uses only `pr
 - On a heap where a field holds a free address, the method leaves the model (`open_heap`). With the third clause it always returns, also when parts are shared (`shift_total`).
 
 **2. `Map` of objects.** The proof needs three facts: no two entries hold one object, no key is twice, and all addresses are older than the counter. The first is a real hypothesis. The others are invariants that the library can keep. The lemmas do not depend on the class and are written once.
+- `bump` can give its registry a new counter. So "every address outside the parts is unchanged" does not help a caller that holds a second registry `b`: it says nothing about `b` itself, and the new counter could be one of `b`. The theorem therefore also gives a `Frame` (rule 6).
+- From the frame, `bumpBoth_border` shows for two registries that both keep their pure version and stay apart. It returns a frame of its own, so its callers can go on in the same way.
 
 **3. Shared parts.** There is no tree here. The shared object is treated as a state with several readers: "`ctx` belongs to the parse with this `common`". Proofs stay short because no frame is needed.
 
@@ -127,6 +142,13 @@ Each file compiles without `sorry`. Every theorem that was printed uses only `pr
 3. A pure version and a border theorem are generated only when the parts form a tree of known shape, a list or a map. Otherwise the heap function stands alone, and the report says so.
 4. **Arrays, `Map`, `Set` and `Date` are objects too.** One that no other name reaches stays inside the object that holds it, as `byName` in experiment 2. If the array type itself moves to the heap, each array of that type moves, in the whole program. This is the largest risk of spreading, and T-P12-01 must count it.
 5. The report prints "the parts of the argument are different objects" as a hypothesis of the claim. An exported function assumes nothing about aliases unless it prints this.
+6. **The border theorem of a method that allocates needs a frame with four clauses.** The first is enough only for a method that never allocates and writes to no other store.
+   - In the store of the parts, every older address outside the old parts is unchanged.
+   - In every other store, only the objects that the method worked on, or allocated, are changed.
+   - The counter does not go down.
+   - Every part that the object has now is an old part or a new address.
+
+   Two lemmas use it: one gives the caller its other objects back, still apart; one joins the frames of two calls. Both are in `Registry.lean` and take 12 lines.
 
 ## 6. Effort
 
@@ -148,7 +170,7 @@ Each file compiles without `sorry`. Every theorem that was printed uses only `pr
 |---|---|---|
 | T-P8-02 prototype | M to L | general properties instead of single answers |
 | T-P12-01 placement | L | how far arrays spread |
-| T-P12-02 library | M to L | `vcgen` rules; the border for maps and lists is done here in draft |
+| T-P12-02 library | M to L | `vcgen` rules; the border for maps and lists is done here in draft, and a caller of the one for maps |
 | T-P12-03 emission | L, probably two tasks of L | generated border theorems for shapes that nobody tried |
 | P15-07 separation logic | L or more | only on demand |
 

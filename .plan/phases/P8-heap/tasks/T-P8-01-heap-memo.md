@@ -3,7 +3,7 @@ id: T-P8-01
 title: "Research memo: Tier-2 heap model options"
 phase: P8
 lane: lean
-status: in-progress
+status: review
 owner: wf196-impl-T-P8-01
 claimed_at: 2026-12-26T16:13:59Z
 size: M
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P8-01 — Research memo: Tier-2 heap model options
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** nothing (see the last log entry)
 > **Unblocks:** [T-P8-02](T-P8-02-heap-prototype.md)
 
@@ -112,3 +112,28 @@ Refusals from P3 bound TSL-C3 on real code. This is the path to the next coverag
 - Baseline-only: not known, no full check was run.
 - Deviations: 1 (`touches` extended before use, commit 223c82d75) accepted; 2 (third clause carried by T-P12-02) accepted; 3 (no gate compiles the files) accepted, the memo says so; 4 (no implementer mutations) accepted, no source changed; 5 (external tools not run) accepted, the memo says so.
 - Next: the implementer fixes 1 and 2. The next review repeats only what they change, then the pre-merge gate, which was not run.
+
+### 2026-12-26T17:07Z · wf196-impl-T-P8-01 · in-progress → review (both findings fixed)
+- **Finding 1, boxed fields.** In `scale.py` form B now has a sealed tree map from address and field to a box, and its rule `Boxes.look_put` is proved (no axiom of ours). The script has two new parameters, K fields for each class and T of them written, and six rows with K = 4 or 8. It runs the forms in turn, best of 3, and exits 1 if a proof fails.
+  - All 15 rows were measured again. With one field boxes are faster or equal, as the review found; with several fields they are slower than the record in all six rows (8 to 52 %).
+  - Memo: new table and conclusions in section 4. The two false sentences are gone. Option D and section 4 now argue for the record from the type test at each read and the lost typing, and say that proof time does not decide it.
+- **Finding 2, `Map` of objects.** `Registry.border` now returns a `Frame` with the three missing clauses. `Frame.keep` gives a caller its other registry back, still apart; `Frame.trans` joins two frames. `bumpBoth_border` is the caller with two registries. Beyond the review's version, it also proves that the two are still apart after the call and returns its own frame, because it allocates too.
+  - Memo: the general rule is rule 6 of section 5 and condition 5 of section 1; line counts updated in sections 5 and 6.
+  - Neighbour with the same gap: `knot` in `Linked.lean` allocates, and its theorem said nothing about older nodes or the counter. Both added. `incAll`, `reverse`, `shift` and `addIssue` do not allocate and already say what they leave unchanged.
+  - T-P12-02 told: plan commit d353b0c11.
+- Commands:
+  - the block of memo section 9 without its last line, from an empty work directory → exit 0; no `sorry`; standard axioms only
+  - `python3 .plan/reports/P8-heap-memo/scale.py <dir>` → exit 0, all 60 programs proved
+  - `#print axioms` on `Boxes.look_put` and on the theorem of form B (5, 10, 4, 4) → standard axioms only
+  - a scratch theorem with three registries and four calls, proved from `Frame.keep` and `bumpBoth_border` alone → exit 0, standard axioms only
+  - `node scripts/check-plan.mjs` → exit 0
+  - `node scripts/check-plan.mjs --touches-diff T-P8-01` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0
+  - `pnpm typecheck:packages` → exit 0
+  - `npx vitest run tests/check-plan.test.ts tests/suite-record.test.ts` → exit 0, 323 tests
+- Mutations (the file no longer compiles = killed), 6 of 6 killed: counter strictly grows; `regs` without its exception; a new part strictly above the counter; the pure version starts at 2; `bumpBoth_border` without `Apart`; the box rule ignores the field. The fifth dies because the proof names the hypothesis, which alone does not show that it is needed.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Not run; the box stays open.
+- Not applicable: package suites and generators (no source or generator input changed).
+- Deviations: none. `touches` unchanged.
+- Baseline-only: not known, no full check was run.
+- Next: the reviewer.

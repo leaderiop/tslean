@@ -103,8 +103,10 @@ def knot : M (Ref Node) := do
   let x ← a.get
   a.set { x with tail := some a }
   pure a
-theorem knot_spec (h : Heap) : ∃ h', knot.exec h = some (.ok ⟨h.next⟩, h') ∧ h'.nodes h.next = some ⟨1, some ⟨h.next⟩⟩ := by
-  exact ⟨_, by simp [knot, Has.look, Has.put, Has.store, Has.next, Has.tick]; rfl, by simp⟩
+theorem knot_spec (h : Heap) : ∃ h', knot.exec h = some (.ok ⟨h.next⟩, h') ∧ h'.nodes h.next = some ⟨1, some ⟨h.next⟩⟩
+    ∧ h.next ≤ h'.next ∧ ∀ a < h.next, h'.nodes a = h.nodes a := by
+  exact ⟨_, by simp [knot, Has.look, Has.put, Has.store, Has.next, Has.tick]; rfl, by simp, Nat.le_succ _,
+    fun a lt => by simp [Nat.ne_of_lt lt]⟩
 
 /-- `len(l) = l ? 1 + len(l.tail) : 0` never returns on a cycle, as in Node (which overflows its stack). -/
 def len (l : Option (Ref Node)) : M Nat := do
