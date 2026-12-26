@@ -83,15 +83,26 @@ function isHolderList(type: TsirType, w: Walk): boolean {
   return t.k === "array" && holderOf(t.elem, w) !== undefined
 }
 
+/** The declarations one judgement of a type has met ({@link admittedShape}): `admitted` as a passthrough shape, `free` where no
+ * `unknown` value may be ({@link holdsUnknown}'s set). */
+interface Met {
+  readonly admitted: Set<string>
+  readonly free: Set<string>
+}
+
 /** Is `type` a PASSTHROUGH shape, one a binding (a parameter, a result, a local, a callback parameter) may hold an
  * `unknown` value in (T-P0-46): a type that holds no `unknown` value, the carrier itself, a list, an option or a tuple of
  * passthrough shapes, a function type over them (a callback), a plain record whose every field is one, a union of such
- * records, an alias of one, a map whose keys hold no `unknown` value and whose values are one? A reference met again on
- * the path (a recursive record) adds nothing. A set and a library type that hold an `unknown` value are not. */
-function admittedShape(type: TsirType, w: Walk, visiting: Set<string> = new Set()): boolean {
-  if (!holds(type, w)) return true
-  if (isUnknownType(type)) return true
-  const shape = (t: TsirType): boolean => admittedShape(t, w, visiting)
+ * records, an alias of one, a map whose keys hold no `unknown` value and whose values are one? A set, a library type and a
+ * function type that throws are not when they hold an `unknown` value.
+ *
+ * A declaration met again adds nothing: it is either on the path (a recursive record), or it was judged to its end and
+ * admitted, since the first shape that is not admitted ends the whole judgement. The same goes for the positions that must
+ * hold no `unknown` value, which share one set. So each declaration is read once for either question, however many paths
+ * lead to it (T-P6-348). */
+function admittedShape(type: TsirType, w: Walk, met: Met = { admitted: new Set(), free: new Set() }): boolean {
+  const shape = (t: TsirType): boolean => admittedShape(t, w, met)
+  const holdsNone = (t: TsirType): boolean => !holdsUnknown(t, w.decls, met.free)
   switch (type.k) {
     case "array":
       return shape(type.elem)
@@ -100,35 +111,35 @@ function admittedShape(type: TsirType, w: Walk, visiting: Set<string> = new Set(
     case "tuple":
       return type.elems.every(shape)
     case "fn":
-      return type.params.every(shape) && shape(type.result) && type.throws === null
+      return type.throws === null ? type.params.every(shape) && shape(type.result) : holdsNone(type)
     case "map":
       // A string-keyed bag (`Record<string, unknown>`, T-P2-25's `map`) passed as it is; its keys hold no `unknown` value.
       // Every read or update of it is a library row with no `unknown` form, refused at its use.
-      return !holds(type.key, w) && shape(type.value)
+      return holdsNone(type.key) && shape(type.value)
+    case "set":
+    case "lib":
+      return holdsNone(type)
     case "ref": {
-      if (visiting.has(type.decl)) return true
+      if (met.admitted.has(type.decl)) return true
+      met.admitted.add(type.decl)
       const decl = typeTable(w.decls).decl(type.decl)
-      if (decl === undefined) return false
-      visiting.add(type.decl)
-      try {
-        switch (decl.k) {
-          case "record":
-            return decl.fields.every((f) => shape(f.type))
-          case "alias":
-            return shape(decl.target)
-          case "union":
-            return decl.variants.every((v) => shape({ k: "ref", decl: v.record }))
-          case "typeofUnion":
-            return decl.members.every(shape)
-          default:
-            return false
-        }
-      } finally {
-        visiting.delete(type.decl)
+      switch (decl?.k) {
+        case "record":
+          return decl.fields.every((f) => shape(f.type))
+        case "alias":
+          return shape(decl.target)
+        case "union":
+          return decl.variants.every((v) => shape({ k: "ref", decl: v.record }))
+        case "typeofUnion":
+          return decl.members.every(shape)
+        default:
+          // An enum, or an id the table does not resolve: neither holds an `unknown` value.
+          return true
       }
     }
     default:
-      return false
+      // The carrier itself, or a type with nothing inside it.
+      return true
   }
 }
 

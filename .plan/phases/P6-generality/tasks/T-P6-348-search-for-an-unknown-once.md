@@ -3,7 +3,7 @@ id: T-P6-348
 title: "`holdsUnknown` walks a declaration again on every path to it: the extraction takes a time exponential in the depth of types that mention others twice"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf196-impl-T-P6-348
 claimed_at: 2026-12-26T18:00Z
 size: S

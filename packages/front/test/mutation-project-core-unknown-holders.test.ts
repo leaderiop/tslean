@@ -4,7 +4,7 @@ import { holdsUnknown } from "../src/unknown-holders.ts"
 
 // T-P2-150 (D-16 front-core): `holdsUnknown` at its interface. The contract (its doc comment, T-P0-79): a type holds
 // `unknown` when the carrier is anywhere inside it, references to record / alias / union declarations followed; a
-// reference met again on the path adds nothing; any other declaration, or an id the table does not resolve, holds
+// declaration met again adds nothing (T-P6-348: on the path or read to its end); any other declaration, or an id the table does not resolve, holds
 // nothing. Every case is a pair: the position holding a reference to a holder (true) and the same position holding a
 // reference to a declaration that holds nothing (false), so the reference itself is what is followed, not
 // `mentionsUnknown` (which stops at a reference) answering for it.
@@ -114,17 +114,31 @@ describe("holdsUnknown: cycles and repeated references", () => {
     expect(holdsUnknown(ref("t:PingA"), decls)).toBe(false)
     expect(holdsUnknown({ k: "tuple", elems: [ref("t:PingA"), ref("t:PingB")], readonly: false }, decls)).toBe(false)
   })
-  it("a reference already on the path (the caller's `visiting`) adds nothing; the same reference off the path is followed", () => {
+  it("a declaration of the caller's `met` adds nothing; another one is followed", () => {
     expect(holdsUnknown(H, decls, new Set(["t:Holder"]))).toBe(false)
     expect(holdsUnknown(H, decls, new Set(["t:Plain"]))).toBe(true)
   })
-  it("leaves the caller's `visiting` set as it found it", () => {
-    const visiting = new Set<string>(["t:Plain"])
-    holdsUnknown({ k: "tuple", elems: [ref("t:PingA"), H, ref("t:HolderUnion")], readonly: false }, decls, visiting)
-    expect([...visiting]).toEqual(["t:Plain"])
+  it("after the answer `false` the caller's `met` has every declaration read, and each of them holds none (T-P6-348)", () => {
+    const met = new Set<string>(["t:Plain"])
+    expect(holdsUnknown({ k: "tuple", elems: [ref("t:PingA"), P, ref("t:PlainUnion")], readonly: false }, decls, met)).toBe(false)
+    expect([...met]).toEqual(["t:Plain", "t:PingA", "t:PingB", "t:PlainUnion", "t:Plain2"])
+    for (const id of met) expect(holdsUnknown(ref(id), decls), id).toBe(false)
   })
-  it("the same declaration in two sibling positions is followed both times (a plain one first, then a holder through it)", () => {
-    // `t:Twice` is visited inside the first element; the second element reaches `t:Holder` again on a fresh path.
+  it("10 unions of 4 variants, each with two fields of the next union: each declaration is read once (T-P6-348)", () => {
+    const next = (i: number): TsirType => ({ k: "option", some: ref(`t:U${i + 1}`), none: "undef" })
+    const chain = Array.from({ length: 10 }, (_, i) => [0, 1, 2, 3].map((v) => record(`t:U${i}.${v}`, NUM, next(i), next(i))).concat(union(`t:U${i}`, ...[0, 1, 2, 3].map((v) => `t:U${i}.${v}`)))).flat()
+    const byId = new Map([...chain, record("t:U10", NUM)].map((d) => [d.id as string, d]))
+    const read: string[] = []
+    const table: DeclTable = {
+      resolve: (id: string) => {
+        if (read.push(id) > 1000) throw new Error("more than 1000 declarations read")
+        return byId.get(id)
+      },
+    }
+    expect(holdsUnknown(ref("t:U0"), table)).toBe(false)
+    expect(read.toSorted()).toEqual([...byId.keys()].toSorted())
+  })
+  it("the same declaration in two sibling positions hides no holder (a plain one first, then a holder through it)", () => {
     expect(holdsUnknown({ k: "tuple", elems: [ref("t:PlainUnion"), ref("t:Twice")], readonly: false }, decls)).toBe(true)
     expect(holdsUnknown({ k: "tuple", elems: [ref("t:Twice"), H], readonly: false }, decls)).toBe(true)
   })
