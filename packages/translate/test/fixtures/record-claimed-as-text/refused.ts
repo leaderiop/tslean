@@ -1,5 +1,6 @@
 /** T-P6-251: each exported function reads a value at the kind a type predicate, or a `typeof` test, takes it to, where the place holds a
- * record, a union of kinds with one, a value of a library, or `{}`: refused, whatever reads it. `kept` and `keptCarrier` are emitted beside them. */
+ * record, a union of kinds with one, a value of a library, or `{}`: refused, whatever reads it. `kept`, `keptCarrier`,
+ * `keptAny` and `keptAnyOption` are emitted beside them. */
 import { Effect } from "effect"
 interface Len { readonly length: number }
 interface Opt { readonly length?: number }
@@ -10,6 +11,9 @@ const isMaybe = (x: Len | undefined): x is string | undefined => true
 const takesText = (s: string): number => s.length
 export function kept(x: Len): number { return isText(x) ? 1 : x.length }
 export function keptCarrier(x: unknown): number { return Array.isArray(x) ? x.length : 0 }
+// Returned where a `{}` is wanted, it is the value that is stored.
+export function keptAny(x: {}): {} { const q = (y: {}): y is Date => true; if (q(x)) return x; return x }
+export function keptAnyOption(x: {} | undefined): {} | undefined { const q = (y: {} | undefined): y is string | undefined => true; if (q(x)) return x; return x }
 export function length(x: Len): number { return isText(x) ? x.length : 0 }
 export function returned(x: Len): string { return isText(x) ? x : "" }
 export function passed(x: Len): number { return isText(x) ? takesText(x) : 0 }
@@ -96,3 +100,5 @@ export function anyCoalesced(x: {} | undefined): string { const q = (y: {} | und
 export function dateCall(x: Date): number { const q = (y: Date): y is Date & (() => number) => true; return q(x) ? x() : 0 }
 export function effectCall(x: Effect.Effect<number>): number { const q = (y: Effect.Effect<number>): y is Effect.Effect<number> & (() => number) => true; return q(x) ? x() : 0 }
 export function plainRecord(x: Readonly<Record<string, number>>): number { const q = (y: Readonly<Record<string, number>>): y is { readonly a: number } => true; return q(x) ? x.a : 0 }
+/** An `Effect` of other type arguments is no other kind: it has the refusal of a claim about what a value holds. */
+export function effectArgs(x: Effect.Effect<number | string>): Effect.Effect<number> { const q = (y: Effect.Effect<number | string>): y is Effect.Effect<number> => true; return q(x) ? x : Effect.succeed(1) }

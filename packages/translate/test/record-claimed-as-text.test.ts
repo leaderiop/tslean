@@ -82,6 +82,7 @@ const REFUSALS = new Map<string, string>([
   ...said("anyEffect", taken(ANY, EFFECT)),
   ...said("dateCall", taken("es/Date", "fn")),
   ...said("effectCall", taken(EFFECT, "fn")),
+  ...said("effectArgs", "a type predicate that narrows the elements to a type the model has no narrowing to has no emission"),
   ...said("plainRecord", taken("map", "RecordA-3478c8e44367")),
 ])
 
