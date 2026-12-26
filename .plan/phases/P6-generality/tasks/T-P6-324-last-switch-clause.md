@@ -3,9 +3,9 @@ id: T-P6-324
 title: "The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf196-impl-T-P6-324
+claimed_at: 2026-12-26T17:18Z
 size: S
 priority: normal
 depends_on: []
@@ -17,10 +17,19 @@ touches:
   - "packages/translate/test/last-switch-clause.test.ts"
   - "packages/translate/test/fixtures/last-switch-clause/**"
   - "fixtures/README.md"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/test/switch-default-fallthrough.test.ts"
+  - "packages/front/test/fixtures/switch-default-fallthrough/input.ts"
+  - "packages/front/test/mutation-stmt.test.ts"
+  - "packages/front/test/fixtures/mutation-stmt/input.ts"
+  - "packages/translate/test/loops.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-422
 ---
 
 # T-P6-324 — The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235)

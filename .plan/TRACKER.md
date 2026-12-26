@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 207 |
-| `claimed` | 11 |
+| `todo` | 206 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
@@ -797,7 +797,7 @@ Sizes: S = 403, M = 340, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-321](phases/P6-generality/tasks/T-P6-321-module-state-doubt.md) | Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244) | front | M |  | — |  | `todo` | — |
 | [T-P6-322](phases/P6-generality/tasks/T-P6-322-built-ins-that-cannot-throw.md) | A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239) | front | M |  | — |  | `todo` | — |
 | [T-P6-323](phases/P6-generality/tasks/T-P6-323-false-any.md) | A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100) | front | M |  | — |  | `todo` | — |
-| [T-P6-324](phases/P6-generality/tasks/T-P6-324-last-switch-clause.md) | The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235) | front | S |  | — |  | `todo` | — |
+| [T-P6-324](phases/P6-generality/tasks/T-P6-324-last-switch-clause.md) | The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235) | front | S |  | — |  | `claimed` | wf196-impl-T-P6-324 |
 | [T-P6-325](phases/P6-generality/tasks/T-P6-325-small-declarations.md) | Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name | front | M |  | — |  | `todo` | — |
 | [T-P6-326](phases/P6-generality/tasks/T-P6-326-comments-and-checker-panic.md) | `// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker | front | S |  | — |  | `claimed` | wf196-impl-T-P6-326 |
 | [T-P6-327](phases/P6-generality/tasks/T-P6-327-record-keys-and-index-signatures.md) | `Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused | front | M |  | — |  | `todo` | — |
