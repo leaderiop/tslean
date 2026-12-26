@@ -21,7 +21,7 @@ type Res = Ok | No
 type Outer = { readonly kind: "outer"; readonly a: A; readonly flag: Ok }
 type Nest = Outer | { readonly kind: "leaf" }
 /** Tags of which the text needs care, in a field that does too. */
-type Odd = { readonly "the \"tag\"": "é \"q\" \\ \n 😀"; readonly v: number }
+type Odd = { readonly "the \"tag\"": "é \"q\" \\ 😀"; readonly v: number }
 type Odds = Odd | { readonly "the \"tag\"": "b"; readonly v: number }
 /** A tag that every object inherits a value for. */
 type Made = { readonly constructor: "A"; readonly v: number }
@@ -72,7 +72,7 @@ export function notFlag(t: string): string { return isOk(JSON.parse(JSON.stringi
 export function bare(t: string): string { return bareOf(JSON.parse(JSON.stringify({ _tag: t === "A" ? "bare" : t })) as Bare) }
 export function generic(t: string): string { return maybeOf(JSON.parse(JSON.stringify({ _tag: t === "A" ? "Some" : t, value: 1 })) as Some<number>) }
 export function twoUnions(t: string): string { const x = JSON.parse(JSON.stringify({ _tag: t === "A" ? "Two" : t, v: 1 })) as Two; return firstOf(x) + secondOf(x) }
-export function odd(t: string): string { return oddOf(JSON.parse(JSON.stringify({ "the \"tag\"": t === "A" ? "é \"q\" \\ \n 😀" : t, v: 1 })) as Odd) }
+export function odd(t: string): string { return oddOf(JSON.parse(JSON.stringify({ "the \"tag\"": t === "A" ? "é \"q\" \\ 😀" : t, v: 1 })) as Odd) }
 /** The tag, or another value of its key, or no key at all, written in the text. */
 export function text(s: string): string { return tagOf(JSON.parse(s) as A) }
 export function flagText(s: string): string { return isOk(JSON.parse(s) as Ok) }

@@ -110,6 +110,11 @@ describe("the tag of a record `JSON.parse` gives (T-P6-340)", () => {
       })
     })
 
+    // Not in the fixture: the text of a tag is in the comment of its record too, where a line break moves the source map (T-P6-359).
+    it("writes a tag of two lines as one Lean text, and its name too", () => {
+      expect(String((call(saying(["a\n\"b\"", "c\n\"d\" \\ é"])) as { readonly args: readonly string[] }).args[0])).toContain('(TsLean.Json.dField fs "a\\n\\"b\\"" (TsLean.Json.dTag (.str (TsLean.JsString.ofUtf16 "c\\n\\"d\\" \\\\ é"))))')
+    })
+
     it("refuses a record whose tags the resolver does not say, or whose tag no Lean text can name", () => {
       expect(call(decls)).toBeInstanceOf(TranslatorRefusal)
       expect(() => decoderOf(jsonParseShape(at, decls) as Exclude<ReturnType<typeof jsonParseShape>, string>, names)).toThrow(TranslatorRefusal)
