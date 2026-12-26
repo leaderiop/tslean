@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 234 |
-| `claimed` | 13 |
+| `claimed` | 12 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 633 |
+| `done` | 634 |
 | `dropped` | 20 |
 | **total** | **917** |
 
@@ -810,7 +810,7 @@ Sizes: S = 414, M = 361, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-334](phases/P6-generality/tasks/T-P6-334-literal-typed-by-an-operator-or-a-call.md) | A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116 | front | S |  | T-P6-263, T-P6-361 |  | `todo` | — |
 | [T-P6-335](phases/P6-generality/tasks/T-P6-335-rest-marks-once.md) | `restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice | translate | S |  | T-P6-295 |  | `todo` | — |
 | [T-P6-336](phases/P6-generality/tasks/T-P6-336-call-of-a-claimed-function.md) | A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value` | front | S |  | T-P6-251 |  | `todo` | — |
-| [T-P6-337](phases/P6-generality/tasks/T-P6-337-optional-tag-is-no-variant.md) | A record whose tag is optional (`{ _tag?: "A"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `"A"` in Lean, a silent wrong value | front | S | ★ | T-P6-243 |  | `claimed` | wf196-impl-T-P6-337 |
+| [T-P6-337](phases/P6-generality/tasks/T-P6-337-optional-tag-is-no-variant.md) | A record whose tag is optional (`{ _tag?: "A"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `"A"` in Lean, a silent wrong value | front | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-337 |
 | [T-P6-338](phases/P6-generality/tasks/T-P6-338-tag-of-a-union-of-literals.md) | A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: "A" \| "B"`) is refused TSL-E512 at the union it is a value of | translate | M |  | T-P6-243, T-P6-360 |  | `todo` | — |
 | [T-P6-339](phases/P6-generality/tasks/T-P6-339-exactness-of-a-union-of-scalars.md) | `JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: "a" \| "b"`, `x: string \| number` | front | S |  | T-P6-297, T-P6-301 |  | `todo` | — |
 | [T-P6-340](phases/P6-generality/tasks/T-P6-340-tag-of-a-decoded-record.md) | `JSON.parse(s) as A` decodes a record without its tag: a text with `"_tag":"Q"`, or with no tag, is the variant `A` in Lean, a silent wrong value | translate | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-340 |
