@@ -99,6 +99,7 @@ export function takesReduce(b: B): number { return isExtra(b) ? [b].reduce((n, x
 export function takesAccumulator(b: B): number { return isExtra(b) ? [b, b].reduce((n: Opt, x) => (n.z === 7 ? x : b)).v ?? 0 : 0 }
 export function takesSort(b: B): number { return isExtra(b) ? [b, b].toSorted((p: Opt, q: Opt) => (p.z ?? 0) - (q.z ?? 0)).length : 0 }
 export function takesSecond(b: B): number { return isExtra(b) ? [b, b].toSorted((p, q: Opt) => (p.v ?? 0) - (q.z ?? 0)).length : 0 }
+export function takesSortGiven(b: B, t: boolean): number { const by: ((p: Opt, q: Opt) => number) | undefined = t ? (p, q) => (p.z ?? 0) - (q.z ?? 0) : undefined; return isExtra(b) ? [b, b].toSorted(by).length : 0 }
 export function takesRest(b: B): number { return isExtra(b) ? [b, b].toSorted((...xs: readonly Opt[]) => (xs[0]?.z ?? 0) - (xs[1]?.z ?? 0)).length : 0 }
 export function takesFlatMap(b: B): number { return isExtra(b) ? [b].flatMap((x: Opt) => [x.z ?? 0]).length : 0 }
 export function takesReceiver(b: B): number { return isExtra(b) ? [b].map((x, i, all: readonly Opt[]) => all[i]?.z ?? 0).length : 0 }
@@ -143,6 +144,7 @@ export function takesFromAbsent(b: B): number { const p = isExtra(b) ? ([b, b] a
 export function takesFromGiven(b: B): readonly number[] { return isExtra(b) ? [[b, b] as const].map((x) => Array.from(x, optZ)[0] ?? 0) : [] }
 export function takesFromObject(b: B): number { return isExtra(b) ? Array.from({ length: 1, 0: b }, optZ).length : 0 }
 export function takesFromObjectAbsent(b: B): number { const o = isExtra(b) ? { length: 2, 0: b } : undefined; return o === undefined ? 0 : Array.from(o, optZ).length }
+export function takesFromEleventh(b: B): number { return isExtra(b) ? Array.from({ length: 11, 10: b }, optZ).length : 0 }
 export function takesGrouped(b: B): number { return isExtra(b) ? Map.groupBy([b, b] as const, optZ).size : 0 }
 export function takesOfTuple(b: B): number { return isExtra(b) ? ([b, 1] as const).map((x: Opt | number) => (typeof x === "number" ? 1 : x.z ?? 0)).length : 0 }
 export function claimedIndexTaken(n: number): number { const o: Sized = { length: n }; return isSizedX(o) ? Array.from(o, (x) => x.v ?? 0).length : 0 }
