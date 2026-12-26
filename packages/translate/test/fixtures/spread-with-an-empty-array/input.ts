@@ -71,6 +71,16 @@ export const mapped = (qs: readonly F[]): readonly F[] => qs.map((q): F => ({ ..
 export const cast = (q: F): F => ({ ...q, kids: [] }) as F
 export const checked = (q: F): F => ({ ...q, kids: [] }) satisfies F
 
+// What holds the literal, or the list alone, is typed by its place too.
+export const orElse = (q: F, o: F | undefined): F => o || { ...q, kids: [] }
+export const listOrNil = (c: boolean): readonly number[] | undefined => (c ? [] : undefined)
+export const viaFunction = (q: F): F => { const make: () => F = () => ({ ...q, kids: [] }); return make() }
+export const viaPlain = (n: number): F => { const make: (n: number) => F = (m) => ({ n: m, kids: [] }); return make(n) }
+export const viaList = (n: number): readonly number[] => { const make: (n: number) => readonly number[] = (m) => (m > 0 ? [] : [m]); return make(n) }
+export const viaEmpty = (): readonly number[] => { const make: () => readonly number[] = () => []; return make() }
+export const viaBlock = (q: F, c: boolean): F => { const make: (c: boolean) => F = (d) => { if (d) return { ...q, kids: [] }; return q }; return make(c) }
+export const viaMerge = (n: number, k: number): Both => { const make: (n: number) => Both = (m) => { const r: Rest = { n: m }; const s: Named = { t: "x" }; return { ...r, ...s, kids: [], n: k } }; return make(n) }
+
 // A union.
 export const kinds = (q: F): F | string => ({ ...q, kids: [] })
 export const tagWritten = (r: Rest): U => ({ ...r, tag: "a", kids: [] })

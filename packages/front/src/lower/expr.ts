@@ -3753,34 +3753,33 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const after = sources.slice(spreadIndex + 1).flatMap(fieldsOf)
     if (before.every((f) => isTotalPure(f.value)) && (before.length === 0 || !spreadMayOverride(ctx, base.type, before.map((f) => f.name)))) {
       const fields = [...before, ...after]
-      const { typed, demanded, lands } = literalRecordType(ctx, node, sources)
+      const { typed, demanded } = literalRecordType(ctx, node, sources)
       const span = ctxSpan(ctx, node)
       if (demanded === undefined || recordOf(base.type, declarations(ctx.types)) === undefined) return { k: "spreadUpdate", base, fields, type: deferredType(typed), span }
       // Where a copied field has another type in the demanded record, the merge converts each one. No earlier property has a key
       // of the spread value, so a key that holds `undefined` overrides nothing ({@link checkMergeSource}).
-      return landsIf(lands, copiesInto(ctx, base.type, demanded, fields) ? { k: "spreadUpdate", base, fields, type: demanded, span } : { k: "spreadMerge", sources, type: demanded, span })
+      return landsIf(true, copiesInto(ctx, base.type, demanded, fields) ? { k: "spreadUpdate", base, fields, type: demanded, span } : { k: "spreadMerge", sources, type: demanded, span })
     }
   }
   for (const source of spreads) {
     const refusal = checkMergeSource(ctx, source.node, source.value)
     if (refusal !== undefined) return refusal
   }
-  const { typed, demanded, lands } = literalRecordType(ctx, node, sources)
+  const { typed, demanded } = literalRecordType(ctx, node, sources)
   if (demanded === undefined && "refusal" in typed) return refuseType(ctx, typed)
-  return landsIf(lands, { k: "spreadMerge", sources, type: demanded ?? deferredType(typed), span: ctxSpan(ctx, node) })
+  return landsIf(demanded !== undefined, { k: "spreadMerge", sources, type: demanded ?? deferredType(typed), span: ctxSpan(ctx, node) })
 }
 
 /** The record an object literal is lowered at, with a spread or without (T-P6-263): the checker's own type of it, unless that
  * is not the type of the record built. It is not when it has no TSIR type (`{ ...r, kids: [] }` has a `never[]` member) or one that names no record (`{}`), when it
  * holds records with no tag that only inference wrote (T-P6-160), or when a part of the literal is lowered at the type its
  * position demands ({@link LANDED}). The literal is then the record its own position demands, `demanded`; `undefined` where
- * the position demands none that these sources make. `lands`: what holds the literal is typed by its position too. */
-function literalRecordType(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): { readonly typed: TypeAt; readonly demanded: TsirType | undefined; readonly lands: boolean } {
+ * the position demands none that these sources make. What holds a literal of a demanded type is typed by its position too. */
+function literalRecordType(ctx: LowerContext, node: Node, sources: readonly ObjectSource[]): { readonly typed: TypeAt; readonly demanded: TsirType | undefined } {
   const typed = typeAt(ctx, node)
   const landed = holdsLanded(writtenValues(sources))
   const built = "type" in typed && typed.type.k === "ref" && !landed && !holdsOpenRecord(typed.type, declarations(ctx.types))
-  const demanded = built ? undefined : demandedRecord(ctx, contextualType(ctx, node), sources)
-  return { typed, demanded, lands: landed && demanded !== undefined }
+  return { typed, demanded: built ? undefined : demandedRecord(ctx, contextualType(ctx, node), sources) }
 }
 
 /** The record that an object literal with these sources is at a position of type `context`: the record itself, also under a nil,
@@ -4321,8 +4320,8 @@ function isDiscarded(ctx: LowerContext, node: Node): boolean {
 }
 
 /** The expressions lowered at the type their position demands, not at the checker's own type of them (T-P6-185): an object
- * literal that is a map, a read of an `unknown` value at an `unknown` place ({@link atUnknownPlace}), and each literal,
- * conditional or function that holds one. The checker types the holder by the literal's own type (`{ m: { k: n } }` at a
+ * literal that is a map, an empty list and a record the checker gives no type ({@link literalRecordType}, T-P6-263), a read of
+ * an `unknown` value at an `unknown` place ({@link atUnknownPlace}), and each literal, conditional or function that holds one. The checker types the holder by the literal's own type (`{ m: { k: n } }` at a
  * `Holder` is `{ m: { k: number } }`), in which the map has no place. */
 const LANDED = new WeakSet<TsirExpr>()
 
@@ -4452,7 +4451,7 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
     return refuseExpr(ctx, "TSL-E214", node, `object literal key ${JSON.stringify(stray.name)} is not a field of the record ${record!.name}`)
   }
   const object: TsirExpr = { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
-  return landsIf(holdsLanded(fields.map((f) => f.value)), object)
+  return landsIf(demanded !== undefined || holdsLanded(fields.map((f) => f.value)), object)
 }
 
 /** The first key of the literal that is neither a slot of its record nor the tag of a union the record is a variant of. */
@@ -4904,7 +4903,7 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   const contextual = "type" in typed ? undefined : (fromEntriesLiteralType(ctx, node) ?? emptyFromEntriesTupleType(ctx, view.elements, items) ?? literalListContext(contextualType(ctx, node)))
   const type = "type" in typed ? typed.type : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
-  return { k: "array", items, type, span: ctxSpan(ctx, node) }
+  return landsIf(contextual !== undefined, { k: "array", items, type, span: ctxSpan(ctx, node) })
 }
 
 /** The type of the empty literal `[]` that is the argument of `Object.fromEntries` (T-P6-46): the checker types it
