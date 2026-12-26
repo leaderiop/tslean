@@ -544,6 +544,7 @@ describe("T-P0-47 the test-only opt-out", () => {
     const root = repositoryRoot()
     const users: string[] = []
     const reportUsers: string[] = []
+    const recorderUsers: string[] = []
     const scan = (dir: string): void => {
       for (const name of readdirSync(dir)) {
         if (name === "node_modules" || name === ".lake" || name === ".git" || name === "test" || name === "tests") continue
@@ -552,11 +553,16 @@ describe("T-P0-47 the test-only opt-out", () => {
         else if (/\.(?:ts|mts|mjs|js)$/.test(name) && readFileSync(path, "utf8").includes("keepReceiverMutation")) users.push(path.slice(root.length + 1))
         // T-P3-08's test-only twin: refuse nothing, report the ownership findings.
         if (/\.(?:ts|mts|mjs|js)$/.test(name) && !statSync(path).isDirectory() && readFileSync(path, "utf8").includes("reportOwnershipOnly")) reportUsers.push(path.slice(root.length + 1))
+        if (/\.(?:ts|mts|mjs|js)$/.test(name) && !statSync(path).isDirectory() && /(?:from|import|import\()\s*["'][^"']*record-tsir/.test(readFileSync(path, "utf8"))) recorderUsers.push(path.slice(root.length + 1))
       }
     }
     for (const dir of ["packages", "scripts"]) scan(join(root, dir))
-    // The plumbing (option, context field, wrapper) and nothing else.
-    expect(users.sort()).toEqual(["packages/front/src/extract.ts", "packages/front/src/lower/context.ts", "packages/front/src/lower/module.ts"])
+    // The plumbing (option, context field, wrapper), and the recorder of the translator's tests (T-P6-363).
+    expect(users.sort()).toEqual(["packages/front/src/extract.ts", "packages/front/src/lower/context.ts", "packages/front/src/lower/module.ts", "scripts/record-tsir.mjs"])
+    // The recorder hands on what a test asked for: it never sets the option itself, and nothing but a test loads it.
+    const recorder = readFileSync(join(root, "scripts/record-tsir.mjs"), "utf8").split("\n").filter((line) => line.includes("keepReceiverMutation"))
+    expect(recorder.map((line) => line.trim())).toEqual(["...(request.keepReceiverMutation === undefined ? {} : { keepReceiverMutation: request.keepReceiverMutation }),"])
+    expect(recorderUsers).toEqual([])
     expect(reportUsers.sort()).toEqual(["packages/front/src/extract.ts"])
   })
 })
