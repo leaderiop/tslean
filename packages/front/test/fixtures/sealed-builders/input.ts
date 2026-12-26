@@ -77,6 +77,11 @@ export const assignedThenPushed = (): number => { const o = Object.assign([1], [
 const open = (): number[] => { const o = [1]; return o }
 export const fromOpen = (): number => { const o = open(); o.push(2); return o.length }
 export const fromOpenOrLiteral = (c: boolean): number => { const o = c ? open() : [1]; o.push(2); return o.length }
+const openAtTheEnd = (n: number): number[] => (n > 0 ? openAtTheEnd(n - 1) : [1])
+export const fromOpenAtTheEnd = (n: number): number => { const o = openAtTheEnd(n); o.push(2); return o.length }
+// Another local of the callee is sealed, at its declaration and by an assignment: the returned one is not.
+const openBesideSealed = (): number[] => { let s = Object.seal([1]); s = Object.seal([2]); const o = [s.length]; return o }
+export const fromOpenBesideSealed = (): number => { const o = openBesideSealed(); o.push(2); return o.length }
 export const openMapEntry = (k: string): Map<string, number[]> => {
   const m = new Map<string, number[]>()
   m.set(k, [1])

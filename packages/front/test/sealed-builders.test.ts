@@ -30,7 +30,8 @@ const CONSERVATIVE: Readonly<Record<string, unknown>> = { sealSortTemporary: [1,
 const ACCEPTED: Readonly<Record<string, readonly [readonly unknown[], unknown]>> = {
   sealedMap: [[], 1], sealedMapDelete: [[], 0], preventedSet: [[], 1], sealedDate: [[], 5], sealedMapTemporary: [[], 1], fromSealedMap: [[], 1],
   sealedCopyOfBuilder: [[], [1, 2]], copyOfSealed: [[], 2], sliceOfSealed: [[], 2], restrictedTwice: [[], [1]], readOfSealed: [[], 1],
-  sortedThenPushed: [[], 3], assignedThenPushed: [[], 2], fromOpen: [[], 2], fromOpenOrLiteral: [[true], 2], openMapEntry: [["k"], new Map([["k", [1, 3]]])],
+  sortedThenPushed: [[], 3], assignedThenPushed: [[], 2], fromOpen: [[], 2], fromOpenOrLiteral: [[true], 2], fromOpenAtTheEnd: [[2], 2], fromOpenBesideSealed: [[], 2],
+  openMapEntry: [["k"], new Map([["k", [1, 3]]])],
 }
 
 describe("T-P6-294 a write of restricted storage (TSL-E313)", () => {
@@ -79,7 +80,7 @@ describe("T-P6-294 a write of restricted storage (TSL-E313)", () => {
     const writable = names(programWritableResults(program))
     const helpers = ["sealed", "sealedLocal", "sealedLater", "sealedByCallee", "sealedLocalByCallee", "sealedOnOnePath", "sealedAtTheEnd"]
     expect(fresh).toEqual(expect.arrayContaining([...helpers, "open", "sealedIndex"]))
-    expect(writable).toEqual(expect.arrayContaining(["open", "sealedIndex"]))
+    expect(writable).toEqual(expect.arrayContaining(["open", "sealedIndex", "openAtTheEnd", "openBesideSealed"]))
     expect(writable.filter((name) => helpers.includes(name))).toEqual([])
     expect(writable.filter((name) => !fresh.includes(name))).toEqual([])
   })
