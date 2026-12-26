@@ -63,6 +63,20 @@ touches:
   - "packages/tsir/src/decls.ts"
   - "packages/tsir/test/decls.test.ts"
   - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
+  - "packages/front/src/lower/claimed-results.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/library-args.ts"
+  - "packages/front/test/claimed-element-types.test.ts"
+  - "packages/front/test/fixtures/claimed-element-types/input.ts"
+  - "packages/front/test/choice-width.test.ts"
+  - "packages/front/test/fixtures/choice-width/input.ts"
+  - "packages/front/test/flag-dependent-types.test.ts"
+  - "packages/front/test/rest-function-types.test.ts"
+  - "packages/front/test/rest-params.test.ts"
+  - "packages/translate/test/claimed-element-types.test.ts"
+  - "packages/translate/test/fixtures/claimed-element-types/input.ts"
+  - "packages/translate/test/rest-params.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
