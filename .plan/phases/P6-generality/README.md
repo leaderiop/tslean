@@ -85,3 +85,4 @@ P5 exit (or at least T-P5-05/06 for async and JSON). H-4 resolved.
 | [T-P6-376](tasks/T-P6-376-stress-test-lane.md) | Run the 11 stress-test files in a lane of their own | process | M | critical-path | — |
 | [T-P6-377](tasks/T-P6-377-build-tool-trial.md) | Trial of Turborepo with a stop rule | process | M | normal | T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-373, T-P6-374 |
 | [T-P6-378](tasks/T-P6-378-speed-measure.md) | Measure the development speed again, and decide the number of agents | process | S | normal | T-P6-360, T-P6-361, T-P6-362, T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-375, T-P6-376 |
+| [T-P6-383](tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M | normal | T-P6-376 |
