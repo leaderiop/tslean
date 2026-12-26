@@ -3,9 +3,9 @@ id: T-P6-376
 title: "Run the 11 stress-test files in a lane of their own"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-376
+claimed_at: 2026-12-26T18:11Z
 size: M
 priority: critical-path
 depends_on: []
@@ -15,6 +15,15 @@ touches:
   - "scripts/heavy.mjs"
   - "tests/vitest-projects.test.ts"
   - ".plan/PROTOCOL.md"
+  - "scripts/lib/stress-lane.mjs"
+  - "scripts/lib/suite-record.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/check-steps/README.md"
+  - "tests/stress-lane.test.ts"
+  - "tests/suite-record.test.ts"
+  - "tests/heavy-queue.test.ts"
+  - "tests/check-slots.test.ts"
+  - "tests/longest-first-order.test.ts"
 kpis: []
 adrs: []
 evidence: []
