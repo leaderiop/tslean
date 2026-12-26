@@ -19,6 +19,7 @@ touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
