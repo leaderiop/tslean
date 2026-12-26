@@ -3,7 +3,7 @@ id: T-P6-215
 title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf184-impl-T-P6-215
 claimed_at: 2026-12-26T02:30Z
 size: S
@@ -143,3 +143,17 @@ In the second the element itself is lowered at the checker's `object`, not as th
 - hub conflict resolved: `packages/front/src/lower/expr.ts`, `lowerIdentifier`, `lowerElementAccess`, `atUnknownPlace`, mutations 10/10 killed.
 - Deviations: `touches` amended by the claim (3 test files). The 47 mutants and the `main`-against-branch comparison of the last entry were not run again after the rebase.
 - Open: as in the last entry (T-P6-238, T-P6-239, T-P6-221, T-P6-219). Next: the reviewer runs the whole suites of `packages/front` and `packages/translate`.
+
+### 2026-12-26T03:45Z · wf184-rev-T-P6-215 · review → in-progress (changes requested)
+- Reviewed on the tree rebased onto af8113fb4 (clean; `main` had gained plan commits only). The resolved hunks of `lowerIdentifier`, `elementReadType` and `atUnknownPlace` were read: no finding.
+- Findings:
+  - [ ] **A stated list type is an unproven claim too.** `unprovenClaim` (`packages/front/src/lower/stmt.ts`) returns early for every carrier type the declaration states (`isCarrierType(type)`), so `const x: unknown[] = v[0]` after `Array.isArray(v)` is admitted, although the checker types `v[0]` `any` and no test proved a list. `main` refuses it `TSL-E100`; the branch emits it, and for `v = ["s"]`, with `x` passed to an `unknown` parameter, Node returns `"s"` where Lean is a model failure (`asArr`). It is loud, never a wrong value, but it is the claim this function exists to refuse, and the branch refuses it in every other form probed: the `let`, the argument, the field, the return and the arm of a `?:` (`TSL-E512`), the assignment (`TSL-E101`); and at `string[]`, `[unknown]` and `Record<string, unknown>` (`TSL-E100`).
+    - The forms that get through: `const x: unknown[] = v[0]`, its value read whole, by `length` or by `map`; the same through an alias `type Us = readonly unknown[]`; `const x = v[0]; const y: unknown[] = x`; `const [y]: readonly unknown[] = v[0]`; `for (const x of v) { const y: unknown[] = x; … }`.
+    - The rule: the claim is proven when the declaration states `unknown`, or when it states a list of `unknown` values and the value is lowered as such a list. A correction tried in a scratch worktree, not committed: `if (!isCarrierType(init.type) || isUnknownType(type) || (!isUnknownType(init.type) && isCarrierType(type))) return undefined`. Those forms are then all `TSL-E100`; `const y: unknown[] = v`, the same with `let`, `const [y]: readonly unknown[] = v`, and `const y: unknown[] = v[0]` after `Array.isArray(v[0])` stay admitted and agree with Node; 12 test files of the diff pass (117 tests).
+    - Correct the comment of `unprovenClaim` with it.
+  - [ ] **Rows for it.** No test pins the admission or the refusal (the correction changes no result). Add those forms to `packages/front/test/fixtures/element-of-narrowed-unknown/refused.ts`, and the four proven ones to `input.ts` of the translate fixture, with their values judged in Lean. Kill the mutant that puts the present condition back.
+- Commands, exit 0 each: `npx vitest run` of the two acceptance files (60 passed); `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` (243 files, 10755 passed, RECORDED dc0844882281285a); `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-215` (37 paths, all inside); `gen-tsir-goldens.mjs --check` (53); `gen-corpus-lean.mjs --check` (158). Tracker diff of the branch: empty.
+- Not run, left to the next review: the whole suite of `packages/translate` (stopped by the reviewer soon after its start, the outcome being decided) and the rest of the §9.2 pre-merge gate.
+- Probe at the public interface: 135 functions (aliasing and mutation, `let` assigned again, closures, shadowing, patterns, operands, `any` at typed places), extracted with `noUncheckedIndexedAccess` on and off, the emitted ones run in Node and in Lean. Only the forms above disagree. One was not judged: `valuesName`, whose `join` is an external that Lean does not evaluate.
+- Mutations (independent): 26, 23 killed. 3 survivors, equivalent: `Object.values` of any operand and any member in `yieldsUnknownElements` (7 further functions, all refused with the same code with both mutants applied), and the refusal of a pattern element ignored (its diagnostic is recorded already).
+- Deviations of the implementer: accepted (`touches` amended by the claim; `unknownItem` moved from `TSL-E108` to `TSL-E512`, still refused). baseline-only: not judged.
