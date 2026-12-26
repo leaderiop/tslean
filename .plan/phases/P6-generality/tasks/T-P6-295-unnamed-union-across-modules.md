@@ -62,6 +62,7 @@ touches:
   - "lean/TsLean/Examples/EmittedLoops.lean"
   - "packages/translate/test/emission-throw-sweep.test.ts"
   - "spec/components/009-discriminated-unions.md"
+  - "packages/front/src/types/structural.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
