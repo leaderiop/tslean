@@ -80,6 +80,7 @@ touches:
   - "packages/translate/test/conversion-point-guard.test.ts"
   - "packages/translate/test/fixtures/library-callback-flows/input.ts"
   - ".reports/tsl/verify/report.json"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
