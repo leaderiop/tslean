@@ -290,7 +290,7 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - Mutations by hand, about 50 of the new code. Five survived at first: four are killed by added rows (a lost type, the receiver of a chain, the lost result in both packages), and one decided nothing (`f.type` replaces `fieldValueType(f)`). None survives now.
 - Regenerated: `packages/translate/test/recorded` (`record-tsir.mjs --all`). The changes reported by `--check` are the note of `a:function-input` and the fixtures this task edits; I read its first difference of each recording, not the whole documents.
 - Tree: 1cbcbab739cb329994a69658e2b9bd6c87cd4db5 (before this entry)
-- Baseline-only: yes. `packages/front/test/receiver-mutation.test.ts` "is set by no production source" fails because `scripts/record-tsir.mjs` (T-P6-363) names the test-only option. This branch changes neither file. I found no task for it: it is the sentinel's.
+- Baseline-only: yes, for the runs above. `packages/front/test/receiver-mutation.test.ts` "is set by no production source" was red on `main` since T-P6-363; cce7c6089 on `main` corrects it. The branch is rebased onto that after the runs above, and the file is green there.
 - hub `packages/front/src/lower/expr.ts`: clean with T-P6-218. `packages/translate/src/expr.ts`: no other active holder found.
 - Flakes: none
 - Deviations: `touches` +`packages/translate/test/recorded/**` (b9b59139f) while T-P6-364 and T-P6-366 listed it too: it is generated, and the other tasks amended it in the same way. After a rebase the reviewer runs `node scripts/record-tsir.mjs --check`, and `--all` if it is stale.
