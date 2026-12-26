@@ -50,6 +50,13 @@ show(x as unknown)                    // and `xs[0] as unknown`, `<unknown>x`
 box({ v: x } as Box)                  // interface Box { readonly v: unknown }; `{ v: ss[0] } as Box` with `ss: string[]` and `noUncheckedIndexedAccess` off
 ```
 
+Two more (added 2026-12-26 by wf186-impl-T-P6-218), refused `TSL-E101`, or `TSL-E103` when the union the checker makes has no tag. T-P6-218 types a literal by its place through `( )`, `satisfies`, `as const` over a tested value, `? :` and literals, not through an operator:
+
+```ts
+show(s ?? { v: x }); list(xs ?? [x, 1]); show(s || [x])   // the literal is an operand
+box({ v: x } as const)                                    // x not tested; accepted after a nil test of x
+```
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `takesTheValue`, `atUnknownPlace` (T-P6-204), `lowerBinary`, `lowerNonNull`
 - `packages/translate/src/expr.ts`: `testedCarrier`, the `logic` and `assumeCast` cases
