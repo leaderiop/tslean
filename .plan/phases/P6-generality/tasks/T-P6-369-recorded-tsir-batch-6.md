@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-363]
 human_gate: null
 touches:
+  - "packages/translate/test/flatmap-result.test.ts"
   - "packages/translate/test/uncalled-local-function.test.ts"
   - "packages/translate/test/unchecked-element-as-unknown.test.ts"
   - "packages/translate/test/unchecked-index-names.test.ts"
@@ -72,6 +73,7 @@ Each moved file stops rerunning when only the front end changes.
 1. Move each file with `recorded()`; the assertions do not change.
 2. A file held by an active task is left in the list and named in the handoff; do not wait for it.
 3. A file whose subject is the front end stays, with its reason, in the end-to-end part of the list.
+4. `flatmap-result.test.ts` was left by batch 2 (T-P6-365), because T-P6-293 held it.
 
 ## Acceptance criteria
 - [ ] The same number of tests and assertions before and after, per file
