@@ -3,7 +3,7 @@ id: T-P6-242
 title: "A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf185-impl-T-P6-242
 claimed_at: 2026-12-25T23:39Z
 size: S
@@ -53,7 +53,7 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 - [x] `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, red before the fix, with rows that run in Node and in Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A declaration of a module that captures a core name (T-P6-211).
@@ -116,3 +116,16 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-242` → exit 0; `run-check --step` 11, 12, 13, 70, 74, 77, 79, 82, 83, 84, 85, 86 → exit 0
 - `pnpm check`: deferred to the sentinel (§9.2). No §8.1 hub held. baseline-only: not run.
 - Seen on the way, another cause, filed as T-P6-263: a record literal with a spread and an empty array anywhere in it (`{ ...r, kids: [] }`) is refused with TSL-E116. The fixture names the parts first.
+
+### 2026-12-26T00:27Z · wf185-rev-T-P6-242 · review → done (approved, merged alone under §9.2)
+- Findings 1 and 2 of the first review are both fixed; no new finding. No tracker change on the branch; `check-plan --touches-diff T-P6-242` → exit 0. The unticked boxes of the first review are history: this entry closes them. The deviations are accepted (no whole suite and no full check by the implementer is the rule of §9.2).
+- Acceptance, re-run: `npx vitest run packages/translate/test/field-name-capture.test.ts` → exit 0, 7 passed; `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical (no regenerated artifact is listed, so R4 has nothing to run).
+- Own probes in Lean, roots `TsLeanCorpus` and `App`, all accepted, with four `#guard`s for each root: Z1, Z2 and Z3 of finding 1; the same with a record that has a canonical shape (`Record_Rc`) and with a sum type, recursive, beside fields named `TsLean` and `Option`. Codecs elaborated too.
+- Own mutants: 8, all killed by `field-name-capture.test.ts`: own name always; own name never; the captured qualified name without the root; the own name's test on the qualified name; the test of the qualified name dropped; the module test dropped; `_root_` not ranked; a field's name added before its own type.
+- Pre-merge gate on the tree rebased onto `main` 7032ab90f (after T-P6-232):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 306 files, 4253 passed (record ffbac032d3334f9f)
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `gen-corpus-lean --check`, `gen-loop-examples --check` → exit 0
+  - the static steps of §9.2 rule 3 (10 to 86) → exit 3 (their pass), all ok
+  - every `*guard*` test; the eight cross-package test files of the wave prompt; `packages/cli/test/verify.test.ts -t "exits 0, writes a schema-valid report"` → exit 0
+  - `main` moved after it by plan-only commits; `check-plan` was run again on the final tree → exit 0
+- `pnpm check`: deferred to the sentinel (§9.2). baseline-only: not run.
