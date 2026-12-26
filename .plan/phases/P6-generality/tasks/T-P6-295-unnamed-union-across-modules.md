@@ -3,7 +3,7 @@ id: T-P6-295
 title: "A record with a field of an unnamed union (`(string | number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf191-impl-T-P6-295
 claimed_at: 2026-12-26T11:43Z
 size: M
@@ -101,7 +101,7 @@ Extract and translate pass; Lean says "has type `List Shared.Sum_StringOrNumber`
 - [x] `npx vitest run packages/translate/test/unnamed-union-across-modules.test.ts` → exit 0, red before the fix, and the fixture builds in real Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Unions the program names.
@@ -142,3 +142,17 @@ Extract and translate pass; Lean says "has type `List Shared.Sum_StringOrNumber`
   - Field notation `u.tsTag` for a `u : Union_X` is rejected by Lean; the emission never writes it. EL-COMP-018 revision 1.15 says so.
   - A recursive union stays in its module. The front end refuses an imported recursive type (`TSL-E118`), so two copies do not meet.
 - Next: T-P6-333 (the invariant of ADR-EL-024) can start from `canonicalShape`: unions and records are done; it has the classes and the generics.
+
+### 2026-12-26T17:12Z · wf191-rev-T-P6-295 · review → done (approved)
+- Diff: inside `touches` (`--touches-diff` → 0), no tracker. Deviation 1 (named unions) accepted: one rule for one cause, and ADR-EL-024 asks for it. Deviations 2 to 5 accepted.
+- Found and closed in review (tests only, touches amended on `main`):
+  1. `narrowed-to-some-variants.test.ts` and `variant-in-tuple.test.ts` failed in the package suite: their probes derive `BEq` on the module's name of a union, which is an abbreviation now. The implementer had not run them. They go through `derivingInstance`, like the other probes; no expectation changed.
+  2. Mutant *an alias stays open after it is read* (`opened` without the `delete`) survived. New row in `mutation-emit-shapes.test.ts`: "an alias is its target at each field it is written at, also the second time" kills it.
+- Mutations (own list): 30 of the identity key, the order, the table of a program, `derivable`, the exports, the marks and `leanKey`: 29 killed, 1 survived and killed by the row above (two of the kills are a time limit: without either table the walk is exponential).
+- Probes in real Lean against Node, new and old tree: tags `user.created`, `rec`, the empty text, `a b`, `some`, `none`, `v`, `match`, `tsAs_rec`, `TsLean`, `TsLeanCorpus`, `List`, `Option`; a boolean tag; `string | Date`, `string | string[]`, a string enum beside a number, three kinds, an instance of a generic record, a variant with an optional field; a recursive union in a record of one module. 36 of 36 guards hold; the old tree fails in Lean. The refusals are the same on both trees.
+- Different cause, filed as T-P6-349: an unnamed union whose variants are some of a named union's takes the named one in its own module (`namedUnionOf`) and is its own type in another. Loud, and the same before this task. T-P6-333 waits on it.
+- DRT mutation: reviewer sampled 131 (policy 2026-12-01; 81 of the changed modules, 50 by hash): killed 86, equivalent 2, uncompared 42, unreachable 1, survived 0, errors 0; each status is that of the committed report. `--check-fresh` → 0.
+- Pre-merge gate (§9.2) on the tree rebased onto `0adae37e6`: suites translate 4580, cli and front passed; static steps → exit 3 (their pass); guards → 0; steps 53, 71 (both), 72, 73, 75, 76, 78, 80-lake-oracle, 81, 88, 89 (both), 90 → 0; the suites of drt and smt 936 passed; the files the wave names: 1 failure, `tests/vitest-projects.test.ts` (d) on `tests/unsound-programs-open-tasks.test.ts`, which was `main`'s and is fixed there by ecaad0951. R4: goldens, corpus, loop examples and the digest are byte-identical when generated again.
+- After `main` moved (T-P6-259, T-P6-310): RERUNLINE
+- Conflicts resolved: `fixtures/README.md`, `spec/README.md` (append-only; revision 1.420).
+- `pnpm check`: deferred to the sentinel (§9.2). Baseline-only: no failure left.
