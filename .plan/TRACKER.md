@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 228 |
-| `claimed` | 14 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 642 |
+| `done` | 643 |
 | `dropped` | 20 |
 | **total** | **920** |
 
@@ -862,7 +862,7 @@ Sizes: S = 417, M = 361, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-386](phases/P6-generality/tasks/T-P6-386-empty-list-as-an-argument.md) | A literal with an empty list as the argument of `push`, `unshift` or `Map.set` is refused TSL-E305 | front | S |  | T-P6-263 |  | `todo` | — |
 | [T-P6-387](phases/P6-generality/tasks/T-P6-387-paths-base-in-the-content-hash.md) | The content hash of a program with `paths` depends on where the checkout is | front | S |  | T-P6-326 |  | `todo` | — |
 | [T-P6-388](phases/P6-generality/tasks/T-P6-388-claimed-tags-once.md) | `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end | translate | S |  | T-P6-360 |  | `todo` | — |
-| [T-P6-389](phases/P6-generality/tasks/T-P6-389-checker-memory-setting.md) | Start the TypeScript checker with a setting that spends less processor time on memory cleaning | front | S | ★ | T-P6-326 |  | `claimed` | wf201-impl-T-P6-389 |
+| [T-P6-389](phases/P6-generality/tasks/T-P6-389-checker-memory-setting.md) | Start the TypeScript checker with a setting that spends less processor time on memory cleaning | front | S | ★ | T-P6-326 |  | `done` | wf201-impl-T-P6-389 |
 | [T-P6-390](phases/P6-generality/tasks/T-P6-390-compare-outputs-tool.md) | One shared tool that compares the output of every program before and after a change | process | M | ★ | — |  | `claimed` | wf199-impl-T-P6-390 |
 | [T-P6-391](phases/P6-generality/tasks/T-P6-391-helpers-end-with-their-parent.md) | A helper program never outlives the test or command that started it | drt | M | ★ | — |  | `todo` | — |
 | [T-P6-392](phases/P6-generality/tasks/T-P6-392-hand-mutant-runner.md) | One shared runner for hand-made mutants that keeps the test process warm | process | M | ★ | — |  | `todo` | — |
