@@ -179,21 +179,20 @@ const KEEP_FRONT: Readonly<Record<string, string>> = {
   "packages/drt/test/schema.test.ts": "its subject is the front end's `schemaInputDomains`, which reads an opened project and is in no TSIR document",
 }
 
-/** The CLI's door: it loads the front end when it is called, so a test that imports it runs the front end. */
-const DOOR = /\b(?:from|import)\s*\(?\s*["'`][^"'`\n]*\/pipeline\/extract\.ts["'`]/
+/** The CLI's door: it loads the front end when it is called, so a test that imports it, itself or through a helper of the
+ * tests, runs the front end. The commands import it too, and a test of their reports calls none that extracts. */
+const DOOR = /\b(?:from|import)\s*\(?\s*["'`][^"'`\n]*\/pipeline\/extract\.ts["'`]/g
 
 /** `text` of `file` with the imports that load nothing taken out: those of types, and in the source of a package an
- * `await import(…)`, which loads when it is reached. In a test it counts. */
+ * `await import(…)`, which loads when it is reached. In a test it counts, and so does the door, as the front end itself. */
 const loading = (file: string, text: string): string => {
   const values = text.replace(/\b(?:import|export)\s+type\b[^;"'`]*?\bfrom\s*["'][^"'\n]+["']/g, "")
-  return /^packages\/[^/]+\/src\//.test(file) ? values.replace(/\bawait\s+import\(\s*["'][^"'\n]+["']\s*\)/g, "") : values
+  return /^packages\/[^/]+\/src\//.test(file) ? values.replace(/\bawait\s+import\(\s*["'][^"'\n]+["']\s*\)/g, "") : values.replace(DOOR, `from "@ts-lean/front"`)
 }
 
 /** Does the test `file` load the front end, or call the CLI's door to it? */
-function loadsFront(file: string, read: (file: string) => string | undefined): boolean {
-  const text = read(file) ?? ""
-  return DOOR.test(loading(file, text)) || reachesFront(file, (at) => { const own = read(at); return own === undefined ? undefined : loading(at, own) }) !== undefined
-}
+const loadsFront = (file: string, read: (file: string) => string | undefined): boolean =>
+  reachesFront(file, (at) => { const own = read(at); return own === undefined ? undefined : loading(at, own) }) !== undefined
 
 describe("the tests of the CLI and the DRT leave the front end (T-P6-370)", () => {
   it("only the listed files load it, and each of them does", () => {
@@ -209,10 +208,12 @@ describe("the tests of the CLI and the DRT leave the front end (T-P6-370)", () =
       "packages/cli/test/report.ts": `import { report } from "../src/reads-only.ts"\nimport type { Y } from "../../front/src/extract.ts"`,
       "packages/cli/test/eager.ts": `import type { Y } from "../src/reads-only.ts"\nimport { x } from "../src/eager.ts"`,
       "packages/cli/test/door.ts": `import { door } from "../src/pipeline/extract.ts"`,
+      "packages/cli/test/support/project.ts": `export { door } from "../../src/pipeline/extract.ts"`,
+      "packages/cli/test/door-through-helper.ts": `import { door } from "./support/project.ts"`,
       "packages/cli/test/direct.ts": `import { x } from "../../front/src/extract.ts"`,
       "packages/cli/test/dynamic.ts": `const { x } = await import("../../front/src/extract.ts")`,
     }
     const of = (name: string): boolean => loadsFront(`packages/cli/test/${name}.ts`, (file) => files[file])
-    expect(Object.fromEntries(["report", "eager", "door", "direct", "dynamic"].map((name) => [name, of(name)]))).toEqual({ report: false, eager: true, door: true, direct: true, dynamic: true })
+    expect(Object.fromEntries(["report", "eager", "door", "door-through-helper", "direct", "dynamic"].map((name) => [name, of(name)]))).toEqual({ report: false, eager: true, door: true, "door-through-helper": true, direct: true, dynamic: true })
   })
 })
