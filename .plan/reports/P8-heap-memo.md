@@ -29,7 +29,7 @@ No separation logic now. In-place list reversal took 23 lines of proof without i
 | `TSL-E303` | 3 (std-semver) | the unknown bit of ADR-EL-020 section 3 |
 | `TSL-E302` | 1 (tempo `add`) | state threaded through a closure that does not escape |
 | `TSL-E309` | 1 (tempo `calendarDiff`) | the hand-off of an owned value |
-| `TSL-E314` | 1 (tempo `normStr`) | an index write to an owned array |
+| `TSL-E314` | 1 (tempo `normStr`) | a field write to a parameter, which the caller gets back |
 
 Counted at `428fffafd` from `ts-lean extract --json` on the three libraries *[ran]*. The sum equals the committed census. All 15 have no other code. In qadi, 20 of 539 refused declarations have one (`TSL-E305` 11, `TSL-E313` 5, `TSL-E303` 4, committed census); 11 of these are about unknown extra keys, not about sharing.
 
