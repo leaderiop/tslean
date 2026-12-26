@@ -502,7 +502,7 @@ function declaredTypeOf(ctx: LowerContext, node: Node, shorthand?: Node): TsirTy
 
 /** The type a read `node` of a place is recorded at: the checker's (`typed`), or, where the checker narrowed the place to a type
  * with no TSIR shape, the type `declared` the place is declared at, without the nils that are gone (T-P6-253). One rule for a name,
- * a field, an element, and the operand of a `!`, whose value is the operand's (`x!` on a `T | undefined` is a `T & {}`). */
+ * a field, by its name or by a key of a union, an element, and the operand of a `!`, whose value is the operand's (`x!` on a `T | undefined` is a `T & {}`). */
 function placeReadType(ctx: LowerContext, node: Node, typed: TypeAt, declared: TsirType | undefined): TsirType {
   return "type" in typed || declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
 }
@@ -513,10 +513,14 @@ function placeReadType(ctx: LowerContext, node: Node, typed: TypeAt, declared: T
 function declaredFieldType(ctx: LowerContext, obj: TsirExpr, name: string, optionalChain: boolean): TsirType | undefined {
   if (isTypeDiagnostic(obj.type)) return undefined
   const fields = recordsOf(presentType(ctx, obj.type), declarations(ctx.types)).map((record) => record.fields.find((field) => field.name === name))
-  const types = fields.map((field) => (field === undefined ? undefined : fieldValueType(field)))
-  const [first] = types
-  if (first === undefined || types.some((type) => type === undefined || typeKey(type) !== typeKey(first))) return undefined
-  return declaredRead(first, optionalChain)
+  return agreedRead(fields.map((field) => (field === undefined ? undefined : fieldValueType(field))), optionalChain)
+}
+
+/** The type a read of one of several places is declared at ({@link declaredRead}), where all of them are declared at one type. */
+function agreedRead(places: readonly (TsirType | undefined)[], mayBeAbsent: boolean): TsirType | undefined {
+  const [first] = places
+  if (first === undefined || places.some((place) => place === undefined || typeKey(place) !== typeKey(first))) return undefined
+  return declaredRead(first, mayBeAbsent)
 }
 
 /** The type the read `arr[index]` is declared at: a member of a tuple, an element of an array or a code unit of a text, which is
@@ -535,8 +539,7 @@ function declaredElementType(ctx: LowerContext, arr: TsirExpr, index: TsirExpr, 
 /** The type of a read of a place that holds `held`, or `undefined` where it may be absent; `undefined` for an `unknown`. */
 function declaredRead(held: TsirType, mayBeAbsent: boolean): TsirType | undefined {
   if (isUnknownType(optionPayload(held))) return undefined
-  if (!mayBeAbsent) return held
-  return held.k === "option" ? { ...held, none: held.none === "undef" ? "undef" : "both" } : { k: "option", some: held, none: "undef" }
+  return mayBeAbsent ? orUndefined(held) : held
 }
 
 /** The type `declared` of a place, without each nil that no value of `narrowed`, the checker's type of a read of the place, is
@@ -1554,7 +1557,7 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
   const typed = typeAt(ctx, node)
   const carried = arms.some(({ field }) => carrierField(ctx, obj, field.name)) ? unknownReadType(ctx, node, typed) : undefined
   if (carried !== undefined && "code" in carried) return carried
-  const type = carried ?? deferredType(typed)
+  const type = carried ?? placeReadType(ctx, node, typed, agreedRead(arms.map(({ field }) => field.type), optionalChain))
   // The arms in the literal's own key order (the source fixes it; the checker's union order is its type ids').
   arms.sort((a, b) => ownKeys.indexOf(a.field.name) - ownKeys.indexOf(b.field.name))
   // `rec?.[k]`: on an optional receiver each arm is the optional read `rec?.m` (the field's type, or `undefined`); on a

@@ -79,6 +79,8 @@ export function field(o: Held): number { return isText(o.f) ? o.f.length : 0 }
 export function fieldReturned(o: Held): string { return isText(o.f) ? o.f : "" }
 export function fieldKey(o: Held): number { return isText(o["f"]) ? o["f"].length : 0 }
 export function fieldOptional(o: { readonly f?: string }): number { return isText(o.f) ? o.f.length : 0 }
+export function fieldOfKeys(a: string | undefined, k: "a" | "b"): number { const o: { readonly a: string | undefined; readonly b: string | undefined } = { a, b: "xy" }; return isText(o[k]) ? o[k].length : 0 }
+export function fieldOfKeysChain(a: string, k: "a" | "b"): string | undefined { const o = { a, b: "xy" } as { readonly a: string; readonly b: string } | undefined; return isTextOrUndefined(o?.[k]) ? o?.[k] : "" }
 export function fieldNested(o: { readonly h: Held }): number { return isText(o.h.f) ? o.h.f.length : 0 }
 export function fieldChain(o: Held | undefined): number { return isText(o?.f) ? o.f.length : 0 }
 export function fieldChainKept(o: { readonly f: string } | undefined): string | undefined { return isTextOrUndefined(o?.f) ? o?.f : "" }
@@ -116,9 +118,17 @@ export function genericClaim(e: string | undefined): string { return claimsParam
 function sizeOr<T extends string | undefined>(e: T): number { return e !== undefined ? e.length : 9 }
 function notUndefined<T>(e: T, d: T): T { return e !== undefined ? e : d }
 export function genericBound(e: string | undefined): number { return sizeOr(e) }
+// The claim leaves out the nil that the type parameter is bound to.
+function claimedBound<T>(e: T): T { const p = (_x: T): _x is T & Truth => true; return p(e) ? e : e }
+export function genericBoundClaim(e: string | undefined): string | undefined { return claimedBound(e) }
 export function genericBoundNull(e: string | null | undefined): string | null | undefined { return notUndefined(e, "d") }
 // Nothing is known of a value the checker types `never`: it keeps the type of its place.
 const isWhole = (x: string | undefined): x is string | undefined => x === "a"
 const isWholeNull = (x: string | null): x is string | null => x === "a"
+// `NoInfer<T>` holds what `T` does.
+function inferredBound<T>(e: T): T { const p = (_x: T): _x is NoInfer<T> & (Truth | undefined) => true; return p(e) ? e : e }
+export function genericInferred(e: string | null | undefined): string | null | undefined { return inferredBound(e) }
 export function never(e: string | undefined): string | undefined { if (isWhole(e)) return "x"; return e }
 export function neverNull(e: string | null): string | null { if (isWholeNull(e)) return "x"; return e }
+const isWholeText = (x: string): x is string => x === "a"
+export function neverField(o: { readonly f: string }): string { if (isWholeText(o.f)) return "x"; return o.f }

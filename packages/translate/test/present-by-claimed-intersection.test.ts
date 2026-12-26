@@ -24,10 +24,12 @@ const each = (names: string, values: Args): readonly (readonly [string, readonly
 
 /** The arguments of every function of the fixture. */
 const CASES = new Map<string, readonly Args[]>([
-  ...each("length element returned returnedWide passed template shorthand listed negated andLength closure asserted optional bang tested bothLength keepsInferred genericBound never", undef),
+  ...each("length element returned returnedWide passed template shorthand listed negated andLength closure asserted optional bang tested bothLength keepsInferred genericBound genericBoundClaim never", undef),
   ...each("nullLength nullReturned nullElement neverNull", nul),
   ...each("nilsLength nilsReturned nilsElement keepsUndefined keepsUndefinedLength keepsNull keepsNils", nils),
   ...each("loop callback", [[], TEXTS, ["a", undefined]]),
+  ["fieldOfKeys", undef.flatMap((a) => ["a", "b"].map((k) => [a, k]))],
+  ["fieldOfKeysChain", TEXTS.flatMap((a) => ["a", "b"].map((k) => [a, k]))],
   ["reassigned", undef.flatMap((p) => undef.map((r) => [p, r]))],
   ...each("litLength litReturned", [undefined, "a", "bcd"]),
   ...each("levelReturned levelLength", [null, "low", "high"]),
@@ -46,6 +48,7 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("fieldChainKept", [undefined, ...TEXTS.map((f) => ({ f }))]),
   ...each("item itemKept genericItem", [[], ...TEXTS.map((x) => [x])]),
   ...each("itemUnit itemUnitKept", TEXTS),
+  ...each("neverField", TEXTS.map((f) => ({ f }))),
   ...each("itemHeld", [[], ...undef.map((x) => [x])]),
   ...each("itemChain", [undefined, [], ...TEXTS.map((x) => [x])]),
   ...each("member", undef.map((x) => [x, 1])),
@@ -53,7 +56,7 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("memberChain", [undefined, ...TEXTS.map((x) => [x, 1])]),
   ...each("genericText genericPresent genericClaim", undef),
   ...each("genericNull", nul),
-  ...each("genericNils genericOnlyNull genericPresentNils genericBoundNull", nils),
+  ...each("genericNils genericOnlyNull genericPresentNils genericBoundNull genericInferred", nils),
 ])
 
 /** The rows where the claim is false of the value read: a model failure. Every other row is Node's value. */
@@ -62,12 +65,13 @@ const no = (): boolean => false
 const at = (read: (arg: any) => unknown) => ([arg]: Args): boolean => absent(read(arg))
 const FAILS = new Map<string, (args: Args) => boolean>([
   // The nil is asked of the value, or the claim keeps it, or a test of the program decides.
-  ...["tested", "keepsNils", "fieldChainKept", "memberChain", "genericText", "genericNull", "genericNils", "genericOnlyNull", "genericField", "genericItem", "never", "neverNull", "genericBound", "genericBoundNull", "keepsInferred", "fieldOptionalKept", "itemKept", "itemHeld", "itemUnitKept"].map((name) => [name, no] as const),
-  ...["keepsUndefined", "keepsUndefinedLength"].map((name) => [name, ([e]: Args) => e === null] as const),
+  ...["tested", "keepsNils", "fieldChainKept", "memberChain", "genericText", "genericNull", "genericNils", "genericOnlyNull", "genericField", "genericItem", "never", "neverNull", "neverField", "genericBound", "genericBoundNull", "fieldOfKeysChain", "keepsInferred", "fieldOptionalKept", "itemKept", "itemHeld", "itemUnitKept"].map((name) => [name, no] as const),
+  ...["keepsUndefined", "keepsUndefinedLength", "genericInferred"].map((name) => [name, ([e]: Args) => e === null] as const),
   ["keepsNull", ([e]) => e === undefined],
   ...["loop", "callback"].map((name) => [name, ([xs]: Args) => (xs as Args).some(absent)] as const),
   ["reassigned", ([p, r]) => absent(p) || (p !== "" && absent(r))],
   ...["field", "fieldReturned", "fieldKey", "fieldOptional", "fieldChain"].map((name) => [name, at((o) => o?.f)] as const),
+  ["fieldOfKeys", ([a, k]) => k === "a" && absent(a)],
   ["fieldNested", at((o) => o.h.f)],
   ...["item", "itemUnit", "itemChain", "member", "memberNull"].map((name) => [name, at((xs) => xs?.[0])] as const),
 ])
@@ -149,7 +153,7 @@ describe("a place that a type predicate claims present by an intersection (T-P6-
 
   it("is refused where the place has no one declared type to keep, or one with no emission", async () => {
     const { mod, refused } = await fixture(`${DIR}/refused.ts`)
-    expect([...refused].sort()).toEqual([["unknownBang", "TSL-E108"], ["unknownItem", "TSL-E108"], ["variants", "TSL-E108"]])
+    expect([...refused].sort()).toEqual([["keys", "TSL-E108"], ["unknownBang", "TSL-E108"], ["unknownItem", "TSL-E108"], ["variants", "TSL-E108"]])
     // A member that holds `null`, read through a chain, may be either nil.
     expect(mod.functions.find((f) => f.name === "chainedNull")!.body[0]).toMatchObject({ value: { then: { type: { k: "option", some: { k: "str" }, none: "both" } } } })
     const untranslated = [...translate([mod]).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [] : [[id.split("#")[1], d]] as const))
