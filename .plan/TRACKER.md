@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 208 |
-| `claimed` | 12 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 622 |
+| `done` | 623 |
 | `dropped` | 20 |
 | **total** | **879** |
 
@@ -783,7 +783,7 @@ Sizes: S = 403, M = 340, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-307](phases/P6-generality/tasks/T-P6-307-record-or-tuple-as-unknown.md) | A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P13-03 |  | `todo` | — |
 | [T-P6-308](phases/P6-generality/tasks/T-P6-308-nonnull-in-chain.md) | A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()` | front | S | ★ | — |  | `todo` | — |
 | [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `done` | wf194-impl-T-P6-309 |
-| [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `claimed` | wf196-impl-T-P6-310 |
+| [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `done` | wf196-impl-T-P6-310 |
 | [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303 |  | `todo` | — |
 | [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `todo` | — |
 | [T-P6-313](phases/P6-generality/tasks/T-P6-313-drt-blind-spots.md) | The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write | drt | L | ★ | T-P6-277 |  | `todo` | — |
