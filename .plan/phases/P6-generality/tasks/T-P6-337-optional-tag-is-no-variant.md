@@ -3,9 +3,9 @@ id: T-P6-337
 title: "A record whose tag is optional (`{ _tag?: \"A\"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `\"A\"` in Lean, a silent wrong value"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf196-impl-T-P6-337
+claimed_at: 2026-12-26T17:29Z
 size: S
 priority: critical-path
 depends_on: [T-P6-243]
@@ -17,10 +17,15 @@ touches:
   - "packages/translate/test/text-cast-to-a-tag.test.ts"
   - "packages/translate/test/fixtures/text-cast-to-a-tag/optional-tag.ts"
   - "fixtures/README.md"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/test/mutation-convert.test.ts"
+  - "packages/translate/test/optional-tag-is-no-variant.test.ts"
+  - "spec/components/009-discriminated-unions.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-423
 ---
 
 # T-P6-337 — a record with an optional tag is no variant
