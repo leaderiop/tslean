@@ -112,12 +112,12 @@ export function checkedOperands(call: ExternalCall, operands: Operands, terms: {
     const type = unaliased((index === "receiver" ? call.receiver! : call.args[index]!).type, ctx.program.facts.types)
     return type.k === "option" ? type.some : type
   }
-  /** `value` of the type `from` where the callback takes one of the type `to`: the refusal of the conversion, or of one that drops a key. */
+  /** `value` of the type `from` where the callback takes one of the type `to`: the refusal of the conversion, or of one that reads a key as absent. */
   const landed = (value: string, from: TsirType, to: TsirType): string => {
     const found = conversion(from, to, { rule: "parameter", path: `the elements \`${call.ext}\` hands to its callback`, calling: true }, ctx)
     if (found instanceof TranslatorRefusal) throw found
     if (found.k === "identity") return value
-    return found.k === "term" && found.absent.length === 0 ? found.apply(value) : refuse("TSL-E500", `an element of \`${call.ext}\` has no value at the type its callback takes`)
+    return found.k === "term" && found.absent.length === 0 ? found.apply(value) : refuse("TSL-E512", `an element \`${call.ext}\` hands to its callback converts through a position nothing checks for an excess key`)
   }
   /** The elements a callback is called for, as a list. */
   const listOf = (over: Exclude<CallsOver, { readonly k: "once" }>): string => {

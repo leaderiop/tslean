@@ -428,7 +428,7 @@ function callbackCheck(call: ExternalCall, i: number, calling: TsirType | undefi
     if (isListed(first)) return calls({ k: "iteration", of: 0 }, passed, use)
     if (first?.k === "tuple") return calls({ k: "members", of: 0, keys: first.elems.map((type, at) => ({ name: String(at), type })), elem: elem(taken(passed)) }, passed, use)
     const record = arrayLikeOf(first, decls)
-    if (record === undefined || member !== "from") return undefined
+    if (record === undefined) return undefined
     const indexed = record.fields.filter((field) => indexKey(field.name) !== undefined).map((field) => ({ name: field.name, type: fieldValueType(field) }))
     const length = givenLength(call.args[0]!)
     return calls(length === undefined ? { k: "indices", of: 0, keys: indexed, elem: elem(taken(passed)) } : { k: "members", of: 0, keys: Array.from({ length }, (_, at) => indexed.find((field) => field.name === String(at))!), elem: elem(taken(passed)) }, passed)

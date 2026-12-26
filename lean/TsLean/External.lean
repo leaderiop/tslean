@@ -132,13 +132,12 @@ def indices (length : JsNum) (given : List (Nat × α)) (absent : α) :
 
 /-- The positions at which `replace` (ECMA-262 §22.1.3.19, the first) and
 `replaceAll` (§22.1.3.20, `all`: each one after the end of the last) replace the
-text `pattern` in `s`. An empty pattern advances by one unit. -/
+text `pattern` in `s`; an empty one is at each position, the end too. -/
 def positions (all : Bool) (s pattern : JsString) : List JsNum :=
   let found := (List.range (s.units.size + 1)).filter fun k =>
     pattern.units.toList.isPrefixOf (s.units.toList.drop k)
-  let step := max 1 pattern.units.size
   let taken := if all then
-      (found.foldl (fun (next, out) k => if k < next then (next, out) else (k + step, k :: out))
+      (found.foldl (fun (next, out) k => if k < next then (next, out) else (k + pattern.units.size, k :: out))
         (0, [])).2.reverse
     else found.take 1
   taken.map fun k => .int (Int.ofNat k)

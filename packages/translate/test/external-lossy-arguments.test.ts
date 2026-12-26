@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -7,6 +9,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures, externalSignature, type ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { checkedOperands } from "../src/external-operands.ts"
+import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): an external is one Lean constant applied to encoded operands, and an encoding drops details
@@ -231,6 +234,19 @@ describe("an external over an operand whose encoding dropped what the member rea
     const call = { k: "extCall", ext: "x:es/String#prototype.replace", receiver: variable("l:s", str!), args: [variable("l:p", str!), variable("l:f", { k: "fn", params: [str], result: num, throws: null } as never)], type: str, span } as unknown as ExternalCall
     const { bindings, args } = checkedOperands(call, externalOperands(call, programTypeTable([])), { receiver: "s", args: ["p", "f"] }, { names: { fresh: (base: string) => base } } as never)
     expect({ bindings, args }).toEqual({ bindings: ["let callback ← TsLean.External.called (TsLean.External.positions false s p) f (fun f _ _ => f p) TsLean.External.whole"], args: ["p", "callback"] })
+  })
+
+  it("an element is not handed over at a type with a key it may have unseen", async () => {
+    // `o` may hold a `b` its type does not say, which the function would read as absent.
+    const dir = mkdtempSync(join(tmpdir(), "tsl-lossy-"))
+    try {
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", module: "esnext", moduleResolution: "bundler", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, types: [] }, files: ["input.ts"] }))
+      writeFileSync(join(dir, "input.ts"), "export const excess = (o: { a: number }): number[] => Array.from({ length: 1, 0: o }, (x: { a: number; b?: number }) => x.b ?? x.a)\n")
+      const { program } = await extractTypeValid("tsconfig.json", { repoRoot: dir })
+      expect(translate(program.modules).declarations.get("v:input.ts#excess")).toMatchObject({ status: "refused", code: "TSL-E512" })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it("a lost operand has no emission either: a program that did not come from the front end is refused TSL-E500", () => {
