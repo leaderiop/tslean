@@ -167,6 +167,70 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(looks).toContain("a/two.txt")
   })
 
+  /** A program that makes one call by its number, with `D` the open folder `a`, `b` a place for the answer. */
+  const calling = (call: string) => {
+    writeFileSync(path.join(dir, "call.c"), `#define _GNU_SOURCE\n#include <fcntl.h>\n#include <linux/openat2.h>\n#include <linux/stat.h>\n#include <string.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nstatic char b[65536];\nint main(void) { int D = open("a", O_PATH | O_DIRECTORY); (void)D; char *none[] = {0}; (void)none; struct open_how how = {0}; (void)how; return syscall(${call}) < 0; }\n`)
+    const built = spawnSync("cc", ["-o", path.join(dir, "call"), path.join(dir, "call.c")], { encoding: "utf8" })
+    expect(built.status, built.stderr).toBe(0)
+    return trace(path.join(dir, "call"))
+  }
+
+  // A shell or a test asks about most files in two ways, so a call that is missing in the table of the tracer shows only alone.
+  it.each<readonly [string, string, string]>([
+    ["open", '"a/one.txt", O_RDONLY', "a/one.txt"],
+    ["openat", 'D, "one.txt", O_RDONLY', "a/one.txt"],
+    ["openat2", 'D, "one.txt", &how, sizeof how', "a/one.txt"],
+    ["creat", '"a/none/x", 0644', "a/none/x"],
+    ["stat", '"a/one.txt", b', "a/one.txt"],
+    ["lstat", '"a/one.txt", b', "a/one.txt"],
+    ["newfstatat", 'D, "one.txt", b, 0', "a/one.txt"],
+    ["statx", 'D, "one.txt", 0, STATX_ALL, b', "a/one.txt"],
+    ["access", '"a/one.txt", 0', "a/one.txt"],
+    ["faccessat", 'D, "one.txt", 0', "a/one.txt"],
+    ["faccessat2", 'D, "one.txt", 0, 0', "a/one.txt"],
+    ["readlink", '"a/one.txt", b, 9', "a/one.txt"],
+    ["readlinkat", 'D, "one.txt", b, 9', "a/one.txt"],
+    ["getxattr", '"a/one.txt", "user.x", b, 9', "a/one.txt"],
+    ["lgetxattr", '"a/one.txt", "user.x", b, 9', "a/one.txt"],
+    ["listxattr", '"a/one.txt", b, 9', "a/one.txt"],
+    ["llistxattr", '"a/one.txt", b, 9', "a/one.txt"],
+    ["chdir", '"a/one.txt"', "a/one.txt"],
+    ["execve", '"a/one.txt", none, none', "a/one.txt"],
+    ["execveat", 'D, "one.txt", none, none, 0', "a/one.txt"],
+    ["mkdir", '"a/one.txt", 0755', "a/one.txt"],
+    ["mkdirat", 'D, "one.txt", 0755', "a/one.txt"],
+    ["rename", '"a/one.txt", "a/new"', "a/one.txt"],
+    ["renameat", 'D, "one.txt", D, "new"', "a/one.txt"],
+    ["renameat2", 'D, "one.txt", D, "new", 0', "a/one.txt"],
+    ["link", '"a/one.txt", "a/new"', "a/one.txt"],
+    ["linkat", 'D, "one.txt", D, "new", 0', "a/one.txt"],
+    ["symlink", '"x", "a/one.txt"', "a/one.txt"],
+    ["symlinkat", '"x", D, "one.txt"', "a/one.txt"],
+    ["unlink", '"a/one.txt"', "a/one.txt"],
+    ["unlinkat", 'D, "one.txt", 0', "a/one.txt"],
+    ["rmdir", '"a/one.txt"', "a/one.txt"],
+  ])("the call %s, made by its number and alone", (call, args, looked) => {
+    expect(calling(`SYS_${call}, ${args}`).looks).toContain(looked)
+  })
+
+  it.each(["getdents", "getdents64"])("the names in a folder by %s", (call) => {
+    expect(calling(`SYS_${call}, open("a", O_RDONLY | O_DIRECTORY), b, sizeof b`)).toMatchObject({ status: 0, lists: expect.arrayContaining(["a"]) })
+  })
+
+  it("io_uring, whose opens nobody would see, is not there", () => {
+    writeFileSync(path.join(dir, "ring.c"), "#include <errno.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { char b[256] = {0}; return syscall(SYS_io_uring_setup, 1, b) == -1 && errno == ENOSYS ? 0 : 1; }\n")
+    expect(spawnSync("cc", ["-o", path.join(dir, "ring"), path.join(dir, "ring.c")]).status).toBe(0)
+    expect(trace(path.join(dir, "ring")).status).toBe(0)
+  })
+
+  it("what is made or removed behind a link in its path counts at its own place", () => {
+    symlinkSync("../a", path.join(root, "b/folder"))
+    const { looks, none } = trace("mkdir b/folder/new; echo x > a/new/f; cat a/new/f; rm b/folder/one.txt")
+    expect(looks).toContain("a/one.txt")
+    expect(looks.filter((name: string) => name.startsWith("a/new"))).toEqual([])
+    expect(none).toBe("removes a file it did not write")
+  })
+
   it("a log that ends in the middle of a line gives no key", () => {
     expect(readLog(Buffer.from("r\0000\0/x\0"), { root }).none).toBe("the log of the run is not whole")
   })
@@ -260,6 +324,15 @@ describe("the state of a tree and the keys", () => {
 
   it("another key: other tools, another test file, one path more", () => {
     expect(new Set([key(), key(record, "other tools"), key({ ...record, file: "tests/b.test.ts" }), key({ ...record, looks: [...record.looks, "x"] }), key({ ...record, lists: ["fixtures"] })]).size).toBe(5)
+    // Neither of these two is named in the settings.
+    expect(key({ ...record, file: "tests/c.test.ts" })).not.toBe(key({ ...record, file: "tests/d.test.ts" }))
+  })
+
+  it("a file that may not be read is not taken for one that is not there", () => {
+    put("src/shut.ts", "x\n", 0)
+    const tree = worktree(root)
+    expect(tree.state("src/shut.ts")).toBe("unreadable EACCES")
+    expect(tree.state("src/none.ts")).toBe("-")
   })
 
   it("a commit has the same states and names as its worktree, and `differences` names what changed", () => {
@@ -573,5 +646,20 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const found = cli("prove", "tests/reads.test.ts")
     expect(found, found.text).toMatchObject({ status: 1 })
     expect(found.text).toContain("MISSED tests/reads.test.ts")
+  })
+
+  it.runIf(overlays)("prove: a folder taken off a list is found", () => {
+    install()
+    test("names", '  expect(fs.readdirSync("data")).toHaveLength(2)')
+    git("add", "-A")
+    git("commit", "-qm", "names")
+    expect(cli("measure", "tests/names.test.ts")).toMatchObject({ status: 0 })
+    expect(cli("prove", "tests/names.test.ts")).toMatchObject({ status: 0 })
+    const store = path.join(dir, "store")
+    const record = readRecord(store, "tests/names.test.ts")!
+    expect(record.lists).toContain("data")
+    const short = { ...record, lists: record.lists.filter((name: string) => name !== "data") }
+    writeRecord(store, { ...short, key: keyMaker(worktree(root), sharedPart(root, environment()))(short) })
+    expect(cli("prove", "tests/names.test.ts")).toMatchObject({ status: 1, text: expect.stringContaining("MISSED tests/names.test.ts") })
   })
 })
