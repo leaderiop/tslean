@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.20 |
+> | Revision | 1.21 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.21 (2026-12-26): CCR-EL-420 — T-P6-340 (soundness; TSL-S2) states in §12 that the decoder of `JSON.parse(s) as T` compares the tag of each record of `T` that is a variant of a tagged union. The Lean record leaves the tag out, and an object with another tag, or none, was the variant. |
 > | Change History | 1.20 (2026-12-26): CCR-EL-418 — T-P6-259 (TSL-C3) states in §10 that a function a module constant holds is called in an Effect computation as a declared one is: its error type is known from the constant. Only a function that a local holds is refused. |
 > | Change History | 1.19 (2026-12-26): CCR-EL-417 — T-P6-258 (TSL-C3) states in §10 how the value a row hands to its callback reaches the parameter: converted to the type the callback declares, or refused `TSL-E512`. The limit on a `catchTag` handler that takes a declared interface of the variant is gone. |
 > | Change History | 1.18 (2026-12-26): CCR-EL-411 — T-P6-301 (soundness; TSL-S2; EL-COMP-008 revision 1.125) adds to §12 the rule of a library call whose declared types are only a claim: it is refused `TSL-E214` where JavaScript does not keep them, and never an external typed by them. |
@@ -808,7 +809,10 @@ kinds of site; every other site keeps the `any` and its refusal (`const v = JSON
   key. A literal or an enum target (a value test the decoder does not make), a tuple, a
   union, a `Map` or `Set`, `undefined`, a recursive record, an optional `T | null` field, a
   field always `undefined` and a key with a lone surrogate have no decoder: the call keeps its
-  `any` (`TSL-E100`). The decoded record holds the declared fields only and drops every other
+  `any` (`TSL-E100`). The tag of a variant of a tagged union (EL-COMP-005 §3) is no field of
+  its Lean record, and a reader takes it from the type: the decoder compares it with the own
+  value of its key, at every depth of `T`, so an object with another tag, or none, is no `T`.
+  The decoded record holds the declared fields only and drops every other
   key of the JSON object: the cast value is **not exact** (EL-COMP-007 §6: a cast is no exact
   origin), so a reflective read of it stays refused (`TSL-E305`); it is a fresh value that no
   program value aliases (EL-COMP-007 §6, R8).
@@ -837,6 +841,6 @@ own key here), the order `Unknown.obj` holds. The translator emits
 `TsLean.Json.parse TsLean.Json.syntaxError s` for a guarded result and
 `TsLean.Json.parseAs <decoder> TsLean.Json.syntaxError s` for a cast, the decoder spelled
 from `T` (`dNum`, `dStr`, `dBool`, `dNil`, `dNullable d`, `dArray d`, and `dObject` over one
-`dField` / `dOptField` per declared field in declaration order; an absent optional key that
+`dTag` per tag of the record and one `dField` / `dOptField` per declared field in declaration order; an absent optional key that
 `Object.prototype` holds reads a prototype member in JavaScript, not `undefined`, and is not
 decoded); both are fallible. A reviver stays out of scope.
