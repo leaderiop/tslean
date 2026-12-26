@@ -3,9 +3,9 @@ id: T-P6-282
 title: "The heavy-run queue starts a run while the machine waits for its swap: tests fail on their time limits"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf187-impl-T-P6-282
+claimed_at: 2026-12-26T04:58Z
 size: S
 priority: normal
 depends_on: []
