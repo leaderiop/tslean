@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P11-24]
+depends_on: [T-P11-24, T-P10-01]
 human_gate: null
 touches:
   - "packages/front/src/external-reads.ts"
@@ -49,6 +49,7 @@ Thales does this. Two calls with equal arguments may differ, so S6 cannot return
 1. The result is new at each call, and the value is tested at its typed uses: `.d.ts` files are not trusted.
 2. It may write every object it can reach: apply the rules of T-P6-302.
 3. The report lists each such call.
+4. The answers come from a threaded supply: a function with such a call has the carrier with state of T-P10-01, and so has every function that calls it (ADR-EL-020 section 1).
 
 ## Acceptance criteria
 - [ ] for `f(x) === f(x)` with an unknown `f` no answer is provable

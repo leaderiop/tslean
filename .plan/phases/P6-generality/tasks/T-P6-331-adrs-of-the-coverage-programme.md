@@ -24,6 +24,7 @@ touches:
   - "spec/decisions/008-jsnum-checked-safe-integers.md"
   - "spec/decisions/010-loop-lowering.md"
   - "spec/decisions/012-tier1-ownership.md"
+  - "spec/decisions/013-generated-external-proof-files.md"
   - "spec/decisions/014-differential-random-testing-gate.md"
   - "spec/decisions/015-claim-levels-and-untrusted-z3.md"
   - "spec/README.md"

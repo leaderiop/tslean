@@ -903,7 +903,7 @@ Sizes: S = 385, M = 336, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P11-23](phases/P11-values/tasks/T-P11-23-deep-and-indexed-types.md) | Types nested deeper than 32, numeric and symbol index signatures, callable objects | front | M |  | T-P6-332 |  | `todo` | — |
 | [T-P11-24](phases/P11-values/tasks/T-P11-24-contracts-file.md) | Users write contracts for external code in a project file, each with a witness that Lean checks | evidence | L | ★ | T-P6-332, T-P6-331 |  | `todo` | — |
 | [T-P11-25](phases/P11-values/tasks/T-P11-25-contracts-tested.md) | A contract is tested against the real package on generated inputs | drt | M | ★ | T-P11-24 |  | `todo` | — |
-| [T-P11-26](phases/P11-values/tasks/T-P11-26-unknown-code-default.md) | Unknown code has a default meaning: any value of its declared type or a throw, new at each call | translate | M |  | T-P11-24 |  | `todo` | — |
+| [T-P11-26](phases/P11-values/tasks/T-P11-26-unknown-code-default.md) | Unknown code has a default meaning: any value of its declared type or a throw, new at each call | translate | M |  | T-P11-24, T-P10-01 |  | `todo` | — |
 | [T-P11-27](phases/P11-values/tasks/T-P11-27-pure-host-functions.md) | `path.join`, `encodeURIComponent`, `btoa`, `URL` parsing and `structuredClone` | lean | M |  | T-P6-332, T-P11-09 |  | `todo` | — |
 | [T-P11-28](phases/P11-values/tasks/T-P11-28-cyclic-modules.md) | Function calls between modules that import each other, JSON imports and `declare` | translate | M |  | T-P6-332 |  | `todo` | — |
 | [T-P11-29](phases/P11-values/tasks/T-P11-29-second-judge.md) | A second judge beside Node: Tarski's JavaScript semantics in Lean | drt | L |  | T-P11-01, T-P11-05 |  | `todo` | — |

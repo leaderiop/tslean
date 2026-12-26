@@ -53,7 +53,8 @@ A function that compares two objects is accepted, and nothing false can be prove
 ## Instructions
 1. The bit is new at each EXECUTION of a comparison, not one per place in the source: it is drawn from a threaded supply. A function that compares its arguments therefore is not a function of them alone; `o === o` on one name with no write between is `true`.
 2. What is known is kept only for objects the function itself made: a new object is not an older one. Never answer from types: a `{ x: number }` and a `{ y: number }` can be one object `{ x, y }`.
-3. `includes(o)`, `indexOf(o)` and objects as `Map` keys stay refused until the heap.
+3. A function that draws a bit has the carrier with state of T-P10-01, and so has every function that calls it, also when neither uses a cell (ADR-EL-020 section 1).
+4. `includes(o)`, `indexOf(o)` and objects as `Map` keys stay refused until the heap.
 
 ## Acceptance criteria
 - [ ] for `f(o, o)` and for two equal copies no theorem says `true` for the copies

@@ -50,7 +50,7 @@ Code with `any` is accepted, and a wrong claim always faults.
 - `packages/translate/src/expr.ts`
 
 ## Instructions
-1. `a.b.c`, `a[k]`, `a(x)`, `a + 1`, `const n: number = a`, `return a as T`. JavaScript's own behaviour comes first: `a.b` of a number is `undefined`, of a nil a `TypeError`.
+1. `a.b.c`, `a[k]`, `a(x)`, `a + 1`, `const n: number = a`, `return a as T`. JavaScript's own behaviour comes first: `a.b` of a nil is a `TypeError`; otherwise own keys come first (`length` and the indices of texts and arrays too), then the names of the built-in prototypes. A name the model lacks there is a model fault, and `undefined` is only for a name known to be absent (ADR-EL-018).
 2. A deep type is tested where it is used, not at once: cost, and Node does not test either. The claim is then about the read value.
 3. Functions and mutable objects inside `any` go through the heap.
 

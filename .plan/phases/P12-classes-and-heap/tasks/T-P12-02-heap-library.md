@@ -42,7 +42,7 @@ A 65-line experiment connected a flat object with its pure version; a nested one
 ## Instructions
 1. New, read, write, and what a write does not change.
 2. The border theorem for one nested class and one `Map` of objects, first: if it fails, stop and return to the memo of T-P8-01.
-3. `===` is equality of addresses, and it replaces the unknown bit for these types.
+3. `===` is equality of addresses, and it replaces the unknown bit for these types. An address is unique in the whole heap, not only in the map of its class: one counter serves all maps (ADR-EL-020 section 2). Prove that allocation keeps this.
 
 ## Acceptance criteria
 - [ ] both border theorems are proved with standard axioms

@@ -21,6 +21,7 @@ touches:
   - "packages/translate/test/fixtures/contracts-file/**"
   - "fixtures/README.md"
   - "docs/contracts.md"
+  - "spec/behaviors/005-p2-translation.md"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
 kpis: []
@@ -51,6 +52,7 @@ A package with only types can be used, under a contract that cannot contradict i
 1. The file names the function by its declaration origin, its pre- and postcondition, what it writes and what it throws.
 2. The witness is a function that satisfies the contract, best a small TypeScript version: it is also the test oracle.
 3. A contract is an assumption of each theorem that uses it, printed with its test status.
+4. The person writes the contract, the witness and its proof in the project file only; the generated `External.lean` holds the condition and the `opaque` constant made from it (ADR-EL-023). This ends the clause of ADR-EL-013 that a contract is a theorem hypothesis: change the text of BEH-EL-019 that rests on it.
 
 ## Acceptance criteria
 - [ ] a contradictory contract is rejected by Lean

@@ -39,7 +39,7 @@ Core has almost no lemmas about floats, and one addition takes about 6 ms in the
 - `lean/TsLean/Spec.lean`
 
 ## Instructions
-1. For safe integers each operator equals the integer one, with its range condition. `*` needs more: `0 * -5` is `-0`.
+1. For safe integers each operator equals the integer one, with its range condition. An operator that can give `-0` needs one condition more: the result is not `-0`, or the lemma is about `==` (ADR-EL-019). These are `*` (`0 * -5`), unary `-` (`-(0)`), `/` (`0 / -5`), `%` (`-4 % 2`) and the rounding functions (`Math.trunc(-1 / 2)`, `Math.floor(0 / -5)`). `+` and `-` of two integers never give `-0`.
 2. The facade rewrites with these lemmas by itself.
 
 ## Acceptance criteria
