@@ -3,24 +3,28 @@ id: T-P6-301
 title: "`Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf193-impl-T-P6-301
+claimed_at: 2026-12-26T11:22Z
 size: S
 priority: critical-path
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
-  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/front/src/lower/claimed-results.ts"
   - "packages/front/test/claimed-element-types.test.ts"
+  - "packages/front/test/fixtures/claimed-element-types/**"
   - "packages/translate/test/claimed-element-types.test.ts"
   - "packages/translate/test/fixtures/claimed-element-types/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-411
 ---
 
 # T-P6-301 — array from a length
