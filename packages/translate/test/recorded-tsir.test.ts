@@ -59,15 +59,19 @@ describe("the files a program can read are found without TypeScript", () => {
     }, ["app/input.ts", "app/tsconfig.json"], ["@s/lib@1.0.0", "@types/deep@4.0.0", "@types/s__lib@1.0.1", "dep@2.0.1", "opt@absent", "peer@3.0.0"]],
     ["no path or package that only a comment names, but both forms of a reference", {
       "app/tsconfig.json": `{ "compilerOptions": { "paths": { "@s/*": ["../shared/*"] } }, "files": ["input.ts"] }`,
-      "app/input.ts": `// run by \`../test.ts\`, "../test.ts" and '../test.ts'\n/* import "../test.ts"\n import "gone" */\n/** from "@s/m" */\n/// <reference path="g.d.ts" />\n/// <reference types="typed" />\n/// <reference types="./local" />\nexport {}`,
+      "app/input.ts": `// run by \`../test.ts\`, "../test.ts" and '../test.ts'\n/* import "../test.ts"\n import "gone" */\n/** from "@s/m" */\n/// <reference path="g.d.ts" />\n/// <reference types="typed" />\n/// <reference types="./local" />\n/// <reference types="sub/client" />\nexport {}`,
       "test.ts": "", "shared/m.ts": "", "app/g.d.ts": "", "node_modules/@types/typed/package.json": `{ "version": "7.0.0" }`,
-    }, ["app/g.d.ts", "app/input.ts", "app/tsconfig.json"], ["@types/typed@7.0.0"]],
+    }, ["app/g.d.ts", "app/input.ts", "app/tsconfig.json"], ["@types/typed@7.0.0", "sub@absent"]],
     ["a specifier with a comment before it, after one, or after a string or a template that holds the mark of one", {
       "app/tsconfig.json": CONFIG,
       "app/input.ts": `import { a } from /* c */ "./a.ts"\n/* d */ import "./b.ts" // e\nconst f = "/*"; import("./c.ts"); const g = '//'; import("./d.ts"); const h = \`/*\n//\`; import("./e.ts"); const i = "\\"/*"; import("./f.ts")\nimport { q } from /* c */ "q"\nimport r/* c */from "r"`,
       "app/a.ts": "", "app/b.ts": "", "app/c.ts": "", "app/d.ts": "", "app/e.ts": "", "app/f.ts": "",
     }, ["app/a.ts", "app/b.ts", "app/c.ts", "app/d.ts", "app/e.ts", "app/f.ts", "app/input.ts", "app/tsconfig.json"], ["q@absent", "r@absent"]],
-    ["an import in a comment of a JavaScript file, where TypeScript follows it", { "app/tsconfig.json": `{ "compilerOptions": { "allowJs": true }, "files": ["input.js"] }`, "app/input.js": `/** @type {import("./a.ts").A} */\nexport const a = 1`, "app/a.ts": "" }, ["app/a.ts", "app/input.js", "app/tsconfig.json"]],
+    ["an import in a comment of a JavaScript file of any kind, where TypeScript follows it", {
+      "app/tsconfig.json": `{ "compilerOptions": { "allowJs": true }, "files": ["input.js", "x.jsx", "m.mjs", "c.cjs"] }`,
+      ...Object.fromEntries(["input.js", "x.jsx", "m.mjs", "c.cjs"].map((file, i) => [`app/${file}`, `/** @type {import("./t${i}.ts").A} */\nexport const a = 1`])),
+      "app/t0.ts": "", "app/t1.ts": "", "app/t2.ts": "", "app/t3.ts": "",
+    }, ["app/c.cjs", "app/input.js", "app/m.mjs", "app/t0.ts", "app/t1.ts", "app/t2.ts", "app/t3.ts", "app/tsconfig.json", "app/x.jsx"]],
     ["two configs that extend each other, each once", { "app/tsconfig.json": `{ "extends": "./b.json", "files": ["input.ts"] }`, "app/b.json": `{ "extends": "./tsconfig.json" }`, "app/input.ts": "" }, ["app/b.json", "app/input.ts", "app/tsconfig.json"]],
     ["its own `files`, when the base it extends selects nothing", { "app/tsconfig.json": `{ "extends": "./base.json", "files": ["input.ts"] }`, "app/base.json": "{}", "app/input.ts": "", "app/other.ts": "" }, ["app/base.json", "app/input.ts", "app/tsconfig.json"]],
     ["each package.json from a file up to the root, and that of an imported directory, but nothing they name", {
