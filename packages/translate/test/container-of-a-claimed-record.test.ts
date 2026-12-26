@@ -69,10 +69,10 @@ const guard = (name: string, args: Args, expected: unknown, mod: TsirModule): st
   return `#guard (match (${name} ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")} : TsLean.JsResult TsLean.TslValue _).run with ${value} | _ => false)`
 }
 
-/** The calls of an external over an object it may tell from another with the same fields, or a callback whose calls or group keys the
+/** The calls of an external over an object it may tell from another with the same fields, or a callback whose calls the
  * model does not have whole: refused `TSL-E214` in front (T-P6-293). Those of `refused.ts` are in its ownership-only program, for the
  * translator's own refusal. */
-const LOSSY = ["fromObject", "fromObjectOther", "fromObjectIgnored", "fromGrouped"]
+const LOSSY = ["fromObject", "fromObjectOther", "fromObjectIgnored"]
 const fixture = async (path: string): Promise<TsirModule> => {
   const options = { repoRoot: REPO }
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, path === REFUSED ? { ...options, reportOwnershipOnly: true } : options)
