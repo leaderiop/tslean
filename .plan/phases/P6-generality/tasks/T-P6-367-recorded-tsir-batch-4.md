@@ -50,6 +50,11 @@ touches:
   - "packages/translate/test/primitive-unions.test.ts"
   - "packages/translate/test/reads-of-an-absent-tuple.test.ts"
   - "packages/translate/test/record-claimed-as-text.test.ts"
+  - "packages/translate/test/opaque-entries-parity-end-to-end.test.ts"
+  - "packages/translate/test/support/opaque-entry-rows.ts"
+  - "packages/translate/test/oracle-parity-end-to-end.test.ts"
+  - "packages/translate/test/convert-parity-end-to-end.test.ts"
+  - "packages/translate/test/support/conversion-rows.ts"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
 kpis: []

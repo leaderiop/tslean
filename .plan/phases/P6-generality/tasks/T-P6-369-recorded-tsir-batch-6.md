@@ -56,6 +56,8 @@ touches:
   - "packages/translate/test/library-callback-flows.test.ts"
   - "packages/translate/test/literal-at-a-record.test.ts"
   - "packages/translate/test/loud-emission-failures.test.ts"
+  - "packages/translate/test/nonnull-in-chain.test.ts"
+  - "packages/translate/test/optional-chain-calls.test.ts"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
 kpis: []
