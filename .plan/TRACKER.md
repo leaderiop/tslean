@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 196 |
-| `claimed` | 12 |
+| `todo` | 195 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
@@ -716,7 +716,7 @@ Sizes: S = 387, M = 336, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-240](phases/P6-generality/tasks/T-P6-240-argument-of-a-port-operation.md) | The argument of a port operation (`port.op(x)`) is not converted to the type the operation takes: Lean rejects the module | translate | S |  | T-P6-223 |  | `done` | wf183-impl-T-P6-240 |
 | [T-P6-241](phases/P6-generality/tasks/T-P6-241-result-type-of-an-external.md) | A call of an external whose result type no argument fixes (`Object.values(o)`, `Object.entries(o)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-225 |  | `todo` | — |
 | [T-P6-242](phases/P6-generality/tasks/T-P6-242-field-named-like-a-type.md) | A field named like a type the emission writes (`Option`, `List`, `Bool`, `TsLean`) captures it in the structure that declares the field: Lean rejects the module | translate | S |  | T-P6-211 |  | `done` | wf185-impl-T-P6-242 |
-| [T-P6-243](phases/P6-generality/tasks/T-P6-243-text-cast-to-a-tag.md) | A text cast to the tag of a variant (`{ _tag: t as "A", v: 1 }`) builds the variant whatever the text is: a silent wrong value | translate | M | ★ | T-P6-232, T-P6-228 |  | `todo` | — |
+| [T-P6-243](phases/P6-generality/tasks/T-P6-243-text-cast-to-a-tag.md) | A text cast to the tag of a variant (`{ _tag: t as "A", v: 1 }`) builds the variant whatever the text is: a silent wrong value | translate | M | ★ | T-P6-232, T-P6-228 |  | `claimed` | wf189-impl-T-P6-243 |
 | [T-P6-244](phases/P6-generality/tasks/T-P6-244-claimed-field-of-no-record.md) | A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool` | translate | S | ★ | T-P6-223 |  | `done` | wf183-impl-T-P6-244 |
 | [T-P6-245](phases/P6-generality/tasks/T-P6-245-derived-instance-names.md) | A function named like an instance Lean derives (`instReprRecord_Holder`) is declared twice: Lean rejects the module | translate | S |  | T-P6-211 |  | `done` | wf183-impl-T-P6-245 |
 | [T-P6-246](phases/P6-generality/tasks/T-P6-246-ownership-under-emission-names.md) | A written parameter named by an emitter word (`some`) is refused as not uniquely owned: the renaming for emission leaves the ownership facts at the old id | translate | S |  | — |  | `done` | wf183-impl-T-P6-246 |

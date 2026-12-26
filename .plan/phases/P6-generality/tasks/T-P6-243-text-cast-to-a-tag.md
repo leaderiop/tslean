@@ -3,9 +3,9 @@ id: T-P6-243
 title: "A text cast to the tag of a variant (`{ _tag: t as \"A\", v: 1 }`) builds the variant whatever the text is: a silent wrong value"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf189-impl-T-P6-243
+claimed_at: 2026-12-26T13:17Z
 size: M
 priority: critical-path
 depends_on: [T-P6-232, T-P6-228]
@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/tsir/src/flows.ts"
   - "packages/translate/test/text-cast-to-a-tag.test.ts"
   - "packages/translate/test/fixtures/text-cast-to-a-tag/**"
   - "fixtures/README.md"
