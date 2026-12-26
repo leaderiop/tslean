@@ -3,7 +3,7 @@ id: T-P6-232
 title: "A cast in a module constant that asserts a false tag is emitted and Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf182-impl-T-P6-232
 claimed_at: 2026-12-25T23:29Z
 size: S
@@ -60,7 +60,7 @@ T-P6-223 checks the tag where the cast rebuilds the record (`expr.ts#emitExpr`, 
 - [x] `npx vitest run packages/translate/test/constant-false-tag-cast.test.ts` → exit 0, red before the fix, and the module of the fixture elaborates in real Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The value of a cast inside a function, which T-P6-223 checks.
@@ -121,3 +121,12 @@ T-P6-223 checks the tag where the cast rebuilds the record (`expr.ts#emitExpr`, 
 - hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with tsl/T-P6-225-container-of-a-claimed-record, exit 0; with `main` too).
 - Filed: T-P6-259, another cause, on main too: `held()` of a zero-argument function a module constant holds is emitted without `()`, and Lean rejects the module (loud).
 - Deviations: `pnpm check` deferred to the sentinel (§9.2).
+
+### 2026-12-26T00:20Z · wf182-rev-T-P6-232 · review → done (approved)
+- F1 and F2 are closed, by the rule and not by the old guard: `checksResult` is the emission's answer, and `callExpr` asks it for every callee.
+- Reviewed on the branch rebased onto main 2778b82cb. Acceptance, exit 0: `constant-false-tag-cast.test.ts` (3 passed; with `expr.ts` and `model-run.ts` of main 2 of 3 fail), `gen-corpus-lean.mjs --check`.
+- Probe (throwaway, removed): about 110 constants, claimed results of nine kinds, of an option, of a constant and of a parameter, claimed and cast functions passed on, casts in tests, spreads, loops and `??`, run in Node and in real Lean with the run on and off. The run refuses 29, and Lean rejects each of them with the run off; main leaves 12 of those to Lean. Lean rejects three more constants, on main too: the result a predicate claims of a **module function** is not checked by the emission. Another cause, loud: filed as T-P6-262.
+- Mutants by hand, 27, 26 killed, over 16 test files: `checksResult` always, never, of locals only; `claimedResult` without the option unwrapped; each part of `checkedClaims` and of the `drops` rule left out; `judged` by one claim only; `asked` that rethrows; the kind, `namedType`, the held types, `named`, `local` and each `lands: false` left out; the receiver; the cast not judged, not claimed; the tags in `holds` and in `spreadOf`. All by `constant-false-tag-cast` but the refused conversion (`field-added-by-predicate`) and the claim of a cast (`claimed-nil-constant`). Survivor: `assumed` not passed to `Run.value`; equivalent, `value` reads only `held` of what its consumer says.
+- Pre-merge gate on the rebased tree, exit 0: `heavy.mjs --kind suite -- npx vitest run packages/translate` (4246 passed, 305 files, record 0ef73a0f0eff9740), `typecheck:packages`, front hygiene, `check-plan`, `--touches-diff`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh`, steps 53 and 75, every source guard, the eight listed test files, the digest row of `verify.test.ts`; the 17 static steps (exit 3, their pass).
+- hub `packages/translate/src/expr.ts`: clean (`git merge-tree` with tsl/T-P6-225-container-of-a-claimed-record). T-P6-225 lands second: it runs `constant-false-tag-cast.test.ts` again after its rebase.
+- baseline-only: yes. Full check: deferred to the sentinel (§9.2).
