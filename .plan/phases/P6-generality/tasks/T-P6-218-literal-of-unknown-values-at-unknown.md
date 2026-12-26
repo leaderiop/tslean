@@ -8,7 +8,7 @@ owner: wf189-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
 priority: normal
-depends_on: [T-P6-204, T-P6-208, T-P13-03]
+depends_on: [T-P6-204, T-P6-208, T-P6-263, T-P6-295]
 human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
@@ -96,3 +96,6 @@ The arguments packed for a rest parameter are such a list (review of T-P6-204). 
 - 564 fixture projects against `main` (before T-P6-235): no declaration that was accepted is refused; what changes is accepted now, or a list converted to the carrier item by item and no longer by a `map`.
 - Mutants: 46, 44 killed. Survivors, equivalent: every list stored (`unknown-uses.ts`; what takes the list or makes the item checks the shape itself; no difference on the 564 projects or on six forms made for it), and the first member of a union for the list (a list of `unknown` beside another member has no type, `TSL-E103`).
 - Added in this session: a row for the condition of a list, the `SPAWNING_TESTS` entry. Limits left: a literal assigned to an `unknown` place (T-P6-268), an operand of `??` and `||` or under an untested `as const` (T-P6-219), a spread (T-P6-285).
+
+### 2026-12-26T16:13Z · orchestrator · plan amendment (PROTOCOL §6.3)
+- `depends_on` −= T-P13-03, += T-P6-263 and T-P6-295 (they hold two files of the last edit); back in the `depends_on` of T-P6-EXIT. The reason to wait was not to build it twice; it is built, tested and rebased, so it lands. T-P13-03 replaces it later by the general rule and keeps its rows.

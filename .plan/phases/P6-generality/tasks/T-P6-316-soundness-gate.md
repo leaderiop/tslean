@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303]
+depends_on: [T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340]
 human_gate: null
 touches:
   - ".plan/reports/P6-soundness-gate.md"
@@ -53,3 +53,6 @@ D-31: no feature that widens the accepted code is merged before this gate. A per
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:13Z · orchestrator · plan amendment (PROTOCOL §6.3)
+- `depends_on` += T-P6-337 and T-P6-340, two silent wrong values found by the review of T-P6-243. Whoever files another false result adds it here.

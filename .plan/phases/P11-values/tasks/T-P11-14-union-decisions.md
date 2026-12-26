@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-332]
 human_gate: null
 touches:
+  - "packages/front/src/types/map-type.ts"
   - "packages/translate/src/unions.ts"
   - "packages/translate/src/typeof-unions.ts"
   - "packages/translate/src/unknown-match.ts"
@@ -67,3 +68,6 @@ The rules for unions are spread over several modules, and each new form was a ne
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:13Z · orchestrator · plan amendment (PROTOCOL §6.3)
+- `touches` += `packages/front/src/types/map-type.ts`: T-P6-257, one of the cases of this task, is decided where the front maps a union. A draft is in the detached worktree ../tsl-T-P6-257-draft. Before claiming, compare the red samples of each held task (T-P6-229, 233, 248, 257, 271, 272, 275) with the `touches` and extend them.
