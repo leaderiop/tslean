@@ -175,8 +175,10 @@ export function isEsGlobalAt(adapter: CheckerAdapter, node: Node): boolean {
   return isEsDeclaration(adapter, target)
 }
 
-export function resolveOrigin(adapter: CheckerAdapter, program: Program, node: Node): Origin | undefined {
-  const symbol = symbolFor(adapter, node)
+/** The origin of what `node` names; `member`: the symbol of a member that `node` reads by a key (`xs["length"]`), which the checker
+ * has no symbol at the node for (T-P6-235). Such a member is one of a value. */
+export function resolveOrigin(adapter: CheckerAdapter, program: Program, node: Node, member?: SymbolRef): Origin | undefined {
+  const symbol = member ?? symbolFor(adapter, node)
   if (symbol === undefined) return undefined
   const declarationPath = adapter.declarationPaths(symbol)[0]
   if (declarationPath === undefined) return undefined

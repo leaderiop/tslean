@@ -203,7 +203,7 @@ const lacks = (field: string, record: string): string => `the field \`.${field}\
 const ANOTHER = "a value stored as a `S` that a type predicate claims is of the union `U` has no emission as that union"
 const UNCONVERTED = "has no conversion"
 const OF_KIND = (kind: string, read = ".z"): string => `the field \`${read}\` has no emission here: the value is a \`${kind}\`, which has no such field`
-const AT_KEY = (kind: string, key = '"z"'): string => `the read \`[${key}]\` of a \`${kind}\` has no emission`
+const AT_INDEX = (kind: string, index: number): string => `the read \`[${index}]\` of a \`${kind}\` has no emission`
 const said = (names: string, detail: string): readonly (readonly [string, string])[] => names.split(" ").map((name) => [name, detail])
 const REFUSALS = new Map<string, string>([
   ...said("parameter namedRecord local nested nestedClaim element member loop chain asserted unknownField optionalField besideAnother byKey destructured closure", lacks("z", "B")),
@@ -244,13 +244,13 @@ const REFUSALS = new Map<string, string>([
   ...said("dateOther dateChain dateLoop dateLater", OF_KIND("es/Date")),
   ...said("dateLength", OF_KIND("es/Date", ".length")),
   ...said("dateSize", OF_KIND("es/Date", ".size")),
-  ...said("dateKey", AT_KEY("es/Date")),
+  ...said("dateKey", OF_KIND("es/Date")),
   ...said("setOther setChain setNamed", OF_KIND("set")),
   ...said("setLength", OF_KIND("set", ".length")),
-  ...said("setKey setKeyChain", AT_KEY("set")),
-  ...said("setMember setMemberChain", AT_KEY("set", "0")),
-  ...said("listKey", AT_KEY("array")),
-  ...said("textKey", AT_KEY("str")),
+  ...said("setKey setKeyChain", OF_KIND("set")),
+  ...said("setMember setMemberChain", AT_INDEX("set", 0)),
+  ...said("listKey", OF_KIND("array")),
+  ...said("textKey", OF_KIND("str")),
   ...said("numberLength numberLengthChain", OF_KIND("num", ".length")),
   ...said("bigintLength", OF_KIND("bigint", ".length")),
   ...said("booleanLength", OF_KIND("bool", ".length")),

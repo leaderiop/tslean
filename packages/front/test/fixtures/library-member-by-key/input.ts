@@ -25,6 +25,7 @@ export function eitherKey(x: string | string[] | undefined): number | undefined 
 // A string the program does not fix, or whose value is not what its type says.
 export function typedKey(x: number[], k: "length"): number { return x[k] }
 export function typedIndex(x: number[], k: "0"): number | undefined { return x[k] }
+export function typedIndexes(x: number[], k: "0" | "1"): number | undefined { return x[k] }
 export function typedText(x: string, k: "length"): number { return x[k] }
 export function typedSet(x: Set<string>, k: "size"): number { return x[k] }
 export function typedMap(x: Map<string, number>, k: "size"): number { return x[k] }
@@ -39,3 +40,11 @@ export function noMember(x: number[]): number | undefined { return x["NaN"] }
 // A key that is a number stays an index.
 export function counted(x: number[], k: number): number | undefined { return x[k] }
 export function counted01(x: string, k: 0 | 1): string | undefined { return x[k] }
+
+// A text that is not the text of its number names a member, here a claimed one.
+export function claimedMember(x: number[]): number { const q = (y: number[]): y is number[] & { readonly "01": number } => y.length > 1; return q(x) ? x["01"] : 0 }
+
+// The keys of a plain object are its own.
+export function plainAt(x: Record<string, number>): number | undefined { return x["0"] }
+export function plainByText(x: Record<string, number>, k: string): number | undefined { return x[k] }
+export function recordLength(x: { readonly length: number }): number { return x["length"] }

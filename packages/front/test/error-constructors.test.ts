@@ -77,7 +77,7 @@ describe("the error constructors (T-P6-17)", () => {
     ["withoutNew", "TSL-E213", "callee Error names an ambient declaration"],
     ["aggregate", "TSL-E205", "new AggregateError: no facade row models this call"],
     ["readMessage", "TSL-E214", "a member read (`.message`) of an error value"],
-    ["readName", "TSL-E214", "a member read of an error value"],
+    ["readName", "TSL-E214", "a member read (`.name`) of an error value"],
     ["isTypeError", "TSL-E213", "identifier TypeError names an ambient declaration"],
     ["sameError", "TSL-E303", "opaque and opaque"],
     ["stringAndError", "TSL-E240", 'stringAndError throws 2 distinct types (the literal "negative"; an error built by `new Error(...)` or a NativeError)'],

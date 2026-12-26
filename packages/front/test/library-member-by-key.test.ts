@@ -27,7 +27,7 @@ const meaning = (f: TsirFunction): unknown => JSON.parse(JSON.stringify(f.body, 
 function refusals(e: Extraction, name: string): readonly string[] {
   const decl = e.outcomes.find((o) => o.decl.endsWith(`#${name}`))!
   const all = (e.program as unknown as { readonly diagnostics: readonly Diagnostic[] }).diagnostics
-  return all.filter((d) => d.span.line === decl.span.line).map((d) => `${d.code} ${d.message}`)
+  return all.filter((d) => d.span.line === decl.span!.line).map((d) => `${d.code} ${d.message}`)
 }
 
 /** Each spelling of a form with the form's own: `listKey`, `listConst`, … with `listDot`, and `elementKey` with `elementAt`. */
@@ -83,6 +83,7 @@ describe("what neither spelling admits (T-P6-235)", () => {
   it.each([
     ["typedKey", "a name that is not a `const`"],
     ["typedIndex", "a name that is not a `const`"],
+    ["typedIndexes", "a name that is not a `const`"],
     ["typedText", "a name that is not a `const`"],
     ["typedSet", "a name that is not a `const`"],
     ["typedMap", "read as a property of an ES `Map`"],
@@ -99,9 +100,23 @@ describe("what neither spelling admits (T-P6-235)", () => {
     expect(refusals(e, name)).toEqual([expect.stringContaining(reason)])
   })
 
-  it("a key that is a number is an index", async () => {
+  it.each([
+    ["counted", { k: "index", index: { k: "var", ref: "l:k" } }],
+    ["counted01", { k: "index", index: { k: "var", ref: "l:k" } }],
+    ["plainAt", { k: "index", index: { k: "lit", value: "0" } }],
+    ["plainByText", { k: "index", index: { k: "var", ref: "l:k" } }],
+    ["recordLength", { k: "field", name: "length" }],
+  ])("%s: a key that is a number, and a key of an object of the program, are read as before", async (name, read) => {
     const e = await refused()
-    expect([outcomes(e).get("counted"), outcomes(e).get("counted01")]).toEqual(["extracted", "extracted"])
+    expect(outcomes(e).get(name)).toBe("extracted")
+    const [body] = functionsOf(e, REFUSED).find((f) => f.name === name)!.body
+    expect((body as { readonly value: TsirExpr }).value).toMatchObject(read)
+  })
+
+  it("a text that is not the text of its number names a member", async () => {
+    const claimed = functionsOf(await refused(), REFUSED).find((f) => f.name === "claimedMember")!
+    expect(JSON.stringify(claimed.body)).toContain('"name":"01"')
+    expect(JSON.stringify(claimed.body)).not.toContain('"k":"index"')
   })
 })
 
