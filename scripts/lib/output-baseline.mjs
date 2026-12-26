@@ -1,0 +1,459 @@
+/**
+ * The output of every fixture program under the code of one commit or worktree, kept for all agents of the machine
+ * (T-P6-390, D-33). `scripts/compare-outputs.mjs` is its command.
+ *
+ * A PROGRAM is a `tsconfig*.json` below `packages/<pkg>/test/fixtures` or `fixtures`. It has two stages, `front` (TypeScript →
+ * TSIR) and `translate` (TSIR → Lean), and each result is kept under a key made of the content of everything that made it:
+ *
+ * - `front`: the sources of the front end and of the packages it depends on, the installed packages, Node, and the program: its
+ *   fixture directory, every directory a path in one of those files names, and each `package.json`;
+ * - `translate`: the sources of the translator and of the packages it depends on, Node, and the TSIR document.
+ *
+ * So there is no question which programs a change can reach: a program whose keys are the same is not run, and a change of
+ * the front end that leaves a TSIR document as it was does not run the translator. Both sides of a comparison are asked in the
+ * same way, and the second agent on a commit finds what the first one stored.
+ *
+ * What makes a key wrong is found and not stored: a run reports the code and the sources it read, and one outside the key
+ * is an error (code) or leaves the result out of the store (sources). A result of a worktree is stored only when no file changed
+ * during the run. A program that throws or whose process dies is asked again in a new process: the second answer counts, and
+ * is stored only when both threw the same error.
+ *
+ * The store is `${XDG_CACHE_HOME:-~/.cache}/tslean/output-baseline`; deleting it is always safe.
+ */
+import { fork, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { acquireSlot } from "./check-slots.mjs"
+import { prune, readBlob, readResult, sha256, storeDirectory, writeBlob, writeResult } from "./output-store.mjs"
+import { installedPackages } from "./suite-record.mjs"
+
+const WORKER = path.join(import.meta.dirname, "output-worker.mjs")
+/**
+ * Seconds of processor time after which a job counts as one that does not end. The slowest program takes 11 s in the front end
+ * and a tenth of a second in the translator.
+ */
+export const LIMITS = { front: 120, translate: 20 }
+/** A job that waits this long without using the processor hangs: its process is ended like one that died. */
+const HANGS_MS = 10 * 60_000
+
+/** The programs that make a result, in every key: a new version of them starts a new store. */
+const CODE = [import.meta.filename, WORKER].map((file) => sha256(readFileSync(file)))
+
+/** The comparison cannot be made, or cannot be trusted. */
+export class CannotCompare extends Error {}
+
+const isUnder = (file, dir) => file === dir || file.startsWith(`${dir}/`)
+
+// ---------------------------------------------------------------------------
+// What a commit or a worktree holds: `files`, the path of every file that counts → the id git gives its content.
+
+const AREAS = ["packages", "fixtures", "patches", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc"]
+const LINK = "link "
+
+/** The output of git. The caller's GIT_* variables could name another tree. */
+function git(root, args, encoding = "utf8") {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")))
+  const result = spawnSync("git", args, { cwd: root, encoding, env, maxBuffer: 1 << 28 })
+  if (result.error !== undefined || result.status !== 0) throw new CannotCompare(`git ${args.join(" ")}: ${String(result.stderr ?? result.error).trim()}`)
+  return result.stdout
+}
+
+function filesOfCommit(root, commit) {
+  const files = new Map()
+  for (const entry of git(root, ["ls-tree", "-r", "-z", "--full-tree", commit, "--", ...AREAS]).split("\0")) {
+    const [, mode, id, file] = /^(\d+) blob (\w+)\t(.*)$/s.exec(entry) ?? []
+    if (file !== undefined) files.set(file, (mode === "120000" ? LINK : "") + id)
+  }
+  return files
+}
+
+/** Every file on the disk, tracked or not: an ignored one is read by a program like any other. */
+function filesOnDisk(root, hashOf) {
+  const files = new Map()
+  const times = new Map()
+  const visit = (file) => {
+    const place = path.join(root, file)
+    const stat = lstatSync(place, { throwIfNoEntry: false })
+    if (stat === undefined || /^packages\/[^/]+\/node_modules$/.test(file)) return
+    if (stat.isDirectory()) return readdirSync(place).sort().forEach((name) => visit(`${file}/${name}`))
+    const link = stat.isSymbolicLink()
+    const content = link ? Buffer.from(readlinkSync(place)) : readFileSync(place)
+    files.set(file, (link ? LINK : "") + createHash(hashOf).update(`blob ${content.length}\0`).update(content).digest("hex"))
+    times.set(file, stat.ctimeMs)
+  }
+  AREAS.forEach(visit)
+  return { files, times }
+}
+
+const sameFiles = (a, b) => a.size === b.size && [...a].every(([file, value]) => b.get(file) === value)
+
+/** What decides the installation: a package.json without what pnpm does not read. */
+function installationOf(side) {
+  const parts = []
+  for (const [file, id] of side.files) {
+    if (/^(?:pnpm-|\.npmrc$|patches\/)/.test(file)) parts.push([file, id])
+    else if (/^(?:packages\/[^/]+\/)?package\.json$/.test(file)) {
+      const { scripts: _scripts, description: _description, license: _license, exports: _exports, ...rest } = JSON.parse(side.read(file))
+      parts.push([file, rest])
+    }
+  }
+  return JSON.stringify(parts.sort(([a], [b]) => (a < b ? -1 : 1)))
+}
+
+function worktree(root) {
+  const algorithm = git(root, ["rev-parse", "--show-object-format"]).trim()
+  const { files, times } = filesOnDisk(root, algorithm)
+  const side = { label: "the worktree", files, read: (file) => readFileSync(path.join(root, file), "utf8"), checkout: () => root }
+  side.installed = once(() => installedPackages(root))
+  side.unchanged = () => {
+    const now = filesOnDisk(root, algorithm)
+    return sameFiles(files, now.files) && sameFiles(times, now.times)
+  }
+  return side
+}
+
+/** The side of a commit. Its checkout is made when a program has to run, below the store, with the packages of the worktree. */
+function commitSide(commit, here, root, scratch) {
+  const files = filesOfCommit(root, commit)
+  const side = { label: commit.slice(0, 9), files, unchanged: () => true }
+  side.read = (file) => (here.files.get(file) === files.get(file) ? here.read(file) : git(root, ["cat-file", "blob", files.get(file).replace(LINK, "")]))
+  const sameInstallation = once(() => installationOf(side) === installationOf(here))
+  side.checkout = once(() => {
+    const dir = mkdtempSync(path.join(scratch(), `${commit.slice(0, 9)}-`))
+    const run = (command, args, options = {}) => {
+      const result = spawnSync(command, args, { cwd: dir, encoding: "utf8", ...options })
+      if (result.error !== undefined || result.status !== 0) throw new CannotCompare(`${command} ${args.join(" ")}: ${String(result.error ?? result.stderr + result.stdout).trim()}`)
+    }
+    const archive = `${dir}.tar`
+    git(root, ["archive", "--format=tar", `--output=${archive}`, commit, "--", ...AREAS.filter((area) => [...files.keys()].some((file) => isUnder(file, area)))])
+    run("tar", ["-xf", archive])
+    if (sameInstallation()) {
+      const modules = ["node_modules", ...readdirSync(path.join(dir, "packages")).map((name) => `packages/${name}/node_modules`)]
+      for (const name of modules) if (existsSync(path.join(root, name))) run("cp", ["-a", "--reflink=auto", path.join(root, name), path.join(dir, name)])
+    } else run("pnpm", ["install", "--offline", "--frozen-lockfile", "--ignore-scripts"])
+    return dir
+  })
+  side.installed = once(() => (sameInstallation() ? here.installed() : installedPackages(side.checkout())))
+  return side
+}
+
+function once(make) {
+  let made
+  return () => (made ??= { value: make() }).value
+}
+
+// ---------------------------------------------------------------------------
+// The programs of a side and their keys
+
+const FIXTURES = /^(packages\/[^/]+\/test\/fixtures|fixtures)(?:\/([^/]+))?/
+
+/** The programs: every tsconfig below a fixture directory. */
+export const programsOf = (files) => [...files.keys()].filter((file) => FIXTURES.test(file) && !file.includes("/node_modules/") && /\/tsconfig[^/]*\.json$/.test(file)).sort()
+
+/**
+ * The directory that is read as a whole when `file` is: a fixture directory with all of its variants, else a whole package. A
+ * pattern in the place of its name means every fixture.
+ */
+export function unitOf(file) {
+  const [, area, name] = FIXTURES.exec(file) ?? []
+  if (area !== undefined) return name === undefined || /[*?]/.test(name) ? area : `${area}/${name}`
+  return file.split("/").slice(0, file.startsWith("packages/") ? 2 : 1).join("/")
+}
+
+/** The paths a source or a tsconfig can mean: every string with a relative path in it, whether it is an import or not. */
+const STRING = /["'`](?=([^"'`\n]*)["'`])/g
+const IS_RELATIVE = /^\.\.?(?:\/|$)|\/\.\./
+const INSTALLED = /^(?:packages\/[^/]+\/)?node_modules\//
+const OWN_PACKAGE = /@ts-lean\/([a-z0-9-]+)/g
+
+export function unitsNamedIn(file, text) {
+  const units = new Set()
+  for (const [, target] of text.matchAll(STRING)) {
+    if (!IS_RELATIVE.test(target)) continue
+    const named = path.posix.join(path.posix.dirname(file), target)
+    if (!named.startsWith("..")) units.add(unitOf(named))
+  }
+  for (const [, name] of text.matchAll(OWN_PACKAGE)) units.add(`packages/${name}`)
+  return units
+}
+
+/** Everything about a side that keys are made of. */
+function keysOf(side, limits) {
+  const memo = (make) => {
+    const known = new Map()
+    return (name) => (known.has(name) ? known.get(name) : known.set(name, make(name)).get(name))
+  }
+  const sorted = [...side.files].sort(([a], [b]) => (a < b ? -1 : 1))
+  const filesIn = memo((dir) => sorted.filter(([file]) => isUnder(file, dir)))
+  const hashOf = memo((dir) => sha256(JSON.stringify(filesIn(dir))))
+  const named = memo((unit) => filesIn(unit).filter(([file]) => /\.(?:[cm]?[jt]sx?|json)$/.test(file)).flatMap(([file]) => [...unitsNamedIn(file, side.read(file))]))
+  /** The directories a program reads: its own, and all they lead to. */
+  const unitsOf = memo((program) => {
+    const units = new Set([unitOf(path.posix.dirname(program))])
+    for (const unit of units) if (FIXTURES.test(unit)) for (const next of named(unit)) units.add(next)
+    return units
+  })
+  /** The packages the code of a stage is in. */
+  const packagesOf = memo((name) => {
+    const packages = new Set([name])
+    for (const each of packages) {
+      if (!side.files.has(`packages/${each}/package.json`)) throw new CannotCompare(`${side.label} has no packages/${each}`)
+      for (const other of Object.keys(JSON.parse(side.read(`packages/${each}/package.json`)).dependencies ?? {})) if (other.startsWith("@ts-lean/")) packages.add(other.slice("@ts-lean/".length))
+    }
+    return packages
+  })
+  const isTest = (file) => /^packages\/[^/]+\/test\//.test(file)
+  const code = memo((name) => sha256(JSON.stringify([...packagesOf(name)].sort().map((each) => filesIn(`packages/${each}`).filter(([file]) => !isTest(file))))))
+  const manifests = once(() => sorted.filter(([file]) => /^(?:packages\/[^/]+\/)?package\.json$/.test(file)))
+  const common = once(() => [CODE, limits, process.version, process.arch, os.platform(), side.installed()])
+  const key = (...parts) => sha256(JSON.stringify([common(), ...parts]))
+  return {
+    unitsOf,
+    /** Is this file, loaded as code, in the key of a stage? */
+    isKnownCode: (name, file) => INSTALLED.test(file) || ([...packagesOf(name)].some((each) => isUnder(file, `packages/${each}`)) && !isTest(file)),
+    isKnownSource: (program, file) => INSTALLED.test(file) || [...unitsOf(program)].some((unit) => isUnder(file, unit)),
+    code: () => key(code("front"), code("translate")),
+    front: (program) => key("front", code("front"), manifests(), program, [...unitsOf(program)].sort().map((unit) => [unit, hashOf(unit)])),
+    translate: (tsir) => key("translate", code("translate"), tsir),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Running jobs
+
+/** Seconds of processor time a process has used, or null when it is gone. */
+function processorTime(pid) {
+  try {
+    const fields = readFileSync(`/proc/${pid}/stat`, "utf8").replace(/^.*\) /s, "").split(" ")
+    return (Number(fields[11]) + Number(fields[12])) / 100
+  } catch {
+    return null
+  }
+}
+
+/** One process of the checkout `root`. `run(job, limit)` resolves to its answer, `{ unfinished }` or `{ died }`. */
+function startWorker({ root, store, temp, children }) {
+  if (children.closed === true) throw new CannotCompare("the comparison is over")
+  const env = { PATH: process.env.PATH, HOME: os.homedir(), TMPDIR: temp, LANG: "C.UTF-8", TZ: "UTC" }
+  const child = fork(WORKER, [store], { cwd: root, env, execArgv: ["--no-warnings", "--max-old-space-size=4096"], stdio: ["ignore", "ignore", "pipe", "ipc"] })
+  children.add(child)
+  let said = ""
+  let settle = () => {}
+  let ended = null
+  child.stderr.on("data", (data) => (said = (said + data).slice(-600)))
+  const end = (why) => {
+    ended ??= { died: why }
+    children.delete(child)
+    settle(ended)
+  }
+  child.on("error", (error) => end(error.message))
+  child.on("exit", (code, signal) => end(`its process ended with ${signal ?? code}: ${said.trim()}`))
+  child.on("message", (message) => settle(message))
+  const answer = () => (ended === null ? new Promise((resolve) => (settle = resolve)) : Promise.resolve(ended))
+  const ready = answer()
+  return {
+    async run(job, limit) {
+      const started = await ready
+      if (ended !== null) return ended
+      if (started.ready !== true) return started
+      const reply = answer()
+      child.send(job)
+      const before = processorTime(child.pid) ?? 0
+      const since = performance.now()
+      const watch = setInterval(() => {
+        const used = (processorTime(child.pid) ?? before) - before
+        if (used > limit) ended = { unfinished: true }
+        else if (performance.now() - since > Math.max(HANGS_MS, limit * 20_000)) ended = { died: "it waited without an end" }
+        else return
+        child.kill("SIGKILL")
+        settle(ended)
+      }, 250)
+      try {
+        return await reply
+      } finally {
+        clearInterval(watch)
+      }
+    },
+    get alive() {
+      return ended === null
+    },
+    stop() {
+      children.delete(child)
+      child.kill("SIGKILL")
+    },
+  }
+}
+
+/** Runs every job, `parts` at a time. `accept(job, answer)` takes the answers that stand. */
+async function runJobs(jobs, context, accept) {
+  const waiting = [...jobs]
+  const lane = async () => {
+    let worker = null
+    const ask = async (job) => {
+      if (worker?.alive !== true) worker = startWorker(context)
+      return worker.run(job, context.limits[job.stage])
+    }
+    for (let job = waiting.shift(); job !== undefined; job = waiting.shift()) {
+      let answer = await ask(job)
+      if (answer.died !== undefined || answer.threw !== undefined) {
+        // The machine or the program? A new process says which.
+        worker.stop()
+        worker = startWorker(context)
+        const again = await ask(job)
+        answer = { ...again, unsteady: again.threw === undefined || again.threw !== answer.threw }
+      }
+      accept(job, answer)
+    }
+    worker?.stop()
+  }
+  await Promise.all(Array.from({ length: Math.min(context.parts, jobs.length) }, lane))
+}
+
+// ---------------------------------------------------------------------------
+// The two sides
+
+/** The results of `programs` on one side: `{ results: program → { front, translate? }, ran, stored, unlike, unsteady }`. */
+async function outputsOf(side, programs, context) {
+  const { store, fresh, stages, log } = context
+  const keys = keysOf(side, context.limits)
+  const results = new Map(programs.map((program) => [program, {}]))
+  const counts = { ran: new Set(), unlike: [], unsteady: [] }
+  const known = new Map()
+  const intact = (id) => (known.has(id) ? known.get(id) : known.set(id, readBlob(store, id) !== null).get(id))
+  const toStore = new Map()
+
+  const runStage = async (stage) => {
+    const jobs = new Map()
+    for (const program of programs) {
+      const front = results.get(program).front
+      if (stage === "translate" && front.text === null) {
+        results.get(program).translate = { text: null, outcome: null }
+        continue
+      }
+      const key = stage === "front" ? keys.front(program) : keys.translate(front.text)
+      const job = jobs.get(key) ?? jobs.set(key, { stage, key, program, tsir: front?.text, programs: [] }).get(key)
+      job.programs.push(program)
+    }
+    const take = (job, result) => job.programs.forEach((program) => (results.get(program)[stage] = result))
+    const missing = [...jobs.values()].filter((job) => {
+      const result = fresh ? null : readResult(store, job.key, intact)
+      if (result !== null) take(job, result)
+      return result === null
+    })
+    if (missing.length === 0) return
+    log(`${side.label}: ${missing.length} of ${programs.length} programs to run (${stage})`)
+    await runJobs(missing, { ...context, root: side.checkout() }, (job, answer) => {
+      const stray = (answer.code ?? []).filter((file) => !keys.isKnownCode(stage, file))
+      if (stray.length > 0) throw new CannotCompare(`the code of ${stage} loads ${stray[0]}, which is in no package it depends on: its results have no key`)
+      const failed =
+        answer.unfinished === true ? `does not end within ${context.limits[stage]} s of processor time`
+        : answer.died !== undefined ? `ends its process (${answer.died})`
+        : answer.threw !== undefined ? `throws ${answer.threw}`
+        : null
+      const result = failed === null ? { text: answer.text, outcome: answer.outcome } : { text: null, outcome: writeBlob(store, `${stage} ${failed}`), ...(answer.unfinished === true ? { unfinished: true } : {}) }
+      take(job, result)
+      job.programs.forEach((program) => counts.ran.add(program))
+      if (answer.unsteady === true) counts.unsteady.push(`${job.program} (${stage})`)
+      else if ((answer.read ?? []).every((file) => keys.isKnownSource(job.program, file))) toStore.set(job.key, { job, result })
+    })
+  }
+
+  const run = async () => {
+    for (const stage of stages) await runStage(stage)
+    if (toStore.size === 0) return
+    if (!side.unchanged()) throw new CannotCompare("a file changed during the run: nothing is stored; start it again")
+    for (const [key, { job, result }] of toStore) {
+      const before = fresh ? readResult(store, key) : null
+      if (before !== null && JSON.stringify(before) !== JSON.stringify(result)) counts.unlike.push(`${job.program} (${job.stage})`)
+      writeResult(store, key, result)
+    }
+  }
+  const complete = () => programs.every((program) => {
+    const front = readResult(store, keys.front(program), intact)
+    return front !== null && (stages.length === 1 || front.text === null || readResult(store, keys.translate(front.text), intact) !== null)
+  })
+  if (fresh || complete()) await run()
+  else {
+    // Agents that start on the same commit at once: one runs the programs, the others wait for its results.
+    known.clear()
+    const slot = await acquireSlot({ dir: path.join(store, "locks", keys.code()), slots: 1, signals: false, log })
+    try {
+      await run()
+    } finally {
+      slot.release()
+    }
+  }
+  return { results, ran: counts.ran.size, stored: programs.length - counts.ran.size, unlike: counts.unlike, unsteady: counts.unsteady }
+}
+
+/**
+ * Compares the output of every program at `base` with that of the worktree at `root`, or of the commit `head`.
+ * `stage` "front" or "translate" compares the output of one package only.
+ */
+export async function compareOutputs({ root, base, head = null, filters = [], stage = null, parts, fresh = false, limits = LIMITS, store = storeDirectory(), log = () => {} }) {
+  const children = new Set()
+  let temporary = null
+  const scratch = () => {
+    if (temporary === null) {
+      mkdirSync(path.join(store, "scratch"), { recursive: true })
+      temporary = mkdtempSync(path.join(store, "scratch", `${process.pid}-`))
+    }
+    return temporary
+  }
+  const cleanUp = () => {
+    children.closed = true
+    for (const child of children) child.kill("SIGKILL")
+    if (temporary !== null) rmSync(temporary, { recursive: true, force: true })
+  }
+  process.on("exit", cleanUp)
+  try {
+    sweepScratch(store)
+    const here = worktree(root)
+    const before = commitSide(base, here, root, scratch)
+    const after = head === null ? here : commitSide(head, here, root, scratch)
+    const temp = path.join(scratch(), "tmp")
+    mkdirSync(temp)
+    const context = { store, fresh, parts, limits, log, temp, children, stages: stage === "front" ? ["front"] : ["front", "translate"] }
+    const chosen = (side) => programsOf(side.files).filter((program) => filters.length === 0 || filters.some((filter) => program.includes(filter)))
+    const [old, now] = [chosen(before), chosen(after)]
+    if (old.length + now.length === 0) throw new CannotCompare("no program has a name like that")
+    const was = await outputsOf(before, old, context)
+    const is = await outputsOf(after, now, context)
+    prune(store)
+    const text = (id) => (id === null ? null : readBlob(store, id))
+    const compared = stage === null ? ["front", "translate"] : [stage]
+    const changed = []
+    for (const program of now) {
+      const [a, b] = [was.results.get(program), is.results.get(program)]
+      if (a === undefined) continue
+      const parts = compared.flatMap((name) => [
+        { kind: "outcome", name, from: a[name].outcome, to: b[name].outcome },
+        { kind: name === "front" ? "TSIR" : "Lean", name, from: a[name].text, to: b[name].text },
+      ]).filter(({ from, to }) => from !== to)
+      if (parts.length > 0) changed.push({ program, parts: parts.map((part) => ({ ...part, from: text(part.from), to: text(part.to) })) })
+    }
+    return {
+      programs: now.length,
+      changed,
+      added: now.filter((program) => !was.results.has(program)),
+      removed: old.filter((program) => !is.results.has(program)),
+      unfinished: now.filter((program) => [was, is].every(({ results }) => Object.values(results.get(program) ?? {}).some((result) => result.unfinished === true))),
+      before: { ran: was.ran, stored: was.stored },
+      after: { ran: is.ran, stored: is.stored },
+      unlike: [...new Set([...was.unlike, ...is.unlike])],
+      unsteady: [...new Set([...was.unsteady, ...is.unsteady])],
+    }
+  } finally {
+    cleanUp()
+    process.off("exit", cleanUp)
+  }
+}
+
+/** Removes the checkouts of runs that were killed. */
+function sweepScratch(store) {
+  const dir = path.join(store, "scratch")
+  if (!existsSync(dir)) return
+  for (const name of readdirSync(dir)) if (processorTime(Number.parseInt(name, 10)) === null) rmSync(path.join(dir, name), { recursive: true, force: true })
+}

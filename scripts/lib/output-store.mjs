@@ -1,0 +1,87 @@
+/**
+ * The store of `scripts/lib/output-baseline.mjs` (T-P6-390): texts, each named by its hash, and records, each a result under
+ * a key. A text is read against its name and a record against its checksum, so a damaged file is as good as none.
+ */
+import { createHash, randomBytes } from "node:crypto"
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { gunzipSync, gzipSync } from "node:zlib"
+
+/** A text or record nobody asked for this long is dropped. */
+export const MAX_AGE_MS = 7 * 24 * 3_600_000
+
+export const sha256 = (data) => createHash("sha256").update(data).digest("hex")
+
+export function storeDirectory(env = process.env) {
+  const xdg = env.XDG_CACHE_HOME ?? ""
+  return path.join(path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".cache"), "tslean", "output-baseline")
+}
+
+function writeWhole(file, data) {
+  mkdirSync(path.dirname(file), { recursive: true })
+  const temporary = `${file}.${process.pid}-${randomBytes(4).toString("hex")}`
+  writeFileSync(temporary, data)
+  renameSync(temporary, file)
+}
+
+/** The content of a file of the store, or null; reading it keeps it from being dropped. */
+function readUsed(file) {
+  try {
+    const data = readFileSync(file)
+    const now = new Date()
+    if (now - statSync(file).mtimeMs > MAX_AGE_MS / 7) utimesSync(file, now, now)
+    return data
+  } catch {
+    return null
+  }
+}
+
+const blobFile = (store, id) => path.join(store, "texts", id.slice(0, 2), `${id}.gz`)
+
+/** Keeps a text and gives its name. A file that is there is read: a damaged one is written again. */
+export function writeBlob(store, text) {
+  const id = sha256(text)
+  if (readBlob(store, id) === null) writeWhole(blobFile(store, id), gzipSync(text, { level: 1 }))
+  return id
+}
+
+/** The text named `id`, or null when it is missing or damaged. */
+export function readBlob(store, id) {
+  try {
+    const text = gunzipSync(readUsed(blobFile(store, id))).toString("utf8")
+    return sha256(text) === id ? text : null
+  } catch {
+    return null
+  }
+}
+
+const recordFile = (store, key) => path.join(store, "records", key.slice(0, 2), `${key}.json`)
+
+/** The result stored under `key`, or null: none, a damaged one, or one that lost a text. */
+export function readResult(store, key, intact = (id) => readBlob(store, id) !== null) {
+  try {
+    const { result, sum } = JSON.parse(readUsed(recordFile(store, key)).toString("utf8"))
+    return sum === sha256(key + JSON.stringify(result)) && [result.text, result.outcome].every((id) => id === null || intact(id)) ? result : null
+  } catch {
+    return null
+  }
+}
+
+export const writeResult = (store, key, result) => writeWhole(recordFile(store, key), JSON.stringify({ result, sum: sha256(key + JSON.stringify(result)) }))
+
+/** Drops what nobody asked for in MAX_AGE_MS, at most once a day. */
+export function prune(store, now = Date.now()) {
+  const mark = path.join(store, "pruned")
+  if (now - (statSync(mark, { throwIfNoEntry: false })?.mtimeMs ?? 0) < MAX_AGE_MS / 7) return
+  writeWhole(mark, "")
+  for (const area of ["texts", "records", "locks", "scratch"]) {
+    const top = path.join(store, area)
+    if (!existsSync(top)) continue
+    for (const dir of readdirSync(top)) {
+      const at = path.join(top, dir)
+      const entries = area === "texts" || area === "records" ? readdirSync(at).map((name) => path.join(at, name)) : [at]
+      for (const file of entries) if (now - (statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? now) > MAX_AGE_MS) rmSync(file, { recursive: true, force: true })
+    }
+  }
+}

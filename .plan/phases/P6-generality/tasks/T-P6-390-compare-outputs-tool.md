@@ -3,7 +3,7 @@ id: T-P6-390
 title: "One shared tool that compares the output of every program before and after a change"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf199-impl-T-P6-390
 claimed_at: 2026-12-26T20:05Z
 size: M
