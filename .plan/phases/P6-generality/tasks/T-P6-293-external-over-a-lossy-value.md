@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -246,3 +246,24 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
   2. Estimate miss: four more source files. `claimed-results.ts` and `lower/expr.ts` were edited a few minutes before their amendment on main; nobody held the first, and the second is a hub.
 - Open: T-P6-355.
 - Next: against `main` at f02450498 the branch conflicts only in the histories of `spec/README.md` and EL-COMP-008 (§8: keep both, renumber). Hubs: `front/src/lower/expr.ts` is clean with T-P6-263, `translate/src/expr.ts` with T-P6-340. The digest needs its generator after the rebase.
+
+### 2026-12-26T19:49Z · wf191-rev-T-P6-293 · review → in-progress (changes requested, third review)
+- F6 and F7 are fixed, and the one reading of a callback's calls (`handedByOperands`) is right in every form I probed. A soundness hole of F1's kind remains, so the task cannot merge. The branch is rebased by me onto `main` at 58682a33d (histories: spec 1.425, EL-COMP-008 1.129; EL-COMP-013 cites 1.129; the digest and the verify report were generated again and did not change). Work from this head.
+- Findings:
+  - [ ] **F8 (soundness). What only the TYPE of a moved operand says is lost when the result, or the callback, has another type.** `carry`, `iterate`, `entries` and `own` answer `KEPT`: "it looks at nothing of it". But the record of a variant has no tag, and the constant's signature holds each record type as a variable (`α0`, `α1`), so a list of `X` and a list of `Y` are one term at one constant, while the result is a `U` whose tag is then read. The same holds of which nil a record's field holds. With `type X = { k: "x"; v: number }`, `Y` the same with `"y"`, `U = X | Y`, `f = (u: U): string => u.k` and `first = (xs: readonly U[]): string => xs.map(f).join()`, each program below is extracted, Node answers `false`, and "whenever it answers, it answers `true`" is proved in real Lean on this tree (axioms: `propext` only):
+    - `Array.from(p, f).join() === Array.from(q, f).join()`, `p: readonly [X, Y]`, `q: readonly [Y, X]` (the operand is handed over as the bare product, and `f` is not adapted: the path F6 added);
+    - the same with `Array.from({ length: 1, 0: { k: "x", v: 1 } satisfies U }, f)` against `"y"` (F6 too);
+    - `first(Array.from(p)) === first(Array.from(q))` for the two tuples, and for the literals written at the call (`[{ k: "x", v: 1 }, { k: "y", v: 1 }] satisfies [U, U]` against the other order);
+    - `Array.of<U>(x)` against `Array.of<U>(y)`;
+    - `Array.from<U>(xs)`, `xs: X[]`, against `Array.from<U>(ys)`, `ys: Y[]`;
+    - `Object.values<U>({ a: x })` against `Object.values<U>({ a: y })`;
+    - `Map.groupBy<string, U>(xs, h)` against `(ys, h)`, `h = () => "a"`, read through `.get("a")`;
+    - no tag: `Array.from<B>([{ a: null }])` against `Array.from<B>([{ a: undefined }])`, typed `{ a: string | null }[]` and `{ a: string | undefined }[]`, `B = { a: string | null | undefined }`, read by `u.a === null`.
+    `Object.fromEntries<U>(pairs)` and `Array.from<U[]>(xss)` emit the same constant at the same operand (my proof script did not close these two; they are the same defect).
+    One rule, not a case for each member: a moved operand either lands converted at the type its place has in the result or in the callback (as the arguments of `concat`, `with`, `toSpliced`, `reduceRight` and the answer of `Array.from<number, U>` already do, which I checked are right), or what its type alone says (the tags and the nils of the records it holds, at any depth) is in the constant's name (`fixed`), as `merge` does for the target of `Object.assign`. The default for a type that says something its encoding does not is deny. Correct the description of `carry` and `iterate`, the comment on the record in EL-COMP-013 §3 if the decision changes, and add these programs to `DIFFERENT` with their false theorems.
+  - [ ] **F9 (test row).** Surviving mutant: `arg.type.rest === true ||` removed from `withUnreadParameters` (`claimed-results.ts`). No test has a rest callback that leaves its list unread (`Array.from(xs, (...p: number[]) => 1)`). Add the row, or delete the condition if it decides nothing.
+- Checked and found right: spreads into a literal (refused, T-P6-263 merged), a variant with its tag written over, `{ length: n }` with given and absent indices, `length: 0`, a fraction as `length`, unlike tuples and a wider record handed to a narrower parameter, `replace` on an optional and on a literal-union receiver, regular expressions, optional and padded parameters, `null` answers of a replacer, fractional answers. `Array.from({ length: n, 0: "a" }, (_, i) => i)` is refused `TSL-E512` (it is safe, so an over-refusal; `(_?: string, i)` is accepted). It is a small gap, not a finding.
+- Reviewer runs on the rebased tree: every test file of the diff, the acceptance files, the pins of F7, `unsound-programs`, `scale-bound`, `pipeline`, `vitest-projects` and the guards: exit 0, 50 files, 2199 passed. `typecheck:packages`, front hygiene, `check-plan`, `--touches-diff`, the three spec checks, `tsl-census --corpus generality --check`: exit 0. Tracker diff empty. The package suites and the static steps of §9.2 were not run (they belong to the pre-merge gate, §9 step 2.5).
+- Mutations: 17 applied to the code of F6, 16 killed; the survivor is F9.
+- Deviations 1 to 5: accepted. T-P6-297 is merged now, so T-P6-355 is no longer blocked by it.
+- Baseline-only: no
