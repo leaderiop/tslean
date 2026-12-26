@@ -3,9 +3,9 @@ id: T-P6-363
 title: "Translator tests read a recorded TSIR document instead of starting the TypeScript front end"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf198-impl-T-P6-363
+claimed_at: 2026-12-26T18:12Z
 size: L
 priority: critical-path
 depends_on: []
@@ -21,6 +21,13 @@ touches:
   - "package.json"
   - "vitest.config.ts"
   - "fixtures/README.md"
+  - "packages/translate/test/support/recorded-program.ts"
+  - "packages/translate/test/constant-line-sites.test.ts"
+  - "packages/translate/test/generic-type-declarations.test.ts"
+  - "packages/translate/test/unnamed-union-across-modules.test.ts"
+  - "scripts/check-extract-callers.mjs"
+  - "tests/check-extract-callers.test.ts"
+  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
