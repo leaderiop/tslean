@@ -17,6 +17,7 @@ touches:
   - "packages/translate/test/nil-key-at-open-union.test.ts"
   - "packages/translate/test/fixtures/nil-key-at-open-union/**"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-S2]
