@@ -18,6 +18,7 @@ touches:
   - "packages/cli/test/helper-ends.test.ts"
   - "packages/translate/test/oracle-process.test.ts"
   - "packages/drt/src/helper-watch.ts"
+  - "packages/drt/src/index.ts"
   - "packages/cli/src/lean/helper-watch.ts"
   - "tests/helper-watch-copy.test.ts"
   - "packages/drt/src/node-runtime.d.ts"
