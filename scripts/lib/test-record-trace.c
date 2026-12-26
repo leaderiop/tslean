@@ -16,6 +16,9 @@
  * `..` in its folders (a test removes its own folders, so later nobody could tell where a link in them went). When the path
  * itself is a link, or an opened file is somewhere else, the second path is where it leads.
  *
+ * Each record is written once, at its first time. A second one says nothing new: what was read stays read, and what the
+ * command wrote itself stays its own.
+ *
  * io_uring is refused (ENOSYS), as many kernels do, because its opens are not system calls. A program of another
  * architecture is killed: its calls have other numbers. In both cases nothing is missed in silence.
  *
@@ -210,9 +213,42 @@ static void find(const char *path, char *to, size_t size, char *end) {
   snprintf(to, size, "%s", path);
 }
 
+/* The records written so far, whole, in a table with open places. */
+static struct { size_t length; char *text; } *seen;
+static size_t places = 1 << 14, taken;
+
+static size_t place_of(const char *text, size_t length) {
+  uint64_t hash = 14695981039346656037u;
+  for (size_t i = 0; i < length; i++) hash = (hash ^ (unsigned char)text[i]) * 1099511628211u;
+  size_t at = (hash ^ hash >> 32) & (places - 1);
+  while (seen[at].text != NULL && (seen[at].length != length || memcmp(seen[at].text, text, length) != 0)) at = (at + 1) & (places - 1);
+  return at;
+}
+
+static int is_new(const char *text, size_t length) {
+  if (seen == NULL && (seen = calloc(places, sizeof *seen)) == NULL) die("calloc");
+  size_t at = place_of(text, length);
+  if (seen[at].text != NULL) return 0;
+  if ((seen[at].text = malloc(length)) == NULL) die("malloc");
+  memcpy(seen[at].text, text, length);
+  seen[at].length = length;
+  if (++taken * 2 < places) return 1;
+  __typeof__(seen) old = seen;
+  size_t count = places;
+  places *= 2;
+  if ((seen = calloc(places, sizeof *seen)) == NULL) die("calloc");
+  for (size_t i = 0; i < count; i++)
+    if (old[i].text != NULL) seen[place_of(old[i].text, old[i].length)] = old[i];
+  free(old);
+  return 1;
+}
+
 static void put(char operation, int error, const char *path, const char *second) {
+  static char record[2 * PATH_MAX + 256];
   if (path[0] == 0) return;
-  fprintf(out, "%c%c%d%c%s%c%s%c", operation, 0, error, 0, path, 0, second, 0);
+  int length = snprintf(record, sizeof record, "%c%c%d%c%s%c%s%c", operation, 0, error, 0, path, 0, second, 0);
+  if (length < 0 || (size_t)length >= sizeof record) die("a record is too long");
+  if (is_new(record, length) && fwrite(record, 1, length, out) != (size_t)length) die("the log");
 }
 
 static void peer(pid_t tid, const uint64_t *args, int at, char *to, size_t size) {

@@ -491,8 +491,7 @@ const finished = (command, args, options) =>
  * the run (`prove` of scripts/test-record.mjs); without `tracer` nothing is logged.
  */
 export async function runAlone({ root, file, settings, env = process.env, tracer = null, clock = true, wrap = [] }) {
-  mkdirSync(path.join(root, ".tmp"), { recursive: true })
-  const own = mkdtempSync(path.join(root, ".tmp", "test-record-"))
+  const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-measure-")))
   try {
     const log = path.join(own, "trace.log")
     const temporary = path.join(own, "tmp")

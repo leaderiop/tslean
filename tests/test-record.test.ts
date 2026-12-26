@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
@@ -150,6 +150,13 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     const { looks, stdout } = trace(`${process.execPath} many.mjs go; sh -c 'kill -STOP $$; echo on; cat a/two.txt' & sleep 0.5; echo waited; kill -CONT $!; wait`)
     expect(stdout, "a stopped process stays stopped").toBe("waited\non\n2\n")
     expect(looks).toEqual(expect.arrayContaining([...Array.from({ length: 8 }, (_, i) => [`t/${i}`, `p/${i}`]).flat(), "a/two.txt"]))
+  })
+
+  it("each look is written once, however many there are", () => {
+    writeFileSync(path.join(dir, "loop.mjs"), 'import fs from "node:fs"\nfor (let round = 0; round < 3; round += 1) for (let i = 0; i < 20000; i += 1) fs.existsSync(`many/${i}`)\n')
+    const { looks } = trace(`${process.execPath} ${path.join(dir, "loop.mjs")}`)
+    expect(looks.filter((name: string) => name.startsWith("many/"))).toHaveLength(20000)
+    expect(readFileSync(path.join(dir, "log"), "utf8").split("\0").filter((field) => field.endsWith("/many/7"))).toHaveLength(1)
   })
 
   it.each(["fork", "vfork"])("a child made with %s is followed", (make) => {
@@ -423,26 +430,27 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))
     put("package.json", '{ "type": "module" }\n')
     put("vitest.config.ts", 'export default { test: { isolate: false, pool: "threads", projects: [{ test: { name: "unit", include: ["tests/*.test.ts"], exclude: [], testTimeout: 30000 } }] } }\n')
-    put("fixtures/in.txt", "7\n")
-    put("fixtures/other.txt", "8\n")
+    put("data/in.txt", "7\n")
+    put("data/other.txt", "8\n")
     put("src/a.ts", 'import { b } from "./b.ts"\nexport const a = b\n')
     put("src/b.ts", "export const b = 7\n")
     put(".gitignore", "node_modules\n.tmp/\n")
-    test("reads", '  expect(execFileSync("cat", ["fixtures/in.txt"], { encoding: "utf8" })).toBe(`${a}\\n`)', 'import { a } from "../src/a.ts"')
+    test("reads", '  expect(execFileSync("cat", ["data/in.txt"], { encoding: "utf8" })).toBe(`${a}\\n`)', 'import { a } from "../src/a.ts"')
     git("init", "-q")
     git("add", "-A")
     git("commit", "-qm", "1")
   })
 
   it("the test, what it imports and what its child process reads are on the list, and nothing else of the repository's code", async () => {
+    const before = readdirSync(os.tmpdir())
     const record = await measured("tests/reads.test.ts")
     expect(record).toMatchObject({ none: null, counts: { passed: 1, failed: 0 } })
-    expect(record.looks).toEqual(expect.arrayContaining(["tests/reads.test.ts", "src/a.ts", "src/b.ts", "fixtures/in.txt"]))
-    expect(record.looks).not.toContain("fixtures/other.txt")
+    expect(record.looks).toEqual(expect.arrayContaining(["tests/reads.test.ts", "src/a.ts", "src/b.ts", "data/in.txt"]))
+    expect(record.looks).not.toContain("data/other.txt")
     expect(record.lists.filter((name: string) => !name.startsWith("/"))).toEqual([])
     expect(record.key).toBe(keyMaker(worktree(root), "tools")(record))
     // The folder of the measurement is gone.
-    expect(spawnSync("ls", [path.join(root, ".tmp")], { encoding: "utf8" }).stdout).toBe("")
+    expect(readdirSync(os.tmpdir()).filter((name) => name.startsWith("tsl-measure-") && !before.includes(name))).toEqual([])
   })
 
   it("a red test file, one without a test, and one that fails outside a test have no record", async () => {
@@ -457,15 +465,15 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     ["the date, in a program it starts", '  expect(Number(execFileSync(process.execPath, ["-p", "Date.now()"], { encoding: "utf8" }))).toBeLessThan(Date.UTC(2028, 0, 1))', "depends on the date"],
     ["git", '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")', "asks git about this repository"],
     ["the load", '  expect(fs.readFileSync("/proc/loadavg", "utf8")).not.toBe("")', "reads how busy the machine is (/proc/loadavg)"],
-    ["a file that changes while it runs", '  expect(fs.readFileSync("fixtures/in.txt", "utf8")).toBe("7\\n")\n  fs.writeFileSync("fixtures/in.txt", "7\\n")', "fixtures/in.txt changed while it ran"],
-    ["a folder that changes while it runs", '  expect(fs.readdirSync("fixtures")).toHaveLength(2)\n  fs.writeFileSync("fixtures/new.txt", "7\\n")\n  fs.rmSync("fixtures/new.txt")', "fixtures changed while it ran"],
+    ["a file that changes while it runs", '  expect(fs.readFileSync("data/in.txt", "utf8")).toBe("7\\n")\n  fs.writeFileSync("data/in.txt", "7\\n")', "data/in.txt changed while it ran"],
+    ["a folder that changes while it runs", '  expect(fs.readdirSync("data")).toHaveLength(2)\n  fs.writeFileSync("data/new.txt", "7\\n")\n  fs.rmSync("data/new.txt")', "data changed while it ran"],
   ])("no key for a test that depends on %s", async (_, body, reason) => {
     test("no-key", body)
     expect(await measured("tests/no-key.test.ts")).toMatchObject({ none: reason, key: null })
   })
 
   it("a folder that was only asked about may change while the test runs", async () => {
-    test("asks", '  expect(fs.existsSync("fixtures")).toBe(true)\n  fs.writeFileSync("fixtures/new.txt", "7\\n")\n  fs.rmSync("fixtures/new.txt")')
+    test("asks", '  expect(fs.existsSync("data")).toBe(true)\n  fs.writeFileSync("data/new.txt", "7\\n")\n  fs.rmSync("data/new.txt")')
     expect(await measured("tests/asks.test.ts")).toMatchObject({ none: null })
   })
 
@@ -483,7 +491,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   it("the temporary folder and the caches of a run are its own and empty", async () => {
-    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual([])\n  expect(t).toContain("/.tmp/test-record-")\n  fs.writeFileSync(`${c}/left`, "")')
+    test("own", '  const [t, c] = [process.env.TMPDIR!, process.env.XDG_CACHE_HOME!]\n  expect(fs.readdirSync(c)).toEqual([])\n  expect(t).toMatch(/\\/tsl-measure-\\w+\\/tmp$/)\n  fs.writeFileSync(`${c}/left`, "")')
     for (const _ of [1, 2]) expect((await runAlone({ root, file: "tests/own.test.ts", settings })).green).toBe(true)
   })
 
@@ -531,7 +539,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(first, first.text).toMatchObject({ status: 0 })
     expect(cli("keys").text).toContain("2 files")
     expect(cli("measure").text).toContain("0 of 2 test files to measure")
-    put("fixtures/in.txt", "9\n")
+    put("data/in.txt", "9\n")
     git("commit", "-qam", "2")
     expect(cli("keys").text).toMatch(/1 files, .*: would be reused\n(?:.*\n)*.*1 files, .*: changed|1 files, .*: changed\n(?:.*\n)*.*1 files, .*: would be reused/)
     writeFileSync(path.join(dir, "log"), " ❯ |unit| tests/reads.test.ts (1 test | 1 failed) 30ms\n ✓ |unit| tests/alone.test.ts (1 test) 10ms\n")
@@ -550,7 +558,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   it.runIf(overlays)("prove: a complete list is the same with everything else spoiled; a path taken off a list is found", () => {
     install()
     expect(cli("measure")).toMatchObject({ status: 0 })
-    writeFileSync(path.join(dir, "edits.json"), JSON.stringify([{ file: "fixtures/other.txt", from: "8", to: "80" }, { file: "src/b.ts", from: "7", to: "70" }]))
+    writeFileSync(path.join(dir, "edits.json"), JSON.stringify([{ file: "data/other.txt", from: "8", to: "80" }, { file: "src/b.ts", from: "7", to: "70" }]))
     const whole = cli("prove", "--edits", path.join(dir, "edits.json"))
     expect(whole, whole.text).toMatchObject({ status: 0 })
     expect(whole.text).toContain("2 test files with everything else spoiled, 0 not the same; 3 skips of a listed edit proved")

@@ -23,11 +23,14 @@
  *       That many changes of one line for `prove`, always the same ones for a commit: 45 % in sources, 25 % in fixtures, 20 % in
  *       Lean files and 10 % in settings (fewer when there are not so many), each in another file.
  *
+ * A test file runs with a temporary folder in that of this process. Name one in the worktree, as every check does
+ * (`TMPDIR=$PWD/.tmp`): a program written there finds the installed packages.
+ *
  * Every command takes `--records <folder>` in place of `~/.cache/tslean/test-record`, and `--json <file>` for its full result.
  */
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
 import { buildTracer, committed, dropRecord, git, judge, keyMaker, measure, readCheckLog, readRecord, recordDirectory, runAlone, sharedPart, testFiles, worktree, writeRecord } from "./lib/test-record.mjs"
@@ -197,7 +200,8 @@ async function prove() {
   }))]
   // The layers of an overlay may not lie in one another.
   if (!path.relative(root, directory).startsWith("..")) throw new Error("prove needs a folder of records outside the worktree")
-  const place = mkdtempSync(path.join(directory, "prove-"))
+  const place = path.join(directory, `prove-${process.pid}`)
+  mkdirSync(place)
   const remove = (folder) => {
     // The kernel leaves a folder without rights in the work folder of an overlay.
     spawnSync("chmod", ["-R", "u+rwX", folder])
