@@ -3,7 +3,7 @@ id: T-P6-364
 title: "Move translator tests onto recorded TSIR, batch 1 of 6"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-364
 claimed_at: 2026-12-26T20:40Z
 size: M
@@ -76,7 +76,7 @@ Each moved file stops rerunning when only the front end changes.
 - [x] The same number of tests and assertions before and after, per file
 - [x] For five files of the batch, a hand-made fault in the translator is caught before and after
 - [x] `tests/translate-front-free.json` is shorter by the files moved
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -127,3 +127,31 @@ Each moved file stops rerunning when only the front end changes.
 - Deviations: none.
 - Open: the reason of `constant-calls-function` in the list of `scripts/check-extract-callers.mjs` says eight fixtures use the untyped door; the test has had 13 since before this task and pins them itself. Only the wording is old, and T-P6-390 holds that file.
 - Next: T-P6-365 also takes lines off `toMove`; the second to merge keeps both removals.
+
+### 2026-12-26T21:24Z · wf198-rev-T-P6-364 · review → done
+- Verdict: approved, merged under §9.2.
+- Diff: every changed line of the 35 test files read. Each is the import, the call of the reader, an unused `REPO`, or one of two comments; no `expect`, title or timeout changed. Both trackers untouched; `--touches-diff T-P6-364` → exit 0. No recording that was on `main` changed.
+- Acceptance, run again with a setup file of the reviewer's own (`expect.getState().assertionCalls` after each test):
+  - the 35 files as on `main` and as on the branch: 522 tests, 11,076 assertions, and the sorted lists of (file, test, assertions) are byte-identical. The branch run had a `throw` in the first line of `packages/front/src/extract.ts`: 35 files passed, the control `array-sort` (not moved) failed on it
+  - list: `toMove` is shorter by exactly the 35 names (166 after the rebase over T-P6-365, which took its own); `tests/translate-front-free-guard.test.ts` passes
+- Mutants of the translator, other than the implementer's, each on the old and on the new form of the files. Same red tests and same first line of the message each time:
+
+  | Fault | Files | Red |
+  |---|---|---|
+  | `expr.ts#sameCalls` always true | `claimed-rest-parameter` | 2 of 3 |
+  | `expr.ts#clockArgument` never gives the clock | `clock-reads`, `constant-calls-function` | 4 of 71 |
+  | `Array.at` row names another function | `at-call`, `container-reads` | 4 of 12 |
+  | `Array.concat` row names another function | `block-lambda` | 1 of 2 |
+  | `Map.new:copy` gives an empty map | `collection-constructors`, `collection-constructors-annotated` | 5 of 11 |
+  | an optional callee is applied without its payload | `callee-option-unwrap`, `call-callee-guard` | 10 of 20 |
+  | the last part of a concatenation is dropped | `concatenation-of-many-parts`, `checker-string-fidelity` | 4 of 12 |
+
+- Mutant of a recording: one form changed in a copy of the directory (`at-call`) → `record-tsir.mjs --check` exit 1, names the file and the place. A first attempt changed nothing and is not counted.
+- Pre-merge gate:
+  - rebased onto 1d89a0335: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → **exit 1**: 335 of 336 files, 4659 of 4661 tests. The two red tests are in `unsound-programs.test.ts` (`r8.ts#readCfg`, `z1.ts#leak`, `z1.ts#zn called`), a file this task does not touch. It is the defect of `main` that T-P6-379 (claimed) is filed for: `isolate: false`, and `false-theorems` and `unsound-programs` share the state of the modules they run in one worker. On `main` alone (949f0e5b9) `npx vitest run --maxWorkers=1` with these two files → exit 1, 2 failed, there in `false-theorems` because the order is the other one. On the branch each file alone → exit 0 (11 and 16 tests). Load 42 after the red run, 62 and 48 after the two green ones; the load is not the cause
+  - rebased again onto 949f0e5b9 (T-P6-365 merged; one conflict, `tests/translate-front-free.json`, both removals kept). The new commits change only tests and recordings, so the whole suite was not run again; run again: the 35 files, `tests/*guard*`, `packages/*/test/*guard*`, `vitest-projects`, `spread-calls`, `mutation-scope`, `t-p5-08-adapter-boundary`, `version`, `form-migration`, `sourcemap`, `adapter-effect`, `recorded-tsir`, `recorded-tsir-fresh`, `check-extract-callers` → exit 0, 60 files, 1167 tests
+  - `node scripts/record-tsir.mjs --check` → exit 0, 175 recordings; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0; the 17 static steps → exit 3, their pass
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). No full check was run.
+- R4: the task lists no regenerated artifact of §8. No `src`, `lean/**` or `fixtures/apps/**` in the diff, so no digest and no `packages/cli` pins.
+- Baseline-only: not applicable (no full check, §9.2)
+- Open: the sentinel can go red on `unsound-programs` or `false-theorems` until T-P6-379 merges.
