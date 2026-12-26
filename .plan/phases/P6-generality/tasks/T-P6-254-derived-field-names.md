@@ -8,17 +8,27 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-240, T-P6-242]
+depends_on: [T-P6-240, T-P6-242, T-P6-225, T-P6-234]
 human_gate: null
 touches:
   - "packages/translate/src/names.ts"
   - "packages/translate/src/shapes.ts"
-  - "packages/translate/src/type-decls.ts"
   - "packages/translate/src/unions.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/print.ts"
+  - "packages/translate/src/leandoc.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/oracle.ts"
   - "packages/translate/src/convert.ts"
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/effect.ts"
+  - "packages/translate/src/stmt.ts"
   - "packages/translate/test/derived-field-names.test.ts"
   - "packages/translate/test/fixtures/derived-field-names/**"
+  - "packages/translate/test/field-name-capture.test.ts"
+  - "packages/translate/test/fixtures/field-name-capture/recursive.ts"
+  - "packages/translate/test/support/core-heads.ts"
+  - "packages/translate/test/union-helper-names.test.ts"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
@@ -68,3 +78,16 @@ The tags of a union have this rule since T-P2-93: `unions.ts#isLeanDerivedName`.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T04:58Z · wf185-impl-T-P6-254 · todo → todo (plan note: not claimed, a complete draft waits)
+- Not claimable for 2 h (from 02:55Z): `effect.ts` and the hub `expr.ts` held by T-P6-225, `convert.ts`, `stmt.ts` and the hub by T-P6-234; the hub was 2/2. Each of these files spells a field, so the task cannot be done without them. Both are in `depends_on` now, and `touches` lists the files of the draft (`type-decls.ts` is not one: `shapes.ts` writes its fields since T-P6-242).
+- **The draft** is `/home/yopu/.local/state/tslean-drafts/T-P6-254/T-P6-254-draft.patch` (base 75f69f2ea, `git apply --3way`), its mutants `mut.py` beside it. NOT merged, NOT reviewed. A trial merge with T-P6-225 at 222d328e2 and with T-P6-234 at bc1e09fcb, and applying it to `main` at 632fdcf14 (T-P6-215 merged), conflict only in `fixtures/README.md` (append-only). Neither branch adds a place that spells a field.
+- **Rule.** `names.ts#projName` is the one spelling of a field. It depends on the name alone, because a place that reads a field does not always know its record. A name Lean declares with a structure, its constructor `mk`, or `_root_`, with any number of `'` after it, gets one more `'`: two fields never get one spelling. The list of derived names moved from `unions.ts` to `names.ts`, one list for tags and fields. `print.ts` spelled a projection too (not in the task's list), and gave a field `"«rec»"` another name than its structure did; it asks `projName` now.
+- **The case T-P6-242 left** is covered: `_root_` is spelled apart, so nothing captures the prefix, and the field named like the root namespace is declared last. The own-name references of `types.ts` and the exception in `core-heads.ts` that T-P6-242 needed for them are removed, since nothing reaches them.
+- Run on the draft:
+  - `npx vitest run packages/translate/test/derived-field-names.test.ts packages/translate/test/field-name-capture.test.ts packages/translate/test/union-helper-names.test.ts` on 75f69f2ea → exit 0, 14 passed. The first runs each exported function of the fixture (one is reached through its caller) in Node and in the compiled oracle with `runDrt`, ports and codecs included, and reads the derived names from Lean's environment. Red with the spelling of `main` in `projName`: 101 Lean errors
+  - 96 affected test files (all `mutation-*`, `effect*`, `oracle*` of `packages/translate`, and those that name a structure, a codec or a spelling), before the rebase from af8113fb4 to 75f69f2ea → exit 0, 2354 passed
+  - `pnpm typecheck:packages`, `gen-corpus-lean.mjs --check` (corpus text unchanged), `gen-loop-examples.mjs --check`, `check-front-hygiene` on 75f69f2ea → exit 0
+- Mutants, 49 by hand: 48 killed, 20 of the rule, of the list and of the order of the fields, 28 of the 29 places that call `projName`. The survivor is equivalent: the constant `projName("_tag")` in `expr.ts` is `_tag` either way.
+- Filed from its probes: T-P6-276 (a local named `rec`), T-P6-277 (the DRT gate samples an explicit `undefined` a type does not allow).
+- Left for the claim: the rebase, `rg mangleIdent packages/translate/src` for a new place that spells a field, the affected files again, the check-steps and the source guards. None of the last two was run.
