@@ -18,6 +18,7 @@ touches:
   - "packages/translate/test/fixtures/spread-with-an-empty-array/**"
   - "fixtures/README.md"
   - ".reports/tsl/census/generality/**"
+  - ".reports/tsl/census/qadi.json"
   - "packages/translate/test/fixtures/literal-at-a-record/refused.ts"
   - "packages/front/test/untagged-record-union.test.ts"
 kpis: [TSL-C3]
