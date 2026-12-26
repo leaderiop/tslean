@@ -1,0 +1,70 @@
+---
+id: T-P6-279
+title: "A member of a union that no alias of the module declares (written in place, or imported) has one record before the union is first read and another after: Lean rejects the module"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-208]
+human_gate: null
+touches:
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/test/member-of-an-undeclared-union.test.ts"
+  - "packages/front/test/fixtures/member-of-an-undeclared-union/**"
+  - "packages/translate/test/member-of-an-undeclared-union.test.ts"
+  - "packages/translate/test/fixtures/member-of-an-undeclared-union/**"
+  - "fixtures/README.md"
+  - "spec/components/009-discriminated-unions.md"
+  - "spec/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-279 — a member of a union that no alias declares
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf180-impl-T-P6-208, from its probes. Loud: the whole module fails in Lean.
+
+## Goal
+A type is at one record in a module, also when it is a member of a union the module does not declare.
+
+## Why
+```ts
+type A = { readonly k: "a"; readonly n: number }
+export function mk(n: number): A { return { k: "a", n } }
+export function before(x: A): number { return x.n }
+export function f(n: number): A | { readonly k: "b" } { return mk(n) }
+export function after(x: A): number { return x.n }
+```
+`mk` and `before` are at the record that holds the tag (`RecordKN-…`), and `after` is at the variant of the union of `f` (`RecordA-…`): "Application type mismatch" in `f`. A union of a type literal's field (`type H = { u: A | B }`) is mapped by the collection, so there both are the variant. The same happens in a module that imports `UA` and `UU` from another: `function mine(n: number): UA` is at `RecordKN-…`, and `function asUnion(n: number): UU { return mine(n) }` at the variant.
+
+T-P6-208 decides the record of a member from the unions the module declares, and settles a type matched by its fields by a second pass of the collection. Neither knows a union that the lowering meets first.
+
+## Read first
+- `packages/front/src/types/map-type.ts`: `declaredVariantOf`; `packages/front/src/types/structural.ts`: `unsettledRecords`
+- `packages/front/src/types/collect.ts`: `collectTypeDecls`, the loop
+- `packages/front/src/lower/module.ts`: which types a module's signatures and bodies name
+
+## Instructions
+1. Red first: the functions above in both orders, a union in a parameter, a body, a constant and a call's result; an imported member with its union, and without it.
+2. The record must not depend on the order of the functions. Find what the module's unions are before its first function is lowered, or settle the module as the collection is settled. Do not add a conversion that hides two records of one type.
+3. List every golden that changes, with the reason.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/member-of-an-undeclared-union.test.ts packages/translate/test/member-of-an-undeclared-union.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A union an alias of the module declares (T-P6-208).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
