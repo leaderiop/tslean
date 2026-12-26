@@ -217,6 +217,24 @@ describe("a kept answer is the one the mapping would give at its place (T-P6-380
     })
   })
 
+  // At a node that names `L` the alias answers for it, at any depth. Elsewhere `L` is mapped by its 20 levels, which the bound refuses:
+  // also at the name of a parameter that is called `L`, which names no type.
+  it("a union that holds an alias is refused past the depth bound, also after a use of it at the name of the alias", () => {
+    const nested = (inner: string): string => `${"{ readonly a: ".repeat(20)}${inner}${" }".repeat(20)}`
+    withSource(`type L = ${nested("number")}\nexport function f(x?: L): void {}\nexport function g(L: ${nested("(L | undefined)")}): void {}`, ({ adapter, sourceFiles }) => {
+      const file = sourceFiles.find((f) => f.fileName.endsWith("/input.ts"))!
+      const statements = (file as unknown as { readonly statements: readonly { readonly parameters?: readonly (Node & { readonly name: Node; readonly type: Node })[] }[] }).statements
+      const [named, deep] = statements.flatMap(({ parameters }) => parameters ?? [])
+      for (const order of [[named!, named!, deep!], [deep!, named!, named!]]) {
+        const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root })
+        collectTypeDecls(ctx, [file])
+        const mapped = new Map(order.map((parameter) => [parameter, mapType(ctx, adapter.typeAt(parameter)!, parameter === named ? parameter.type : parameter.name)]))
+        expect(mapped.get(named!)).toMatchObject({ k: "option" })
+        expect(mapped.get(deep!)).toMatchObject({ code: "TSL-E118" })
+      }
+    })
+  })
+
   /** What a family is, its declarations, the fields whose orders it holds, and the depth bound. */
   const FAMILIES: readonly (readonly [string, string, readonly string[], number])[] = [
     ["generics of another module", FOREIGN_G, [...G_FIELDS, "readonly w: { readonly g: G<number[]> }"], 32],
