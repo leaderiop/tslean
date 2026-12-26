@@ -3,7 +3,7 @@ id: T-P6-243
 title: "A text cast to the tag of a variant (`{ _tag: t as \"A\", v: 1 }`) builds the variant whatever the text is: a silent wrong value"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf189-impl-T-P6-243
 claimed_at: 2026-12-26T13:17Z
 size: M
@@ -62,9 +62,9 @@ With `t = "Q"` and `b = false` Node gives `"Q"` and `false`, and the emitted Lea
 4. A true claim stays emitted, and a literal written in place (`_tag: "A"`) gets no check: the text of the corpus does not change without a reason in the handoff.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/text-cast-to-a-tag.test.ts` → exit 0, red before the change, each function run in Node and in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/text-cast-to-a-tag.test.ts` → exit 0, red before the change, each function run in Node and in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -72,3 +72,35 @@ With `t = "Q"` and `b = false` Node gives `"Q"` and `false`, and the emitted Lea
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T14:18Z · wf189-impl-T-P6-243 · in-progress → review
+- Did: one rule, that of the constructor. **A record is made with the tag its type says, or the model fails**, whatever gave the value its type. `recordTags` says which fields a reader answers from the type. The value given for one is compared with the tag where the record is made. Based on the draft 7b90502e7; this session added the forms of the note of 2026-12-26, the fix of a crash and the spread of one record (below).
+- Places that read the literal and not the value, and what covers each:
+  - `object` (a literal, a class constructor, a value in an Effect, a callback, a generic instance): `givenTags`.
+  - `spreadUpdate`: `givenTags` for the fields written, `checkedTags` for the tag kept from the spread record. It now goes by the record the value is stored as (`storedRecord`), as the merge does. Before, it looked only where a predicate claimed the record.
+  - `spreadMerge`: `mergedTag`, once every source has given its own; an optional field counts only where present.
+  - An assignment to a tag: `assignedTag` (`stmt.ts`). For the tag of a variant, `flows.ts` threw `assignment to the discriminant` on `main`; it now lands nowhere, like the tag an `object` gives.
+  - The reference run judges by the same `recordTags` (`model-run.ts#made`, `tagOfPlace`).
+- No check where the tag is written (`writesTag`: a literal, a constant, a `const`, a conditional of these), so the corpus text is byte-identical.
+- Why the result changed with other functions of the module (W2): a record is a variant only if some union **of the program** has it. In no union, its Lean record holds the tag and Lean gives Node's `"Q"`; once `A | B` is used, the tag is dropped and Lean gave `"A"`. `no-union.ts` pins both sides: Node's value alone, five checks beside a module with the union.
+- Found in the draft and fixed: two modules whose constants initialise each other (`const a: "A" = b`, `const b: "A" = a`) overflowed the stack of the translator; each name also walked the whole body again.
+- Acceptance (tree rebased on `main` 3d001d7c3):
+  - `npx vitest run packages/translate/test/text-cast-to-a-tag.test.ts` → exit 0, 11 tests (68 functions, 38 constants, each run in Node and in real Lean). Red before, measured with the 10 tests of that moment: with the four source files of `main`, 10 of 10 fail, all on the crash of `flows.ts`; with only `flows.ts` fixed, 8 of 10 fail, and Lean rejects over 100 guards.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, byte-identical
+  - Mutants: 38 of 38 killed (list below)
+  - `pnpm check` → not run, deferred to the sentinel (§9.2)
+- Cheap gates → exit 0: `pnpm typecheck:packages`; `node scripts/check-front-hygiene.mjs`; `node scripts/check-plan.mjs`; `node scripts/check-plan.mjs --touches-diff T-P6-243`; `gen-tsir-goldens.mjs --check`; `gen-loop-examples.mjs --check`; `node scripts/drt-mutation.mjs --check-fresh`. The static steps of §9.2 rule 3 in one `run-check.mjs --step` → exit 3 (its pass).
+- Affected tests → exit 0: 29 files, 1617 tests (`mutation-expr-s01..s10`, `model-run`, the tag, spread, union and class files, `packages/tsir/test/flows*.test.ts`, `tests/vitest-projects.test.ts`, `packages/cli/test/scale-bound.test.ts` and `pipeline.test.ts`).
+- Run before the last source edit (`storedRecord`) and not repeated: steps `71-census-freshness` and `88-census-generality-fresh`, the corpus report digest test, the `*guard*` tests of `tests/` and `packages/*/test/`; each exit 0.
+- Mutations (`packages/translate/test/text-cast-to-a-tag.test.ts` kills all but M38, which `field-added-by-predicate.test.ts` kills). 35 of them ran before the `storedRecord` edit; M16, M37 and M38 after it:
+  - no check of an object, an update, a merge, an assignment, an assignment to a variant (M01-M05); a variant's tag assigned as a field (M06) → "is Node's value in Lean…"
+  - `writesTag`: no literal counts, any literal counts, a mutable local counts, one branch is enough, names or constants not followed (M07-M12); a cycle walked, a name met again, the `const` of a function or of a constant not found (M32-M34, M36) → "is not compared where the tag is written", "a constant whose initialiser leads back", "control: without the reference run"
+  - `mergedTag`: replaced sources read, an optional field always gives, absent is the tag, the claimed record asked, the tag of a variant not known, terms not lifted, a monadic term taken as a value, two steps dropped, a written tag compared, the kind of a boolean (M13-M21, M30, M31) → the first test or "is not compared…"
+  - the run: an object, an update, a merge or an assignment not judged, its message (M22-M24, M28, M35) → the first test or "in a module constant is refused…"
+  - places: an option, a field of a field (M25, M26) → "is checked by an assignment to any place"; `flows.ts` throws (M27); a written tag assigned is compared (M29)
+  - the spread of one record asks only a claimed base (M37) → "is never the tag of a variant made by the spread…"; it asks the claimed record (M38)
+- hub packages/translate/src/expr.ts: clean (`git merge-tree` with T-P6-293's branch).
+- Deviations: `touches` got `stmt.ts` and `packages/tsir/src/flows.ts` in the claim commit (the assignment to a tag). `vitest.config.ts`: a `SPAWNING_TESTS` entry only.
+- Filed: **T-P6-337** (critical, silent, front): `claimantOf` takes a record whose tag is *optional* for the variant. A spread of one is now a model failure, but a parameter of such a type is still read as the variant. **T-P6-338**: a union of literals as the tag of a union is refused TSL-E512.
+- Evidence: none outside the tests.
+- Open: T-P6-337 and T-P6-338. / Next: the reviewer runs the pre-merge gate, suites of `packages/translate` and `packages/tsir` included.
