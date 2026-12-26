@@ -3,7 +3,7 @@ id: T-P6-227
 title: "The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf185-impl-T-P6-227
 claimed_at: 2026-12-26T00:21Z
 size: M
@@ -156,3 +156,26 @@ So the limit is time, not depth, and it differs by form. `sort()` is refused wit
 - Mutations: 41 of my own applied (14 test files of the task and its neighbours, `TSL_LEAN_PROBE=skip`), 36 killed, 5 survivors (F6).
 - Read and accepted: the merge with T-P6-232 in `ev` / `value` / `evaluated`, the cast, the `let`; the structural sorts and `stableSort_eq`; `sameUnits_iff`; `touches` past the filing (an estimate miss).
 - Scripts kept for the next round, in the worktree: `.tmp/rev/gen.mjs` (search and emission), `forms2.mjs`, `forms3.mjs`, `split.py`, `run.sh`, `res.py`; copy a `forms*.mjs` to `forms.mjs` to run it.
+
+### 2026-12-26T06:40Z · wf185-impl-T-P6-227 · in-progress → review
+- Did: F1 to F6. The general rule is now: an operation is put off on its operands, by a depth measured for it, unless its definition has to know them whole (`SETTLED`). That it is monadic settles nothing.
+- F1. `NUM_DEPTH` gives each numeric operation its depth and `REFERENCE` each form its own, with no default (a new form does not compile until it is decided). Settled: `+`, `-`, `*`, `/`, `Math.floor(a / b)`, `Math.pow`, the text of a number, the number a text is, `some`, `every`, `includes`, `indexOf`, `Set.has` of a number. Not settled: `-t`, `%`, `Math.abs`, `sign`, `max`, `min` (per argument), the roundings, `Number.isInteger` and the like, every comparison.
+- F2. `DEFER_DEPTH` stays for what only joins or picks. Own depths: a text read (18), an index (14), a length (10), `slice` (30), a test (4), a kind (7), a field (2), a choice (5).
+- F2, two more causes. (a) A choice whose TEST is an operation was taken for evaluated (`t = t.length === 1 ? "bb" : "a"`): the emission binds it only when a BRANCH is one. (b) A call in a branch was taken for an operation, and the call of a pure function is none.
+- F3. A text or boolean key puts off `SEED_DEPTH` (12) for each element of the source list, duplicates included.
+- F4. 33 forms more in `input.ts`, all but one (a length of 16000) at the largest size emitted, all Node's value in Lean; the next size is refused in `refused.ts`; four of them far past the limit are `(kernel) deep recursion detected` in the control.
+- F5. The DEPTH comment, the `TSL-E502` row and its history. The measurements of the entries above on "operations put off" (1600 appends) hold for an append only.
+- F6. A row for each of the four mutants; `plain` is gone from `ownRead`. `literalPairs` weighs `LITERAL_WEIGHT` exactly.
+- Measured, plain `lean` 4.34.0, iterations of `t = op(t)` that pass / fail: `map` 4063 / 4128, `!t` the same, a choice 2013 / 2045, an append 1612 / 1672, `abs` 1342 / 1392, `max(t, x)` 1000 / 1037, a one-key `Map` and a boolean `Set` 727 / 751, `new Set([...t])` 542 / 561, `trim` 443 / 458, `=== ? :` 414 / 428, `slice` 294 / 304, `split(…)[0]` and `JSON.stringify([t])[2]` 274 / 284. A length does not nest: 250000 elements pass.
+- Probe of the rule, with the budget at 7000 in place of 5600 (0.87 of what Lean takes), each constant at the largest size emitted, elaborated by plain `lean`: 418 forms (each operation alone, on a value put off, over long texts and lists), and 297 generated loops of random expressions over numbers, booleans, texts, lists, records, options, sets and unions: 0 rejected. 810 more loops with a 2 MB stack at a share of 0.9: two `flip(b)` rejected, which raised the choice from 4 to 5. 10 forms and 3 loops have no emission for another reason.
+- What it costs: `t = x > t ? x : t` and `t = Math.max(t, x)` are refused past 693 elements, `t = Number(t) < 2` past 700, where Lean passes 3000 (the run keeps one depth for a value, not one for its kind and one for what it holds). A refusal without need, never a failed module.
+- Acceptance (tree rebased onto `main` 48038c8f4, final code):
+  - `npx vitest run` of the task test, the 38 other files that name the run or `TSL-E502`, 13 guard files and `tests/vitest-projects.test.ts` → exit 0, 53 files, 1620 passed, real Lean included
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-tokens`, `gen-lean-grids` with `--check` → exit 0
+  - Mutants: 133 applied to the changed lines and rows (task test, `TSL_LEAN_PROBE=skip`), 130 killed, after rows were added for the survivors of the first runs. The other three were the depths of `Map.new`, `Set.new` and `Array.isArray`, which put off nothing: they are 0 since. Two `Math.max(…, 0)` that no row could tell apart are deleted.
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` → exit 0
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Also: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-lean-axioms.mjs TsLean` → exit 0; the 17 static steps of §9.2 → exit 0, all passed; `packages/cli/test/verify.test.ts` → 22 passed (the digest does not move).
+- Rebase: conflicts in `spec/README.md` (1.409), `008-tsl-diagnostics.md` (1.123) and `SPAWNING_TESTS`, both sides kept. `git rerere` offered an old resolution that dropped other tasks' lines; it is forgotten.
+- Filed: T-P6-283 (a field that nested spreads give twice fails in Lean) and T-P6-287 (a spread of one of two literals crashes the translator), both met by the generated loops, both older than this task.
+- Hubs: none held. Deviations: no whole package suite and no full check (§9.2).
