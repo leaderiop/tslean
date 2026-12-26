@@ -234,9 +234,10 @@ export function mapObject(
     return { k: "map", key, value, plain: true }
   }
 
-  const realmRefusal = (prop: SymbolRef): Diagnostic | undefined => isRealmMember(ctx.adapter, prop)
-    ? refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
-    : undefined
+  const realmRefusal = (prop: SymbolRef): Diagnostic | undefined => {
+    if (!isRealmMember(ctx.adapter, prop)) return undefined
+    return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
+  }
 
   // A member of a union the module declares is that union's variant, whatever its fields map to (T-P6-208).
   const variant = declaredVariantOf(ctx, type)
