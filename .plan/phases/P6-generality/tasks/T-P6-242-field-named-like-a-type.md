@@ -115,4 +115,4 @@ The cause is not T-P6-211's: there a declaration of an enclosing namespace captu
 - After the rebase onto `main` 478833db1: `core-name-guard`, `cross-module-ref`, `field-name-capture`, `lean-names`, `name-capture`, `recursive`, `shapes` and `tests/vitest-projects` → exit 0, 87 passed; `npx vitest run tests/*guard*.test.ts packages/*/test/*guard*.test.ts` → exit 0, 267 passed
 - `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `gen-loop-examples.mjs --check`, `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-242` → exit 0; `run-check --step` 11, 12, 13, 70, 74, 77, 79, 82, 83, 84, 85, 86 → exit 0
 - `pnpm check`: deferred to the sentinel (§9.2). No §8.1 hub held. baseline-only: not run.
-- Seen on the way, not this cause and not filed: an empty array literal inside a tuple inside a record literal (`_root_: [[{ … kids: [] }, …]]`) is refused with TSL-E116; the fixture names the parts first.
+- Seen on the way, another cause, filed as T-P6-263: a record literal with a spread and an empty array anywhere in it (`{ ...r, kids: [] }`) is refused with TSL-E116. The fixture names the parts first.
