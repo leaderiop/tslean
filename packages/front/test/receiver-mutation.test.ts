@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
-import { FIELD_SHAPES, type TsirExpr, type TsirStmt, type TsirTypeDecl } from "@ts-lean/tsir"
+import { FIELD_SHAPES, type TsirExpr, type TsirStmt, type TsirTypeDecl, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { admittedInteriorAssignments, admittedLocalBuilders, findInteriorAssignments, findReceiverMutations, rebuildUnionWrites, recordWrittenValue, refuseReceiverMutation, uncarriedWriteRefusal } from "../src/lower/receiver-mutation.ts"
@@ -719,7 +719,7 @@ describe("T-P2-139 `out.splice(…)` on an owned local builder: admitted only wi
   })
 })
 
-/** T-P6-296: the write into a union local on a body built by hand; the programs are in
+/** T-P6-296: the write into a union local on a body built by hand; the programs are in the fixture below and in
  * `packages/translate/test/accepted-then-rejected.test.ts`. */
 describe("T-P6-296 rebuildUnionWrites", () => {
   const span = { file: REL, start: 0, end: 0, line: 1, column: 1 }
@@ -790,5 +790,60 @@ describe("T-P6-296 rebuildUnionWrites", () => {
     }
     expect(await writes("input.ts", "own")).toEqual(["field"])
     expect(await writes("refused.ts", "sharedUnknown")).toEqual(["field"])
+  })
+})
+
+/** T-P6-296: the programs of the Lean test `packages/translate/test/accepted-then-rejected.test.ts`, as the front end makes them. */
+describe("T-P6-296 a field write on a `let` of a union: the fixture", () => {
+  const DIR = "packages/translate/test/fixtures/accepted-then-rejected"
+  const extracted = () => extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
+  /** What each refusal says, by the name the rows below give it. */
+  const REASONS = {
+    unknown: "no single record with that field is known here",
+    aliased: "rebinds only the root name",
+    "handed out": "in a finally block after `return` moved it out",
+  }
+
+  it("every write of the accepted programs is the rebuild of a union local, or a write into a local declared at a record", async () => {
+    const { program, outcomes } = await extracted()
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/input.ts#`) && o.status !== "extracted")).toEqual([])
+    const module = program.modules.find((m) => m.path === `${DIR}/input.ts`)!
+    const inPlace = new Set<string>()
+    let rebuilt = 0
+    const bodies: readonly { readonly name: string; readonly root: readonly TsirStmt[] | TsirExpr }[] = [...module.functions.map((f) => ({ name: f.name, root: f.body })), ...module.constants.map((c) => ({ name: c.name, root: c.value }))]
+    for (const { name, root } of bodies) {
+      const stmt = (s: TsirStmt): void => {
+        if (s.k !== "assign") return
+        if (s.target.k !== "local") inPlace.add(name)
+        else if (s.value.k === "spreadUpdate") rebuilt++
+      }
+      if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt })
+      else walkExpr(root as TsirExpr, { stmt })
+    }
+    expect([...inPlace].sort()).toEqual(["tagOfVariant", "untagged"])
+    // Each of the other writes of the file, counted there.
+    expect(rebuilt).toBe(52)
+  })
+
+  it("a write with no known variant, of no field of the record, or that another name may see is refused at its place", async () => {
+    const { program, outcomes } = await extracted()
+    const answersOf = (rel: string): Record<string, readonly unknown[]> => {
+      const lines = readFileSync(resolve(repositoryRoot(), rel), "utf8").split("\n")
+      const messages = new Map(program.diagnostics.filter((d) => d.span.file === rel).map((d) => [d.span.line, d.message]))
+      return Object.fromEntries(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`)).map((o) => {
+        const name = o.decl.slice(o.decl.indexOf("#") + 1)
+        const found = messages.get(lines.findIndex((l) => new RegExp(`^export (?:function|const) ${name}\\b`).test(l)) + 1)
+        return [name, [o.codes.join(), Object.entries(REASONS).find(([, text]) => found?.includes(text) === true)?.[0] ?? found]]
+      }))
+    }
+    const all = (names: readonly string[], why: string, code = "TSL-E314") => Object.fromEntries(names.map((name) => [name, [code, why]]))
+    expect(answersOf(`${DIR}/refused.ts`)).toEqual({
+      ...all(["sharedUnknown", "sharedByKey", "sharedByCast", "severalLeft", "sharedInLambda", "SHARED_IN_CONSTANT"], "unknown"),
+      ...all(["handedOut", "handedOutRecord"], "handed out", "TSL-E300"),
+      ...all(["aliased", "closure", "reassigned", "fixed", "parameter", "nested"], "aliased"),
+    })
+    expect(answersOf(`${DIR}/no-field.ts`)).toEqual(all(["noField", "noFieldOfVariant"], "unknown"))
+    // Every write the emission does not carry is counted, and the first is named.
+    expect(program.diagnostics.find((d) => d.message.includes(`\`s.n\` is assigned in place`) && d.message.includes("(and 1 more in this declaration)"))).toBeDefined()
   })
 })

@@ -1,20 +1,21 @@
 import { pathToFileURL } from "node:url"
-import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { fieldValueType, type TsirModule, type TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
 /** T-P6-296: programs that were extracted and emitted, and whose module Lean then rejected. A field write on a `let` of a union
  * was the structure update of a value that is no structure (`{ s with r := 4 }`): it is now the rebuild of the one record the
  * checker knows the local holds, or `TSL-E314` where it knows none. Every accepted function is evaluated in the real compiler
- * against a fresh Node run (this process imports the fixture). */
+ * against a fresh Node run (this process imports the fixture). What the front end makes of each write, and each refusal, is in
+ * `packages/front/test/receiver-mutation.test.ts`. */
 
+const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/accepted-then-rejected"
 const REL = `${DIR}/input.ts`
 
@@ -63,17 +64,8 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
   throw new Error(`no Lean term at ${JSON.stringify(type)}`)
 }
 
-/** What each refusal says, by the name the last test gives it. */
-const REASONS = {
-  unknown: "no single record with that field is known here",
-  aliased: "rebinds only the root name",
-  "handed out": "in a finally block after `return` moved it out",
-}
-
-const extracted = () => extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-
 async function fixture(): Promise<Emitted> {
-  const { program, outcomes } = await extracted()
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   return { mod, text: moduleText(mod).join("\n"), names: leanNames(indexProgram([mod]), DEFAULT_LEAN_ROOT) }
@@ -114,27 +106,5 @@ describe("a field write on a `let` of a union (T-P6-296)", () => {
       expect(outcome.status).not.toBe(0)
       expect(outcome.output).toContain("did not evaluate to `true`")
     }
-  })
-
-  it("a write with no known variant, of no field of the record, or that another name may see is refused at its place", { timeout: 900000 }, async () => {
-    const { program, outcomes } = await extracted()
-    const answersOf = (rel: string): Record<string, readonly unknown[]> => {
-      const lines = readFileSync(join(REPO, rel), "utf8").split("\n")
-      const messages = new Map(program.diagnostics.filter((d) => d.span.file === rel).map((d) => [d.span.line, d.message]))
-      return Object.fromEntries(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`)).map((o) => {
-        const name = o.decl.slice(o.decl.indexOf("#") + 1)
-        const found = messages.get(lines.findIndex((l) => new RegExp(`^export (?:function|const) ${name}\\b`).test(l)) + 1)
-        return [name, [o.codes.join(), Object.entries(REASONS).find(([, text]) => found?.includes(text) === true)?.[0] ?? found]]
-      }))
-    }
-    const all = (names: readonly string[], why: string, code = "TSL-E314") => Object.fromEntries(names.map((name) => [name, [code, why]]))
-    expect(answersOf(`${DIR}/refused.ts`)).toEqual({
-      ...all(["sharedUnknown", "sharedByKey", "sharedByCast", "severalLeft", "sharedInLambda", "SHARED_IN_CONSTANT"], "unknown"),
-      ...all(["handedOut", "handedOutRecord"], "handed out", "TSL-E300"),
-      ...all(["aliased", "closure", "reassigned", "fixed", "parameter", "nested"], "aliased"),
-    })
-    expect(answersOf(`${DIR}/no-field.ts`)).toEqual(all(["noField", "noFieldOfVariant"], "unknown"))
-    // Every write the emission does not carry is counted, and the first is named.
-    expect(program.diagnostics.find((d) => d.message.includes(`\`s.n\` is assigned in place`) && d.message.includes("(and 1 more in this declaration)"))).toBeDefined()
   })
 })
