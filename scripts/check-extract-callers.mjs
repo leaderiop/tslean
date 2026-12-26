@@ -53,6 +53,11 @@ export const ALLOWLIST = Object.freeze([
       "T-P6-363: the writer of the recorded TSIR opens the untyped door for a request marked `illTyped` alone, after the type-valid door has refused the same project, and fails when it has not; the test file that asks is held to this list like an importer",
   },
   {
+    file: "scripts/lib/output-worker.mjs",
+    reason:
+      "T-P6-390: the comparison of the outputs of every fixture program with those of another commit; 61 of its 603 programs are ones TypeScript rejects on purpose, which the tests of the front end lower through the untyped door. Through the type-valid door a change of what comes out of them would be reported as no change. It keeps their project errors in the outcome, and nothing is verified or claimed from what it reads",
+  },
+  {
     file: "tests/recorded-tsir-fresh.test.ts",
     reason:
       "T-P6-363: the test of that writer: it asks for an ill-typed program to show that `illTyped` gives the untyped answer for one TypeScript rejects and is an error for one it accepts",

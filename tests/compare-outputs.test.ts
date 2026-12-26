@@ -278,15 +278,16 @@ describe("a result is used again only when nothing that made it changed", () => 
 
   it("the worktree's text of a file is never read for a commit", async () => {
     const base = git("rev-parse", "HEAD")
-    put("fixtures/shared/one.ts", "one ünï\n")
-    fixture(A, 'import "../../../../../fixtures/shared/one.ts"\n')
+    put("fixtures/shäred/one.ts", "one\n")
+    fixture(A, 'import "../../../../../fixtures/shäred/one.ts"\n')
     const head = commit()
     fixture(A, "a cat\n")
     await compare({ base, head })
-    put("fixtures/shared/one.ts", "two\n")
+    put("fixtures/shäred/one.ts", "two\n")
     const next = commit()
-    fixture(A, 'import "../../../../../fixtures/shared/one.ts"\n')
+    fixture(A, 'import "../../../../../fixtures/shäred/one.ts"\n')
     expect((await compare({ base: head, head: next })).changed).toMatchObject([{ program: `${A}/tsconfig.json` }])
+    expect(await ran({ base: head, head: next })).toEqual([0, 0])
   })
 
   it("a program is made again when a fixture it leads to changes, however long the way", async () => {
