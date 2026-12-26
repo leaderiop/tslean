@@ -9,7 +9,7 @@
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.46 (2026-12-26): CCR-EL-412 — T-P6-300 (TSL-S2) adds *A tuple is no list* to §1 and asks for it in §4a: a member of `Array` that writes its receiver is refused `TSL-E313` on a tuple (a local builder, the element it takes, an entry of a map, a temporary). It was emitted as a list update that the length and the members, read from the type, did not see. |
+> | Change History | 1.46 (2026-12-26): CCR-EL-412 — T-P6-300 (TSL-S2) adds *A tuple is no list* to §1 and asks for it in §4a: a member of `Array` that writes its receiver is refused `TSL-E313` on a tuple (a local builder, the element it takes, an entry of a map, a temporary), optional or not; an optional array stays one. The write-back of a map entry needs an entry known to be there. It was emitted as a list update that the length and the members, read from the type, did not see. |
 > | Change History | 1.45 (2026-12-26): CCR-EL-409 — T-P6-294 (TSL-S2) adds *Writable storage* to §1 and asks for it in §4a: a value that `Object.freeze`, `Object.seal` or `Object.preventExtensions` returned is fresh, but not storage the program can still extend and write, so a write of it is refused `TSL-E313` (a local builder it initialises, a temporary, an array stored in a map entry, the result of a user function that returns one). It was emitted as an update that completes where JavaScript throws a `TypeError`. A `Map`, a `Set` and a `Date` are updated in an internal slot, which no integrity level reaches: they stay admitted. |
 > | Change History | 1.44 (2026-12-25): CCR-EL-394 — T-P6-178 (TSL-C3; EL-COMP-018 revision 1.10) admits in §6 *Records with no tag* the presence test `"date" in x` and the read of the field it, an assignment or a type predicate narrows, each with a located `a:realm.6` reliance unless the value is exact. The narrowed value itself stays `TSL-E305`, in an object spread too. |
 > | Change History | 1.43 (2026-12-25): CCR-EL-393 — T-P6-195 (TSL-C3) admits in §4a, *The write-back of a map entry*, a key of a string enum or of a union of string literals beside a key of a primitive type. |
@@ -108,8 +108,10 @@ JavaScript counterexample showing what the functional model would get wrong with
   moves members has no update that a later read would see (`const t: [number[]] = [[1, 2]]; t.pop();
   t.length` is 0 in JavaScript and 1 by the type). A member of `Array` that writes its receiver
   (`push`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`, `fill`, `copyWithin`) is admitted
-  only on an operand whose TSIR type is `array`, fresh or not; on a tuple it is `TSL-E313`, which
-  says so. `Object.freeze`, `seal`, `preventExtensions`, and `Object.assign` of a tuple of the same
+  only on an operand whose TSIR type is `array`, or an `option` of one, fresh or not; on a tuple, or
+  an `option` of one, it is `TSL-E313`, which says so. The type is judged under its `option`
+  because `xs?.push(v)` writes the array where there is one and does nothing where there is none,
+  whichever of `undefined` and `null` stands for none. `Object.freeze`, `seal`, `preventExtensions`, and `Object.assign` of a tuple of the same
   type, keep the length and the type of each member, and are not concerned.
 - **Uniquely owned** — fresh storage that holds no value another name, or the outside,
   reaches: no local, parameter or capture it holds, no value of unknown origin (a call
@@ -245,7 +247,7 @@ array, `Date`, `DataView`, `ArrayBuffer` writers; iterator advance; and the stat
 mutated operand is the FIRST argument) is admitted only when the mutated operand is
 **fresh storage** (§1; the older text called it a *fresh temporary*), and writable storage (§1)
 unless the member is itself `Object.freeze`, `seal` or `preventExtensions`, which succeed on a
-restricted object, and an array where the member is one of `Array` (§1, *A tuple is no list*): an expression that allocates
+restricted object, and an array or an optional one where the member is one of `Array` (§1, *A tuple is no list*): an expression that allocates
 the value the call mutates, or is it, so no name, parameter, field or other expression can observe
 the update. The table is
 the built-in catalogue (`packages/tsir/src/builtins/`, the `facts.writes` of each row), checked member by member against the TypeScript
@@ -280,7 +282,7 @@ admitted, and emitted as a rebinding of that local (`out.push(x)` is `out := out
 or a `try`'s state like any assigned local), when all of these hold:
 
 - the call is a statement (its result is not used) and its member is one of `Array#push` (on a local
-  whose type is an array: a tuple is no builder, §1), `unshift`, `pop`, `shift`, `splice` (T-P2-139,
+  whose type is an array, or an optional one, `t?.push(v)`: a tuple is no builder, optional or not, §1), `unshift`, `pop`, `shift`, `splice` (T-P2-139,
   with the arguments *The splice rebinding* states),
   `Map#set`, `delete`, `clear`, `Set#add`, `delete`, `clear` (the members whose update the value
   model has: `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`);
@@ -323,7 +325,9 @@ of its result (the removed elements: `const removed = out.splice(0, 1)`).
 
 *The write-back of a map entry.* `const e = m.get(k); … e.push(v)` writes the array STORED in
 `m`. It is admitted, and lowered to the update of the map, `m.set(k, [...e, v])` (`[v, ...e]`
-for `unshift`), when `e` is an array and no tuple (§1), `m` is such a builder, initialised by `new Map()` with every value it is
+for `unshift`), when `e` is an array and no tuple (§1), known to be there where
+it is written (`e?.push(v)` on an entry that may be absent does nothing in JavaScript, and the `set`
+would add an entry: `TSL-E313`), `m` is such a builder, initialised by `new Map()` with every value it is
 given by `set` writable storage (§1), and no value of `m` can reach another name: every `m.get` of the body
 initialises a local that is itself only tested against `undefined` and written back, and `m` is
 otherwise only the receiver of a built-in that hands out no stored value and takes no callback

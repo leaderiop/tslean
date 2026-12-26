@@ -23,6 +23,9 @@ const WRITES: Readonly<Record<string, readonly [readonly unknown[], unknown]>> =
   throughOptional: [[], 0], throughChain: [[], 0], throughCast: [[], 0], throughConditional: [[true], 0], throughName: [[], 0],
   throughParameter: [[[[1, 2]]], 0], throughLoop: [[1], 0], throughLambda: [[[1, 2]], [0, 0]], throughTest: [[], 0],
   throughSort: [[], 0], throughResult: [[], 0], throughMapEntry: [["k"], 1],
+  optionalPop: [[], 0], optionalTaken: [[], 0], optionalPush: [[], 2], nullablePop: [[], 0], nullishPop: [[], 0],
+  optionalTemporary: [[], 1], nullableTemporary: [[], 1], optionalParameter: [[[[1, 2]]], 0],
+  arrayParameter: [[[4]], 2], arrayField: [[{ xs: [4] }], 2], arrayConditional: [[true], 2], absentEntry: [["b"], 1], absentEntryNull: [["b"], 1],
   temporaryPop: [[], 2], temporaryPush: [[], 2], temporaryReverse: [[], 2], temporarySort: [[], 1], temporaryFill: [[], 1],
 }
 /** Extracted, and what Node returns. */
@@ -30,11 +33,15 @@ const ACCEPTED: Readonly<Record<string, readonly [readonly unknown[], unknown]>>
   readMember: [[], 4], readMembers: [[], true], readCopy: [[], 1], popCopy: [[], 3], popSpread: [[], 1], sealTuple: [[], 1], assignTuple: [[], 3],
   inferred: [[], 0], inferredTaken: [[], 0], annotated: [[], 1], named: [[], 1], optional: [[], 2], ofRest: [[], 1], ofTuples: [[], 1],
   temporaryArray: [[], 2], mapEntry: [["k"], new Map([["k", [2]]])],
+  optionalSlice: [[[4]], 2], nullableSlice: [[[4]], 7], optionalResult: [[], 5], optionalResultTaken: [[], 6], optionalSplice: [[[4, 5]], 5],
+  optionalCast: [[], 2], nullableCast: [[], 2], nullishCast: [[], 2], optionalSort: [[[3, 2]], 2], optionalReverse: [[[3, 2]], [2, 3]],
+  entrySort: [[new Map([["a", [3, 2]]])], [2, 3]], entryFilterSort: [[new Map([["a", [3, 1, 2]]])], [2, 3]], entryPresent: [["k"], new Map([["k", [2]]])],
 }
 /** Refused under another code: an assignment in place, or a type the mapper does not take. */
 const OTHER: Readonly<Record<string, string>> = {
   throughIndex: "TSL-E314", throughLength: "TSL-E314",
   optionalMember: "TSL-E115", restMember: "TSL-E115", subclass: "TSL-E104", subclassTemporary: "TSL-E104",
+  optionalSubclass: "TSL-E104", optionalOptionalMember: "TSL-E115",
 }
 
 describe("T-P6-300 a write in place on a tuple (TSL-E313)", () => {
@@ -79,6 +86,10 @@ describe("T-P6-300 a write in place on a tuple (TSL-E313)", () => {
     expect(at("temporaryPush").map((d) => d.message)).toEqual([expect.stringContaining(`\`Array#push\` mutates its receiver, a fresh value, ${tuple}`)])
     // The write goes through a second name, whose type is an array: the general reason.
     expect(at("throughName").map((d) => d.message)).toEqual([expect.not.stringContaining(tuple)])
+    // An optional tuple is one; an optional array is not, and says who holds it.
+    for (const name of ["optionalPop", "nullablePop", "nullishPop"]) expect(at(name).map((d) => d.message), name).toEqual([expect.stringContaining(`the local \`t\`, ${tuple}`)])
+    const held = { arrayParameter: "the parameter `xs`", arrayField: "the field `xs` of the parameter `r`", arrayConditional: "a library constant", absentEntry: "the local `e`", absentEntryNull: "the local `e`" }
+    for (const [name, who] of Object.entries(held)) expect(at(name).map((d) => d.message), name).toEqual([expect.stringContaining(`${who}; the value semantics cannot carry that update`)])
   })
 })
 
@@ -86,17 +97,22 @@ describe("T-P6-300 every member of the catalogue that writes an array, on a list
   const span = { file: "input.ts", start: 0, end: 1, line: 1, column: 1 }
   const num: TsirType = { k: "num" }
   const list: TsirType = { k: "array", elem: num, readonly: false }
-  const tuples: readonly TsirType[] = [{ k: "tuple", elems: [num], readonly: false }, { k: "tuple", elems: [list], readonly: false }, { k: "tuple", elems: [num, num], readonly: false }]
+  const optional = (some: TsirType): readonly TsirType[] => (["undef", "null", "both"] as const).map((none) => ({ k: "option", some, none }))
+  const lists: readonly TsirType[] = [list, ...optional(list)]
+  const tuples = ([[num], [list], [num, num]] as const).flatMap((elems): readonly TsirType[] => {
+    const tuple: TsirType = { k: "tuple", elems, readonly: false }
+    return [tuple, ...optional(tuple)]
+  })
   const literal = (type: TsirType): TsirExpr => ({ k: "array", items: [], type, span })
   const one: TsirExpr = { k: "lit", value: 1, type: num, span }
   const written = (ext: string, receiver: TsirExpr): TsirExpr => ({ k: "extCall", ext: ext as never, receiver, args: [one], type: num, span })
   const writers = catalogueRows().filter(({ ref, facts }) => ref.owner === "Array" && facts.writes !== null)
 
-  it("a write of a fresh value: accepted on a list, refused on a tuple", () => {
+  it("a write of a fresh value: accepted on a list, refused on a tuple, optional or not", () => {
     expect(writers.map(({ ref }) => ref.member).sort()).toEqual(["copyWithin", "fill", "pop", "push", "reverse", "shift", "sort", "splice", "unshift"])
     for (const { ref } of writers) {
       const write = (type: TsirType): TsirExpr => written(`x:es/Array#prototype.${ref.member}`, literal(type))
-      expect(findReceiverMutations(write(list)), ref.member).toEqual([])
+      for (const type of lists) expect(findReceiverMutations(write(type)), ref.member).toEqual([])
       for (const type of tuples) expect(findReceiverMutations(write(type)), ref.member).toMatchObject([{ fixed: true, restricted: false }])
     }
   })
@@ -111,10 +127,20 @@ describe("T-P6-300 every member of the catalogue that writes an array, on a list
         ]
         return admittedLocalBuilders(body).has(update)
       }
-      expect(admitted(list, false), ref.member).toBe(true)
-      expect(admitted(list, true), ref.member).toBe(ref.member === "pop" || ref.member === "shift")
+      for (const type of lists) {
+        expect(admitted(type, false), ref.member).toBe(true)
+        expect(admitted(type, true), ref.member).toBe(ref.member === "pop" || ref.member === "shift")
+      }
       for (const type of tuples) for (const taken of [false, true]) expect(admitted(type, taken), ref.member).toBe(false)
     }
+  })
+
+  it("a type the mapper refused is left to its own code, under an option too", () => {
+    const refused = { code: "TSL-E104", category: "error", message: "a refused type", span } as unknown as TsirType
+    const push = (type: TsirType) => findReceiverMutations(written("x:es/Array#prototype.push", literal(type)))
+    for (const type of [refused, ...optional(refused)]) expect(push(type)).toEqual([])
+    // Any other type that is no array is refused, whatever it is.
+    for (const type of [num, ...optional(num)]) expect(push(type)).toMatchObject([{ fixed: true }])
   })
 
   it("an update of a map, a set or a date is not asked for a list, and neither is a static that keeps the members", () => {

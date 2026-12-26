@@ -50,21 +50,24 @@ export interface ReceiverMutation {
   readonly what: string
   /** The operand is fresh storage, or a local that holds one, which a call restricted (`Object.seal([1])`, T-P6-294). */
   readonly restricted: boolean
-  /** The call updates a list and the operand is none by its type: a tuple (T-P6-300). */
+  /** The call updates a list and the operand is none by its type: a tuple, optional or not (T-P6-300). */
   readonly fixed: boolean
 }
 
 /** Whether the value model has the update `write` makes, by the type of its operand (T-P6-300). A member of `Array` that
  * writes its receiver changes the elements of a LIST, and only an `array` is one. A tuple is a product: its length and the
  * place of each member are read from its type, so no update of the value reaches them (`const t: [number[]] = [[1, 2]];
- * t.pop(); return t.length` returned 1, and the update dropped an element of the only member). Every type but `array` is
- * taken for one, so a new kind is refused until it has an update. A type the mapper refused is the exception: the
- * lowering refuses its declaration right after this check, and names that cause (`findEmbeddedDiagnostic`). The writers
- * of every other owner keep the shape of what they write. */
+ * t.pop(); return t.length` returned 1, and the update dropped an element of the only member). The type is judged under
+ * its `option`: `xs?.push(1)` writes the array where there is one and nothing where there is none, whichever of
+ * `undefined` and `null` stands for none, so an optional array is a list and an optional tuple is not. Every type but
+ * `array` is taken for a tuple, so a new kind is refused until it has an update. A type the mapper refused is the
+ * exception: the lowering refuses its declaration right after this check, and names that cause
+ * (`findEmbeddedDiagnostic`). The writers of every other owner keep the shape of what they write. */
 function updatesAList(write: WriteCall): boolean {
   if (write.ref.owner !== "Array" || write.operand === null) return true
   const { type } = write.operand
-  return type.k === "array" || "code" in type
+  const held = type.k === "option" ? type.some : type
+  return held.k === "array" || "code" in held
 }
 
 /** The lowering's reading of a user call's result (T-P6-75): it judges one declaration before the program is whole, so
@@ -440,8 +443,8 @@ function isReceiverRead(expr: TsirExpr): boolean {
 /** The receiver-mutating calls of `body` that need no refusal (T-P2-31, spec 007 §2/§3/§4a): the update of an OWNED,
  * NON-ESCAPING local builder, which the translator emits as a rebinding (`out := out ++ [x]`,
  * `groups := JsMap.set groups k v`). A call is admitted when it is a STATEMENT (its result is discarded) of a member of
- * {@link REBINDABLE_MEMBERS} whose receiver is a bare local `x`, an array where the member is one of `Array`
- * ({@link updatesAList}: a tuple is no builder, T-P6-300), that is
+ * {@link REBINDABLE_MEMBERS} whose receiver is a bare local `x`, an array or an optional one where the member is one
+ * of `Array` ({@link updatesAList}: a tuple is no builder, T-P6-300), that is
  *
  * - declared in the function body itself, or in the block body of a lambda (T-P2-140: each lambda body is its own frame,
  *   judged exactly as the function body is; not in a `genBlock`), by a `let` or `const` whose initialiser is fresh
@@ -630,11 +633,12 @@ function mapGetOf(s: TsirStmt, decls: DeclTable): { readonly e: string; readonly
   return { e: String(s.id), map, key, call: init }
 }
 
-/** The write-back statements of `e`, an array: `e.push(…)`/`e.unshift(…)` as statements. */
+/** The write-back statements of `e`, an array that is there: `e.push(…)`/`e.unshift(…)` as statements. An entry that may
+ * be absent (`e?.push(v)`, T-P6-300) has none: the call does nothing on it, and `m.set(k, [...e, v])` would add one. */
 function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
   if (s.k !== "expr") return undefined
   const write = writeCallOf(s.expr)
-  if (write === undefined || write.indirect === true || write.target !== "receiver" || !updatesAList(write) || localOf(write.operand) !== e) return undefined
+  if (write === undefined || write.indirect === true || write.target !== "receiver" || !updatesAList(write) || localOf(write.operand) !== e || write.operand?.type.k === "option") return undefined
   return write.ref.owner === "Array" && (write.ref.member === "push" || write.ref.member === "unshift") ? (s.expr as CallNode) : undefined
 }
 
@@ -662,8 +666,8 @@ function writeBackOf(s: TsirStmt, e: string): CallNode | undefined {
  *   `m.values()`), a `get` kept in another local (`const saved = m.get(k)`, returned or read later), or any other
  *   occurrence of `m` rejects the map: each can give a stored array a second holder, which sees JavaScript's in-place
  *   push but not the rewrite's new array;
- * - `e` is used only in tests against `undefined` and as the receiver of `e.push(…)` / `e.unshift(…)` statements, all in
- *   the function body, never in a lambda;
+ * - `e` is used only in tests against `undefined` and as the receiver of `e.push(…)` / `e.unshift(…)` statements where
+ *   its type says it is there ({@link writeBackOf}), all in the function body, never in a lambda;
  * - after `e`'s declaration, on every path, at most one push of `e` runs and no statement that can write `m` (directly
  *   or through another such local) precedes it: the rebuilt entry starts from `e`, the value the get read. A second
  *   push, a push after a write of `m`, or a push in a loop, `switch` or `try` (which may run it twice, or after such a
