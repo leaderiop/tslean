@@ -3,7 +3,7 @@ id: T-P6-309
 title: "The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test"
 phase: P6
 lane: evidence
-status: review
+status: in-progress
 owner: wf194-impl-T-P6-309
 claimed_at: 2026-12-26T12:31Z
 size: L
@@ -78,3 +78,16 @@ The false results of the study sit beside the classic unsound programs, not in t
 - Deviations: none
 - Open: 97 programs are wrong today, each under its open task: T-P6-293 (20), T-P6-297 (8), T-P6-298 (1), T-P6-301 (12), T-P6-302 (29), T-P6-303 (11), T-P6-308 (3), T-P6-243 (12), T-P6-296 (1, Lean rejects it). No defect without a task was found.
 - Next: **the implementer or the reviewer of each of these tasks takes its rows out of `expected-failures.json` in the same merge**: the test fails while a right program is listed, and while a closed task is. Their `touches` need that file. Measured on a throwaway merge of the branches of T-P6-293, T-P6-297 and T-P6-301 as they stood at 14:00Z: all 40 of their programs are right. The local branch `tmp-309-try` is that throwaway merge: `git branch -d` refuses it, and `-D` is not mine to use; it holds nothing to keep. A new program goes into `src/`, a declaration a line, and an accepted function with a parameter needs a call in `outside/callers.ts`.
+
+### 2026-12-26T14:48Z · wf194-rev-T-P6-309 · review → in-progress (changes requested)
+- Finding (one; it blocks the merge):
+  - [ ] `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 1, 4522 passed, 1 failed: `packages/translate/test/name-capture.test.ts` > "over every translator fixture": `src/h19.ts «lit__lit("a")»: free identifier «lit__lit("")» is not source, invented, closed or vocabulary`. It is not a load flake: the new fixture causes it (it runs over every directory of `packages/translate/test/fixtures`), so `main` would be red after the merge. The emitted Lean is right. The validator is wrong: `tokens()` empties each string literal before it reads names, so also the `"a"` inside the quoted name of the instance `lit<"a">`. Do not take `lit` out of `h19.ts` and do not exempt the directory. Read the text in one pass in which `«…»` is a token of its own, as `unquoted` in `packages/translate/test/support/core-heads.ts` does (reuse that reader if it fits), in `tokens()` and in `binders()`, whose comment pattern cuts a name that holds `--` the same way. Add rows for a quoted name that holds a string, one that holds `--`, a string that holds `--`, and a wrong name that is still reported. `name-capture.test.ts` is not in `touches` on `main`: amend first (PROTOCOL §6 step 3); no active task held it when I looked. A one-pass `tokens()` tried in the worktree and taken back: `npx vitest run packages/translate/test/name-capture.test.ts` → exit 0, 7 passed.
+- Added by the reviewer (test rows only, `unsound-programs.test.ts`): three mutants survived the 15 tests, each has its row now.
+  - `alone: undefined` for every row (the whole run alone lost), and `alone: together.get(…)` → "each program has a run of its own beside the run with the others"
+  - `outcomeKey` without the refusal code or the fault → two rows in "a function that is refused, or answers, only when it is alone is a fault"
+  - `reachOf` that reaches everything, or every import → "reaches what its statements name, through the imports they use, and nothing else"
+- Mutations: 20 applied, 19 killed on the final tests. Judge, slice, list and callers: 17 of 17. Packages: the provisional `TSL-E313` off in `extract.ts` and the failure of `stmt.ts` replaced by a default, both killed; `lt` emitted as `le` survives, and may: no program here is about the order of numbers.
+- Checked and good: the 670 exported declarations of the study's probe directory are all here with the same text (two files renamed); 551 rows, the 97 expected failures are the faults their tasks describe (read for 243, 296, 297, 298, 303 and 308); no answer of an external that the search cannot give counts as a pass (`none` is no `fail`); trackers untouched; diff inside `touches`.
+- Gate on the tree rebased on 3d001d7c3: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-309`, the three spec checks → exit 0; the static steps of §9.2 rule 3 → exit 3 (their pass); the source guards → exit 0, 267 passed; the 8 named files with `test-tree-purity`, `check-dod-table` and `step-record` → exit 0, 487 passed; the four tests of the check runner and its steps → exit 0, 118 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 89-unsound-programs` → exit 0, 17 passed (78 s alone); `packages/translate` → exit 1, above.
+- Next review: the diff of the fix, `name-capture.test.ts` and its mutants, then the gate once. If T-P6-243, T-P6-293, T-P6-297 or T-P6-301 merges first, its rows leave `expected-failures.json` here in the rebase.
+- Baseline-only: no
