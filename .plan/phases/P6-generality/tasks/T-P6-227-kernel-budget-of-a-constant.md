@@ -3,7 +3,7 @@ id: T-P6-227
 title: "The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf185-impl-T-P6-227
 claimed_at: 2026-12-26T00:21Z
 size: M
@@ -212,3 +212,27 @@ export const SECOND: number = size(N, FIRST)
 - Mutations: 19 of my own (18 in `model-run.ts` over the seven files, 1 in `funs.ts`, `TSL_LEAN_PROBE=skip`), all killed.
 - Read and accepted: the depths per operation and per form, `SETTLED`, `choose`, the `logic` and `cond` forms, `Seeds.seeds`, the `ownRead` clean-up, the resolution of the rebase.
 - Scripts kept, in the worktree: `.tmp/rev2/` (`mini.mjs` is the case above; `edge.mjs` with `a` to `g`: `BL=650 BLOCKS=2 MAX=1300 PLAIN=1 PAR=5 CHUNK=3 node --experimental-strip-types .tmp/rev2/edge.mjs d`).
+
+### 2026-12-26T07:23Z · wf185-impl-T-P6-227 · in-progress → review
+- Did: F7 and F8. The depth of a constant's own run is kept (`Run.constantValue`, `runConstant`) and counts where the constant is read: below what the reader puts off on it, constant after constant.
+- F7, the rule. It is finer than the one tried in review. A value carries what is put off on it and, while it is the constant itself (its name, a local, a parameter), the depth of that constant's run (`Held.unread`). Three things can follow:
+  - An operation that looks at it to go on has it evaluated there, at the depth of the statement, and only what is put off on its VALUE stays. These are the ones whose Lean definition matches on the operand in the monad: `%`, the comparisons of numbers, `Math.max`, `min`, `abs`, `sign` and the roundings on the kind of a number; a `for…of` and `map`, `filter`, `find`, `some`, `every`, `reduce` on the list.
+  - An operation that settles its operand leaves nothing, as before.
+  - Any other operation, and any value that holds the constant (a list, a record, a choice, a result), keeps the whole run below it. `-C` is one: `JsNum.neg` answers `pure (flip a)` and does not look.
+- `Math.abs` over a constant is emitted up to 797 iterations again, where the rule tried in review stopped at 105.
+- Measured, plain `lean` 4.34.0, budget at 7000 in place of 5600, each constant at the largest size emitted: 0 rejected in all of these.
+  - 217 forms: 13 numbers, 7 lists and 5 texts read from constants, by looking and by other loops; every list form over chains of up to four constants. 215 accepted; the other 2 are refused at every size, for their depth.
+  - The review's sets `a`, `b`, `c`, `d`, `g` (58 forms, `a` and `b` with the 2000 texts included): 53 accepted, 5 refused. Set `e`: 49 of 57 accepted, 8 with no emission.
+  - 520 generated chains of two or three constants, each a loop of random expressions over numbers, booleans, texts and lists that starts from or reads the constant before: 488 accepted, 32 with no emission or refused. 362 of them are within 100 of the budget.
+- What it costs: a constant that sits in a list, a record or a choice, or that is given to `slice`, `concat` or `sort`, counts whole even where Lean evaluates it early; so does a second read of a constant the kernel has by then. A refusal without need, never a failed module.
+- F8. `input.ts` has eight forms at their edge and `refused.ts` the next size: a constant trimmed (108), appended to (388), read through a function (108), searched for in a list (151), negated (978), looked at (797), gone through (791), and a chain of three constants (56). `constantFar` (300 trims over a constant of 200) is `(kernel) deep recursion detected` in the control. With the rows of the count, 29 tests more. The DEPTH comment, the `TSL-E502` row and its history say that a constant is evaluated where it is read.
+- Red before: with the `model-run.ts` of the last review, 22 tests of the task file fail.
+- Acceptance (tree rebased onto `main` f0538c9b8, no conflict):
+  - `npx vitest run` of the task test, every test file that names the run or `TSL-E502`, the source guards and `tests/vitest-projects.test.ts` → exit 0, 55 files, 1706 passed. The task test alone, uncached, real Lean included → exit 0 (199 passed, before the last two rows, which run no Lean).
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0; `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-tokens`, `gen-lean-grids` with `--check` → exit 0
+  - Mutants: 57 applied to the changed lines and rows (task test without the Lean rows), 57 killed. The first run left 11 alive and the second one; rows were added for them.
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` → exit 0
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Also: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-227`, `check-lean-axioms.mjs TsLean` → exit 0; the 17 static steps of §9.2 → exit 3 (its pass), all ok; `packages/cli/test/verify.test.ts` → exit 0 (the digest does not move).
+- Hubs: none held. Deviations: no whole package suite and no full check (§9.2).
+- Probes kept, in the worktree: `.tmp/rev2/h.mjs`, `i.mjs` (the forms) and `r.mjs` (the generator, `SEED` and `COUNT`), run with `edge.mjs` as in the last entry; `.tmp/mut7.py` (the mutants).

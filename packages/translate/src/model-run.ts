@@ -768,7 +768,7 @@ function converts(from: TsirType, to: TsirType, home: TsirFunction | TsirConst, 
   return !(conversion(from, to, { rule: "self", path: "", calling: true }, questionScope(home, program, lean, new Map())) instanceof TranslatorRefusal)
 }
 
-/** How deep the kernel nests to evaluate a value (`DEPTH` above). */
+/** How deep the kernel nests on a value (`DEPTH` above). */
 interface Held {
   /** The operations put off on it. */
   readonly deferred: number
@@ -781,7 +781,7 @@ interface Cell {
   v: Value
   /** The declared type, for the narrowing of an optional local read at its value type. */
   readonly t: TsirType | undefined
-  /** How deep the kernel nests to evaluate the value. */
+  /** How deep the kernel nests on the value. */
   held: Held
 }
 
@@ -941,7 +941,7 @@ class Run {
     this.unread = held.unread
   }
 
-  /** What `run` answers, and how deep the kernel nests to evaluate it; the value in hand stays the one before. */
+  /** What `run` answers, and how deep the kernel nests on it; the value in hand stays the one before. */
   apart<T>(run: () => T): readonly [T, Held] {
     const before = this.held()
     this.hold(NOTHING)
@@ -1109,7 +1109,7 @@ class Run {
     return { k: "fn", params: fn.params, body: fn.body, scope: new Scope(null, fn), result: fn.result }
   }
 
-  /** The call of `f`, `held` saying how deep the kernel nests to evaluate each argument. */
+  /** The call of `f`, `held` saying how deep the kernel nests on each argument. */
   call(f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Value {
     this.spend(NODE_COST)
     const inner: Frame = { depth: fr.depth + FRAME_DEPTH }
