@@ -88,6 +88,13 @@ describe("externalOperands (T-P6-293)", () => {
     expect(receiverOf("x:es/Array#prototype.join", list({ k: "lib", model: "lib:ts/unknown", args: [] } as unknown as TsirType))).toEqual({ lost: "uninterpreted" })
   })
 
+  it("a predicate of numbers has one answer for every fraction, so its operand is only carried", () => {
+    for (const ext of ["x:es/NumberConstructor#isSafeInteger", "x:es/NumberConstructor#isInteger", "x:es/NumberConstructor#isNaN", "x:es/NumberConstructor#isFinite", "x:es/globalThis#isNaN", "x:es/globalThis#isFinite"]) {
+      expect(judged(ext, null, variable(NUM)).args, ext).toEqual([{ check: { k: "none" } }])
+    }
+    expect(judged("x:es/NumberConstructor#parseInt", null, variable(NUM)).args).toEqual([{ check: { k: "num", sign: false } }])
+  })
+
   it("a callback is run on the calls the member can make; one whose calls are not known is lost", () => {
     const callback = (params: number, result: TsirType = BOOL, rest = false) => variable({ k: "fn", params: Array.from({ length: params }, () => NUM), result, ...(rest ? { rest } : {}) } as unknown as TsirType)
     const xs = variable(list(NUM))

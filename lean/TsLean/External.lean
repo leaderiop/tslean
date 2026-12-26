@@ -32,15 +32,15 @@ no value in the model (ADR-EL-008). -/
 def whole (a : JsNum) : JsResult ε Unit :=
   match a with
   | .frac => failModel .nonIntegral
-  | _ => pure ()
+  | .int _ | .nan | .posInf | .negInf => pure ()
 
 /-- A number whose sign the member reads also at zero (`toLocaleString`,
 `Math.atan2`): the model folds the two zeros. -/
 def signed (a : JsNum) : JsResult ε Unit :=
   match a with
   | .frac => failModel .nonIntegral
-  | .int 0 => failModel .signOfZero
-  | _ => pure ()
+  | .int i => if i = 0 then failModel .signOfZero else pure ()
+  | .nan | .posInf | .negInf => pure ()
 
 /-- Each element of a list, in order. -/
 def each (check : α → JsResult ε Unit) : List α → JsResult ε Unit

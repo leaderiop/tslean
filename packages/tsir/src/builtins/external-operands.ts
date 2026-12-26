@@ -107,10 +107,14 @@ const GROUPS: ReadonlyArray<readonly [owner: string, members: string, reads: Rea
   // §21.1.3.2, .3, .5, .6: both zeros print alike; an integer number of digits or a radix.
   ["Number#prototype.", "toExponential toFixed toPrecision toString", { receiver: "text", rest: "value" }],
   ["Number#prototype.", "valueOf", { receiver: "carry" }],
-  ["Number#", "isFinite isInteger isNaN isSafeInteger parseFloat parseInt", { rest: "value" }],
+  // §21.1.2.2, .3, .4, .5: false for what is no number, and one answer for every fraction and for both zeros.
+  ["Number#", "isFinite isInteger isNaN isSafeInteger", { rest: "carry" }],
+  ["Number#", "parseFloat parseInt", { rest: "value" }],
   ["BigInt#prototype.", "toString", { rest: "value" }],
   ["BigInt#", "asIntN asUintN", { rest: "value" }],
-  ["globalThis#", "BigInt isFinite isNaN parseFloat parseInt", { rest: "value" }],
+  ["globalThis#", "BigInt parseFloat parseInt", { rest: "value" }],
+  // §19.2.2, §19.2.3: the same two questions of a number.
+  ["globalThis#", "isFinite isNaN", { rest: "carry" }],
   ["globalThis#", "Number String", { rest: "text" }],
   // §22.1.3: positions and counts are integers.
   ["String#prototype.", "at charAt charCodeAt codePointAt endsWith includes indexOf lastIndexOf padEnd padStart repeat slice startsWith substr substring", { rest: "value" }],
