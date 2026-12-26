@@ -17,6 +17,7 @@ touches:
   - "packages/drt/test/starved-worker.test.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/src/effect.ts"
+  - "packages/drt/src/probe.ts"
   - "packages/drt/src/node-runtime.d.ts"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
