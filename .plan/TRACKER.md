@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 76 |
-| `claimed` | 9 |
+| `todo` | 75 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 0 |
@@ -766,7 +766,7 @@ Sizes: S = 357, M = 280, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-290](phases/P6-generality/tasks/T-P6-290-library-call-by-key.md) | A built-in method called by a string key (`xs["join"](",")`, `Math["floor"](x)`) is refused TSL-E213 | front | S |  | T-P6-235 |  | `todo` | — |
 | [T-P6-291](phases/P6-generality/tasks/T-P6-291-converted-function-binders.md) | A function converted to a type with more parameters is a lambda whose binders have no type, and Lean does not elaborate where no use names them | translate | S |  | T-P6-270 |  | `todo` | — |
 | [T-P6-292](phases/P6-generality/tasks/T-P6-292-worker-that-cannot-be-stopped.md) | A worker that V8 cannot stop keeps the process of the DRT gate alive for ever | drt | M |  | T-P6-281 |  | `todo` | — |
-| [T-P6-293](phases/P6-generality/tasks/T-P6-293-external-over-a-lossy-value.md) | An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved | front | M | ★ | — |  | `todo` | — |
+| [T-P6-293](phases/P6-generality/tasks/T-P6-293-external-over-a-lossy-value.md) | An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved | front | M | ★ | — |  | `claimed` | wf191-impl-T-P6-293 |
 | [T-P6-294](phases/P6-generality/tasks/T-P6-294-sealed-array-is-no-builder.md) | `push`, `pop` and `sort` on a sealed or frozen local array complete in the model, and Node throws | front | S | ★ | — |  | `todo` | — |
 | [T-P6-295](phases/P6-generality/tasks/T-P6-295-unnamed-union-across-modules.md) | A record with a field of an unnamed union (`(string \| number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails | translate | M |  | — |  | `todo` | — |
 | [T-P6-296](phases/P6-generality/tasks/T-P6-296-accepted-programs-lean-rejects.md) | A field read of an `Object.assign({ ...a }, …)` result and a field write on a `let` of a tagged union are emitted, and Lean rejects the project | translate | S |  | T-P6-241 |  | `todo` | — |

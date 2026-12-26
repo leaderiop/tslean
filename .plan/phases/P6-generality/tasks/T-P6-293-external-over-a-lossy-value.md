@@ -3,9 +3,9 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf191-impl-T-P6-293
+claimed_at: 2026-12-26T10:45Z
 size: M
 priority: critical-path
 depends_on: []
@@ -25,7 +25,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-408
 ---
 
 # T-P6-293 — external over a lossy value
