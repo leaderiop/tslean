@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 64 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 596 |
+| `done` | 597 |
 | `dropped` | 20 |
 | **total** | **698** |
 
@@ -710,7 +710,7 @@ Sizes: S = 340, M = 275, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-234](phases/P6-generality/tasks/T-P6-234-concatenation-of-many-parts.md) | A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-222 |  | `claimed` | wf182-impl-T-P6-234 |
 | [T-P6-235](phases/P6-generality/tasks/T-P6-235-library-member-by-key.md) | `xs["length"]`, `s["length"]` and `set["size"]` are extracted as index reads at a string: the emitted Lean does not elaborate | front | S |  | T-P6-206, T-P6-214 |  | `todo` | — |
 | [T-P6-236](phases/P6-generality/tasks/T-P6-236-constant-text-limit.md) | A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it | translate | S |  | T-P6-222, T-P6-227 |  | `todo` | — |
-| [T-P6-237](phases/P6-generality/tasks/T-P6-237-alias-of-an-effect-type.md) | An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>` | front | S |  | — |  | `claimed` | wf185-impl-T-P6-237 |
+| [T-P6-237](phases/P6-generality/tasks/T-P6-237-alias-of-an-effect-type.md) | An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>` | front | S |  | — |  | `done` | wf185-impl-T-P6-237 |
 | [T-P6-238](phases/P6-generality/tasks/T-P6-238-members-of-a-list-of-unknown.md) | `slice`, `at`, `find`, `concat`, `reduce` and the callbacks with an index are refused over a list of `unknown` values | front | M |  | T-P6-215 |  | `todo` | — |
 | [T-P6-239](phases/P6-generality/tasks/T-P6-239-off-kind-reads-of-the-carrier-in-the-translator.md) | The translator re-types reads of an `unknown` element that the front end now types itself | translate | S |  | T-P6-215 |  | `todo` | — |
 | [T-P6-240](phases/P6-generality/tasks/T-P6-240-argument-of-a-port-operation.md) | The argument of a port operation (`port.op(x)`) is not converted to the type the operation takes: Lean rejects the module | translate | S |  | T-P6-223 |  | `done` | wf183-impl-T-P6-240 |
