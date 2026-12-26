@@ -1,0 +1,56 @@
+---
+id: T-P6-358
+title: "A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`)"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/test/recursive-function-given-to-another.test.ts"
+  - "packages/translate/test/fixtures/recursive-function-given-to-another/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-358 — a recursive function that gives itself to another
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf190-impl-T-P6-262, from its probes. Loud (the module does not elaborate), never a wrong value. The same on main.
+
+## Goal
+A recursive function that gives itself to a function of the program is emitted in a form Lean accepts, or is refused where it does so, and the rest of the module elaborates.
+
+## Why
+```ts
+const app = (f: (n: number) => number, n: number): number => f(n)
+const down = (n: number): number => (n <= 0 ? 0 : app(down, n - 1))
+```
+
+`down` is emitted with `partial_fixpoint` and `app down sub_7` in its body. Lean stops with `Could not prove 'down' to be monotone in its recursive calls: Cannot eliminate recursive call 'down' enclosed in app down sub_7`, and the whole module is lost. A callback of a library operation (`xs.map(down)`) has a monotonicity lemma; a function of the program has none.
+
+## Read first
+- `packages/translate/src/funs.ts`: the group of `emitOrder`, `partial_fixpoint`
+- `packages/translate/src/program.ts`: `emitOrder` (its groups are closed over call and value edges)
+- The `partial_fixpoint_monotone` lemmas of `lean/TsLean/**`
+
+## Instructions
+1. Red first: the module above, a mutual recursion through the function given, a lambda that calls the recursive function and is given, one that is named, listed or stored first, a function of another module, and one that a type predicate is asked about (`isNum(down) ? down(n - 1) : 0`).
+2. Prefer an emission: a monotonicity lemma of the function that takes the callback, where that one is not recursive itself. Refuse the rest by a located refusal.
+3. A callback of a library operation keeps its emission.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/recursive-function-given-to-another.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for what is emitted and the rest of each module elaborated by real Lean
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
