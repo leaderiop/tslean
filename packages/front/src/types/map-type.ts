@@ -790,6 +790,8 @@ function recordName(ctx: TypeMapContext, member: TsirType): string {
  * checker gives the literal `[]`. */
 function isEmptyList(ctx: TypeMapContext, part: CheckerType): boolean {
   const facts = ctx.adapter.typeFacts(part)
+  // Both are references; the test costs no question to the checker.
+  if (!facts.has("reference")) return false
   const shape = certain(() => (facts.has("tuple") ? "tuple" : facts.has("array") ? "array" : undefined))
   if (shape === "tuple") return certain(() => ctx.adapter.tupleElements(part))?.length === 0
   if (shape === undefined) return false
@@ -807,7 +809,7 @@ function withoutEmptyLists(ctx: TypeMapContext, members: readonly CheckerType[],
   const checkpoint = checkpointTypeMap(ctx)
   const beside = others.some((part) => {
     const mapped = stringArrayCandidate(ctx, part) ? mapType(ctx, part, at, depth + 1) : undefined
-    return mapped !== undefined && !isDiagnostic(mapped) && mapped.k === "array"
+    return mapped !== undefined && "k" in mapped && mapped.k === "array"
   })
   rollbackTypeMap(ctx, checkpoint)
   return beside ? others : members

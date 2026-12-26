@@ -17,3 +17,5 @@ export function besideTwoArrays(x: number[] | string[] | []): number { return x.
 interface List extends Array<string> { extra?: number }
 export function besideSubclass(x: List | []): number { return x.length }
 export function twoEmpty(x: never[] | []): number { return x.length }
+export function besidePair(x: [number, number] | number[]): number { return x.length }
+export function besideRefused(x: { inner: { orphan: number }; none: [] }[] | []): number { return x.length }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { scanSpecAnnotations } from "../src/specs.ts"
-import { SyntaxKind, certain } from "../src/tsapi.ts"
+import { InfiniteLiteralTypeError, SyntaxKind, certain } from "../src/tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 
@@ -140,8 +140,20 @@ describe("the type of an empty tuple literal has an answer", () => {
     })
   })
 
+  it("read from the node `[]` itself, past `readonly []` and a tuple with a member; no other panic is given it", () => {
+    withProject({ repoRoot: root, tsconfig: `${DIR}/tsconfig.own-promise.json` }, ({ adapter, sourceFiles, errors }) => {
+      expect(errors).toEqual([])
+      const nodes = nodesOf(sourceFiles.find((f) => f.fileName.endsWith("/own-promise.ts"))!)
+      const literal = nodes.find((n) => n.kind === SyntaxKind.ArrayLiteralExpression)!
+      expect(adapter.typeText(certain(() => adapter.typeAt(literal))!)).toBe("[]")
+      const infinite = nodes.find((n) => n.kind === SyntaxKind.NumericLiteral)!
+      expect(() => certain(() => adapter.typeAt(infinite))).toThrow(InfiniteLiteralTypeError)
+    })
+  })
+
   it("but none where the library writes no type `[]`: the declaration is refused, and only it", async () => {
-    const { outcomes } = await extractProgram(`${DIR}/tsconfig.no-promise.json`, { repoRoot: root })
+    const { outcomes, program } = await extractProgram(`${DIR}/tsconfig.no-promise.json`, { repoRoot: root })
+    expect(program.diagnostics.map((d) => d.message)).toEqual([expect.stringContaining("the checker panicked on `typeAt`")])
     expect(outcomes.map((o) => [o.decl.split("#")[1], o.status, ...o.codes])).toEqual([["count", "refused", "TSL-E241"], ["ok", "extracted"]])
   })
 })
@@ -153,12 +165,20 @@ describe("an empty list beside an array", () => {
       written: "extracted", writtenNever: "extracted", optional: "extracted", besideText: "extracted",
       onlyEmpty: "refused TSL-E115", returned: "refused TSL-E115", besideTuple: "refused TSL-E115", besideRecord: "refused TSL-E115",
       besideTwoArrays: "refused TSL-E103", besideSubclass: "refused TSL-E103", twoEmpty: "refused TSL-E103",
+      besidePair: "refused TSL-E103", besideRefused: "refused TSL-E103",
     })
+  })
+
+  it("beside a match array the program has given a member, which is no list, it stays a member", async () => {
+    const { outcomes } = await extractProgram(`${DIR}/tsconfig.augmented.json`, { repoRoot: root })
+    expect(outcomes.filter((o) => o.decl.startsWith("v:")).map((o) => [o.decl.split("#")[1], o.status, ...o.codes])).toEqual([["alone", "refused", "TSL-E104"], ["beside", "refused", "TSL-E104"]])
   })
 
   it("the union is the array itself", async () => {
     const { program } = await extracted()
     const mod = program.modules.find((m) => m.path === `${DIR}/lists.ts`)!
+    // What was mapped to see whether a member is an array leaves no declaration behind when it is none (`besideRefused`).
+    expect(mod.types.map((t) => t.id)).toEqual([expect.stringContaining("StringOrArray")])
     const param = (name: string): unknown => mod.functions.find((f) => f.name === name)?.params[0]?.type
     expect(param("written")).toEqual({ k: "array", elem: { k: "num" }, readonly: false })
     expect(param("writtenNever")).toEqual({ k: "array", elem: { k: "num" }, readonly: false })
