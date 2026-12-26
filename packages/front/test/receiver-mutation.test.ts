@@ -789,9 +789,9 @@ describe("T-P6-296 rebuildUnionWrites", () => {
   })
 
   it("the test-only extraction that keeps what is refused keeps these writes, in place", async () => {
-    const dir = "packages/translate/test/fixtures/accepted-then-rejected"
+    const fixtureDir = "packages/translate/test/fixtures/accepted-then-rejected"
     const writes = async (file: string, name: string) => {
-      const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true, onlyModule: `${dir}/${file}` })
+      const { program } = await extractProgram(`${fixtureDir}/tsconfig.json`, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true, onlyModule: `${fixtureDir}/${file}` })
       return program.modules.flatMap((m) => m.functions).find((f) => f.name === name)?.body.flatMap((s) => (s.k === "assign" ? [s.target.k] : []))
     }
     expect(await writes("input.ts", "own")).toEqual(["field"])
