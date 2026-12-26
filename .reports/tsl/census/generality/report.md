@@ -28,7 +28,7 @@ The gate config of each library (`tsconfig.ts-lean.json`: the strict family, the
 | luxon@4262a38 | controls | on | off | off | on / off | 0 | TSL-E007: 1 | 0 | 0 | 0 |
 | std-semver@f834d02 | scored | on | on | on | off / off | 0 | 0 | implicit `any` of a variable declared without a type <name> an initializer: 2 | 0 | 0 |
 | tempo@e80e7f2 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 4 | 0 |
-| zod@ca42965 | scored | on | off | off | off / off | 0 | 0 | A value typed `any` cannot be verified: 23; `any` reached through another declaration: 2; explicit `any`: 9 | noUncheckedIndexedAccess: 1 | 0 |
+| zod@ca42965 | scored | on | off | off | off / off | 0 | 0 | A value typed `any` cannot be verified: 22; `any` reached through another declaration: 2; explicit `any`: 9 | noUncheckedIndexedAccess: 1 | 0 |
 
 ## Controls (measured, not scored)
 
@@ -44,14 +44,14 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | Code | Declarations | std-semver@f834d02 | tempo@e80e7f2 | zod@ca42965 |
 |---|---:|---:|---:|---:|
 | TSL-E213 | 44 | 2 | 1 | 41 |
-| TSL-E100 | 38 | 2 | 2 | 34 |
 | TSL-E121 | 38 | 0 | 0 | 38 |
+| TSL-E100 | 37 | 2 | 2 | 33 |
 | TSL-E217 | 37 | 29 | 7 | 1 |
 | TSL-E244 | 17 | 2 | 3 | 12 |
 | TSL-E103 | 14 | 1 | 4 | 9 |
 | TSL-E214 | 13 | 5 | 7 | 1 |
+| TSL-E107 | 10 | 0 | 0 | 10 |
 | TSL-E122 | 10 | 0 | 0 | 10 |
-| TSL-E107 | 9 | 0 | 0 | 9 |
 | TSL-E205 | 9 | 5 | 3 | 1 |
 | TSL-E313 | 9 | 1 | 8 | 0 |
 | TSL-E246 | 6 | 0 | 5 | 1 |
@@ -84,7 +84,7 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|
 | 1 | extract | TSL-E107 | class <name> | 43 | 43 | 1 | 0 | 0 | 43 |
 | 2 | extract | TSL-E121 | class <name> has heritage | 36 | 36 | 1 | 0 | 0 | 36 |
-| 3 | extract | TSL-E100 | A value typed `any` cannot be verified | 23 | 23 | 1 | 0 | 0 | 23 |
+| 3 | extract | TSL-E100 | A value typed `any` cannot be verified | 22 | 22 | 1 | 0 | 0 | 22 |
 | 4 | extract | TSL-E100 | explicit `any` | 9 | 9 | 1 | 0 | 0 | 9 |
 | 5 | extract | TSL-E122 | <name> is generic | 8 | 8 | 1 | 0 | 0 | 8 |
 | 6 | extract | TSL-E103 | no common literal tag property | 7 | 7 | 3 | 1 | 3 | 3 |
@@ -106,22 +106,22 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 22 | extract | TSL-E100 | implicit `any` of a variable declared without a type <name> an initializer | 2 | 2 | 1 | 2 | 0 | 0 |
 | 23 | extract | TSL-E103 | union of intersection members | 2 | 2 | 1 | 0 | 0 | 2 |
 | 24 | extract | TSL-E103 | union of primitive members | 2 | 2 | 1 | 0 | 0 | 2 |
-| 25 | extract | TSL-E108 | intersection with a non-object member | 2 | 2 | 1 | 0 | 0 | 2 |
-| 26 | extract | TSL-E121 | class <name> member is a mutable field | 2 | 2 | 1 | 0 | 0 | 2 |
-| 27 | extract | TSL-E122 | class <name> is generic | 2 | 2 | 1 | 0 | 0 | 2 |
-| 28 | extract | TSL-E201 | `in` operator | 2 | 2 | 1 | 0 | 2 | 0 |
-| 29 | extract | TSL-E205 | new Intl.DateTimeFormat | 2 | 2 | 1 | 0 | 2 | 0 |
-| 30 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
-| 31 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
-| 32 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
-| 33 | extract | TSL-E232 | function <name> inside blocks hoist unpredictably | 2 | 2 | 1 | 0 | 2 | 0 |
-| 34 | extract | TSL-E313 | `Date#setDate` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 35 | extract | TSL-E313 | `Date#setFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 36 | extract | TSL-E313 | `Date#setMonth` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 37 | extract | TSL-E313 | `Date#setUTCFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
-| 38 | extract | TSL-E309 | calendarDiff hands the parameter `<name>` to the function <name> `<name>`, whose body is not in the program | 1 | 3 | 1 | 0 | 1 | 0 |
-| 39 | extract | TSL-E103 | union of object, primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
-| 40 | extract | TSL-E107 | Class types are outside the verified subset | 1 | 1 | 1 | 0 | 0 | 1 |
+| 25 | extract | TSL-E107 | Class types are outside the verified subset | 2 | 2 | 1 | 0 | 0 | 2 |
+| 26 | extract | TSL-E108 | intersection with a non-object member | 2 | 2 | 1 | 0 | 0 | 2 |
+| 27 | extract | TSL-E121 | class <name> member is a mutable field | 2 | 2 | 1 | 0 | 0 | 2 |
+| 28 | extract | TSL-E122 | class <name> is generic | 2 | 2 | 1 | 0 | 0 | 2 |
+| 29 | extract | TSL-E201 | `in` operator | 2 | 2 | 1 | 0 | 2 | 0 |
+| 30 | extract | TSL-E205 | new Intl.DateTimeFormat | 2 | 2 | 1 | 0 | 2 | 0 |
+| 31 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
+| 32 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
+| 33 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
+| 34 | extract | TSL-E232 | function <name> inside blocks hoist unpredictably | 2 | 2 | 1 | 0 | 2 | 0 |
+| 35 | extract | TSL-E313 | `Date#setDate` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 36 | extract | TSL-E313 | `Date#setFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 37 | extract | TSL-E313 | `Date#setMonth` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 38 | extract | TSL-E313 | `Date#setUTCFullYear` mutates its receiver, the local `<name>` | 2 | 2 | 1 | 0 | 2 | 0 |
+| 39 | extract | TSL-E309 | calendarDiff hands the parameter `<name>` to the function <name> `<name>`, whose body is not in the program | 1 | 3 | 1 | 0 | 1 | 0 |
+| 40 | extract | TSL-E103 | union of object, primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
 | 41 | extract | TSL-E115 | tuple with a rest member | 1 | 1 | 1 | 0 | 0 | 1 |
 | 42 | extract | TSL-E115 | tuple with an optional member | 1 | 1 | 1 | 0 | 1 | 0 |
 | 43 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |

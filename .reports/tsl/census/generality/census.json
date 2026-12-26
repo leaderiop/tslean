@@ -245,19 +245,19 @@
         }
       },
       {
-        "code": "TSL-E100",
-        "declarations": 38,
-        "libraries": {
-          "std-semver@f834d02": 2,
-          "tempo@e80e7f2": 2,
-          "zod@ca42965": 34
-        }
-      },
-      {
         "code": "TSL-E121",
         "declarations": 38,
         "libraries": {
           "zod@ca42965": 38
+        }
+      },
+      {
+        "code": "TSL-E100",
+        "declarations": 37,
+        "libraries": {
+          "std-semver@f834d02": 2,
+          "tempo@e80e7f2": 2,
+          "zod@ca42965": 33
         }
       },
       {
@@ -297,17 +297,17 @@
         }
       },
       {
-        "code": "TSL-E122",
+        "code": "TSL-E107",
         "declarations": 10,
         "libraries": {
           "zod@ca42965": 10
         }
       },
       {
-        "code": "TSL-E107",
-        "declarations": 9,
+        "code": "TSL-E122",
+        "declarations": 10,
         "libraries": {
-          "zod@ca42965": 9
+          "zod@ca42965": 10
         }
       },
       {
@@ -525,15 +525,15 @@
       "code": "TSL-E100",
       "construct": "A value typed `any` cannot be verified",
       "class": "construct",
-      "declarations": 23,
-      "diagnostics": 23,
+      "declarations": 22,
+      "diagnostics": 22,
       "libraries": {
-        "zod@ca42965": 23
+        "zod@ca42965": 22
       },
       "examples": {
         "zod@ca42965": {
-          "decl": "t:src/ZodError.ts#ZodErrorMap",
-          "message": "union ZodIssueOptionalMessage is refused, member custom, field params: A value typed `any` cannot be verified: `any` reached through another declaration"
+          "decl": "t:src/helpers/parseUtil.ts#ObjectPair",
+          "message": "union UnionDirtyAbortedValid is refused, member dirty, field value: A value typed `any` cannot be verified: explicit `any`"
         }
       },
       "rank": 3
@@ -1014,6 +1014,24 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E107",
+      "construct": "Class types are outside the verified subset",
+      "class": "construct",
+      "declarations": 2,
+      "diagnostics": 2,
+      "libraries": {
+        "zod@ca42965": 2
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "t:src/ZodError.ts#ZodError",
+          "message": "union ZodIssueOptionalMessage is refused, member invalid_union, field unionErrors: Class types are outside the verified subset: class ZodError: TSL-E122 is generic — monomorphization lands in T-P0-19"
+        }
+      },
+      "rank": 25
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E108",
       "construct": "intersection with a non-object member",
       "class": "construct",
@@ -1028,7 +1046,7 @@
           "message": "This intersection is not a merge of object types: intersection with a non-object member"
         }
       },
-      "rank": 25
+      "rank": 26
     },
     {
       "stage": "extract",
@@ -1046,7 +1064,7 @@
           "message": "Class is outside the v0 record+methods shape: class ParseStatus member is a mutable field (value): a write to it mutates the instance (TSL-E311), which a record value does not model"
         }
       },
-      "rank": 26
+      "rank": 27
     },
     {
       "stage": "extract",
@@ -1064,7 +1082,7 @@
           "message": "Generic declaration is outside the verified subset: class ZodError is generic — monomorphization lands in T-P0-19 (its type parameter default T = any does not make it instantiable)"
         }
       },
-      "rank": 27
+      "rank": 28
     },
     {
       "stage": "extract",
@@ -1082,7 +1100,7 @@
           "message": "The `in` operator is outside the verified subset: `in` operator"
         }
       },
-      "rank": 28
+      "rank": 29
     },
     {
       "stage": "extract",
@@ -1100,7 +1118,7 @@
           "message": "Constructor call is outside the registry: new Intl.DateTimeFormat"
         }
       },
-      "rank": 29
+      "rank": 30
     },
     {
       "stage": "extract",
@@ -1118,7 +1136,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: identifier Boolean names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 30
+      "rank": 31
     },
     {
       "stage": "extract",
@@ -1136,7 +1154,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 31
+      "rank": 32
     },
     {
       "stage": "extract",
@@ -1154,7 +1172,7 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 32
+      "rank": 33
     },
     {
       "stage": "extract",
@@ -1172,7 +1190,7 @@
           "message": "Function declaration inside a block: function declarations inside blocks hoist unpredictably — declare at module level (P0-08) or bind an arrow to a const"
         }
       },
-      "rank": 33
+      "rank": 34
     },
     {
       "stage": "extract",
@@ -1190,7 +1208,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setDate` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 34
+      "rank": 35
     },
     {
       "stage": "extract",
@@ -1208,7 +1226,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setFullYear` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 35
+      "rank": 36
     },
     {
       "stage": "extract",
@@ -1226,7 +1244,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setMonth` mutates its receiver, the local `d`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
       },
-      "rank": 36
+      "rank": 37
     },
     {
       "stage": "extract",
@@ -1244,7 +1262,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Date#setUTCFullYear` mutates its receiver, the local `wall`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 37
+      "rank": 38
     },
     {
       "stage": "extract",
@@ -1262,7 +1280,7 @@
           "message": "A call hands a value to an external without the matching contract clause: calendarDiff hands the parameter `current` to the function value `addUnit`, whose body is not in the program: a write by it would not reach the model (spec 007 R-External)"
         }
       },
-      "rank": 38
+      "rank": 39
     },
     {
       "stage": "extract",
@@ -1278,24 +1296,6 @@
         "zod@ca42965": {
           "decl": "t:src/types.ts#ArrayKeys",
           "message": "The union is not discriminated: number | \"at\" | \"concat\" | \"copyWithin\" | \"entries\" | \"every\" | \"fill\" | \"filter\" | \"find\" | \"findIndex\" | \"findLast\" | \"findLastIndex\" | \"flat\" | \"flatMap\" | \"forEach\" | \"includes\" | \"indexOf\" | \"join\" | \"keys\" | \"lastIndexOf\" | \"length\" | \"map\" | \"pop\" | \"push\" | \"reduce\" | \"reduceRight\" | \"reverse\" | \"shift\" | \"slice\" | \"some\" | \"sort\" | \"splice\" | \"toLocaleString\" | \"toReversed\" | \"toSorted\" | \"toSpliced\" | \"toString\" | \"unshift\" | \"values\" | \"with\" | unique symbol | unique symbol"
-        }
-      },
-      "rank": 39
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E107",
-      "construct": "Class types are outside the verified subset",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "zod@ca42965": {
-          "decl": "t:src/ZodError.ts#ZodError",
-          "message": "union ZodIssueOptionalMessage is refused, member invalid_union, field unionErrors: Class types are outside the verified subset: class ZodError: TSL-E122 is generic — monomorphization lands in T-P0-19"
         }
       },
       "rank": 40
@@ -2385,7 +2385,7 @@
       "tscErrors": 0,
       "projectRefusals": {},
       "anyByOrigin": {
-        "A value typed `any` cannot be verified": 23,
+        "A value typed `any` cannot be verified": 22,
         "`any` reached through another declaration": 2,
         "explicit `any`": 9
       },
