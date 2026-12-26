@@ -152,9 +152,15 @@ describe("one scan gives the tag of a union and of each member (T-P6-212)", () =
   })
 
   it("a literal the checker cannot give exactly is refused as the tag under a conventional name, as a field under another", async () => {
-    expect((await extracted("tags.ts")).refused).toEqual([["Inexact", "TSL-E100"], ["InexactTag", "TSL-E103"], ["InexactCode", "TSL-E100"]])
+    expect((await extracted("tags.ts")).refused).toEqual([["Inexact", "TSL-E100"], ["InexactTag", "TSL-E103"], ["InexactCode", "TSL-E100"], ["InexactName", "TSL-E100"]])
     const details = await tagDetails()
     expect(details).toEqual([expect.stringContaining("a tag property's string literal holds U+FFFD")])
+  })
+
+  it("a field whose name the checker cannot give exactly refuses the union, and is never left out of the variant", async () => {
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const details = program.diagnostics.filter((d) => d.code === "TSL-E100" && d.message.includes("union InexactName: ")).map((d) => d.message)
+    expect([...new Set(details)]).toEqual([expect.stringContaining("a property name holds U+FFFD")])
   })
 })
 

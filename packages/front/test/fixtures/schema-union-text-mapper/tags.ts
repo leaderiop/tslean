@@ -12,3 +12,7 @@ export type InexactTag = { readonly _tag: Inexact; readonly n: number } | { read
 export const atInexactTag = (value: InexactTag): number => 1
 export type InexactCode = { readonly code: Inexact; readonly n: number } | { readonly code: "b" }
 export const atInexactCode = (value: InexactCode): number => 1
+
+// A field whose NAME the checker cannot give exactly refuses the union: it is never left out of the variant.
+export type InexactName = { readonly [K in "_tag" | Inexact]: K extends "_tag" ? "m" : number } | { readonly _tag: "b" }
+export const atInexactName = (value: InexactName): number => 1
