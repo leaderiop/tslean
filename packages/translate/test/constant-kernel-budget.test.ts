@@ -90,6 +90,27 @@ const EDGE: Readonly<Record<string, number>> = {
   rebuilt: 179,
 }
 
+/** The same loops from a value they are given, which is a constant: `t` is first `t0`. */
+const READERS: readonly { readonly name: string; readonly type: string; readonly next: string; readonly done: string }[] = [
+  { name: "trims", type: "string", next: "t.trim()", done: "t.length + 1" },
+  { name: "appends", type: "string", next: 't + "a"', done: "t.length + 1" },
+  { name: "magnitudes", type: "number", next: "Math.abs(t)", done: "t + 1" },
+  { name: "negations", type: "number", next: "-t", done: "t + 1" },
+]
+
+/** Constants, each within the budget, for others to read: a number a deep run answers, and its text; a constant over that one; a list a
+ * callback builds; a text that a search of such a list ends without. */
+const READ: readonly string[] = [
+  `const DEEP: number = trims(${nums(200)}, "a")`,
+  "const DEEP_TEXT: string = String(DEEP)",
+  `const DEEPER: string = String(trims(${nums(50)}, DEEP_TEXT))`,
+  "function deepText(): string {",
+  "  return DEEP_TEXT",
+  "}",
+  `const BUILT: ReadonlyArray<number> = ${nums(1400)}.map((x) => x + 1)`,
+  `const FOUND: string = ${nums(1400)}.map((x): string => (x < 0 ? "a" : "b")).find((y) => y === "zz") ?? "a"`,
+]
+
 /** Each form over `n` elements: the size that is emitted, one that is refused, and the budget it is refused for. A size with `edge`
  * is the largest one emitted, and the refused one is the next. */
 const FORMS: readonly { readonly name: string; readonly expr: (n: number) => string; readonly within: number; readonly past: number; readonly budget: "steps" | "deep"; readonly edge?: true }[] = [
@@ -117,6 +138,15 @@ const FORMS: readonly { readonly name: string; readonly expr: (n: number) => str
   { name: "oneKeyObject", expr: (n) => `(Object.fromEntries(${nums(n)}.map((x) => [text("a"), x] as const))["a"] ?? 0) + 1`, within: 461, past: 462, budget: "deep", edge: true },
   { name: "oneKeyEntries", expr: (n) => `Object.entries(Object.fromEntries(${nums(n)}.map((x) => [text("a"), x] as const))).length + 1`, within: 460, past: 461, budget: "deep", edge: true },
   { name: "counted", expr: (n) => `${many(n)}.length + 1`, within: 16000, past: 40000, budget: "steps" },
+  // A constant is evaluated where it is read: below what is put off on it, unless the operation looks at it.
+  { name: "constantTrimmed", expr: (n) => `trims(${nums(n)}, DEEP_TEXT)`, within: 108, past: 109, budget: "deep", edge: true },
+  { name: "constantAppended", expr: (n) => `appends(${nums(n)}, DEEP_TEXT)`, within: 388, past: 389, budget: "deep", edge: true },
+  { name: "threeConstants", expr: (n) => `trims(${nums(n)}, DEEPER)`, within: 56, past: 57, budget: "deep", edge: true },
+  { name: "constantOfCall", expr: (n) => `trims(${nums(n)}, deepText())`, within: 108, past: 109, budget: "deep", edge: true },
+  { name: "constantSearched", expr: (n) => `trims(${nums(n)}, FOUND)`, within: 151, past: 152, budget: "deep", edge: true },
+  { name: "constantNegated", expr: (n) => `negations(${nums(n)}, DEEP)`, within: 978, past: 979, budget: "deep", edge: true },
+  { name: "constantLookedAt", expr: (n) => `magnitudes(${nums(n)}, DEEP)`, within: 797, past: 798, budget: "deep", edge: true },
+  { name: "constantGoneThrough", expr: (n) => `magnitudes(${nums(n)}, BUILT.reduce((a, b) => b, 0))`, within: 791, past: 792, budget: "deep", edge: true },
   ...LOOPS.map(({ name }) => ({ name, expr: (n: number) => `${name}By(${nums(n)})`, within: EDGE[name]!, past: EDGE[name]! + 1, budget: "deep", edge: true }) as const),
 ]
 
@@ -184,6 +214,16 @@ function source(size: "within" | "past", more: readonly string[]): string {
       `  return ${l.done}`,
       "}",
     ]),
+    ...READERS.flatMap((l) => [
+      `function ${l.name}(xs: ReadonlyArray<number>, t0: ${l.type}): number {`,
+      `  let t: ${l.type} = t0`,
+      "  for (const x of xs) {",
+      `    t = ${l.next}`,
+      "  }",
+      `  return ${l.done}`,
+      "}",
+    ]),
+    ...READ,
     ...FORMS.map((f) => `export const ${f.name}: number = ${f.expr(f[size])}`),
     ...more,
   ].join("\n")}\n`
@@ -218,6 +258,8 @@ const REFUSED: string = source("past", [
   `export const maxedFar: number = maxedBy(${nums(2000)})`,
   `export const trimmedFar: number = trimmedBy(${nums(1000)})`,
   `export const slicedFar: number = slicedBy(${nums(600)})`,
+  // Two constants of half the depth Lean has.
+  `export const constantFar: number = trims(${nums(300)}, DEEP_TEXT)`,
   `export const oneKeyFar: number = new Map(${nums(1500)}.map((x) => [text("a"), x] as const)).size + 1`,
   `export const literalFar: number = ${listOf(1600)}.reduce((a, b) => a + b, 0)`,
 ])
@@ -274,14 +316,14 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
       chained: elaborates("its `do` block nests 419 elaboration steps deep, over the budget of 400 (Lean's `maxRecDepth`); split it into functions or constants"),
       unordered: `${MODEL}\`toSorted(compare)\` at ${LINE}:49, whose comparator is no consistent order of the elements leaves the verified model: an operation the model does not support`,
       mappedFar: `${MODEL}${OVER.deep}`,
-      ...Object.fromEntries(["flippedFar", "maxedFar", "trimmedFar", "slicedFar", "oneKeyFar"].map((name) => [name, `${MODEL}${OVER.deep}`])),
+      ...Object.fromEntries(["flippedFar", "maxedFar", "trimmedFar", "slicedFar", "constantFar", "oneKeyFar"].map((name) => [name, `${MODEL}${OVER.deep}`])),
       literalFar: nests(1600),
     })
   })
 
   it("control: Lean rejects what is far past the depth and the literal limits when it is emitted unchecked", { timeout: 900000 }, async () => {
     const mod = await extracted("refused")
-    const deep = ["mappedFar", "flippedFar", "maxedFar", "trimmedFar", "slicedFar", "oneKeyFar"]
+    const deep = ["mappedFar", "flippedFar", "maxedFar", "trimmedFar", "slicedFar", "constantFar", "oneKeyFar"]
     const far = [...deep, "unordered"]
     reference.enabled = false
     try {
@@ -633,6 +675,108 @@ describe("the depth a run counts", () => {
   it("what is put off on a constant is put off on its reader", () => {
     const K = constOf("K", not(not(not(yes))))
     expect(depth(not(global("K", BOOL)), { constants: [K] })).toBe(8)
+  })
+
+  // What is put off on each constant is small, and its run is deep.
+  const minuses = (n: number, e: TsirExpr): TsirExpr => Array.from({ length: n }).reduce<TsirExpr>((t) => num("neg", t), e)
+  const deepNumber = libCall("Array.indexOf:num", L(-7, 1), minuses(30, lit(1)))
+  const deepList = libCall("Array.map", L(...Array.from({ length: 40 }, (_, i) => i)), inc)
+  const deepFlag = { ...libCall("Array.some", arrayOf(Array.from({ length: 30 }).reduce<TsirExpr>((e) => not(e), yes)), lambda(["x"], local("x", BOOL), BOOL)), type: BOOL } as TsirExpr
+  const read = (of: (k: TsirExpr) => TsirExpr, value: TsirExpr): number | string => depth(of(global("K", value.type)), { constants: [constOf("K", value)] })
+  const deepRun = (value: TsirExpr): number => depth(value) as number
+  /** `then`, in a function whose loop is over `list`. */
+  const loops = (list: TsirExpr, then: TsirExpr): readonly [TsirExpr, Parts] => inBody([letOf("t", lit(0)), forOf("x", list, [stmt({ k: "assign", target: { k: "local", local: "l:t" }, value: x })]), ret(then)])
+  it("a constant is evaluated below what its reader puts off on it", () => {
+    const p = deepRun(deepFlag)
+    expect(p).toBe(FRAME_DEPTH + 60)
+    expect(deepRun(not(deepFlag))).toBe(p)
+    expect(read((k) => not(not(k)), deepFlag)).toBe(p + 4)
+    expect(read((k) => field(objectOf({ a: k }), "a", BOOL), deepFlag)).toBe(p + 1 + FIELD_DEPTH)
+    expect(read((k) => not(cond(yes, k, yes)), deepFlag)).toBe(p + BRANCH_DEPTH + 2)
+    expect(read((k) => minuses(3, k), deepNumber)).toBe(deepRun(deepNumber) + 6)
+    expect(read((k) => minuses(3, index(arrayOf(k), lit(0))), deepNumber)).toBe(deepRun(deepNumber) + INDEX_DEPTH + 6)
+  })
+  it("through a name, a parameter, a result, a field written, a value thrown and another constant too", () => {
+    const p = deepRun(deepFlag)
+    const [t, K] = [local("t", BOOL), global("K", BOOL)]
+    const constants = [constOf("K", deepFlag)]
+    const inside = (stmts: Parameters<typeof fnOf>[1], result: TsirType = BOOL): number | string => {
+      const [value, parts] = inBody(stmts, result)
+      return depth(value, { ...parts, constants })
+    }
+    expect(inside([letOf("t", K), ret(not(t))])).toBe(FRAME_DEPTH + p + 2)
+    expect(inside([letOf("t", yes), stmt({ k: "assign", target: { k: "local", local: "l:t" }, value: K }), ret(not(t))])).toBe(FRAME_DEPTH + p + 2)
+    const o = objectOf({ b: yes })
+    expect(inside([letOf("t", o), stmt({ k: "assign", target: { k: "field", base: { k: "local", local: "l:t" }, name: "b" }, value: K }), ret(not(field(local("t", o.type), "b", BOOL)))])).toBe(FRAME_DEPTH + p + 1 + FIELD_DEPTH + 2)
+    expect(inside([stmt({ k: "try", body: [stmt({ k: "throw", value: K })], catchBinding: "l:e", handler: [ret(not(local("e", BOOL)))], finalizer: null }), ret(yes)])).toBe(FRAME_DEPTH + BLOCK_DEPTH + p + 2)
+    const g = fnOf("g", [ret(K)], {}, BOOL)
+    expect(depth(Array.from({ length: 10 }).reduce<TsirExpr>((e) => not(e), { ...call("g"), type: BOOL } as TsirExpr), { constants, functions: [g] })).toBe(p + 20)
+    const f = fnOf("f", [ret(not(t))], { t: BOOL }, BOOL)
+    expect(depth({ ...call("f", K), type: BOOL } as TsirExpr, { constants, functions: [f] })).toBe(FRAME_DEPTH + p + 2)
+    expect(depth(not(not(global("J", BOOL))), { constants: [...constants, constOf("J", not(K))] })).toBe(p + 6)
+    expect(depth(not(not(global("J", BOOL))), { constants: [...constants, constOf("J", K)] })).toBe(p + 4)
+  })
+  it.each([
+    ...(["mod", "lt", "le", "gt", "ge", "eq", "ne"] as const).map((op) => [`\`${op}\``, (k: TsirExpr) => num(op, k, lit(3))] as const),
+    ...(["Math.max", "Math.min", "Math.floor", "Math.ceil", "Math.trunc", "Math.round", "Math.abs", "Math.sign"] as const).map((form) => [`\`${form}\``, (k: TsirExpr) => libCall(form, null, k)] as const),
+  ])("%s looks at a constant, which is evaluated there and not below it", (_name, form) => {
+    const looked = form(deepNumber)
+    const after = (e: TsirExpr): TsirExpr => (looked.type.k === "bool" ? Array.from({ length: 60 }).reduce<TsirExpr>((t) => not(t), e) : minuses(60, e))
+    expect(read((k) => after(form(k)), deepNumber)).toBe(deepRun(after(looked)))
+    expect(read(form, deepNumber)).toBe(deepRun(deepNumber))
+  })
+  it.each([
+    ...(["Array.map", "Array.map:idx"] as const).map((form) => [form, (k: TsirExpr) => index(libCall(form, k, inc), lit(0))] as const),
+    ...(["Array.filter", "Array.filter:idx"] as const).map((form) => [form, (k: TsirExpr) => index(libCall(form, k, always), lit(0))] as const),
+    ...(["Array.find", "Array.find:idx"] as const).map((form) => [form, (k: TsirExpr) => libCall(form, k, always)] as const),
+    ...(["Array.reduce", "Array.reduce:idx"] as const).map((form) => [form, (k: TsirExpr) => libCall(form, k, lambda(["a", "y"], local("y")), lit(0))] as const),
+  ])("%s goes through a constant list, which is evaluated there", (_name, form) => {
+    expect(read((k) => minuses(60, form(k)), deepList)).toBe(deepRun(minuses(60, form(deepList))))
+  })
+  it("so does a loop; the first value of a `reduce` is put off, and so is a list only passed on", () => {
+    const after = minuses(60, local("t"))
+    const [value, parts] = loops(global("K", arrayT()), after)
+    expect(depth(value, { ...parts, constants: [constOf("K", deepList)] })).toBe(depth(...loops(deepList, after)))
+    const p = deepRun(deepNumber)
+    expect(read((k) => minuses(10, libCall("Array.reduce", L(1), lambda(["a", "y"], [ret(num("neg", local("a")))]), k)), deepNumber)).toBe(p + 2 + DEFER_DEPTH + 20)
+    expect(read((k) => field(k, "length"), deepList)).toBe(deepRun(deepList) + LENGTH_DEPTH)
+    const signed = lambda(["y"], num("lt", minuses(60, local("y")), lit(99)), BOOL)
+    for (const form of ["some", "some:idx", "every", "every:idx"] as const) {
+      const searched = (k: TsirExpr): TsirExpr => ({ ...libCall(`Array.${form}`, k, signed), type: BOOL }) as TsirExpr
+      expect(read(searched, deepList)).toBe(deepRun(searched(deepList)))
+    }
+  })
+  it("a form that looks at what holds a constant does not look at the constant", () => {
+    const p = deepRun(deepNumber)
+    expect(read((k) => minuses(10, libCall("Array.find", arrayOf(k), always)), deepNumber)).toBe(p + DEFER_DEPTH + 20)
+    const [value, parts] = loops(arrayOf(global("K")), minuses(10, local("t")))
+    expect(depth(value, { ...parts, constants: [constOf("K", deepNumber)] })).toBe(FRAME_DEPTH + p + 20)
+    // What the callback of a `reduce` answers for one element is put off on for the next.
+    const next = lambda(["a", "y"], [stmt({ k: "if", cond: num("lt", local("y"), lit(1)), then: [ret(global("K"))], else: [] }), ret(num("neg", local("a")))])
+    expect(read(() => minuses(10, libCall("Array.reduce", L(0, 1, 2), next, lit(0))), deepNumber)).toBe(p + 4 + DEFER_DEPTH + 20)
+    const record = objectOf({ a: deepFlag, b: yes })
+    const t = local("t", record.type)
+    const [written, body] = inBody([letOf("t", global("K", record.type)), stmt({ k: "assign", target: { k: "field", base: { k: "local", local: "l:t" }, name: "b" }, value: yes }), ret(not(field(t, "a", BOOL)))], BOOL)
+    expect(depth(written, { ...body, constants: [constOf("K", record)] })).toBe(FRAME_DEPTH + deepRun(record) + 1 + FIELD_DEPTH + 2)
+  })
+  it("an operation that settles a constant leaves nothing of it, and `K ?? b` holds an absent `K` in its choice", () => {
+    for (const settled of [(k: TsirExpr) => libCall("Math.pow", null, k, lit(1)), (k: TsirExpr) => libCall("Array.indexOf:num", L(0), k), (k: TsirExpr) => add(k, lit(1))]) {
+      expect(read((k) => minuses(60, settled(k)), deepNumber)).toBe(120)
+    }
+    const none = { ...libCall("Array.find", deepList, lambda(["y"], lit(false), BOOL)), type: option(NUM) } as TsirExpr
+    expect(read((k) => minuses(10, logic("nullish", k, lit(1))), none)).toBe(deepRun(none) + BRANCH_DEPTH + 20)
+  })
+  it("a constant is its own run, counted from none, in whatever order it is run", () => {
+    const deep = minuses(100, lit(1))
+    // The reader is run first, and meets the constant in its run.
+    const beside = (value: TsirExpr): unknown => {
+      const reader = constOf("R", arrayOf(libCall("Array.indexOf:num", L(1), deep), minuses(3, global("K"))))
+      return runConstant(tree(reader), indexProgram([moduleOf(PATH, { types: records(), constants: tree([constOf("K", value), reader]), functions: [] })])).verdict
+    }
+    expect([beside(deepNumber), beside(lit(1))]).toMatchObject([{ depth: 200 }, { depth: 200 }])
+    const [K, R] = [constOf("K", deepNumber), constOf("R", minuses(3, global("K")))]
+    const program = indexProgram([moduleOf(PATH, { types: records(), constants: tree([K, R]), functions: [] })])
+    expect([K, R].map((c) => runConstant(tree(c), program).verdict)).toMatchObject([{ depth: deepRun(deepNumber) }, { depth: deepRun(deepNumber) + 6 }])
   })
 })
 

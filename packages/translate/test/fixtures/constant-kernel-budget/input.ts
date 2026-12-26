@@ -218,6 +218,42 @@ function rebuiltBy(xs: ReadonlyArray<number>): number {
   }
   return (t["a"] ?? 0) + 1
 }
+function trims(xs: ReadonlyArray<number>, t0: string): number {
+  let t: string = t0
+  for (const x of xs) {
+    t = t.trim()
+  }
+  return t.length + 1
+}
+function appends(xs: ReadonlyArray<number>, t0: string): number {
+  let t: string = t0
+  for (const x of xs) {
+    t = t + "a"
+  }
+  return t.length + 1
+}
+function magnitudes(xs: ReadonlyArray<number>, t0: number): number {
+  let t: number = t0
+  for (const x of xs) {
+    t = Math.abs(t)
+  }
+  return t + 1
+}
+function negations(xs: ReadonlyArray<number>, t0: number): number {
+  let t: number = t0
+  for (const x of xs) {
+    t = -t
+  }
+  return t + 1
+}
+const DEEP: number = trims(NUMS.slice(0, 200), "a")
+const DEEP_TEXT: string = String(DEEP)
+const DEEPER: string = String(trims(NUMS.slice(0, 50), DEEP_TEXT))
+function deepText(): string {
+  return DEEP_TEXT
+}
+const BUILT: ReadonlyArray<number> = NUMS.slice(0, 1400).map((x) => x + 1)
+const FOUND: string = NUMS.slice(0, 1400).map((x): string => (x < 0 ? "a" : "b")).find((y) => y === "zz") ?? "a"
 export const looped: number = sum([...NUMS.slice(0, 4000)])
 export const reduced: number = [...NUMS.slice(0, 2000)].reduce((a, b) => a + b, 0)
 export const mapped: number = NUMS.slice(0, 2777).map((x) => x + 1).length + 1
@@ -241,6 +277,14 @@ export const flagSet: number = new Set(NUMS.slice(0, 461).map((x) => x < 5)).siz
 export const oneKeyObject: number = (Object.fromEntries(NUMS.slice(0, 461).map((x) => [text("a"), x] as const))["a"] ?? 0) + 1
 export const oneKeyEntries: number = Object.entries(Object.fromEntries(NUMS.slice(0, 460).map((x) => [text("a"), x] as const))).length + 1
 export const counted: number = [...NUMS.slice(0, 4000), ...NUMS.slice(0, 4000), ...NUMS.slice(0, 4000), ...NUMS.slice(0, 4000)].length + 1
+export const constantTrimmed: number = trims(NUMS.slice(0, 108), DEEP_TEXT)
+export const constantAppended: number = appends(NUMS.slice(0, 388), DEEP_TEXT)
+export const threeConstants: number = trims(NUMS.slice(0, 56), DEEPER)
+export const constantOfCall: number = trims(NUMS.slice(0, 108), deepText())
+export const constantSearched: number = trims(NUMS.slice(0, 151), FOUND)
+export const constantNegated: number = negations(NUMS.slice(0, 978), DEEP)
+export const constantLookedAt: number = magnitudes(NUMS.slice(0, 797), DEEP)
+export const constantGoneThrough: number = magnitudes(NUMS.slice(0, 791), BUILT.reduce((a, b) => b, 0))
 export const maxed: number = maxedBy(NUMS.slice(0, 693))
 export const maxedOfThree: number = maxedOfThreeBy(NUMS.slice(0, 346))
 export const maxedByCall: number = maxedByCallBy(NUMS.slice(0, 692))
