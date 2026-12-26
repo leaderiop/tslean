@@ -3,7 +3,7 @@ id: T-P6-251
 title: "A record that a type predicate claims is a text (`{ length: number }` tested by `x is string`) is emitted as the record at a text's place: Lean rejects the module"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf190-impl-T-P6-251
 claimed_at: 2026-12-26T15:06Z
 size: S
@@ -54,7 +54,7 @@ T-P6-244 decides which property a value of a given type has. Here the type itsel
 - [x] `npx vitest run packages/translate/test/record-claimed-as-text.test.ts packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the first red before the fix, the rest of the module elaborated by real Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A field claimed of a value that is no record (T-P6-244).
@@ -127,3 +127,20 @@ T-P6-244 decides which property a value of a given type has. Here the type itsel
 - Rebased onto `main`, no conflict. Baseline-only: no full check run (§9.2). Regenerated artifacts: unchanged. Flakes: none.
 - Deviations: `Error`, `RegExp` and `Option` claimed of `{}` are TSIR rows: the front end refuses the source forms I tried.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-26T16:13Z · wf190-rev-T-P6-251 · review → done (approved)
+- Verdict: approved, merged under §9.2. F1, F2 and F3 are closed. The rule goes by the kind of the value stored, and no list of consumers is left.
+- Independent probes: about 135 functions, extracted, translated with the `expr.ts` of `main` and with the branch, and elaborated by real Lean: exhaustive switches, guards of `Option` and `Result`, `Date` in a union, brands and intersections, tuples, reassignments, `every` / `find` / `filter`, `switch (typeof x)`, closures. No Lean error on the branch. Nothing `main` emitted correctly is refused now; what is newly refused reads, or tests without an answer, a claimed value.
+- The answer "object" is right for every caller: a text, a number, a list, a function, a `Date` or a set passed where a record, `object` or an empty interface is declared is refused `TSL-E305` (14 callers).
+- Reviewer mutants: 14 applied to the rule and its call sites, 12 killed by this task's tests, 2 survived. Rows added for both (§9.2 rule 2), and each now kills its mutant:
+  - the kind is the whole Lean type, type arguments included → `effectArgs` in `refused.ts` (an `Effect` claimed with other arguments keeps its own refusal)
+  - the type held loses the option in `claimedContainer` → `keptAnyOption` in `refused.ts` (a claimed `{} | undefined` returned as such is the value stored); `keptAny` is its form without the option
+- Deviations accepted: touches + mutation-model-run-stmts.test.ts (two nodes read a record at `num`); kinds by carrier; the TSIR rows.
+- Acceptance: `npx vitest run packages/translate/test/record-claimed-as-text.test.ts packages/translate/test/field-added-by-predicate.test.ts` → 0; `gen-corpus-lean.mjs --check` → 0, 158 files byte-identical; `pnpm check` deferred to the sentinel (§9.2).
+- Pre-merge gate, on the tree rebased onto 67e38642d:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → 0, 4568 passed, 326 files
+  - `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-251`, `gen-tsir-goldens --check`, `gen-loop-examples --check` → 0
+  - the 17 static steps of §9.2 rule 3 → 3 (its pass); `71-census-freshness` → 3
+  - the source guards → 0; the eight cross-package files of the wave prompt → 0; the corpus report digest → 0; `packages/cli/test/{scale-bound,pipeline}.test.ts` → 0
+- `main` moved (T-P6-309 and plan commits): rebased again, its test files and this task's → 0, `typecheck:packages` → 0. `npx vitest run tests/vitest-projects.test.ts` → 1, **not this task's**: rule (d) names `tests/unsound-programs-open-tasks.test.ts` (464e4f6f1, T-P6-309), which is missing from `SPAWNING_TESTS`. The same test fails the same way on `main` cbf1e975a alone, in a clean worktree; it was green on this branch before that commit. It is the sentinel's (§9.2 rule 5).
+- R4: no regenerated artifact listed or changed. full-check: deferred to the sentinel. Baseline-only: no full check run. Flakes: none.
