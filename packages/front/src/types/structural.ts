@@ -477,7 +477,8 @@ function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: I
     const rank = caches(ctx).rankOf(decl.id)
     if (found !== undefined && found.rank < rank) continue
     const tagged = fields.find((f) => f.name === decl.tagField)
-    if (tagged === undefined || tagged.type.k !== "lit" || (typeof tagged.type.value !== "string" && typeof tagged.type.value !== "boolean")) continue
+    // A tag that may be absent is no tag: the variant is always read with it (T-P6-337).
+    if (tagged === undefined || tagged.optional || tagged.type.k !== "lit" || (typeof tagged.type.value !== "string" && typeof tagged.type.value !== "boolean")) continue
     const wantedTag = tagged.type.value
     const variant = decl.variants.find((v) => v.tag === wantedTag)
     const record = variant === undefined ? undefined : caches(ctx).decls.get(variant.record)

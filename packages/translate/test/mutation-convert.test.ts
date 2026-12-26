@@ -47,6 +47,8 @@ const alias = (name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", i
 const typeofUnion = (name: string, members: TsirType[]): TsirTypeDecl => ({ k: "typeofUnion", id: id(name), name, members }) as unknown as TsirTypeDecl
 const union = (name: string, variants: ReadonlyArray<readonly [string, string]>): TsirTypeDecl =>
   ({ k: "union", id: id(name), name, tagField: "_tag", variants: variants.map(([tag, record]) => ({ tag, record: id(record) })) }) as unknown as TsirTypeDecl
+/** A union told apart by the field `kind`. */
+const kindUnion = (name: string, variants: ReadonlyArray<readonly [string, string]>): TsirTypeDecl => ({ ...union(name, variants), tagField: "kind" }) as unknown as TsirTypeDecl
 
 const REST_FN = fn([array(NUM)], NUM, true)
 const LIST_FN = fn([array(NUM)], NUM)
@@ -371,6 +373,18 @@ describe("the variant record of a union rebuilt as a record that holds the tag (
     expect(show(R("RNoTag"), R("RStrTag"))).toBe(refused("RNoTag", "RStrTag"))
   })
 
+  it("a tag slot that may hold a nil takes the tag, and is never none: one that cannot hold it refuses the record (T-P6-337)", () => {
+    const into = (type: TsirType, optional = false): string => show(R("VarB"), R("Slot"), SITE, scope([...TYPES, { k: "enum", id: id("AB"), name: "AB", members: ["A", "B"] } as unknown as TsirTypeDecl, rec("Slot", [["_tag", type, optional]])]))
+    const made = (tag: string): string => `(let x := v; ({ _tag := ${tag} } : ${NS}.Record_Slot))`
+    const own = `(TsLean.JsString.ofUtf16 "B")`
+    for (const type of [STR, lit("B"), R("AB")]) {
+      expect(into(type), JSON.stringify(type)).toBe(made(own))
+      expect(into(type, true), JSON.stringify(type)).toBe(made(`(some ${own})`))
+      expect(into(option(type, "null")), JSON.stringify(type)).toBe(made(`(some ${own})`))
+    }
+    for (const type of [lit("A"), R("Color"), NUM]) for (const slot of [type, option(type)]) expect(into(slot), JSON.stringify(slot)).toBe(refused("VarB", "Slot"))
+  })
+
   it("an optional slot the source lacks is none, and a field that has no conversion refuses the record", () => {
     expect(show(R("Src"), R("Dst"))).toBe(`(let x := v; ({ a := x.a, note := none } : ${NS}.Record_Dst))`)
     const types = [...TYPES, rec("NumField", [["a", NUM]]), rec("StrField", [["a", STR]])]
@@ -612,17 +626,25 @@ describe("the tag a record has, for a union target (tagOfRecord)", () => {
     ...TYPES,
     // a record whose FIRST field is a string literal, but not the union's discriminant
     rec("FirstLit", [["kind", lit("A")]]),
-    // a record whose discriminant is a number literal, and which is the variant record of another union
-    rec("Weird", [["_tag", lit(1)]]),
-    union("NumTagged", [["A", "Weird"]]),
+    // records whose discriminant is a number literal, any text, or may be absent, each a variant of a union told apart by `kind`
+    rec("NumTag", [["_tag", lit(1)]]),
+    rec("TextTag", [["_tag", STR]]),
+    rec("MayTag", [["_tag", lit("A"), true]]),
+    rec("NoTag", [["note", STR, true]]),
+    kindUnion("ByKind", [["A", "NoTag"], ["B", "NumTag"], ["C", "TextTag"], ["D", "MayTag"]]),
   ]
   it("only the discriminant field is read, and only a string literal there is a tag", () => {
     expect(show(R("FirstLit"), R("Tag"), SITE, scope(types))).toBe(refused("FirstLit", "Tag"))
     expect(show(R("RNoTag"), R("Tag"), SITE, scope(types))).toBe(refused("RNoTag", "Tag"))
   })
 
-  it("a record whose discriminant is no string literal takes the tag it has as the variant record of a union", () => {
-    expect(show(R("Weird"), R("Tag"), SITE, scope(types))).toBe(`(${NS}.Union_Tag.A (let x := v; ({ note := none } : ${NS}.Record_VarA)))`)
+  it("a record whose discriminant is no literal, may be absent, or is not there has no tag, whatever tag it has in another field (T-P6-337)", () => {
+    for (const name of ["NumTag", "TextTag", "MayTag", "NoTag"]) expect(show(R(name), R("Tag"), SITE, scope(types)), name).toBe(refused(name, "Tag"))
+  })
+
+  it("control: a variant of another union told apart by the same field has its tag", () => {
+    const s = scope([...types, rec("VarA2", [["note", STR, true]]), union("Tag9", [["A", "VarA2"]])])
+    expect(show(R("VarA2"), R("Tag"), SITE, s)).toMatch(/Union_Tag\.A /)
   })
 
   it("a variant record into a declaration that is neither a record nor a union has no conversion", () => {
@@ -643,6 +665,12 @@ describe("the projection at a cast reads the arm by the target's own variant fir
   it("a record that is another union's variant is projected by the discriminant it holds", () => {
     const s = scope(types)
     expect(show(R("Tag"), R("X"), CAST, s)).toBe(`let nonNull_1 ← (${NS}.Union_Tag.tsAs_B v)${GETDM}\n(let x := nonNull_1; ({ _tag := (TsLean.JsString.ofUtf16 "B"), other := x.other } : ${NS}.Record_X))`)
+  })
+
+  it("a target whose discriminant may be absent is the arm of the one tag it admits: a value of the union has a tag (T-P6-337)", () => {
+    const s = scope([...types, rec("MayB", [["_tag", lit("B"), true]]), rec("MayText", [["_tag", STR, true]])])
+    expect(show(R("Tag"), R("MayB"), CAST, s)).toBe(`let nonNull_1 ← (${NS}.Union_Tag.tsAs_B v)${GETDM}\n(let x := nonNull_1; ({ _tag := (some (TsLean.JsString.ofUtf16 "B")) } : ${NS}.Record_MayB))`)
+    expect(show(R("Tag"), R("MayText"), CAST, s)).toBe(refused("Tag", "MayText", "self at body[0].value.arg"))
   })
 
   it("the union's own arm record is projected by its own variant, whatever discriminant it holds", () => {

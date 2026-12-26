@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.15 · **Date:** 2026-12-26
+> **Document ID:** EL-COMP-018 · **Revision:** 1.16 · **Date:** 2026-12-26
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14); revision 1.8: CCR-EL-381 (T-P6-109); revision 1.9: CCR-EL-387 (T-P6-160); revision 1.10: CCR-EL-394 (T-P6-178); revision 1.11: CCR-EL-397 (T-P6-154); revision 1.12: CCR-EL-402 (T-P6-226); revision 1.13: CCR-EL-404 (T-P6-208); revision 1.14: CCR-EL-414 (T-P6-212); revision 1.15: CCR-EL-413 (T-P6-295); revision 1.16: CCR-EL-423 (T-P6-337) |
 
 ## What maps
 
@@ -248,7 +248,9 @@ reference whichever member a signature meets first; a union that fails to map ro
 in flight (no dangling reference to a half-built member). A union with exactly the
 variants of one named union (`Policy | undefined`, an array literal of variants), or a
 subset of them (a union narrowed by control flow), IS that union; an object type with a
-variant's tag literal and exactly the variant's other fields is the variant's record; an
+variant's tag literal, required, and exactly the variant's other fields is the variant's record
+(a record `{ _tag?: "A"; … }` is none, revision 1.16: the variant's record holds no tag, so it could
+not say that the tag is absent); an
 anonymous object type with exactly the fields of one collected interface is that
 interface. TSIR itself is unchanged: a group is the strongly connected component of the
 declaration reference graph (`declarationGroups`, `@ts-lean/tsir`), derived, not stored.
@@ -273,7 +275,12 @@ JavaScript compares identity.
 
 **Expressions.** A variant record where the union is expected is wrapped in its
 constructor (also under `Option` and element-wise under `List`); a record where a
-differently declared record of the same fields is expected is rebuilt field by field; a
+differently declared record of the same fields is expected is rebuilt field by field. The tag of a
+variant is no field of its record and is known statically, so a field of the target with the name of
+the tag takes it as it takes any literal (`_tag?: "A"`, `string | undefined`, `unknown`), and is never
+absent; where the field cannot hold it there is no conversion (`TSL-E512`, revision 1.16). A record
+lands in the variant of the tag it has in the union's tag field; one whose tag may be absent, or is any
+text, names no variant, and its cast to the union is refused. A
 union local read at one variant is narrowed with `tsAs_<Tag> … |>.getDM failModel`
 (a wrong narrowing is a model failure, never a wrong value); `x._tag` is `tsTag x`;
 `tagEq` compares it with the literal. A value-returning body whose end control flow can

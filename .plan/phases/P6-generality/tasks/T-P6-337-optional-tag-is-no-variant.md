@@ -3,7 +3,7 @@ id: T-P6-337
 title: "A record whose tag is optional (`{ _tag?: \"A\"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `\"A\"` in Lean, a silent wrong value"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf196-impl-T-P6-337
 claimed_at: 2026-12-26T17:29Z
 size: S

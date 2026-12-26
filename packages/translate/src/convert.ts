@@ -182,16 +182,26 @@ export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly
   }
 }
 
-/** The tag of a record: its own discriminant field when that is a string or boolean literal, else the tag it has as the
- * variant record of some union (a variant record does not hold its tag field). The same rule as front `missingOnWidening`. */
+/** The tag every value of a record has in the field `tagField` (T-P6-337): its own field when it is not optional and is a string or boolean
+ * literal; or, when the record has no such field, the tag of the variant it is of a union told apart by that field (a variant record
+ * does not hold its tag). The same rule as front `missingOnWidening`. */
 function tagOfRecord(record: RecordDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
-  const own = record.fields.find((f) => f.name === tagField)?.type
-  if (own?.k === "lit" && (typeof own.value === "string" || typeof own.value === "boolean")) return own.value
-  for (const decl of decls.values()) {
-    const variant = decl.k === "union" ? decl.variants.find((v) => v.record === record.id) : undefined
-    if (variant !== undefined) return variant.tag
-  }
-  return undefined
+  const own = record.fields.find((f) => f.name === tagField)
+  if (own !== undefined) return own.optional ? undefined : literalTag(own.type)
+  const variant = variantOf({ k: "ref", decl: record.id } as TsirType, decls)
+  return variant?.union.tagField === tagField ? variant.tag : undefined
+}
+
+const literalTag = (type: TsirType): TsirTag | undefined => (type.k === "lit" && typeof type.value !== "number" ? type.value : undefined)
+
+/** Can a slot of `type` hold the tag, by its value? A literal and a string enum have the Lean type of every text, so {@link plan}
+ * does not ask. */
+function admitsTag(type: TsirType, tag: TsirTag, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  const slot = unaliased(type, decls)
+  if (slot.k === "option") return admitsTag(slot.some, tag, decls)
+  if (slot.k === "lit") return slot.value === tag
+  const named = slot.k === "ref" ? decls.get(slot.decl) : undefined
+  return named?.k !== "enum" || named.members.includes(String(tag))
 }
 
 /** Rebuild `source` as `target` field by field; the rebuilt value is the same value at the target type (TypeScript
@@ -204,17 +214,15 @@ function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, sco
     const own = source.fields.find((f) => f.name === slot.name)
     const wanted = fieldValueType(slot)
     if (own === undefined) {
-      // A variant record holds no tag field (its union's constructor carries it): rebuilt as a record that does, the
-      // slot is the variant's own tag, known statically.
+      // A variant record holds no tag field (its union's constructor carries it), but its value has it: a slot of that name
+      // takes the variant's own tag, known statically, as a slot takes any literal (a text, an enum, an option of them, a
+      // union of kinds, `unknown`). It is never `none` (T-P6-337); a slot that cannot hold the tag has no conversion.
       const variant = variantOf({ k: "ref", decl: source.id } as TsirType, scope.program.facts.types)
-      const kind = typeof variant?.tag === "boolean" ? "bool" : "str"
-      // A string enum slot holding the tag (`_tag: "Stored" | "Charged"`, its Lean carrier `JsString`) takes it too (T-P5-03b:
-      // the variants of an `Effect.gen` block's inferred union, landing in the declared outcome record).
-      const slotType = unaliased(slot.type, scope.program.facts.types)
-      const slotEnum = slotType.k === "ref" ? scope.program.facts.types.get(slotType.decl) : undefined
-      const enumHolds = slotEnum?.k === "enum" && typeof variant?.tag === "string" && slotEnum.members.includes(variant.tag)
-      if (variant !== undefined && variant.union.tagField === slot.name && (slot.type.k === kind || (slot.type.k === "lit" && slot.type.value === variant.tag) || enumHolds)) {
-        parts.push(`${projName(slot.name)} := ${tagTerm(variant.tag)}`)
+      if (variant !== undefined && variant.union.tagField === slot.name) {
+        const held = admitsTag(wanted, variant.tag, scope.program.facts.types) ? plan({ k: "lit", value: variant.tag }, wanted, scope, depth + 1, calling) : undefined
+        if (held === undefined) return undefined
+        const tag = tagTerm(variant.tag)
+        parts.push(`${projName(slot.name)} := ${held === "identity" ? tag : held.apply(tag)}`)
         continue
       }
       // A required slot the source lacks cannot be filled; an optional one is `none`.
@@ -807,6 +815,13 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
   return new TranslatorRefusal("TSL-E512", `${site.rule} at ${site.path}: ${describe(from, scope)} → ${describe(to, scope)} has no conversion`)
 }
 
+/** The tag a value of a union with this tag field has when it is a `target`: the one the target holds, or the only one its optional
+ * field admits, since the value has a tag. */
+function claimedTag(target: RecordDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
+  const own = target.fields.find((f) => f.name === tagField)
+  return own?.optional === true ? literalTag(own.type) : tagOfRecord(target, tagField, decls)
+}
+
 /** The union-arm projection of an `assumeCast` (T-FLOW-24): `from` is a union (through aliases), `to` a record that
  * is one of its arms, by its own variant (the arm record of this union) or by the discriminant it holds (a separately
  * declared record of the arm's shape). The arm record then converts to `to` by the catalogue (identity for the arm
@@ -821,7 +836,7 @@ function projection(from: TsirType, to: TsirType, scope: DeclarationScope, calli
   const target = decls.get(dst.decl)
   if (target === undefined || target.k !== "record") return undefined
   const own = variantOf(dst, decls)
-  const tag = own !== undefined && own.union.id === union.id ? own.tag : tagOfRecord(target, union.tagField, decls)
+  const tag = own !== undefined && own.union.id === union.id ? own.tag : claimedTag(target, union.tagField, decls)
   const variant = tag === undefined ? undefined : union.variants.find((v) => v.tag === tag)
   if (variant === undefined) return undefined
   const payload = plan({ k: "ref", decl: variant.record } as TsirType, to, scope, 0, calling)

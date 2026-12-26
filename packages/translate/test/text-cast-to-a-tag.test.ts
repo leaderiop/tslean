@@ -188,13 +188,12 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     expect(outcome.status).toBe(0)
   })
 
-  it("is never the tag of a variant made by the spread of a record that has none: Node's value, or a model failure", { timeout: 900000 }, async () => {
+  it("is absent in the spread of a record that has none, which is no variant (T-P6-337): Node's value", { timeout: 900000 }, async () => {
     const mod = (await modules()).get(OPTIONAL)!
     const node = await nodeExports(OPTIONAL)
     const run = node["copied"] as (t: string) => string
     expect([run("A"), run("Q")]).toEqual(["A", "none"])
-    const guards = [valueGuard("copied", "A", "A"), `#guard (match (copied (ε := Empty) ${term("Q")}).run with | some (.ok v) => v == ${term("none")} | some (.error (.model .unsupported)) => true | _ => false)`]
-    const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATagOptional" })
+    const outcome = await lean(linesOf(mod, ["A", "Q"].map((arg) => valueGuard("copied", arg, run(arg)))).join("\n") + "\n", { name: "TextCastToATagOptional" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })

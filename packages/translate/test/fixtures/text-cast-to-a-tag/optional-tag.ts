@@ -1,5 +1,5 @@
-/** T-P6-243: the spread of a record whose tag may be absent. No cast, predicate or assertion: the type of the spread is the variant `A` of
- * `U` (`front/src/types/structural.ts#claimantOf` does not ask whether the tag is optional), which the record it copies may not be. */
+/** T-P6-243, T-P6-337: the spread of a record whose tag may be absent. No cast, predicate or assertion: the type of the spread is no variant
+ * of `U`, so its tag is what the record it copies has. */
 type U = { readonly _tag: "A"; readonly v: number } | { readonly _tag: "B"; readonly v: number }
 interface O { readonly _tag?: "A"; readonly v: number }
 export const tagOf = (u: U): string => u._tag
