@@ -3,7 +3,7 @@ id: T-P6-300
 title: "`pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf193-impl-T-P6-300
 claimed_at: 2026-12-26T11:43Z
 size: S
@@ -100,3 +100,26 @@ export function tup(): number { const t: [number[]] = [[1, 2]]; t.pop(); return 
 - Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-300` (10 paths, all inside), the three spec scripts → exit 0. Tracker diff empty. Suites and the pre-merge gate not run (the outcome is not approve).
 - Deviations 1 to 5: accepted; the claim commit, the amend commit and the synthetic rows are as described. Deviation 3 of the handoff (no alias is followed) holds: a recursive alias is `TSL-E116`/`TSL-E118`.
 - Next: fix F1 to F4 on this branch, in this worktree.
+
+### 2026-12-26T12:27Z · wf193-impl-T-P6-300 · in-progress → review
+- Did, by finding:
+  - **F1, F2:** `updatesAList` judges the operand's type under its `option` (`undef`, `null`, `both`): an optional array is a list, an optional tuple is not. The programs of F1 extract again, and `xs?.push(1)` on a parameter, a field or a conditional says who holds the array. A type the mapper refused keeps its code under an `option` too.
+  - **Found while probing `option`: the write-back of a map entry.** `const e = m.get(k); e?.push(2)` was rewritten to `m.set(k, [...e, 2])`, on main too, where JavaScript does nothing on an absent entry. The translator refused it (`TSL-E512`) for a `Map<string, number[]>`; for `Map<string, number[] | undefined>` and `| null` it emitted Lean that does not compile, so the whole `verify` failed. `writeBackOf` now needs an entry known to be there; otherwise `TSL-E313` at the write. `if (e === undefined) … else e?.push(3)` is kept (entryPresent). No program that built is lost.
+  - **F3:** 13 refused, 13 accepted and 2 other-code rows added to the fixture, each run in Node; message rows for optional tuples, optional arrays and absent entries; `option` types in both catalogue rows; a synthetic row for a refused type under an `option`.
+  - **F4:** EL-COMP-007 §1, §4a (three places), the `TSL-E313` row of EL-COMP-008, CCR-EL-412, the doc comments, the provenance row.
+- **A test the first handoff broke and did not see:** `packages/translate/test/taken-nilable-elements.test.ts` (4 of 4 failed) expected `xs.pop()` on a pair to be extracted and refused by the translator. It now pins `TSL-E313` at the write, and the translator's `TSL-E500` through `keepReceiverMutation`. Touches amended on main before the edit (`plan(amend)`).
+- Correction of the list of lost programs above: at the commit reviewed, every in-place member under `?.` on an optional array was lost as well. On this tree what is lost is in-place `Array` members on a tuple, optional or not, and `e?.push(v)` on a map entry that may be absent (never built).
+- Acceptance:
+  - `npx vitest run packages/front/test/tuple-builders.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, 154 passed
+  - Lean (scratch project of the 13 accepted optional rows): `ts-lean verify --project` → build pass, 14 of 14 declarations built; 17 `#guard`s of Node's values hold, with the array there and absent; a wrong control guard fails. `optionalReverse` calls an opaque external: built, not evaluated.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2), not run, unticked
+- Affected files: 199 files (names a tuple, `TSL-E313` or a builder; every `*guard*` test; cli pipeline, scale-bound; vitest-projects): 8412 passed, 4 failed, all in `taken-nilable-elements`, fixed and re-run alone: exit 0, 4 passed. Then the 208 other files that use a fixture with an in-place `Array` member: exit 0, 7628 passed.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-300`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, the three spec scripts → exit 0. Check-steps 10, 12, 60, 70, 71 (both), 72, 73, 74, 79, 82, 83, 85, 86 → ok.
+- Probes (`mutation → killing test`), 14 of 14 killed: `option` not looked under → optionalSlice (16 fail); only `undef` → nullableCast; not `both` → nullishCast; `type.k !== "tuple"` (F3) → optionalPop (11); `held.k !== "tuple"` → the synthetic refused-type row; any `option` admitted → optionalPop; refused type not read under `option` → the same synthetic row; refused types not excepted → optionalMember; absent entry written back → absentEntry, absentEntryNull; that test inverted → receiver-mutation group-by-head; temporary not asked → optionalTemporary; statement not asked → popLength (30); taken element not asked → optionalTaken; map entry not asked → throughMapEntry.
+- Tree: 081cb3c18f9f019c1dc76632360f779a2dddffa8 before this entry; base 1eca0aae6, not rebased
+- Baseline-only: no failing test left in the runs above; no whole suite was run (§9.2)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: 1. the write-back rule is a second change, in the same file and for the same cause (an `option` read as an array). 2. The two commits after 19b51fbcd carry the session's attribution lines.
+- Open: none.
+- Next: the reviewer runs the suites of `packages/front` and `packages/translate` on the rebased tree.
