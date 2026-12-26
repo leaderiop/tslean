@@ -58,12 +58,12 @@ async function watched<T>(work: Promise<T>, label: string, ms = HANG_BOUND_MS): 
   }
 }
 
-/** Poll (every 5 ms) until `done()`, an event the runner will produce; the bound is on a hang only. */
-async function until(what: string, done: () => boolean, ms = HANG_BOUND_MS): Promise<void> {
+/** Poll (every `every` ms) until `done()`, an event the runner will produce; the bound is on a hang only. */
+async function until(what: string, done: () => boolean, ms = HANG_BOUND_MS, every = 5): Promise<void> {
   const deadline = Date.now() + ms
   while (!done()) {
     if (Date.now() > deadline) throw new Error(`watchdog: ${what} did not happen within ${ms} ms`)
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await new Promise((resolve) => setTimeout(resolve, every))
   }
 }
 /** A runner's worker is dropped (`null`) once it died while idle: the death has been seen and the next run starts a fresh one. */
@@ -344,19 +344,21 @@ describe("openTsRunner: the runner's own faults", () => {
   })
 
   it("a second run joining a pending head does not restart the head's clock", async () => {
-    const budget = scaled(300)
+    const budget = scaled(150)
     const runner = openTsRunner(BEHAVIOURS, { timeoutMs: budget, isolation: "per-module" })
     opened.push(runner)
     await runner.run([call("countCall")])
     let firstDone = false
     const first = runner.run([call("hang")]).then((outs) => { firstDone = true; return outs })
-    await new Promise((resolve) => setTimeout(resolve, (budget * 2) / 3))
-    void runner.run([call("countCall")])
-    // Order, not elapsed time: the head's budget timer expires at `budget`, a clock restarted by the join at 2/3 budget + `budget`.
-    // This sleep expires between the two, and Node fires timers in expiry order however loaded the host is.
-    await new Promise((resolve) => setTimeout(resolve, budget * 1.4 - (budget * 2) / 3))
-    expect(firstDone, "the head timed out on its original clock").toBe(true)
-    expect(await first).toMatchObject([{ k: "timeout" }])
+    // Order, not elapsed time: a call joins every third of the budget until the head is done. A join that restarted the head's clock would always come
+    // before that clock ends, so the head would never time out. How long a loaded machine takes to give the loop its budget does not matter (T-P6-281).
+    const joined: Promise<TsOutcome[]>[] = []
+    await until("the timeout of the head on its original clock", () => {
+      if (!firstDone) joined.push(runner.run([call("countCall")]))
+      return firstDone
+    }, HANG_BOUND_MS, budget / 3)
+    expect(await first).toEqual([{ k: "timeout", ms: budget }])
+    expect((await Promise.all(joined)).flat().map((o) => o.k)).toEqual(joined.map(() => "returned"))
   })
 
   it("an uncloneable head in a pipelined batch hands the clock to the next call, which then times out on its own budget", async () => {
@@ -774,11 +776,10 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         expect(outs[0]).toEqual({ k: "returned", value: 7, argsAfter: [scaled(10)], erased: [] })
         expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
         expect(runner.faults()).toHaveLength(1)
-        expect(runner.faults()[0]!.message).toMatch(/blocked the worker for more than \d+ ms/)
-        // A settle that ran on the call budget (60 s) would take a minute; the bound is settleMs + SETTLE_SLACK_MS (1000 ms, written out here
-        // on purpose: the bound must not move with a changed constant). The load margin on top is scaled and still far below the budget, so neither a settle on the
-        // budget nor a slack grown to many seconds passes.
-        expect(took).toBeLessThan(scaled(50) + 1000 + scaled(1000))
+        // The bound is settleMs + SETTLE_SLACK_MS (1000 ms, written out here on purpose: it must not move with a changed constant). It is time the loop is
+        // given, so a loaded machine takes longer (T-P6-281); a settle that ran on the call budget (60 s) would take a minute, and half of it is the bound.
+        expect(runner.faults()[0]!.message).toContain(`blocked the worker for more than ${scaled(50) + 1000} ms`)
+        expect(took).toBeLessThan(30000)
         expect(runner.restarts).toBe(1)
         runner.close()
       }, scaled(40000))
