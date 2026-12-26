@@ -15,6 +15,7 @@ interface Holder { readonly k: "A"; readonly n: number }
 interface Opt { readonly _tag?: "A" }
 interface S { readonly _tag: string; readonly v: number }
 interface SKinds { readonly _tag: string | number; readonly v: number }
+interface OkKinds { readonly ok: string | boolean; readonly v: number }
 interface SOpt { readonly _tag?: string; readonly v: number }
 interface SKindsOpt { readonly _tag?: string | number; readonly v: number }
 type Text = "A"
@@ -34,7 +35,9 @@ function assertTagA(t: string): asserts t is "A" {}
 function assertTrue(b: boolean): asserts b {}
 const isTrue = (b: boolean): b is true => b || !b
 const isA = (s: S): s is A => s.v > 0
+const hasTagA = (s: { readonly v: number }): s is A => s.v > 0
 const isKindsA = (s: SKinds): s is SKinds & A => s.v > 0
+const isKindsOk = (s: OkKinds): s is OkKinds & Ok => s.v > 0
 const isOptA = (s: SOpt): s is SOpt & A => s.v > 0
 const isKindsOptA = (s: SKindsOpt): s is SKindsOpt & A => s.v > 0
 const tagOf = (a: A): string => a._tag
@@ -127,6 +130,8 @@ export function heldOptional(t: string): string { const s: SOpt = t.length === 2
 export function optionalKinds(t: string): string { const s: SKindsOpt = t.length === 2 ? { v: 1 } : { _tag: t === "" ? 1 : t, v: 1 }; const p: Opt = { _tag: "A" }; if (isKindsOptA(s)) { const a: A = { ...p, ...s }; return a._tag } return "no" }
 /** No source gives a tag to two letters: Node reads `undefined`. */
 export function onlyOptional(t: string): string { const s: SOpt = t.length === 2 ? { v: 1 } : { _tag: t, v: 1 }; const p = { v: 1 }; if (isOptA(s)) { const a: A = { ...s, ...p }; return a._tag } return "no" }
+/** Only the second source gives the tag: the first is claimed to have one, and has none. */
+export function replaced(t: string): string { const s: { readonly v: number } = { v: 1 }; const a: A = { _tag: t as "A", v: 2 }; if (hasTagA(s)) { const b: A = { ...s, ...a }; return b._tag } return "no" }
 /** The first source has another tag, and the second replaces it. */
 export function overwritten(t: string): string { const s: S = { _tag: t, v: 1 }; const a: A = { _tag: "A", v: 2 }; if (isA(s)) { const b: A = { ...s, ...a }; return b._tag } return "no" }
 
@@ -140,6 +145,7 @@ export function bool(b: boolean): boolean { const r: Ok = { ok: b as true, v: 1 
 export function boolClaimed(b: boolean): boolean { if (isTrue(b)) { const r: Ok = { ok: b, v: 1 }; return okOf(r) } return true }
 export function boolNamed(b: boolean): boolean { const k = b as true; return okOf({ ok: k, v: 1 }) }
 export function boolSpread(b: boolean): boolean { const r: Ok = { ok: true, v: 1 }; const s: Ok = { ...r, ok: b as true }; return s.ok }
+export function boolKinds(b: boolean): boolean { const s: OkKinds = { ok: b, v: 1 }; const p = { v: 2 }; if (isKindsOk(s)) { const r: Ok = { ...s, ...p }; return r.ok } return true }
 export function boolAsserted(b: boolean): boolean { assertTrue(b); return okOf({ ok: b, v: 1 }) }
 export function boolBivariant(b: boolean): boolean { const f: OfFlag["of"] = (k: true) => okOf({ ok: k, v: 1 }); return f(b) }
 
@@ -152,7 +158,7 @@ export function keptTruth(t: string): string { return (t as "") ? "y" : "n" }
 export function keptSwitch(t: string): string { const k = t as "A" | "Q"; switch (k) { case "A": return "a"; case "Q": return "q" } }
 export function keptBool(b: boolean): boolean { return (b as true) === true }
 /** The tag is written: nothing is compared. */
-export function written(t: string): string { const k = "A"; const a: A = { _tag: KEY, v: 1 }; const b: A = { ...a, _tag: k }; const c: A = { ...b, v: 2, _tag: t === "A" ? "A" : KEY }; let d: MW = { _tag: KEY, v: 1, w: 1 }; d._tag = "A"; return d._tag + tagOf(c) + tagOfU(new Fixed(1)) + tagOfW({ _tag: "A", v: 1, w: 1 }) }
+export function written(t: string): string { const k = "A"; const a: A = { _tag: KEY, v: 1 }; const b: A = { ...a, _tag: k }; const c: A = { ...b, v: 2, _tag: t === "A" ? KEY : t === "Q" ? "A" : KEY }; const p = { v: 3 }; const e: A = { ...c, ...p, _tag: k }; let d: MW = { _tag: KEY, v: 1, w: 1 }; d._tag = "A"; return d._tag + tagOf(c) + tagOf(e) + tagOfU(new Fixed(1)) + tagOfW({ _tag: "A", v: 1, w: 1 }) }
 
 // Module constants.
 const falseText: string = "Q"
@@ -198,5 +204,6 @@ export const trueAssignedVariant = assignedVariant("A")
 export const liedCalledFlag = boolNamed(false) ? "yes" : "no"
 export const trueCalledFlag = boolNamed(true) ? "yes" : "no"
 export const trueOverwritten = overwritten("Q")
+export const trueWritten = [1].map((v) => { const k = "A"; return tagOf({ _tag: k, v }) })[0] ?? "none"
 export const stillPlain = ({ name: falseText as "A", v: 1 } as Plain).name
 export const stillCalled = keptCast("Q")

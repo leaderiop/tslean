@@ -67,7 +67,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const mod = (await modules()).get(REL)!
     const node = await nodeExports()
     const functions = functionsOf(mod, node)
-    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([66, 7, 7])
+    expect([functions.length, functions.filter((f) => f.bool).length, functions.filter((f) => f.fn.startsWith("kept")).length]).toEqual([68, 8, 7])
     const guards: string[] = []
     let failing = 0
     for (const { fn, bool } of functions) {
@@ -84,8 +84,8 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
         expect(run(arg), `${fn}(${JSON.stringify(arg)})`).not.toBe(run(bool ? true : "A"))
       }
     }
-    // 53 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 6 of a boolean.
-    expect(failing).toBe(146)
+    // 54 functions of a text at 3 other values, less the 19 of `HAS_TAG`, and 7 of a boolean.
+    expect(failing).toBe(150)
     const outcome = await lean(linesOf(mod, guards).join("\n") + "\n", { name: "TextCastToATag" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
@@ -102,7 +102,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const node = await nodeExports()
     const constants = constantsOf(node)
     const lied = constants.filter((n) => n.startsWith("lied"))
-    expect([lied.length, constants.length]).toEqual([17, 37])
+    expect([lied.length, constants.length]).toEqual([17, 38])
     const { declarations } = translate([mod])
     for (const n of lied) {
       const made = /Assigned/.test(n) ? /the assignment at \d+:\d+ \(a tag that is not the one its type says\)/ : /Spread|Merged|Later/.test(n) ? /the spread at \d+:\d+ \(a record without the tag its type says\)/ : /the object literal at \d+:\d+ \(a record without the tag its type says\)/
@@ -130,6 +130,7 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     const text = moduleText(mod).join("\n")
     const bodyOf = (name: string): string => text.slice(text.indexOf(`\ndef ${name} `)).split(/\n(?=def |-- TSL|\/--|end )/)[1]!
     expect(bodyOf("written")).not.toContain("failModel")
+    expect(bodyOf("trueWritten")).not.toContain("failModel")
     expect(bodyOf("«Fixed.constructor»")).not.toContain("failModel")
     expect(bodyOf("overwritten")).not.toContain("!=")
     expect(bodyOf("«Data.constructor»")).toContain("failModel")
