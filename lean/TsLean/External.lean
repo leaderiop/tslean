@@ -173,6 +173,37 @@ def reduced3 (right : Bool) (xs : List α) (f : α → α → JsNum → JsResult
 def reduced4 (right : Bool) (xs : List α) (f : α → α → JsNum → List α → JsResult ε α) :=
   reduced right xs f fun f acc x i => f acc x i xs
 
+private def comparedWith (f : γ) (call : γ → α → α → JsResult ε JsNum) (x : α) :
+    List α → JsResult ε Unit
+  | [] => pure ()
+  | y :: ys => do
+      match (call f x y).run with
+      | some (.ok order) => whole order
+      | some (.error (.thrown _)) => pure ()
+      | some (.error (.model error)) => failModel error
+      | none => failModel .unsupported
+      comparedWith f call x ys
+
+/-- The comparator `f` of a sort after it answered every pair of `xs`: which pairs
+the sort compares, and in which order, is the engine's (ECMA-262 §23.1.3.30.1).
+The sort reads the sign of an answer, which a fraction does not have here. -/
+private def compared (xs : List α) (f : γ) (call : γ → α → α → JsResult ε JsNum) :
+    JsResult ε γ := do
+  each (fun x => comparedWith f call x xs) xs
+  pure f
+
+def compared0 (xs : List α) (f : Unit → JsResult ε JsNum) := compared xs f fun f _ _ => f ()
+def compared1 (xs : List α) (f : α → JsResult ε JsNum) := compared xs f fun f x _ => f x
+def compared2 (xs : List α) (f : α → α → JsResult ε JsNum) := compared xs f fun f x y => f x y
+
+/-- A callback that may be absent (`xs.sort(by)`, `by` optional): `run` when it is there. -/
+def given (f : Option γ) (run : γ → JsResult ε γ) : JsResult ε (Option γ) :=
+  match f with
+  | none => pure none
+  | some f => do
+      let f ← run f
+      pure (some f)
+
 @[simp] theorem kept_exact (a : α) : kept a (exact (ε := ε)) = pure a := rfl
 
 @[simp] theorem kept_whole_int (i : Int) : kept (ε := ε) (.int i) whole = pure (.int i) := rfl

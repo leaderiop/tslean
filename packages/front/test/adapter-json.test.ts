@@ -91,11 +91,15 @@ describe("JSON.stringify of a modelled value is the JSON.stringify form", () => 
 })
 
 describe("a shape the form does not model stays the opaque external", () => {
-  it.each(["opaqueIndent", "opaqueRecordLocal", "opaqueRecordOrders"])("%s is extracted with the opaque JSON.stringify external", async (name) => {
+  it.each(["opaqueIndent", "opaqueRecordOrders"])("%s is extracted with the opaque JSON.stringify external", async (name) => {
     const result = await extracted()
     expect(outcomeOf(result, name).status).toBe("extracted")
     const calls = stringifyCalls(fn(result, name))
     expect(calls.map((c) => c.k)).toEqual(["extCall"])
+  })
+
+  it("a record whose key order neither the call nor the run has is refused TSL-E214 (T-P6-293)", async () => {
+    expect(outcomeOf(await extracted(), "opaqueRecordLocal")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
   })
 
   it("the form's admission, type by type", () => {

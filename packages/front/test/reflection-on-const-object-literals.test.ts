@@ -141,10 +141,10 @@ describe("reflection on an unwritten `const` object literal (T-P6-24)", () => {
     expect(evaluate(returned(fnOf(program, REFUSED, "keysOfComputed")), constants)).toEqual(node["keysOfComputed"]!())
   })
 
-  it("a local `const` literal keeps the opaque, exact extCall (outside T-P6-24)", async () => {
-    const { program } = await result()
-    expect(extCallsOf(program, REFUSED)).toEqual(["x:es/ObjectConstructor#keys"])
-    expect(returned(fnOf(program, REFUSED, "keysOfLocal")).k).toBe("extCall")
+  it("a local `const` literal of two keys stays an extCall, whose operand has no key order: refused TSL-E214 (T-P6-293)", async () => {
+    const { program, outcomes } = await result()
+    expect(extCallsOf(program, REFUSED)).toEqual([])
+    expect(outcomes.find((o) => o.decl.endsWith("#keysOfLocal"))).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
   })
 })
 

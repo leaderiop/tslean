@@ -56,11 +56,13 @@ describe("externalSignature", () => {
   })
 
   it("emits the fn-typed lambda argument in the shape the externals expect", () => {
-    const { bodyLines } = translateOne({ expr: find(STR) })
-    const sig = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(STR)], opt(STR))
-    // The emitter calls exactly the name the generator declares.
-    expect(bodyLines.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} (fun (a : TsLean.JsString) => do`)
-    expect(bodyLines[bodyLines.length - 1]).toMatch(/^return \w+_1$/)
+    const list: TsirType = { k: "array", elem: STR, readonly: true }
+    const { bodyLines } = translateOne({ expr: { ...find(STR), receiver: { k: "var", ref: "l:xs", type: list, span: SPAN } } as unknown as TsirExpr }, { params: { xs: list } })
+    const sig = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(STR)], opt(STR), list)
+    // The emitter calls exactly the name the generator declares, on the callback after its calls (T-P6-293).
+    expect(bodyLines.join("\n")).toContain("let callback_1 ← TsLean.External.called1 xs (fun (a : TsLean.JsString) => do")
+    expect(bodyLines.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} xs callback_1`)
+    expect(bodyLines[bodyLines.length - 1]).toMatch(/^return \w+_2$/)
   })
 
   it("types a zero-parameter function argument as a function of Unit, the shape of `fun () => do …` (T-P0-36 item 3)", () => {
@@ -93,7 +95,8 @@ describe("member-call receivers (T-P0-23)", () => {
   it("emits the receiver as the first argument and evaluates it before the arguments", () => {
     const { bodyLines } = translateOne({ expr: findOn }, { modules: RECORDS, params: { xs: ARR_A } })
     const sig = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(REC_A)], opt(REC_A), ARR_A)
-    expect(bodyLines.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} xs (fun (a : `)
+    expect(bodyLines.join("\n")).toContain("TsLean.External.called1 xs (fun (a : ")
+    expect(bodyLines.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} xs callback_1`)
   })
 
   it("declares the receiver-carrying signature in External.lean", () => {

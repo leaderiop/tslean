@@ -145,6 +145,9 @@ const CONTRACTED: Readonly<Record<string, readonly string[] | null>> = {
   contractReadReceiver: null,
   contractResetReceiver: ["the parameter `g`", "the external `tsl-probe#reset`", "declares that it modifies its receiver"],
 }
+/** The accepted ones that hand an external an object it could tell from another with the same fields: a contract does not say it
+ * reads no key order, identity or frozen state, so the extraction refuses each `TSL-E214` (T-P6-293), and no longer `TSL-E309`. */
+const LOSSY: ReadonlySet<string> = new Set(["contractPeekParam", "contractPeekLocal", "contractCopyIntoReadPlace", "contractReadReceiver"])
 const EXPECTED_CONTRACTED: Readonly<Record<string, readonly string[] | null>> = { ...EXPECTED, ...CONTRACTED }
 
 /** Non-ES receivers the lib reaches through DOM (Goal item 2): refused upstream with registered codes,
@@ -376,8 +379,8 @@ describe("contracted externals (T-P3-17)", () => {
     const { program } = await extracted(true, true)
     expect(program.schemaVersion).toBe(SCHEMA_VERSION)
     for (const module of program.modules) expect(decodeTsirModule(SCHEMA_VERSION, JSON.parse(JSON.stringify(module)))).toEqual(module)
-    // `Gauge#reset`'s only caller (`contractResetReceiver`) is refused, so its external leaves the module with it.
-    expect(program.modules.flatMap((m) => m.externals).filter((e) => e.contract !== undefined)).toHaveLength(CONTRACTS.length - 1)
+    // An external leaves the module with its last caller, so only `fill` and `keep` (`contractFillFresh`, `contractKeepFresh`) are there.
+    expect(program.modules.flatMap((m) => m.externals).filter((e) => e.contract !== undefined)).toHaveLength(2)
   })
 
   it.each(Object.entries(EXPECTED_CONTRACTED))("%s (contracted registry, findings)", async (name, fragments) => {
@@ -397,8 +400,8 @@ describe("contracted externals (T-P3-17)", () => {
     const outcome = outcomes.find((o) => nameOf(o.decl) === name)
     const kept = program.modules.some((m) => m.functions.some((d) => nameOf(d.id) === name))
     if (fragments === null) {
-      expect(outcome, name).toMatchObject({ status: "extracted", codes: [] })
-      expect(kept, name).toBe(true)
+      expect(outcome, name).toMatchObject(LOSSY.has(name) ? { status: "refused", codes: ["TSL-E214"] } : { status: "extracted", codes: [] })
+      expect(kept, name).toBe(!LOSSY.has(name))
       return
     }
     expect(outcome, name).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
@@ -407,9 +410,9 @@ describe("contracted externals (T-P3-17)", () => {
     for (const fragment of fragments) expect(located?.message, name).toContain(fragment)
   })
 
-  it("acceptance: a contracted external with `modifies: []` handed a parameter record is extracted; uncontracted it is TSL-E309", async () => {
+  it("acceptance: a contracted external with `modifies: []` handed a parameter record is no TSL-E309, which it is uncontracted", async () => {
     const outcomeOf = async (contracted: boolean) => (await extracted(true, contracted)).outcomes.find((o) => nameOf(o.decl) === "contractPeekParam")
-    expect(await outcomeOf(true)).toMatchObject({ status: "extracted", codes: [] })
+    expect(await outcomeOf(true)).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     expect(await outcomeOf(false)).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
   })
 })

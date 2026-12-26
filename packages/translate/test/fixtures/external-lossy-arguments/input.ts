@@ -40,6 +40,7 @@ export const foundAt = (x: number): number => [3, 3, 3].findLastIndex((y, i) => 
 export const foundIn = (x: number): number => [3].findLastIndex((y, i, ys) => ys.length * x * 3 > 1)
 export const foundConstant = (x: number): number => [3].findLastIndex(() => 3 * x > 1)
 export const mapped = (x: number): string[] => Array.from([3], (y) => (y * x > 1 ? "a" : "b"))
+export const mappedWide = (x: number): string[] => Array.from([3], (y: string | number, i: number | undefined) => (typeof y === "number" && i !== undefined && y * x > 1 ? "a" : "b"))
 export const mappedText = (x: number): string[] => Array.from("abc", (c) => (c.length * 3 * x > 1 ? "a" : "b"))
 export const mappedSet = (x: number): string[] => Array.from(new Set([3]), (y) => (y * x > 1 ? "a" : "b"))
 export const mappedMap = (x: number): string[] => Array.from(new Map([["k", 3]]), (e) => (e[1] * x > 1 ? "a" : "b"))
@@ -49,6 +50,10 @@ export const replacedAll = (x: number, s: string): string => s.replaceAll("a", (
 export const folded = (x: number): string => [3].reduceRight((a, y) => (y * x > 1 ? "a" : a), "b")
 export const reduced = (x: number): number => [3, 1].reduce((a, y) => (a * x > 1 ? 1 : 0))
 export const reducedRight = (x: number): number => [1, 3].reduceRight((a, y) => (a * x > 1 ? 1 : 0))
+export const mappedPair = (x: number): string[] => { const p: readonly [number, number] = [3, 3]; return Array.from(p, (y) => (y * x > 1 ? "a" : "b")) }
+export const sorted = (x: number): string[] => ["b", "a"].toSorted((a) => (a.length * 3 * x > 1 ? 1 : a === "a" ? -1 : 1))
+export const sortedAlways = (x: number): boolean[] => [true, false].toSorted(() => x)
+export const sortedMaybe = (x: number, by: boolean): string[] => { const f = by ? (a: string, b: string): number => (a.length * 3 * x > 1 ? 1 : a < b ? -1 : 1) : undefined; return ["b", "a"].toSorted(f) }
 /** The callback is not called on an empty array, nor a fold without a seed on one element. */
 export const neverCalled = (x: number): number => [3].reduce((a, y) => a * x + y)
 

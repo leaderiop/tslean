@@ -69,9 +69,15 @@ const guard = (name: string, args: Args, expected: unknown, mod: TsirModule): st
   return `#guard (match (${name} ${fn.params.map((p, i) => term(args[i], p.type, mod)).join(" ")} : TsLean.JsResult TsLean.TslValue _).run with ${value} | _ => false)`
 }
 
+/** The calls of an external over an object it may tell from another with the same fields, or a callback whose calls or group keys the
+ * model does not have whole: refused `TSL-E214` in front (T-P6-293). Those of `refused.ts` are in its ownership-only program, for the
+ * translator's own refusal. */
+const LOSSY = ["fromObject", "fromObjectOther", "fromObjectIgnored", "fromGrouped"]
 const fixture = async (path: string): Promise<TsirModule> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted" && !o.decl.endsWith("#SizesTag")).map((o) => o.decl)).toEqual([])
+  const options = { repoRoot: REPO }
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, path === REFUSED ? { ...options, reportOwnershipOnly: true } : options)
+  const lost = path === REFUSED ? [] : LOSSY
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${path}#`) && o.status !== "extracted" && !o.decl.endsWith("#SizesTag")).map((o) => [o.decl.split("#")[1], o.codes.map(String)])).toEqual(lost.map((name) => [name, ["TSL-E214"]]))
   return program.modules.find((m) => m.path === path) as TsirModule
 }
 
@@ -91,7 +97,8 @@ describe("a container of a record that a type predicate adds a field to (T-P6-22
     const mod = await fixture(REL)
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: Args) => unknown>
     const { declarations } = translate([mod])
-    expect([...declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
+    // The callback of `fromTuples` takes a list where the element is a tuple, which has no conversion (T-P6-293).
+    expect([...declarations].filter(([, d]) => d.status !== "emitted").map(([id, d]) => [id.split("#")[1], (d as { readonly code?: string }).code])).toEqual([["fromTuples", "TSL-E512"]])
     // The records the translator adds are no declarations of the program.
     expect([...declarations.keys()].sort()).toEqual([...mod.types, ...mod.functions, ...mod.constants].map((d) => String(d.id)).sort())
     const guards = Object.keys(node).filter((name) => typeof node[name] === "function" && !UNKNOWN.test(name)).flatMap((name) => {

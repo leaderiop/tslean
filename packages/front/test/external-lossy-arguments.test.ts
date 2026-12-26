@@ -21,6 +21,7 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ["keyList", "es/ObjectConstructor#keys", "argument 1", KEYS],
   ["heldKeyOrder", "es/JSON#stringify", "argument 1", KEYS],
   ["absentKey", "es/ObjectConstructor#hasOwn", "argument 1", KEYS],
+  ["ownUndefined", "es/ObjectConstructor#hasOwn", "argument 1", KEYS],
   ["whichNil", "es/JSON#stringify", "argument 1", KEYS],
   ["overwrites", "es/ObjectConstructor#assign", "argument 2", KEYS],
   ["functionText", "es/Function#prototype.toString", "its receiver", CODE],
@@ -28,11 +29,10 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ["frozen", "es/ObjectConstructor#isFrozen", "argument 1", OBJECT],
   ["frozenList", "es/ObjectConstructor#isFrozen", "argument 1", OBJECT],
   ["fractionKeys", "es/MapConstructor#groupBy", "argument 2", CODE],
-  ["optionalComparator", "es/Array#prototype.sort", "argument 1", CODE],
   ["replacer", "es/JSON#stringify", "argument 2", CODE],
 ]
 const ACCEPTED = [
-  "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed",
+  "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed", "optionalComparator",
 ]
 
 describe("an external over an operand whose encoding drops what it may read (T-P6-293)", () => {

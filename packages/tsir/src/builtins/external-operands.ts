@@ -135,10 +135,11 @@ export function externalOperandRows(): readonly string[] {
  *  - `each`, `tuple`, `items`, `fields`, `option`, `map`, `set`, `sum`: at one held by the value. `items` is a list whose
  *    elements are written at the call, `fields` a record, `sum` a union of primitive members, `pairs` a list of entries of
  *    which the keys are checked;
- *  - `calls`, `callsOn`, `folds`: where the callback leaves the model. Lean holds every callback that does as one failing
+ *  - `calls`, `callsOn`, `folds`, `compares`: where the callback leaves the model. Lean holds every callback that does as one failing
  *    function (`(x) => x * 0.25 > 1` and `(x) => x * 0.75 > 1` at 3), so the constant is applied to a callback only after it
  *    answered each call the member can make: on each element of an iterable operand (`of`), on the value of an argument, or on the
- *    running results of a fold (`init`: its seed, an argument; `null`: the first element is one). `params` is how
+ *    running results of a fold (`init`: its seed, an argument; `null`: the first element is one), or on every pair of elements of the receiver
+ *    (`compares`, the comparator of a sort, whose answer is a number the encoding must hold; `optional`: it may be absent). `params` is how
  *    many of the arguments the member passes the callback takes. */
 export type OperandCheck =
   | { readonly k: "none" }
@@ -154,6 +155,7 @@ export type OperandCheck =
   | { readonly k: "calls"; readonly of: OperandIndex; readonly params: number }
   | { readonly k: "callsOn"; readonly of: OperandIndex; readonly params: number }
   | { readonly k: "folds"; readonly right: boolean; readonly init: number | null; readonly params: number }
+  | { readonly k: "compares"; readonly optional: boolean; readonly params: number }
 
 /** An operand of the call: its receiver, or an argument by position. */
 export type OperandIndex = "receiver" | number
@@ -308,15 +310,24 @@ function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, ty
 /** Does an iteration of a value of this type give a list the translator has a term for (`iteratedList`)? */
 function isListed(type: TsirType | undefined): boolean {
   const key = type?.k === "set" ? type.elem : type?.k === "map" && type.plain !== true ? type.key : undefined
+  // The elements of a tuple are a list when they are of one type.
+  if (type?.k === "tuple") return type.elems.length > 0 && type.elems.every((elem) => JSON.stringify(elem) === JSON.stringify(type.elems[0]))
   return type?.k === "array" || type?.k === "str" || (type?.k === "lit" && typeof type.value === "string") || key?.k === "str" || key?.k === "num" || key?.k === "bool"
 }
+
+const isNumber = (type: TsirType): boolean => type.k === "num" || (type.k === "lit" && typeof type.value === "number")
+
+type FunctionType = Extract<TsirType, { readonly k: "fn" }>
+/** The function type of an argument, and whether the function may be absent. */
+const callbackType = (type: TsirType): readonly [fn: FunctionType, optional: boolean] | undefined =>
+  type.k === "fn" ? [type, false] : type.k === "option" && type.some.k === "fn" ? [type.some, true] : undefined
 
 /** The calls the member can make of the callback at argument `i`, as the check that runs them; `undefined`: they are not
  * known, and what the callback cannot compute would be lost. */
 function callbackCheck(call: ExternalCall, i: number, types: TypeTable): OperandCheck | undefined {
   const builtin = builtinCallOf(call)
-  const fn = call.args[i]!.type
-  if (builtin === undefined || fn.k !== "fn" || fn.rest === true) return undefined
+  const [fn, optional] = callbackType(call.args[i]!.type) ?? []
+  if (builtin === undefined || fn === undefined || optional === undefined || fn.rest === true) return undefined
   const params = fn.params.length
   const typeOf = (operand: TsirExpr | undefined): TsirType | undefined => (operand === undefined ? undefined : unaliased(operand.type, { resolve: (id) => types.decl(id) }))
   const receiver = typeOf(call.receiver)
@@ -328,6 +339,8 @@ function callbackCheck(call: ExternalCall, i: number, types: TypeTable): Operand
     const result = judgeType(fn.result, use, false, types)
     return !isLost(result) && result.check.k === "none"
   }
+  if (passed === "element element" && placement === "instance" && over?.k === "array" && params <= 2 && isNumber(fn.result)) return { k: "compares", optional, params }
+  if (optional) return undefined
   if (owner === "Array" && placement === "instance" && over?.k === "array") {
     if (passed === "element index receiver" && params <= 3) return { k: "calls", of: "receiver", params }
     if (passed === "accumulator element index receiver" && params <= 4) return { k: "folds", right: member === "reduceRight", init: call.args.length > 1 ? 1 : null, params }
@@ -348,7 +361,10 @@ function callbackCheck(call: ExternalCall, i: number, types: TypeTable): Operand
 export function externalOperands(call: ExternalCall, types: TypeTable): { readonly receiver?: JudgedOperand; readonly args: readonly JudgedOperand[] } {
   const builtin = builtinCallOf(call)
   const instance = builtin?.ref.placement === "instance"
-  const reads = builtin === undefined ? undefined : ROWS.get(`${builtin.ref.owner}#${instance ? "prototype." : ""}${builtin.ref.member}`)
+  const row = builtin === undefined ? undefined : ROWS.get(`${builtin.ref.owner}#${instance ? "prototype." : ""}${builtin.ref.member}`)
+  // A sort with a comparator reads the elements through it alone.
+  const compares = builtin?.row.facts.callbacks[0]?.params.join(" ") === "element element" && call.args[0]?.type.k === "fn"
+  const reads: Reads | undefined = compares && row !== undefined ? { ...row, receiver: "carry" } : row
   const targets = BUILTIN_FLOW_FACTS.parameterTypes(call, types)
   // An operand of a member no row names is read for its identity and its state too.
   const held = reads === undefined
@@ -356,7 +372,7 @@ export function externalOperands(call: ExternalCall, types: TypeTable): { readon
   const payload = receiverType?.k === "option" ? receiverType.some : receiverType
   const receiver = call.receiver === undefined || payload === undefined ? undefined : call.receiver.type === payload ? judge(call.receiver, payload, reads?.receiver ?? "all", held, types) : judgeType(payload, reads?.receiver ?? "all", held, types)
   const args = call.args.map((arg, i): JudgedOperand => {
-    if (arg.type.k === "fn") {
+    if (callbackType(arg.type) !== undefined) {
       const check = callbackCheck(call, i, types)
       if (check !== undefined) return { check }
       // A function a member calls is no value it only carries, whatever the row says of its position.

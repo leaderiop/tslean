@@ -59,7 +59,9 @@ type Fault = "nonIntegral" | "signOfZero"
 /** A function of the fixture, two arguments the encoding has as one, the fault of the call there, and one it has whole. */
 const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Fault, whole: number])[] = [
   ...["fixed", "chained", "list", "written", "tuples", "lastOfTuple", "nullables", "nilables", "unions", "record", "writtenRecord", "hasKey", "fromPairs", "locale", "localeOfList"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
-  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedText", "mappedSet", "mappedMap", "grouped", "folded", "reduced", "reducedRight"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "folded", "reduced", "reducedRight"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  // The answer of a comparator is read by its sign, which a fraction does not have in the model.
+  ["sortedAlways", 0.25, -0.75, "nonIntegral", 2],
   ...["locale", "localeOfList", "angle"].map((fn) => [fn, 0, -0, "signOfZero", 2] as const),
 ]
 const FAULT = { nonIntegral: ".nonIntegral", signOfZero: ".signOfZero" }
@@ -110,10 +112,13 @@ describe("an external over an operand whose encoding dropped what the member rea
     for (const [fn, a, b] of GUARDED) expect(js[fn]!(a), `${fn}: ${a} and ${b}`).not.toEqual(js[fn]!(b))
     for (const fn of ["replaced", "replacedAll"]) expect(js[fn]!(0.25, "abc")).not.toEqual(js[fn]!(0.75, "abc"))
     expect([0.25, 0.75].map((x) => js.subset!(x, new Set([0.25])))).toEqual([true, false])
+    expect(js.sortedMaybe!(0.25, true)).not.toEqual(js.sortedMaybe!(0.75, true))
     const text = ' (TsLean.JsString.ofUtf16 "abc")'
     const guards = [
       ...GUARDED.flatMap(([fn, a, b, fault, whole]) => [guard(e, fn, a, FAILS(fault)), guard(e, fn, b, FAILS(fault)), guard(e, fn, whole, "some (.ok _)")]),
       ...["replaced", "replacedAll"].flatMap((fn) => [guard(e, fn, 0.25, FAILS("nonIntegral"), text), guard(e, fn, 2, "some (.ok _)", text)]),
+      guard(e, "sortedMaybe", 0.25, FAILS("nonIntegral"), " true"),
+      ...[[0.25, "false"], [2, "true"]].map(([x, by]) => guard(e, "sortedMaybe", x as number, "some (.ok _)", ` ${by}`)),
       guard(e, "subset", 2, FAILS("nonIntegral"), " (TsLean.JsSet.ofValues [.num .frac])"),
       guard(e, "subset", 0.25, FAILS("nonIntegral"), " TsLean.JsSet.empty"),
       ...[2, -0].map((x) => guard(e, "subset", x, "some (.ok _)", " (TsLean.JsSet.ofValues [.num (.int 0)])")),
@@ -157,6 +162,11 @@ describe("an external over an operand whose encoding dropped what the member rea
       run(`${E}.reduced1 false ${ten} ${only(1, [[10], n(6)])}`, ok),
       run(`${E}.reduced0 false [${n(10)}] (fun _ => (${none} : TsLean.JsResult Empty TsLean.JsNum))`, ok),
       run(`${E}.reduced0 false ${ten} (fun _ => (${none} : TsLean.JsResult Empty TsLean.JsNum))`, stop),
+      run(`${E}.compared2 ${ten} (fun x y => if x = ${n(20)} ∧ y = ${n(10)} then ${none} else pure ${acc})`, stop),
+      run(`${E}.compared2 ${ten} (fun x y => if x = ${n(10)} ∧ y = ${n(20)} then pure .frac else pure ${acc})`, "some (.error (.model .nonIntegral))"),
+      run(`${E}.compared1 ${ten} (fun _ => pure ${acc})`, ok),
+      run(`${E}.compared2 ${ten} (fun _ _ => none)`, stop),
+      `#guard (match (${E}.compared0 ${ten} (fun _ => (TsLean.throwJs 0 : TsLean.JsResult Nat TsLean.JsNum))).run with | ${ok} => true | _ => false)`,
       // A thrown exception is an answer; a call without one is no answer, and ends the member's own.
       `#guard (match (${E}.called1 [${n(1)}] (fun _ => (TsLean.throwJs 0 : TsLean.JsResult Nat Bool))).run with | ${ok} => true | _ => false)`,
       `#guard (match (${E}.folded1 false ${ten} ${acc} (fun _ => (TsLean.throwJs 0 : TsLean.JsResult Nat TsLean.JsNum))).run with | ${ok} => true | _ => false)`,

@@ -499,11 +499,11 @@ describe("`//@ exact` annotations (T-P3-11)", () => {
     return dir
   }
 
-  it("the fixture's `//@ exact p` extracts keysOfExactParam with a located, ASSUMED boundary", async () => {
+  it("the fixture's `//@ exact p` gives keysOfExactParam a located, ASSUMED boundary", async () => {
+    // The parameter has two keys, whose order the model does not have, so a full extraction then refuses the read (T-P6-293).
     const result = await enforcedResult()
-    const found = result.outcomes.find((o) => o.decl.endsWith("#keysOfExactParam"))
-    expect(found?.status).toBe("extracted")
-    const module = result.program.modules.find((m) => m.path.endsWith("ownership-exact/input.ts"))
+    expect(result.outcomes.find((o) => o.decl.endsWith("#keysOfExactParam"))?.codes.map(String)).toEqual(["TSL-E214"])
+    const module = (await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })).program.modules.find((m) => m.path.endsWith("ownership-exact/input.ts"))
     const boundary = module?.assumptions.find((a) => a.id === "a:exact.keysOfExactParam.p")
     expect(boundary).toMatchObject({ k: "exact", span: { line: 60, column: 11 } })
     expect(boundary?.note).toContain("ASSUMED")
@@ -737,7 +737,7 @@ describe("widening flows the translator converts (T-P3-14)", () => {
 
   it("a spread of an exact value is exact at its own type, not at a narrower one (review of T-P3-14)", async () => {
     const result = await enforcedResult()
-    expect(result.outcomes.find((o) => o.decl === `v:${REL}#spreadSameType`)?.status).toBe("extracted")
+    expect(result.outcomes.find((o) => o.decl === `v:${REL}#spreadSameType`)?.codes.map(String)).toEqual(["TSL-E214"]) // exact, so no TSL-E305; two keys have no order (T-P6-293)
     // Node: the spread copies `note`, which `Rule` does not declare, and the
     // widening reads it back.
     interface Rule { readonly condition: string; readonly effect: string }

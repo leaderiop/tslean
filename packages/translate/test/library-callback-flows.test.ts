@@ -178,8 +178,12 @@ describe("library callbacks are converted and checked on both sides (T-FLOW-06)"
   })
 
   it("a callback with more parameters than the slot is refused TSL-E512, located at the argument; no Lean is emitted for the declaration", async () => {
-    const { mod, status } = await extracted()
-    for (const name of REFUSED_BY_ARITY) expect({ name, status: status(name) }).toEqual({ name, status: "extracted" })
+    // The front end refuses both first: the library does not say what such a parameter is given (T-P6-293). Its ownership-only
+    // program still has them, for the translator's own refusal.
+    const { status } = await extracted()
+    for (const name of REFUSED_BY_ARITY) expect({ name, status: status(name) }).toEqual({ name, status: "refused" })
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO, reportOwnershipOnly: true })
+    const mod = program.modules.find((m) => m.path === REL) as TsirModule
     const translation = translate([mod])
     const sort = translation.declarations.get(`v:${REL}#arityMoreSort`)
     expect(sort).toMatchObject({ status: "refused", code: "TSL-E512" })

@@ -10,6 +10,7 @@ export const keyOrderIndented = (): boolean => { const p: P = { a: 1, b: 2 }; co
 export const keyList = (): boolean => { const p: P = { a: 1, b: 2 }; const q: P = { b: 2, a: 1 }; return Object.keys(p).join() === Object.keys(q).join() }
 export const heldKeyOrder = (n: number): string => { const o = { p: { a: n, b: n } }; return JSON.stringify(o, null, 2) }
 export const absentKey = (c: boolean): boolean => { const o: { a?: number | undefined } = c ? {} : { a: undefined }; return Object.hasOwn(o, "a") }
+export const ownUndefined = (): boolean => { const o: { readonly a?: number | undefined } = { a: undefined }; const p: { readonly a?: number | undefined } = {}; return Object.hasOwn(o, "a") === Object.hasOwn(p, "a") }
 export const whichNil = (x: string | null): string => { const o = { x }; return JSON.stringify(o, null, 2) }
 export const overwrites = (c: boolean): Q => { const o: { a?: number | undefined } = c ? {} : { a: undefined }; return Object.assign({ a: 1 }, o) as Q }
 const inc1 = (x: number): number => x + 1
@@ -19,7 +20,6 @@ export const heldFunction = (n: number): string => [() => n].join()
 export const frozen = (): boolean => { const b: Q = Object.freeze({ a: 1 }); const d: Q = { ...b }; return Object.isFrozen(b) === Object.isFrozen(d) }
 export const frozenList = (xs: readonly number[]): boolean => Object.isFrozen(xs)
 export const fractionKeys = (xs: readonly number[]): number => Map.groupBy(xs, (x) => (x === 1 ? 0.25 : 0.75)).size
-export const optionalComparator = (xs: readonly number[], by: ((a: number, b: number) => number) | undefined): number[] => [...xs].sort(by)
 export const replacer = (k: number): string => JSON.stringify(k, () => 1)
 
 // --- accepted: the member does not read it, the program fixes it, or the run sees it -------------------------------------
@@ -38,3 +38,4 @@ export const valuesOfMap = (m: ReadonlyMap<string, P>, k: string): boolean => m.
 export const callback = (xs: readonly P[], a: number): number => xs.findLastIndex((x) => x.a === a)
 export const pairs = (xs: readonly (readonly [number, number])[]): Record<string, number> => Object.fromEntries(xs)
 export const firstIsSeed = (xs: readonly number[]): number => xs.reduceRight((a, b) => a - b)
+export const optionalComparator = (xs: readonly number[], by: ((a: number, b: number) => number) | undefined): number[] => [...xs].sort(by)

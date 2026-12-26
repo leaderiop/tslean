@@ -72,7 +72,7 @@ describe("the non-null assertion in an optional chain is absorbed by the chain; 
     // T-BLT-31: `find` on the chain's payload is the `Array.find` row (`TsLean.Array.findM`), no longer an external.
     const lean = emittedOf(await fixture(), "bangFind")
     expect(lean).toMatch(
-      /let chain_(\d+) ← match [^\n]*\n\s+\| none => pure none\n\s+\| some v_\d+ => do\n\s+let res_\d+ ← TsLean\.Array\.findM [\s\S]*?\n\s+-- assumeCast a:nonNull\.\d+\n\s+let chain_\d+ ← match chain_\1 with\n\s+\| none => pure none\n\s+\| some v_(\d+) => do\n\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_Number_prototype_toFixed_[0-9a-f]{8} v_\2\n/,
+      /let chain_(\d+) ← match [^\n]*\n\s+\| none => pure none\n\s+\| some v_\d+ => do\n\s+let res_\d+ ← TsLean\.Array\.findM [\s\S]*?\n\s+-- assumeCast a:nonNull\.\d+\n\s+let chain_\d+ ← match chain_\1 with\n\s+\| none => pure none\n\s+\| some v_(\d+) => do\n\s+let operand_(\d+) ← TsLean\.External\.kept v_\2 TsLean\.External\.whole\n\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_Number_prototype_toFixed_[0-9a-f]{8} operand_\3\n/,
     )
     expect(lean).not.toContain("getDM")
     expect(lean).not.toContain("failModel")

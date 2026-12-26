@@ -96,10 +96,20 @@ describe("externalOperands (T-P6-293)", () => {
     expect(of("x:es/Array#prototype.findLastIndex", 0, callback(1, BOOL, true))).toEqual({ lost: "code" })
     expect(of("x:es/Array#prototype.reduceRight", 0, callback(2, NUM), variable(NUM))).toEqual({ check: { k: "folds", right: true, init: 1, params: 2 } })
     expect(of("x:es/Array#prototype.reduce", 0, callback(4, NUM))).toEqual({ check: { k: "folds", right: false, init: null, params: 4 } })
-    expect(of("x:es/Array#prototype.toSorted", 0, callback(2, NUM))).toEqual({ lost: "code" })
+    expect(of("x:es/Array#prototype.toSorted", 0, callback(2, NUM))).toEqual({ check: { k: "compares", optional: false, params: 2 } })
+    expect(of("x:es/Array#prototype.toSorted", 0, callback(2, STR))).toEqual({ lost: "code" })
+    // A comparator reads the elements; without one the sort reads their texts.
+    const maybe = variable({ k: "option", some: callback(1, NUM).type, none: "undef" } as unknown as TsirType)
+    const objects = variable(list(ref("t:a.ts#Two")))
+    expect(judged("x:es/Array#prototype.sort", objects, callback(2, NUM)).receiver).toEqual(KEPT)
+    expect(judged("x:es/Array#prototype.sort", objects, maybe)).toEqual({ receiver: { lost: "keys" }, args: [{ check: { k: "compares", optional: true, params: 1 } }] })
+    // No other member is known to call a callback that may be absent as it calls one that is there.
+    expect(of("x:es/Array#prototype.findLastIndex", 0, maybe)).toEqual({ lost: "code" })
     const from = (items: TsirExpr, f: TsirExpr, ext = "x:es/Array#from") => judged(ext, null, items, f).args[1]
     expect(from(variable(STR), callback(1))).toEqual({ check: { k: "calls", of: 0, params: 1 } })
     expect(from(variable({ k: "set", elem: ref("t:a.ts#One"), readonly: false } as unknown as TsirType), callback(1))).toEqual({ lost: "code" })
+    const tuple = (...elems: TsirType[]) => variable({ k: "tuple", elems, readonly: true } as unknown as TsirType)
+    expect([from(tuple(NUM, NUM), callback(1)), from(tuple(NUM, STR), callback(1)), from(tuple(), callback(1))]).toEqual([{ check: { k: "calls", of: 0, params: 1 } }, { lost: "code" }, { lost: "code" }])
     // The answer is the key of a group: a fraction would be lost there.
     expect(from(xs, callback(1, STR), "x:es/Map#groupBy")).toEqual({ check: { k: "calls", of: 0, params: 1 } })
     expect(from(xs, callback(1, NUM), "x:es/Map#groupBy")).toEqual({ lost: "code" })

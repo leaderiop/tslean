@@ -78,7 +78,7 @@ describe("constructs that once extracted and then failed to elaborate (T-P0-36)"
     // Item 2: the thrown string is wrapped as the universal value.
     expect(body).toContain('throwJs (TsLean.Oracle.encStr (TsLean.JsString.ofUtf16 "neg"))')
     // Item 3: the lambda is a function of Unit, and the external's parameter is too.
-    expect(body).toMatch(/External\.ext_es_Array_prototype_map_[0-9a-f]{8} xs \(fun \(\) => do/)
+    expect(body).toMatch(/let callback_(\d+) ← TsLean\.External\.called0 xs \(fun \(\) => do[\s\S]*?External\.ext_es_Array_prototype_map_[0-9a-f]{8} xs callback_\1\n/)
     expect(externalsOf(mod)).toMatch(/\(p1 : \(Unit → TsLean\.JsResult ε TsLean\.JsNum\)\)/)
     // Item 4: the try's returns travel as loop control.
     expect(body).toContain("TsLean.Loop.Ctl.ret")

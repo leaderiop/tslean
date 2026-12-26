@@ -185,6 +185,7 @@ describe("a flatMap callback result lands in the call's result element (T-FLOW-2
     const { outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const byName = new Map(outcomes.map((o) => [o.decl.split("#")[1], o] as const))
     expect(byName.get("primChoice")?.codes.map(String)).toEqual(["TSL-E116"])
-    expect(translate([(await fixture())]).declarations.get(`v:${REL}#tupleReceiver`)?.status).toBe("refused")
+    // A tuple receiver has no emission, so the callback cannot be run on its elements either (T-P6-293).
+    expect(byName.get("tupleReceiver")?.codes.map(String)).toEqual(["TSL-E214"])
   })
 })

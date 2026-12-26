@@ -122,10 +122,10 @@ describe("a local function no use of which fixes its type (T-P6-169)", () => {
 
   // No TypeScript here reaches an external that takes a function, so this is written in TSIR.
   it("a function handed to an external keeps its text", { timeout: 900000 }, async () => {
-    const mod = moduleOf(BACKWARD_REL, { functions: [fn("handedOn", [], NUM, [let_("f", FN, lambda([], [ret(lit(1))], [])), ret(e("extCall", NUM, { ext: "x:pkg:lib#run", args: [local("f", FN)] }))])] })
+    const mod = moduleOf(BACKWARD_REL, { functions: [fn("handedOn", [], NUM, [let_("f", FN, lambda([], [ret(lit(1))], [])), ret(e("extCall", NUM, { ext: "x:es/ArrayConstructor#of", args: [local("f", FN)] }))])] })
     const text = moduleText(mod).join("\n")
     expect(ascribed(text, "handedOn")).toEqual([undefined])
-    const external = ["namespace TsLeanCorpus.External", externalSignature("x:pkg:lib#run", [FN], NUM).decl, "end TsLeanCorpus.External"]
+    const external = ["namespace TsLeanCorpus.External", externalSignature("x:es/ArrayConstructor#of", [FN], NUM).decl, "end TsLeanCorpus.External"]
     const outcome = await lean([HEADER([mod]), ...external, text].join("\n"), { name: "UncalledLocalFunctionExternal" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)

@@ -93,7 +93,7 @@ describe("functions a declaration is given (T-P6-91)", () => {
     expect(own.map((a) => [a.id, a.k, source.slice(a.span.start, a.span.end)])).toEqual(expected.map(([at], i) => [`a:function-input.${name}.${i + 1}`, "external", at]))
     own.forEach((a, i) => {
       expect(a.note).toContain(expected[i]![1])
-      expect(a.note).toMatch(/^function input \(EL-COMP-013 §3, ASSUMED\): .*; one that reads a clock, randomness or state it keeps breaks every claim about this call$/)
+      expect(a.note).toMatch(/^function input \(EL-COMP-013 §3, ASSUMED\): .*; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one \(two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function\), breaks every claim about this call$/)
     })
   })
 

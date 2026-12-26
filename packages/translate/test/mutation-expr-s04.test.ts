@@ -220,7 +220,9 @@ describe("an external call", () => {
       lines("let es_String_prototype_toUpperCase_1 ← TsLeanCorpus.External.ext_es_String_prototype_toUpperCase_a69d2857 s", "return es_String_prototype_toUpperCase_1"),
     )
     // Only the trailing `_<8 hex digits>` is the hash: a hex-looking segment inside the name stays.
-    expect(body(ext("x:lib/abcdef12_x", [v("n", NUM)], NUM))).toBe(lines("let lib_abcdef12_x_1 ← TsLeanCorpus.External.ext_lib_abcdef12_x_b3ed96fd n", "return lib_abcdef12_x_1"))
+    expect(body(ext("x:lib/abcdef12_x", [v("n", NUM)], NUM))).toBe(
+      lines("let operand_1 ← TsLean.External.kept n TsLean.External.signed", "let lib_abcdef12_x_2 ← TsLeanCorpus.External.ext_lib_abcdef12_x_b3ed96fd operand_1", "return lib_abcdef12_x_2"),
+    )
   })
 })
 

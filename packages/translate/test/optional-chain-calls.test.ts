@@ -238,7 +238,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     // `Map#get` is a library row whose own option is the chain's (T-P2-138): flattened, never wrapped.
     expect(emitted).toMatch(/\| some v_\d+ => do\n\s+pure \(TsLean\.JsMap\.get v_\d+ \(TsLean\.JsKey\.str k\)\)/)
     // The argument's own binding (`repeat`) is inside the `some` branch too, after the unwrapping.
-    expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let es_String_prototype_repeat_\d+ ← TsLeanCorpus\.External\.ext_es_String_prototype_repeat_[0-9a-f]{8} /)
+    expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let operand_\d+ ← TsLean\.External\.kept [^\n]* TsLean\.External\.whole\n\s+let es_String_prototype_repeat_\d+ ← TsLeanCorpus\.External\.ext_es_String_prototype_repeat_[0-9a-f]{8} /)
     expect(emitted).not.toMatch(/External\.ext_\w+ \(_root_\.Option/)
   })
 
@@ -272,7 +272,7 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     const unit = translate([chainModule("each", "ext", "forEach", OPT_ARR, UNDEF, [UNIT_FN])])
     expect(unit.declarations.get("v:t.ts#each")).toMatchObject({ status: "emitted" })
     const emitted = unit.files[unit.modules.get("t.ts")!.file]!
-    expect(emitted).toMatch(/\| none => pure \(\)\n\s+\| some v_\d+ => do\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\d+ /)
+    expect(emitted).toMatch(/\| none => pure \(\)\n\s+\| some v_(\d+) => do\n\s+let callback_\d+ ← TsLean\.External\.called1 v_\1 [\s\S]*?\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\1 /)
     const refusal = (name: string, detail: string, mod: TsirModule): void => {
       expect(translate([mod]).declarations.get(`v:t.ts#${name}`)).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(detail) })
     }
@@ -388,7 +388,7 @@ describe("review pins: the pure Option.map form and the unit result", () => {
     const mod = chainModule("each", "ext", "forEach", OPT_ARR, UNDEF, [UNIT_FN])
     const t = translate([mod])
     const text = t.files[t.modules.get("t.ts")!.file]!
-    expect(text).toMatch(/\| none => pure \(\)\n\s+\| some v_(\d+) => do\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\1 [^\n]*\n(?:[^\n]*\n)*?\s+pure \(\)\n/)
+    expect(text).toMatch(/\| none => pure \(\)\n\s+\| some v_(\d+) => do\n\s+let callback_\d+ ← [\s\S]*?\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\1 [^\n]*\n(?:[^\n]*\n)*?\s+pure \(\)\n/)
     expect(text).not.toMatch(/pure \(some \(\)\)/)
   })
 })
