@@ -4,7 +4,7 @@ title: "A list or object literal that holds an `unknown` value is refused at a p
 phase: P6
 lane: front
 status: claimed
-owner: wf186-impl-T-P6-218
+owner: wf189-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
 priority: normal
