@@ -3,7 +3,7 @@ id: T-P6-368
 title: "Move translator tests onto recorded TSIR, batch 5 of 6"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf198-impl-T-P6-368
 claimed_at: 2026-12-26T22:59Z
 size: M
@@ -81,7 +81,7 @@ Each moved file stops rerunning when only the front end changes.
 - [x] The same number of tests and assertions before and after, per file
 - [x] For five files of the batch, a hand-made fault in the translator is caught before and after
 - [x] `tests/translate-front-free.json` is shorter by the files moved
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -127,3 +127,23 @@ Each moved file stops rerunning when only the front end changes.
 - Regenerated artifacts: unchanged; no source of a package is touched. hub: none held. Flakes: none.
 - Deviations: none
 - Open: T-P6-397
+
+### 2026-12-26T23:46Z · wf198-rev-T-P6-368 · review → done (approved, §9.2)
+- Diff: the 39 test files change only their import, the call and `const recorded = …`; no line with `expect` changes. Tracker diff empty; `--touches-diff` → exit 0, 94 paths. The options carry over: `keepReceiverMutation` in `taken-nilable-elements`, and `root` for every program written to a temporary directory.
+- Same tests, by an assertion counter of my own, on a clean worktree of df76be45d (exit 0) and on the branch with a `throw` as first line of `packages/front/src/extract.ts`: 39 files, 199 tests, 2486 assertions in both, the sorted lists byte-equal, no test with 0 assertions. The control `rest-params` failed at the `throw`, so that run exits 1.
+- Faults of my own in the translator, not those of the implementer, all 39 files on base and branch, the same red tests and the same first lines of the errors each time:
+  - a splice without a count deletes nothing → `splice-rebinding` 3
+  - `typeof` of a union answers the first tag → 7 tests in 6 files. The first base run had one red more, `text-cast-to-a-tag`: parallel tests rebuilt the cold `.lake` of my base worktree and `TsLean.Loop` failed to build ("no such file"). After `lake build TsLean` in both worktrees, both sides have the same 7
+  - a shadowing local keeps its source name → `shadowing` 1, `shadowed-unknown-narrowing` 1
+  - a comparison of two strings swaps its sides → `string-relational-comparison` 4, `string-or-array-unions` 1
+  - `Set.has` of a number takes the pure row → `set-has` 2
+- Faults in the recordings, each red (exit 1): an entry taken off the list of `taken-nilable-elements`; an entry too many on that of `unary-plus`; a function added to the fixture of `set-has` without a new recording; the front end swaps the sides of `rel` → `record-tsir --check` names 7 stale recordings, two of them of this task. No survivor.
+- Pre-merge gate, on `main` df76be45d (it did not move):
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 342 files, 4786 tests, record 95cda8d503c1dfb0
+  - `node scripts/record-tsir.mjs --check` → exit 0, 383 recordings
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0
+  - the 17 static steps of §9.2 rule 3, with `TSL_PARTIAL_OK=1` → exit 0, all passed
+  - the source guards and the named files of the wave, with `check-extract-callers`, `suite-record`, `longest-first-order` → exit 0, 26 files, 679 tests
+  - `tests/test-tree-purity.test.ts tests/unsound-programs-open-tasks.test.ts`, with the status `done` → exit 0
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Baseline-only: not applicable. R4: no regenerated artifact is listed. Flakes: none in the gate.
+- Deviations of the implementer: accepted. The files left are all in T-P6-397, which depends on their holders; the time (45.9 s to 18.8 s) is its one run and was not measured again.
