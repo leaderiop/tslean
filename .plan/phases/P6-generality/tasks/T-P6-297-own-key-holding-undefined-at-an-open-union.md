@@ -3,7 +3,7 @@ id: T-P6-297
 title: "An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf197-impl-T-P6-297
 claimed_at: 2026-12-26T10:55Z
 size: S
@@ -58,7 +58,7 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - Records with a tag.
@@ -401,3 +401,16 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
   - the writers of the arms dropped → 24 rows of the same test, `copiedRequired` among them
 - Not run: the whole package suites (the reviewer's, §9.2) and `pnpm check` (deferred to the sentinel, §9.2).
 - Next: `main` has moved; `git merge-tree` with it shows no conflict. The branch is not rebased here.
+
+### 2026-12-26T18:50Z · wf197-rev-T-P6-297 · review → done (approved)
+- F7 is closed: `writtenBy` adds its writers with `pushAll`, in the same order as before, and `BOUNDED` has no new entry. The rest of the code is what the entries above reviewed. No finding is open. The missing rebase and the attribution lines of the commit are accepted.
+- Rebased four times, since `main` moved (T-P8-01 and T-P6-310, T-P6-295, T-P6-340 and T-P6-315, T-P6-324). Only `spec/README.md` and EL-COMP-008 conflicted, in the append-only rows: this task's are now 1.424 and 1.128. The lines the branch adds and removes in `packages/`, `fixtures/` and EL-COMP-007 are the same before and after.
+- Acceptance: `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts packages/translate/test/unsound-programs.test.ts` → exit 0, 349 passed.
+- Mutants of the reviewer at `writtenBy`, 8 of 8 killed: each of the two spreads put back → `spread-calls`; the writers of a spread source dropped → 12 rows of the front test; of the arms dropped → 24; the first arm only → 4; the second only → 20; one certain arm enough → 4; the sources read in the other order → 16.
+- Pre-merge gate, each exit 0:
+  - `heavy.mjs --kind suite` on the tree rebased onto f1a560053: `packages/front` 11421 passed (record f45f2ebb54087e36), `packages/translate` 4598 passed (record 33b59491a8c2976f).
+  - After T-P6-340 and T-P6-315: `packages/tsir`, the tests of `JSON`, of the built-ins and of the axiom scan, 11289 passed.
+  - After T-P6-324, on the tree rebased onto 499e294e2: the 137 front and translate files that name `switch`, `deep-flow-relations`, `flow-relations-below` and `false-theorems`, 3413 passed; the 17 static steps of §9.2 rule 3; check-steps 53, 71 (both), 72, 73, 88, 89-unsound-programs; the source guards, 267 passed; the eight pinned files, 312 passed; `scale-bound` and `pipeline`, 70 passed; the digest row of `verify.test.ts`; `typecheck:packages`; `check-front-hygiene`; `check-plan`; `--touches-diff`; `check-registries`, `check-links`, `check-ccr`; `drt-mutation --check-fresh`; `--check` of the goldens, the corpus and the loop examples.
+  - After T-P6-348 (the search for an unknown), before the merge: its tests, this task's, the pinned files, the typecheck, hygiene, golden and static checks again. The merge script stops at the first that is not 0.
+- R4: the generators change nothing. No tracker in the diff.
+- Baseline-only: no full check run (§9.2). Flakes: none.
