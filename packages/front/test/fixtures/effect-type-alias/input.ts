@@ -59,7 +59,7 @@ export async function promised(n: string): P { return n }
 export function shadow<Num>(x: Num): Num { return x }
 export function useShadow(): string { return shadow<string>("a") }
 
-// An alias that is also a variant of a union: where the alias is named, the record is the alias's, not the variant's.
+// An alias that is also a variant of a union: where the alias is named, the record is the variant (T-P6-208).
 export type A = { readonly _tag: "A"; readonly v: number }
 export type UA = A | { readonly _tag: "B"; readonly v: number }
 export interface S { readonly _tag: string; readonly v: number }

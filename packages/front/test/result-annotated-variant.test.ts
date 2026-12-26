@@ -39,12 +39,18 @@ const moduleOf = async (file: string): Promise<TsirModule> => (await fixture()).
 const signatures = (module: TsirModule): Record<string, string> =>
   Object.fromEntries(module.functions.map((f) => [f.name, `${f.params.map((p) => shown(p.type)).join()} -> ${shown(f.result)}`]))
 
-/** The fields of each record, and the variants of each union, of a module. */
-const declared = (module: TsirModule): Record<string, string> => Object.fromEntries(module.types.flatMap((t) => {
-  const name = shown({ k: "ref", decl: t.id })
-  if (t.k === "record") return [[name, t.fields.map((f) => `${f.name}: ${shown(f.type)}`).join("; ")]]
-  return t.k === "union" ? [[name, t.variants.map((v) => shown({ k: "ref", decl: v.record })).join(" | ")]] : []
-}))
+/** The fields of each record, and the variants of each union, of a module. Two records with one readable name are an error: a type
+ * would be at both. */
+function declared(module: TsirModule): Record<string, string> {
+  const rows = module.types.flatMap((t) => {
+    const name = shown({ k: "ref", decl: t.id })
+    if (t.k === "record") return [[name, t.fields.map((f) => `${f.name}: ${shown(f.type)}`).join("; ")] as const]
+    return t.k === "union" ? [[name, t.variants.map((v) => shown({ k: "ref", decl: v.record })).join(" | ")] as const] : []
+  })
+  const table = Object.fromEntries(rows)
+  expect(Object.keys(table)).toHaveLength(rows.length)
+  return table
+}
 
 describe("a type is at one record (T-P6-208)", () => {
   it.each(["alias-first.ts", "union-first.ts"])("a variant named by its alias, at every place: %s", async (file) => {
