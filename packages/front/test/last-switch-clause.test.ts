@@ -139,6 +139,23 @@ describe("T-P6-324 the last clause of a switch, and labels grouped with default"
     expect(wrong).toEqual([])
   })
 
+  it("the lowered switch holds each clause's own labels, and a default slot when a `default` is written", () => {
+    const functions = new Map(sweep.program.modules.flatMap((m) => m.functions).map((f) => [f.name, f]))
+    /** The labels of each case and the number of statements of the default slot, of the layout written as `label:body`. */
+    const shape = (written: string): readonly [readonly unknown[], number | null] => {
+      const name = all.find((l) => l.clauses.map((c) => `${c.label}:${c.body}`).join(" ") === written)!.name
+      const s = functions.get(name)!.body.find((x) => x.k === "switch")!
+      if (s.k !== "switch") throw new Error("no switch")
+      return [s.cases.map((c) => c.match.values), s.default === null ? null : s.default.length]
+    }
+    expect(shape("1:breaks 2:completes")).toEqual([[[1], [2]], null])
+    expect(shape("1:absent 2:completes")).toEqual([[[1, 2]], null])
+    expect(shape("1:breaks 2:absent")).toEqual([[[1], [2]], null])
+    expect(shape("1:breaks default:absent")).toEqual([[[1]], 0])
+    expect(shape("1:breaks 2:absent default:completes")).toEqual([[[1]], 1])
+    expect(shape("2:absent default:breaks 2:completes")).toEqual([[], 2])
+  })
+
   it("a fall-through is located at the clause that falls, with the form it has", async () => {
     const { outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, REPO)
     const mine = named(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)))

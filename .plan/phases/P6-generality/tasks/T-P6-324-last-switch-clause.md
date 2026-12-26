@@ -3,7 +3,7 @@ id: T-P6-324
 title: "The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf196-impl-T-P6-324
 claimed_at: 2026-12-26T17:18Z
 size: S
@@ -52,10 +52,10 @@ The last clause is tested like the others.
 2. Real fall-through stays refused here; it is P9's.
 
 ## Acceptance criteria
-- [ ] the forms equal Node for every label and for a value with no label
-- [ ] `npx vitest run packages/front/test/last-switch-clause.test.ts packages/translate/test/last-switch-clause.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] the forms equal Node for every label and for a value with no label
+- [x] `npx vitest run packages/front/test/last-switch-clause.test.ts packages/translate/test/last-switch-clause.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -67,3 +67,29 @@ The last clause is tested like the others.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T17:29Z · wf196-impl-T-P6-324 · in-progress → review
+- Did: `packages/front/src/lower/stmt.ts` `lowerSwitchCases`: a clause is refused only when its body can reach its end **and** a clause below it has a body. Clauses without a body share the next body; when `default` is among them, the body is the default slot and their labels are in no case, a repetition of one below included (JavaScript takes the first). A run without a body at the end does nothing. An empty block or `;` counts as no body. `diagnostics.ts`: the hint of `TSL-E235`. Spec: EL-COMP-008 row, EL-COMP-016 row, CCR-EL-422. No accepted program is lost.
+- Pinned rows moved: `refusedEmptyDefaultAbove` is now `emptyDefaultAbove`, extracted, with 3 Node-vs-Lean rows in `loops.test.ts`; `defaultAfterCase` and `lastCaseFallsOut` of `mutation-stmt.test.ts` are extracted.
+- Acceptance:
+  - forms equal Node: `packages/translate/test/last-switch-clause.test.ts` (31 functions, each label and a value with none, in the real Lean compiler) and `packages/front/test/last-switch-clause.test.ts` (all 1420 layouts of one to three clauses: 376 refused, exactly those that fall into a body; the lowered switch of the other 1044 evaluated against Node on three values)
+  - `npx vitest run packages/front/test/last-switch-clause.test.ts packages/translate/test/last-switch-clause.test.ts` → exit 0, 6 passed; with the `stmt.ts` of `main`: 5 failed, 1 passed
+  - `npx vitest run --maxWorkers=4` on the two above, `front/test/{switch-default-fallthrough,switch-clause-exits,switch-labels,switch-negative-label,mutation-stmt,lower-stmt}`, `translate/test/{switch-default-only,loops,unsound-programs,false-theorems}`, `tests/{vitest-projects,check-plan}` → exit 0, 14 files, 404 passed (before one test was added to the front file)
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-324` → exit 0
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, each `--check` → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 71-census-freshness, 88-census-generality-fresh, 89-unsound-programs → exit 0 each
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` → exit 0
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Tree: base bb327fa54 (the claim)
+- Baseline-only: no failing test in the runs above
+- Probes: 17 mutants of `lowerSwitchCases`, killed by `front/test/last-switch-clause.test.ts` alone. Two survived the first run (the lone empty last `default` not kept as an empty slot; the labels of a closed run kept for the next case) and are killed by the test that was then added.
+  - filter of the default's labels removed, labels not recorded, no close at the end, close at the end only for `default`, `withDefault` not reset → "gives Node's value"
+  - case without a label kept → "every case of a lowered switch holds a label"
+  - a fall into empty clauses refused, a fall never refused, grouping removed, completion ignored, completion inverted → "refused exactly when"
+  - refused body not reported as the fall-through, message swapped, located at the next clause, label refusal ignored → "a fall-through is located"
+  - close at the end only for labels, labels not reset → "holds each clause's own labels"
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: `touches` extended in the claim commit (pinned tests, spec, `diagnostics.ts`).
+- Open: `return s.len` where two variants are left (`case "bar": case "box":`, or a `default` for both) is refused `TSL-E500`, before and after this change; added to T-P9-19 on `main` (102d200f5). `let r: number` set in every clause stays `TSL-E508` (T-P9-07). The title of `TSL-E235` still says "fall-through" for a label that is no literal (T-P6-330).
+- Next: real fall-through, and labels that are no literals, are T-P9-02.
