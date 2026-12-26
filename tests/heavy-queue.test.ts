@@ -805,7 +805,8 @@ describe("the memory pressure (T-P6-282)", () => {
     expect(slot.measure).toMatch(new RegExp(`^${idle}, 30\\.0 GiB of memory available, 2\\.0 % of the last minute lost to waits for memory$`))
     slot.release()
   })
-  it("a run starts at the bound", async () => {
+  it("a run starts at the bound, which is a tenth of the minute", async () => {
+    expect(MAX_START_PRESSURE).toBe(0.1)
     const slot = await guarded({ pressure: 0.1 })
     expect(slot.measure).toMatch(new RegExp(`^${idle}, 10\\.0 % of the last minute lost to waits for memory$`))
     slot.release()
@@ -856,6 +857,18 @@ describe("the memory pressure (T-P6-282)", () => {
     expect(slot.measure).toMatch(/, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of/)
     slot.release()
   }, 30_000)
+  it("little memory and pressure that both do not end: the run starts after the longest wait, and its readings name both", async () => {
+    const slot = await guarded({ pressure: 0.4 }, { minMemory: 10, readMemory: () => 2, memoryWaitMs: 600, timeoutMs: 15_000 })
+    expect(slot.measure).toMatch(/, 2\.0 GiB of memory available, below 10\.0 GiB, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of 0\.01 min$/)
+    slot.release()
+  }, 30_000)
+  it("a wait for the pressure that is used up does not lift the other conditions", async () => {
+    await heldBackBy(/^10\.0 % of the processor was idle .*, below 25\.0 %$/, (stoppable) => guarded({ pressure: 0.4 }, { memoryWaitMs: 0, readCpu: stoppable(processor(0.1).read) }))
+    const live = await acquireSlot({ dir: slots, kind: "suite" })
+    live.update({ admittedAt: Date.now() })
+    await heldBackBy(/started less than 40 s ago/, (stoppable) => guarded({ pressure: 0.4 }, { memoryWaitMs: 0, settleMs: undefined, readCpu: stoppable(processor(0.9).read) }))
+    live.release()
+  })
   it("a suite does not start beside a live full check while the pressure is high", async () => {
     const full = await acquireSlot({ dir: slots, kind: "full" })
     await heldBackBy(/^20\.0 % of the last minute lost/, (stoppable) => guarded({ pressure: 0.2 }, { readCpu: stoppable(processor(0.9).read) }))
@@ -872,6 +885,10 @@ describe("the memory pressure (T-P6-282)", () => {
     expect(read(`${some}full avg10=11.00 avg60=12.50 avg300=13.00 total=1\n`)).toBe(0.125)
     expect(read(`${some}full avg10=11.00 avg60=0.00 avg300=13.00 total=1\n`)).toBe(0)
     for (const text of ["", some, "full avg10=1.00 avg300=1.00 total=1\n", "full avg10=1.00 avg60=x avg300=1.00 total=1\n"]) expect(read(text), text).toBe(null)
+  })
+  it.runIf(readMemoryPressure() !== null)("reads the pressure of the memory where no file is named", async () => {
+    // The kernel changes the average every 2 s, so two readings of one moment agree at the latest when they are taken again.
+    await until(() => expect(readMemoryPressure()).toBe(readMemoryPressure("/proc/pressure/memory")))
   })
   describe("heavy.mjs", () => {
     /** The environment of a machine with an idle processor and enough memory that loses `percentage` of its time to waits for memory. */
