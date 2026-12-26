@@ -3,9 +3,9 @@ id: T-P6-212
 title: "The text of an Effect Schema constant types an alias, and a union member that shares its name: a member `A` is extracted with the tag and the fields of `const A = Schema.Struct(…)`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf189-impl-T-P6-212
+claimed_at: 2026-12-26T11:56Z
 size: S
 priority: critical-path
 depends_on: [T-P6-154, T-P6-206, T-P6-208, T-P6-215, T-P6-237]
@@ -31,7 +31,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-414                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-212 — the text mapper of a Schema union
