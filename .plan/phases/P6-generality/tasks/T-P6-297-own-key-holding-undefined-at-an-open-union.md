@@ -142,3 +142,30 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 - Probes: about 100 functions at the neighbouring forms (generic instances, promises, sets, maps, callbacks, rest and default parameters, class fields, constants, tuples, spreads in spreads, casts, `satisfies`, interior writes). Only F1 let a key through.
 - Note, no change asked: a build returned by a callback with no result type (`xs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` into `U[]`) is refused, since its type decides there. `(b): U => …` is admitted.
 - Not run: the pre-merge gate (only for an approval, §9.2). Baseline-only: no full check run.
+
+### 2026-12-26T13:50Z · wf192-impl-T-P6-297 · in-progress → review (F1 and F2 fixed)
+- Did:
+  - F1, `packages/front/src/ownership/exact.ts`: what is excused at a pair (`valued`) is part of the visit of `nonRecordPart`, so the pair met again below the value is walked again with nothing excused.
+  - F1, second part, not in the finding: `valuedFields` named every field that holds a value, also for a value that is not built at the flow (a parameter). With the new visit alone, the walk then met every recursive pair twice and named a deeper place than the first one: `deep-flow-relations.test.ts` was red (`next.l` for `l`). It now names only the fields whose type allows a key without a value and whose build excludes it: none for a value that is not a build. The condition "the type allows it" was written twice and is now `nilKeyByType`.
+  - F2: refused rows `sameBelow` (the reviewer's `build`), `sameBelowOrNone`, `sameBelowBesideText` (path `h.v.b`) and `sameBelowInList` (`h.vs.[].b`); admitted rows `fullBelow` and `ownBelow`; all with both flag configurations. In Node `in` answers `true` at the refused place of `sameBelow` and `sameBelowInList`. The comments of `RelatedPairs`, `nonRecordFlow` and `nonRecordPart` say why the pair alone is not enough.
+  - The other walks over `RelatedPairs` were read for the same cause: `missingField` has its position in the visit; the answer of `narrowedPart` depends on the two types only; `widerRecordFlow` starts a new walk below a key it excuses. No change there.
+- Acceptance: `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts`, inside the run of 56 files below → exit 0. The rows of `sameBelow`, `sameBelowOrNone` and `sameBelowBesideText` were red before the fix; `sameBelowInList` in its final form is red under the mutant that restores the old visit. `pnpm check`: deferred to the sentinel (§9.2), box left unticked.
+- Cheap gates on the final code, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-297`; `check-registries`; `check-links`; `check-ccr`; `--check` of gen-tsir-goldens, gen-corpus-lean and gen-loop-examples; `drt-mutation --check-fresh`; check-steps 10, 11, 12, 13, 65, 66, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 79, 82, 83, 84, 85, 88. `npx vitest run` of 56 files (the task's two, the flow and exactness tests, and every front or translate test that names `TSL-E305` or records with no tag) → exit 0, 3038 passed.
+- Tree: base 5254ba976, not rebased in this round (`main` has moved).
+- Baseline-only: no full check run.
+- Probes (on `nil-key-at-open-union`, `deep-flow-relations` and `flow-relations-below` of front; mutation → killing row), 10 of 10 killed:
+  - visit without `valued` → sameBelow, sameBelowOrNone, sameBelowBesideText, sameBelowInList
+  - `valued` passed below → sameNameBelow and the four above
+  - valuedFields: not narrowed by type → "an unsafe pair of recursive records is refused at its first occurrence"
+  - valuedFields: build ignored → aliased, arm, literal
+  - valuedFields: always none → leftOut, fullBelow
+  - nilKeyByType: open source not excused → wider, widerInList, copiedUnion
+  - nilKeyByType: open source always excused → requiredElsewhere, copiedRequired
+  - nilKeyByType: `mayHoldNil` ignored → common, every
+  - nilKey: `valued` ignored → leftOut, fullBelow
+  - by type: any name → copiedAtUnion, copiedRequired
+- Regenerated artifacts: unchanged.
+- Flakes: check-step 71-census-freshness replayed once by itself (`Explanation.ts` extraction-failed in its first replay, load about 70) and exited 0.
+- Deviations: none.
+- Open: a build whose recursive type has another refused place can name it one level deeper than its first occurrence, since the pair is walked twice there. The flow is refused in both cases.
+- Next: nothing beyond the review.
