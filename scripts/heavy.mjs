@@ -61,7 +61,7 @@ function parse(argv) {
   }
   if (!RUN_KINDS.includes(kind) || command.length === 0 || (fresh && kind !== "suite")) fail(2, USAGE)
   if (part === undefined) return { kind, train, fresh, command, stress: false }
-  if (kind !== "suite" || !PARTS.includes(part) || !isPackageSuite(command) || command.at(-1).startsWith("--")) fail(2, `--part first|stress is for \`--kind suite -- npx vitest run packages/<pkg>\`\n${USAGE}`)
+  if (kind !== "suite" || !PARTS.includes(part) || !isPackageSuite(command)) fail(2, `--part first|stress is for \`--kind suite -- npx vitest run packages/<pkg>\`\n${USAGE}`)
   const whole = command.slice(3).filter((name) => !STRESS_PACKAGES.includes(name.replace(/\/$/, "")))
   if (whole.length > 0) fail(2, `${whole.join(", ")} has no stress test, so its suite has one part: run it without --part`)
   return { kind, train, fresh, command: [...command, partArgument(part)], stress: part === "stress" }
