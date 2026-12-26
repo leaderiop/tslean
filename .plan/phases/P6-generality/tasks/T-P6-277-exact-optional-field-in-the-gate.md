@@ -46,6 +46,8 @@ touches:
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
   - "fixtures/README.md"
+  - "packages/front/test/spread-with-an-empty-array.test.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
