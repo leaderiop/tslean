@@ -47,3 +47,6 @@ A change of the front end that makes a recording stale is seen before its merge,
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T23:57Z · orchestrator · plan amendment (PROTOCOL §6.3)
+- Instruction 1 is done, by a plan commit, because its absence turned `main` red (718587e1f). It also names a diff of the recordings themselves. Instructions 2 (generator map) and 3 (`vitest.config.ts`) are left; `--check` takes 58 s for 383 recordings.
