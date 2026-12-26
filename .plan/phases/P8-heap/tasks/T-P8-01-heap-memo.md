@@ -3,7 +3,7 @@ id: T-P8-01
 title: "Research memo: Tier-2 heap model options"
 phase: P8
 lane: lean
-status: review
+status: in-progress
 owner: wf196-impl-T-P8-01
 claimed_at: 2026-12-26T16:13:59Z
 size: M
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P8-01 — Research memo: Tier-2 heap model options
 
-> **Status:** `review` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** nothing (see the last log entry)
 > **Unblocks:** [T-P8-02](T-P8-02-heap-prototype.md)
 
@@ -89,3 +89,26 @@ Refusals from P3 bound TSL-C3 on real code. This is the path to the next coverag
 - No accepted program changes. No CCR: `spec/` is untouched. ADR-EL-020 lists two clauses of the heap invariant and needs a third; T-P12-02 carries it.
 - Baseline-only: not known, no full check was run.
 - Next: T-P8-02.
+
+### 2026-12-26T16:51Z · wf196-rev-T-P8-01 · review → in-progress (changes requested)
+- Verdict: the recommendation holds and every printed theorem is confirmed. Two parts of the evidence do not carry what the memo says about them.
+- [ ] **1. Section 4 compares boxed fields unfairly, and its conclusion about them is false.** In `scale.py`, R, F and S use the sealed `HeapMemo.Store`; B uses a bare function `Nat → Fld → Option Val`, the store that the same section rejects. With a sealed store for B (opaque read and write, one `look_put` rule on address and field, stated as an axiom in this probe, `.tmp/rev/scaleB.py`), all proofs pass and B is faster than R in every row tried. Seconds, R against B: 1,10: 0.29/0.15; 5,20: 1.00/0.69; 20,20: 0.85/0.74; 5,40: 4.08/3.20. The unchanged script on the same machine gives 4.21/9.89 for 5,40.
+  - Give B a sealed store with a proved rule, measure all rows again, and correct the table.
+  - Every class has one field. Add a row where classes have several fields: there a boxed heap pays one step per field, and that is not measured.
+  - Correct the two sentences that rest on it: "The record wins or ties with several classes" (section 4) and "section 4 shows no gain in proof time" (option D, section 3). If boxes stay faster, the reasons against them are the type test at each read and the lost typing; say so.
+- [ ] **2. The border theorem for a `Map` of objects cannot be used by a caller.** `Registry.border` says nothing about other `Reg` objects, about `next`, or about where a new part comes from. After `bump(a, s)` a caller cannot show that a second registry `b` still has its `Rep`, or that the two are still apart. `Nested.lean` has `shiftBoth_border` for this; the `Map` case, one of the two open cases, has nothing, and section 6 calls it "done here in draft".
+  - Add three clauses: `h.next ≤ h'.next`; `∀ b, b ≠ a.addr → h'.regs b = h.regs b`; and each address in `m'` is in `m` or is `≥ h.next`. Add the caller theorem for two registries.
+  - It is provable: the reviewer's version (`bumpBoth_border`, standard axioms only) is in `.tmp/rev/RegP.lean` of this worktree, 27 lines more than `Registry.lean`.
+  - Put the general rule in section 5: a border theorem of a method that allocates needs these clauses, because "every address outside the parts is unchanged" is not enough once parts can be added. Update the line counts, and tell T-P12-02 (plan commit).
+- Acceptance re-run: the memo has a recommendation and effort ranges, read. `pnpm check`: not run (§9.2), box open.
+- Confirmed:
+  - block of section 9 → every file exits 0, standard axioms only, no `sorry`; `Run.lean` at 4,000 objects: 16.4 s against 96 ms
+  - fresh `ts-lean extract --json` on the three libraries → 286 refused, 15 with a `TSL-E3xx` code, split as in section 2, none with another code; `qadi.json` → 539 refused, 20 (11, 5, 4)
+  - 16, 129, 121 and 0 of 525 → same as row M-C of the study
+  - Node → the stated answers for `shared_parts`, `bump`, `reverse`, the cycle, zod's contexts, E303, E304, E307
+  - the quoted statements about Aeneas, Laurel and Gillian-JS → on their pages today
+  - `check-plan`, `--touches-diff T-P8-01`, `check-front-hygiene`, `vitest run tests/check-plan.test.ts tests/suite-record.test.ts` → exit 0; tracker diff empty
+- Probes: 14 mutants of programs, pure versions, hypotheses and stated answers in the six proof files, 14 killed. Three of them (`d2`, `d4` in `Nested`, `ne` in `Vc`) die because the proof names the hypothesis, which alone does not show that it is needed.
+- Baseline-only: not known, no full check was run.
+- Deviations: 1 (`touches` extended before use, commit 223c82d75) accepted; 2 (third clause carried by T-P12-02) accepted; 3 (no gate compiles the files) accepted, the memo says so; 4 (no implementer mutations) accepted, no source changed; 5 (external tools not run) accepted, the memo says so.
+- Next: the implementer fixes 1 and 2. The next review repeats only what they change, then the pre-merge gate, which was not run.
