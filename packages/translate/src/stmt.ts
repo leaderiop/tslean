@@ -6,7 +6,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason } from "./codec.ts"
-import { FLAT_CHAIN_MIN, someHolds, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, namedType, namesCarrier, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { assertedBranchesOf, branchesOf, holdsFunction, libCallSources, onlyThrows, opensErrorType, presentBranchesOf, returnedBy, returnsOf } from "./open-functions.ts"
 import { localWriteOf } from "./builders.ts"
 import { isNilType, isOptionType } from "./types.ts"
@@ -952,7 +952,10 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
     }
     case "assign": {
       const e = emitExpr(stmt.value, ctx, stmt.target.k === "local" ? { local: String(stmt.target.local) } : {})
-      return [...e.bindings, assignPlace(stmt.target, renderDoc(e.doc), ctx)]
+      const checks = assignedTag(stmt.target, stmt.value, e.doc, ctx)
+      // The Lean record of a variant leaves its tag out: the assignment is the check that the value is the tag.
+      if (isVariantTag(stmt.target, ctx)) return [...e.bindings, ...checks, "pure ()"]
+      return [...e.bindings, ...checks, assignPlace(stmt.target, renderDoc(e.doc), ctx)]
     }
     case "expr":
       // A discarded value: only its (fallible) bindings have an effect.

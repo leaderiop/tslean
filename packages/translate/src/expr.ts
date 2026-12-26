@@ -1,4 +1,4 @@
-import { UNKNOWN_TYPE, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, recordsOf, resolveDecl, typeTable, variantName } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, recordsOf, resolveDecl, typeTable, variantName, walkExpr, walkStmts } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -1387,7 +1387,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
         assigns.push({ name: projName(slot.name), value: arg(f.emitted.doc) })
       }
-      return { bindings, doc: raw(recordTerm(assigns, tyOf({ k: "ref", decl: expr.decl }, ctx))) }
+      const made: TsirType = { k: "ref", decl: expr.decl }
+      return { bindings: [...bindings, ...givenTags(expr.fields.map((f, i) => ({ ...f, doc: emissions[i]!.emitted.doc })), made, ctx)], doc: raw(recordTerm(assigns, tyOf(made, ctx))) }
     }
     case "spreadUpdate": {
       if (tupleOf(expr.base.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
@@ -1396,7 +1397,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       for (const name of kept) requireField(expr.base, name, ctx)
       const base = checkedTags(emitExpr(expr.base, ctx, { lands: false }), heldRecord(expr.base, ctx), expr.type, kept, ctx)
       const emissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
-      const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings)]
+      const checks = givenTags(expr.fields.map((f, i) => ({ ...f, doc: emissions[i]!.emitted.doc })), expr.type, ctx)
+      const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings), ...checks]
       // The tag a literal gives a variant is its constructor's, not a field of its Lean record.
       const fields = recordOf(expr.type, declsOf(ctx))?.fields
       const withFields = emissions.filter((f) => fields?.some((own) => own.name === f.name) !== false).map((f) => ({ name: projName(f.name), value: arg(f.emitted.doc) }))
@@ -1589,10 +1591,17 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
 type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 
 /** One source already emitted: the values of an explicit-property group (pure
- * terms, their bindings hoisted), or a spread value bound by a term-level `let`. */
+ * terms, their bindings hoisted), or a spread value `term`, bound to `name` by a term-level `let`. */
 type MergeItem =
-  | { readonly k: "props"; readonly fields: ReadonlyMap<string, { readonly doc: LeanDoc; readonly type: TsirType }> }
-  | { readonly k: "spread"; readonly name: string; readonly decl: RecordDecl; readonly value: TsirExpr }
+  | { readonly k: "props"; readonly fields: ReadonlyMap<string, GivenField> }
+  | { readonly k: "spread"; readonly name: string; readonly decl: RecordDecl; readonly value: TsirExpr; readonly term: string }
+
+/** A field a literal gives, with the term of its value. */
+interface GivenField {
+  readonly name: string
+  readonly value: TsirExpr
+  readonly doc: LeanDoc
+}
 
 /** One source's contribution to one slot of a `spreadMerge`: an explicit property's value, or a spread record's field, whose
  * `read` is refused where the record does not hold it ({@link requireField}). */
@@ -1667,31 +1676,29 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
     const lets = [...doneLets]
     for (const [index, source] of sources.entries()) {
       if (source.k === "props") {
-        const fields = new Map<string, { readonly doc: LeanDoc; readonly type: TsirType }>()
+        const fields = new Map<string, GivenField>()
         for (const f of source.fields) {
           const e = emitExpr(f.value, ctx)
           pushAll(bindings, e.bindings)
-          fields.set(f.name, { doc: e.doc, type: f.value.type })
+          fields.set(f.name, { ...f, doc: e.doc })
         }
         items.push({ k: "props", fields })
       } else if (source.k === "spread") {
         const decl = recordDecl(source.value.type, ctx)
         if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
         if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
-        // The tags of the result this source decides: it has the field, and no later one gives it.
-        const given = new Set(sources.slice(index + 1).flatMap((later) => (later.k === "props" ? later.fields.map((f) => f.name) : later.k === "spread" ? [...fieldNames(later.value.type, ctx)] : [])))
-        const tags = [...recordTags(expr.type, ctx).keys()].filter((name) => !given.has(name) && fieldNames(source.value.type, ctx).has(name))
-        const e = checkedTags(emitExpr(source.value, ctx, { lands: false }), heldRecord(source.value, ctx), expr.type, tags, ctx)
+        const e = emitExpr(source.value, ctx, { lands: false })
+        const term = arg(e.doc)
         pushAll(bindings, e.bindings)
         if (e.doc.k === "ident") {
-          items.push({ k: "spread", name: render(e.doc), decl, value: source.value })
+          items.push({ k: "spread", name: render(e.doc), decl, value: source.value, term })
         } else if (flatChains.enabled && lets.length >= JOIN_RUN) {
           // Each `let` holds the ones after it: past this many, a source is read where it is used (T-P6-234). It is a pure term.
-          items.push({ k: "spread", name: arg(e.doc), decl, value: source.value })
+          items.push({ k: "spread", name: term, decl, value: source.value, term })
         } else {
           const name = ctx.names.fresh("spread")
           lets.push(`let ${name} := ${render(e.doc)}`)
-          items.push({ k: "spread", name, decl, value: source.value })
+          items.push({ k: "spread", name, decl, value: source.value, term })
         }
       } else {
         const test = emitExpr(source.test, ctx)
@@ -1707,7 +1714,9 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         return { bindings: [...bindings, ...conditionalBinding(bound, render(test.doc), branch(a), branch(b))], doc: ident(bound.name) }
       }
     }
-    return { bindings, doc: mergeTerm(items, lets) }
+    // A later source may replace the tag an earlier one gives, so the tag of the record is checked once every source has given its own.
+    const checks = [...recordTags(expr.type, ctx)].flatMap(([name, tag]) => mergedTag(items, name, tag, ctx))
+    return { bindings: [...bindings, ...checks], doc: mergeTerm(items, lets) }
   }
 
   return emitFrom(expr.sources, [], [])
@@ -2080,11 +2089,140 @@ function checkedTags(value: Emission, held: TsirType | undefined, claimed: TsirT
 function tagCheck(record: string, held: TsirType, name: string, tag: TsirTag, ctx: DeclarationScope): readonly string[] {
   const own = fieldTypeOf(held, name, ctx)
   if (own === undefined) return refuseField(name, held, ctx)
-  const read = `${record}.${projName(name)}`
-  const step = elementNarrowing(own, typeof tag === "string" ? { k: "str" } : { k: "bool" }, ctx)
-  if (step === undefined) return [`if ${read} != ${tagTerm(tag)} then ${NARROW_FAIL}`]
-  const bound = bindMonadic("tag", step(read), ctx)
+  return valueCheck(`${record}.${projName(name)}`, elementNarrowing(own, kindOfTag(tag), ctx), tag, ctx)
+}
+
+/** The lines that check that the value `value`, a text or a boolean, or what `step` takes from it, is the tag `tag`: any other value is a
+ * model failure. */
+function valueCheck(value: string, step: NarrowingStep | undefined, tag: TsirTag, ctx: DeclarationScope): readonly string[] {
+  if (step === undefined) return [`if ${value} != ${tagTerm(tag)} then ${NARROW_FAIL}`]
+  const bound = bindMonadic("tag", step(value), ctx)
   return [bound.binding, `if ${bound.name} != ${tagTerm(tag)} then ${NARROW_FAIL}`]
+}
+
+/** The type of the kind of value the tag `tag` is. */
+const kindOfTag = (tag: TsirTag): TsirType => (typeof tag === "string" ? { k: "str" } : { k: "bool" })
+
+/** The lines that check each tag of the record type `made` ({@link recordTags}) that `fields`, written in the literal that makes it, give
+ * (T-P6-243). A reader of the record answers with the tag, so the value is compared with it where the record is made, and a record of
+ * a type has the tags of the type: what {@link claimsTag} goes by. The type of the value is no answer: a cast, or a type predicate,
+ * may have claimed it of the value here or where the value comes from. A tag that is written ({@link writesTag}) is not compared. */
+function givenTags(fields: readonly GivenField[], made: TsirType, ctx: DeclarationScope): readonly string[] {
+  const tags = recordTags(made, ctx)
+  return fields.flatMap(({ name, value, doc }) => {
+    const tag = tags.get(name)
+    return tag === undefined || writesTag(value, tag, ctx) ? [] : valueCheck(arg(doc), undefined, tag, ctx)
+  })
+}
+
+/** The lines that check the tag `tag` an assignment of `value`, the term `doc`, gives the record that `place` is a field of
+ * ({@link givenTags}). */
+export function assignedTag(place: Place, value: TsirExpr, doc: LeanDoc, ctx: DeclarationScope): readonly string[] {
+  const tag = tagOfPlace(place, ctx)
+  return tag === undefined || writesTag(value, tag, ctx) ? [] : valueCheck(arg(doc), undefined, tag, ctx)
+}
+
+/** The tag an assignment to `place` gives the record it is a field of; `undefined` for any other place. The reference run of a constant
+ * (`model-run.ts`) judges the value assigned by it. */
+export function tagOfPlace(place: Place, ctx: DeclarationScope): TsirTag | undefined {
+  if (place.k !== "field") return undefined
+  const made = placeType(place.base, ctx)
+  return made === undefined ? undefined : recordTags(made, ctx).get(place.name)
+}
+
+/** Is `place` the tag of a variant, which its Lean record leaves out? */
+export function isVariantTag(place: Place, ctx: DeclarationScope): boolean {
+  if (place.k !== "field") return false
+  const made = placeType(place.base, ctx)
+  return made !== undefined && variantOf(made, declsOf(ctx))?.union.tagField === place.name
+}
+
+/** The type the present value of `place` is held at; `undefined` below an array element, which no assignment is made through. */
+function placeType(place: Place, ctx: DeclarationScope): TsirType | undefined {
+  if (place.k === "index") return undefined
+  const held = place.k === "local" ? localType(String(place.local), ctx) : fieldTypeOf(placeType(place.base, ctx) ?? { k: "void" }, place.name, ctx)
+  return held === undefined ? undefined : presentType(held, ctx)
+}
+
+/** Is the value of `expr` the literal `tag`, by what is written and not by its type: the literal itself, a constant or a `const` it
+ * initialises, or a conditional, an `&&`, `||`, `??` or a cast of such values? */
+function writesTag(expr: TsirExpr, tag: TsirTag, ctx: DeclarationScope): boolean {
+  if (expr.k === "lit") return expr.value === tag
+  if (expr.k === "var") {
+    const init = initialiserOf(String(expr.ref), ctx)
+    return init !== undefined && writesTag(init, tag, ctx)
+  }
+  return valueBranches(expr)?.every((branch) => writesTag(branch, tag, ctx)) === true
+}
+
+/** What the module constant or the `const` local `id` is initialised with. */
+function initialiserOf(id: string, ctx: DeclarationScope): TsirExpr | undefined {
+  if (!id.startsWith("l:")) {
+    const declaration = ctx.program.declaration(id)
+    return declaration?.kind === "constant" ? declaration.node.value : undefined
+  }
+  let init: TsirExpr | undefined
+  const visitor = { stmt: (s: TsirStmt): void => { if (s.k === "let" && !s.mutable && String(s.id) === id && s.init !== null) init = s.init } }
+  const source = ctx.names.source
+  if ("body" in source) walkStmts(source.body, visitor)
+  else walkExpr(source.value, visitor)
+  return init
+}
+
+/** A tag as a merge gives it to its record: the tag itself, or a term, `monadic` where it takes the value out of a union of kinds or of an
+ * option. */
+type MergedTag = "tag" | { readonly text: string; readonly monadic: boolean }
+
+/** A source of a merge that has the field of a tag: the value given for it, or the record the spread value is stored as, with its own
+ * field, `undefined` where only a type predicate or a cast says that the record has one. */
+type TagGiver =
+  | { readonly k: "props"; readonly given: GivenField }
+  | { readonly k: "spread"; readonly term: string; readonly held: TsirType; readonly own: RecordDecl["fields"][number] | undefined }
+
+/** The lines that check the tag `tag` a merge of `items` gives its record in the field `name`: the last source that has the field gives
+ * it, an optional field only where it is present (T-P6-243). A source before one that always gives it is not looked at: its tag is
+ * replaced. */
+function mergedTag(items: readonly MergeItem[], name: string, tag: TsirTag, ctx: DeclarationScope): readonly string[] {
+  // A spread record is what it is stored as, whatever a type predicate or a cast claims it is.
+  const givers = items.flatMap((item): readonly TagGiver[] => {
+    if (item.k === "props") {
+      const given = item.fields.get(name)
+      return given === undefined ? [] : [{ k: "props", given }]
+    }
+    if (!fieldNames(item.value.type, ctx).has(name)) return []
+    const held = heldRecord(item.value, ctx) ?? presentType(item.value.type, ctx)
+    const own = recordOf(held, declsOf(ctx))?.fields.find((f) => f.name === name)
+    return [{ k: "spread", term: item.term, held, own }]
+  })
+  let merged: MergedTag | undefined
+  for (const giver of givers.slice(Math.max(0, givers.findLastIndex((g) => g.k === "props" || g.own?.optional !== true)))) {
+    if (giver.k === "props") {
+      merged = writesTag(giver.given.value, tag, ctx) ? "tag" : { text: arg(giver.given.doc), monadic: false }
+      continue
+    }
+    const { held, own } = giver
+    if (recordTags(held, ctx).get(name) === tag) {
+      merged = "tag"
+      continue
+    }
+    if (own === undefined) return refuseField(name, held, ctx)
+    const read = `${giver.term}.${projName(name)}`
+    const step = elementNarrowing(own.optional ? presentType(fieldValueType(own), ctx) : fieldValueType(own), kindOfTag(tag), ctx)
+    if (!own.optional) {
+      merged = step === undefined ? { text: read, monadic: false } : { text: step(read), monadic: true }
+      continue
+    }
+    const payload = ctx.names.fresh("present")
+    const before = merged === undefined ? { text: NARROW_FAIL, monadic: true } : merged === "tag" ? { text: tagTerm(tag), monadic: false } : merged
+    const monadic = step !== undefined || before.monadic
+    const lifted = (part: { readonly text: string; readonly monadic: boolean }): string => (monadic && !part.monadic ? `pure ${part.text}` : part.text)
+    const present = lifted({ text: step === undefined ? payload : step(payload), monadic: step !== undefined })
+    merged = { text: `(match ${read} with | some ${payload} => ${present} | none => ${lifted(before)})`, monadic }
+  }
+  if (merged === undefined) throw new Error(`ts-lean internal error: no source of the merge gives its tag ${name} (the checker rejects an object literal that misses a required property)`)
+  if (merged === "tag") return []
+  const { text, monadic } = merged
+  return valueCheck(text, monadic ? (value) => value : undefined, tag, ctx)
 }
 
 /** Does the emission check that the result of `call` is of the type the call has ({@link claimedResult})? The reference run of a constant

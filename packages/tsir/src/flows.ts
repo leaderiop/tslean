@@ -781,12 +781,14 @@ class Enumeration {
    *  once it is narrowed (`if (o.opt !== undefined) o.opt.n = 1`), so the value at the base IS the payload
    *  (T-FLOW-04; an option holds no record slot, and `slotOf` would throw). */
   private baseType(place: Place): TsirType {
-    let type = this.placeType(place)
+    let type = this.placeType(place) ?? internal("an assignment below a discriminant, which is a text or a boolean")
     for (let shape = this.shape(type); shape.k === "option"; shape = this.shape(type)) type = shape.some
     return type
   }
 
-  private placeType(place: Place): TsirType {
+  /** The declared type of a place; undefined for a union's discriminant, no record slot ({@link slotOf}): what is assigned to it lands
+   *  nowhere, as what an `object` gives it does (T-P6-243). */
+  private placeType(place: Place): TsirType | undefined {
     switch (place.k) {
       case "local":
         return this.locals.get(place.local) ?? internal(`assignment to unknown local ${place.local}`)
@@ -798,7 +800,7 @@ class Enumeration {
         // type TSIR cannot know. The site exists with an opaque target; nothing converts or checks at it.
         if ((shape.k === "array" || shape.k === "tuple") && place.name === "length") return { k: "num" }
         if (recordsOf(base, { resolve: (id) => this.context.types.decl(id) }).length === 0) return UNKNOWN_LOCAL
-        return this.slotOf(base, place.name) ?? internal(`assignment to the discriminant ${place.name}`)
+        return this.slotOf(base, place.name)
       }
       case "index": {
         const base = this.shape(this.baseType(place.base))

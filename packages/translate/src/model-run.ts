@@ -4,7 +4,7 @@ import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, Place, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { ProgramIndex } from "./program.ts"
 import { conversion, declaredIndexKeepsOption, siteOf } from "./convert.ts"
-import { checkedClaims, checksResult, consumedAt, namedType, namesCarrier, ofHeldKind, recordTags } from "./expr.ts"
+import { checkedClaims, checksResult, consumedAt, namedType, namesCarrier, ofHeldKind, recordTags, tagOfPlace } from "./expr.ts"
 import type { ConversionOverride } from "./expr.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
@@ -1168,6 +1168,8 @@ class Run {
       }
       case "assign": {
         const v = this.ev(s.value, scope, fr, s.target.k === "local" ? { local: String(s.target.local) } : {})
+        const tag = s.target.k === "field" ? this.asked(scope, (ctx) => tagOfPlace(s.target, ctx), undefined) : undefined
+        if (tag !== undefined && v !== tag) return fail("unsupported", `the assignment at ${at(s.value)} (a tag that is not the one its type says)`)
         this.assign(s.target, v, scope)
         return NORMAL
       }
@@ -1387,9 +1389,11 @@ class Run {
     return this.claimsOn(e, scope, use).every((type) => this.holds(v, type)) ? v : fail("unsupported", what())
   }
 
-  /** The record `v` the spread `e` makes, after the check of the tags its type says (`expr.ts#checkedTags`): a spread record may lack one. */
-  spreadOf(v: Rec, e: TsirExpr): Value {
-    return [...recordTags(e.type, this)].every(([name, tag]) => v.f.get(name) === tag) ? v : fail("unsupported", `the spread at ${at(e)} (a record without the tag its type says)`)
+  /** The record `v` that the literal `e` makes of the record type `type`, after the check of the tags the type says (`expr.ts#givenTags`,
+   * `#mergedTag`, `#checkedTags`): the value given for one may be another, and a spread record may lack one. */
+  made(v: Rec, type: TsirType, e: TsirExpr): Value {
+    const what = e.k === "object" ? "object literal" : "spread"
+    return [...recordTags(type, this)].every(([name, tag]) => v.f.get(name) === tag) ? v : fail("unsupported", `the ${what} at ${at(e)} (a record without the tag its type says)`)
   }
 
   /** `obj`, the receiver of a read of its field `name`, read at the record its place is stored as when a type predicate claims it is
@@ -1777,7 +1781,7 @@ class Run {
         const f = new Map<string, Value>()
         for (const field of e.fields) f.set(field.name, this.ev(field.value, scope, fr))
         this.defer(1)
-        return { k: "rec", f }
+        return this.made({ k: "rec", f }, { k: "ref", decl: e.decl }, e)
       }
       case "spreadUpdate": {
         const base = this.ev(e.base, scope, fr, { lands: false })
@@ -1785,7 +1789,7 @@ class Run {
         const f = new Map(base.f)
         for (const field of e.fields) f.set(field.name, this.ev(field.value, scope, fr))
         this.defer(1)
-        return this.spreadOf({ k: "rec", f }, e)
+        return this.made({ k: "rec", f }, e.type, e)
       }
       case "spreadMerge": {
         const f = new Map<string, Value>()
@@ -1802,7 +1806,7 @@ class Run {
         }
         apply(e.sources)
         this.defer(DEFER_DEPTH)
-        return this.spreadOf({ k: "rec", f }, e)
+        return this.made({ k: "rec", f }, e.type, e)
       }
       case "array": {
         const items: Value[] = []
