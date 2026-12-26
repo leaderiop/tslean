@@ -45,6 +45,7 @@ The generator creates each of the seven situations, and the gate finds the S fam
 2. Split this into one commit per situation, each with a mutant or an undone fix that only the new cases find.
 3. Count the cases outside the model per situation in the report, so that a new blind spot is seen.
 4. The last nightly report is from 29 November: find why no newer one exists, start it again on the new generator, and let a check fail when the report is older than the limit KPI-GATES gives.
+5. The reverse defect (measured by T-P6-277): an open record, the one a union of records with no tag maps to, is drawn field by field, so `{ readonly a: string } | { readonly b: string }` gets a value of no member (`{}`, 5 of 400 samples), which no typed caller passes. `"a" in x ? x.a : x.b` counts it as outside the model today; no false divergence was found. Draw one member, then its keys; the TSIR does not say which keys a member has, so read T-P6-298 first.
 
 ## Acceptance criteria
 - [ ] for each situation, a seeded defect is found with the new generator and not with the old one
