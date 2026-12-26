@@ -48,6 +48,11 @@ touches:
   - "packages/translate/test/void-discards-option-void.test.ts"
   - "packages/translate/test/void-element-reads.test.ts"
   - "packages/translate/test/zero-arg-call.test.ts"
+  - "packages/translate/test/array-of-nils-into-unknown.test.ts"
+  - "packages/translate/test/array-sort.test.ts"
+  - "packages/translate/test/array-to-sorted.test.ts"
+  - "packages/translate/test/claimed-element-types.test.ts"
+  - "packages/translate/test/container-of-a-claimed-record.test.ts"
   - "packages/translate/test/recorded/**"
   - "tests/translate-front-free.json"
 kpis: []
