@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 195 |
-| `claimed` | 14 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 612 |
+| `done` | 613 |
 | `dropped` | 20 |
 | **total** | **858** |
 
@@ -773,7 +773,7 @@ Sizes: S = 386, M = 336, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-297](phases/P6-generality/tasks/T-P6-297-own-key-holding-undefined-at-an-open-union.md) | An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node | front | S | ★ | — |  | `claimed` | wf192-impl-T-P6-297 |
 | [T-P6-298](phases/P6-generality/tasks/T-P6-298-marked-optional-at-an-open-union.md) | Records with no tag do not say which optional field may hold `undefined`: a key of one union is lost at another, and an exact optional field is refused where it could flow | front | S | ★ | T-P6-277, T-P6-297 |  | `todo` | — |
 | [T-P6-299](phases/P6-generality/tasks/T-P6-299-restricted-on-return.md) | A local builder that is frozen or sealed as it is returned is refused: `return Object.freeze(out)` | front | S |  | T-P6-294 |  | `todo` | — |
-| [T-P6-300](phases/P6-generality/tasks/T-P6-300-write-to-a-tuple.md) | `pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type | front | S | ★ | — |  | `claimed` | wf193-impl-T-P6-300 |
+| [T-P6-300](phases/P6-generality/tasks/T-P6-300-write-to-a-tuple.md) | `pop`, `push` and other in-place members on a local tuple are emitted as list writes, while its length and members keep the values of the type | front | S | ★ | — |  | `done` | wf193-impl-T-P6-300 |
 | [T-P6-301](phases/P6-generality/tasks/T-P6-301-array-from-a-length.md) | `Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there | front | S | ★ | — |  | `claimed` | wf193-impl-T-P6-301 |
 | [T-P6-302](phases/P6-generality/tasks/T-P6-302-reads-across-foreign-code.md) | A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused | front | M | ★ | — |  | `todo` | — |
 | [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | — |  | `todo` | — |
