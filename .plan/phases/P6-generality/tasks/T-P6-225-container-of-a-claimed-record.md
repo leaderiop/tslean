@@ -3,7 +3,7 @@ id: T-P6-225
 title: "A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf186-impl-T-P6-225
 claimed_at: 2026-12-25T22:36:43Z
 size: M
@@ -67,7 +67,7 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 - [x] `npx vitest run packages/translate/test/container-of-a-claimed-record.test.ts packages/translate/test/field-added-by-predicate.test.ts` → exit 0, the first red before the change, each function run in Node and in real Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0: deferred to the sentinel (§9.2)
 
 ## Out of scope
 - A claim that changes the type of a field the record has (T-P6-197).
@@ -180,9 +180,9 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 
 ### 2026-12-26T01:40Z · wf183-rev-T-P6-225 · review → in-progress (changes requested)
 - Verdict: changes requested. F4 is closed and the rule is right on every probe. The pre-merge gate is red on the rebased tree: three tests fail because of `held-types.ts`, and pass on `main` at 910327bee. The branch is rebased onto its parent 6f302c00d (the difference is plan files only); no code of `src/` was changed by the reviewer.
-- [ ] **F5, the core reaches Effect outside the closed list** (BEH-EL-025 requirement 3, INV-EL-021). `held-types.ts#libraryCall` tests `expr.model.startsWith("pkg:effect/Effect#")`, and `#handed` picks the failure channel by the name `#catch(Tag)`. Red: `npx vitest run tests/t-p5-08-adapter-boundary.test.ts`, "only the closed list of core seams reaches Effect". What an Effect row hands to its callback is knowledge of the adapter: let `packages/translate/src/effect.ts` own it (is this call one of its rows, and which channel does the callback take), and let the pass ask. The pass is then still a seam, as it imports the adapter, so it is a reviewed change: add it with its reason to `EFFECT_SEAMS`, and to the same list in BEH-EL-025, INV-EL-021 and the row of `spec/traceability.md` §1, with a CCR. The test that lists the importers of `effect.ts` changes too. Amend `touches` and `ccr` on `main` first. Do not hide the id behind another module to pass the scan.
-- [ ] **F6, a node kind the schema does not have is no longer an internal error that names it** (D-05 Decision 1). `Holder.expr` has no answer for an unknown kind and returns `undefined`, so the caller throws `Cannot read properties of undefined (reading 'expr')`. Red: `npx vitest run packages/translate/test/emission-throw-sweep.test.ts`, "refusal.ts assertNever". End `Holder.expr` with `assertNever(expr, "TSIR expression")`. `#stmt` has the same gap (`"TSIR statement"`), and `mapped` would drop the statement into `undefined` there: close it too, and give it a test.
-- [ ] **F7, a constant with no `value`.** Red: `npx vitest run packages/translate/test/layout-problems.test.ts`, "refuses a module that defines a name the codecs define, and names it" (`reading 'type'`). The module is built by hand and its constant has only an id and a name, which the schema does not allow, so the fault is in the fixture: give it a value (`touches` +layout-problems.test.ts), or run the pass after the layout is checked. Do not make the pass tolerate a missing node.
+- [x] **F5, the core reaches Effect outside the closed list** (BEH-EL-025 requirement 3, INV-EL-021). `held-types.ts#libraryCall` tests `expr.model.startsWith("pkg:effect/Effect#")`, and `#handed` picks the failure channel by the name `#catch(Tag)`. Red: `npx vitest run tests/t-p5-08-adapter-boundary.test.ts`, "only the closed list of core seams reaches Effect". What an Effect row hands to its callback is knowledge of the adapter: let `packages/translate/src/effect.ts` own it (is this call one of its rows, and which channel does the callback take), and let the pass ask. The pass is then still a seam, as it imports the adapter, so it is a reviewed change: add it with its reason to `EFFECT_SEAMS`, and to the same list in BEH-EL-025, INV-EL-021 and the row of `spec/traceability.md` §1, with a CCR. The test that lists the importers of `effect.ts` changes too. Amend `touches` and `ccr` on `main` first. Do not hide the id behind another module to pass the scan.
+- [x] **F6, a node kind the schema does not have is no longer an internal error that names it** (D-05 Decision 1). `Holder.expr` has no answer for an unknown kind and returns `undefined`, so the caller throws `Cannot read properties of undefined (reading 'expr')`. Red: `npx vitest run packages/translate/test/emission-throw-sweep.test.ts`, "refusal.ts assertNever". End `Holder.expr` with `assertNever(expr, "TSIR expression")`. `#stmt` has the same gap (`"TSIR statement"`), and `mapped` would drop the statement into `undefined` there: close it too, and give it a test.
+- [x] **F7, a constant with no `value`.** Red: `npx vitest run packages/translate/test/layout-problems.test.ts`, "refuses a module that defines a name the codecs define, and names it" (`reading 'type'`). The module is built by hand and its constant has only an id and a name, which the schema does not allow, so the fault is in the fixture: give it a value (`touches` +layout-problems.test.ts), or run the pass after the layout is checked. Do not make the pass tolerate a missing node.
 - Before the next handoff, run the three files above and, as code moves to a new owner (§7 exception (c)), the whole suite of `packages/translate`: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate`.
 - Added by the reviewer (tests only), each killing mutants that survived: `takesFromEleventh` (an index of two digits: the pattern of an index field cut to `0`, or to one digit) and `takesSortGiven` (a comparator that may be absent: `present` around the type of the callback). Both are in `refused.ts`.
 - Reviewer mutations: 27 against the three test files, 22 killed at first. Of the 5 survivors the two rows above kill 3. The other 2 have no reachable effect: a call with no fact of the callback taken as "hands nothing" (the front-end refuses the calls found, `JSON.stringify` with a replacer, `includes` and `indexOf` of a function), and the read of elements asked of a call with a receiver (its first argument is then the absent callback).
@@ -212,3 +212,22 @@ T-P6-223 gives a name, a conditional and an assignment the record the value is s
 - hub `packages/translate/src/expr.ts`: clean with T-P6-234 (`git merge-tree`: the only conflict is the append-only `fixtures/README.md`)
 - Baseline-only: no full check (§9.2). Regenerated artifacts: unchanged. Flakes: none. Deviations: none.
 - Next: the reviewer runs the pre-merge gate of §9.2.
+
+### 2026-12-26T05:32Z · wf186-rev-T-P6-225 · review → done (approved)
+- Verdict: approved. F5, F6 and F7 are closed at their cause: `effect.ts` owns the rows, the channels and what a row hands on, and the pass spells none of them; the four dispatches of the pass end with `assertNever`; the fixture's constant has what the schema asks for. Tracker diff empty; no path outside `touches`; no deviation claimed.
+- Rebased onto `main` at 7b669b613 (with T-P6-215). Only `fixtures/README.md`, append-only, conflicted: both sides kept, one row of this task. The later commits of `main` are plan files only, so nothing was run again after the last rebase. R4: the three generators' `--check` → no change.
+- Added by the reviewer (rows only): nine functions of `input.ts`, a claimed container in each part of a statement (`inCase`, `inDefault`, `inScrutinee`, `inTry`, `inHandler`, `inFinally`, `inWhile`, `inUpdate`, `inThrow`), each compared with Node in Lean. They kill the two reachable mutants that survived (the body of a `case` not visited, the handler of a `try` not visited), and eight more of the same kind.
+- Reviewer mutations: 17, then 10 with the new rows. All killed but four:
+  - `effectRowOf` without its test of `libCall`: the front-end lowers a row to nothing else;
+  - `channelsIn` without the alias, or without the test of the model: both lines are older than this task (`effectChannels`), and no input found reaches them through the pass;
+  - the index of an assigned place not visited: the front-end refused each such assignment tried (`TSL-E314`).
+- Probes: 47 throwaway functions against Node in Lean, 34 over Effect rows (named and constant callbacks, a computation in a constant, nested `map`, `flatMap`, `gen`, `all`, a failure, a declared result, `yield*` into each landing) or places, 13 over statements. Every use of a field that is not there is refused, and no emitted function gives another value than Node.
+- Pre-merge gate on the rebased tree, each exit 0:
+  - `node scripts/heavy.mjs --kind suite -- npx vitest run packages/translate` → `RECORDED … exit 0, 4269 passed (4269), files 312 passed (312); record f77557bfec61820a`
+  - `npx vitest run` of the three test files of the task, `emission-throw-sweep`, `layout-problems` and `t-p5-08-adapter-boundary` → 45 passed; the task's own file again with the new rows → 5 passed
+  - source guards → 14 files, 267 passed; the eight named files → 312 passed; `verify.test.ts -t "exits 0, writes a schema-valid report"` → passed
+  - `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-225`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-loop-examples --check`, `drt-mutation --check-fresh`, `tsl-census --corpus generality --check`
+  - with `TSL_PARTIAL_OK=1`: the 17 static steps of §9.2, check-steps 53 and 75
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- hub `packages/translate/src/expr.ts`: clean with T-P6-234 (the only conflict is the append-only `fixtures/README.md`)
+- Baseline-only: no full check (§9.2). Regenerated artifacts: unchanged. Flakes: none.
