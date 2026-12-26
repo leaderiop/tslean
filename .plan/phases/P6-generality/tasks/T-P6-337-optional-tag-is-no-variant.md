@@ -22,6 +22,8 @@ touches:
   - "packages/translate/test/optional-tag-is-no-variant.test.ts"
   - "spec/components/009-discriminated-unions.md"
   - "spec/README.md"
+  - "packages/front/src/ownership/exact.ts"
+  - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
