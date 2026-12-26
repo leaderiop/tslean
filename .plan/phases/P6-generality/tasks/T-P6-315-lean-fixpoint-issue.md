@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/cli/test/compiled-fixpoint.test.ts"
   - "packages/cli/src/lean/source-scan.ts"
+  - "packages/cli/test/axiom-audit.test.ts"
   - "spec/components/009-drt-encoding.md"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/run.test.ts"
