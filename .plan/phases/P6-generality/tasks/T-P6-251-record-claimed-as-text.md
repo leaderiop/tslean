@@ -3,7 +3,7 @@ id: T-P6-251
 title: "A record that a type predicate claims is a text (`{ length: number }` tested by `x is string`) is emitted as the record at a text's place: Lean rejects the module"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf190-impl-T-P6-251
 claimed_at: 2026-12-26T15:06Z
 size: S

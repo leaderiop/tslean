@@ -174,7 +174,7 @@ describe("reads of locals, constants and functions", () => {
   it("reads a constant (once evaluated) and a function as a value", () => {
     const K = constOf("K", add(lit(2), lit(3)))
     expect(outcome(add(global("K"), global("K")), { constants: [K] })).toBe(`10`)
-    expect(outcome(global("g"), { functions: [fnOf("g", [ret(lit(1))])] })).toBe("<function>")
+    expect(outcome(global("g", { k: "fn", params: [], result: NUM, throws: null }), { functions: [fnOf("g", [ret(lit(1))])] })).toBe("<function>")
   })
   it("an unknown name, a type read as a value, and a constant read while it runs are undecided", () => {
     expect(outcome(local("x"))).toBe("undecided: the unknown local `l:x`")

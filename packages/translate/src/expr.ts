@@ -1193,6 +1193,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "call": {
       const callee = String(expr.callee)
       const name = ctx.lean.local(callee)
+      // The callee is no expression of its own: a value of another kind that a type predicate claims is a function is refused here (T-P6-251).
+      const stored = localType(callee, ctx)
+      const [value, called] = [stored === undefined ? undefined : presentType(stored, ctx), { k: "fn", params: [], result: expr.type, throws: null } as const]
+      if (value !== undefined && claimsAnotherKind(value, called, ctx)) return refuseKind(value, called, ctx)
       if (isUnplaced(expr)) return refuse("TSL-E500", `the call of \`${name}\` has no emission: a type predicate or a type claims that it takes its arguments in another way than it is declared, and they have no place in the parameters it declares`)
       // A local callee (`l:f`, a lambda bound in the body) is never a module
       // function, even when one has the same spelling (T-P0-54).
@@ -1544,15 +1548,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const test = instanceofDateTerm(held, arg(a.doc), ctx)
         return test === undefined ? refuse("TSL-E500", `\`instanceof ${String(expr.value)}\` on a \`${expr.arg.type.k}\` value that holds no \`Date\` has no emission`) : { bindings: a.bindings, doc: raw(test) }
       }
-      // `typeof x === "…"` on a statically-typed operand is decided by the type
+      // `typeof x === "…"` on a statically-typed operand is decided by the type the value is held at
       // (ECMA-262 §13.5.3): an option is its absent value's tag (`undefined`
       // for `undef`, `object` for `null`) when `none`, its payload's tag when
       // `some`. `null` and `undefined` therefore answer differently.
       // `isUndef` / `isNull` / `isArray` (`Array.isArray`, ECMA-262 §7.2.2) are decided the same way (T-P2-36): an
       // option's absent value is its own `undefined` or `null` and never an array, its payload answers when present.
       const decided =
-        expr.op === "typeof" ? (typeof expr.value === "string" ? typeofDecision(expr.arg.type, expr.value, ctx) : undefined)
-        : expr.op === "isUndef" || expr.op === "isNull" || expr.op === "isArray" ? typeTestDecision(expr.op, expr.arg.type, ctx)
+        expr.op === "typeof" ? (typeof expr.value === "string" ? typeofDecision(held, expr.value, ctx) : undefined)
+        : expr.op === "isUndef" || expr.op === "isNull" || expr.op === "isArray" ? typeTestDecision(expr.op, held, ctx)
         : undefined
       if (decided !== undefined) {
         if (decided === "none" || decided === "some") {
@@ -1940,7 +1944,8 @@ function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilK
  * `held` is the type of the Lean value as read. `undefined` when the claim changes no Lean type.
  *
  * A record that only gains fields (`b is Box & { extra: string }`) is as it is: no field it holds is claimed to be another. A use of
- * one it does not hold is refused where it is made ({@link heldRecord}). */
+ * one it does not hold is refused where it is made ({@link heldRecord}). A container claimed to be of another kind of value has no
+ * narrowing: a read of the value is refused ({@link claimsAnotherKind}). */
 function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly held: TsirType; readonly narrow: (read: Emission) => Emission } | undefined {
   const stored = storedValue(expr, ctx) ?? claimedFunction(expr, ctx)
   if (stored === undefined) return undefined
@@ -1950,9 +1955,11 @@ function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly hel
   const claimed = to.k === "option" ? types.resolve(to.some) : to
   // A library value of one type (`Effect<S>`) claimed with other type arguments; a guard of the library narrows it to another type.
   const library = at.k === "lib" && claimed.k === "lib" && at.model === claimed.model
+  const held = to.k === "option" ? { ...to, some: stored } : stored
+  if (claimsAnotherKind(at, claimed, ctx)) return { held, narrow: () => refuseKind(at, claimed, ctx) }
   if ((!library && (!isContainer(at, ctx) || !isContainer(claimed, ctx))) || sameHeldType(at, claimed, ctx)) return undefined
   if (keepsFields(at, claimed, declsOf(ctx), (own, read) => sameHeldType(own, read, ctx))) return undefined
-  return { held: to.k === "option" ? { ...to, some: stored } : stored, narrow: (read) => claimedRead(expr, read, at, ctx) }
+  return { held, narrow: (read) => claimedRead(expr, read, at, ctx) }
 }
 
 /** `read`, the value of `expr` held at the present type `at`, taken to the type `expr` has ({@link elementNarrowing}). */
@@ -1967,6 +1974,32 @@ function claimedRead(expr: TsirExpr, read: Emission, at: TsirType, ctx: Declarat
   if (to.k === "option") return optionOfNarrowed(read, narrowed, to.none === "both", base, ctx)
   const whole = narrowed(arg(read.doc))
   return { bindings: [...read.bindings, ...whole.bindings], doc: whole.doc }
+}
+
+/** Is `claimed` another kind of value than the one a place holds at the present type `held` (T-P6-251)? A type predicate asks only that the
+ * type it claims is assignable to the one of its parameter, and `{ length: number }` takes a text, a list and a function. The Lean value
+ * is still the one that is stored, and the model has no narrowing to another kind: a read of the value is refused
+ * ({@link claimedContainer}), and a test of its kind (`typeof`, `Array.isArray`, its truthiness) answers for the value that is there
+ * ({@link ofHeldKind}). A nil is no kind of its own ({@link narrowedNil}). What is claimed of a record or a variant is another record
+ * ({@link heldRecord}), and a union of kinds is narrowed to a kind it has, or claimed to be another union ({@link claimsUnion}). */
+function claimsAnotherKind(held: TsirType, claimed: TsirType, ctx: DeclarationScope): boolean {
+  if (isNilType(claimed)) return false
+  const decls = declsOf(ctx)
+  if (typeofUnionOf(held, decls) !== undefined) return typeofUnionOf(claimed, decls) === undefined && typeofNarrowing(held, claimed, decls, ctx.lean) === undefined
+  const kind = containerKind(held, ctx)
+  return kind !== undefined && kind !== containerKind(claimed, ctx)
+}
+
+/** The kind of a value that holds others: a container of the model, or a record, the one of a tagged union included. `undefined` for a type
+ * of any other value. */
+function containerKind(type: TsirType, ctx: DeclarationScope): "array" | "tuple" | "set" | "map" | "fn" | "record" | undefined {
+  if (type.k === "array" || type.k === "tuple" || type.k === "set" || type.k === "map" || type.k === "fn") return type.k
+  return recordsOf(type, declsOf(ctx)).length > 0 ? "record" : undefined
+}
+
+/** Refuses a read, at `claimed`, of a value stored at `held` ({@link claimsAnotherKind}). */
+function refuseKind(held: TsirType, claimed: TsirType, ctx: DeclarationScope): never {
+  return refuse("TSL-E500", `a value stored as a \`${typeName(held, ctx)}\` that a type predicate or a test takes to a type the model has no narrowing to (\`${typeName(claimed, ctx)}\`) has no emission: it is still the value that is stored`)
 }
 
 /** A type that holds other values: an array, a set, a map, a tuple, a function or a record. */
@@ -2326,12 +2359,13 @@ function recordMember(held: TsirType, claimed: TsirType, ctx: DeclarationScope):
 
 /** The read `expr` of a place that holds a union of kinds, where a type predicate claims its record is another one (T-P6-223): at the
  * record member ({@link recordMember}), which is extracted as after a `typeof` test, and the claim is about it; at the union it holds
- * for a union claimed (`x: string | boolean | B` read at `string | Extra`), each later test of a kind being about the value held.
+ * for a union claimed (`x: string | boolean | B` read at `string | Extra`), and at the type it is stored at for another kind of value
+ * claimed ({@link claimsAnotherKind}), each later test of a kind being about the value held.
  * `expr` itself otherwise. */
 export function ofHeldKind(expr: TsirExpr, ctx: DeclarationScope): TsirExpr {
   const stored = (expr as { readonly type?: TsirType }).type === undefined ? undefined : presentStored(expr, ctx)
   if (stored === undefined) return expr
-  const kind = recordMember(stored, expr.type, ctx) ?? (claimsUnion(stored, expr.type, ctx) ? stored : undefined)
+  const kind = recordMember(stored, expr.type, ctx) ?? (claimsUnion(stored, expr.type, ctx) || claimsAnotherKind(stored, presentType(expr.type, ctx), ctx) ? stored : undefined)
   if (kind === undefined) return expr
   return { ...expr, type: ofPresent(expr.type, kind, ctx) }
 }
@@ -3738,11 +3772,12 @@ function typeofDecision(type: TsirType, wanted: string, ctx: DeclarationScope): 
  * type does not fix it (an opaque or library type, alone or in an option). */
 function typeTestDecision(op: "isUndef" | "isNull" | "isArray", type: TsirType, ctx: DeclarationScope): boolean | "none" | "some" | undefined {
   /** The answer for a value of a non-option type: a list (array, tuple) is an array, `undefined`/`void` is
-   * `undefined`, `null` is `null`; every other type whose `typeof` is fixed is none of them. */
+   * `undefined`, `null` is `null`; a union of kinds is no nil, and every other type whose `typeof` is fixed is none of them. */
   const hit = (t: TsirType): boolean | undefined => {
     if (op === "isArray" && (t.k === "array" || t.k === "tuple")) return true
     if (op === "isUndef" && (t.k === "undef" || t.k === "void")) return true
     if (op === "isNull" && t.k === "null") return true
+    if (op !== "isArray" && typeofUnionOf(t, declsOf(ctx)) !== undefined) return false
     return typeofTag(t, ctx) === undefined ? undefined : false
   }
   if (type.k !== "option") return hit(type)
