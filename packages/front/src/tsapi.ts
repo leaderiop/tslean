@@ -1002,15 +1002,16 @@ export interface ApiSession {
  * `fixtures/apps`, each value against 100 on the same file in turn, and the mean peak memory of the checker for the program of
  * `scale-sweep.test.ts` that needs the most by default, 20,000 interfaces with a literal each:
  *
- *   | value | processor time | peak memory      |
- *   | 100   |                | 509 MiB          |
- *   | 200   | 13 % less      | 772 MiB (+ 52 %) |
- *   | 250   | 15 % less      | 714 MiB (+ 40 %) |
- *   | 300   | 14 % less      | 748 MiB (+ 47 %) |
- *   | 400   | 20 % less      | 954 MiB (+ 87 %) |
+ *   | value | processor time | peak memory      | readings of the peak |
+ *   | 100   |                | 534 MiB          | 14                   |
+ *   | 200   | 12.3 % less    | 758 MiB (+ 42 %) | 10                   |
+ *   | 250   | 15.0 % less    | 816 MiB (+ 53 %) | 14                   |
  *
- * A peak is one to three readings and depends on when a cleaning falls, so neighbouring values are not told apart by it. 400
- * saves the most and is not used: many checkers run side by side, and it takes nearly twice the memory for a large program. */
+ * The processor times are six rounds over the files: 11.2 to 13.5 % less at 200, 13.1 to 16.9 % at 250. A peak depends on when
+ * a cleaning falls; the 95 % interval of the + 53 % is + 44 to + 62. The highest peak of a fixture goes from 278 to 356 MiB.
+ *
+ * 400 saves about 20 % (a smaller sample: three rounds, one reading of the peak) and is not used: many checkers run side by
+ * side, and it takes nearly twice the memory for a large program. A caller with little memory sets `GOGC`. */
 const CHECKER_GOGC = "250"
 
 /** The one part of node's `process` this module uses. Declared here, so that this file compiles without the stubs of another package. */
