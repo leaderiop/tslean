@@ -87,6 +87,12 @@ describe("the programs whose type says something false", () => {
     expect(closedTasks(EXPECTED, status), "tasks that are closed or do not exist").toEqual([])
   })
 
+  it("each program has a run of its own beside the run with the others", () => {
+    const closed = rows.filter((r) => !r.key.endsWith(" called") && !r.key.startsWith(`${SHARED}#`))
+    expect(closed.length).toBeGreaterThan(400)
+    expect(closed.filter((r) => r.alone === undefined || r.alone === r.together).map((r) => r.key)).toEqual([])
+  })
+
   it("every exported function that is accepted is run", () => {
     const missing = [...suite.files].flatMap(([file, statements]) => exportedFunctions(statements).filter((name) => extracted.declaration(file, name) !== undefined).map((name) => `${file}#${name}`)).filter((id) => !run.has(id))
     expect(missing, "add a call to outside/callers.ts").toEqual([])
@@ -133,6 +139,8 @@ describe("the judge", () => {
     const row = { key: "k", node: int(1), together: { k: "answer", answer: lean(1) }, alone: { k: "answer", answer: lean(1) }, excused: false } as const
     expect(verdictOf(row)).toBeUndefined()
     expect(verdictOf({ ...row, alone: { k: "refused", code: "TSL-E313" } })).toBe("another outcome alone")
+    expect(verdictOf({ ...row, together: { k: "refused", code: "TSL-E217" }, alone: { k: "refused", code: "TSL-E313" } })).toBe("another outcome alone")
+    expect(verdictOf({ ...row, together: { k: "answer", answer: { k: "fail", reason: "unsupported" } }, alone: { k: "answer", answer: { k: "fail", reason: "nonIntegral" } } })).toBe("another outcome alone")
     expect(verdictOf({ ...row, alone: { k: "answer", answer: lean(2) } })).toBe("wrong value")
     expect(verdictOf({ ...row, together: { k: "answer", answer: lean(2) } })).toBe("wrong value")
   })
@@ -183,6 +191,14 @@ describe("a function alone", () => {
     expect(names("five")).toEqual(["five"])
     expect(names("other")).toEqual(["A", "five", "other"])
     expect(exportedFunctions(module)).toEqual(["read", "write", "five", "other"])
+  })
+
+  it("reaches what its statements name, through the imports they use, and nothing else", () => {
+    const files = new Map([
+      ["lib.ts", statementsOf(["const step = 1", "export function tick(): number { return step }", "export function idle(): number { return 0 }"].join("\n"), "lib.ts")],
+      ["m.ts", statementsOf(['import { tick, idle } from "./lib.ts"', "export function f(): number { return tick() }", "export function g(): number { return f() }", "export function other(): number { return idle() }"].join("\n"), "m.ts")],
+    ])
+    expect([...reachOf({ dir: "", root: "", files }, "m.ts", "g")].sort()).toEqual(["lib.ts#step", "lib.ts#tick", "m.ts#f", "m.ts#g"])
   })
 
   it("a statement that would hide another one is refused", () => {
