@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 64 |
-| `claimed` | 8 |
+| `todo` | 63 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 9 |
 | `needs-human` | 0 |
@@ -699,7 +699,7 @@ Sizes: S = 340, M = 275, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-223](phases/P6-generality/tasks/T-P6-223-field-added-by-a-predicate.md) | A field that a type predicate adds to a record (`b is B & { z: number }`) is emitted as a projection Lean rejects | translate | M |  | — |  | `done` | wf178-impl-T-P6-223 |
 | [T-P6-224](phases/P6-generality/tasks/T-P6-224-unknown-field-by-a-union-key.md) | `T[k]` with `k: "a" \| "b"` on a `const` object literal whose fields are `unknown` is refused TSL-E101 | front | S |  | T-P6-214 |  | `done` | wf179-impl-T-P6-224 |
 | [T-P6-225](phases/P6-generality/tasks/T-P6-225-container-of-a-claimed-record.md) | A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field | translate | M |  | T-P6-223 |  | `claimed` | wf183-impl-T-P6-225 |
-| [T-P6-226](phases/P6-generality/tasks/T-P6-226-union-named-after-a-field.md) | A union written in place in a field of an alias is declared under the field's name, and takes the declaration of an alias or of another field with that name | front | S |  | T-P6-154 |  | `todo` | — |
+| [T-P6-226](phases/P6-generality/tasks/T-P6-226-union-named-after-a-field.md) | A union written in place in a field of an alias is declared under the field's name, and takes the declaration of an alias or of another field with that name | front | S |  | T-P6-154 |  | `claimed` | wf180-impl-T-P6-226 |
 | [T-P6-227](phases/P6-generality/tasks/T-P6-227-kernel-budget-of-a-constant.md) | The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel | translate | M |  | T-P6-222, T-P6-232 |  | `claimed` | wf185-impl-T-P6-227 |
 | [T-P6-228](phases/P6-generality/tasks/T-P6-228-index-of-a-literal-text.md) | An index read of a text whose type is a literal is emitted as an array read and rejected by Lean | translate | S |  | T-P6-222, T-P6-223, T-P6-227 |  | `todo` | — |
 | [T-P6-229](phases/P6-generality/tasks/T-P6-229-index-by-or-of-a-union-of-literals.md) | An index read of a text typed as a union of literals, and a plain object read at such a key, are refused TSL-E214 | front | S |  | T-P6-228 |  | `todo` | — |

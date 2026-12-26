@@ -3,9 +3,9 @@ id: T-P6-226
 title: "A union written in place in a field of an alias is declared under the field's name, and takes the declaration of an alias or of another field with that name"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf180-impl-T-P6-226
+claimed_at: 2026-12-26T02:11Z
 size: S
 priority: normal
 depends_on: [T-P6-154]
@@ -15,16 +15,16 @@ touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/test/field-named-union.test.ts"
   - "packages/front/test/fixtures/field-named-union/**"
+  - "packages/front/test/generic-nil-alias.test.ts"
   - "packages/translate/test/field-named-union.test.ts"
   - "packages/translate/test/fixtures/field-named-union/**"
   - "fixtures/README.md"
-  - "vitest.config.ts"
   - "spec/README.md"
   - "spec/components/009-discriminated-unions.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-402                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-226 — a union declared under the name of a field
