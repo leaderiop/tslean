@@ -3,7 +3,7 @@ id: T-P6-326
 title: "`// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf196-impl-T-P6-326
 claimed_at: 2026-12-26T17:04:10Z
 size: S
@@ -114,3 +114,22 @@ A comment that is no specification is ignored, and a panic of the checker is con
 - Probes: 34 declarations with an empty list in a union; 40 rows of those the translator accepts agree with Node in Lean. The refusals left (`n ? n : []`, `Array.isArray(n ?? [])`, a destructured `length`) are the same for a plain `number[] | null`, so they have another cause.
 - Gate on the tree rebased onto 6d9e24026: `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1 (finding 2 only, 11149 passed) · `packages/translate` → exit 1 (finding 3 only, 4596 passed) · guards → exit 1 (finding 1 only, 266 passed) · the static steps of §9.2 → exit 3 (their pass) · steps 71 (both), 72, 73, 88, 89-unsound-programs, typecheck, front-hygiene, check-plan, touches-diff, the three generators' `--check`, the three `spec/scripts` checks, the digest, `scale-bound` and `pipeline`, and the wave's list of tests → exit 0.
 - baseline-only: no. Not merged. / Next: the implementer. `main` has moved since; the next review rebases again.
+
+### 2026-12-26T19:18Z · wf196-impl-T-P6-326 · in-progress → review (the four findings)
+- Did:
+  - 1. `withoutEmptyLists` tests `!isDiagnostic(mapped)`.
+  - 2. New `packages/front/test/support/whole-stack.ts` (`wholeStack`: raises `Error.stackTraceLimit`, restores it in a `finally`); `lower-expr.test.ts` injects by it.
+    The other tests that read `.stack` were measured with throwaway copies that count the reads each name matches, at ten frames and at all, on this branch and with the three source files of 6d9e24026. No other test lost an injection to this change: their matches are the same on both sources, and each asserts that its fault was made. One was blind before it: "whichever read of the collection panics" of `result-annotated-variant.test.ts` matched 186 of 410 reads. It uses `wholeStack` now and passes on the deeper ones. For `class-type-positions`, `empty-tuple`, `library-container-names`, `merged-enum-refused-part`, `refused-enum-member-names` and `sibling-declarators` ten frames match every read their predicate names, so they are unchanged. `own-nested-class-types` and the sweep read the nearest frames only. The `nthCollected` cases of `panic-survivors` do miss deeper reads (218 of 258), but name the declaration they hit.
+  - 3. `emptyThrower` is pinned at `TSL-E115`; the title, the comment and the head of `refused.ts` say so.
+  - 4. `decodeTuple` is `certain(() => tupleElements(type))`. The fallback had no input: a tuple of no type arguments is answered `[]`, and a panic on the way is thrown by `certain`. Both texts are corrected.
+- Touches: amended on `main` before the edits (f395de0e7), no active task holds one of the paths.
+- Tests: 44 files in one run → exit 0, 2282 passed: the task's two, every test named above, the four `lower-panic` files, `externals-params`, `throw-values`, `unsound-programs`, `false-theorems`, `pipeline`, `scale-bound`, `vitest-projects` and the guards (`tests/*guard*`, `packages/*/test/*guard*`). No whole package suite (§9.2).
+- Gates: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-326`, the `--check` of `gen-tsir-goldens`, `gen-corpus-lean` and `gen-loop-examples`, steps `71-census-freshness`, `71-tsir-determinism`, `73-assumptions`, `88-census-generality-fresh`, `89-unsound-programs`, the three `spec/scripts` checks → exit 0; the static steps of §9.2 → exit 3 (their pass).
+- Mutations → killing test (4 of 4):
+  - `certain` of `decodeTuple` removed → `lower-panic.test.ts` "every contained read of the swept files is certain…" (the static rule only; no fault of the sampled sweep reaches it)
+  - `tupleElements` answers no `[]` → `externals-params.test.ts` "a tuple behind readonly, an alias, a brand…" and five of the task's tests
+  - `isDiagnostic` inverted → "adds nothing to the array…", "the union is the array itself"
+  - `wholeStack` keeps ten frames → `lower-expr.test.ts` "an alias that hides `undefined`…"
+- `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Not rebased. `git merge-tree` with `main` conflicts in `fixtures/README.md`, `spec/README.md`, `008-tsl-diagnostics.md` and the `SPAWNING_TESTS` of `vitest.config.ts`: keep both entries (§8).
+- Open: none. / Next: review.
