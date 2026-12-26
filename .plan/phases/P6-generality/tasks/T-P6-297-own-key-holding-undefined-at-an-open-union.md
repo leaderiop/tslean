@@ -3,26 +3,24 @@ id: T-P6-297
 title: "An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf192-impl-T-P6-297
+claimed_at: 2026-12-26T10:55Z
 size: S
 priority: critical-path
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
-  - "packages/translate/src/convert.ts"
   - "packages/front/test/nil-key-at-open-union.test.ts"
   - "packages/translate/test/nil-key-at-open-union.test.ts"
   - "packages/translate/test/fixtures/nil-key-at-open-union/**"
-  - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
   - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-410
 ---
 
 # T-P6-297 — own key holding undefined at an open union
