@@ -316,3 +316,40 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 - Mutants of the reviewer, on `nil-key-at-open-union`, `deep-flow-relations` and `flow-relations-below` of front, 14 of 14 killed: visit without origins; every build one number; a nil below a cast taken as the type; `when` certain with one arm; a written field not certain; `variantOrigins` off; a field below by type; the place of a tuple past a spread; `nilKeyByType` without the open record; `nilKeyBuilt` silent; the library argument by type; the second reading by type; the constituents of an argument by type; the first operand that starts before the argument.
 - Probes: 65 functions against `main` (library calls, `satisfies`, casts, tags written by a choice, a cast or a spread, `async`, callbacks, tuples, dictionaries, defaults, constructors). Nothing was let through that should be refused. The wrong refusals that are this rule's are F6. An array of 3000 builds and 40 spreads in one another take the time they take on `main`.
 - Not run: the pre-merge gate (only for an approval, §9.2). Baseline-only: no full check run.
+
+### 2026-12-26T16:42Z · wf195-impl-T-P6-297 · in-progress → blocked (F5 and F6 fixed; ready for review, the merge waits on T-P6-293)
+- **Blocked on:** `packages/translate/test/fixtures/unsound-programs/expected-failures.json` (T-P6-309, new on `main`) lists eight programs of `s03.ts` under T-P6-297. They are right on this branch, so `unsound-programs.test.ts` and check-step 89 fail until the list loses them in this merge. T-P6-293 is active and holds that file (§6 step 3 (c)), so it is not edited. **Unblocked** when T-P6-293 is done: add the file to the touches on `main`, delete the key `"T-P6-297"` with its eight rows, rebase. Tried in the worktree and restored: `unsound-programs.test.ts` then passes (16 of 16). The code can be reviewed now.
+- Took the task over from wf192-impl-T-P6-297 (owner set on `main`).
+- [x] **F5.** `ownership/exact.ts`:
+  - (a) Origins are a set: `originsOf`, `fieldOrigins`, `elementOrigins` and `resultOrigins` give each type and each build once (`distinct`).
+  - The visit key is one origin, not the set of them (`RelatedPairs.unasked`), so order cannot matter. What the walk finds for several origins is what it finds for one of them, so an origin already asked of a pair is dropped and only new ones go down. The visits are at most pairs times origins, where a key made of the set could meet a pair once for each subset. The comment gives the argument that both are finite.
+  - (b) `variantOrigins` takes the type of a tagged union apart: at a variant only its own record stays, into a tagged union, a record or records with no tag.
+  - Same cause, found on the way: the record of a variant leaves its tag out, so a narrowed variant showed no tag and was kept at every variant (`narrowedApart` was refused). `fieldWriters` now reads the tag from the union (`variantTags`).
+- [x] **F6.** `lower/call-flows.ts` `loweredNode`: the place of an argument is that of what its parentheses and `satisfies` hold, at any nesting. Four admitted rows, two refused, and one for both nested.
+- Rows: `recursive/input.ts` (the set of the review; 4 types of 8 variants; 6 of 12; a union into a record), each extracted, with the visits counted: as many as the pairs of types for a value nothing is known of.
+- Times, ms, `main` / this branch: `recursive/` (all sets in one program) 1168 / 1029; 15 random sets of 3 types with 4 to 6 variants 164 to 242 / 166 to 215; 5 of 10 312 / 314; 6 of 12 1224 / 1163.
+- Differential: 60000 random programs of types, builds and flows; the walk and a copy of it whose visit key is the whole sorted set agree on refused or not for all (20974 refused, 39026 not).
+- Acceptance:
+  - `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts`, with `deep-flow-relations` and `flow-relations-below` → exit 0, 382 passed (351 before, 31 rows added). Run again on the final tree with `vitest-projects`, `scale-bound`, `pipeline` and `unsound-programs`: 474 passed, 1 failed, the list above.
+  - `pnpm check`: deferred to the sentinel (§9.2), box left unticked.
+- Mutants on the front test, 20 of 21 killed (mutation → killing row):
+  - distinct off → what a field may be is a set
+  - distinct: builds by type → copiedAlike, defaultBelow, firstArm
+  - visit: the pair alone → sameBelow, twoFields
+  - visit: always new → the walk does not end (stopped at 120 s)
+  - visit: the pair no visit of its own → the counts of A0, C0, E0
+  - visit: every origin followed again → a value of many origins
+  - builds one number → lastArm, twoFields, variantsAlike
+  - variant narrowing off, tagged target → narrowedApart, variantsApart, the counts
+  - variant narrowing off, record target → the count of G0 into Link
+  - union not taken apart; all its variants kept → the counts
+  - another discriminant read as this one → a variant of a union with another discriminant
+  - an unknown tag is none → tagUnknown
+  - any tag → narrowedApart, variantsApart
+  - variantTags off → narrowedApart; of any tag field → what a field may be is a set
+  - parentheses not dropped → joinedInParens, pushedFullInParens; `satisfies` not dropped → pushedFullSatisfies; one level only → pushedInBoth; none → all five
+  - Survivor, equivalent: the tag of a variant looked up over all declarations instead of read from the union at hand. Same answer, slower.
+- Cheap gates, each exit 0, on the tree before the last rebase (that one brought plan commits and the import fix of T-P6-309): `pnpm typecheck:packages` (again on the final tree); `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-297`; `check-registries`, `check-links`, `check-ccr`; `--check` of gen-tsir-goldens, gen-corpus-lean and gen-loop-examples; `drt-mutation --check-fresh`; check-steps 10, 11, 12, 13, 65, 66, 67, 70, 71 (both), 72, 73, 79, 82, 83, 84, 85, 88; 57 test files of front and translate that pin `TSL-E305` or the relation, 3233 passed. Not green: check-step 89, see *Blocked on*.
+- Rebase: `spec/README.md` (now 1.419) and EL-COMP-008 (now 1.126) conflicted in the append-only cells; both entries kept.
+- Baseline-only: no full check run. Regenerated artifacts: unchanged. Flakes: none.
+- Open: T-P6-348 (filed, dfbacfdd0): `holdsUnknown` walks a declaration again on every path. A chain of 10 unions of 4 variants takes 135 s on `main`, 8 types of 16 variants 379 s. Another cause and another file; with it mended in a trial, this branch takes 0.2 s and 0.4 s for the two.
