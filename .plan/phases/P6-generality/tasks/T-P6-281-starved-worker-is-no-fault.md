@@ -3,7 +3,7 @@ id: T-P6-281
 title: "The DRT gate reports a machine that gives the worker no processor time as a fault of the program: a false divergence"
 phase: P6
 lane: drt
-status: in-progress
+status: review
 owner: wf190-impl-T-P6-281
 claimed_at: 2026-12-26T07:35Z
 size: S
@@ -60,9 +60,9 @@ on a machine at a 1-minute load of 70 to 100. `bulkTotal` awaits and sets no tim
 4. A DRT report stays deterministic: the texts do not hold a measured time.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/drt/test/tsrunner.test.ts` → exit 0, the new rows red before the fix
-- [ ] A module that loops for ever and one whose timer blocks the worker are reported as before
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/drt/test/tsrunner.test.ts` → exit 0, the new rows red before the fix
+- [x] A module that loops for ever and one whose timer blocks the worker are reported as before
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -70,3 +70,24 @@ on a machine at a 1-minute load of 70 to 100. `bulkTotal` awaits and sets no tim
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T11:01Z · wf190-impl-T-P6-281 · in-progress → review
+- Did: took the task over from wf187 (its wave ended with the reboot of 10:24). The uncommitted edit of `tsrunner.ts` was its hand mutant "run phase not begun"; it is dropped. The rule: when a budget has passed by the clock on the wall, the runner asks what the worker was given (`Worker.cpuUsage`, plus the time its event loop waited, of which a gap of more than 20 ms without processor time counts 20) and gives it the rest. 60 s beyond the budget (`patienceMs`) a second limit ends the wait: `runner: starved` for a call, a `TsFault` with `undecided` for a settle. `run.ts` reports both as `harness`, never as a divergence. This session: (1) one beat for the life of the worker in place of one per async call, and a timer of its own for the patience (`tsrunner.ts`); (2) the neighbouring form in SMT replay: an undecided settle was copied into the replay's faults of the module; it is now a `harness` finding (`packages/cli/src/replay-target.ts`, `packages/smt/src/{replay-target,reify}.ts`); (3) rows for the mutants that survived wf187's set; (4) EL-COMP-009 1.35, EL-COMP-010 1.12, `spec/README.md` 1.409 (CCR-EL-407).
+- Acceptance:
+  - `npx vitest run` of `packages/drt/test/{tsrunner,tsrunner.property,starved-worker,effect,probe}.test.ts packages/smt/test/replay-rules.test.ts packages/cli/test/replay-target.test.ts tests/vitest-projects.test.ts` → exit 0, 8 files, 331 tests.
+  - The new rows of `tsrunner.test.ts` on the runner of `main`: 15 failed, 6 passed (the 6 state what must stay as before).
+  - `npx vitest run` of `packages/cli/test/{analyze-lean-replay,analyze,drt}.test.ts packages/drt/test/{run,effect-gate}.test.ts tests/*guard*.test.ts` → exit 0, 13 files, 325 tests.
+  - `tsrunner.test.ts` with `cpuUsage` and `threadCpuUsage` removed (a preload that imitates a Node before 24.6; no such Node is installed here) → exit 0, 141 passed, 15 skipped.
+  - `run-check.mjs --step 80-lake-oracle 80-drt-pr` → all steps passed, 27604 cases, `drt: PASS`.
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-281`, `check-registries`, `check-links`, `check-ccr` → exit 0. The static steps of §9.2 rule 3 without 74 and 77 (no translator or corpus input changed) → exit 3, the pass of a partial run.
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Tree: 228443733c908a91cde896cb54f31823468e1c70 (before this entry); base 83a7855ab
+- Baseline-only: no full check was run
+- Probes: 58 hand mutants over the two sets of this session, 54 distinct; the last run of each kills all but the following. Killed among others: cap of a gap removed → "a chain is not cut by a stall"; processor time not credited → "counted in full"; old mark kept → "counted once"; settle phase not begun, mark or `given` not reset → "the settle starts from nothing"; judge always / never blames → "three times its budget" / "counted in full"; stale answer judged and no turn after the reading → "a reply that waits behind a stalled host's timers"; no patience timer → "ends at the second limit"; check timer not cleared → "leaves no timer"; patience dropped in the lane, the probe, the Effect probe, the re-run, the confirmation → `starved-worker.test.ts`; undecided kept, dropped or reported as a fault → `starved-worker`, `replay-target`, `replay-rules`. Survivor, equivalent: the floor of 10 ms between two questions (it only limits how often the runner asks). Two more survivors were redundant code and are gone: the credit in the settle loop, the check of the phase in `after`.
+- A module that really blocks, tried by hand with a budget of 400 ms, in both isolations: a regular expression that backtracks, a sort, `JSON.parse` in a loop, an endless chain of microtasks, of `setImmediate` → `timeout`, 400 ms, each.
+- Regenerated artifacts: unchanged
+- Flakes: one row of mine failed at a 1-minute load of about 60 to 80 (its patience of 300 ms was too short for a loop of 3000 ms); it has 5000 ms now and passed at a load of 80.
+- Evidence: commits of this branch
+- Deviations: (1) estimate miss: the touches grew by a second and a third package (SMT replay has the same defect). (2) Instruction 1 asks to inject the clock; the rows park the worker with `Atomics.wait`, which is a worker without processor time on any machine and needs no seam in the runner.
+- Open: T-P6-292 (filed): the V8 of Node 26.13 does not stop some loops of a worker (`JSON.parse` of a large text, after about 4 s), so the process never ends. It is on `main` without this task. Such a worker answers no question either: with the default budget the call now ends as `starved` after the patience, a `harness` failure, where it was `timeout/ok`; the gate fails in both cases. The oracle's own timeouts stay on the wall clock: they are `outside`, never a divergence (EL-COMP-009 §8.5).
+- Next: a review can start at `givenMs`, `judge` and `giveUp` of `tsrunner.ts` and at `beginPhase` and `credit` of the worker.
