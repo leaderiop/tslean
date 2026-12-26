@@ -16,6 +16,7 @@ touches:
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/naming.ts"
   - "packages/front/src/types/context.ts"
+  - ".reports/tsl/census/generality/**"
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/test/result-annotated-variant.test.ts"
   - "packages/front/test/fixtures/result-annotated-variant/**"
