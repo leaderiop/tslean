@@ -45,7 +45,8 @@ const codecLines = (file: string): readonly string[] => {
 describe("the one writer of each Lean literal (T-VAL-05)", () => {
   it("no definition, import or call of the deleted per-file writers survives in the translator source (F3)", () => {
     const src = join(import.meta.dirname, "../src")
-    const text = readdirSync(src).filter((f) => f.endsWith(".ts")).map((f) => [f, readFileSync(join(src, f), "utf8")] as const)
+    const under = (dir: string): readonly string[] => readdirSync(join(src, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(join(dir, e.name)) : [join(dir, e.name)]))
+    const text = under("").filter((f) => f.endsWith(".ts")).map((f) => [f, readFileSync(join(src, f), "utf8")] as const)
     expect(text.length).toBeGreaterThan(10)
     for (const pattern of [/\bleanStr\b/, /\btslValueEncoder\b/, /\bresolveAlias\b/, /\bfunction numLiteral\b/, /\bfunction leanStr\b/, /\bfunction codec\(/, /\bfunction tupleCodec\b/, /\bfunction keyKind\b/]) {
       expect(text.filter(([, t]) => pattern.test(t)).map(([f]) => f), String(pattern)).toEqual([])

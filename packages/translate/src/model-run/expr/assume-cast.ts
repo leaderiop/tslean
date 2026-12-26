@@ -1,0 +1,26 @@
+import type { TsirExpr } from "@ts-lean/tsir"
+import type { ConversionOverride } from "../../expr.ts"
+import { claims, judged } from "../claims.ts"
+import { unjudged } from "../evaluation.ts"
+import { takesNil } from "../places.ts"
+import { at } from "../run.ts"
+import type { Run } from "../run.ts"
+import { fail } from "../stops.ts"
+import { isNil } from "../values.ts"
+import type { Frame, Scope, Value } from "../values.ts"
+
+/** A cast, or a `!`, whose claim is an assumption. */
+
+export function evalAssumeCast(run: Run, e: Extract<TsirExpr, { readonly k: "assumeCast" }>, scope: Scope, fr: Frame): Value {
+  const assumed: ConversionOverride = { assumed: String(e.assumption) }
+  const v = unjudged(run, e.arg, scope, fr, assumed)
+  const to = run.types.resolve(e.to)
+  if (isNil(v) && !takesNil(run, to)) {
+    run.bind()
+    return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
+  }
+  const violated = (): string => `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is not of the type asserted`
+  // A nil at a type with one is converted as an option, or into the carrier (`convert.ts#conversion`): only a present value is a member.
+  if (!isNil(v) && !claims(run, v, to, e.arg.type, false)) return fail("unsupported", violated())
+  return judged(run, v, e.arg, scope, assumed, violated)
+}

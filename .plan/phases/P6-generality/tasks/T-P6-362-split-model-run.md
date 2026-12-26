@@ -3,7 +3,7 @@ id: T-P6-362
 title: "Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf198-impl-T-P6-362
 claimed_at: 2026-12-26T18:10Z
 size: L

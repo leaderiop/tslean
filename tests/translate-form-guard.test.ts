@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest"
 
 const SRC = resolve(import.meta.dirname, "../packages/translate/src")
 
-/** The row table, and the reference run (T-TRK-53). */
-const EXEMPT: ReadonlySet<string> = new Set(["facade.ts", "model-run.ts"])
+/** The row table. The reference run (T-TRK-53) is a table by form as well and tests none, in any of its modules (T-P6-362). */
+const EXEMPT: ReadonlySet<string> = new Set(["facade.ts"])
 
 /** A value named `form` compared with a string literal, in either order. */
 const FORM_TEST = /\bform\s*[!=]==?\s*["'`]|["'`]\s*[!=]==?\s*(?:\w+\??\.)*form\b(?!\??\.)/
@@ -23,16 +23,16 @@ describe("the translator's knowledge of a form is its FACADE row (T-TRK-54)", ()
   const files = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((f) => /\.[cm]?[jt]sx?$/.test(f)).sort()
 
   it("scans the whole src, nested directories included, and each exempt file exists", () => {
-    for (const file of ["expr.ts", "builders.ts", "stmt.ts", "adapters/json.ts", ...EXEMPT]) expect(files).toContain(file)
+    for (const file of ["expr.ts", "builders.ts", "stmt.ts", "adapters/json.ts", "model-run.ts", "model-run/library/table.ts", "model-run/expr/lib-call.ts", ...EXEMPT]) expect(files).toContain(file)
   })
 
-  it("no source outside the row table and the reference run tests a form id", () => {
+  it("no source outside the row table tests a form id", () => {
     expect(files.flatMap((file) => hitsOf(file, readFileSync(join(SRC, file), "utf8")))).toEqual([])
   })
 
-  it("exempts those two files and no other", () => {
+  it("exempts that file and no other", () => {
     expect(files.filter((file) => hitsOf(file, 'if (form === "Map.new") {').length === 0)).toEqual([...EXEMPT].sort())
-    expect(EXEMPT.size).toBe(2)
+    expect(EXEMPT.size).toBe(1)
   })
 
   // Planted lines: the six this task removed, and the spellings next to them.

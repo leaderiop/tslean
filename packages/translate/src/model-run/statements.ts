@@ -1,0 +1,220 @@
+import { UNKNOWN_TYPE } from "@ts-lean/tsir"
+import type { Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import { namedType, namesCarrier, tagOfPlace } from "../expr.ts"
+import { isOptionType } from "../types.ts"
+import { BLOCK_DEPTH, NODE_COST } from "./costs.ts"
+import { asked } from "./emission.ts"
+import { ev } from "./evaluation.ts"
+import { indexRead } from "./expr/index-read.ts"
+import { numberOf } from "./numbers.ts"
+import { at } from "./run.ts"
+import type { Run } from "./run.ts"
+import { Fail, fail, Undecided } from "./stops.ts"
+import { isArr, isRec, isSet, NORMAL, NOTHING, strictEquals, Thrown } from "./values.ts"
+import type { Cell, Completion, Frame, Held, Scope, Value } from "./values.ts"
+
+/** The statements of a function the run calls. */
+
+/** Mirrors `stmt.ts#labelledJumpFromNestedLoop`: a labelled `break`/`continue` naming `label` that sits inside a nested loop
+ * of `body` makes the `for…of` a `TsLean.Loop.run`, which Lean does not reduce. */
+function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, nested: boolean): boolean {
+  return body.some((s) => {
+    switch (s.k) {
+      case "break":
+      case "continue":
+        return nested && s.label === label
+      case "if":
+        return labelledJumpFromNestedLoop(s.then, label, nested) || labelledJumpFromNestedLoop(s.else, label, nested)
+      case "switch":
+        return s.cases.some((c) => labelledJumpFromNestedLoop(c.body, label, nested)) || (s.default !== null && labelledJumpFromNestedLoop(s.default, label, nested))
+      case "try":
+        return labelledJumpFromNestedLoop(s.body, label, nested) || (s.handler !== null && labelledJumpFromNestedLoop(s.handler, label, nested)) || (s.finalizer !== null && labelledJumpFromNestedLoop(s.finalizer, label, nested))
+      case "forOf":
+        return labelledJumpFromNestedLoop(s.body, label, true)
+      case "loop":
+        return labelledJumpFromNestedLoop([...s.init, ...s.update, ...s.body], label, true)
+      case "genBlock":
+        return labelledJumpFromNestedLoop(s.body, label, nested)
+      default:
+        return false
+    }
+  })
+}
+
+export function block(run: Run, stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Completion {
+  const inner = scope.inner()
+  for (const s of stmts) {
+    const done = stmt(run, s, inner, fr)
+    if (done.k !== "normal") return done
+  }
+  return NORMAL
+}
+
+/** A nested block (a branch, a loop body). */
+function nested(run: Run, stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Completion {
+  const inner: Frame = { depth: fr.depth + BLOCK_DEPTH }
+  run.note(inner.depth)
+  return block(run, stmts, scope, inner)
+}
+
+function stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Completion {
+  run.spend(NODE_COST)
+  run.hold(NOTHING)
+  switch (s.k) {
+    case "let": {
+      // `const x = a[i]` keeps the option the read returns; the uses narrow it. The rule is the emission's own
+      // (`declaredIndexKeepsOption`): an element of `unknown` values (T-P6-100) and a member of a tuple (T-P6-111) keep none.
+      // Nor at a declared type that is itself an option: the present element converts to it (T-P6-129, `stmt.ts`).
+      const keeps = s.init !== null && run.evaluators.declaredIndexKeepsOption(s.init, run.program.facts.types) && !isOptionType(s.type)
+      const v = s.init === null ? undefined : keeps ? indexRead(run, s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : ev(run, s.init, scope, fr, { named: true })
+      // A name of an `unknown` element a nil test left at `{}` holds the carrier (`expr.ts#namesCarrier`): a read at a kind is checked.
+      // A name of a record a type predicate claims is another holds the record as it is stored (`expr.ts#namedType`).
+      const init = s.init
+      const named = init === null ? s.type : asked(run, scope, (ctx) => namedType(init, s.type, ctx), s.type)
+      scope.cells.set(String(s.id), { v, t: namesCarrier(s, run.program.facts.types) ? UNKNOWN_TYPE : keeps ? { k: "option", some: named, none: "undef" } : named, held: run.held() })
+      return NORMAL
+    }
+    case "assign": {
+      const v = ev(run, s.value, scope, fr, s.target.k === "local" ? { local: String(s.target.local) } : {})
+      const tag = s.target.k === "field" ? asked(run, scope, (ctx) => tagOfPlace(s.target, ctx), undefined) : undefined
+      if (tag !== undefined && v !== tag) return fail("unsupported", `the assignment at ${at(s.value)} (a tag that is not the one its type says)`)
+      assign(run, s.target, v, scope)
+      return NORMAL
+    }
+    case "expr":
+      ev(run, s.expr, scope, fr, { lands: false })
+      return NORMAL
+    case "if": {
+      const test = run.test(ev(run, s.cond, scope, fr, { held: true }))
+      const done = nested(run, test ? s.then : s.else, scope, fr)
+      run.bind()
+      return done
+    }
+    case "switch": {
+      const subject = ev(run, s.scrutinee, scope, fr)
+      let chosen: readonly TsirStmt[] | null = null
+      for (const c of s.cases) {
+        if (c.match.values.some((label) => {
+          const value = label === null ? null : typeof label === "number" ? numberOf(label) : label
+          run.compares(subject, value)
+          return strictEquals(subject, value)
+        })) {
+          chosen = c.body
+          break
+        }
+      }
+      chosen ??= s.default
+      let done: Completion = NORMAL
+      if (chosen !== null) {
+        done = nested(run, chosen, scope, fr)
+        // An unlabeled `break` leaves the `switch` (`stripSwitchBreaks`).
+        if (done.k === "break" && done.label === null) done = NORMAL
+      }
+      run.bind()
+      return done
+    }
+    case "forOf": {
+      const iterable = ev(run, s.iterable, scope, fr)
+      const items = isArr(iterable) ? iterable.a : isSet(iterable) ? iterable.a : undefined
+      if (isSet(iterable)) run.keyed(iterable)
+      if (items === undefined) throw new Undecided("`for…of` over a value that is neither an array nor a set")
+      if (s.label !== null && labelledJumpFromNestedLoop(s.body, s.label, false)) {
+        throw new Fail("a `for…of` left by a labelled `break`/`continue` of a nested loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
+      }
+      // The elements of a set (strings, numbers, booleans) are of one type: nothing narrows them.
+      const elem = s.iterable.type.k === "array" ? s.iterable.type.elem : undefined
+      // The loop goes through the list, so a constant is evaluated here.
+      const held: Held = { deferred: run.deferred, unread: 0 }
+      let result: Completion = NORMAL
+      for (let i = 0; i < items.length; i++) {
+        run.spend(NODE_COST)
+        const inner = scope.inner()
+        inner.cells.set(String(s.binding), { v: items[i], t: elem, held })
+        const done = nested(run, s.body, inner, fr)
+        if (done.k === "break") {
+          if (done.label === null || done.label === s.label) break
+          result = done
+          break
+        }
+        if (done.k === "continue") {
+          if (done.label === null || done.label === s.label) continue
+          result = done
+          break
+        }
+        if (done.k === "return") {
+          result = done
+          break
+        }
+      }
+      run.bind()
+      return result
+    }
+    case "loop":
+      throw new Fail("a `while`/`for(;;)`/`do…while` loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
+    case "break":
+      return { k: "break", label: s.label }
+    case "continue":
+      return { k: "continue", label: s.label }
+    case "return":
+      return { k: "return", v: s.value === null ? undefined : ev(run, s.value, scope, fr) }
+    case "throw":
+      throw new Thrown(ev(run, s.value, scope, fr))
+    case "try": {
+      let done: Completion
+      try {
+        done = nested(run, s.body, scope, fr)
+      } catch (error) {
+        if (!(error instanceof Thrown) || s.handler === null) {
+          if (s.finalizer !== null) nested(run, s.finalizer, scope, fr)
+          throw error
+        }
+        const inner = scope.inner()
+        if (s.catchBinding !== null) inner.cells.set(String(s.catchBinding), { v: error.value, t: undefined, held: run.held() })
+        done = nested(run, s.handler, inner, fr)
+      }
+      if (s.finalizer !== null) {
+        const fin = nested(run, s.finalizer, scope, fr)
+        if (fin.k !== "normal") return fin
+      }
+      run.bind()
+      return done
+    }
+    case "genBlock":
+      throw new Undecided("a generator block")
+  }
+}
+
+function assign(run: Run, target: Place, v: Value, scope: Scope): void {
+  // The flow sites of the declaration, read for the value assigned, hold no assignment to a local it does not declare.
+  const cellOf = (id: string): Cell => scope.find(id)!
+  if (target.k === "local") {
+    const cell = cellOf(String(target.local))
+    cell.v = v
+    cell.held = run.held()
+    return
+  }
+  if (target.k === "index") throw new Undecided("an assignment to an array element")
+  // `a.b.c = v` is the whole-value update of the root local (`stmt.ts#assignPlace`).
+  const update = (place: Place, value: Value): void => {
+    if (place.k === "local") {
+      const cell = cellOf(String(place.local))
+      cell.v = value
+      // The other fields are the old record's: what is put off on them stays.
+      run.deferred = Math.max(run.deferred, cell.held.deferred, cell.held.unread)
+      run.defer(1)
+      cell.held = run.held()
+      return
+    }
+    if (place.k === "index") throw new Undecided("an assignment through an array element")
+    const base = read(place.base)
+    if (!isRec(base)) throw new Undecided("a field assignment on a value that is not a record")
+    update(place.base, { k: "rec", f: new Map([...base.f, [place.name, value]]) })
+  }
+  const read = (place: Place): Value => {
+    if (place.k === "local") return cellOf(String(place.local)).v
+    if (place.k === "index") throw new Undecided("an assignment through an array element")
+    const base = read(place.base)
+    return isRec(base) ? base.f.get(place.name) : undefined
+  }
+  update(target, v)
+}

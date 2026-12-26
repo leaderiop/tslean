@@ -1,0 +1,91 @@
+import { idName } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+import { isNilType, isOptionType } from "../types.ts"
+import { FRAME_DEPTH, NODE_COST } from "./costs.ts"
+import { ev } from "./evaluation.ts"
+import type { Run } from "./run.ts"
+import { block } from "./statements.ts"
+import { Blocked, Fail, fail, Undecided } from "./stops.ts"
+import { NOTHING, Scope, Thrown } from "./values.ts"
+import type { Fn, Frame, Held, Value } from "./values.ts"
+
+/** The constants and the functions of the program: a constant is a run of its own. */
+
+export const THROWS = "its evaluation throws, which fails the load of the module"
+
+/** What a reader of a constant whose run ended with `error` is told: the constants below it on the path, and the reason. */
+export function blockedBy(error: unknown): { readonly reads: readonly string[]; readonly why: string } {
+  if (error instanceof Blocked) return { reads: error.reads, why: error.why }
+  if (error instanceof Fail || error instanceof Undecided) return { reads: [], why: error.why }
+  if (error instanceof Thrown) return { reads: [], why: THROWS }
+  throw error
+}
+
+export function constantValue(run: Run, id: string): Value {
+  const known = run.constants.get(id)
+  if (known !== undefined) {
+    if (known.state === "done") {
+      if (!run.counted.has(id)) {
+        run.reads(known.text)
+        run.spend(known.work - known.text)
+      }
+      run.counted.add(id)
+      run.hold({ deferred: known.deferred, unread: known.depth })
+      for (const [text, steps] of known.joined) run.copies(text, steps)
+      return known.value
+    }
+    throw known.state === "running" ? new Undecided(`\`${idName(id)}\` is read while it is being evaluated`) : new Blocked([id, ...known.reads], known.why)
+  }
+  const decl = run.program.declaration(id)
+  if (decl === undefined || decl.kind !== "constant") throw new Undecided(`\`${id}\` is not a constant of the program`)
+  run.constants.set(id, { state: "running" })
+  // A constant is its own run, counted from none, so that whether it completes does not depend on its reader. The reader's proof
+  // evaluates it again.
+  const [peak, work, text, counted, joined] = [run.peak, run.work, run.text, run.counted, run.joined]
+  run.peak = 0
+  run.work = 0
+  run.text = 0
+  run.joined = new Map()
+  run.counted = new Set()
+  try {
+    const [value, { deferred }] = run.apart(() => ev(run, decl.node.value, new Scope(null, decl.node), { depth: 0 }))
+    run.constants.set(id, { state: "done", value, work: run.work, text: run.text, depth: run.peak, deferred, joined: run.joined })
+  } catch (error) {
+    const blocked = blockedBy(error)
+    run.constants.set(id, { state: "blocked", ...blocked })
+    throw new Blocked([id, ...blocked.reads], blocked.why)
+  } finally {
+    run.peak = peak
+    run.work = work
+    run.text = text
+    run.counted = counted
+    run.joined = joined
+  }
+  return constantValue(run, id)
+}
+
+export function functionValue(run: Run, fn: TsirFunction): Fn {
+  return { k: "fn", params: fn.params, body: fn.body, scope: new Scope(null, fn), result: fn.result }
+}
+
+/** The call of `f`, `held` saying how deep the kernel nests on each argument. */
+export function callFunction(run: Run, f: Fn, args: readonly Value[], fr: Frame, held: readonly Held[]): Value {
+  run.spend(NODE_COST)
+  const inner: Frame = { depth: fr.depth + FRAME_DEPTH }
+  run.note(inner.depth)
+  const scope = f.scope.inner()
+  f.params.forEach((p, i) => scope.cells.set(String(p.id), { v: args[i], t: p.type, held: held[i] ?? NOTHING }))
+  let result: Value
+  if (Array.isArray(f.body)) {
+    const body = f.body as readonly TsirStmt[]
+    const done = block(run, body, scope, inner)
+    if (done.k === "return") result = done.v
+    else if (f.result === undefined || isNilType(f.result) || isOptionType(f.result)) result = undefined
+    else return fail("unsupported", "a function that ends without returning a value")
+  } else {
+    result = ev(run, f.body as TsirExpr, scope, inner)
+  }
+  run.bind()
+  run.within()
+  return result
+}

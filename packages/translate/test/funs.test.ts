@@ -224,7 +224,9 @@ describe("the acceptance grep", () => {
     expect(code[0]).toBe("export const LEAN_IDENT_TOKENS: ReadonlySet<string> = new Set([")
     expect(code.at(-1)).toBe("])")
     for (const line of code.slice(1, -1)) expect(line, "lean-tokens.ts holds only string entries").toMatch(/^  "[^"\\]*",$/)
-    for (const file of readdirSync(srcDir).filter((f) => f.endsWith(".ts") && f !== "lean-tokens.ts")) {
+    // The directories of the source as well.
+    const under = (dir: string): readonly string[] => readdirSync(join(srcDir, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(join(dir, e.name)) : [join(dir, e.name)]))
+    for (const file of under("").filter((f) => f.endsWith(".ts") && f !== "lean-tokens.ts")) {
       const text = readFileSync(join(srcDir, file), "utf8")
       for (const marker of banned) {
         expect(text.includes(marker), `${file} contains ${marker}`).toBe(false)

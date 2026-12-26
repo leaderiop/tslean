@@ -1,0 +1,85 @@
+import { constantFlows, functionFlows, programFlowContext } from "@ts-lean/tsir"
+import type { DeclFlows, ProgramFlowContext, TsirConst, TsirFunction, TsirType } from "@ts-lean/tsir"
+import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
+import { DEFAULT_LEAN_ROOT, leanNames } from "../lean-names.ts"
+import type { LeanNames } from "../lean-names.ts"
+import type { ProgramIndex } from "../program.ts"
+import { TranslatorRefusal } from "../refusal.ts"
+import type { DeclarationScope } from "../scope.ts"
+import { leanType } from "../types.ts"
+import type { Run } from "./run.ts"
+import type { Scope } from "./values.ts"
+
+/** The scope the run asks the emission (`expr.ts`) a question in, the flow sites of a declaration, and the Lean type of a type. */
+
+const flowContexts = new WeakMap<ProgramIndex, ProgramFlowContext>()
+
+const declarationFlows = new WeakMap<TsirFunction | TsirConst, DeclFlows>()
+
+/** The flow sites of the declaration `home`. */
+export function flowsOf(home: TsirFunction | TsirConst, program: ProgramIndex): DeclFlows {
+  let flows = declarationFlows.get(home)
+  if (flows === undefined) {
+    let context = flowContexts.get(program)
+    if (context === undefined) {
+      const { signature, ...rest } = programFlowContext(program.modules)
+      // A call of a missing function is `TSL-E507`'s (`translation.ts#withMissingCallees`).
+      context = { ...rest, signature: (callee) => signature(callee) ?? [] }
+      flowContexts.set(program, context)
+    }
+    flows = "params" in home ? functionFlows(home, context, BUILTIN_FLOW_FACTS) : constantFlows(home, context, BUILTIN_FLOW_FACTS)
+    declarationFlows.set(home, flows)
+  }
+  return flows
+}
+
+/** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr.ts#checkedClaims`, `expr.ts#checksResult`): no term is made of the answer,
+ * so the names it hands out are never read. `locals`: the type each local is held at. */
+export function questionScope(home: TsirFunction | TsirConst, program: ProgramIndex, lean: LeanNames, locals: Map<string, TsirType>): DeclarationScope {
+  return {
+    program,
+    lean,
+    names: { source: home, local: (id) => id, fresh: (base) => base, invented: new Set() },
+    flows: flowsOf(home, program),
+    errName: "ε",
+    backward: null,
+    writtenBack: new Set(),
+    rebindings: new Map(),
+    thrownType: null,
+    resultType: { k: "void" },
+    locals,
+    matched: new Map(),
+    clock: null,
+  }
+}
+
+/** The type each local in `scope` is held at, by its id, as a {@link DeclarationScope} gives it: looked up, never copied. */
+class HeldTypes extends Map<string, TsirType> {
+  readonly scope: Scope
+  constructor(scope: Scope) {
+    super()
+    this.scope = scope
+  }
+  override get(id: string): TsirType | undefined {
+    return this.scope.find(id)?.t
+  }
+}
+
+/** The answer of the emission to `question`, asked at `scope`; `otherwise` where it refuses: the declaration has no emission then. */
+export function asked<T>(run: Run, scope: Scope, question: (ctx: DeclarationScope) => T, otherwise: T): T {
+  try {
+    return question(questionScope(scope.home, run.program, namesOf(run), new HeldTypes(scope)))
+  } catch (error) {
+    if (error instanceof TranslatorRefusal) return otherwise
+    throw error
+  }
+}
+
+export function namesOf(run: Run): LeanNames {
+  return (run.names ??= leanNames(run.program, DEFAULT_LEAN_ROOT))
+}
+
+/** The Lean type of `type`, as `expr.ts#tyOf` compares it. */
+export function leanTypeOf(run: Run, type: TsirType): string {
+  return leanType(type, { decls: run.program.facts.types, names: namesOf(run) })
+}
