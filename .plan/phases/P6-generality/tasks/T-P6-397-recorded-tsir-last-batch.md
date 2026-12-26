@@ -8,9 +8,11 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-P6-293, T-P6-368, T-P6-390]
+depends_on: [T-P6-293, T-P6-368, T-P6-370, T-P6-390]
 human_gate: null
 touches:
+  - "tests/translate-front-free-guard.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
   - "packages/translate/test/array-sort.test.ts"
   - "packages/translate/test/array-to-sorted.test.ts"
   - "packages/translate/test/claimed-element-types.test.ts"
@@ -60,6 +62,7 @@ Each moved file stops rerunning when only the front end changes.
 3. `literal-node-text` waits for `scripts/check-extract-callers.mjs`, whose list names it and which T-P6-390 held. Its option `keepEffectComputations` has had no effect since T-P5-03b: `fixture(true)` can read what `fixture()` reads (the types of `effect.ts` are equal, its functions are the same five), and its entry leaves the list.
 4. The other six files are in the `arriving` part of `tests/translate-front-free.json`. Their tasks are done and the files are on main, and no batch names them. `spread-with-an-empty-array` is also in the touches of T-P6-277: judge that at the claim.
 5. A file that is held at the claim is named in the handoff and goes to a new task. A file whose subject is the front end goes to `endToEnd`, with its reason.
+6. `packages/cli/test/reliance-id-collision.test.ts` is one more left-over (T-P6-370, 2026-12-27): T-P6-293 held it. When it reads the recording, take it out of `KEEP_FRONT` in `tests/translate-front-free-guard.test.ts` (T-P6-370).
 
 ## Acceptance criteria
 - [ ] The same number of tests and assertions before and after, per file
