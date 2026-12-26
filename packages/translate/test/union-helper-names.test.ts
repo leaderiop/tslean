@@ -124,6 +124,11 @@ describe("the declarations under a union's name are distinct (T-P2-93)", () => {
     expect(declared(["x", "x'", "tsAs_x"])).toEqual(["U.x", "U.x'", "U.tsAs_x", "U.tsTag", "U.tsAs_x''", "U.tsAs_x'", "U.tsAs_tsAs_x"])
     // A union whose tags spell nothing keeps every natural name.
     expect(declared(["a", "b"])).toEqual(["U.a", "U.b", "U.tsTag", "U.tsAs_a", "U.tsAs_b"])
+    // Each tag keeps its names when the variants are written in another order: the canonical union has them sorted, and the
+    // module's aliases are read in the module's order (T-P6-295).
+    const tags = ["x", "x'", "tsAs_x", "tsAs_x'", "tsAs_x''"]
+    const named = (order: readonly string[]): ReadonlyMap<string, readonly string[]> => new Map(tags.map((tag) => [tag, [ctorName(BARE, unionOfTags(order), tag), asFnName(BARE, unionOfTags(order), tag)]]))
+    expect(named([...tags].reverse())).toEqual(named(tags))
     // A tag that is not one of the union's is an internal error, never a guessed name.
     expect(() => ctorName(BARE, unionOfTags(["a"]), "b")).toThrow(/not a tag of the union U/)
     expect(() => asFnName(BARE, unionOfTags(["a"]), "b")).toThrow(/not a tag of the union U/)

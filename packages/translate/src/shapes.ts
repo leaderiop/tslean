@@ -227,8 +227,7 @@ function shapeIn(decl: ShapedDecl, shapes: ProgramShapes): Shape | undefined {
   } catch (error) {
     if (!(error instanceof NotCanonical)) throw error
   }
-  // An open declaration is no answer: the one that opened it gives it.
-  if (!shapes.open.has(decl.id)) shapes.byId.set(decl.id, shape)
+  shapes.byId.set(decl.id, shape)
   return shape
 }
 

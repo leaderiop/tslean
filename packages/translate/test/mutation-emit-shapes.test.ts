@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { canonicalShape, collectShapes, derivable, programShapes, renderShapesFile, shapeOfRecord } from "../src/shapes.ts"
+import { translate } from "../src/translation.ts"
 import type { TypeDecls } from "../src/types.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
@@ -257,6 +258,12 @@ describe("a union's canonical shape (T-P6-295)", () => {
     const modules = [moduleOf(P, { types: [v, u] }), moduleOf("b.ts", { types: [other] })]
     const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
     expect(collectShapes(modules, names).map((x) => x.name.replace(/_[0-9a-f]{8}$/, ""))).toEqual(["Shape_n", "Union_a", "Shape_u"])
+    // The module that holds only the record says the same.
+    const text = translate(modules).files["TsLeanCorpus/B.lean"]!
+    expect(text).toMatch(/^abbrev Record_R := TsLeanCorpus\.Shapes\.Shape_u_[0-9a-f]{8}$/m)
+    expect(text).not.toContain("structure")
+    // A union that nothing mentions has its shape too.
+    expect(collectShapes([moduleOf(P, { types: [typeofUnion("T")] })], leanNames(indexProgram([moduleOf(P, { types: [typeofUnion("T")] })]), DEFAULT_LEAN_ROOT))).toHaveLength(1)
   })
 })
 

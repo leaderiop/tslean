@@ -73,6 +73,7 @@ const TYPES: readonly TsirTypeDecl[] = [
   union("URestList", [["A", "RestArm"], ["B", "ListArm"]]),
   typeofUnion("SRest", [STR, R("RestArm")]),
   typeofUnion("SList", [STR, R("ListArm")]),
+  typeofUnion("RestS", [R("RestArm"), STR]),
   // a union and its variant records (a variant record holds no tag field), and records that hold the tag
   rec("VarA", [["note", STR, true]]),
   rec("VarB", [["other", NUM, true]]),
@@ -232,6 +233,8 @@ describe("a rest function and a one-list-parameter function are two values insid
     expect(restMarks(R("URest"), s)).toBe("A:f:(r)")
     expect(restMarks(R("UListRest"), s)).toBe("A:f:(f)|B:f:(r)")
     expect(restMarks(R("SRest"), s)).toBe("|f:(r)")
+    expect(restMarks(R("RestS"), s)).toBe("|f:(r)")
+    expect(conversion(R("SRest"), R("RestS"), SITE, s)).toEqual({ k: "identity" })
     expect(restMarks(NUM, s)).toBe("")
     expect(restMarks(R("Color"), s)).toBe("")
   })
