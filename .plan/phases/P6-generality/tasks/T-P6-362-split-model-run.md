@@ -3,7 +3,7 @@ id: T-P6-362
 title: "Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf198-impl-T-P6-362
 claimed_at: 2026-12-26T18:10Z
 size: L
@@ -87,13 +87,13 @@ The reference run of a constant is a small state object plus modules for stateme
 6. `evaluated` (about 260 lines) becomes a table by kind of expression, with the names used by the split of `expr.ts`.
 
 ## Acceptance criteria
-- [ ] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
-- [ ] `pnpm typecheck:packages` exits 0
-- [ ] Every guard test and script that names the old file by path covers every new module: put a forbidden line in one new module and see the guard fail
-- [ ] No new file above about 1,000 lines and no function above about 150
-- [ ] The handoff has a table: old function → new module, for every exported name and every case. The orchestrator re-points the open tasks with it
-- [ ] The cost counters (peak, work, text, unread) give the same numbers for every constant of the fixtures
+- [x] Output is byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` then `git diff --exit-code fixtures/golden` → exit 0, and the emitted Lean text of every translator fixture is the same before and after (compare a hash per fixture, made by one script on both trees)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+- [x] `pnpm typecheck:packages` exits 0
+- [x] Every guard test and script that names the old file by path covers every new module: put a forbidden line in one new module and see the guard fail
+- [x] No new file above about 1,000 lines and no function above about 150
+- [x] The handoff has a table: old function → new module, for every exported name and every case. The orchestrator re-points the open tasks with it
+- [x] The cost counters (peak, work, text, unread) give the same numbers for every constant of the fixtures
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -105,3 +105,84 @@ The reference run of a constant is a small state object plus modules for stateme
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T22:11Z · wf198-impl-T-P6-362 · in-progress → review
+- Did: `model-run.ts` (2,723 lines) is the entry (about 140 lines, the same exported names) and 44 modules under `model-run/`. The state of a run is `run.ts#Run` over `counters.ts#Counters`; `evaluated` is the table `expr/table.ts#FORMS`, one module for each kind, exhaustive by type. The entry gives a run what it evaluates by (`Evaluators`: the table, the call of a function, `holds`, and the three questions about conversions), so no module imports the entry, `model-run/` has no import cycle of its own (type imports counted), and `library/`, `numbers.ts`, `values.ts`, `counters.ts`, `run.ts` are outside the cycle of the translator. The modules that ask `expr.ts` something are inside it, as `model-run.ts` was: T-P6-372 cuts it, there is no second one.
+- The move is a script (`split.py`, in the scratch directory of this agent); its output is byte for byte the commit. By hand: only the tests.
+- Old → new:
+
+  | New module | What it holds (`*`: exported by `model-run.ts` as before) |
+  |---|---|
+  | `model-run/costs.ts` | `WORK_BUDGET`*, `NODE_COST`*, `BIND_COST`*, `ELEMENT_COST`*, `NUMBER_KEY_COST`*, `TEXT_KEY_COST`*, `ENTRY_COST`*, `DIGIT_COST`*, `PARSE_COST`*, `ARGUMENT_COST`*, `SORT_NUMBER_COST`*, `SORT_TEXT_COST`*, `SORT_UNIT_COST`*, `SORT_PAIR_COST`*, `TERM_COST`*, `TERM_BIND_COST`*, `DEPTH_BUDGET`*, `FRAME_DEPTH`*, `BLOCK_DEPTH`*, `BUILD_DEPTH`*, `SETTLED`*, `Nesting`, `KEEP_DEPTH`*, `FIELD_DEPTH`*, `DEFER_DEPTH`*, `BRANCH_DEPTH`*, `TEST_DEPTH`*, `READ_DEPTH`*, `LENGTH_DEPTH`*, `INDEX_DEPTH`*, `SLICE_DEPTH`*, `ARGUMENT_DEPTH`*, `SEED_DEPTH`*, `KIND_DEPTH`*, `TEXT_LIMIT`*, `BYTE_COST`*, `KEY_COST`*, `TEXT_BUDGET`*, `reference`* |
+  | `model-run/stops.ts` | `ModelError`, `REASON`, `Fail`, `Undecided`, `Blocked`, `fail` |
+  | `model-run/numbers.ts` | `Num`*, `FRAC`, `NAN`, `PINF`, `NINF`, `int`, `MAX_SAFE`, `safeInt`, `numberOf`*, `showNum`, `flip`, `add`, `sub`, `mul`, `divInfinite`, `div`, `floorDiv`, `truncDiv`, `mod`, `pow`, `order`, `strictEq`, `sameValueZero`, `toJsString`, `rounding`, `sign`, `abs`, `extremum`, `toUint32` |
+  | `model-run/number-text.ts` | `OVERFLOW_BOUND`, `POW2_1025`, `POW2_1074`, `POW2_1076`, `POW2_52`, `ofIntegralM`, `ofDecimalM`, `digitIn`, `digitsPrefix`, `splitSign`, `INFINITY_UNITS`, `infinityAt`, `unitsOf`, `decimalPrefix`, `parseFloatM`, `parseIntM`, `nonDecimalAll`, `stringToNumberM` |
+  | `model-run/values.ts` | `Arr`, `Rec`, `SetV`, `MapV`, `Seeding`, `Big`, `Fn`, `Value`*, `Held`, `NOTHING`, `Cell`, `Scope`, `Frame`, `Completion`, `NORMAL`, `Thrown`, `isNum`, `isNil`, `isArr`, `isRec`, `isSet`, `isMap`, `isFn`, `arr`, `UNSEEDED`, `sharedPrefix`, `textsOf`, `truthy`, `structuralEq`, `strictEquals`, `keyEq`, `show`* |
+  | `model-run/counters.ts` | `keyCost`, `Counters` |
+  | `model-run/run.ts` | `Constants`, `Form` (new), `Forms` (new), `Evaluators` (new), `Run`, `at` |
+  | `model-run/emission.ts` | `flowContexts`, `declarationFlows`, `flowsOf`, `questionScope`, `HeldTypes`, `Run.asked`, `Run.leanNames` → `namesOf`, `Run.leanTypeOf` |
+  | `model-run/places.ts` | `Run.receiver`, `Run.tagOf`, `Run.tagHeld`, `Run.takesNil`, `Run.present`, `Run.stored` → `storedType` |
+  | `model-run/claims.ts` | `EXTRACTS`, `Run.narrowed`, `Run.claims`, `Run.claimsNil`, `Run.claimsOn`, `Run.judged`, `Run.made`, `Run.extracted`, `Run.holds` |
+  | `model-run/evaluation.ts` | `Run.ev`, `Run.value` → `unjudged`, `evaluated` (new), `Run.tagged` |
+  | `model-run/statements.ts` | `labelledJumpFromNestedLoop`, `Run.block`, `Run.nested`, `Run.stmt`, `Run.assign` |
+  | `model-run/calls.ts` | `THROWS`, `blockedBy`, `Run.constantValue`, `Run.functionValue`, `Run.call` → `callFunction` |
+  | `model-run/library/call.ts` | `ReferenceCall`, `Answer`, `ReferenceRow`*, `row`, `Undecidable`*, `noReference` |
+  | `model-run/library/arrays.ts` | `mapRow`, `filterRow`, `findRow`, `someRow`, `everyRow`, `reduceRow`, `spliced`, `sliceRow`, `arrayAtRow`, `searchNumber`, `merged`, `sortDefaultRow`, `sortCompareRow` |
+  | `model-run/library/texts.ts` | `splitRow`, `stringAtRow`, `trimRow`, `stringifyRow` |
+  | `model-run/library/keyed.ts` | `keyDepth`, `Seeds`, `setHasRow`, `setOfArrayRow`, `setCopyRow`, `mapGetRow`, `mapCopyRow`, `ownEntriesRow`, `arrayIndex`, `fromEntriesRow`, `mapOfEntriesRow`, `mapOfPairs` |
+  | `model-run/library/globals.ts` | `extremumRow`, `powRow`, `isFiniteRow`, `isNaNRow`, `parseIntRow`, `parseFloatRow`, `toStringRow`, `toNumberRow`, `toBooleanRow` |
+  | `model-run/library/table.ts` | `REFERENCE`* |
+  | `model-run/expr/branches.ts` | `operates`, `Run.branch`, `Run.choose` |
+  | `model-run/expr/plain-objects.ts` | `OBJECT_PROTOTYPE_KEYS`*, `Run.plainObject`, `Run.ownRead` |
+  | `model-run/expr/lit.ts` | `evalLit` (case `lit`) |
+  | `model-run/expr/lib-const.ts` | `evalLibConst` (case `libConst`) |
+  | `model-run/expr/var.ts` | `evalVar` (case `var`) |
+  | `model-run/expr/num.ts` | `NUM_DEPTH`, `evalNum` (case `num`) |
+  | `model-run/expr/str-concat.ts` | `evalStrConcat` (case `strConcat`) |
+  | `model-run/expr/eq.ts` | `Run.compared`, `evalEq` (case `eq`) |
+  | `model-run/expr/rel.ts` | `evalRel` (case `rel`) |
+  | `model-run/expr/not.ts` | `evalNot` (case `not`) |
+  | `model-run/expr/logic.ts` | `Run.testsHeld`, `Run.readsHeldUnion`, `Run.hasValue`, `Run.mergedMember`, `Run.logicLands`, `evalLogic` (case `logic`) |
+  | `model-run/expr/cond.ts` | `evalCond` (case `cond`) |
+  | `model-run/expr/field.ts` | `Run.sizeRead`, `evalField` (case `field`) |
+  | `model-run/expr/index-read.ts` | `Run.indexRead`, `evalIndex` (case `index`) |
+  | `model-run/expr/call.ts` | `Run.callExpr` → `evalCall` |
+  | `model-run/expr/lib-call.ts` | `Run.libCall` → `evalLibCall` |
+  | `model-run/expr/object.ts` | `evalObject` (case `object`) |
+  | `model-run/expr/spread-update.ts` | `evalSpreadUpdate` (case `spreadUpdate`) |
+  | `model-run/expr/spread-merge.ts` | `evalSpreadMerge` (case `spreadMerge`) |
+  | `model-run/expr/array.ts` | `evalArray` (case `array`) |
+  | `model-run/expr/lambda.ts` | `evalLambda` (case `lambda`) |
+  | `model-run/expr/type-test.ts` | `evalTypeTest` (case `typeTest`) |
+  | `model-run/expr/assume-cast.ts` | `evalAssumeCast` (case `assumeCast`) |
+  | `model-run/expr/undecided.ts` | `evalExtCall` (case `extCall`), `evalYieldStar` (case `yieldStar`) |
+  | `model-run/expr/table.ts` | `FORMS` (new) |
+  | `model-run.ts` (entry) | `landingOf`, `converts`, `Verdict`*, `RUNS`, `Evaluation`*, `runConstant`*, `checkConstant`*, and the re-exports |
+
+- Guards that name or scan the old file:
+  - `tests/translate-form-guard.test.ts`: the exemption of `model-run.ts` is gone, not widened: no line of it ever tested a form id.
+  - `codec-block.test.ts`, `funs.test.ts` read `src` without its directories and would have lost the moved code: they read the directories now (`adapters/` as well).
+  - `conversion-point-guard.test.ts` is unchanged: `converts` and `landingOf` stay in `model-run.ts`, and no module of `model-run/` may import `convert.ts`.
+  - A planted line, red each time: form id in `expr/lib-call.ts` and `library/table.ts`; `numLiteral` in `expr/lit.ts`; `termination_by` in `library/keyed.ts`; `Option.bind` in `claims.ts` (`core-name-guard`); `evaluate` in `expr/field.ts` (`front-hygiene`); `Object.values` in `expr/object.ts` (`walk-guard`); `conversion(` in `expr/logic.ts`, an import of `convert.ts` in `claims.ts` (`conversion-point-guard`).
+  - `.plan/mutation-scope.json` and its test list front files only: not touched, out of `touches`.
+- Acceptance:
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → exit 0; `git diff --exit-code fixtures/golden` → exit 0; `gen-corpus-lean.mjs --check` → exit 0, 158 files; `gen-loop-examples.mjs --check` → exit 0
+  - Both trees, one script (every tsconfig under the tests of the packages, and every fixture source alone: 2,030 programs, 409 refused by TypeScript itself): the TSIR is identical, and so are 10,408 emitted files, 45,836 declarations, and the verdict, value, depth, work, text and the put-off and unread depth of every binding of 5,780 constants, each run at four budgets (the real one and three small ones, so that each stop is met). A mutant `FIELD_DEPTH = 3` makes the comparison red.
+  - 2 of the 2,030 are not compared: `nil-key-at-open-union/recursive`, by its tsconfig and by its file. Its translation does not end on `main` either (T-P6-388).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `pnpm typecheck:packages` → exit 0
+  - The largest new file has 264 lines, the longest function 126 (`stmt`).
+  - 28 test files that name the run, and the guards: `npx vitest run --maxWorkers=4 …` → exit 0, 1,652 and 392 passed
+  - `check-front-hygiene`, `check-plan`, `check-translate-imports` → exit 0; `check-plan.mjs --touches-diff T-P6-362` → exit 0; the static steps of §9.2 → exit 3 (their pass)
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Baseline-only: not measured (no full check, §9.2)
+- Probes, mutation → killing test: `Run.holds` true → narrowing-find; `Run.call` without the held depths → constant-kernel-budget (6); no `judged` → mutation-model-run-stmts; `index` without `unwrap` → model-run (9); `extCall`, `yieldStar` answer → mutation-model-run-exprs; `not` inverted → 17; `libConst` without `undefined` → 18; `landingOf` undefined → claimed-nil-constant; `converts` inverted → array-claimed-nils; `declaredIndexKeepsOption` false → unknown-elements-in-constants, true → 29. No survivor.
+- The stack of the host: in a cold process a chain of `!`, `+`, `? :` or of calls goes deeper before it ends than on `main` (`+` 403 for 363, `!` 556 for 462), never less.
+- Regenerated artifacts: unchanged.
+- Flakes: 2 tests failed in one run at a load of about 64: `lake build` of the library inside the test ("Some required targets logged failures"), one of them in `string-relational-comparison.test.ts`, the name of the other was cut from the log. That file and four candidates passed alone at 50 to 60, and every file of that run passed again later.
+- Deviations:
+  1. The claim was made at 17.7 % idle: the script printed the reading and did not wait for 25 % (§14).
+  2. `conversion-point-guard.test.ts` was held by T-P6-293 for more than 3 h. The first layout needed it; §6.3(c) "finish without it" gave the present one. That the guard names a file by its last part is now an instruction of T-P6-360.
+  3. The names that changed are in the table (`Run.value` → `unjudged` and so on): a method named like a local could not be a function of that name.
+- Open: `truncDiv` was called by nothing before the move and is not now.
+- Next: a task that edited `Run` finds its method in the table. `model-run/**` is listed by file on `main`.
