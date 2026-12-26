@@ -17,6 +17,7 @@ touches:
   - "fixtures/README.md"
   - "packages/translate/test/effect-gen-emission.test.ts"
   - "packages/translate/test/fixtures/effect-gen-emission/refused.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
   - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []

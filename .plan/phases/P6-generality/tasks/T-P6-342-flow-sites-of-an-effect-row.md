@@ -16,7 +16,7 @@ touches:
   - "packages/translate/src/effect.ts"
   - "packages/translate/test/effect-row-flows.test.ts"
   - "packages/translate/test/fixtures/effect-row-flows/**"
-  - "spec/components/005-tsir.md"
+  - "spec/components/005-tsir-v0.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/README.md"
   - "fixtures/README.md"
