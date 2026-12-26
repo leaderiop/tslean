@@ -43,6 +43,13 @@ The operand is read by the operator at the type the checker narrowed it to, whic
 
 **After T-P6-215** (note of wf177-impl-T-P6-215, true once it is merged): an element is read at the carrier, so the first and the third example are refused `TSL-E101` by `unknown-uses.ts` alone. `v[0] ?? "d"` and `v[0]!` after `Array.isArray(v)` are refused `TSL-E100` (the checker types them `any`): add them to the rows.
 
+A cast that gives its operand unchanged is one more such operator (added 2026-12-26 by wf177-impl-T-P6-217), refused `TSL-E101` "the operand of a cast" with no test too:
+
+```ts
+show(x as unknown)                    // and `xs[0] as unknown`, `<unknown>x`
+box({ v: x } as Box)                  // interface Box { readonly v: unknown }; `{ v: ss[0] } as Box` with `ss: string[]` and `noUncheckedIndexedAccess` off
+```
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `takesTheValue`, `atUnknownPlace` (T-P6-204), `lowerBinary`, `lowerNonNull`
 - `packages/translate/src/expr.ts`: `testedCarrier`, the `logic` and `assumeCast` cases

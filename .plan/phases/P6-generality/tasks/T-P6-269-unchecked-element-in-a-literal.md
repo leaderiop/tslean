@@ -1,0 +1,68 @@
+---
+id: T-P6-269
+title: "With `noUncheckedIndexedAccess` off, an element inside a literal or a conditional at a place typed `T | undefined` is refused TSL-E246"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-217]
+human_gate: null
+touches:
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/unchecked-element-in-a-literal.test.ts"
+  - "packages/front/test/fixtures/unchecked-element-in-a-literal/**"
+  - "packages/translate/test/unchecked-element-in-a-literal.test.ts"
+  - "packages/translate/test/fixtures/unchecked-element-in-a-literal/**"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-269 — unchecked element in a literal
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf177-impl-T-P6-217: found by the probe of that task. Loud: a located refusal.
+
+## Goal
+An index read inside a literal, a conditional or a function is the option of the element where the position is typed `T | undefined`, as it is at a returned value and an argument.
+
+## Why
+With `xs: string[]` and the flag off:
+
+```ts
+interface B { readonly v: string | undefined }
+function box(b: B): string { return b.v ?? "none" }
+box({ v: xs[0] })                                                         // TSL-E246
+function list(xs: string[]): (string | undefined)[] { return [xs[0]] }    // TSL-E246
+function arm(xs: string[], b: boolean): string | undefined { return b ? xs[0] : "d" }   // TSL-E246
+```
+
+Each is accepted with the flag on. The checker types the literal by the weakened element (`{ v: string }`), so T-P6-27 refused every such item. Since T-P6-217 an item at a place typed `unknown` is accepted: what holds it is lowered at the type of its position (`LANDED`), and what reads the checker's own type of the holder is refused (`landsUnread`).
+
+One thing is harder than at `unknown`: a place declared as a union is narrowed by what is stored in it. `const o: A | C = { v: xs[0] }` with `A = { v: string }` and `C = { v: undefined }` is narrowed to `A` by the weakened literal, so `o.v` would be read as a `string`.
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `useTakesAbsent`, `landsUnread`, `atUnknownPlace`, `landedType`
+- The row of `TSL-E246` in `spec/components/008-tsl-diagnostics.md`
+
+## Instructions
+1. Red first: an item of an object, a tuple and a list literal, a nested one, an arm, a function body, each returned, passed, declared and assigned.
+2. Extend the question of `landsUnread` from `unknown` to a type that admits `undefined`. Keep refused a position whose declared type is a union that the stored value narrows.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/unchecked-element-in-a-literal.test.ts packages/translate/test/unchecked-element-in-a-literal.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted, over a list with the element and one without
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- `const x: T | undefined = xs[i]` and `x = xs[i]`, where the checker narrows the name itself.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
