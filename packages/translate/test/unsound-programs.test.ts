@@ -107,6 +107,7 @@ describe("the judge", () => {
     expect(judge(int(1), { k: "answer", answer: lean(1) })).toBeUndefined()
     expect(judge(int(1), { k: "answer", answer: lean(2) })).toBe("wrong value")
     expect(judge(threw("x"), { k: "answer", answer: lean(1) })).toBe("wrong value")
+    expect(judge(threw("x"), { k: "answer", answer: { k: "ok", value: { k: "str", value: "x" } } })).toBe("wrong value")
     expect(judge(int(1), { k: "answer", answer: { k: "throw", value: { k: "int", digits: "1" } } })).toBe("wrong value")
     expect(judge(threw("x"), { k: "answer", answer: { k: "throw", value: { k: "str", value: "x" } } })).toBeUndefined()
     expect(judge(int(1), { k: "answer", answer: { k: "fail", reason: "modelIncompleteness" } })).toBeUndefined()
