@@ -237,6 +237,7 @@ describe("the source scan names every spelling of a refused constant", () => {
     ["Lean.Meta.nativeEqTrue n e", "nativeEqTrue"],
     ["Lean.Environment.addDeclCore env", "addDeclCore"],
     ["Lean.addAndCompile d", "addAndCompile"],
+    ["Lean.addAndCompileUnsafe d", "addAndCompileUnsafe"],
     ["Lean.setEnv e", "setEnv"],
     ["Lean.modifyEnv f", "modifyEnv"],
     ["Lean.debug.skipKernelTC", "skipKernelTC"],
@@ -249,6 +250,11 @@ describe("the source scan names every spelling of a refused constant", () => {
 
   it("after a string literal that can be read two ways, once", () => {
     expect(scan('def x := (f "{"a"}", Lean.a.ofReduceBool, Lean.«ofReduceNat»)').map((l) => l.replace(/^1: forbidden Lean token /, ""))).toEqual(['"ofReduceBool"', '"ofReduceNat"'])
+  })
+
+  it("after such a literal far down the file, where a window of the scan starts after its first line, at its own line", () => {
+    const text = `${"\n".repeat(600)}def x := "{"a"}"\ndef y := Lean.«ofReduceBool» a b rfl\ndef z := Lean.ofReduceNat a b rfl`
+    expect(scan(text).sort()).toEqual([...token("ofReduceBool", 602), ...token("ofReduceNat", 603)])
   })
 
   it("a name of the program is not cut from its namespace where a window of the scan starts", () => {
