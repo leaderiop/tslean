@@ -3,7 +3,7 @@ id: T-P6-315
 title: "Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: wf194-impl-T-P6-315
 claimed_at: 2026-12-26T16:37Z
 size: S
@@ -49,7 +49,7 @@ Oracles and the DRT run compiled code. The issue says that compiled code can ans
 - [x] `npx vitest run packages/cli/test/compiled-fixpoint.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
 - [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - The numbers of the study were measured at 71744b2c2, and its gains are upper bounds. Measure again before relying on one.
@@ -88,3 +88,15 @@ Oracles and the DRT run compiled code. The issue says that compiled code can ans
 - Programs lost: none. A proof that names a toolchain constant under `Lean.` and rests on no refused axiom (a `#check Lean.ofReduceBool`) is now refused, as the bare name was.
 - Open: T-P6-354 (filed): keep the call in the compiled code, which removes the blind spot; the first try is measured there. T-P6-EXIT waits on it.
 - Next: a change of `lean-toolchain` that turns a row of the first block red means that Lean fixed the issue: rewrite §7.2 and drop the blind spot.
+
+### 2026-12-26T18:03Z · wf194-rev-T-P6-315 · review → done
+- Verdict: approved, merged under PROTOCOL §9.2. `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Diff: inside touches (`--touches-diff` → exit 0; `vitest.config.ts` is one `SPAWNING_TESTS` entry), no tracker edit. The four deviations hold: each was reproduced or read against the code.
+- Acceptance, run again: compiled-fixpoint, axiom-audit, drt/run → exit 0, 110 passed; with the two `src` files of the base (8607ed126) → 21 failed, among them the `ts-lean verify` row; false-theorems and unsound-programs → pass.
+- Rows added by the review (`compiled-fixpoint.test.ts`), each killed a mutant that had survived: `Lean.addAndCompileUnsafe` (the suffix of `addAndCompile` dropped), and a refused name after an ambiguous literal 600 lines down the file (the offset of the window dropped from the line; the escaped names searched in the whole file instead of the window).
+- Mutations: 19 of the scan, by hand: 17 killed (3 by the rows above), 2 equivalent: the test for the blank under a `»` (every `»` of code or of a comment is blanked, one alone is no Lean), and `truncated` for a constant (a name that starts at the cut of a window ends before its new text).
+- Probes: 29 spellings (`open`, `renaming`, `export`, `@`, a name literal, `Lean.` before a line break, `λLean.`): each that Lean resolves to the toolchain's constant is refused, a name of the program is accepted.
+- Observed, not a finding: `decide (config := {«native» := true})` and `decide +«native»` are accepted by Lean and not named by the scan (as before this task: `native` is a field name, not a constant). Each adds the axiom `<theorem>._native.decide.ax_1_1`, no allowed axiom, so the kernel audit refuses the theorem; no verdict rests on it.
+- Pre-merge gate: suites `packages/drt` (573) and `packages/cli` (1044) → exit 0, on the tree rebased onto bb327fa54. After T-P6-295 merged: rebased again (`spec/README.md`, both entries kept), then compiled-fixpoint, axiom-audit, verify (digest), pipeline, scale-bound, drt/run, every source guard and the files the wave names → exit 0, 810 passed; check-steps 10, 11, 12, 13, 60, 65, 66, 67, 70, 74, 75, 76, 77, 79, 80-drt-pr, 80-lake-oracle, 81-lean-scenarios, 82, 83, 84, 85, 86, 89-unsound-programs, 90 → ok (exit 3, the pass of a partial run); typecheck, hygiene, check-plan, registries, links, ccr, gen-lean-tokens --check → exit 0.
+- R4: the task lists no regenerated artifact.
+- Baseline-only: yes (no failure seen). Flakes: none.
