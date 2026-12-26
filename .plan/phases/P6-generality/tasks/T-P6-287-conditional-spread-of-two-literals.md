@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: []
+depends_on: [T-P6-263]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
@@ -57,3 +57,9 @@ The checker gives the literal the type `{ b: true; a: number } | { b: false; a: 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T15:56Z · wf190-impl-T-P6-287 · not claimed; plan amendment (PROTOCOL §8.1 rule 3)
+- `depends_on` += T-P6-263: it rewrites the function this task changes (`literalRecordType`, `demandedRecord`, `writtenTag`), and this task is built on it. It was in review, and the shares of the hub `packages/front/src/lower/expr.ts` were taken, for the two hours this agent waited.
+- A finished draft, on cfa0e1123 (the branch of T-P6-263): `/home/yopu/.local/state/tslean-drafts/T-P6-287/all.patch`, with the mutants (`mut.py`) and the claim script (`claim.sh`). Its tests pass there; it is not reviewed, and not run on `main`.
+- The claim adds to `touches`: `packages/front/test/spread-with-an-empty-array.test.ts` and `packages/translate/test/fixtures/spread-with-an-empty-array/refused.ts` (T-P6-263 pins `tagSides` and `tagOneSide` as refused; the draft translates them).
+- Limits of the draft: T-P6-346 (a property that may fail before the test) and T-P6-347 (a field that both sides give); a tag typed as a union of literals is T-P6-338.
