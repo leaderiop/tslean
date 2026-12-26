@@ -3,7 +3,7 @@ id: T-P6-235
 title: "`xs[\"length\"]`, `s[\"length\"]` and `set[\"size\"]` are extracted as index reads at a string: the emitted Lean does not elaborate"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf190-impl-T-P6-235
 claimed_at: 2026-12-26T07:16Z
 size: S
@@ -59,7 +59,7 @@ export function z(x: Set<string>): number { return x["size"] }    // extracted: 
 - [x] `npx vitest run packages/front/test/library-member-by-key.test.ts packages/translate/test/library-member-by-key.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each admitted form
 - [x] The goldens and corpus checks exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Keys of a `Map` and of a plain object.
@@ -90,3 +90,21 @@ export function z(x: Set<string>): number { return x["size"] }    // extracted: 
 - hub packages/front/src/lower/expr.ts: clean (against tsl/T-P6-218-literal-of-unknown-values; its conflicts are its own task file and the append-only fixtures/README.md).
 - baseline-only: not measured (no full check, §9.2). full-check: deferred.
 - Open: a built-in method CALLED by a key (`xs["join"](",")`, `Math["floor"](x)`) stays refused TSL-E213, another path of resolution: filed as T-P6-290.
+
+### 2026-12-26T12:17Z · wf190-rev-T-P6-235 · review → done
+- Verdict: approved, merged under §9.2 (D-29).
+- Diff: inside the touches (`--touches-diff` exit 0), no tracker edit, one rule for both spellings, no second list of members. The deviations are accepted: `stringKey` now reads as `t[0]`, and `new WeakSet()["has"]` is refused in both spellings.
+- Acceptance: `npx vitest run` of the two `library-member-by-key` files → exit 0; with `lower/expr.ts` and `origin.ts` of main → 37 of 47 fail. `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` `--check` → exit 0, no file changed. `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Probes: about 130 throwaway functions in three programs. Every keyed form had the outcome of its dot or index form (generic calls, enum keys, templates, imported keys, chains, `!`, loops, narrowing, `Math?.["PI"]`, a class field); the text emitted for the first program (one file) compiled in Lean without an error.
+- Rows added by the review: `claimedIndex`, `shadowed`, and "the refusal is located at the key" (6 rows).
+- Mutations (12, independent; the task's tests, then 38 test files of front for the survivors):
+  - killed by the rows of the implementer: whole numbers only, no negative number, the origin of a key ignored, the index typed `number`, no constant by key
+  - killed by a row of the review: claimed index text not compared with its type → `claimedIndex`; receiver not checked to be the library's global → `shadowed`; refusal of `noMember` or of an unfixed key placed at the read → "located at the key"
+  - killed by the query list of `lower-panic`: nils of the receiver kept in `hasOwnKeys`
+  - survivors: `presentType` dropped for `unknown` in `hasOwnKeys`, and `tupleMemberType` answering for a key that is not fixed. No output differs on 12 probe functions made for them; taken as equivalent there, not proved.
+- Pre-merge gate, on main 1f81af890: suites of `packages/front` (10895 passed, record 65e2179b0f667ee4) and `packages/translate` (4499 passed, record 60a13929d79cf65e) → exit 0; the §9.2 static steps → exit 3 (their pass); 71-census-freshness, 71-tsir-determinism, 72, 73 → exit 0; source guards, the extra list of the wave, the digest of the corpus report, cli `scale-bound` and `pipeline` → exit 0; `typecheck:packages`, `check-front-hygiene`, `check-plan` → exit 0.
+- Main moved (T-P6-270, `packages/translate/src/stmt.ts`), rebased onto a5e0580ac, tree 69c5c3b857f7632329138f2b81929c1da923bac4: static steps, generators, guards, digest, the two cli files and 41 test files of statements, lists and functions (500 passed) run again → pass. Not run again: the two whole suites.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- hub packages/front/src/lower/expr.ts: clean (against T-P6-218 and T-P6-301; `fixtures/README.md`, append-only, conflicts with T-P6-218).
+- baseline-only: not measured (no full check, §9.2). full-check: deferred to the sentinel.
