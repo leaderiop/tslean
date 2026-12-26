@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-222, T-P6-227]
+depends_on: [T-P6-222, T-P6-227, T-P6-234]
 human_gate: null
 touches:
   - "packages/translate/src/model-run.ts"
@@ -47,6 +47,8 @@ The reference run refuses a constant for the texts it reads only where Lean's ke
 
 `JsString.decEq` decides the equality of two lists through `List`'s `DecidableEq`, which nests one level per unit. `JsString.lexLt` goes along the same lists in a tail call and has no such depth.
 
+Added 2026-12-26 by wf182-impl-T-P6-234: a concatenation is refused without need too. Since T-P6-234 one of more than 32 parts is emitted as halves (`expr.ts#joined`), and `Run.join` still counts it nested to the left, each part appended to a copy of all of those before it. The count is never too low (each part is copied at most once for each part after it), but for 1200 parts of one byte it is about 720000 of the 400000 of `TEXT_BUDGET`, where the emission copies about 15000. T-P6-227 held `model-run.ts` at the time.
+
 ## Read first
 - `lean/TsLean/String.lean`: `decEq`, `strictEq`, `lexLt`; `packages/translate/src/model-run.ts`: `TEXT_LIMIT`, `TEXT_BUDGET`, `Run.read`
 
@@ -54,6 +56,7 @@ The reference run refuses a constant for the texts it reads only where Lean's ke
 1. Decide the equality of two texts by a tail call along their units, with no theorem statement changed.
 2. Remove `TEXT_LIMIT` when every form of `constant-long-text.test.ts` is Node's value in Lean up to the budget, also under the deepest nesting the run admits. A text built by `JSON.stringify` or from a number counts too.
 3. A constant at the budget took Lean about a minute on a loaded machine (1-minute load 55): keep the rows at the limit few.
+4. Count the copies of a concatenation in the order it is emitted: one definition for both (`expr.ts#concatenated`, `joined`), and a row for 1200 parts of one byte read by a constant.
 
 ## Acceptance criteria
 - [ ] `npx vitest run packages/translate/test/constant-text-limit.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows between 1200 bytes and the budget and a located refusal past it
