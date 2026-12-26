@@ -6,8 +6,8 @@ export const title = "unsound programs: each program whose TypeScript type says 
 
 /** T-P6-309. The programs are `packages/translate/test/fixtures/unsound-programs/`, and the judge is the vitest file below: it
  * runs each program in Node and evaluates its emitted Lean term, together with the others and alone. `vitest` runs the file
- * too. The step gives the soundness gate (T-P6-316) and a reviewer (PROTOCOL §9.2) one command to name, and the second run
- * costs no Lean: `lean-probe.ts` keeps the answer of an equal text. */
+ * too. The step gives the soundness gate (T-P6-316) and a reviewer (PROTOCOL §9.2) one command to name. Both run Lean:
+ * `lean-probe.ts` keeps no answer of a text with an `#eval`. */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 
 export const VITEST_ARGV = Object.freeze(["node_modules/vitest/vitest.mjs", "run", "packages/translate/test/unsound-programs.test.ts"])
