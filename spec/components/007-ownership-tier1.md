@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.46 |
+> | Revision | 1.47 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.47 (2026-12-26): CCR-EL-410 — T-P6-297 (TSL-S2) adds *A key without a value* to §6: a record that may hold a key with `undefined` or `null` is refused `TSL-E305` where it flows into records with no tag, or is built at them, unless every member requires the field. It was accepted and its key lost, so `"b" in u` was `false` where Node answers `true`, and a read that throws in Node returned. *The presence test* no longer says that verified code makes no such value because of exactness alone. |
 > | Change History | 1.46 (2026-12-26): CCR-EL-412 — T-P6-300 (TSL-S2) adds *A tuple is no list* to §1 and asks for it in §4a: a member of `Array` that writes its receiver is refused `TSL-E313` on a tuple (a local builder, the element it takes, an entry of a map, a temporary), optional or not; an optional array stays one. The write-back of a map entry needs an entry known to be there. It was emitted as a list update that the length and the members, read from the type, did not see. |
 > | Change History | 1.45 (2026-12-26): CCR-EL-409 — T-P6-294 (TSL-S2) adds *Writable storage* to §1 and asks for it in §4a: a value that `Object.freeze`, `Object.seal` or `Object.preventExtensions` returned is fresh, but not storage the program can still extend and write, so a write of it is refused `TSL-E313` (a local builder it initialises, a temporary, an array stored in a map entry, the result of a user function that returns one). It was emitted as an update that completes where JavaScript throws a `TypeError`. A `Map`, a `Set` and a `Date` are updated in an internal slot, which no integrity level reaches: they stay admitted. |
 > | Change History | 1.44 (2026-12-25): CCR-EL-394 — T-P6-178 (TSL-C3; EL-COMP-018 revision 1.10) admits in §6 *Records with no tag* the presence test `"date" in x` and the read of the field it, an assignment or a type predicate narrows, each with a located `a:realm.6` reliance unless the value is exact. The narrowed value itself stays `TSL-E305`, in an object spread too. |
@@ -800,10 +801,28 @@ is read where the place has a name: a local, a constant, a field `o.f`. An eleme
 is wrong is a model failure, never a value. A generic body's `t.date !== undefined`, and its read after it, are the same.
 
 Neither follows from the type. A value typed `{ time: S }` may hold a `date`, own or inherited, where Node answers `true` and
-the model `false`. Verified code makes none: a flow into the union is refused unless exact. What is left is a value from
-outside, so each test and each read of such a field records its located reliance `a:realm.6.<name>.<n>`: a value typed as a
+the model `false`. Verified code makes none. Where the type of the value does not name `date`, its flow into the union is
+refused unless exact (*Widening*). Where it does, the value of another type than the field's has no conversion, and a key that
+may hold no value is refused (*A key without a value*, below). What is left is a value from outside, so each test and each read of such a field records its located reliance `a:realm.6.<name>.<n>`: a value typed as a
 member that does not declare the field holds no property of that name. A receiver that is exact records none, since every key
 it holds is known.
+
+*A key without a value (T-P6-297).* TypeScript accepts `{ a: 0, b: undefined }` as a value of `{ a: number } | { b: string }`,
+under every strict flag and also written in place, and `"b" in u` is `true` for it in Node. The open record has a key only with
+a value: it would say that `b` is absent. So, for a field that the open record holds as optional, a record that may hold the
+key with `undefined` or `null` is refused `TSL-E305`, exact or not:
+
+* where it flows into the union, at every flow site and opaque site above and at any depth (a field, an element, a function's
+  result, a variant of a tagged union, the record member of a union of primitives). Its type decides: the field admits a nil
+  (`undefined`, `null`, `S | undefined`), or is optional. The TSIR has one form for `f?: S` under `exactOptionalPropertyTypes`,
+  which excludes the nil, and for any other optional field, so both are refused (T-P6-298);
+* where an object literal, an update or a merge is built at the union itself, which no flow shows
+  (`{ a: 0, ...(c ? { b: undefined } : {}) }`).
+
+What a record built at the flow itself writes is known better than its type says: `{ a, ...(b !== undefined ? { b } : {}) }` holds
+`b` only with a value, and is admitted, also in an arm of a conditional and below another spread. A field that every member
+requires is none of this: its key is in every value. Nor is an optional field of a value whose type is itself an open record,
+since the rule held where that value was built.
 
 A field that every member requires is read as in any record. A value into the union follows *Widening*: `{ date: S }` leaves
 `time` out, so it is refused unless exact, and a value of the member that declares every field is not. The rule is wider than
