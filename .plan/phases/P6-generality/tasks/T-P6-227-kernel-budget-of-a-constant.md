@@ -3,7 +3,7 @@ id: T-P6-227
 title: "The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf185-impl-T-P6-227
 claimed_at: 2026-12-26T00:21Z
 size: M
@@ -80,10 +80,10 @@ So the limit is time, not depth, and it differs by form. `sort()` is refused wit
 4. Update `KERNEL_COMPUTES` of `constant-initialiser-17.test.ts`, which lists the constants refused without need, to what remains.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/constant-kernel-budget.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows below the limit and a located refusal above it for each form of the table
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rules are killed
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] `npx vitest run packages/translate/test/constant-kernel-budget.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows below the limit and a located refusal above it for each form of the table
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rules are killed
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -105,3 +105,23 @@ So the limit is time, not depth, and it differs by form. `sort()` is refused wit
 - Run on the draft: its task tests and 14 neighbouring files, `tests/vitest-projects.test.ts` → 955 passed, after the rebase; the five `gen-* --check` → exit 0 and 66 affected files (5 tests red then, fixed since) before it; 76 hand-applied mutants, each killed or its line deleted.
 - Left for the claim: the CCR number (`CCR-EL-XXX` in the spec files), the digest and `.reports/tsl/verify/report.json` (new library declarations), check-steps, the source guards, and the rows T-P6-232 adds to the changed test files.
 - Filed: T-P6-256 (a long list literal in a pure constant). The draft also does Instruction 1 of T-P6-236: texts of 8000 units pass in each of five forms.
+
+### 2026-12-26T01:06Z · wf185-impl-T-P6-227 · in-progress → review
+- Did: the draft of the entry above, rebased over T-P6-232 and onto `main`, as one commit (CCR-EL-400). What the draft measured and decided is unchanged.
+- Merged with T-P6-232 in `model-run.ts` (read these hunks first):
+  - `ev` judges what is claimed of a value, `value` counts it, `evaluated` computes it. A cast takes its argument through `value`, so the argument is counted and not judged twice.
+  - A `let` keeps T-P6-232's held type and this task's put-off depth. A spread puts its operation off before its tags are checked.
+  - `constant-kernel-budget.test.ts` declares its record types and holds each node once: a run enumerates the flows of its declaration since T-P6-232.
+- Probed for this merge (Lean 4.34.0): what a list converted or cast where it lands costs, which the run does not count by itself. Number lists taken as `(number | string)[]` or `(number | undefined)[]` (1000, 4000, 20000 elements) and record lists taken to fewer fields or cast to a tagged record (500, 1500, 3000): every one below its estimate, the closest at 48 % of it with distinct elements (`for…of` over 4000 converted numbers, 30 of 61 million heartbeats). The lists past 4000 numbers and 500 records repeat their elements, so they say less about cost: they show that the depth does not grow.
+- Acceptance:
+  - `npx vitest run packages/translate/test/constant-kernel-budget.test.ts` → exit 0, real Lean included, in the run of 12 files below. Red before the fix: with `model-run.ts` and `funs.ts` of `main`, the translator refuses 18 constants of `input.ts` (`looped`, `nested`, `numberSet`, `sortedNumbers`, …), and none with this change.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+  - Mutants → 82 applied on the merged tree, 82 killed. The first run left 5 alive, all among the 6 added for the merged lines (the depth put off by a spread update, a spread merge, a `let` and an argument; the count of a cast's argument); 5 rows added, one or more for each. The list is `muts.tsv` in the draft directory plus those 6.
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` → exit 0 (final tree)
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Final tree: `pnpm typecheck:packages` → exit 0; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `gen-lean-tokens` with `--check` → exit 0; 12 test files (598 tests: the task's, nine neighbours, `vitest-projects`, `mutation-guard-census`) → exit 0.
+- Before the last rebase (it brought T-P6-253 and plan commits; five test rows were added since): 68 affected files → 2006 passed; 13 guard files and `vitest-projects` → 246 passed; `packages/cli/test/verify.test.ts` → 22 passed; the 17 static steps of §9.2 → exit 3, all ok; steps 49, 50, 51, 52, 53, 71-census, 73, 75, 76, 78, 80-lake-oracle, 80-drt-pr, 81, 88, 89, 90 → ok (78 first failed when my own time limit of 590 s killed the run; alone → ok); `gen-lean-grids --check`, `check-front-hygiene`, `check-lean-axioms.mjs TsLean`, `check-plan`, `check-plan --touches-diff` → exit 0.
+- Digest: only `bytes` and `sha256` of the report move. The claims part is equal to `main`'s. In the report, the kernel replays 2879 declarations where it replayed 2852, and two theorems no longer rest on `Quot.sound`.
+- Hubs: none held.
+- Deviations: no whole package suite and no full check (§9.2). `touches` past the filing is an estimate miss (see the entry above).
+- Open: T-P6-256 (a long list literal in a pure constant). T-P6-236 keeps the text limit of 1200 bytes, which is the translator's.
