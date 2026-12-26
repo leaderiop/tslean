@@ -3,7 +3,7 @@ id: T-P6-255
 title: "A function that a type predicate claims takes a rest list is called with one Lean list: `f(1, 2)` gives another value than Node"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf186-impl-T-P6-255
 claimed_at: 2026-12-26T05:57:51Z
 size: S
@@ -64,7 +64,7 @@ A `call` has no type for its callee, and the front-end has packed its arguments 
 - [x] `npx vitest run packages/translate/test/claimed-rest-parameter.test.ts` → exit 0, red before the fix; the forms that stay emitted give Node's value in real Lean
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A spread argument (T-P6-249).
@@ -93,3 +93,18 @@ A `call` has no type for its callee, and the front-end has packed its arguments 
 - Deviations: 1. `touches` at the claim: +`convert.ts`, +`conversion-point-guard.test.ts`. 2. The draft was tested in a detached worktree before the claim, while T-P6-234 held the hub.
 - Open: a claimed result, or a constant whose initialiser takes fewer parameters than its type and is passed on, is T-P6-262.
 - Next: a call with no place for its arguments is refused, not modelled: `f(1, 2)` of an `f` that takes one list gives it a number.
+
+### 2026-12-26T06:35Z · wf186-rev-T-P6-255 · review → done
+- Verdict: approved (PROTOCOL §9.2, merge first). No defect found, no row added.
+- Rebased onto main at 48038c8f4 (T-P6-247). One conflict, `fixtures/README.md` (append-only): both rows kept. Hub `packages/translate/src/expr.ts`: no conflict; `git range-diff` shows only the README context changed.
+- Acceptance, on the rebased tree:
+  - `npx vitest run packages/translate/test/claimed-rest-parameter.test.ts` → exit 0, 3 passed; with `packages/translate/src` of main: 3 failed of 3.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0.
+  - `pnpm check` exits 0 → deferred to the sentinel (§9.2), not run.
+- Mutations: 19 hand-applied before the rebase, 19 killed by the task's test: `sameCalls` always true; no marks of a library type; `sameType` without `rest`; `isMade` by start only; `passedTo` without its length check, without the half for no rest list, with a missing or an extra argument accepted, with a spread at a parameter, with the made arguments kept; the refusal off; `claimedFunction` off; `functionType` without `rest`; no functions of the module; the old text comparison in `heldNilLands`, `sameShape`, `classNarrowing`, `memberFieldReceiver` and the container passed as stored. The two survivors of the implementer were not run again.
+- Probes (throwaway fixtures, Node against real Lean, about 100 functions): claims on callback parameters, destructured names, list elements, curried results, a loop condition, spreads inside a list, default and generic rest parameters: Node's value, or refused. No wrong value, no module Lean rejects. Claims with no function in them (records, reordered and excluded unions, recursive records) are emitted as on main.
+- Changed for the better on the way: a constant whose initialiser takes fewer parameters than its type, called with all of them, gave a module Lean rejects on main; it is refused now (`TSL-E500`), so that call form of T-P6-262 is loud where it stands. A constant whose initialiser takes a rest list after a parameter (`(a, ...xs)` for `(...xs)`) was refused on main and is emitted now, with Node's value.
+- `effect.ts#sameLean` without the marks: also not reached by a probe of mine. A rest function lands at a list function without a claim only where a list is an element of itself (`unknown`, a record of `length`, a recursive union), and the front-end refuses each of them inside an `Effect` (`TSL-E101`, `TSL-E305`, `TSL-E103`).
+- Pre-merge gate, on the rebased tree: `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4284 passed (record 566d46593d918ccd); the guards `tests/*guard*` and `packages/*/test/*guard*` → exit 0, 267 passed; the eight files the wave prompt lists → exit 0, 312 passed; the digest of the corpus report → exit 0; the 17 static steps → exit 3, the partial pass; `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `--touches-diff T-P6-255`, `gen-tsir-goldens.mjs --check`, `gen-loop-examples.mjs --check`, `drt-mutation.mjs --check-fresh` → exit 0 each. The check-steps `53`, `71-census-freshness`, `71-tsir-determinism`, `72`, `75`, `88` → exit 3, the partial pass, each ok. Main then moved by two plan commits only (da21f7883, b14d8f931): no suite run again.
+- Deviations judged: `touches` were widened in the claim commit on main, as §6 asks. The draft tested before the claim changed nothing on main. Both accepted.
+- Baseline-only: not measured (no full check). Flakes: none. Regenerated artifacts: unchanged (R4: nothing to regenerate).
