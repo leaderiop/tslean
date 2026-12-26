@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.19 |
+> | Revision | 1.20 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.20 (2026-12-26): CCR-EL-418 — T-P6-259 (TSL-C3) states in §10 that a function a module constant holds is called in an Effect computation as a declared one is: its error type is known from the constant. Only a function that a local holds is refused. |
 > | Change History | 1.19 (2026-12-26): CCR-EL-417 — T-P6-258 (TSL-C3) states in §10 how the value a row hands to its callback reaches the parameter: converted to the type the callback declares, or refused `TSL-E512`. The limit on a `catchTag` handler that takes a declared interface of the variant is gone. |
 > | Change History | 1.18 (2026-12-26): CCR-EL-411 — T-P6-301 (soundness; TSL-S2; EL-COMP-008 revision 1.125) adds to §12 the rule of a library call whose declared types are only a claim: it is refused `TSL-E214` where JavaScript does not keep them, and never an external typed by them. |
 > | Change History | 1.17 (2026-12-25): CCR-EL-399 — T-P6-240 (TSL-C3; EL-COMP-005 §6.1) states in §10 how the arguments of a port operation reach the operation: each converted to the type of its parameter, an omitted one as `undefined`, those of a rest parameter as its list. They were emitted as they are, and Lean rejected the module. The argument of `succeed` and `fail` is refused as before where it needs a conversion. |
@@ -524,11 +525,13 @@ them) runs in `JsResult (EffFault E)`, where a JavaScript exception is a
 defect (§2), never a typed failure: a call of a function that throws an
 opaque value (`TsLean.TslValue`) is `Lib.liftJs (f args)` (its exception
 becomes `EffFault.die`); a function that never throws is generic in its error
-type and applied as it is. Every other way an exception could reach the scope
+type and applied as it is. A function that a module constant holds is called by
+the same two rules: the constant is generic in its error type, or has the
+opaque one. Every other way an exception could reach the scope
 is refused `TSL-E500`: a `throw` or `try` (`TSL-E404` at the front end inside
 a gen body), a call of a function with a declared thrown type, of a function
-value, of an external, of a backward function, and a scope inside a backward
-function.
+value that a local holds, of an external, of a backward function, and a scope
+inside a backward function.
 
 **The DRT oracle (T-P5-14, CCR-EL-338).** An Effect value is no
 `tsl-value/0` value, but an Effect function's result is answered: the oracle
