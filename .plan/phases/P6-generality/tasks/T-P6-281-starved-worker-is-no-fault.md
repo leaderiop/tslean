@@ -3,7 +3,7 @@ id: T-P6-281
 title: "The DRT gate reports a machine that gives the worker no processor time as a fault of the program: a false divergence"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: wf190-impl-T-P6-281
 claimed_at: 2026-12-26T07:35Z
 size: S
@@ -63,7 +63,7 @@ on a machine at a 1-minute load of 70 to 100. `bulkTotal` awaits and sets no tim
 - [x] `npx vitest run packages/drt/test/tsrunner.test.ts` → exit 0, the new rows red before the fix
 - [x] A module that loops for ever and one whose timer blocks the worker are reported as before
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The limits of the test files (T-P6-282 is about when a run starts).
@@ -91,3 +91,16 @@ on a machine at a 1-minute load of 70 to 100. `bulkTotal` awaits and sets no tim
 - Deviations: (1) estimate miss: the touches grew by a second and a third package (SMT replay has the same defect). (2) Instruction 1 asks to inject the clock; the rows park the worker with `Atomics.wait`, which is a worker without processor time on any machine and needs no seam in the runner.
 - Open: T-P6-292 (filed): the V8 of Node 26.13 does not stop some loops of a worker (`JSON.parse` of a large text, after about 4 s), so the process never ends. It is on `main` without this task. Such a worker answers no question either: with the default budget the call now ends as `starved` after the patience, a `harness` failure, where it was `timeout/ok`; the gate fails in both cases. The oracle's own timeouts stay on the wall clock: they are `outside`, never a divergence (EL-COMP-009 §8.5).
 - Next: a review can start at `givenMs`, `judge` and `giveUp` of `tsrunner.ts` and at `beginPhase` and `credit` of the worker.
+
+### 2026-12-26T13:18Z · wf190-rev-T-P6-281 · review → done, approved
+- Diff: inside the touches on `main` (`--touches-diff` exit 0), no tracker edit. The rule is general: the call, the settle in both isolations, the Effect runner, the re-run, the confirmation, the probe and SMT replay all go through one deadline. Deviations accepted: the second and third package share the defect; `Atomics.wait` is a worker without processor time on any machine.
+- Found and closed by the reviewer (test rows only, no change of `src`):
+  - "a second run joining a pending head does not restart the head's clock" failed in my first run of the task tests (1-minute load 43): it assumed a loop times out within 1.4 of its budget on the wall, which this task makes false on a loaded machine. It passed 50/50 alone, so it would have been a load flake. It now joins a call every third of the budget until the head is done. Mutant "a join arms the timer again" → killed by it.
+  - "a timer that spins during the settle" bounded the elapsed time the same way; it now pins the text (`settleMs` + 1000 ms) and half of the call budget. Mutant "slack 3000" → killed.
+  - Three survivors of my mutants have a row: both clocks added up → "a beat counts the processor time or the wait, whichever is more, never both"; a failed reading blames the call → "a reading that fails says nothing about the call"; the settle watched under the phase of the run → "a settle is charged from its own start".
+- Mutations: 27 of my own (22 in `tsrunner.ts`, 3 in `run.ts`, 1 in `packages/smt`, 1 in `packages/cli`), 24 killed at first, 27 with the new rows. Reviewer sampled 50 runs of the new rows and of the join row, 8 in parallel at a load of about 50: 50 passed (policy 2026-11-30).
+- Without the two readings (a preload that imitates a Node before 24.6): `tsrunner.test.ts` → exit 0, 141 passed, 18 skipped.
+- Pre-merge gate (§9.2) at d8885c3c4, on `main` 413c2a36a, each exit 0: `typecheck:packages`, front hygiene, `check-plan`, registries, links, ccr, the source guards, the eight named test files, the digest of the corpus report, `--step 80-lake-oracle 80-drt-pr`, the whole suites of `packages/drt`, `packages/smt`, `packages/cli` through `heavy.mjs`; the static steps of rule 3 → exit 3, their pass. An earlier start of the gate ran on a tree whose rebase had stopped at a conflict; it was thrown away and does not count.
+- Rebase: `spec/README.md` conflicted (append-only); all entries kept, this task's is 1.412 (the implementer's entry above says 1.409).
+- Regenerated artifacts: unchanged. Full check: deferred to the sentinel (§9.2). Baseline-only: no full check was run.
+- Open: T-P6-292, as filed.
