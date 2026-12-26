@@ -4,12 +4,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-CHK-22: a `switch` with only a `default` arm emits well-formed Lean. The arm loop used to write `else` for the default
  * unconditionally, so a default-only switch began with an `else` and no `if`: a Lean parse error, or, worse, an `else`
@@ -100,7 +102,7 @@ function guardsFor(mod: TsirModule, rows: readonly Row[], run: (row: Row) => { r
 }
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
@@ -354,7 +356,7 @@ const genericOf = (mod: TsirModule): ReadonlySet<string> => {
 
 describe("a switch clause whose every path leaves, against fresh Node runs in the real Lean compiler (T-CHK-34)", () => {
   async function exitsFixture(): Promise<{ readonly mod: TsirModule; readonly names: readonly string[] }> {
-    const { program, outcomes } = await extractTypeValid(`${EXITS_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${EXITS_DIR}/tsconfig.json`)
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${EXITS_REL}#`))
     // the refusals are not in the module: only the extracted functions reach Lean
     expect(mine.filter((o) => o.decl.includes("#refused")).every((o) => o.status === "refused")).toBe(true)
@@ -434,7 +436,7 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
       files: ["sweep.ts"],
     }))
     writeFileSync(join(dir, "sweep.ts"), source)
-    const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const { program, outcomes } = await recorded(join(dir, "tsconfig.json"), { root: dir })
     const mod = program.modules.find((m) => m.path === "sweep.ts") as TsirModule
     const translation = translate([mod])
     const emitted = new Set(mod.functions.filter((f) => translation.declarations.get(f.id as string)?.status === "emitted").map((f) => f.name))
@@ -697,7 +699,7 @@ export const tryInForOf = (x: number, y: number): number => {
       files: ["jump.ts"],
     }))
     writeFileSync(join(dir, "jump.ts"), LOOP_JUMP_SOURCE)
-    const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
     const mod = program.modules.find((m) => m.path === "jump.ts") as TsirModule
     const names = mod.functions.map((f) => f.name).filter((n) => n !== "guard")
     expect(names.length).toBe(13)
@@ -881,7 +883,7 @@ export const nestedClosures = (x: number, y: number): number => {
       files: ["result.ts"],
     }))
     writeFileSync(join(dir, "result.ts"), RESULT_TYPES_SOURCE)
-    const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const { program } = await recorded(join(dir, "tsconfig.json"), { root: dir })
     const mod = program.modules.find((m) => m.path === "result.ts") as TsirModule
     expect(mod.functions.map((f) => f.name).filter((n) => n !== "guard").sort()).toEqual(Object.keys(SHAPES).sort())
     const text = moduleText(mod).join("\n")

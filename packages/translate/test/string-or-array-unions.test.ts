@@ -3,12 +3,14 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { codecView, leanDecoder, leanEncoder } from "../src/codec.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-22: a union of a string and arrays of strings (`string | string[]`, the census's `string | string[] |
  * RegExpMatchArray`) is a Lean sum with a `.string` and an `.object` constructor (`tsir/0.16`); the reads both members
@@ -151,7 +153,7 @@ function sumsOf(mod: TsirModule): Sums {
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: ReadonlyMap<string, readonly string[]> }> {
-  const { program, outcomes } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(TSCONFIG)
   const codes = new Map<string, readonly string[]>()
   for (const outcome of outcomes) {
     if (!outcome.decl.startsWith(`v:${REL}#`)) continue

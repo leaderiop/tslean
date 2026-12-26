@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { FORM_REFUSALS, fromJson, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { compareValues } from "../../drt/src/compare.ts"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 const codec = valueCodec(typeTable([]))
 
@@ -77,7 +79,7 @@ const ROWS: readonly Row[] = [
 ]
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const translation = translate([mod])
@@ -204,7 +206,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
   })
 
   it("a tuple with an optional member or no member (TSL-E115, C09.19) is refused by the front end and never reaches the throw encoding (T-VAL-07)", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/refused.ts#`))
     expect(refused.length).toBeGreaterThan(0)
     // [declaration, the refusal code]: the optional member by kind; the type `[]` because the mapper takes no tuple without members (the adapter answers the panic of the checker on its literal, T-P6-326)

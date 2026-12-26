@@ -2,9 +2,11 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-30: unary `+` on a string or a boolean is the `globalThis.Number` libCall of `Number(x)` (T-P6-18), so the
  * translator emits the same `FACADE` row (`TsLean.JsNum.ofJsString`, `TsLean.JsNum.ofBool`), and `+n` on a number is `n`.
@@ -16,7 +18,7 @@ const DIR = "packages/translate/test/fixtures/unary-plus"
 const REL = `${DIR}/input.ts`
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

@@ -4,11 +4,13 @@ import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { fieldValueType } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-208: the result of a function annotated with the alias of a union's member was at another record than the variant, so Lean
  * rejected the module where the result was used as the union, and a cast to the alias was refused. Every row runs the fixture
@@ -122,7 +124,7 @@ describe("the alias of a union's member is the variant (T-P6-208)", () => {
     ["holders-last.ts", HOLDERS],
   ])("%s: Node's value, in the real Lean compiler", { timeout: 900000 }, async (file, rows) => {
     const path = `${DIR}/${file}`
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.decl.includes(path) && o.codes.length > 0)).toEqual([])
     const mod = program.modules.find((m) => m.path === path) as TsirModule
     const node = (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, unknown>

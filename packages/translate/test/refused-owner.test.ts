@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { jsStringTerm, lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-54: emissions that did not elaborate where a refusal belonged. Every declaration the pipeline reports extracted
  * elaborates in the real Lean compiler and agrees with FRESH Node; what it cannot emit is refused with a located,
@@ -36,7 +38,7 @@ const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : num(v as number))
 
 async function fixture() {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   const moduleOf = (path: string): TsirModule => program.modules.find((m) => m.path === path) as TsirModule
   const status = new Map(outcomes.filter((o) => o.decl.includes(DIR)).map((o) => [o.decl.split(":").slice(1).join(":").slice(DIR.length + 1), { status: o.status, codes: o.codes }]))
   const located = (program.diagnostics as readonly { readonly code: string; readonly span: { readonly file: string; readonly line: number; readonly column: number } }[])

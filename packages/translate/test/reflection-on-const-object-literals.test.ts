@@ -3,11 +3,13 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { walkExpr, walkStmts } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-24: `Object.keys` / `values` / `entries` of a module-level `const` object literal that no code writes lower to
  * the list they return, computed at extraction from the literal in ECMA-262 OrdinaryOwnPropertyKeys order (array
@@ -60,7 +62,7 @@ function guardFor(row: Row, generic: ReadonlySet<string>): string {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/reflection-on-const-object-literals/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await recorded("packages/translate/test/fixtures/reflection-on-const-object-literals/tsconfig.json")
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const index = indexProgram([mod])

@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { leanNum, leanStr, leanUnknown } from "../../drt/test/unknown-lean.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-188: the payload of a `match` on an `unknown` local (`unknown-match.ts`) is named after the local. A local that
  * shadows another is `«x#2»` in Lean, and `x#2_kind_6` was written without the guillemets, which Lean does not parse.
@@ -49,7 +51,7 @@ const CASES: Readonly<Record<string, Case>> = {
 
 describe("a narrowed `unknown` local whose Lean name needs guillemets (T-P6-188)", () => {
   it("elaborates and gives Node's values in the real Lean compiler", { timeout: 300_000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     const status = new Map(outcomes.map((o) => [o.decl.slice(`v:${REL}#`.length), o.status]))
     for (const fn of Object.keys(CASES)) expect(status.get(fn), fn).toBe("extracted")
     const mod = program.modules.find((m) => m.path === REL) as TsirModule

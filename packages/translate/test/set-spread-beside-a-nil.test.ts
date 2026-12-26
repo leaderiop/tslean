@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-153: the values of a `Set` spread were appended at the set's own element type, so `[...s, null]` was a `List JsNum`
  * beside a `List (Option JsNum)`, which Lean rejects. They are converted to the elements of the literal, as an array's are. */
@@ -13,7 +15,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/set-spread-beside-a-nil"
 const REL = `${DIR}/input.ts`
 
-const extracted = extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+const extracted = recorded(`${DIR}/tsconfig.json`)
 const moduleAt = async (path: string): Promise<TsirModule> => (await extracted).program.modules.find((m) => m.path === path) as TsirModule
 
 const LISTED = [

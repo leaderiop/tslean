@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-52: a `Schema.Union` of `Schema.TaggedStruct("Tag", { … })` consts
  * maps from its declaration TEXT: the tag argument is read as ONE whole quoted
@@ -43,7 +45,7 @@ const ROWS: readonly Row[] = [
 
 describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => {
   it("a Schema.Union of TaggedStruct consts maps by text, cooked tags agree with Node in the real Lean compiler", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const status = new Map(outcomes.map((o) => [o.decl, o]))
     // The alias maps by text: one union, its own cooked tags, no second

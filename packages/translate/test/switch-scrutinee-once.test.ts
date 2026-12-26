@@ -1,11 +1,11 @@
-import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 
-const REPO = resolve(import.meta.dirname, "../../..")
+const recorded = recordings(import.meta.url)
+
 /** The emitted Lean of one module (no Lean process: `support/lean-probe.ts` would make this a spawning test). */
 const moduleText = (m: TsirModule): string[] => {
   const translation = translate([m])
@@ -180,7 +180,7 @@ describe("a case-ful switch binds its scrutinee once (hand-built TSIR)", () => {
 
 describe("the reproduction, from source (the call is bound once, whatever the arms)", () => {
   it("`switch (check(x)) { case 1: …; case 2: …; default: … }` emits one `check x`, before the chain", async () => {
-    const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/switch-default-only/tsconfig.json", { repoRoot: REPO })
+    const { program, outcomes } = await recorded("packages/translate/test/fixtures/switch-default-only/tsconfig.json")
     const path = "packages/translate/test/fixtures/switch-default-only/input.ts"
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${path}#`) && o.status !== "extracted")).toEqual([])
     const text = moduleText(program.modules.find((m) => m.path === path)!).join("\n")

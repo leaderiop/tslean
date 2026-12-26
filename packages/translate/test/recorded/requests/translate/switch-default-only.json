@@ -1,0 +1,7 @@
+[
+  {"recording":"9a5d99e628a1e01356165a58e7ced678cc220b0e349ab6818a2b4d6372998d9b"},
+  {"recording":"a65441c126ebd92ebdba9f4522cdf15c4182d3895b1285d4855705fb49749d50"},
+  {"recording":"bcaf8cdff2a7483b79dcd41f7927e5299da597e70f1757d0134d2c04408c67b2"},
+  {"tsconfig":"packages/front/test/fixtures/switch-clause-exits/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/switch-default-only/tsconfig.json"}
+]

@@ -2,13 +2,15 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { isMonadic } from "../src/expr.ts"
 import { runConstant, show } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-20: `<`, `<=`, `>`, `>=` on two strings are the UTF-16 code-unit order (`TsLean.JsString.lt` …, pure), and on a
  * `string | number` operand ECMA-262 IsLessThan (`TsLean.JsStrNum.lt` …: two strings by code units, otherwise
@@ -101,7 +103,7 @@ function guardFor(row: Row, node: unknown): string {
 }
 
 const extracted = (async (): Promise<TsirModule> => {
-  const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const { program } = await recorded(TSCONFIG)
   return program.modules.find((m) => m.path === REL) as TsirModule
 })()
 

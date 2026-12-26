@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/text-cast-to-a-tag/tsconfig.generic.json"},
+  {"tsconfig":"packages/translate/test/fixtures/text-cast-to-a-tag/tsconfig.json"}
+]

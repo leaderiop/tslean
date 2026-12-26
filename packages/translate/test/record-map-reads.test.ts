@@ -4,9 +4,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-143: a TSIR `map` stood for an ES `Map` and for a string-keyed plain object (`Record<string, V>`, an index
  * signature; T-P2-25), so a property read of the plain object (`m[k]`, `m.k`, `m?.[k]`, `m?.k`) was refused at the read,
@@ -67,7 +69,7 @@ async function extract(unchecked: boolean) {
   dirs.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), TSCONFIG(unchecked))
   writeFileSync(join(dir, "input.ts"), SOURCE)
-  const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program, outcomes } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   const status = new Map(outcomes.map((o) => [o.decl.split("#")[1]!, { status: o.status, codes: [...o.codes] }]))
   const diagnostics = (program.diagnostics as readonly { readonly code: string; readonly message: string; readonly span: { readonly line: number } }[]).map((d) => ({ code: d.code, message: d.message, line: d.span.line }))
   return { dir, program, status, diagnostics }

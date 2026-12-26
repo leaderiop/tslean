@@ -1,0 +1,3 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/truthiness-of-narrowed-unions/tsconfig.json"}
+]

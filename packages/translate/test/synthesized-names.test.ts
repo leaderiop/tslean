@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-51: every synthesized-name collision probe (two enums spelling one `Enum…` name, a user interface named like a
  * synthesized enum or variant record, a named union's case-only tags, two named unions' variant records spelling one
@@ -41,7 +43,7 @@ const INPUT_ROWS: readonly Row[] = [
 ]
 const SCHEMA_ROWS: readonly Row[] = [{ fn: "suRow", result: "n" }, { fn: "klRow", result: "s" }]
 
-const extracted = extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+const extracted = recorded(`${DIR}/tsconfig.json`)
 
 async function agreesWithNode(file: string, rows: readonly Row[]): Promise<void> {
   const { program, outcomes } = await extracted

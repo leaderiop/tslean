@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TslValue } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { codecView, leanDecoder, leanEncoder } from "../src/codec.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-135: the Lean codec of a union of primitives and one record (`string | Options`, `tsir/0.18`) reads a `{rec}` with
  * the record's own decoder into the `.record` constructor and writes it back. Each value is encoded by the TypeScript
@@ -38,7 +40,7 @@ const int = (n: number): TslValue => ({ k: "int", digits: String(n) })
 const rec = (...fields: (readonly [string, TslValue])[]): TslValue => ({ k: "rec", fields })
 
 async function fixture() {
-  const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await recorded(`${DIR}/tsconfig.json`)
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const index = indexProgram([mod])
   const view = codecView(index, leanNames(index, DEFAULT_LEAN_ROOT))

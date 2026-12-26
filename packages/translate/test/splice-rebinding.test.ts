@@ -2,10 +2,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { REBINDINGS } from "../src/builders.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-139: `out.splice(start, deleteCount, ...items)` as a STATEMENT on an owned, non-escaping local builder (spec 007
  * §4a) is the rebinding `out ← TsLean.Array.splice out start deleteCount items` (fallible: a fractional bound the model
@@ -23,7 +25,7 @@ type Outcome = { readonly decl: string; readonly status: string; readonly codes?
 type Fn = (...args: unknown[]) => unknown
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly Outcome[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 const node = async (): Promise<Record<string, Fn>> => (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>

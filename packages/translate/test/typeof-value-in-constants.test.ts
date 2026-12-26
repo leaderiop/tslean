@@ -2,12 +2,14 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference, runConstant } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-111: the reference run of a module constant (`model-run.ts`) computes the tag of `typeof x` read as a value, and reads a
  * member of a tuple as the emission does: a member always exists, so one of type `unknown` is the carrier, `null` and `undefined`
@@ -33,7 +35,7 @@ const always = (test: TsirExpr): TsirExpr => ({ k: "lit", value: true, type: tes
 
 /** The module, with the condition of each `?:` and `if` of the `lie…` functions replaced by `true` (see the fixture). */
 async function fixture(rel = REL): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === rel) as TsirModule
   const lying = (fn: TsirFunction): TsirFunction =>

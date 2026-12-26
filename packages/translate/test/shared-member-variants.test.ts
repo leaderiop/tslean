@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-82: two unions declared with a structurally identical member. A value of the SECOND union narrowed to that
  * member was typed at the FIRST union's variant record (the first claimant in declaration order), so the translator
@@ -104,7 +106,7 @@ const ROWS: readonly { readonly fn: string; readonly args: readonly unknown[] }[
 })
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   return { mod: program.modules.find((m) => m.path === INPUT) as TsirModule, outcomes }
 }
 
@@ -154,7 +156,7 @@ describe("a narrowed member is the variant record of its own union, not of an ea
 
   it("Schema structs share one checker symbol: a struct no union of that symbol claims is the variant of the union of its shape, and the module elaborates", { timeout: 600000 }, async () => {
     const SCHEMA = `${DIR}/schema/input.ts`
-    const { program, outcomes } = await extractTypeValid(`${DIR}/schema/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/schema/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === SCHEMA) as TsirModule
     for (const fn of ["ssData", "kOf"]) expect([fn, outcomes.find((o) => o.decl === `v:${SCHEMA}#${fn}`)?.status]).toEqual([fn, "extracted"])
     const param = (fn: string) => mod.functions.find((f) => f.name === fn)?.params[0]?.type

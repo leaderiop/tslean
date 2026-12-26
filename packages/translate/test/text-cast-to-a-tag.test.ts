@@ -2,11 +2,13 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
 import type { Place, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-243: `{ _tag: t as "A", v: 1 }` with a `t` that is `"Q"` was the variant `A` in Lean, and its tag `"A"`, where Node reads `"Q"`.
  * A record is of a type with a tag only if it has the tag, and `expr.ts#givenTags`, `#mergedTag` and `#assignedTag` check it where the
@@ -26,7 +28,7 @@ type Arg = string | boolean
 type Exports = Readonly<Record<string, unknown>>
 
 const modules = async (config = "tsconfig.json"): Promise<ReadonlyMap<string, TsirModule>> => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/${config}`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/${config}`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
   return new Map(program.modules.map((m) => [m.path, m]))
 }

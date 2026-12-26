@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/shared-member-variants/schema/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/shared-member-variants/tsconfig.json"}
+]

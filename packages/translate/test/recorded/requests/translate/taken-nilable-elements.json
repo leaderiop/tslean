@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/taken-nilable-elements/tsconfig.json","keepReceiverMutation":true},
+  {"tsconfig":"packages/translate/test/fixtures/taken-nilable-elements/tsconfig.json"}
+]

@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-62: a `Schema.Union` alias mapped from its declaration TEXT whose
  * member has a nested `Schema.Struct` / `Schema.TaggedStruct` const as a field.
@@ -43,7 +45,7 @@ const ROWS: readonly Row[] = [
 
 describe("nested schema records share one identity across the text and checker paths (T-P2-62)", () => {
   it("a text-mapped Schema.Union with Struct and TaggedStruct fields: narrowing readers agree with Node in the real Lean compiler", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const status = new Map(outcomes.map((o) => [o.decl, o]))
     // Each alias maps (a type declaration that maps is `typeOnly`): QU, whose member has a field with a constant for a

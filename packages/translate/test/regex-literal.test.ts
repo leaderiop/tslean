@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
@@ -10,6 +9,9 @@ import { REGEXP_NO_CODEC } from "../src/codec.ts"
 import { mentionsRegExp } from "../src/regex-term.ts"
 import { translate } from "../src/translation.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-07: regular-expression literals run the modelled engine (`lean/TsLean/Regex.lean`, EL-COMP-012 §6.1). Each
  * fixture function (`fixtures/regex-literal/input.ts`: the generality corpus's patterns and the engine's features) runs
@@ -78,7 +80,7 @@ function expected(value: unknown): string {
 const shown = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (typeof x === "number" && !Number.isFinite(x) ? String(x) : x === undefined ? "<undefined>" : x))
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }

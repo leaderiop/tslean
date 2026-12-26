@@ -4,10 +4,12 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-158: a property read of a string-keyed plain object (`Record<string, V>`, `{ [k: string]: V }`: the TSIR `map`
  * marked `plain`) is modelled: `m[k]`, `m.k`, `m?.[k]`, `m?.k` translate to `TsLean.JsMap.ownGetM`, the own value, an
@@ -59,7 +61,7 @@ async function extract() {
   dirs.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), TSCONFIG)
   writeFileSync(join(dir, "input.ts"), SOURCE)
-  const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program, outcomes } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   const js = (await import(pathToFileURL(join(dir, "input.ts")).href)) as Record<string, (...a: unknown[]) => unknown>
   return { module: program.modules.find((m) => m.path === "input.ts") as TsirModule, outcomes, js }
 }

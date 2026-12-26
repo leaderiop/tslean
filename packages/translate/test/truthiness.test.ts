@@ -2,10 +2,12 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P2-41: `&&`/`||`/`!` and the tests of `if`, `? :` and `while` on
  * numbers, strings and optional numbers use JavaScript `ToBoolean` (a number
@@ -181,7 +183,7 @@ function declText(lines: readonly string[], names: readonly string[]): string {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const translation = translate([mod])
@@ -236,7 +238,7 @@ describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` 
     // is rebuilt into the wider union member by member: neither is its own Lean type, an `Option` of it, or the variant
     // of its tag. Main emitted `x || s` ill-typed (a `Sum` tested by `JsNum` patterns).
     const rel = `${DIR}/no-carrier.ts`
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
     const translation = translate([program.modules.find((m) => m.path === rel) as TsirModule])
     const rows: ReadonlyArray<readonly [string, string, string, string]> = [

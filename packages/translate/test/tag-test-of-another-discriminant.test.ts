@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { runConstant } from "../src/model-run.ts"
@@ -10,6 +9,9 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-158: `k._tag === "q"` where the union of `k` is discriminated by `kind`. The front writes `typeTest tagEq` for
  * every `x._tag === "…"`, and it was emitted as a test of the discriminant, a wrong value: Node answers `true` on
@@ -94,7 +96,7 @@ function term(v: unknown, type: TsirType, e: Emitted): string {
 }
 
 const extracted = async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}`) && o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
   return (file: string): TsirModule => program.modules.find((m) => m.path === `${DIR}/${file}`) as TsirModule
 }
