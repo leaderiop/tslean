@@ -810,6 +810,11 @@ describe("the memory pressure (T-P6-282)", () => {
     expect(slot.measure).toMatch(new RegExp(`^${idle}, 10\\.0 % of the last minute lost to waits for memory$`))
     slot.release()
   })
+  it("without a reader of its own a run reads the pressure of the machine", async () => {
+    const slot = await guarded({ pressure: null }, { readPressure: undefined, maxPressure: 1 })
+    expect(slot.measure!.includes("of the last minute lost to waits for memory")).toBe(readMemoryPressure() !== null)
+    slot.release()
+  })
   it("a pressure that cannot be read changes nothing: the processor and the memory decide", async () => {
     const readPressure = () => readMemoryPressure(path.join(dir, "no-such-file"))
     const slot = await guarded({ pressure: null }, { readPressure, minMemory: 10, readMemory: () => 10 })
