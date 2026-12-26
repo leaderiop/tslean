@@ -1,5 +1,6 @@
 [
   {"tsconfig":"packages/translate/test/fixtures/string-literal-receiver/tsconfig.json","illTyped":true},
+  {"tsconfig":"packages/translate/test/fixtures/accepted-then-rejected/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/alias-variant-order/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/annotated-pattern/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/array-claimed-nils/tsconfig.json"},
@@ -85,6 +86,7 @@
   {"tsconfig":"packages/translate/test/fixtures/literal-at-a-record/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/literal-keyed-collections/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/literal-keyed-lookups/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/literal-of-unknown-values/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/literal-or-record-union/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/literal-union-keyed-record-access/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/local-builder-rebinding/tsconfig.json"},
