@@ -3,9 +3,9 @@ id: T-P6-335
 title: "`restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-26T21:37Z
 size: S
 priority: normal
 depends_on: [T-P6-295]

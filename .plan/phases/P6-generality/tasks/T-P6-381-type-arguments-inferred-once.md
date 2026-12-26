@@ -3,9 +3,9 @@ id: T-P6-381
 title: "`unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-26T21:37Z
 size: M
 priority: normal
 depends_on: []

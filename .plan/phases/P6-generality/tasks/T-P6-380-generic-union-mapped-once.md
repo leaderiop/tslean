@@ -3,9 +3,9 @@ id: T-P6-380
 title: "A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-26T21:37Z
 size: M
 priority: normal
 depends_on: []
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/context.ts"
   - "packages/front/test/generic-union-mapped-once.test.ts"
 kpis: [TSL-C3]
 adrs: []
