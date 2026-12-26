@@ -57,6 +57,7 @@ touches:
   - "packages/translate/test/variant-shape-collision.test.ts"
   - "packages/translate/test/support/core-heads.ts"
   - "packages/translate/test/support/lean-probe.ts"
+  - "packages/translate/test/cross-module-ref.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
