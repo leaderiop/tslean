@@ -125,7 +125,9 @@ describe("vitest project classification", () => {
 
   it("(f) a sweep, panic or scale test of a package is a stress test: a new one does not join the first part unseen", () => {
     const named = allTestFiles().filter((file) => /^packages\/.*(?:-sweep|panic|(?:^|\/)scale-)/.test(file))
-    expect(named).toEqual([...STRESS_TESTS].sort())
+    // Named so, but they sweep nothing and take seconds: they stay in the part every merge waits for. A new file joins one of the two lists.
+    const ordinary = ["packages/front/test/comments-and-checker-panic.test.ts", "packages/translate/test/comments-and-checker-panic.test.ts"]
+    expect(named).toEqual([...STRESS_TESTS, ...ordinary].sort())
   })
 
   it("(e) the TIMEOUTS table has a key for each project and no other", () => {

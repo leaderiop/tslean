@@ -3,7 +3,7 @@ id: T-P6-376
 title: "Run the 11 stress-test files in a lane of their own"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf198-impl-T-P6-376
 claimed_at: 2026-12-26T18:11Z
 size: M
@@ -51,7 +51,7 @@ The sweep, panic and scale tests run beside the others, as often as today, and n
 ## Acceptance criteria
 - [x] The same tests and the same number of cases run per full check
 - [x] The time of the first part of the front suite before and after is in the handoff
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
 - Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
@@ -109,3 +109,13 @@ The sweep, panic and scale tests run beside the others, as often as today, and n
 - Baseline-only: yes. Regenerated artifacts: unchanged. Flakes: none.
 - Deviations: the wording of the `--parts` answers changed (`FIRST PART` and `BOTH PARTS` before). Not rebased; the time of the first part was not measured again, the content of the parts is unchanged.
 - Open: T-P6-383. Next: the reviewer runs the front suite whole for this diff (exit 3); the counts of the parts (10,474 + 617) need one run of each part if they are to be checked.
+
+### 2026-12-26T20:23Z · wf198-rev-T-P6-376 · review → done (approved, merge first: §9.2)
+- F1 closed: `--part first` and `--part stress` for `packages/translate`, `packages/cli`, `packages/front packages/translate`, `packages/front ./packages/front`, `packages/frontx`, `packages/front//` → exit 2 each. The answer of `--parts` names the front suite only. F2 closed: PROTOCOL §9.2 rule 3, `scripts/check-steps/README.md` and exit 3 of `--parts` say: ask first, run whole at exit 3.
+- Mutations: 25 applied, 22 killed at once. Two survivors closed by a new row of `tests/suite-record.test.ts` ("the base is main when none is named, and a second one is refused"), which kills both: the default base `main` → `HEAD` (a committed change would have passed as "first part") and `argv.length <= 2` → `<= 9`. The third, `rest.at(-1)` → `rest.includes` in `isPackageSuite`, is equivalent: the other of the two arguments must be `packages/front`.
+- Added at the rebase onto T-P6-326: its two files `comments-and-checker-panic.test.ts` have the name of a panic test, so test (f) of `tests/vitest-projects.test.ts` was red, as meant. They sweep nothing and take 4 s together, so they stay in the first part, by name in that test. Shown red: a new unlisted file, a stress test taken off its list, a file in both lists.
+- Same tests: `vitest list --filesOnly` (ci profile), before the last rebase: 839 files = 828 (`!stress`) + 11 (`stress`), disjoint; against `main` only `tests/stress-lane.test.ts` is new. The settings of `stress` equal those of `unit` (test (f)). The 259 s and the split 10,474 + 617 were not measured again: one whole run was the gate.
+- Pre-merge gate, on 384e176a3: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` (whole, `--parts` → exit 3) → exit 0, 11,496 passed, 254 files, 555 s, record ad13e10855ee09bb; 17 static steps → exit 3 (their pass); guards → exit 0, 267; the lane tests, check-plan, load-flakes, run-check and the list of the wave → exit 0, 866; `--touches-diff` 0; tracker diff empty.
+- `main` then moved (T-P6-326: front, translate). No source of a package is in this diff, so run again on the final tree: the lane tests, vitest-projects, check-plan, the guards, the static steps, and the changed test files of T-P6-326. The front suite was not repeated.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). Baseline-only: yes. Regenerated artifacts: none listed. DRT mutation: not applicable.
+- Deviations accepted: the wording of the answers; no measurement again; a branch not rebased by the implementer.
