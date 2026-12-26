@@ -3,9 +3,9 @@ id: T-P6-218
 title: "A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf177-impl-T-P6-218
+claimed_at: 2026-12-26T02:35Z
 size: M
 priority: normal
 depends_on: [T-P6-204]
@@ -13,14 +13,23 @@ human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/convert.ts"
   - "packages/translate/test/literal-of-unknown-values.test.ts"
   - "packages/translate/test/fixtures/literal-of-unknown-values/**"
+  - "packages/front/test/unknown-holder-records.test.ts"
+  - "packages/front/test/unknown-inspection.test.ts"
+  - "packages/front/test/unknown-passthrough-params.test.ts"
+  - "packages/front/test/unknown-record-entries.test.ts"
+  - "packages/front/test/fixtures/unknown-holder-records/**"
+  - "packages/front/test/fixtures/unknown-inspection/**"
+  - "packages/front/test/fixtures/unknown-passthrough-params/**"
+  - "packages/front/test/fixtures/unknown-record-entries/**"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-403
 ---
 
 # T-P6-218 — literal of unknown values at unknown
