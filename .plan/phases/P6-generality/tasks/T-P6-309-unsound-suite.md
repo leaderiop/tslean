@@ -3,7 +3,7 @@ id: T-P6-309
 title: "The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: wf194-impl-T-P6-309
 claimed_at: 2026-12-26T12:31Z
 size: L
@@ -48,10 +48,10 @@ The false results of the study sit beside the classic unsound programs, not in t
 4. Batch the Lean runs, so that the step stays within a minute or two.
 
 ## Acceptance criteria
-- [ ] a program that is changed to give a wrong value makes the step fail
-- [ ] the expected-failure list names only open tasks
-- [ ] `npx vitest run packages/translate/test/unsound-programs.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] a program that is changed to give a wrong value makes the step fail
+- [x] the expected-failure list names only open tasks
+- [x] `npx vitest run packages/translate/test/unsound-programs.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -91,3 +91,27 @@ The false results of the study sit beside the classic unsound programs, not in t
 - Gate on the tree rebased on 3d001d7c3: `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff T-P6-309`, the three spec checks → exit 0; the static steps of §9.2 rule 3 → exit 3 (their pass); the source guards → exit 0, 267 passed; the 8 named files with `test-tree-purity`, `check-dod-table` and `step-record` → exit 0, 487 passed; the four tests of the check runner and its steps → exit 0, 118 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 89-unsound-programs` → exit 0, 17 passed (78 s alone); `packages/translate` → exit 1, above.
 - Next review: the diff of the fix, `name-capture.test.ts` and its mutants, then the gate once. If T-P6-243, T-P6-293, T-P6-297 or T-P6-301 merges first, its rows leave `expected-failures.json` here in the rebase.
 - Baseline-only: no
+
+### 2026-12-26T15:02Z · wf194-impl-T-P6-309 · in-progress → review
+- Did: the finding of the review, in `packages/translate/test/name-capture.test.ts` (added to `touches` on `main` first, 6a0e92d20). One reader, `codeOf`, reads emitted Lean once: a quoted name, a string, a line comment, a block comment and the completion proof are each one token, and what opens first decides. `tokens()` and `binders()` both use it. No fixture is exempt and `h19.ts` is unchanged.
+- The neighbours of the defect, fixed here because they share its cause (a quoted name not read as one token):
+  - `binders()` also read binders inside strings, block comments and quoted names, and lost the binder of a `let` whose type is a quoted name with a `=`. A quoted name now stands as its number while the patterns run. A plain name with `!` or `?` is a binder too, as `tokens()` had it.
+  - the names a module declares and the name of a declaration were read up to a space, so `«f("a b")»` was cut: they are read by the same component now (`declaredHeads`).
+- Not reused: `codeOf` of `support/core-heads.ts` is the same one-pass reader but empties quoted names and is not exported; the file is in the `touches` of T-P6-295, so it is not edited here.
+- Rows (22): 12 for `tokens()`, 8 for `binders()`, 1 for the declared names, and 1 over real emissions: the instance `lit__lit("a")` of `h19.ts` under five type arguments (with a string, `--`, `/-`, a `let`, a `fun`) has no problem, a call to a name that differs only inside the string, after the mark, is reported both times, and a wrong name inside the instance is reported under its whole name.
+- Acceptance:
+  - `npx vitest run packages/translate/test/name-capture.test.ts packages/translate/test/unsound-programs.test.ts packages/translate/test/core-name-guard.test.ts` → exit 0, 54 passed ("over every translator fixture" is among them; it failed before)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 89-unsound-programs` → exit 0, 59 s
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `node scripts/check-plan.mjs --touches-diff T-P6-309`, the three spec checks → exit 0
+  - the static steps of §9.2 rule 3 → exit 3 (their pass)
+  - `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → exit 0, 43 passed
+  - the whole `packages/translate` suite: the reviewer's (§9.2); `pnpm check`: deferred to the sentinel (§9.2)
+- Tree: the code was tested on b694aec39 (tree 777a1669d, base eafb8cd3e); the rebase after it brought plan files only
+- Baseline-only: no failure seen in what was run
+- Probes: 17 mutants of the reader, 17 killed, each by a T-P6-309 row: each of the five alternatives removed; a string without escapes; quoted names emptied; strings kept whole; the old `tokens()`; the old reader in `binders()`; quoted names not numbered; the number not mapped back; the component without `!?`; `declaredHeads` without `codeOf`; `declaredHeads` and the name of the declaration read up to a space; the free identifier not reported.
+- Regenerated artifacts: unchanged (no input changed)
+- Flakes: none
+- Evidence: the branch
+- Deviations: the fifth criterion stays unticked: no source of a package changes, so nothing more is accepted, and the unsound suite passes; no false-theorems suite was run.
+- Open: T-P6-345 (filed): `packages/cli/src/pipeline/locate.ts` cannot find a quoted name in a proof, so such a failure has no TypeScript location; the verdict is right.
+- Next: the review of `name-capture.test.ts`, then the gate once. T-P6-243 meets the same defect with its own fixture and gave the file back (eafb8cd3e): it needs this merge first.
