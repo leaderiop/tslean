@@ -3,7 +3,7 @@ id: T-P6-282
 title: "The heavy-run queue starts a run while the machine waits for its swap: tests fail on their time limits"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf187-impl-T-P6-282
 claimed_at: 2026-12-26T04:58Z
 size: S
@@ -48,7 +48,7 @@ The machine is shared with other projects and another user, whose processes are 
 ## Acceptance criteria
 - [x] `npx vitest run tests/check-slots.test.ts tests/heavy-queue.test.ts tests/check-plan.test.ts` → exit 0, the new rows red before the fix
 - [x] Hand-applied mutants of the new rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - Longer limits for single tests.
@@ -78,3 +78,15 @@ The machine is shared with other projects and another user, whose processes are 
 - Deviations: (1) new claim, although the prompt speaks of a change request. (2) The waits of a day after the change do not exist yet; the replay stands in for them. (3) No recording of the pressure exists from before 05:59, so the red runs have only the `full avg300` of 20.5 % that the task cites (during 25f579eb6).
 - Limits: the guard reads the start only. The pressure of the last minute says little about the next 20, so it keeps a run out of a storm that is there and not out of a later one; whether it would have held back the two red runs is not known. Copies of `heavy.mjs` in branches from before this merge do not have the condition.
 - Open: none. / Next: review.
+
+### 2026-12-26T07:29Z · wf187-rev-T-P6-282 · review → done
+- Verdict: approved. The diff stays inside `touches`, no tracker changed; instructions 1 to 4 are answered. Deviations accepted: (1) is about the prompt only; (2) and (3) are true limits, and the README says so.
+- Evidence recomputed from the recording (1,238 readings): 466 above 10 %, 207 of them with 24 GiB or more and 388 with 16 GiB or more; 39 % of the readings with a live full check above it; replay 38 % of the starts wait, 43 s in the mean, 470 s at most. Slowdown with the five green checks of 2026-12-25 23:28 to 2026-12-26 01:50 as the base (not necessarily the README's five): 8b17e7091 1.4, 75f69f2ea 1.9, af8113fb4 2.3; the same order and size as in the README. `--status` read against the shared queue printed 8.3 % during a live full check.
+- Reviewer mutations, 14: 7 killed by the rows as handed off, 6 by the reviewer's rows below, one equivalent (the `full` pattern without its line anchor: no other line of the kernel's file has the word).
+- Rows added by the reviewer (§9.2 rule 2), each red under its mutant:
+  - `a run starts at the bound, which is a tenth of the minute`: `MAX_START_PRESSURE` 0.2 or 10
+  - `little memory and pressure that both do not end …`: the time in which both lack is not counted, so the run never starts
+  - `a wait for the pressure that is used up does not lift the other conditions`: a busy processor, or the pause after a start, ignored once a pressure is read
+  - `reads the pressure of the memory where no file is named`: the default file is `/proc/pressure/io`
+- Pre-merge gate on the tree rebased onto 955485ccc: `npx vitest run tests/check-slots.test.ts tests/heavy-queue.test.ts tests/check-plan.test.ts tests/suite-record.test.ts tests/load-flakes.test.ts tests/run-check-known-failures.test.ts` → exit 0, 490 passed · source guards → exit 0, 267 passed · the eight files the wave names → exit 0, 312 passed · `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-282` → exit 0 each · static steps of §9.2 rule 3 → exit 3 (its pass). No package is touched, so no package suite. R4: no regenerated artifact.
+- `pnpm check` exits 0: deferred to the sentinel (§9.2). baseline-only: not applicable.
