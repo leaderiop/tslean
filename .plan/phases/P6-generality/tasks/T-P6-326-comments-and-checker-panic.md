@@ -3,7 +3,7 @@ id: T-P6-326
 title: "`// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf196-impl-T-P6-326
 claimed_at: 2026-12-26T17:04:10Z
 size: S
@@ -101,3 +101,16 @@ A comment that is no specification is ignored, and a panic of the checker is con
 - Filed: T-P6-356 (a match array is refused where strings are expected, with an empty list or without), T-P6-357 (a line `//@` in a template literal or a block comment is read as a specification). T-P6-306 has one more row.
 - Hubs: none held. CCR-EL-421. Estimate miss: no (one `src` file added).
 - Open: none. / Next: review.
+
+### 2026-12-26T18:48Z · wf196-rev-T-P6-326 · review → in-progress (changes requested)
+- Verdict: the approach and the behaviour are right; the deviations are accepted (Instruction 2, `readonly []`, the touches). The pre-merge gate is red for three reasons that are this diff's: each test passes on `main`.
+- Findings:
+  - [ ] 1. `packages/front/src/types/map-type.ts:812`, `withoutEmptyLists`: `"k" in mapped` is an idiom `packages/tsir/test/walk-guard.test.ts` forbids. `mapped !== undefined && !isDiagnostic(mapped) && mapped.k === "array"` was tried: the guard, the task's tests and the typecheck pass.
+  - [ ] 2. `packages/front/test/lower-expr.test.ts:377` ("an alias that hides `undefined` in an optional key…") fails: its fault is injected only where `new Error().stack` names `typeNodeMayBeUndefined`, and the frames `pastEmptyTuple`/`partsOf` add push that name past the 10 frames Node keeps. With `NODE_OPTIONS=--stack-trace-limit=60` it passes, so the product is right and the injection never happens. Make the test independent of the depth (raise `Error.stackTraceLimit` around the injection and restore it), and look at the other tests that read `.stack` to choose where to inject: one may pass now with nothing injected. Amend `touches` (§6.3).
+  - [ ] 3. `packages/translate/test/throw-values.test.ts:206-211` pins `emptyThrower` at `TSL-E241`; it is `TSL-E115` now. Correct the pin, the title, the comment, and lines 1-2 of `fixtures/throw-values/refused.ts`. Amend `touches`.
+  - [ ] 4. `packages/front/src/lower/module.ts:2410` and `:2460` say `tupleElements` answers `undefined` for the empty tuple, and `decodeTuple` has a fallback for it. It answers `[]` now, so the text is false and the fallback has no input left: remove both, or show an input that needs the fallback. Amend `touches`.
+- Added by the reviewer (98349f64a): the row `//@exect x`; the mutant "a replaced letter costs 2" survived without it and is killed by it.
+- Reviewer mutations: 24, 20 killed. Survivors: the one above, now killed; three equivalent (`break` on any `//@` line, which the `continue` before it has already taken; `present.length > 1`, since a union has two members; the node positions, whose length no longer matches after a drop).
+- Probes: 34 declarations with an empty list in a union; 40 rows of those the translator accepts agree with Node in Lean. The refusals left (`n ? n : []`, `Array.isArray(n ?? [])`, a destructured `length`) are the same for a plain `number[] | null`, so they have another cause.
+- Gate on the tree rebased onto 6d9e24026: `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 1 (finding 2 only, 11149 passed) · `packages/translate` → exit 1 (finding 3 only, 4596 passed) · guards → exit 1 (finding 1 only, 266 passed) · the static steps of §9.2 → exit 3 (their pass) · steps 71 (both), 72, 73, 88, 89-unsound-programs, typecheck, front-hygiene, check-plan, touches-diff, the three generators' `--check`, the three `spec/scripts` checks, the digest, `scale-bound` and `pipeline`, and the wave's list of tests → exit 0.
+- baseline-only: no. Not merged. / Next: the implementer. `main` has moved since; the next review rebases again.
