@@ -197,3 +197,14 @@ export function fromGrouped(b: B): number { return isExtra(b) ? Map.groupBy([b, 
 // A function that is stored is handed nothing.
 export function fromStored(b: B): number { if (isExtra(b)) { const f = (n: number) => b; const g = (n: number) => b; return [f].concat(g).length } return 0 }
 export function fromStoredRest(b: B): number { if (isExtra(b)) { const f = (n: number) => b; const g = (n: number) => b; return Array.of(f, g).length } return 0 }
+// In each part of a statement.
+const checked = (n: number): number => { if (n > 1) throw new Error("big"); return n }
+export function inCase(b: B): number { if (isExtra(b)) switch (b.v) { case 1: { const xs = [b, b]; return total(xs) } default: return 7 } return 0 }
+export function inDefault(b: B): number { if (isExtra(b)) switch (b.v) { case 1: return 7; default: { const xs = [b, b]; return total(xs) } } return 0 }
+export function inScrutinee(b: B): number { if (isExtra(b)) switch ([b].length) { case 1: return 4; default: return 7 } return 0 }
+export function inTry(b: B): number { if (isExtra(b)) { try { const xs = [b]; return checked(total(xs)) } catch { return 9 } } return 0 }
+export function inHandler(b: B): number { if (isExtra(b)) { try { return checked(b.v ?? 1) } catch { const xs = [b, b]; return total(xs) } } return 0 }
+export function inFinally(b: B): number { let n = 0; if (isExtra(b)) { try { n = checked(b.v ?? 1) } catch { n = 3 } finally { const xs = [b]; n += total(xs) } } return n }
+export function inWhile(b: B): number { let n = 0; if (isExtra(b)) while (n < [b, b].length) n += [b].length; return n }
+export function inUpdate(b: B): number { let n = 0; if (isExtra(b)) for (let i = [b].length; i < 4; i += [b].length) n += i; return n }
+export function inThrow(b: B): number { if (isExtra(b)) { try { throw new Error([b].length === 1 ? "a" : "b") } catch { return 2 } } return 0 }
