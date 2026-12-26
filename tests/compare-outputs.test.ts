@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { difference, jsonDifference, lineDifference } from "../scripts/compare-outputs.mjs"
+import { difference, jsonDifference, lineDifference, report } from "../scripts/compare-outputs.mjs"
 import { compareOutputs, programsOf, refusePackagesAbove, unitOf, unitsNamedIn } from "../scripts/lib/output-baseline.mjs"
 import { MAX_AGE_MS, prune, readBlob, readResult, sha256, writeBlob, writeResult } from "../scripts/lib/output-store.mjs"
 
@@ -560,6 +560,7 @@ describe("the outcome holds every value in full", () => {
       ['"1970-01-01T00:00:00.000Z"', "new Date(0)", "Date(0)"],
       ["/a/", "/a/g", 'RegExp("/a/g",0)'],
       ["{}", "Object.defineProperty({}, 'a', { value: 1 })", '{"a":1}'],
+      ["{}", "Object.assign(Object.create(null), { a: 1 })", '{"a":1}'],
     ] as const
     const result = await pairs("value", list.map(([from, to]) => [from, to]))
     expect(new Map(outcomes(result) as [string, string][])).toEqual(new Map(list.map(([, , text], index) => {
@@ -584,6 +585,7 @@ describe("the outcome holds every value in full", () => {
     ["a field named by a symbol", "value { [Symbol()]: 1 }"],
     ["a value of the class Uint8Array", "value new Uint8Array(1)"],
     ["a value of the class Array", "value [1, , 2]"],
+    ["a value of the class Array", "fields { x: [1, , 2] }"],
     ["a value of the class Array", "value Object.assign([1], { index: 0 })"],
     ["a value of the class Map", "value Object.assign(new Map(), { index: 0 })"],
     ["a value of the class Set", "value Object.assign(new Set(), { index: 0 })"],
@@ -714,6 +716,17 @@ describe("its parts", () => {
     expect(difference(part, 2)).toEqual(["B", "  - y", "  + w", "C (gone)", "  - z", "… 1 more files"])
     expect(difference({ ...part, from: null }, 2)).toEqual(["none before"])
     expect(difference({ ...part, to: null }, 2)).toEqual(["none now"])
+  })
+
+  it("the report names the side that has an answer, and counts what has no output on both", () => {
+    const side = { ran: 0, stored: 3 }
+    const result = { programs: 3, changed: [], added: [], removed: [], notCompared: [{ program: "a", stage: "front", before: null, after: "front ends its process" }], unfinished: ["b"], throwing: ["c"], unlike: [], unsteady: [], before: side, after: side }
+    expect(report(result, { base: "1", head: null, lines: 3 }).split("\n")).toEqual([
+      "NOT COMPARED, no answer: a (front)",
+      "    before: an answer",
+      "    after: front ends its process",
+      expect.stringContaining("; 1 NOT COMPARED; 1 without an end on both sides; 1 with an error thrown on both sides; "),
+    ])
   })
 
   it("what nobody asked for is dropped, at most once a day; what is read stays", () => {
