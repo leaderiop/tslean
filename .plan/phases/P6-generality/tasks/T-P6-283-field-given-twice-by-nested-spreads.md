@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: []
+depends_on: [T-P6-263]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
@@ -58,3 +58,10 @@ Both are extracted and emitted as `{ o with b := x, b := (!x) }`. Lean answers `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T17:59Z · wf190-impl-T-P6-283 · not claimed; plan amendment (PROTOCOL §8.1 rule 3)
+- `depends_on` += T-P6-263: it rewrites `lowerObjectLiteral`, the function this task changes, and this task is built on it. It was in review, and both shares of the hub `packages/front/src/lower/expr.ts` were taken at the end (T-P6-263, T-P6-293), for the two hours this agent waited.
+- A finished draft, on cfa0e1123 (the branch of T-P6-263): `/home/yopu/.local/state/tslean-drafts/T-P6-283/all.patch` (code, tests, fixture), `docs.py <ccr number>` (EL-COMP-005 §6, `spec/README.md`, `fixtures/README.md`), `claim-283.sh` and the mutants `mut.py`. Its tests pass there; it is not reviewed, and not run on `main`.
+- The claim adds to `touches`: `packages/tsir/src/schema.ts`, `packages/tsir/test/field-given-twice.test.ts`, `spec/components/005-tsir-v0.md`, `spec/README.md` (instruction 3: yes, every decoder refuses a list of fields that gives a name twice), and reserves a CCR.
+- The order of the fields of an `object` is read as that of the keys (`JSON.stringify` of a literal), so the last value takes the place of the first, except where that moves an evaluation somebody can see: then the literal is a `spreadMerge` of several `props` groups.
+- T-P6-287 changes the same function and depends on T-P6-263 too: whichever of the two is claimed second needs an edge to the other. This draft builds new `when` sources (`joinedProps`, `withoutReplaced`), and the draft of T-P6-287 finds the conditional of one by its identity (`SPREAD_CONDITIONALS`): the second to land carries the entry over.
