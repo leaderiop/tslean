@@ -42,6 +42,7 @@ export const throughParameter = (t: [number[]]): number => { t.pop(); return t.l
 export const throughLoop = (n: number): number => { const t: [number[]] = [[1, 2]]; for (let i = 0; i < n; i++) t.pop(); return t.length }
 export const throughLambda = (xs: number[]): number[] => xs.map((x) => { const t: [number[]] = [[x]]; t.pop(); return t.length })
 export const throughTest = (): number => { const t: [number[]] = [[1, 2]]; if (Array.isArray(t)) t.pop(); return t.length }
+export const throughSeal = (): number => { const t: Named = Object.seal([[1, 2]] as Named); t.pop(); return t.length }
 export const throughSort = (): number => { const t = ([[2, 1]] as [number[]]).sort(); t.pop(); return t.length }
 function make(): [number[]] { return [[1, 2]] }
 export function throughResult(): number { const t = make(); t.pop(); return t.length }

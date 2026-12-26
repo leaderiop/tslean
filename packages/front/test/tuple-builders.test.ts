@@ -22,7 +22,7 @@ const WRITES: Readonly<Record<string, readonly [readonly unknown[], unknown]>> =
   throughLet: [[], 0], throughNamed: [[], 0], throughAgain: [[], 0], throughGeneric: [[], 0], throughConditionalType: [[], 0],
   throughOptional: [[], 0], throughChain: [[], 0], throughCast: [[], 0], throughConditional: [[true], 0], throughName: [[], 0],
   throughParameter: [[[[1, 2]]], 0], throughLoop: [[1], 0], throughLambda: [[[1, 2]], [0, 0]], throughTest: [[], 0],
-  throughSort: [[], 0], throughResult: [[], 0], throughMapEntry: [["k"], 1],
+  throughSeal: [[], THROWS], throughSort: [[], 0], throughResult: [[], 0], throughMapEntry: [["k"], 1],
   optionalPop: [[], 0], optionalTaken: [[], 0], optionalPush: [[], 2], nullablePop: [[], 0], nullishPop: [[], 0],
   optionalTemporary: [[], 1], nullableTemporary: [[], 1], optionalParameter: [[[[1, 2]]], 0],
   arrayParameter: [[[4]], 2], arrayField: [[{ xs: [4] }], 2], arrayConditional: [[true], 2], absentEntry: [["b"], 1], absentEntryNull: [["b"], 1],
@@ -84,6 +84,8 @@ describe("T-P6-300 a write in place on a tuple (TSL-E313)", () => {
     const tuple = "which is a tuple and not an array: its length and the place of each member are fixed by its type"
     expect(at("popLength").map((d) => d.message)).toEqual([expect.stringContaining(`\`Array#pop\` mutates its receiver, the local \`t\`, ${tuple}`)])
     expect(at("temporaryPush").map((d) => d.message)).toEqual([expect.stringContaining(`\`Array#push\` mutates its receiver, a fresh value, ${tuple}`)])
+    // A sealed tuple is refused for what it is, before what was done to it.
+    expect(at("throughSeal").map((d) => d.message)).toEqual([expect.stringContaining(`the local \`t\`, ${tuple}`)])
     // The write goes through a second name, whose type is an array: the general reason.
     expect(at("throughName").map((d) => d.message)).toEqual([expect.not.stringContaining(tuple)])
     // An optional tuple is one; an optional array is not, and says who holds it.
