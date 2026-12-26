@@ -53,7 +53,7 @@ Of 32 threads, 25.3 were busy, 20.7 of them ours: the TypeScript checker 8.8 (ab
 
 | Idea | Result | What we do |
 |---|---|---|
-| Checker spends less on memory cleaning | 23 % less checker time | T-P6-389 |
+| Checker spends less on memory cleaning | 15 % less checker time (six rounds at `GOGC=250`; the 23 % first written here was for 400, whose memory peak is too high) | T-P6-389 |
 | Keep the checker open for the same program | 105 → 7 ms per repeat | T-P6-393 |
 | One checker for different programs | about 13 % | not worth its risk |
 | Compare outputs against a shared "before" | half of the work is repeated by every agent | T-P6-390 |
