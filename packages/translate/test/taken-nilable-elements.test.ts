@@ -62,11 +62,11 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
   throw new Error(`no Lean term at ${JSON.stringify(type)}`)
 }
 
-async function fixture(): Promise<{ readonly mod: TsirModule; readonly refused: TsirModule; readonly text: string }> {
+async function fixture(): Promise<{ readonly mod: TsirModule; readonly text: string }> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/`) && o.status !== "extracted")).toEqual([])
-  const at = (path: string): TsirModule => program.modules.find((m) => m.path === path) as TsirModule
-  return { mod: at(REL), refused: at(`${DIR}/refused.ts`), text: moduleText(at(REL)).join("\n") }
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
+  const mod = program.modules.find((m) => m.path === REL) as TsirModule
+  return { mod, text: moduleText(mod).join("\n") }
 }
 
 const probe = (mod: TsirModule, text: string, guards: readonly string[]): string => [HEADER([mod]), text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n")
@@ -106,8 +106,12 @@ describe("an element taken out of an array whose elements may be nil (T-P6-138)"
     expect(body).toContain("xs := (_root_.List.tail xs)\n")
   })
 
-  it("an element taken out of a tuple is refused, located", async () => {
-    const { refused } = await fixture()
-    expect(moduleText(refused).join("\n")).toMatch(/-- TSL-E500: function tuple: an element taken out of a `tuple` has no emission/)
+  it("an element taken out of a tuple is refused at the write (T-P6-300), and by the translator were it extracted", async () => {
+    const path = `${DIR}/refused.ts`
+    const { outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${path}#`))).toMatchObject([{ decl: `v:${path}#tuple`, status: "refused", codes: ["TSL-E313"] }])
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepReceiverMutation: true })
+    const kept = program.modules.find((m) => m.path === path) as TsirModule
+    expect(moduleText(kept).join("\n")).toMatch(/-- TSL-E500: function tuple: an element taken out of a `tuple` has no emission/)
   })
 })
