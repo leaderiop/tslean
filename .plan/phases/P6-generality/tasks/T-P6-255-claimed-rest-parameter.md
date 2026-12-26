@@ -3,7 +3,7 @@ id: T-P6-255
 title: "A function that a type predicate claims takes a rest list is called with one Lean list: `f(1, 2)` gives another value than Node"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf186-impl-T-P6-255
 claimed_at: 2026-12-26T05:57:51Z
 size: S
@@ -61,9 +61,9 @@ A `call` has no type for its callee, and the front-end has packed its arguments 
 3. A claim that leaves the marks as they are keeps its emission.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/claimed-rest-parameter.test.ts` → exit 0, red before the fix; the forms that stay emitted give Node's value in real Lean
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/claimed-rest-parameter.test.ts` → exit 0, red before the fix; the forms that stay emitted give Node's value in real Lean
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -71,3 +71,25 @@ A `call` has no type for its callee, and the front-end has packed its arguments 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T06:12Z · wf186-impl-T-P6-255 · in-progress → review
+- Did: `expr.ts`: `sameCalls` (the marks of `convert.ts#restMarks`) is part of the one comparison of two Lean types, `sameLeanType` and the new `sameTypeText`, so of each reader: a claimed container, an element, `sameShape`, `classNarrowing`, `memberFieldReceiver`, the container passed as stored, and a read narrowed to a nil that lands at its own option (`heldNilLands`). `claimedFunction` asks it of a function of the module. `convert.ts#restMarks` looks into a library type. `held-types.ts`: `sameType` compares `rest`; `passedTo` takes the arguments of a call back one by one and gives them as the callee is declared, or marks the call, which is refused (`TSL-E500`). The import guard lists `restMarks` for `expr.ts`.
+- Beyond the draft: (1) `heldNilLands` was silent too: an `L | undefined` claimed to be `undefined` and passed where an `R | undefined` is taken gave 3 where Node gives 1; it is now a model failure when the function is there (`nilPassed`, `nilNamed`). (2) A list the front-end makes has the whole place of the call: the draft compared the start only, which the receiver of a method shares. (3) Two module constants that call, so that the reference run is compared too.
+- Acceptance:
+  - `npx vitest run packages/translate/test/claimed-rest-parameter.test.ts` → exit 0, 3 passed; on the `src` of main before the fix: 3 failed of 3 (run on the test before `nilPassed` and `nilNamed` were added).
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical.
+  - `pnpm check` exits 0 → deferred to the sentinel (§9.2), not run.
+- Gates (exit 0 each): `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-255` (11 paths inside); `gen-tsir-goldens.mjs --check`; `gen-loop-examples.mjs --check`; `drt-mutation.mjs --check-fresh`. The 17 static steps of §9.2 rule 3 with `run-check.mjs --step`: exit 3, the partial pass. 41 affected test files, `mutation-expr-s01` to `s10`, the translate guards that read `src` and `tests/vitest-projects.test.ts` included: exit 0, 802 passed. The whole translate suite, the `*guard*` files of the other packages and the digest of the corpus report were not run: they are the reviewer's.
+- Tree: 6514e87a26a0966053c62e383ba8daab3f23044f (83d63c8b3, before this entry); base af80fe923
+- Baseline-only: not measured (no full check)
+- Probes: 30 hand-applied mutants, 28 killed by the task's test. Two survive it:
+  - `claimedFunction` answers for every claim, not only one that changes the marks: killed by `mutation-expr-s02.test.ts` ("is not a thunk when the read's own function type takes a parameter"). Run on the draft before the rebase; the function has not changed since.
+  - `passedTo` takes any last argument the front-end made for the packed list: equivalent, as `lowerRestArguments` always puts the list last. The test of the kind is also what narrows the type.
+  - Killed: the marks in `sameLeanType`, `sameTypeText`, `sameShape`, `classNarrowing`, `memberFieldReceiver`, `heldNilLands`, the landing of a claim (and its inversion), `plan`, `sameType`, `restMarks` of a library type; `claimedFunction` off; the refusal off; `functionType` without `rest`; no functions of the module; `isMade` never, always, by start, by end, with an empty span; each condition of `passedTo`.
+- Neighbours probed: a generic function given a rest function, a function read after a negated claim, calls inside arguments, recursive records claimed one level unrolled: emitted, Node's value. A constant whose initialiser takes a rest list where its type has parameters is refused by the front-end (`TSL-E230`), as are sets of functions, promises of them, and errors of an `Effect` that hold one. So `effect.ts#sameLean`, which compares without the marks, was reached by no probe.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Hubs: hub packages/translate/src/expr.ts: clean (`git merge-tree` with `tsl/T-P6-247-binder-of-a-number-field`; only `fixtures/README.md`, append-only, conflicts). The import line conflicted with T-P6-234 when the draft moved to main; both names are kept.
+- Deviations: 1. `touches` at the claim: +`convert.ts`, +`conversion-point-guard.test.ts`. 2. The draft was tested in a detached worktree before the claim, while T-P6-234 held the hub.
+- Open: a claimed result, or a constant whose initialiser takes fewer parameters than its type and is passed on, is T-P6-262.
+- Next: a call with no place for its arguments is refused, not modelled: `f(1, 2)` of an `f` that takes one list gives it a number.
