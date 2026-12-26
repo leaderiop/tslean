@@ -77,6 +77,8 @@ touches:
   - "packages/translate/test/fixtures/claimed-element-types/input.ts"
   - "packages/translate/test/rest-params.test.ts"
   - "packages/cli/test/reliance-id-collision.test.ts"
+  - "packages/translate/test/conversion-point-guard.test.ts"
+  - "packages/translate/test/fixtures/library-callback-flows/input.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
