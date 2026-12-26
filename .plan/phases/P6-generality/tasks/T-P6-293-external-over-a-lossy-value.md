@@ -1,0 +1,71 @@
+---
+id: T-P6-293
+title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/external-reads.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/test/external-determinism.test.ts"
+  - "packages/translate/src/externals.ts"
+  - "packages/front/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/fixtures/external-lossy-arguments/**"
+  - "spec/components/013-tsl-report.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-293 — external over a lossy value
+
+> **Filed 2026-12-26 by the orchestrator**, from the coverage inventory the owner asked for (measured at 71744b2c2; the samples are in `~/.local/state/tslean-drafts/`).
+
+## Goal
+No two calls of an external are provably equal in Lean where JavaScript may give two results.
+
+## Why
+```ts
+export function fixedEq(): boolean { const a = 0.25; const b = 0.75; return a.toFixed(2) === b.toFixed(2) }                                     // Node: false
+export function orderEq(): boolean { const x: AB = { b: 1, a: 2 }; const y: AB = { a: 2, b: 1 }; return JSON.stringify(x) === JSON.stringify(y) }  // Node: false
+```
+
+Both are accepted. The emitted Lean calls one opaque constant twice on the same argument (`JsNum.frac`, or the same record), so "this function never answers `false`" is a theorem. `ts-lean verify` reported it PROVEN for ten such programs, verdict pass, with no assumption that names the gap: `toFixed`, `toString`, `toLocaleString` (-0), `join`, `JSON.stringify` (fractions, key order, indent), `Object.keys` (key order), `toString` of a function, `Object.isFrozen`.
+
+T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks whether the Lean value of an operand keeps everything the result depends on. EL-COMP-013 §3 states the rule ("it must be true of every external that reaches Lean"); the code does not hold it.
+
+## Read first
+- `packages/front/src/external-reads.ts` (T-P6-89, T-P6-91), `packages/tsir/src/builtins/catalogue.ts#externalFixity`
+- EL-COMP-013 §3; EL-COMP-011 near line 693 (R-Exact fixes the key set, not the order); ADR-EL-008 for `frac`
+- T-P5-10, which leaves `JSON.stringify` an external where the order is not known
+
+## Instructions
+1. Red first: the ten programs of the inventory (`/home/yopu/Project/Perso/tslean/research_notes/TypeScript full coverage for TSLean/issues/5-stdlib-host.md` §2, table W1), each with the false theorem as the negative control in real Lean, and the controls that must stay accepted (an external over texts and booleans only).
+2. One rule, in one place, default deny: for each operand of an external, what does the encoding drop (the fraction, the sign of zero, the order of the keys, the text or identity of a function, the frozen state), also inside a list, an option, a union and a record. A listed member may say that its result does not depend on what is dropped, with the ECMA-262 clause.
+3. A number that is a fraction only at run time is not a reason to refuse the declaration: such a call fails the model (`nonIntegral`) as the modelled forms do, so no claim is made for that input. A loss the run cannot see (key order, sign of zero, function text, frozen state) is refused at its place, unless the program fixes it.
+4. Look for the same loss outside externals: a function input (`a:function-input`), an Effect handler and a port operation are also applied to encoded values. Fix it here if it is the same rule, otherwise file it.
+5. Say in the handoff how the TSL-C3 census moves, and why each declaration that is lost was not safe.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/external-lossy-arguments.test.ts packages/translate/test/external-lossy-arguments.test.ts packages/tsir/test/external-determinism.test.ts` → exit 0, red before the fix
+- [ ] The false theorems of table W1 no longer elaborate in real Lean, or their program is refused
+- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after the regeneration, each lost declaration explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A value for fractions in the model, and models of `toFixed` or `join`.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

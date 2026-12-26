@@ -1,0 +1,61 @@
+---
+id: T-P6-295
+title: "A record with a field of an unnamed union (`(string | number)[]`) does not cross modules: each module has its own copy, Lean rejects the program and the whole project fails"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/test/unnamed-union-across-modules.test.ts"
+  - "packages/translate/test/fixtures/unnamed-union-across-modules/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-295 — unnamed union across modules
+
+> **Filed 2026-12-26 by the orchestrator**, from the coverage inventory the owner asked for (measured at 71744b2c2; the samples are in `~/.local/state/tslean-drafts/`).
+
+## Goal
+One unnamed union has one Lean type in a program, or a value crosses by a conversion at every position.
+
+## Why
+```ts
+// types.ts   export interface V { readonly x: number; readonly pre?: readonly (string | number)[] }
+// shared.ts  export function parsePre(s: string): (string | number)[] { return [s, 1] }
+//            export function isBig(v: V): boolean { return v.x > 10 }
+export function inferred(s: string): V { const pre = parsePre(s); return { x: 1, pre } }   // Lean rejects
+export function passed(vs: readonly V[]): boolean { return vs.some(isBig) }                // Lean rejects
+```
+
+Extract and translate pass; Lean says "has type `List Shared.Sum_StringOrNumber` but is expected to have type `List Sum_StringOrNumber`". One module that fails sets a whole library to 0 in the census. std-semver meets it once its first refusals are lifted (0 of 90 end to end in a rewritten copy).
+
+## Read first
+- `/home/yopu/Project/Perso/tslean/research_notes/TypeScript full coverage for TSLean/issues/6-real-code-and-trust.md`, Finding D
+
+## Instructions
+1. Red first: the two functions above, and the controls that work today (`vs.some((v) => isBig(v))`). Every position: a result, an argument, a function passed as a value, a field, a constant, an element of a tuple.
+2. Prefer one declaration of the union for the whole program, as `Shapes` does for records (T-P2-09), over one more conversion at each position. Say in the handoff why if you choose otherwise.
+3. T-P6-279 concerns a member no alias declares, in one module: read it first and do not solve it twice.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/unnamed-union-across-modules.test.ts` → exit 0, red before the fix, and the fixture builds in real Lean
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- Unions the program names.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
