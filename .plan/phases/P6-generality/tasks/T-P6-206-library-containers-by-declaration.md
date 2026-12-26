@@ -3,7 +3,7 @@ id: T-P6-206
 title: "An interface of the program named `Set` or `Map` is taken for the library's: a parameter of `interface Set<T> { size: number }` is extracted as a JavaScript `Set`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf180-impl-T-P6-206
 claimed_at: 2026-12-25T17:29Z
 size: M
@@ -294,3 +294,30 @@ export function mapSize(x: Map<string, number>): boolean { return x.size >= 0 } 
 - Deviations: all accepted (the suite left to the reviewer, §9.2 rule 1; declarations compared in place of the parent symbol; types of packages in scope, as the same rule in the same function; the takeover, recorded in the handoff).
 - Baseline-only: no failure seen.
 - Next: fix F7, then review.
+
+### 2026-12-26T00:25Z · wf184-impl-T-P6-206 · in-progress → review
+- Did (finding of the review of 6df95df3f):
+  - [x] **F7.** A type has one home: the ES library, or the installed package that declares it (`homeOf`, `providerOf`); a type of the program has none. A member written in a type from outside its home is an added one, whoever writes it. Every form of the finding is refused TSL-E214 at the read; `_tag`, `z` and `length` stay extracted. The checker does put an augmentation after the declaration it augments: `tsl-aug` is imported first in the fixture, and the mutant that takes the last package fails 19 rows.
+  - It differs from the rule the review proposed in two points, which that rule left open:
+    1. A package can add a member by the `extends` it writes in a type of another (`declare module "effect/Option" { interface Some<A> extends AugBased {} }`). The member is then written in `AugBased`, whose home is the adding package, so the home of the owner admits it. The adapter's `baseTypes` now says which files write each base, and what comes by a base that the home does not write is added, unless the type also has it by its home. The mutant "every base is the home's" below is the proposed rule.
+    2. A member that nothing declares (`interface String extends Record<"keyed", boolean>`) was admitted on every type, also when the program writes it: it was taken for the `length` of a tuple. Only that `length` is now the library's own; the others are added.
+  - The comments of `memberSources` and `refuseAddedMember` and the message of TSL-E214 say who adds: anyone but the home.
+  - Rows: 37 refused and 17 extracted in a program with two installed packages and `effect` (`added/{input.ts,box.d.ts,aug.d.ts}`); the test that built one package takes any.
+- Acceptance (rebased on 2666ca134):
+  - `npx vitest run --maxWorkers=4` of `library-container-names`, `lower-panic*`, `types*`, `tsapi`, `string-or*`, `class-member-kinds`, `refused-class-record-row`, `unknown-field-by-key`, `panic-survivors`, `branded-string*` and translate's `field-added-by-predicate` → exit 0, 16 files, 936 passed
+  - `packages/translate/test/{narrow,mutation-expr-s}*`, `packages/front/test/{unknown,effect}*` → exit 0, 27 files, 1002 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` with `--check` → exit 0 each, nothing changed
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Gates: `lake build`, `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, `--touches-diff T-P6-206` → exit 0 each. The static steps of §9.2 rule 3 with 71-tsir-determinism, 71-census-freshness, 72, 73, 88 → every step ok (exit 3, the pass of a partial run). The guards → exit 0, 267 passed. The digest of the corpus report → exit 0.
+- Mutations, `library-container-names` without its panic rows, on the final source; the previous round's source fails 36 rows. Mutant → failing rows (all killed):
+  - home: any foreign path is the library's own → 11 (`textExtra`, …); any foreign path is the owner's own → 8 (`optionExtra`, `boxExtra`, …); the owner never asked → 12; an owner without a home (a type literal) not excepted → `looseOwn`; `isLibraryType` off → 15; the library's paths not left out → `a member the class declares is its own`; the last package → 19; a mapped type judged by its alias → `heirPicked`, `heirKeyed`, `copiedBoxOwn`; the listed members asked of a library type → 8
+  - bases: walked for program types only → 9; every base is the home's → 8 (`optionBased`, `boxBased`, `lidWide`, …); none is → 5; `some` → `every` file → `lidSize`; inherited by the home not kept → `lidSize`; what the others' bases have (own → 8; added → `crateBased`) dropped
+  - undeclared: never added → 6; always added → `tupleLength`, `pairLength`; a listed one added → `heirKeyed`; the tuple test without the name → `pairKeyed`, without the symbol → `setLength`, without the object fact → `flagLength`; the early return on no path → 6
+  - adapter: target of a reference not taken → 4; `implements` read as `extends` → `caseHint`; every file writes every base → 7; clause compared by its type, not its declared type → `trunkOwn` (also `class-member-kinds`, `Tripler.sum`)
+- Tree: `HEAD^{tree}` 3773453042896db8b79d7c7c6ab536066cb60181 before this entry; base 2666ca134.
+- Baseline-only: no failure left. Flakes: none.
+- Regenerated artifacts: unchanged.
+- hub packages/front/src/lower/expr.ts: clean with T-P6-253 (`git merge-tree`)
+- Deviations: 1. The front suite was not run (§9.2 rule 1); it is the reviewer's.
+- Open: none new. Where two packages both declare a global interface and neither is the original, the home is the one the checker lists first, so a member of the other is refused.
+- Next: review.
