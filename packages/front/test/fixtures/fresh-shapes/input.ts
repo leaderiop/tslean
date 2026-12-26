@@ -167,7 +167,7 @@ export const logicAndTempSorted = (xs: readonly number[]): number[] => (xs.slice
  * `o` stays exact and `Object.keys(o)` is accepted (R-Exact, `ownership/exact.ts#writesObjects`).
  */
 export const exactAfterFreshMutation = (xs: readonly number[]): string[] => {
-  const o = { a: 1, b: 2 }
+  const o = { a: 1 }
   ;(xs.slice() || [0]).sort()
   return Object.keys(o)
 }

@@ -248,12 +248,12 @@ describe("Array#toSorted through the facade (T-P2-53)", () => {
       return (JSON.stringify(fn.body).match(/"(ext|model)":"[^"]*[sS]ort[^"]*"/g) ?? []) as string[]
     }
     // A one-parameter comparator, boolean elements, possibly-undefined
-    // elements (sorted last without a comparison), an `undefined` comparator,
-    // records without a comparator (their own `toString`).
-    for (const name of ["toSortedOneParam", "toSortedBools", "toSortedOptional", "toSortedOptionalDefault", "toSortedUndefinedCmp", "toSortedRecordsDefault"]) {
+    // elements (sorted last without a comparison), an `undefined` comparator.
+    for (const name of ["toSortedOneParam", "toSortedBools", "toSortedOptional", "toSortedOptionalDefault", "toSortedUndefinedCmp"]) {
       expect(sortCalls(name), name).toEqual(['"ext":"x:es/ReadonlyArray#prototype.toSorted"'])
     }
-    for (const [name, code] of [["toSortedCountingCalls", "TSL-E302"], ["toSortedRecordingCmp", "TSL-E313"]] as const) {
+    // Records without a comparator are sorted by whatever `toString` each has, declared or not (T-P6-293).
+    for (const [name, code] of [["toSortedCountingCalls", "TSL-E302"], ["toSortedRecordingCmp", "TSL-E313"], ["toSortedRecordsDefault", "TSL-E214"]] as const) {
       const outcome = outcomes.find((o) => o.decl === `v:${SHAPES}#${name}`)!
       expect(outcome.status, name).toBe("refused")
       expect(JSON.stringify(outcome), name).toContain(code)
