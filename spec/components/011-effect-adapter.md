@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.18 |
+> | Revision | 1.19 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.19 (2026-12-26): CCR-EL-417 — T-P6-258 (TSL-C3) states in §10 how the value a row hands to its callback reaches the parameter: converted to the type the callback declares, or refused `TSL-E512`. The limit on a `catchTag` handler that takes a declared interface of the variant is gone. |
 > | Change History | 1.18 (2026-12-26): CCR-EL-411 — T-P6-301 (soundness; TSL-S2; EL-COMP-008 revision 1.125) adds to §12 the rule of a library call whose declared types are only a claim: it is refused `TSL-E214` where JavaScript does not keep them, and never an external typed by them. |
 > | Change History | 1.17 (2026-12-25): CCR-EL-399 — T-P6-240 (TSL-C3; EL-COMP-005 §6.1) states in §10 how the arguments of a port operation reach the operation: each converted to the type of its parameter, an omitted one as `undefined`, those of a rest parameter as its list. They were emitted as they are, and Lean rejected the module. The argument of `succeed` and `fail` is refused as before where it needs a conversion. |
 > | Change History | 1.16 (2026-12-23): CCR-EL-373 — T-P6-101 (EL-COMP-013 revision 1.26) adds to §5 what T-P6-91 records at each port operation call (CCR-EL-371): the bound handler answers equal calls equally, a located `external` assumption `a:function-input.<name>.<n>`. |
@@ -512,7 +513,8 @@ JavaScript arguments) and returns the term.
 | `sync(thunk)` | `Lib.sync (fun _ => t)` when the thunk's body lowers to a term `t`; a body with bindings (arithmetic, a narrowing read: each fails only with a model error) is the effect lambda `fun _ => do bindings; pure t`, run on each run; a thunk that calls a function that throws (a `liftJs`) is refused, since the model's `sync` cannot fail |
 | `map(ea, f)` / `flatMap(ea, f)` | `Lib.mapM f ea'` (a pure `f`) or `Lib.flatMapM f ea'`, `ea'` the embedded `ea`; `f` an expression-bodied arrow of at most one parameter (`() => b` ignores the value), emitted in an effect scope of the row's channels; `flatMap`'s callback result is brought to the row's success type (`never` by `Lib.mapM Empty.elim`) |
 | `catch(ea, h)` | `Lib.catchFail ea' h` (`ea'` keeps its error type); `h` may ignore the failure (`() => snd`, the *orElse* spelling); a side whose success is `never` (`(e) => Effect.fail(…)`) is mapped by `Lib.mapM Empty.elim` to the row's success type, and any other success mismatch is refused (the front end keeps one success type, `TSL-E405`) |
-| `catchTag(ea, "T", h)` | `Lib.catchTag Union.tsAs_T h ea'` when the result's error type is the protected effect's and `h` takes the `T` variant's record or no parameter; refused (v0): a catch that narrows the error type, and a handler that takes a declared interface of the variant (a union of interfaces keeps its variants as tagless records) |
+| `catchTag(ea, "T", h)` | `Lib.catchTag Union.tsAs_T h ea'` when the result's error type is the protected effect's; `h` is given the `T` variant's record; refused (v0): a catch that narrows the error type |
+| the parameter of a row's callback (`map`, `flatMap`, `catch`, `catchTag`) | `fun (x : T) => b` when the value the row hands over is of the parameter's Lean type `T`; else `fun (p : S) => let x : T := c p; b`, `S` the type of the value and `c` its conversion to `T` (the conversion of a flow site); a rest parameter is the list of the one value. Refused `TSL-E512`: a value with no conversion, and a conversion that fills a field with `none`, since the front end looks for an excess own key only at a flow site |
 | `result(ea)` / `option(ea)` | `Lib.either ea'` / `Lib.option ea'` |
 | `all([e1, …, en])` | `fun r => do let a1 ← e1' r; …; pure (a1, …, an)`, left to right |
 | an Effect value at a wider Effect type | `Lib.embed π ι`, its success value converted by the flow-site conversion (`mapM`); a gen block whose inferred success type is a union of object literals rebuilds each variant as the declared record |
@@ -546,8 +548,9 @@ channel; a requirement `R` or port shape EL-COMP-009 §7.6 does not admit; and
 a backward-mode Effect function.
 
 **v0 limits of the emission** (each refused, located, never emitted as a term
-Lean rejects): the `catchTag` narrowing and interface-handler cases above; a
-value conversion into a channel of `succeed`/`fail`; a union injection of an
+Lean rejects): the `catchTag` narrowing case above; a callback parameter that
+would gain an optional field; a value conversion into a channel of
+`succeed`/`fail`; a union injection of an
 error channel (`E1` into `E1 | E2` as distinct carriers); a row callback with a
 block body or more than one parameter.
 
