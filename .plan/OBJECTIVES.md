@@ -128,6 +128,8 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 
+- `interface Box<T> { readonly v: T }`, `function wrap<T>(x: T): Box<T> { return { v: x } }`, called with a number and with a string: the instance for `string` has the result `Box__num`, and it and its callers are refused TSL-E512. It should be `Box__str`. The table `instances` of `types/context.ts` is keyed by the type `Box<T>` alone, not by what `T` is bound to.
+
 ## O6 — Lean accepts what we accept
 
 **Done when:** No accepted program is rejected by Lean. Ends with gate T-P6-332.
@@ -160,6 +162,9 @@ Cases:
 - T-P6-388 — `claimsTag` compares a pair of records again on every path to it: the translation of recursive tagged unions does not end
 
 Found on the way (one line each: the program, what happens, what should happen):
+
+- `lackedField` and `#heldAt` of `translate/src/held-types.ts` keep only the records on the path (`open`), so records that a type predicate claims, each of which mentions the next twice, are compared again on every path. The same walk as `claimsTag` (T-P6-388).
+- Of T-P6-382 the second half stays once T-P6-380 is in: the front end maps a tuple or a function type once, but TSIR and Lean still write out the tree (13 levels: 1.9 MB of TSIR).
 
 ## O8 — Built-ins, calls and callbacks
 
@@ -207,3 +212,6 @@ Cases:
 - T-P6-359 — A line break in the tag of a union moves the source map of every declaration below it: the doc comment of the record holds the break as it is
 
 Found on the way (one line each: the program, what happens, what should happen):
+
+- 14 of the 29 named kills of `packages/front/test/lower-panic.test.ts` fail for no change: with the `certain` they name removed, the test at their read still passes (the read numbers are old). Each should name a read that fails.
+- The translator ends in an internal error (`a Lean String literal cannot hold the lone surrogate`) on `packages/front/test/fixtures/literal-union-keyed-record-access`: the reason of a refusal quotes a key that is a lone surrogate. It should give the refusal.

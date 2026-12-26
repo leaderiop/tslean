@@ -7,9 +7,9 @@
 | Status | Count |
 |---|---|
 | `todo` | 230 |
-| `claimed` | 13 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
-| `blocked` | 9 |
+| `blocked` | 10 |
 | `needs-human` | 7 |
 | `review` | 0 |
 | `done` | 641 |
@@ -853,7 +853,7 @@ Sizes: S = 417, M = 361, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-377](phases/P6-generality/tasks/T-P6-377-build-tool-trial.md) | Trial of Turborepo with a stop rule | process | M |  | T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-373, T-P6-374 |  | `todo` | — |
 | [T-P6-378](phases/P6-generality/tasks/T-P6-378-speed-measure.md) | Measure the development speed again, and decide the number of agents | process | S |  | T-P6-360, T-P6-361, T-P6-362, T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-375, T-P6-376 |  | `todo` | — |
 | [T-P6-379](phases/P6-generality/tasks/T-P6-379-callers-leave-no-state.md) | The callers of the unsound programs leave no state in a module, so false-theorems and unsound-programs pass in one worker | translate | S |  | — |  | `done` | wf200-impl-T-P6-379 |
-| [T-P6-380](phases/P6-generality/tasks/T-P6-380-generic-union-mapped-once.md) | A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice | front | M |  | — |  | `claimed` | obj-O7 |
+| [T-P6-380](phases/P6-generality/tasks/T-P6-380-generic-union-mapped-once.md) | A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice | front | M |  | T-P6-293 |  | `blocked` | obj-O7 |
 | [T-P6-381](phases/P6-generality/tasks/T-P6-381-type-arguments-inferred-once.md) | `unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions | front | M |  | — |  | `claimed` | obj-O7 |
 | [T-P6-382](phases/P6-generality/tasks/T-P6-382-nested-tuples-written-out.md) | A tuple type that mentions another twice is written out at every place: the TSIR type of a chain of tuple aliases has a size exponential in its depth | front | M |  | — |  | `todo` | — |
 | [T-P6-383](phases/P6-generality/tasks/T-P6-383-sweeps-open-a-program-once.md) | The panic sweeps open the same program about 1,300 times: open each fixture once per worker, and trace it once | front | M |  | T-P6-376 |  | `todo` | — |

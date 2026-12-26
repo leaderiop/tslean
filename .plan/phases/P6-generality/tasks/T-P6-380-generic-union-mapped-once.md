@@ -3,18 +3,18 @@ id: T-P6-380
 title: "A generic tagged union is mapped again on every path to it: the extraction takes a time exponential in the depth of generic unions that mention another twice"
 phase: P6
 lane: front
-status: claimed
+status: blocked
 owner: obj-O7
 claimed_at: 2026-12-26T21:37Z
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P6-293]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/types/context.ts"
-  - "packages/front/src/types/collect.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/generic-union-mapped-once.test.ts"
 kpis: [TSL-C3]
 adrs: []
@@ -53,3 +53,8 @@ A chain of generic unions of 4 variants, each variant with two fields of the nex
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T22:20Z · obj-O7 · claimed → blocked
+- Blocked by T-P6-293, which holds `packages/front/test/lower-panic.test.ts`. Unblocking condition: T-P6-293 `done`, or that file given to this task. The work is finished on branch `tsl/O7-mapped-once`, on top of `tsl/O7-one-visit` (T-P6-335, T-P6-381).
+- One line of that file must change: the named kill `structural.ts|certain(() => ctx.adapter.indexInfos(type)).length === 0 &&` in `panic-packages/rest` is pinned at read 34, and the mapper now makes 33 reads there. Read 29 is right: with the `certain` removed, reads 29 and 30 fail and no other of the 33 does. On main read 34 fails for no change: the pin is empty there already.
+- `packages/front/src/types/collect.ts` leaves `touches`: it needed no change.
