@@ -192,3 +192,96 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 - Probes: 50 functions (recursion through the excused field itself, mutual recursion, two recursive fields, tagged unions, lists, maps, array methods, `??`, `||`, defaults, promises, tuples, dictionaries). No key was let through. Every wrong refusal is F3.
 - Accepted: the open point of the implementer (a deeper place named for some recursive builds).
 - Not run: the pre-merge gate (only for an approval, §9.2). Baseline-only: no full check run.
+
+### 2026-12-26T14:48Z · wf192-impl-T-P6-297 · in-progress → review (F3 and F4 fixed)
+- Did:
+  - F3, `packages/front/src/ownership/exact.ts`: the walk of `nonRecordFlow` goes down what is known of the value (`Origin`: an expression that builds it, or a type) together with its type. A field is related from every expression that may write it (`writtenBy`: from the last writer to the first certain one), an element from every item, a function's result from every return, a choice (`?:`, `??`, `||`, `&&`) from each operand. A name and a call are known by their type, and so is what a spread copies or a cast changes, unless it is built there. The origins are part of the visit (F1). They replace `valued`, `valuedFields` and `writtenFields`.
+  - Same cause, found by probes, fixed here: (a) the argument of a library call (`xs.push({ a: 0, ...guard })`, `Map#set`, `concat`, `Array.of`, `Object.values`) was refused too, also at the value itself: `lower/call-flows.ts` now gives the relation the lowered argument, and each rule of spec 007 §6 passes it down; (b) in a tagged union a build with another tag is none of the variant's.
+  - F4: the rows asked for, both flag configurations, and rows for each neighbouring form. The rows whose other writer has the TYPE of the build (`secondWriterAlike`, `secondElementAlike`, …) are the ones that ask every writer; with `w: Nil` the flow of `w` alone is refused first. Translate test: field, element, update, function result and `push` rows for "xyz", "" and `undefined`, two more refused values.
+  - EL-COMP-007 §6 no longer says "a record built at the flow itself"; the CCR-EL-410 row in `spec/README.md` says it too.
+- Acceptance: `npx vitest run packages/front/test/nil-key-at-open-union.test.ts packages/translate/test/nil-key-at-open-union.test.ts` → exit 0 (inside the run of 74 files below). The admitted rows are red under the mutants "below: … by type only". `pnpm check`: deferred to the sentinel (§9.2), box left unticked.
+- Cheap gates on the tree rebased onto 059e0a54c, each exit 0: `pnpm typecheck:packages`; `check-front-hygiene`; `check-plan`; `check-plan --touches-diff T-P6-297`; `check-registries`; `check-links`; `check-ccr`; `drt-mutation --check-fresh`; `--check` of gen-tsir-goldens, gen-corpus-lean and gen-loop-examples; check-steps 10, 11, 12, 13, 65, 66, 67, 70, 71-census-freshness, 71-tsir-determinism, 72, 73, 79, 82, 83, 84, 85, 88. `npx vitest run` of 74 files (every front or translate test that names `TSL-E305`, records with no tag, `exact.ts` or `call-flows`, and `vitest-projects`, `scale-bound`, `pipeline`) → exit 0, 3715 passed.
+- Baseline-only: no full check run.
+- Mutants (on `nil-key-at-open-union`, `deep-flow-relations` and `flow-relations-below` of front; mutation → killing rows, at most four), 77 killed:
+  - below: fields by type only → recursiveBelow, twoFields, fieldBelow, argumentBelow
+  - below: elements by type only → elementBuilt, memberBuilt, membersApart, elementsOfBuilt
+  - below: result by type only → returnedBuild, returnedBelow, generated
+  - below: first writer only → secondWriterAlike, elseWriterAlike, copiedAlike, textAlike
+  - below: last writer only → firstWriterAlike, variantByType
+  - visit without origins → sameBelow, sameBelowOrNone, sameBelowBesideText, sameBelowInList
+  - visit: every build is one → twoFields
+  - option target drops origins → sameBelowOrNone, leftOutOrNone, leftOutInArms, leftOutTagged
+  - cond: then only → lastArm, sameBelowOrNone, choiceBelow, castBelow
+  - cond: else only → firstArm, taggedArm, returned, takesEither
+  - cond by type → sameBelowOrNone, leftOutOrNone, leftOutInArms, leftOutTagged
+  - logic: left only → secondDefault
+  - logic: right only → defaultBelow
+  - logic by type → defaultFull
+  - record builds by type → mergedAtUnion, copiedAtUnion, copiedRequired, sameBelow
+  - array builds by type → elementBuilt, memberBuilt, membersApart, elementsOfBuilt
+  - lambda by type → returnedBuild, returnedBelow, generated, takesCallback
+  - when: then only → mergedElse, firstWriterAlike, elseWriterAlike, writtenOverOnce
+  - when: else only → merged, mergedAtUnion, copiedAtUnion, firstArm
+  - order not reversed → secondWriterAlike, elseWriterAlike, copiedAlike, textAlike
+  - update without its base → copied, copiedOrNone
+  - update: base after its fields → updatedOver
+  - type nil ignored → local, param, nullKey, maybe
+  - type nil always → copiedRequired, copiedUnion
+  - written nil ignored → literal, shorthand, merged, mergedAtUnion
+  - written nil always → mergedAtUnion, copiedAtUnion, copiedRequired, sameBelow
+  - records beside primitives ignored → besideTextBelow, textAlike
+  - nilKey: origins ignored → sameBelow, sameBelowOrNone, sameBelowBesideText, sameBelowInList
+  - nilKey: type ignored → variantsByType
+  - tuple: place ignored → membersApart, tuplesApart
+  - tuple: place past a spread → memberAfterSpread
+  - items: first only → secondElementAlike, joined, elementsSpreadAlike, pushedBelow
+  - items: last only → firstElementAlike
+  - items: spread shows nothing → elementsSpreadAlike
+  - elements of an array type: place's → element, sameBelowInList, elementsSpread, elementsSpreadAlike
+  - elements of a tuple type: none → memberSpread
+  - result of a type: none → functionResult
+  - returns: none → returned, returnedInBody, firstReturn, lastReturn
+  - returns: first only → lastReturn
+  - returns: last only → firstReturn
+  - nilKeyBuilt silent → mergedAtUnion, copiedAtUnion, copiedRequired
+  - nil: last writer only → lastArm, firstWriterAlike, choiceBelow, writtenOverOnce
+  - nil: first writer only → firstArm, taggedArm, secondWriterAlike, elseWriterAlike
+  - props are not certain → overriddenInside, writtenOverBelow, updatedOver
+  - when: one arm is certain → firstWriterAlike, writtenOverOnce
+  - spread writes nothing → copied, copiedAtUnion, copiedRequired, copiedAlike
+  - primitive union target drops origins → sameBelowBesideText, besideTextBelow, leftOutBesideText, textBelow
+  - tagged target drops origins → variantBelow, variantsApart, variantsByType
+  - tagged source drops origins → leftOutTagged
+  - tagged target: every origin → variantsApart
+  - tags: inverted → variantsAlike, variantsApart
+  - tags written ignored → variantsApart
+  - cast by type → forced, castBuild
+  - cast: the type below it → castName
+  - cast: a nil below it is the type → forced
+  - call: first reading by type → valuesOf, pushedFull, pushedFullBelow, joinedFull
+  - call: extCall operands ignored → valuesOf, pushedFull, pushedFullBelow, joinedFull
+  - call: libCall operands ignored → generated
+  - call: argument by type → valuesOf, pushedFull, pushedFullBelow, joinedFull
+  - call R1 by type → valuesOf, pushedFull, pushedFullBelow, joinedFull
+  - call R2 parts by type → takesEither
+  - call R4 by type → joinedFull, joinedBelow, takesList, takesListOfPair
+  - call R5 tuple by type → takesPair
+  - call R5 array by type → takesPairOfList
+  - call R6 result by type → takesCallback
+  - call R7 property by type → takesProperty
+  - call R1 declared field by type → takesDeclared
+  - call R7 index by type → valuesOf, valuesFull, takesIndexed
+  - tags: unknown is another → variantByType
+  - tags: none written is no tag → variantByType
+  - call: second reading by type → frozen
+  - call: any operand → generatedFrom
+  - option source drops origins → castOption
+  - items: spread by type → eitherSpread
+  - other elements: none → takesIterable
+  - props certain not passed on → writtenOverByArmsBelow
+  - when: never certain → writtenOverByArmsBelow
+  - Survivors, each equivalent: `elements of a tuple type: place ignored` (the member's own type is asked too, and it is that of the place); `primitive union source drops origins` (such a union has a primitive member, which is refused at a record anyway); `tags: unknown written ignored` (a member of a tagged union has a literal tag); `call: another start` and `call: another end` (two arguments of one call share neither).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Deviations: touches +`packages/front/src/lower/call-flows.ts` on `main` before the edit (059e0a54c). `wf192` ran no package suite (§9.2: the reviewer's).
+- Open: T-P6-344 (filed, 39bb3bd6f): the list a callback of `map` builds, and `new Map([[k, build]])`, are known by the type of the call and refused; `main` extracted them. The catalogue has no fact for it, so it is another cause. `writtenOver` (`{ a: 0, ...(c ? { b } : {}), b: "x" }`) is extracted and then has no translation (`TSL-E512`, located), as on `main`.
