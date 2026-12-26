@@ -1201,6 +1201,12 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
     }
   })
 
+  reads("a settle is charged from its own start, not from when the runner first asks: a timer that uses half as much again as its budget is a fault", async () => {
+    const runner = start({ isolation: "per-call" })
+    expect(values(await runner.run([call("burnCpuT", 1600)]))).toEqual([7])
+    expect(runner.faults()).toEqual([{ message: "the module's own pending timer or request blocked the worker for more than 1040 ms while the runner waited for it after a call returned", afterCall: -1 }])
+  })
+
   reads("a call that blocks for ever without the processor ends at the second limit as `starved`, and the next call runs on a fresh worker", async () => {
     const runner = start({ patienceMs: 500 })
     const outs = await watched(runner.run([call("parkedForEver"), call("countCall")]), "parkedForEver")
@@ -1238,6 +1244,28 @@ describe("a worker that gets no processor time is no fault of the module (T-P6-2
     const runner = start({ timeoutMs: 1000 })
     expect(await runner.run([asyncCall("burstsThenPark", 200, 100, 1500)])).toMatchObject([{ k: "returned", value: 200 }])
     expect(runner.faults()).toEqual([])
+  })
+
+  reads("a beat counts the processor time or the wait, whichever is more, never both", async () => {
+    // 40 bursts of 20 ms with a beat after each: at most about 20 ms a beat, 800 of the budget of 1000, on any machine. Both added up would be 1600.
+    const runner = start({ timeoutMs: 1000 })
+    expect(await runner.run([asyncCall("manyBurstsThenPark", 40, 20, 1500)])).toMatchObject([{ k: "returned", value: 40 }])
+    expect(runner.restarts).toBe(0)
+  })
+
+  reads("a reading that fails says nothing about the call: it is asked again, and the call is not blamed", async () => {
+    const proto = Worker.prototype as unknown as CpuWorker
+    const real = proto.cpuUsage!
+    let asked = 0
+    proto.cpuUsage = () => { asked += 1; return Promise.reject(new Error("no reading")) }
+    try {
+      const runner = start()
+      expect(values(await runner.run([call("parked", 1500)]))).toEqual([1500])
+      expect(asked).toBeGreaterThan(0)
+      expect(runner.restarts).toBe(0)
+    } finally {
+      proto.cpuUsage = real
+    }
   })
 
   reads("the processor time an async call uses between its waits is counted in full: it ends as a timeout, not as `starved`", async () => {
