@@ -280,7 +280,8 @@ admitted, and emitted as a rebinding of that local (`out.push(x)` is `out := out
 or a `try`'s state like any assigned local), when all of these hold:
 
 - the call is a statement (its result is not used) and its member is one of `Array#push` (on a local
-  whose type is an array: a tuple is no builder, §1), `unshift`, `pop`, `shift`, `splice` (T-P2-139, with the arguments *The splice rebinding* states),
+  whose type is an array: a tuple is no builder, §1), `unshift`, `pop`, `shift`, `splice` (T-P2-139,
+  with the arguments *The splice rebinding* states),
   `Map#set`, `delete`, `clear`, `Set#add`, `delete`, `clear` (the members whose update the value
   model has: `sort`, `reverse`, `fill`, `copyWithin` and every other writer stay `TSL-E313`);
 - the local is declared in a frame's own body, by a `let`/`const` initialised with writable
