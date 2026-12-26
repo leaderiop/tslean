@@ -12,6 +12,8 @@ depends_on: [T-P6-363]
 human_gate: null
 touches:
   - "packages/translate/test/convert.test.ts"
+  - "packages/translate/test/support/conversion-rows.ts"
+  - "packages/translate/test/convert-parity-end-to-end.test.ts"
   - "packages/translate/test/cross-module-ref.test.ts"
   - "packages/translate/test/date-intl-model.test.ts"
   - "packages/translate/test/date-local-time.test.ts"
