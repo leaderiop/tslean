@@ -179,7 +179,7 @@ describe("a record that a type predicate claims is another kind of value (T-P6-2
     return outcome.status === "emitted" ? bodyLines.join("\n") : outcome.detail
   }
   const fn = { k: "fn", params: [{ k: "num" }], result: { k: "num" }, throws: null }
-  const lib = (model: string): unknown => ({ k: "lib", model, args: [] })
+  const lib = (model: string, ...args: readonly unknown[]): unknown => ({ k: "lib", model, args })
   const es = (name: string): unknown => ({ k: "opaque", origin: { k: "lib", name } })
 
   it("is the container that is stored where it is claimed to be a function", () => {
@@ -192,7 +192,7 @@ describe("a record that a type predicate claims is another kind of value (T-P6-2
   })
 
   it("is as it is where it is claimed to be another value the model does not see into, and refused where that one has a carrier of its own", () => {
-    const [any, error, date, regExp, option] = [lib("lib:ts/__type#type"), es("es/Error"), es("es/Date"), es("es/RegExp"), { ...lib(OPTION), args: [{ k: "num" }] }]
+    const [any, error, date, regExp, option] = [lib("lib:ts/__type#type"), es("es/Error"), es("es/Date"), es("es/RegExp"), lib(OPTION, { k: "num" })]
     for (const [held, claimed] of [[any, lib("lib:ts/Handle#type")], [any, error], [error, es("es/TypeError")], [lib("pkg:a/M#A"), lib("pkg:a/M#B")]]) expect(read(held, claimed), JSON.stringify(claimed)).toBe("return x")
     const handle = lib("lib:ts/Handle#type")
     expect(read(any, handle, undefined, { k: "option", some: handle, none: "undef" })).toBe("return (some x)")
@@ -201,6 +201,6 @@ describe("a record that a type predicate claims is another kind of value (T-P6-2
     expect(read(error, date)).toContain(taken("es/Error", "es/Date"))
     expect(read(any, regExp)).toContain(taken(ANY, "es/RegExp"))
     expect(read(date, regExp)).toContain(taken("es/Date", "es/RegExp"))
-    expect(read(option, { ...lib(EFFECT), args: [{ k: "num" }, { k: "num" }, { k: "num" }] })).toContain(taken(OPTION, EFFECT))
+    expect(read(option, lib(EFFECT, { k: "num" }, { k: "num" }, { k: "num" }))).toContain(taken(OPTION, EFFECT))
   })
 })
