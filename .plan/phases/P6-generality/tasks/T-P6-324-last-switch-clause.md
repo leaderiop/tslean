@@ -110,3 +110,4 @@ The last clause is tested like the others.
 - Rebase: `spec/README.md` (entry kept above the others, revision bumped again) and `fixtures/README.md` (both rows kept), append-only.
 - R4: no regenerated artifact listed; none changed.
 - Baseline-only: yes (no failing test). Full check: deferred to the sentinel (§9.2).
+- After `main` moved again (T-P6-315 and plan commits; nothing in front, tsir or translate): `spec/README.md` conflict resolved the same way (revision 1.423); typecheck, `check-plan`, `--touches-diff`, the spec checks, the static steps, the source guards, `vitest-projects`, the task's two test files and the digest of `verify.test.ts` → exit 0. The commits after that are plan-only.
