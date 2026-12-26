@@ -3,12 +3,12 @@ id: T-P6-218
 title: "A list or object literal that holds an `unknown` value is refused at a place typed `unknown` or `unknown[]`"
 phase: P6
 lane: front
-status: claimed
+status: blocked
 owner: wf189-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
 priority: normal
-depends_on: [T-P6-204]
+depends_on: [T-P6-204, T-P6-208]
 human_gate: null
 touches:
   - "packages/front/src/lower/unknown-uses.ts"
@@ -81,3 +81,7 @@ The arguments packed for a rest parameter are such a list (review of T-P6-204). 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T10:36Z · wf189-impl-T-P6-218 · claimed → blocked
+- Everything is done on the branch but one entry of `packages/front/test/support/lower-panic-sweep.ts`: an earlier target of the panic sweep now reads the parent at the lines `flag-dependent-types` alone reached, so its `parentOf` entry leaves the list. T-P6-208 holds the file.
+- Unblocked when T-P6-208 is `done`. The owner stays and waits for it.

@@ -44,6 +44,13 @@ let y = xs[0]; y = xs[1]; return show(y)                      // the same
 
 `const y: unknown = x` and `let y: unknown = x` are accepted, and so is `y = s` with `s: string`. With `noUncheckedIndexedAccess` off, `o = { v: ss[0] }` and `f = () => ss[0]` (`f: () => unknown`) with `ss: string[]` are refused by the same line: since T-P6-217 what holds the element is typed by the place.
 
+A literal assigned to such a place is typed by its own members, not by the place (added 2026-12-26 by wf189-impl-T-P6-218, which types a literal by its place at a declaration, an argument and a return):
+
+```ts
+let o: unknown = 1; o = { v: 1 }; return show(o)              // TSL-E512 "an opaque type has no conversion"
+let o: unknown = 1; o = [1, "a"]; return show(o)              // the same
+```
+
 After a nil test of the element, `y = xs[0]` is accepted today, read at `{}`: `atUnknownPlace` leaves an assignment out (`takesTheValue`) because the carrier would be refused here.
 
 ## Read first
