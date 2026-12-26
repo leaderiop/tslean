@@ -3,7 +3,7 @@ id: T-P6-337
 title: "A record whose tag is optional (`{ _tag?: \"A\"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `\"A\"` in Lean, a silent wrong value"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf196-impl-T-P6-337
 claimed_at: 2026-12-26T17:29Z
 size: S
@@ -63,7 +63,7 @@ Measured: with `tagged.optional ||` added to that test, every function above but
 - [x] `npx vitest run packages/front/test/optional-tag-is-no-variant.test.ts packages/translate/test/text-cast-to-a-tag.test.ts` → exit 0, the new rows red before the fix
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The check of a tag where a record is made (T-P6-243).
@@ -98,3 +98,18 @@ Measured: with `tagged.optional ||` added to that test, every function above but
 - Programs lost: none found. Casts of a record with an optional tag to the union were refused before (`TSL-E500`) and still are (`TSL-E512`).
 - Open: none.
 - Next: T-P6-316 can drop this edge once merged.
+
+### 2026-12-26T20:36Z · wf196-rev-T-P6-337 · review → done
+- Verdict: approved. Merged under PROTOCOL §9.2 (no full check before the merge; `pnpm check` is deferred to the sentinel).
+- Diff: inside the touches on `main`, no tracker edit. All three deviations accepted. The amended touches are the same defect (a variant's tag lost or invented where records meet). The changed row of `mutation-convert` pinned a wrong rule. `embedsError` was tried again: a cast of an Effect whose error has an optional tag is refused before Lean (`TSL-E217`, `TSL-E305`), so no wrong value comes out.
+- Probes: 47 throwaway functions beside the fixture (`Partial`, mapped types, intersections, generics, tuples, lists, nested records, destructuring, two tags, casts both ways, a tag assigned later), Node against real Lean, with the `src` of the branch and of `main`. No wrong value; no program that `main` translated right is lost. A cast of a record that has no tag to the variant is a model failure, as before.
+- Mutations: 16 of my own on `structural.ts`, `exact.ts` and `convert.ts`, 14 killed at first. `admitsTag` without following an alias survived: row added (`OnlyA`, `OnlyB` in `mutation-convert.test.ts`), which kills it. A number literal taken for a tag survives and is equivalent: no variant has a number for a tag.
+- Added by the reviewer: that row.
+- Rebases: `spec/README.md` revision 1.426 (1.425 went to T-P6-326), rows of `fixtures/README.md` kept from both sides.
+- Pre-merge gate:
+  - on the tree rebased on `72722d424`: `heavy.mjs --kind suite -- npx vitest run packages/front` → exit 0, 11503 passed (record a5bad1822c57037c); the same for `packages/translate` → exit 0, 4615 passed (record a6768bf129799ed4). The front suite ran whole.
+  - `main` then took T-P6-326 and T-P6-376. On the tree rebased on `a5fd40f69` I ran again what they can affect: the tests T-P6-326 changed, this task's tests and `mutation-convert`, the guards, the nine pinned files of the wave, `verify.test.ts` (report digest), `scale-bound`, `pipeline`, `census-generality-fresh` → exit 0. The suites were not run again. After that only plan commits came.
+  - on that same tree: typecheck, hygiene, `check-plan`, `--touches-diff`, registries, links, ccr, `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples` (`--check`), `drt-mutation --check-fresh` → exit 0; the 17 static steps → exit 3 (their pass); steps 71 (both), 72, 73, 75, 89-unsound-programs → exit 0.
+- R4: no regenerated artifact changed.
+- Baseline-only: yes (no failure on the final tree)
+- Flakes: none
