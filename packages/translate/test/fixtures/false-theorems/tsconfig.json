@@ -1,0 +1,17 @@
+{
+  "extends": "../unsound-programs/tsconfig.json",
+  "include": [
+    "src",
+    "../unsound-programs/src/lib.ts",
+    "../unsound-programs/src/h12.ts",
+    "../unsound-programs/src/h23.ts",
+    "../unsound-programs/src/n01.ts",
+    "../unsound-programs/src/r3.ts",
+    "../unsound-programs/src/r6.ts",
+    "../unsound-programs/src/r7.ts",
+    "../unsound-programs/src/r8.ts",
+    "../unsound-programs/src/s03.ts",
+    "../unsound-programs/src/s06.ts",
+    "../unsound-programs/src/z1.ts"
+  ]
+}

@@ -219,7 +219,7 @@ variable [UnsoundPrograms.Reply]`
 
 /** A file as a part of the one text: its imports are above, and so is its `open TsLean`. (Lean searches every open namespace for each
  * name, so 700 repeated commands cost three times the rest.) */
-const part = (text: string): string => text.split("\n").filter((l) => !l.startsWith("import ") && l !== "open TsLean").join("\n")
+export const part = (text: string): string => text.split("\n").filter((l) => !l.startsWith("import ") && l !== "open TsLean").join("\n")
 
 /** External.lean with a definition in place of each `opaque`. The name of the constant is one of the things its answer depends
  * on: two constants may differ. */
@@ -241,9 +241,9 @@ export function answeredExternals(text: string): string {
 
 const oracleFile = (file: string): string => file.replace(/\.lean$/, "/Oracle.lean")
 
-/** The program as one Lean text: the emitted files in the order of their imports, then the runs. */
-export function leanText(extracted: Extracted, runs: readonly Run[]): string {
-  const { translation } = extracted
+/** The emitted files that `needed` (names of modules of the suite) reach, as parts of one Lean text, in the order of their
+ * imports. `externals` makes the text of External.lean, and `prelude` stands before it. */
+export function emittedText({ translation }: Extracted, needed: readonly string[], externals: (text: string) => string, prelude = ""): { readonly text: string; readonly files: readonly string[] } {
   const { root, files } = translation
   const byLean = new Map([...translation.modules.values()].map((m) => [m.lean, m]))
   const order: string[] = []
@@ -256,22 +256,17 @@ export function leanText(extracted: Extracted, runs: readonly Run[]): string {
     order.push(m.file)
   }
   // A module that no run needs is left out.
-  for (const r of runs) visit(translation.modules.get(pathOf(translation, r.file))!.lean)
+  for (const file of needed) visit(translation.modules.get(pathOf(translation, file))!.lean)
+  const text = ["import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean", part(files[`${root}/Shapes.lean`] ?? ""), prelude, externals(files[`${root}/External.lean`]!), ...order.map((f) => part(files[f]!))].join("\n")
+  return { text, files: order }
+}
+
+/** The program as one Lean text: the emitted files, then the runs. */
+export function leanText(extracted: Extracted, runs: readonly Run[]): string {
+  const emitted = emittedText(extracted, runs.map((r) => r.file), answeredExternals, REPLIES)
   // A module with no function has no oracle.
-  const oracles = order.map((file) => files[oracleFile(file)]).filter((text) => text !== undefined)
-  return [
-    "import TsLean",
-    "import TsLean.Value",
-    "import TsLean.Oracle",
-    "open TsLean",
-    part(files[`${root}/Shapes.lean`] ?? ""),
-    REPLIES,
-    answeredExternals(files[`${root}/External.lean`]!),
-    ...order.map((f) => part(files[f]!)),
-    ...oracles.map(part),
-    ...runs.map((r) => runLine(extracted, r)),
-    "",
-  ].join("\n")
+  const oracles = emitted.files.map((file) => extracted.translation.files[oracleFile(file)]).filter((text) => text !== undefined)
+  return [emitted.text, ...oracles.map(part), ...runs.map((r) => runLine(extracted, r)), ""].join("\n")
 }
 
 function runLine({ translation, declaration }: Extracted, run: Run): string {

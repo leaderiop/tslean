@@ -307,6 +307,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/union-logical-if-decidable.test.ts",
   "packages/translate/test/union-value-binding-type.test.ts",
   "packages/translate/test/unsound-programs.test.ts",
+  "packages/translate/test/false-theorems.test.ts",
   "packages/translate/test/variant-cast.test.ts",
   "packages/translate/test/variant-shape-collision.test.ts",
   "packages/translate/test/predicate-intersection-narrowing.test.ts",
@@ -390,6 +391,7 @@ export const SPAWNING_TESTS = [
   "tests/tsl-census-e2e.test.ts",
   "tests/tsl-census-readonly.test.ts",
   "tests/v0-non-null-index-read.test.ts",
+  "tests/unsound-programs-open-tasks.test.ts",
 ]
 
 /**

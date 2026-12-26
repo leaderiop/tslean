@@ -3,7 +3,7 @@ id: T-P6-310
 title: "The false theorems of the study must fail to be proved, on every commit"
 phase: P6
 lane: lean
-status: claimed
+status: in-progress
 owner: wf196-impl-T-P6-310
 claimed_at: 2026-12-26T16:15Z
 size: M
