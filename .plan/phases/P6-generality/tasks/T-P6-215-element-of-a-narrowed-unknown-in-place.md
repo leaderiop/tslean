@@ -3,12 +3,12 @@ id: T-P6-215
 title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value"
 phase: P6
 lane: front
-status: blocked
-owner: wf177-impl-T-P6-215
-claimed_at: 2026-12-25T18:16Z
+status: claimed
+owner: wf184-impl-T-P6-215
+claimed_at: 2026-12-26T02:30Z
 size: S
 priority: normal
-depends_on: [T-P6-206]
+depends_on: [T-P6-206, T-P6-217, T-P6-237]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
@@ -42,6 +42,9 @@ touches:
   - ".reports/tsl/census/generality/**"
   - "packages/front/test/fixtures/unknown-holder-panic/input.ts"
   - "fixtures/README.md"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/translate/test/present-by-claimed-intersection.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
