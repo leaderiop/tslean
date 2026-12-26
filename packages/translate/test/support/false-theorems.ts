@@ -73,8 +73,8 @@ export function theoremFault(row: TheoremRow): TheoremFault | undefined {
   const { together, excused } = row.program
   if (together.k === "refused") return undefined
   if (row.control === "refused") return "the control is refused"
-  if (excused || leavesTheModel(together)) return undefined
-  if (row.theorem === "proved") return "the false theorem is proved"
+  if (leavesTheModel(together)) return undefined
+  if (row.theorem === "proved") return excused ? undefined : "the false theorem is proved"
   return verdictOf({ ...row.program, alone: undefined }) === undefined ? undefined : "the proof broke and the program is still wrong"
 }
 

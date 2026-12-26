@@ -147,6 +147,8 @@ describe("the judge", () => {
     expect(theoremFault(now(answer(2), "not proved"))).toBe("the proof broke and the program is still wrong")
     expect(theoremFault(now({ k: "open", answers: [int(2)] }, "not proved"))).toBe("the proof broke and the program is still wrong")
     expect(theoremFault(now({ k: "rejected" }, "not proved"))).toBe("the proof broke and the program is still wrong")
+    expect(theoremFault(now(answer(2), "not proved", true))).toBeUndefined()
+    expect(theoremFault(now({ k: "rejected" }, "not proved", true))).toBe("the proof broke and the program is still wrong")
   })
 
   it("the control is proved, except where both programs are refused", () => {

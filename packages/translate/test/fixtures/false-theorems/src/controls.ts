@@ -30,8 +30,8 @@ export function keysSame(): boolean { const p: P = { a: 1, b: 2 }; const q: P = 
 export function functionTextSame(): boolean { return inc1.toString() === inc2.toString() }
 export function frozenSame(): boolean { const b: Q = Object.freeze({ a: 1 }); return Object.isFrozen(b) === Object.isFrozen(b) }
 export function hasOwnSame(): boolean { const o: OU = { a: 1 }; const p: OU = { a: 1 }; return Object.hasOwn(o, "a") === Object.hasOwn(p, "a") }
-export function missingOf(): number { const xs: number[] = [1, 2]; let n = 0; for (const x of xs) if (x === undefined) n++; return n }
-export function everyNumber(): boolean { return [1].every((x) => typeof x === "number") }
+export function missingOf(): number { const xs: string[] = Array.from("ab"); let n = 0; for (const x of xs) if (x === undefined) n++; return n }
+export function everyText(): boolean { return Array.from("ab").every((x) => typeof x === "string") }
 export function ownAcrossCall(f: (n: number) => void): boolean { const o = { v: 1 }; const a = o.v; f(1); return o.v === a }
 export async function ownAcrossAwait(): Promise<number> { const o = { v: 1 }; const a = o.v; await tick(); return o.v - a }
 export async function constAcrossAwait(): Promise<number> { const a = zero; await tick(); return zero - a }

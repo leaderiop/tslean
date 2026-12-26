@@ -1,6 +1,7 @@
 // The false statements that Lean proved on 2026-12-26, each with its proof (T-P6-310), and the values that were wrong the same
-// way. No import of a program here: the type check of the package reads this file, and the programs have their own. In a claim `$r` is the run; in a proof `$f` is the emitted function, `$module`
-// the namespace of its module and `$claim` the claim about `r`.
+// way. No import of a program here: the type check of the package reads this file, and the programs have their own.
+// In a claim `$r` is the run; in a proof `$f` is the emitted function, `$module` the namespace of its module and `$claim` the
+// claim about `r`.
 
 export interface Theorem {
   readonly id: string
@@ -46,13 +47,10 @@ const ANY_CALLBACK = `by
   simp only [run_bind]
   rcases run (f _) with _ | (_ | _) <;> simp [run_pure, JsNum.strictEq]`
 
-/** Whatever list the external answers, no element of it is found to be no number. */
+/** Whatever list the external answers, no element of it is found to be of another type. */
 const ANY_LIST = `by
   unfold $f
-  try dsimp only
-  first
-    | (refine sat_bind (fun r => $claim) _ _ ?_ ?_ fun _ => ?_ <;> simp [everyM_const, foldl_same]; done)
-    | simp [everyM_const, foldl_same]`
+  refine sat_bind (fun r => $claim) _ _ ?_ ?_ fun _ => ?_ <;> simp [everyM_const, foldl_same]`
 
 /** `map` gives equal elements equal results. */
 const EQUAL_ELEMENTS = `by
@@ -91,8 +89,8 @@ export const THEOREMS: readonly Theorem[] = [
   { id: "frozen", program: "s06.ts#frozenEq", claim: NEVER_FALSE, proof: EQUAL_CALLS, control: { name: "frozenSame" } },
   { id: "own_undefined", program: "r6.ts#k8", claim: NEVER_FALSE, proof: EQUAL_CALLS, control: { name: "hasOwnSame" } },
   // S9: `Array.from` of a length
-  { id: "array_from", program: "r6.ts#f1", claim: "∀ v, $r = some (.ok v) → v = .int 0", proof: ANY_LIST, control: { name: "missingOf" } },
-  { id: "array_from_every", program: "r8.ts#p3", claim: NEVER_FALSE, proof: ANY_LIST, control: { name: "everyNumber" } },
+  { id: "array_from", program: "r6.ts#f1", claim: "∀ v, $r = some (.ok v) → v = JsNum.int 0", proof: ANY_LIST, control: { name: "missingOf" } },
+  { id: "array_from_every", program: "r8.ts#p3", claim: NEVER_FALSE, proof: ANY_LIST, control: { name: "everyText" } },
   // S10, S11 and S12: a read after code of somebody else
   { id: "callback_write", program: "r6.ts#g2 called", claim: NEVER_FALSE, over: { ...f("JsNum"), args: "{ v := .int 1 } f" }, proof: ANY_CALLBACK, control: { name: "ownAcrossCall", over: f("JsNum"), given: [() => {}] } },
   { id: "await_param", program: "z1.ts#za called", claim: number(0), over: { binders: "", args: "{ v := .int 1 }" }, proof: COMPUTED, control: { name: "ownAcrossAwait" } },
