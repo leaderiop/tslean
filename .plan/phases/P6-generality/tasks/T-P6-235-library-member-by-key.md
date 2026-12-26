@@ -3,7 +3,7 @@ id: T-P6-235
 title: "`xs[\"length\"]`, `s[\"length\"]` and `set[\"size\"]` are extracted as index reads at a string: the emitted Lean does not elaborate"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf190-impl-T-P6-235
 claimed_at: 2026-12-26T07:16Z
 size: S
@@ -56,9 +56,9 @@ export function z(x: Set<string>): number { return x["size"] }    // extracted: 
 2. Lower the read by one rule for both spellings, not a second list of members. A form the model does not hold is refused where it stands.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/library-member-by-key.test.ts packages/translate/test/library-member-by-key.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each admitted form
-- [ ] The goldens and corpus checks exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/library-member-by-key.test.ts packages/translate/test/library-member-by-key.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each admitted form
+- [x] The goldens and corpus checks exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -66,3 +66,27 @@ export function z(x: Set<string>): number { return x["size"] }    // extracted: 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T10:55Z · wf190-impl-T-P6-235 · in-progress → review
+- Did: took the task over from wf188-impl-T-P6-235 (its wave ended with the reboot of 2026-12-26). The uncommitted edit of `lower/expr.ts` in the worktree was its mutant M19, undone.
+- The rule: `lowerPropertyAccess` and `lowerElementAccess` share `lowerMemberRead`. Of a value of the library, a key the program fixes is the text of a number (`xs["0"]` is `xs[0]`, `"-1"`, `"0.5"` too) or the name of a member, which is looked up in the receiver's type and judged as with a dot: same emission, same refusal, same reason. A text the program does not fix (a parameter, a `let`, `"length" | 0`), one whose value is not its type's, and one that names no member (`"NaN"`, `"-0"`) are refused TSL-E214 at the key. `Math["PI"]` and `Number["MAX_SAFE_INTEGER"]` are the constants. Records, plain objects and `unknown` values keep their own rule.
+- Changed pins: `error-constructors` (`readName` names the member), `field-added-by-predicate` (the reason is that of the dot), `unknown-element-is-array` (`stringKey`, `t["0"]` of a `[unknown, string]`, was refused TSL-E100 and now reads as `t[0]`; `typedKey` holds the refused form).
+- Removed: three `out.lean` files a probe had left in the fixtures.
+- Acceptance (final tree, on main 2c707ff22):
+  - `npx vitest run packages/front/test/library-member-by-key.test.ts packages/translate/test/library-member-by-key.test.ts` → exit 0, 39 passed; red with `lower/expr.ts` and `origin.ts` of main
+  - `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, `gen-loop-examples.mjs --check` → exit 0, no file changed
+  - `pnpm check` exits 0: deferred to the sentinel (§9.2)
+- Affected files: 64 test files (keys, elements, indexes, `lower*`, panics, origins, guards, `mutation-expr-s*`, translate `*key*`, cli `pipeline` and `scale-bound`) → 1765 passed, 1 failed: `tests/vitest-projects.test.ts` (b)+(c) timed out at 30 s under load (loadavg 48 over 5 min); alone → exit 0, 7 passed.
+- Cheap gates: `pnpm typecheck:packages`, `check-front-hygiene.mjs`, `check-plan.mjs`, `check-plan.mjs --touches-diff T-P6-235` → exit 0; `run-check.mjs --step` 10 11 12 13 60 65 70 71-census-freshness 71-tsir-determinism 73 74 77 79 82 83 84 85 86 → exit 0; 66, 67, 72 → ok on the tree before the last rows.
+- Mutations (each applied alone, then undone; killed by `library-member-by-key` of front unless named):
+  - constants: no constant by key; key not compared with its type → `claimedGlobal`
+  - which receivers: nils kept; a string enum, a union of primitives, a plain object taken for the other kind → the pairs, `either`, `plainAt`; `unknown` as a library value → `lower-expr`, `unknown-*`; a refused type → `anyKey`
+  - key as text: none seen, literal union, mixed union, refused type → `typedKey`…, `typedIndexes`, `mixedKey`, `anyIndex`; key returned unchecked → `letKey`; key not compared with its type → `claimedKey`
+  - text of a number: `NaN` → `noMember`; any numeric text → `"01"`; left a text; every text a member; union index as written; library index as written; the library's rule for every receiver → the pairs, `plainAt`
+  - the member: detached method; no member; added member not looked up; name not used for a `Map`; `resolveOrigin` ignores the member; `?.` dropped; opaque value without the name; read as an element → `method`…, `noMember`, `added`…, `setKey`, `date`, the pairs, `pattern`
+  - `tupleMemberType` without the text of an index → `absentKey`, `deepKey`
+  - survivor, equivalent: `typeof key !== "object"` dropped in `lowerLibraryIndex`. The compiler needs it for `key.why`; a string key that arrives there has returned as a number, and a number key typed as a text needs `1 as unknown as "0"`, refused TSL-E101 (probed).
+- Probed and in parity with the dot: writes (`xs["0"] = v`, `xs["length"] = n`, compound; TSL-E314 for both), guards that mix `x["0"]` and `x[0]`, `typeof`, `!`, `satisfies`, chains, constants of modules. `new WeakSet()["has"]` is refused for its receiver, with a dot for the detached method: both refused.
+- hub packages/front/src/lower/expr.ts: clean (against tsl/T-P6-218-literal-of-unknown-values; its conflicts are its own task file and the append-only fixtures/README.md).
+- baseline-only: not measured (no full check, §9.2). full-check: deferred.
+- Open: a built-in method CALLED by a key (`xs["join"](",")`, `Math["floor"](x)`) stays refused TSL-E213, another path of resolution: filed as T-P6-290.
