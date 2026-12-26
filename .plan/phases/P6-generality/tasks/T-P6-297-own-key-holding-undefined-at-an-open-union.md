@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/nil-key-at-open-union.test.ts"
+  - "packages/front/test/fixtures/nil-key-at-open-union/**"
   - "packages/translate/test/nil-key-at-open-union.test.ts"
   - "packages/translate/test/fixtures/nil-key-at-open-union/**"
   - "spec/README.md"
