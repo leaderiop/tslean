@@ -1,0 +1,51 @@
+---
+id: T-P6-381
+title: "`unifyAgainst` compares the same two types again for every member of a union: the inference of type arguments takes a time exponential in the depth of generic unions"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/front/src/mono.ts"
+  - "packages/front/test/type-arguments-inferred-once.test.ts"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-381 — the inference of type arguments, once per pair of types
+
+> **Filed 2026-12-26 by wf196-impl-T-P6-348**, found while measuring the other walks of `packages/front/src` for T-P6-348 (not its cause: that one was a yes/no search that forgot what it had read).
+
+## Goal
+The type arguments of a call are inferred in a time that grows with the number of pairs of types, not with the number of paths to them.
+
+## Why
+The chain of the task before this one and `function pick<T>(x: A0<T>, d: T): T` called as `pick(x, 1)`: 3 unions 3.6 s, 4 unions 36 s, 5 unions over 100 s (stopped). The profile of 4 unions gives `unifyAgainst` 19.9 s of 41 s (the mapping of the unions has the rest). `unifyAgainstFormalUnion` and the walk over the members of the actual union each copy the set `seen`, so what one member compared is compared again for the next.
+
+## Read first
+- `packages/front/src/mono.ts`: `unifyAgainst`, `unifyAgainstFormalUnion`, `reduceByMatchingMembers`
+- The handoff of T-CHK-43: each member is a fresh visit of the same formal on purpose, so the copies cannot simply go
+
+## Instructions
+1. Red first: the chain above, with a bound on the number of comparisons, not on the time.
+2. The answer of a comparison is not a yes or a no: it is the arguments it binds, and today it depends on what the path has seen and on the depth (`UNIFY_MAX_DEPTH`). Find a rule that depends on the two types alone (a pair of types met again binds what it bound), then keep its answer per pair.
+3. Show that every call of the corpus, of the generality projects and of the tests infers the same arguments as before, or say which change and why the new ones are those of TypeScript.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/type-arguments-inferred-once.test.ts` → exit 0, the new case red before the fix
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The mapping of the unions themselves.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
