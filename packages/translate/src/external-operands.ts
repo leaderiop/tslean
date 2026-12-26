@@ -3,7 +3,8 @@
  * (`lean/TsLean/External.lean`), so that the constant is never applied to a value whose encoding dropped something the
  * member reads, and gives the details a call fixes to the constant's name (`externals.ts`). */
 import type { TsirType } from "@ts-lean/tsir"
-import type { externalOperands, OperandCheck, OperandIndex, OperandLoss } from "@ts-lean/tsir/builtins"
+import type { externalOperands, ExternalCall, OperandCheck, OperandIndex, OperandLoss } from "@ts-lean/tsir/builtins"
+import { iteratedList } from "./expr.ts"
 import type { FixedDetails } from "./externals.ts"
 import { mangleIdent } from "./names.ts"
 import { refuse } from "./refusal.ts"
@@ -51,6 +52,8 @@ function checkTerm(check: OperandCheck, ctx: DeclarationScope): string {
       return parts(check.fields.map((f) => f.check), (value, i) => `${value}.${mangleIdent(check.fields[i]!.name)}`)
     case "option":
       return `(TsLean.External.${check.none === "both" ? "nilable" : "present"} ${term(check.some)})`
+    case "pairs":
+      return `(TsLean.External.each (TsLean.External.first ${term(check.first)}))`
     case "map":
       return `(TsLean.External.entries ${keyTerm(check.key, ctx)} ${term(check.value)})`
     case "set":
@@ -76,7 +79,7 @@ function keyTerm(check: OperandCheck, ctx: DeclarationScope): string {
 
 /** The operands `receiver` and `args` (their terms, evaluated) as the constant is applied to them, after the bindings that
  * stop the run at a value it may not be applied to: first the values, then the callbacks, which are run on them. */
-export function checkedOperands(ext: string, operands: Operands, terms: { readonly receiver: string | null; readonly args: readonly string[] }, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly receiver: string | null; readonly args: readonly string[] } {
+export function checkedOperands(call: ExternalCall, operands: Operands, terms: { readonly receiver: string | null; readonly args: readonly string[] }, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly receiver: string | null; readonly args: readonly string[] } {
   const bindings: string[] = []
   const bind = (base: string, applied: string): string => {
     const name = ctx.names.fresh(base)
@@ -85,7 +88,7 @@ export function checkedOperands(ext: string, operands: Operands, terms: { readon
   }
   const checkOf = (operand: Operands["args"][number] | undefined): OperandCheck => {
     if (operand === undefined) return { k: "none" }
-    if ("lost" in operand) return refuse("TSL-E500", `the external call \`${ext}\` has no emission: it may read ${LOST[operand.lost]}, which its Lean operand does not have (T-P6-293; the front end refuses it, TSL-E214)`)
+    if ("lost" in operand) return refuse("TSL-E500", `the external call \`${call.ext}\` has no emission: it may read ${LOST[operand.lost]}, which its Lean operand does not have (T-P6-293; the front end refuses it, TSL-E214)`)
     return operand.check
   }
   const isCallback = (check: OperandCheck): boolean => check.k === "calls" || check.k === "callsOn" || check.k === "folds"
@@ -94,11 +97,17 @@ export function checkedOperands(ext: string, operands: Operands, terms: { readon
   const checks = operands.args.map(checkOf)
   const values = checks.map((check, i) => value(check, terms.args[i]!))
   const at = (index: OperandIndex): string => (index === "receiver" ? receiver! : values[index]!)
+  /** What an iteration of the operand gives, as a list. The receiver of a member with a callback is an array. */
+  const listAt = (index: OperandIndex): string => {
+    if (index === "receiver") return receiver!
+    const type = call.args[index]!.type
+    return iteratedList(values[index]!, type.k === "lit" ? { k: "str" } : type)
+  }
   const args = checks.map((check, i) => {
     const f = values[i]!
-    if (check.k === "calls") return bind("callback", `TsLean.External.called${check.params} ${at(check.of)} ${f}`)
+    if (check.k === "calls") return bind("callback", `TsLean.External.called${check.params} ${listAt(check.of)} ${f}`)
     if (check.k === "callsOn") return bind("callback", `TsLean.External.calledOn${check.params} ${at(check.of)} ${f}`)
-    if (check.k === "folds") return bind("callback", `TsLean.External.folded${check.params} ${check.right} ${at("receiver")} ${at(check.init)} ${f}`)
+    if (check.k === "folds") return bind("callback", `TsLean.External.${check.init === null ? "reduced" : "folded"}${check.params} ${check.right} ${at("receiver")} ${check.init === null ? "" : `${at(check.init)} `}${f}`)
     return f
   })
   return { bindings, receiver, args }

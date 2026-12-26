@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs"
+import { beforeEach, describe, expect, it } from "vitest"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
+
+/** T-P6-293 (EL-COMP-013 §3): an external is one Lean constant applied to encoded operands. Where the encoding of an operand
+ * drops something the member may read, and neither the call nor the run has it, two calls with two results would be provably
+ * equal: the declaration is refused `TSL-E214`. The Lean side is `packages/translate/test/external-lossy-arguments.test.ts`. */
+const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+const DIR = "packages/front/test/fixtures/external-lossy-arguments"
+const FILE = `${DIR}/input.ts`
+
+const ZERO = "is a zero whose sign the program does not show, and the model has one zero"
+const KEYS = "holds an object with declared keys, and the model does not know which keys it has at run time nor their order"
+const OBJECT = "holds an object whose identity or state (frozen, sealed) the model does not have"
+const CODE = "holds a function, and the model does not have its text nor tell apart two functions it cannot run"
+const REFUSED: readonly (readonly [name: string, external: string, operand: string, loss: string])[] = [
+  ["zeroSign", "es/Number#prototype.toLocaleString", "its receiver", ZERO],
+  ["zeroSignOfArgument", "es/Math#atan2", "argument 1", ZERO],
+  ["keyOrder", "es/JSON#stringify", "argument 1", KEYS],
+  ["keyOrderIndented", "es/JSON#stringify", "argument 1", KEYS],
+  ["keyList", "es/ObjectConstructor#keys", "argument 1", KEYS],
+  ["heldKeyOrder", "es/JSON#stringify", "argument 1", KEYS],
+  ["absentKey", "es/ObjectConstructor#hasOwn", "argument 1", KEYS],
+  ["whichNil", "es/JSON#stringify", "argument 1", KEYS],
+  ["overwrites", "es/ObjectConstructor#assign", "argument 2", KEYS],
+  ["functionText", "es/Function#prototype.toString", "its receiver", CODE],
+  ["heldFunction", "es/Array#prototype.join", "its receiver", CODE],
+  ["frozen", "es/ObjectConstructor#isFrozen", "argument 1", OBJECT],
+  ["frozenList", "es/ObjectConstructor#isFrozen", "argument 1", OBJECT],
+  ["fractionKeys", "es/MapConstructor#groupBy", "argument 2", CODE],
+  ["optionalComparator", "es/Array#prototype.sort", "argument 1", CODE],
+  ["replacer", "es/JSON#stringify", "argument 2", CODE],
+]
+const ACCEPTED = [
+  "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed",
+]
+
+describe("an external over an operand whose encoding drops what it may read (T-P6-293)", () => {
+  const source = readFileSync(`${ROOT}/${FILE}`, "utf8")
+  let program!: Extraction["program"]
+  let outcomes!: Extraction["outcomes"]
+  beforeEach(async () => {
+    ;({ program, outcomes } = await extractCached(`${DIR}/tsconfig.json`, ROOT))
+  })
+  const outcomeOf = (name: string) => {
+    const o = outcomes.find((x) => x.decl === `v:${FILE}#${name}`)
+    return { status: o?.status, codes: o?.codes }
+  }
+
+  it.each(REFUSED)("%s: %s may read what %s loses, refused TSL-E214 at the call", (name, external, operand, loss) => {
+    expect(outcomeOf(name)).toEqual({ status: "refused", codes: ["TSL-E214"] })
+    const line = source.split("\n").findIndex((text) => text.startsWith(`export const ${name} =`)) + 1
+    const message = `line ${line}: \`${external}\` may read what the model drops from its operands: ${operand} ${loss}, so two calls with different results would be provably equal (T-P6-293)`
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E214" && d.message.endsWith(message))).toHaveLength(1)
+  })
+
+  it.each(ACCEPTED)("%s stays an opaque external", (name) => {
+    expect(outcomeOf(name)).toEqual({ status: "extracted", codes: [] })
+    const fn = program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
+    expect(JSON.stringify(fn)).toContain('"k":"extCall"')
+  })
+
+  it("every value of the fixture is in this file", () => {
+    const values = outcomes.filter((o) => o.decl.startsWith(`v:${FILE}#`)).map((o) => o.decl.split("#")[1])
+    expect(values.sort()).toEqual([...REFUSED.map(([name]) => name), ...ACCEPTED, "inc1", "inc2"].sort())
+  })
+})

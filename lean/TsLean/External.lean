@@ -80,6 +80,10 @@ def entries (key : JsKey → JsResult ε Unit) (value : α → JsResult ε Unit)
 def values (key : JsKey → JsResult ε Unit) (s : JsSet) : JsResult ε Unit :=
   each key s.entries
 
+/-- `check` on the first component of a pair (the key of an entry). -/
+def first (check : α → JsResult ε Unit) (entry : α × β) : JsResult ε Unit :=
+  check entry.1
+
 /-- One call the member may make of its callback, before the member runs: it
 leaves the model where the callback does, or where the callback has no result
 (JavaScript may never make this call). A thrown exception is an answer. -/
@@ -148,6 +152,26 @@ def folded3 (right : Bool) (xs : List α) (init : β) (f : β → α → JsNum �
   folded right xs init f fun f acc x i => f acc x i
 def folded4 (right : Bool) (xs : List α) (init : β) (f : β → α → JsNum → List α → JsResult ε β) :=
   folded right xs init f fun f acc x i => f acc x i xs
+
+/-- `folded` without a seed: the first element visited is one, and the callback is
+not called on it (ECMA-262 §23.1.3.24 step 6, §23.1.3.25 step 6). -/
+private def reduced (right : Bool) (xs : List α) (f : γ)
+    (call : γ → α → α → JsNum → JsResult ε α) : JsResult ε γ := do
+  match visited right xs with
+  | [] => pure ()
+  | (init, _) :: rest => fold (call f) rest init
+  pure f
+
+def reduced0 (right : Bool) (xs : List α) (f : Unit → JsResult ε α) :=
+  reduced right xs f fun f _ _ _ => f ()
+def reduced1 (right : Bool) (xs : List α) (f : α → JsResult ε α) :=
+  reduced right xs f fun f acc _ _ => f acc
+def reduced2 (right : Bool) (xs : List α) (f : α → α → JsResult ε α) :=
+  reduced right xs f fun f acc x _ => f acc x
+def reduced3 (right : Bool) (xs : List α) (f : α → α → JsNum → JsResult ε α) :=
+  reduced right xs f fun f acc x i => f acc x i
+def reduced4 (right : Bool) (xs : List α) (f : α → α → JsNum → List α → JsResult ε α) :=
+  reduced right xs f fun f acc x i => f acc x i xs
 
 @[simp] theorem kept_exact (a : α) : kept a (exact (ε := ε)) = pure a := rfl
 

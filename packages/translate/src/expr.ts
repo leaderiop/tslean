@@ -1369,10 +1369,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
         refuseChainOfBothNils(resultType, `the external call \`${expr.ext}\``)
         const payload = ctx.names.fresh("v")
-        const checked = checkedOperands(expr.ext, operands, { receiver: payload, args: argDocs.map(arg) }, ctx)
+        const checked = checkedOperands(expr, operands, { receiver: payload, args: argDocs.map(arg) }, ctx)
         return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), [...bindings, ...checked.bindings], { fn: external, monadic: true, args: [checked.receiver!, ...checked.args] }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
       }
-      const checked = checkedOperands(expr.ext, operands, { receiver: receiver === null ? null : arg(receiver.doc), args: argDocs.map(arg) }, ctx)
+      const checked = checkedOperands(expr, operands, { receiver: receiver === null ? null : arg(receiver.doc), args: argDocs.map(arg) }, ctx)
       const applied = [external, ...(checked.receiver === null ? [] : [checked.receiver]), ...checked.args].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
       return { bindings: [...(receiver?.bindings ?? []), ...bindings, ...checked.bindings, bound.binding], doc: ident(bound.name) }
@@ -3940,8 +3940,12 @@ export function iterableList(expr: TsirExpr, ctx: DeclarationScope, open = false
   }
   const read = emitExpr(expr, ctx)
   const e = open ? ascribed(read, expr.type, ctx) : read
-  const text = type.k === "set" ? setValues(arg(e.doc), type.elem) : type.k === "str" ? codePoints(arg(e.doc)) : type.k === "map" ? mapEntries(arg(e.doc), type.key) : render(e.doc)
-  return { bindings: e.bindings, text }
+  return { bindings: e.bindings, text: type.k === "array" ? render(e.doc) : iteratedList(arg(e.doc), type) }
+}
+
+/** What an iteration of the iterable `value` of `type` gives, as a list: see {@link iterableList}. */
+export function iteratedList(value: string, type: TsirType): string {
+  return type.k === "set" ? setValues(value, type.elem) : type.k === "str" ? codePoints(value) : type.k === "map" ? mapEntries(value, type.key) : value
 }
 
 /** The element type of a `for…of` over `type`, a {@link baseTypeOf} (see {@link iterableList}): a string's code point is a string, a map's

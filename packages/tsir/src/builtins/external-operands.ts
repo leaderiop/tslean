@@ -17,7 +17,7 @@
  *
  * Pure over TSIR: no checker, no `node:` import. */
 import { fieldValueType, unaliased, type TypeTable } from "../decls.ts"
-import type { TsirExpr, TsirType, TypeId } from "../schema.ts"
+import type { TsirExpr, TsirField, TsirType, TypeId } from "../schema.ts"
 import { isUnknownType } from "../unknown.ts"
 import { builtinCallOf } from "./catalogue.ts"
 import { isDateValueType } from "./forms.ts"
@@ -36,8 +36,15 @@ export type OperandLoss = "zeroSign" | "keys" | "object" | "code" | "uninterpret
  *    (§7.2.11), IsStrictlyEqual (§7.2.15), or a function whose results at the two zeros are one value of the model;
  *  - `text`: through ToString (§7.1.17) or its JSON text: both zeros print `0` (§6.1.6.1.20 step 2), and the text of an array,
  *    a collection, a `Date` or a regular expression does not depend on which object it is or whether it is frozen;
- *  - `all`: everything. */
-export type OperandUse = "carry" | "iterate" | "value" | "text" | "all"
+ *  - `json`: as `text`, of an operand whose every object is exact;
+ *  - `own`, `members`: the own keys of an exact object in their order, with their values moved, or which ones it has;
+ *  - `entries`: the elements of an iterable of `[key, value]` pairs, each key through ToPropertyKey (§7.1.19), each value moved;
+ *  - `all`: everything.
+ *
+ * An exact object has the keys of its type and no other (spec 007 R-Exact, `TSL-E305`, of the calls the catalogue's `reflects`
+ * fact names: only their operands may be `json`, `own` or `members`). Its keys are then known when each is required, and their
+ * order when there is one; a plain object (`Record<string, V>`) has all of its keys, in order, in its encoding. */
+export type OperandUse = "carry" | "iterate" | "value" | "text" | "json" | "own" | "members" | "entries" | "all"
 
 /** The use of an operand that may hold others: `items` for its elements (the values of a map), `keys` for the keys of a map. */
 interface HolderUse {
@@ -84,8 +91,19 @@ const GROUPS: ReadonlyArray<readonly [owner: string, members: string, reads: Rea
   ["Set#prototype.", "clear entries keys values", { receiver: "carry" }],
   // §20.1.2.6, §20.1.2.18, §20.1.2.22: the operand itself. What changed is what `Object.isFrozen` reads, and that is refused.
   ["Object#", "freeze preventExtensions seal", { args: ["carry"] }],
+  // §20.1.2.5, .19, .24 (EnumerableOwnProperties, §7.3.23), §20.1.2.14, §20.1.3.2, §20.1.3.4, §20.1.2.7 (AddEntriesFromIterable, §24.1.1.2).
+  ["Object#", "entries keys values", { args: ["own"] }],
+  ["Object#", "hasOwn", { args: ["members", "text"] }],
+  ["Object#prototype.", "hasOwnProperty propertyIsEnumerable", { receiver: "members", args: ["text"] }],
+  // §20.1.2.1: the values of the sources' own keys replace those of the target; the result is read at its type. A target that
+  // is not fresh, or is frozen, has no call (`TSL-E313`).
+  ["Object#", "assign", { args: ["carry"], rest: "members" }],
+  ["Object#", "fromEntries", { args: ["entries"] }],
+  // §7.3.36: the elements moved into groups; the key is what the callback answers.
+  ["Map#", "groupBy", { args: ["iterate"] }],
+  ["Object#", "groupBy", { args: ["iterate"] }],
   // §25.5.2: the text of a value (a zero is `0`, §25.5.2.2 step 9), an allow-list of keys, an integer indent.
-  ["JSON#", "stringify", { args: ["text", "text", "value"] }],
+  ["JSON#", "stringify", { args: ["json", "text", "value"] }],
   // §21.1.3.2, .3, .5, .6: both zeros print alike; an integer number of digits or a radix.
   ["Number#prototype.", "toExponential toFixed toPrecision toString", { receiver: "text", rest: "value" }],
   ["Number#prototype.", "valueOf", { receiver: "carry" }],
@@ -115,11 +133,12 @@ export function externalOperandRows(): readonly string[] {
  * a value whose encoding dropped something the member reads:
  *  - `num`: at a fraction (`nonIntegral`), and with `sign` at a zero (`signOfZero`);
  *  - `each`, `tuple`, `items`, `fields`, `option`, `map`, `set`, `sum`: at one held by the value. `items` is a list whose
- *    elements are written at the call, `fields` a record literal, `sum` a union of primitive members;
+ *    elements are written at the call, `fields` a record, `sum` a union of primitive members, `pairs` a list of entries of
+ *    which the keys are checked;
  *  - `calls`, `callsOn`, `folds`: where the callback leaves the model. Lean holds every callback that does as one failing
  *    function (`(x) => x * 0.25 > 1` and `(x) => x * 0.75 > 1` at 3), so the constant is applied to a callback only after it
- *    answered each call the member can make: on each element of an array operand (`of`), on the value of an argument, or on the
- *    running results of a fold without a seed no array has (`reduce` needs one: `init`, an argument). `params` is how
+ *    answered each call the member can make: on each element of an iterable operand (`of`), on the value of an argument, or on the
+ *    running results of a fold (`init`: its seed, an argument; `null`: the first element is one). `params` is how
  *    many of the arguments the member passes the callback takes. */
 export type OperandCheck =
   | { readonly k: "none" }
@@ -130,10 +149,11 @@ export type OperandCheck =
   | { readonly k: "option"; readonly some: OperandCheck; readonly none: "undef" | "null" | "both" }
   | { readonly k: "map"; readonly key: OperandCheck; readonly value: OperandCheck }
   | { readonly k: "set"; readonly key: OperandCheck }
+  | { readonly k: "pairs"; readonly first: OperandCheck }
   | { readonly k: "sum"; readonly union: TypeId; readonly members: readonly { readonly type: TsirType; readonly check: OperandCheck }[] }
   | { readonly k: "calls"; readonly of: OperandIndex; readonly params: number }
   | { readonly k: "callsOn"; readonly of: OperandIndex; readonly params: number }
-  | { readonly k: "folds"; readonly right: boolean; readonly init: OperandIndex; readonly params: number }
+  | { readonly k: "folds"; readonly right: boolean; readonly init: number | null; readonly params: number }
 
 /** An operand of the call: its receiver, or an argument by position. */
 export type OperandIndex = "receiver" | number
@@ -170,25 +190,27 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
   if (items === "carry" && keys === "carry") return KEPT
   const resolved = types.resolve(type)
   if (resolved.k === "unresolved") return { lost: "uninterpreted" }
-  if (resolved.k === "decl") {
-    if (resolved.decl.k === "enum") return KEPT
-    if (resolved.decl.k !== "typeofUnion") return { lost: "keys" }
-    const { id, members } = resolved.decl
-    return joined(members.map((m) => judgeType(m, use, held, types, open)), (checks) => ({ k: "sum", union: id, members: members.map((m, i) => ({ type: m, check: checks[i]! })) }))
-  }
-  // A type that holds itself through an alias (`type Nested = (string | Nested)[]`) has no finite check.
+  // A type that holds itself (`type Nested = (string | Nested)[]`) has no finite check.
   if (type.k === "ref") {
     if (open.has(type.decl)) return { lost: "uninterpreted" }
     open = new Set([...open, type.decl])
   }
+  if (resolved.k === "decl") {
+    const decl = resolved.decl
+    if (decl.k === "enum") return KEPT
+    if (decl.k === "typeofUnion") return joined(decl.members.map((m) => judgeType(m, use, held, types, open)), (checks) => ({ k: "sum", union: decl.id, members: decl.members.map((m, i) => ({ type: m, check: checks[i]! })) }))
+    return decl.k === "record" ? judgeRecord(decl.fields, items, types, open) : { lost: "keys" }
+  }
   const t = resolved.ty
   /** An array or a collection: `parts` are judged unless which object it is can be read. */
   const holder = (parts: readonly TsirType[], check: (checks: readonly OperandCheck[]) => OperandCheck): JudgedOperand => {
-    if (items === "iterate") return KEPT
-    if (held && items !== "text") return { lost: "object" }
+    // Moved elements; the own keys of an array are its indices.
+    if (items === "iterate" || items === "own" || items === "members") return KEPT
+    if (held && items !== "text" && items !== "json") return { lost: "object" }
     return joined(parts.map((part) => judgeType(part, items, true, types, open)), check)
   }
-  const full = items === "iterate" ? "all" : items
+  // What is no iterable, or no object, is read in full by a member that expects one.
+  const full = items === "iterate" || items === "own" || items === "members" || items === "entries" ? "all" : items
   switch (t.k) {
     case "num":
       return { check: { k: "num", sign: full === "all" } }
@@ -204,15 +226,20 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
       return KEPT
     case "option":
       return joined([judgeType(t.some, use, held, types, open)], ([some]) => ({ k: "option", some: some!, none: t.none }))
-    case "array":
+    case "array": {
+      const entry = items === "entries" ? types.resolve(t.elem) : undefined
+      if (entry?.k === "type" && entry.ty.k === "tuple" && entry.ty.elems.length === 2) return joined([judgeType(entry.ty.elems[0]!, "text", true, types, open)], ([first]) => ({ k: "pairs", first: first! }))
       return holder([t.elem], ([elem]) => ({ k: "each", elem: elem! }))
+    }
     case "tuple":
       return holder(t.elems, (checks) => ({ k: "tuple", items: checks }))
     case "set":
       return holder([t.elem], ([key]) => ({ k: "set", key: key! }))
     case "map": {
-      // A plain object has the losses of a record; its declared type gives no order either.
-      if (t.plain === true) return { lost: "keys" }
+      // A plain object: every key it has is one of the encoding, in the order it was made.
+      if (t.plain === true) return items === "json" ? joined([judgeType(t.key, items, true, types, open), judgeType(t.value, items, true, types, open)], ([key, value]) => ({ k: "map", key: key!, value: value! })) : items === "own" || items === "members" ? KEPT : { lost: "keys" }
+      // A `Map` shares that encoding, and has none of the keys as its own (`JSON.stringify(new Map(...))` is `{}`).
+      if (items === "json" || items === "own" || items === "members") return { lost: "object" }
       if (typeof use === "string") return holder([t.key, t.value], ([key, value]) => ({ k: "map", key: key!, value: value! }))
       return joined([judgeType(t.key, keys, true, types, open), judgeType(t.value, items, true, types, open)], ([key, value]) => ({ k: "map", key: key!, value: value! }))
     }
@@ -221,9 +248,20 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
     default:
       if (isUnknownType(t)) return { lost: "uninterpreted" }
       // A `Date` is its time value (never -0 nor a fraction, TimeClip §21.4.1.31), a regular expression its source and flags.
-      if (isDateValueType(t) || isRegExpValueType(t)) return full === "text" ? KEPT : { lost: "object" }
+      if (isDateValueType(t) || isRegExpValueType(t)) return full === "text" || full === "json" ? KEPT : { lost: "object" }
       return { lost: "uninterpreted" }
   }
+}
+
+/** A value of a record type. Its own keys are known when it is exact and declares each as required, their order when there is
+ * one; which nil an absent value is, `null` or `undefined`, is not in its structure (`shapes.ts`). */
+function judgeRecord(fields: readonly TsirField[], use: OperandUse, types: TypeTable, open: ReadonlySet<string>): JudgedOperand {
+  if (use === "all") return { lost: "object" }
+  if (use !== "json" && use !== "own" && use !== "members") return { lost: "keys" }
+  if (fields.some((f) => f.optional) || (use !== "members" && fields.length > 1)) return { lost: "keys" }
+  if (use !== "json") return KEPT
+  if (fields.some((f) => nils(f.type, types).includes("null"))) return { lost: "keys" }
+  return joined(fields.map((f) => judgeType(f.type, use, true, types, open)), (checks) => ({ k: "fields", fields: fields.map((f, i) => ({ name: f.name, check: checks[i]! })) }))
 }
 
 /** Which nil each absent value of a type is, as a text: two records whose fields differ only there may be one Lean structure
@@ -244,26 +282,33 @@ function judge(expr: TsirExpr, target: TsirType, use: Operand, held: boolean, ty
   const written = writtenNumber(expr, own)
   if (written !== undefined) {
     if (!Number.isInteger(written.value)) return { check: NONE, fixed: String(written.value) }
-    if (written.value !== 0 || (items !== "all" && items !== "iterate")) return KEPT
+    if (written.value !== 0 || items === "value" || items === "text" || items === "json") return KEPT
     return written.signed ? { check: NONE, fixed: Object.is(written.value, -0) ? "-0" : "0" } : { lost: "zeroSign" }
   }
   const landing = types.resolve(target)
-  if (expr.k === "array" && items !== "iterate" && landing.k === "type" && (landing.ty.k === "array" || landing.ty.k === "tuple") && expr.items.every((item) => item.k === "item")) {
+  if (expr.k === "array" && items !== "iterate" && items !== "entries" && landing.k === "type" && (landing.ty.k === "array" || landing.ty.k === "tuple") && expr.items.every((item) => item.k === "item")) {
     // A list written here: nobody holds or froze it, and each element is judged as it is written.
     const at = landing.ty
     const parts = expr.items.map((item, i) => judge(item.value, at.k === "array" ? at.elem : (at.elems[i] ?? item.value.type), items, true, types))
     return joined(parts, (checks) => ({ k: at.k === "array" ? "items" : "tuple", items: checks }), (texts) => (texts.every((text) => text === "") ? "" : `[${texts.join(",")}]`))
   }
+  const reads = items === "json" || items === "text" || items === "value" ? items : items === "own" || items === "members" ? "carry" : "all"
   if (expr.k === "object" && landing.k === "decl" && landing.decl.k === "record" && landing.decl.id === expr.decl) {
     // A record written here: its keys, their order and its state are the literal's.
     const fields = new Map(landing.decl.fields.map((f) => [f.name, f] as const))
     const slots = expr.fields.map((f) => (fields.has(f.name) ? fieldValueType(fields.get(f.name)!) : f.value.type))
-    const parts = expr.fields.map((f, i) => judge(f.value, slots[i]!, items === "iterate" ? "all" : items, true, types))
+    const parts = expr.fields.map((f, i) => judge(f.value, slots[i]!, reads, true, types))
     return joined(parts, (checks) => ({ k: "fields", fields: expr.fields.map((f, i) => ({ name: f.name, check: checks[i]! })) }), (texts) => `{${expr.fields.map((f, i) => `${JSON.stringify(f.name)}:${nils(slots[i]!, types)}${texts[i]!}`).join(",")}}`)
   }
   const kept = judgeType(expr.type, use, held, types)
   // A value that needs no check needs none where it lands either (a `string` in a list of `string | number`).
   return isLost(kept) || kept.check.k === "none" ? kept : judgeType(target, use, held, types)
+}
+
+/** Does an iteration of a value of this type give a list the translator has a term for (`iteratedList`)? */
+function isListed(type: TsirType | undefined): boolean {
+  const key = type?.k === "set" ? type.elem : type?.k === "map" && type.plain !== true ? type.key : undefined
+  return type?.k === "array" || type?.k === "str" || (type?.k === "lit" && typeof type.value === "string") || key?.k === "str" || key?.k === "num" || key?.k === "bool"
 }
 
 /** The calls the member can make of the callback at argument `i`, as the check that runs them; `undefined`: they are not
@@ -278,15 +323,20 @@ function callbackCheck(call: ExternalCall, i: number, types: TypeTable): Operand
   const over = receiver?.k === "option" ? unaliased(receiver.some, { resolve: (id) => types.decl(id) }) : receiver
   const { owner, member, placement } = builtin.ref
   const passed = builtin.row.facts.callbacks.find((flow) => flow.arg === i)?.params.join(" ")
+  /** Is what the callback answers, read as `use`, all in its encoding? */
+  const answers = (use: OperandUse): boolean => {
+    const result = judgeType(fn.result, use, false, types)
+    return !isLost(result) && result.check.k === "none"
+  }
   if (owner === "Array" && placement === "instance" && over?.k === "array") {
     if (passed === "element index receiver" && params <= 3) return { k: "calls", of: "receiver", params }
-    // Without a seed the first element is one, at the type of the elements: `reduce` has a form for it, `reduceRight` none.
-    if (passed === "accumulator element index receiver" && params <= 4 && call.args.length === 2) return { k: "folds", right: member === "reduceRight", init: 1, params }
+    if (passed === "accumulator element index receiver" && params <= 4) return { k: "folds", right: member === "reduceRight", init: call.args.length > 1 ? 1 : null, params }
   }
-  // Array.from (§23.1.2.1): the element and the index.
-  if (owner === "Array" && placement === "static" && member === "from" && i === 1 && params <= 2 && typeOf(call.args[0])?.k === "array") return { k: "calls", of: 0, params }
+  // Array.from (§23.1.2.1) and groupBy (§7.3.36) call it on what the iteration of the first argument gives, with the index;
+  // the answer is the element, or the key of its group.
+  if (passed === "element index" && placement === "static" && params <= 2 && isListed(typeOf(call.args[0])) && (member !== "groupBy" || answers("text"))) return { k: "calls", of: 0, params }
   // A replacer of a string pattern (§22.1.3.19 step 11.a, §22.1.3.20 step 14.a) gets the pattern first, then a position.
-  if (owner === "String" && placement === "instance" && (member === "replace" || member === "replaceAll") && i === 1 && params <= 1) {
+  if (owner === "String" && placement === "instance" && (member === "replace" || member === "replaceAll") && i === 1 && params <= 1 && answers("text")) {
     const pattern = typeOf(call.args[0])
     if (pattern?.k === "str" || (pattern?.k === "lit" && typeof pattern.value === "string")) return { k: "callsOn", of: 0, params }
   }
