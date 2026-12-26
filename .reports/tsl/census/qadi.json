@@ -1121,9 +1121,9 @@
     {
       "source": "FieldLattice.ts",
       "declared": 15,
-      "extracted": 3,
+      "extracted": 4,
       "typeOnly": 3,
-      "refused": 9,
+      "refused": 8,
       "advisory": 0,
       "loc": 402,
       "refusals": [
@@ -1155,12 +1155,6 @@
           "decl": "v:packages/core/src/FieldLattice.ts#LAWS",
           "codes": [
             "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/FieldLattice.ts#FAIL_CLOSED",
-          "codes": [
-            "TSL-E116"
           ]
         },
         {
@@ -4040,12 +4034,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 96,
+    "extractedTotal": 97,
     "typeOnlyTotal": 351,
-    "refusedTotal": 539,
+    "refusedTotal": 538,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0974,
+    "extractionRate": 0.0984,
     "codeRanking": [
       {
         "code": "TSL-E401",
@@ -4116,10 +4110,6 @@
         "count": 4
       },
       {
-        "code": "TSL-E116",
-        "count": 4
-      },
-      {
         "code": "TSL-E205",
         "count": 4
       },
@@ -4133,6 +4123,10 @@
       },
       {
         "code": "TSL-E115",
+        "count": 3
+      },
+      {
+        "code": "TSL-E116",
         "count": 3
       },
       {
@@ -4395,9 +4389,8 @@
       {
         "source": "FieldLattice.ts",
         "legacyExtracted": 5,
-        "newExtracted": 3,
+        "newExtracted": 4,
         "newRefusedCodes": [
-          "TSL-E116",
           "TSL-E213",
           "TSL-E214",
           "TSL-E217",
