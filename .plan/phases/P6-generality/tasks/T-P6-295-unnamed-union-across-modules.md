@@ -60,6 +60,7 @@ touches:
   - "packages/translate/test/cross-module-ref.test.ts"
   - ".reports/tsl/verify/report.json"
   - "lean/TsLean/Examples/EmittedLoops.lean"
+  - "packages/translate/test/emission-throw-sweep.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
