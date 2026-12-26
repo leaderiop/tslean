@@ -24,7 +24,7 @@ const each = (names: string, values: Args): readonly (readonly [string, readonly
 
 /** The arguments of every function of the fixture. */
 const CASES = new Map<string, readonly Args[]>([
-  ...each("length element returned returnedWide passed template shorthand listed negated andLength closure asserted optional bang tested bothLength keepsInferred genericBound genericBoundClaim never", undef),
+  ...each("length element returned returnedWide passed template shorthand listed negated andLength closure asserted optional bang tested bothLength keepsInferred genericBound genericBoundClaim never unresolvedIndex unresolvedConditional voidKept", undef),
   ...each("nullLength nullReturned nullElement neverNull", nul),
   ...each("nilsLength nilsReturned nilsElement keepsUndefined keepsUndefinedLength keepsNull keepsNils", nils),
   ...each("loop callback", [[], TEXTS, ["a", undefined]]),
@@ -52,6 +52,7 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("itemHeld", [[], ...undef.map((x) => [x])]),
   ...each("itemChain", [undefined, [], ...TEXTS.map((x) => [x])]),
   ...each("member", undef.map((x) => [x, 1])),
+  ...each("neverMember", TEXTS.map((x) => [x, 1])),
   ...each("memberNull", nul.map((x) => [x, 1])),
   ...each("memberChain", [undefined, ...TEXTS.map((x) => [x, 1])]),
   ...each("genericText genericPresent genericClaim", undef),
@@ -65,7 +66,7 @@ const no = (): boolean => false
 const at = (read: (arg: any) => unknown) => ([arg]: Args): boolean => absent(read(arg))
 const FAILS = new Map<string, (args: Args) => boolean>([
   // The nil is asked of the value, or the claim keeps it, or a test of the program decides.
-  ...["tested", "keepsNils", "fieldChainKept", "memberChain", "genericText", "genericNull", "genericNils", "genericOnlyNull", "genericField", "genericItem", "never", "neverNull", "neverField", "genericBound", "genericBoundNull", "fieldOfKeysChain", "keepsInferred", "fieldOptionalKept", "itemKept", "itemHeld", "itemUnitKept"].map((name) => [name, no] as const),
+  ...["tested", "keepsNils", "fieldChainKept", "memberChain", "genericText", "genericNull", "genericNils", "genericOnlyNull", "genericField", "genericItem", "never", "neverNull", "neverField", "neverMember", "genericBound", "genericBoundNull", "fieldOfKeysChain", "keepsInferred", "fieldOptionalKept", "itemKept", "itemHeld", "itemUnitKept", "unresolvedIndex", "unresolvedConditional", "voidKept"].map((name) => [name, no] as const),
   ...["keepsUndefined", "keepsUndefinedLength", "genericInferred"].map((name) => [name, ([e]: Args) => e === null] as const),
   ["keepsNull", ([e]) => e === undefined],
   ...["loop", "callback"].map((name) => [name, ([xs]: Args) => (xs as Args).some(absent)] as const),

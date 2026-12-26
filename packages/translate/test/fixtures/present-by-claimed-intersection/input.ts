@@ -132,3 +132,12 @@ export function never(e: string | undefined): string | undefined { if (isWhole(e
 export function neverNull(e: string | null): string | null { if (isWholeNull(e)) return "x"; return e }
 const isWholeText = (x: string): x is string => x === "a"
 export function neverField(o: { readonly f: string }): string { if (isWholeText(o.f)) return "x"; return o.f }
+// A form the checker leaves unresolved in a generic function, and `void`, may hold the nil: it keeps the type of its place.
+function indexed<T extends { readonly k: unknown }>(e: string | undefined, _t: T): string | undefined { const p = (_x: string | undefined): _x is (string | undefined) & T["k"] => true; return p(e) ? e : "" }
+export function unresolvedIndex(e: string | undefined): string | undefined { return indexed<{ readonly k: string | undefined }>(e, { k: "a" }) }
+type Picked<T> = T extends string ? string & Truth : undefined
+function picked<T>(e: string | undefined, _t: T): string | undefined { const p = (_x: string | undefined): _x is (string | undefined) & Picked<T> => true; return p(e) ? e : "" }
+export function unresolvedConditional(e: string | undefined): string | undefined { return picked<string>(e, "a") }
+function voided<T>(e: T, d: T): T { const p = (_x: T): _x is T & (Truth | void) => true; return p(e) ? e : d }
+export function voidKept(e: string | undefined): string | undefined { return voided(e, "d") }
+export function neverMember(t: readonly [string, number]): string { if (isWholeText(t[0])) return "x"; return t[0] }
