@@ -3,7 +3,7 @@ id: T-P6-208
 title: "A function whose result is annotated with a type alias that is a variant of a union gets another record than the variant, and a return of its call as the union is rejected by Lean"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf189-impl-T-P6-208
 claimed_at: 2026-12-26T04:08Z
 size: S
@@ -106,7 +106,7 @@ The same reading types a cast (added 2026-12-25 by wf182-impl-T-P6-223, from its
 - Base: main 48038c8f4, unmoved. Tracker diff empty; `check-plan.mjs`, `--touches-diff`, `check-front-hygiene.mjs`, `pnpm typecheck:packages`, `check-registries`, `check-links`, `check-ccr`, `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`: exit 0 each. Both task tests: exit 0, 12 passed. `effect-type-alias` and `vitest-projects`: exit 0. The pre-merge gate of §9.2 was not run.
 - Probe: 960 random modules (aliases, interfaces, unions, inline literals, a generic interface), each in 3 orders of the non-union declarations with the unions kept in order, extracted with main and with the branch. Parameter and result of `f(x: T): T` at two records: main 1365, branch 4. Functions extracted: 4205 gained, 10 lost. The approach is right; two defects of the on-demand mapping in `declaredVariantOf` remain, both dependent on the declaration order that EL-COMP-018 1.13 says does not count.
 - Findings:
-  - [ ] **F1, regression: a union reached by its own name while it is pending is mapped twice, and values of a member are at a record that is no variant of it.**
+  - [x] **F1, regression: a union reached by its own name while it is pending is mapped twice, and values of a member are at a record that is no variant of it.**
     ```ts
     type Forest = { readonly trees: readonly Tree[] }
     type Leaf = { readonly k: "leaf"; readonly n: number }
@@ -116,7 +116,7 @@ The same reading types a cast (added 2026-12-25 by wf182-impl-T-P6-223, from its
     export function asTree(n: number): Tree { return leaf(n) }
     ```
     `leaf` is at `TreeLeaf-fd4bf91a241d`, `Tree` has the variant `TreeLeaf`, five records exist for the union, and `asTree` is refused by the translator: `TSL-E512 … TreeLeaf-fd4bf91a241d → Tree has no conversion`. It is the shape of the task's own example with a list of the union declared first. Cause: `Forest` maps `Tree` through `mapType`, not through its pending step, so `Tree` is in flight and still in `pendingUnionAliases`; its field `left` then runs the pending step. In the probe, 32 of the 960 modules have such a hashed variant, and none on main. Trying the pending step only when `ids` has no such union removes it in this example; check that this also holds after a refusal or a rollback.
-  - [ ] **F2, regression: a union is refused because a member of it is met inside an object that a later member holds.**
+  - [x] **F2, regression: a union is refused because a member of it is met inside an object that a later member holds.**
     ```ts
     type Node1 = { readonly kids: readonly Leaf[]; readonly label: string }
     type Tree = Leaf | Branch
@@ -126,10 +126,39 @@ The same reading types a cast (added 2026-12-25 by wf182-impl-T-P6-223, from its
     ```
     Nothing here is recursive. The branch refuses `Tree` with `TSL-E118`; main admits it, and so does the branch with `Tree` declared before `Node1`. Cause: `Node1` is in flight when `Leaf` maps `Tree` on demand, and `Branch` meets `Node1` again. When a function then names `Tree`, the use maps the refused union after all, and the defect of this task is back: `leaf` is `TreeL -> RecordKN-…`. The same with an inline literal (`{ head: { first: Leaf } }`), and between two unions (`Move` holds `{ step: Step }`, `Action = Move | …`, `Plan = Step | Move | …`: `Plan` is `TSL-E118`). The 4 records left in the probe have this cause.
     Direction: the records of a declared union's variants depend on its name and its tags alone, so they can be chosen for every declared union before any field maps; a member in flight then needs the record's name, not the mapping of its union. A union that is refused in the end must have no variants, by the rerun that `unclaimableUnions` has already. An alias refused in the collection and admitted at a later use must not be possible for a member's record.
-  - [ ] **F3: rows for F1 and F2**, front (the records) and Node-vs-Lean, each in both orders, and a check over several orders that the parameter and the result of `f(x: T): T` are one record, and that it is a variant of the first declared union with that member. The 12 rows of today pass with both defects.
-  - [ ] **F4: the comment of `declaredVariantOf` and EL-COMP-018 1.13** ("The declarations decide it, not their order") are true only once F1 and F2 are fixed.
-  - [ ] To check after the fix, not caused by this task (main has it too): `type A1 = { v0: number; n1: Box<U0> }` with `U0` refused (`TSL-E109`, a map that holds it) leaves a reference to a `Box` instance that is not declared (seed 1, module 24). File a task if it stays.
+  - [x] **F3: rows for F1 and F2**, front (the records) and Node-vs-Lean, each in both orders, and a check over several orders that the parameter and the result of `f(x: T): T` are one record, and that it is a variant of the first declared union with that member. The 12 rows of today pass with both defects.
+  - [x] **F4: the comment of `declaredVariantOf` and EL-COMP-018 1.13** ("The declarations decide it, not their order") are true only once F1 and F2 are fixed.
+  - [x] To check after the fix, not caused by this task (main has it too): `type A1 = { v0: number; n1: Box<U0> }` with `U0` refused (`TSL-E109`, a map that holds it) leaves a reference to a `Box` instance that is not declared (seed 1, module 24). File a task if it stays.
 - Probe scripts and inputs, in the worktree (gitignored): `.tmp/rev208/fuzz.mjs <seed> <modules>` (with `REPO=$PWD V=1`), `one.mjs <dir>`, `shrink.mjs <file>`, and the examples in `a/`, `c/`, `d/`.
 - Deviations claimed (touches, the pins of T-P6-237 and of the panic register): accepted.
 - Mutations by the reviewer: none, as the findings above decide; the next review runs them.
 - Baseline-only: not measured.
+
+### 2026-12-26T10:55Z · wf189-impl-T-P6-208 · in-progress → review
+- Taken over from wf180-impl (its wave ended with the reboot; plan commit 062725ece). It had written the fix, the rows, the spec text and the census before that, without a handoff. This session read them, checked them again, and added three rows and one reworded comment.
+- F1 and F2: `declaredVariantOf` maps nothing on demand any more, and the pending step (`pendingUnionAliases`) is gone. `chooseVariants` (`map-type.ts`) chooses the name of every declared union and the records of its variants before any alias or interface maps. They depend on the alias and its tags alone, so a member in flight needs only the record's name. A union the collection refuses leaves `ids`, and its refusal is kept (`refusedUnions`): a later use is refused with the same cause and never mapped again. If a member had been read as its variant, the collection runs again without that union.
+- F3: `ORDERS` in the front test has 15 sets of declarations, each extracted in every order that keeps the order of the unions (252 modules). It checks that parameter and result of `f(x: T): T` are one record, the expected one, and that no reference lacks its declaration. Node-vs-Lean: `holders-first.ts` and `holders-last.ts`. Added in this session: a nil alias before its union, a variant whose name a refused union had taken, tags of two kinds.
+- F4: the comment and EL-COMP-018 1.13 state the rule as it is now.
+- F5: gone, so no task is filed. An instance that refers to a refused declaration is dropped with it; the row "an instantiation that holds a refused union" covers it.
+- Probe `.tmp/rev208/fuzz.mjs`, seeds 1 to 16, 960 modules in 3 orders each, main and branch:
+  - parameter and result at two records: main 1324, branch 0. A reference without its declaration: main 42 modules, branch 0.
+  - Functions extracted: 4425 gained, 73 lost. The 73 are in 13 modules, and in each of them main emitted a `Box` instance that refers to a declaration it does not have.
+  - 7 modules (main 102) still differ between orders. The 3 I looked at (seeds 1, 12, 13) refuse the same declarations in every order; a union with two causes of refusal reports the one met first (`TSL-E118` or `TSL-E103`). The other 4 were not looked at.
+  - The reviewer's examples in `a/`, `c/`, `d/`: nothing refused.
+- Acceptance:
+  - `npx vitest run packages/front/test/result-annotated-variant.test.ts packages/translate/test/result-annotated-variant.test.ts` → passed, inside the 71-file run below.
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0.
+  - `pnpm check`: deferred to the sentinel (§9.2); not run.
+- Gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-208`; `gen-loop-examples.mjs --check`; `check-registries`, `check-links`, `check-ccr`; steps 71-census-freshness, 71-tsir-determinism, 72, 73, 85, 88-census-generality-fresh. After them only the comment and the rows changed; typecheck, hygiene, goldens and `check-ccr` were run again.
+- Tests, exit 0 each: 82 front files (types, unions, aliases, records, classes, interfaces, generics, schemas, enums, panics, recursion, guards), 1852 passed, before the three rows were added; 71 files of translate, front and tests/ (`mutation-expr-s*` and the translate guards included), 737 passed, with them; `scale-bound` and `pipeline` of the CLI, 70 passed. No failure, no flake.
+- Regenerated artifact: `.reports/tsl/census/generality/**`. `ZodErrorMap` of zod is refused for the cause its alias is refused for.
+- Pin changed: `mixedResult` in `effect-type-alias.test.ts`, `TSL-E102` → `TSL-E401`: a use of a refused union gives the union's own cause.
+- Mutants of the new rule: 31, 24 killed (one of them only by a row added in this session), 7 survive:
+  - an alias that adds a nil also chooses variants: equivalent, the collection finds it is no declaration and runs again without it;
+  - the identity refusal skipped: not reachable, the alias has its own id from the same function, and the other case is a digest collision;
+  - the chosen tag field not used: equivalent, both scans try the same candidates in the same order, unless a schema member hides an earlier one; no such case was found;
+  - tags of two kinds: equivalent, the union is refused with the same message by the candidates' own check (the row stays);
+  - the tag of a schema member that its property table hides: the fallback of T-P1-17, moved here unchanged. Neither the goldens nor the schema tests in front, translate and tests/ reach it. Not proved unreachable;
+  - no type for a property (`TSL-E116`), and no type for a member's node: only if the checker gives no type for a symbol or a node it has just listed. By reading, not by a test.
+- Hubs: none held. Baseline-only: not measured.
+- Next: the reviewer runs the pre-merge gate of §9.2, the whole suites of front and translate included.
