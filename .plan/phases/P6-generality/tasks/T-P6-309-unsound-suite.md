@@ -3,7 +3,7 @@ id: T-P6-309
 title: "The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test"
 phase: P6
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf194-impl-T-P6-309
 claimed_at: 2026-12-26T12:31Z
 size: L
