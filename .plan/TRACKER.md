@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 195 |
-| `claimed` | 14 |
+| `todo` | 194 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 7 |
@@ -782,7 +782,7 @@ Sizes: S = 385, M = 336, L = 136 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | — |  | `todo` | — |
 | [T-P6-307](phases/P6-generality/tasks/T-P6-307-record-or-tuple-as-unknown.md) | A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P13-03 |  | `todo` | — |
 | [T-P6-308](phases/P6-generality/tasks/T-P6-308-nonnull-in-chain.md) | A false `!` inside an optional chain gives `undefined` in Lean where Node throws: `o?.a[0]!.b`, `o?.a.find(p)!.toString()` | front | S | ★ | — |  | `todo` | — |
-| [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `todo` | — |
+| [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `claimed` | wf194-impl-T-P6-309 |
 | [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `todo` | — |
 | [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303 |  | `todo` | — |
 | [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `todo` | — |
