@@ -356,6 +356,9 @@ describe("a form the front end does not write", () => {
     const inOrder = (found: readonly number[], n: number): boolean => found.length === n && found.every((k, i) => k === i)
     expect(inOrder(order(many(from(0))), MANY)).toBe(true)
     expect(inOrder(order(many([many(from(0).slice(0, 5)), ...from(5)])), MANY + 5)).toBe(true)
+    // A chain of several links: each gives its parts after those of the one it starts with.
+    const few = (start: number): readonly TsirExpr[] => range(3, start).map((i) => lit(`<${i}>`))
+    expect(order(many([many([many([many(few(0)), ...few(3)]), ...few(6)]), ...few(9)]))).toEqual(range(12))
   })
 })
 
