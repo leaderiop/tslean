@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 12 |
+| `todo` | 76 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 10 |
 | `needs-human` | 0 |
@@ -701,7 +701,7 @@ Sizes: S = 364, M = 282, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-225](phases/P6-generality/tasks/T-P6-225-container-of-a-claimed-record.md) | A list, an object or a function made of a record that a type predicate adds a field to is refused where nothing reads the field | translate | M |  | T-P6-223 |  | `done` | wf186-impl-T-P6-225 |
 | [T-P6-226](phases/P6-generality/tasks/T-P6-226-union-named-after-a-field.md) | A union written in place in a field of an alias is declared under the field's name, and takes the declaration of an alias or of another field with that name | front | S |  | T-P6-154 |  | `done` | wf180-impl-T-P6-226 |
 | [T-P6-227](phases/P6-generality/tasks/T-P6-227-kernel-budget-of-a-constant.md) | The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel | translate | M |  | T-P6-222, T-P6-232 |  | `done` | wf185-impl-T-P6-227 |
-| [T-P6-228](phases/P6-generality/tasks/T-P6-228-index-of-a-literal-text.md) | An index read of a text whose type is a literal is emitted as an array read and rejected by Lean | translate | S |  | T-P6-222, T-P6-223, T-P6-227, T-P6-234 |  | `todo` | — |
+| [T-P6-228](phases/P6-generality/tasks/T-P6-228-index-of-a-literal-text.md) | An index read of a text whose type is a literal is emitted as an array read and rejected by Lean | translate | S |  | T-P6-222, T-P6-223, T-P6-227, T-P6-234 |  | `claimed` | wf189-impl-T-P6-228 |
 | [T-P6-229](phases/P6-generality/tasks/T-P6-229-index-by-or-of-a-union-of-literals.md) | An index read of a text typed as a union of literals, and a plain object read at such a key, are refused TSL-E214 | front | S |  | T-P6-228 |  | `todo` | — |
 | [T-P6-230](phases/P6-generality/tasks/T-P6-230-constant-loops-over-a-text.md) | A module constant whose run loops over a text with `for…of` is refused as undecided | translate | S |  | T-P6-228 |  | `todo` | — |
 | [T-P6-231](phases/P6-generality/tasks/T-P6-231-spread-of-a-text.md) | `[...s]` over a text is refused TSL-E512, where `for…of` over it is emitted | translate | S |  | T-P6-230 |  | `todo` | — |
