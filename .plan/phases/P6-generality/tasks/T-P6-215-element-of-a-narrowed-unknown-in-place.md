@@ -3,7 +3,7 @@ id: T-P6-215
 title: "`Array.isArray(v) ? show(v[0]) : \"\"` is refused TSL-E100: an element of a narrowed `unknown` value is no `unknown` value"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf184-impl-T-P6-215
 claimed_at: 2026-12-26T02:30Z
 size: S
@@ -157,3 +157,24 @@ In the second the element itself is lowered at the checker's `object`, not as th
 - Probe at the public interface: 135 functions (aliasing and mutation, `let` assigned again, closures, shadowing, patterns, operands, `any` at typed places), extracted with `noUncheckedIndexedAccess` on and off, the emitted ones run in Node and in Lean. Only the forms above disagree. One was not judged: `valuesName`, whose `join` is an external that Lean does not evaluate.
 - Mutations (independent): 26, 23 killed. 3 survivors, equivalent: `Object.values` of any operand and any member in `yieldsUnknownElements` (7 further functions, all refused with the same code with both mutants applied), and the refusal of a pattern element ignored (its diagnostic is recorded already).
 - Deviations of the implementer: accepted (`touches` amended by the claim; `unknownItem` moved from `TSL-E108` to `TSL-E512`, still refused). baseline-only: not judged.
+
+### 2026-12-26T04:07Z · wf184-impl-T-P6-215 · in-progress → review (both findings fixed)
+- Did (1ee9d41ed):
+  - **A stated list type.** `unprovenClaim` (`packages/front/src/lower/stmt.ts`) admits a declaration only where it states no more than the value is lowered as: `unknown` for either carrier, a list of `unknown` values for such a list. Every other type stated for a value the checker types `any` is `TSL-E100`. Its comment says so.
+  - **Rows.** 14 refused forms in the front fixture (`items*`): the forms of the finding, and the `let`, a name in a callback, the arm of a `?:`, after a nil test, an element of an inner list, an element of a kept list, and `unknown[][]` stated for the list itself. 6 proven forms in the translate fixture, each on every value of `VALUES`, in Node and in Lean, with `noUncheckedIndexedAccess` on and off: the four of the finding (`listStated`, `listStatedLet` with a second assignment, `listStatedPattern`, `innerStated`), and `innerStatedPattern`, `innerStatedOfName`.
+- Neighbours probed (scratch, extraction and translation, the condition before and after): 35 unproven forms, all refused, and 12 proven ones, all emitted. Besides the rows: `ReadonlyArray<unknown>`, parentheses, `!`, `satisfies`, `?? []`, a `for (;;)` initialiser, `Object.values(v)[0]`, an object pattern (`TSL-E100`, all the same function); the parameter of a callback stated `unknown[]` (`TSL-E305`) or `string` (`TSL-E512`), `v[0] as unknown[]` (`TSL-E101`), the result of an arrow (`TSL-E512`): refused before this change too, by their own rules.
+- Acceptance:
+  - `npx vitest run packages/front/test/element-of-narrowed-unknown.test.ts packages/translate/test/element-of-narrowed-unknown.test.ts` → exit 0, 74 passed
+  - `gen-tsir-goldens.mjs --check` → exit 0, 53 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 158 byte-identical
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Tests, exit 0 each: the test files of the branch's diff and the front tests that name `lower/stmt` (16 files, 356 passed); `tests/*guard*.test.ts packages/*/test/*guard*.test.ts` (267 passed); `verify.test.ts -t "exits 0, writes a schema-valid report"`. The whole package suites: not run, the reviewer's (§9.2).
+- Gates, exit 0 each: `pnpm typecheck:packages`; `check-front-hygiene.mjs`; `check-plan.mjs`; `check-plan.mjs --touches-diff T-P6-215` (37 paths, all inside); `gen-loop-examples.mjs --check`; check-steps 71-tsir-determinism, 71-census-freshness, 72, 73, 74; `drt-mutation.mjs --check-fresh`; `tsl-census.mjs --corpus generality --check`. The static steps of §9.2 rule 3 → exit 3, their pass.
+- Tree: 05deca1f372fcda1ee063c5e26d2f62a81ccdf8c (code commit; this entry is the next one); merge base af8113fb4. Not rebased: `main` has gained 4 commits, none in a file of this branch.
+- Mutations of the condition (hand-applied, the two acceptance files): 4, 4 killed.
+  - the former condition put back (`isCarrierType(type)` alone) → front `itemsWhole` and 12 more `items*` rows (all but `itemsOfItems`)
+  - the list arm dropped → translate, both Lean rows tests (the proven forms are refused)
+  - the `unknown` arm dropped → translate, both Lean rows tests
+  - a list admitted at any stated type → front `itemsOfItems`, `statedList`, `statedPattern`
+- Regenerated artifacts: unchanged by this commit.
+- Flakes: none. Baseline-only: not judged (no full check).
+- Deviations: none. Open: none.
