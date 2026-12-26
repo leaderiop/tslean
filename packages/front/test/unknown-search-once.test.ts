@@ -13,7 +13,7 @@ const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef"
 const record = (id: string, ...types: TsirType[]): TsirTypeDecl => ({ k: "record", id: id as never, name: id, fields: types.map((type, i) => ({ name: `f${i}`, type, optional: false })), exact: true })
 const alias = (id: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: id as never, name: id, target })
 const union = (id: string, records: readonly string[]): TsirTypeDecl => ({ k: "union", id: id as never, name: id, tagField: "k", variants: records.map((r, i) => ({ tag: `v${i}`, record: r as never })) })
-const SPAN: SourceSpan = { file: "input.ts", line: 1, col: 1, endLine: 1, endCol: 2 } as SourceSpan
+const SPAN: SourceSpan = { file: "input.ts", start: 0, end: 1, line: 1, column: 1 }
 
 const DEPTH = 10
 const levels = Array.from({ length: DEPTH }, (_, i) => i)
