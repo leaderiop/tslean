@@ -948,6 +948,11 @@ function substitutionOf(adapter: CheckerAdapter, call: Node, signature: Signatur
 const isGeneratorFunction = (node: Node): boolean =>
   node.kind === SyntaxKind.FunctionExpression && (node as unknown as { readonly asteriskToken?: unknown }).asteriskToken !== undefined
 
+/** The expression whose lowering is that of `node`: parentheses and `satisfies` are erased (`lowerExpr`), so what they hold has the
+ * place of the lowered value. A cast and `!` are expressions of the model. */
+const loweredNode = (node: Node): Node =>
+  node.kind === SyntaxKind.ParenthesizedExpression || node.kind === SyntaxKind.SatisfiesExpression ? loweredNode((node as unknown as { readonly expression: Node }).expression) : node
+
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
  * on a library constructor) hands a non-record value to a parameter whose
  * resolved type is a declared record (at any depth), or undefined. `lowered` are the operands of the call as it is lowered: the one
@@ -968,7 +973,7 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string, l
       if (isGeneratorFunction(at)) continue
       // An argument the mapper does not map is related by its checker type, never skipped (T-FLOW-33, C01.27).
       const argMapped = scratch.map(argType, at)
-      const place = spanOf(at, ctx.sf, ctx.repoRoot)
+      const place = spanOf(loweredNode(at), ctx.sf, ctx.repoRoot)
       const value = lowered.find((operand) => operand.span.start === place.start && operand.span.end === place.end)
       const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, node, signature, i, paramType)
       let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : through.k === "constraint" && signature !== undefined ? recursionOf(ctx.adapter, node, signature, through.param) : undefined, value)

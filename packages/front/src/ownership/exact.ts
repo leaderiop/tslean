@@ -638,15 +638,22 @@ export class RelatedPairs {
   private readonly seen = new Set<string>()
   private readonly builds = new Map<TsirExpr, number>()
 
-  /** What is known of a value, as a part of a visit: each type, and each expression by its own number in this walk. */
-  originsKey(origins: readonly Origin[]): string {
-    const keys = origins.map(({ type, build }) => {
-      if (build === undefined) return typeKey(type)
-      const at = this.builds.get(build) ?? this.builds.size
-      this.builds.set(build, at)
-      return `#${at}`
-    })
-    return [...new Set(keys)].join("\n")
+  /** The `origins` of a value (T-P6-297) that this pair was not asked with before, or undefined where the pair was met and none is
+   * new. What a walk finds for a value of several origins is what it finds for one of them, so each is a visit of its own, never
+   * their set: the visits are at most the pairs times the origins. Those are finite too: a type is a part of the type of an
+   * expression or of a declaration, and a build is an expression written in the value the walk began at. */
+  unasked(from: TsirType, to: TsirType, origins: readonly Origin[]): readonly Origin[] | undefined {
+    const met = !this.firstVisit(from, to)
+    const left = origins.filter((origin) => this.firstVisit(from, to, this.originKey(origin)))
+    return met && left.length === 0 ? undefined : left
+  }
+
+  /** A type by its key, an expression by its own number in this walk. */
+  private originKey({ type, build }: Origin): string {
+    if (build === undefined) return typeKey(type)
+    const at = this.builds.get(build) ?? this.builds.size
+    this.builds.set(build, at)
+    return `#${at}`
   }
 
   firstVisit(from: TsirType, to: TsirType, position = ""): boolean {
@@ -914,13 +921,14 @@ export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<s
 }
 
 /** `nonRecordFlow` for one pair of its walk. The walk goes down `origins`, what is known of the value, together with its type.
- * They are part of the visit: a recursive record met again below the value can hold there a key that the build above
- * excludes (T-P6-297). */
-function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, origins: readonly Origin[]): { readonly path: string; readonly kind: string } | undefined {
+ * Each is a visit of the pair of its own: a recursive record met again below the value can hold there a key that the build above
+ * excludes (T-P6-297). The walk ends, since each origin is asked of a pair once (`RelatedPairs.unasked`). */
+function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, pairs: RelatedPairs, given: readonly Origin[]): { readonly path: string; readonly kind: string } | undefined {
   if (typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
-  if (!pairs.firstVisit(src, dst, pairs.originsKey(origins))) return undefined
+  const origins = pairs.unasked(src, dst, given)
+  if (origins === undefined) return undefined
   const inner = (a: TsirType, b: TsirType, step: string, below: readonly Origin[] = [typeOrigin(a, decls)]): { readonly path: string; readonly kind: string } | undefined => {
     const found = nonRecordPart(a, b, decls, pairs, below)
     return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }
@@ -971,7 +979,7 @@ function nonRecordPart(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
     }
     if (sourceDecl?.k === "union") {
       for (const variant of sourceDecl.variants) {
-        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, origins)
+        const found = nonRecordPart({ k: "ref", decl: variant.record }, dst, decls, pairs, variantOrigins(origins, sourceDecl, decls.get(variant.record), decls))
         if (found !== undefined) return found
       }
       return undefined
@@ -1080,15 +1088,23 @@ type Build = RecordBuild | Extract<TsirExpr, { readonly k: "array" | "lambda" }>
 /** An expression that builds a record: an object literal, an update or a merge. */
 const isRecordBuild = (expr: TsirExpr): expr is RecordBuild => expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
 
+/** Origins are a set: each type once, and each build once. */
+function distinct(origins: readonly Origin[]): readonly Origin[] {
+  if (origins.length < 2) return origins
+  return [...new Map(origins.map((origin) => [origin.build ?? typeKey(origin.type), origin] as const)).values()]
+}
+
 const typeOrigin = (type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): Origin => ({ type: presentPart(type, decls) })
 
 /** What the value of `expr` may be: the arms of a conditional and the operands of `??`, `||` and `&&` each, what is built here, below
  * a cast too, and by its type any other value (a name, a call, what a cast makes of one). */
-export function originsOf(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
-  if (expr.k === "cond") return [...originsOf(expr.then, decls), ...originsOf(expr.else, decls)]
-  if (expr.k === "logic") return [...originsOf(expr.l, decls), ...originsOf(expr.r, decls)]
+export const originsOf = (expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] => distinct(shownOrigins(expr, decls))
+
+function shownOrigins(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
+  if (expr.k === "cond") return [...shownOrigins(expr.then, decls), ...shownOrigins(expr.else, decls)]
+  if (expr.k === "logic") return [...shownOrigins(expr.l, decls), ...shownOrigins(expr.r, decls)]
   const { type } = typeOrigin(expr.type, decls)
-  if (expr.k === "assumeCast") return originsOf(expr.arg, decls).map((origin) => (origin.build !== undefined || NIL_KINDS.has(origin.type.k) ? origin : { type }))
+  if (expr.k === "assumeCast") return shownOrigins(expr.arg, decls).map((origin) => (origin.build !== undefined || NIL_KINDS.has(origin.type.k) ? origin : { type }))
   return [isRecordBuild(expr) || expr.k === "array" || expr.k === "lambda" ? { type, build: expr } : { type }]
 }
 
@@ -1102,8 +1118,17 @@ interface FieldWriter {
 function fieldWriters(origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly FieldWriter[] {
   return origins.flatMap(({ type, build }): readonly FieldWriter[] => {
     if (build !== undefined && isRecordBuild(build)) return writtenBy(sourcesOfBuild(build), name, decls).writers
-    return recordsWithin(type, decls).flatMap((record) => record.fields.filter((own) => own.name === name).map((own) => ({ nil: nilKeyByType(record, own, decls), origins: [typeOrigin(own.type, decls)] })))
+    return recordsWithin(type, decls).flatMap((record): readonly FieldWriter[] => {
+      const own = record.fields.find((field) => field.name === name)
+      if (own !== undefined) return [{ nil: nilKeyByType(record, own, decls), origins: [typeOrigin(own.type, decls)] }]
+      return variantTags(record, name, decls).map((value) => ({ nil: false, origins: [{ type: { k: "lit", value } }] }))
+    })
   })
+}
+
+/** The tags at `tagField` of the variants whose record `record` is: the record itself leaves the tag of its union out. */
+function variantTags(record: RecordTypeDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly TsirTag[] {
+  return [...decls.values()].flatMap((decl) => (decl.k === "union" && decl.tagField === tagField ? decl.variants.filter((variant) => variant.record === record.id).map((variant) => variant.tag) : []))
 }
 
 /** The writers of the field `name` in an object literal of these sources, from the last source to one that `always` writes it:
@@ -1126,11 +1151,19 @@ function writtenBy(sources: readonly ObjectSource[], name: string, decls: Readon
   return { writers, always: false }
 }
 
-/** The origins of a value of the tagged union `union` that may be its variant `record`: one written with another tag is none. */
+/** The origins of a value of the tagged union `union` that may be its variant `record`: one with another tag is none, and of one
+ * that is any value of a tagged union only the variants with the tag are. So a value nothing more is known of than its type stays
+ * one origin at each step down. */
 function variantOrigins(origins: readonly Origin[], union: TsirTypeDecl | undefined, record: TsirTypeDecl | undefined, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
   if (union?.k !== "union") return origins
   const own = union.variants.filter((variant) => variant.record === record?.id).map((variant) => variant.tag)
-  return origins.filter((origin) => tagsOf(origin, union.tagField, decls)?.some((tag) => own.includes(tag)) !== false)
+  const mayBeOwn = (tags: readonly TsirTag[] | undefined): boolean => tags === undefined || tags.some((tag) => own.includes(tag))
+  return origins.flatMap((origin): readonly Origin[] => {
+    const held = origin.build === undefined && origin.type.k === "ref" ? decls.get(origin.type.decl) : undefined
+    if (held?.k !== "union") return mayBeOwn(tagsOf(origin, union.tagField, decls)) ? [origin] : []
+    const variants = held.variants.map(({ record: id, tag }) => ({ tag, origin: { type: { k: "ref", decl: id } } as const }))
+    return variants.filter((variant) => mayBeOwn(held.tagField === union.tagField ? [variant.tag] : tagsOf(variant.origin, union.tagField, decls))).map((variant) => variant.origin)
+  })
 }
 
 /** The tags that are written at `tagField` in a value of `origin`; undefined where it does not show each. */
@@ -1155,12 +1188,12 @@ function recordsWithin(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
 const mayHoldNilKey = (origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): boolean => fieldWriters(origins, name, decls).some((writer) => writer.nil)
 
 /** What the field `name` of a value may be. */
-export const fieldOrigins = (origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] => fieldWriters(origins, name, decls).flatMap((writer) => writer.origins)
+export const fieldOrigins = (origins: readonly Origin[], name: string, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] => distinct(fieldWriters(origins, name, decls).flatMap((writer) => writer.origins))
 
 /** What an element of a list may be, or its element `at` where the list is a tuple: the items an array literal writes, each on
  * its own, and by the type `elem` where nothing shows more. */
 export function elementOrigins(origins: readonly Origin[], at: number | undefined, elem: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
-  return origins.flatMap(({ type, build }): readonly Origin[] => {
+  return distinct(origins.flatMap(({ type, build }): readonly Origin[] => {
     if (build?.k === "array") {
       const placed = at !== undefined && build.items.every((item) => item.k === "item") ? build.items.slice(at, at + 1) : build.items
       return placed.flatMap((item) => (item.k === "item" ? originsOf(item.value, decls) : elementOrigins(originsOf(item.value, decls), undefined, elem, decls)))
@@ -1168,15 +1201,15 @@ export function elementOrigins(origins: readonly Origin[], at: number | undefine
     if (type.k === "array") return [typeOrigin(type.elem, decls)]
     if (type.k === "tuple") return (at === undefined ? type.elems : type.elems.slice(at, at + 1)).map((part) => typeOrigin(part, decls))
     return [typeOrigin(elem, decls)]
-  })
+  }))
 }
 
 /** What a call of a function may return: what a function written here returns, and by the type `result` otherwise. */
 export function resultOrigins(origins: readonly Origin[], result: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Origin[] {
-  return origins.flatMap(({ type, build }) => {
+  return distinct(origins.flatMap(({ type, build }) => {
     if (build?.k === "lambda") return lambdaReturns(build).flatMap((value) => originsOf(value, decls))
     return [typeOrigin(type.k === "fn" ? type.result : result, decls)]
-  })
+  }))
 }
 
 /** The values a lambda returns. */

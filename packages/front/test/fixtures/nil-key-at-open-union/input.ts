@@ -15,6 +15,7 @@ type Built = { a: number; b?: string }
 /** A tagged union with records with no tag in one of its variants. */
 type Pair = { readonly k: "x"; readonly u: { readonly a: number; readonly b?: string | undefined } } | { readonly k: "y"; readonly u: U }
 type PairAlike = { readonly k: "x"; readonly u: Full } | { readonly k: "y"; readonly u: Built }
+type PairFull = { readonly k: "x"; readonly u: Built } | { readonly k: "y"; readonly u: Full }
 type Full = { readonly a: number; readonly b: string }
 interface Holder {
   readonly u: U
@@ -348,6 +349,21 @@ export function storedAlike(m: ReadonlyMap<string, U>, w: Built): ReadonlyMap<st
 export function valuesOf(b: string | undefined, w: Built): readonly U[] {
   return Object.values<U>({ x: { a: 0, ...(b !== undefined ? { b } : {}) }, y: w })
 }
+/** Parentheses and `satisfies` leave the argument what it is. */
+export function pushedNameInParens(w: Built): readonly U[] {
+  const xs: U[] = []
+  xs.push((w))
+  return xs
+}
+export function pushedSatisfies(b: string | undefined): readonly U[] {
+  const xs: U[] = []
+  xs.push(({ a: 0, b }) satisfies U)
+  return xs
+}
+export function narrowedAlike(c: boolean, p: PairAlike): { readonly v: Pair } {
+  if (p.k === "x") return { v: p }
+  return { v: c ? p : { k: "x", u: { a: 0 } } }
+}
 
 // --- The key holds a value whenever it is there: admitted.
 export function valued(b: string): U {
@@ -566,3 +582,35 @@ export function frozen(b: string | undefined): Frozen {
   return Object.freeze<Frozen, string>({ u: { a: 0, ...(b !== undefined ? { b } : {}) } })
 }
 type Frozen = { readonly u: U }
+export function pushedFullInParens(b: string | undefined): readonly U[] {
+  const xs: U[] = []
+  xs.push(({ a: 0, ...(b !== undefined ? { b } : {}) }))
+  return xs
+}
+export function pushedFullSatisfies(b: string | undefined): readonly U[] {
+  const xs: U[] = []
+  xs.push({ a: 0, ...(b !== undefined ? { b } : {}) } satisfies U)
+  return xs
+}
+export function pushedChoiceInParens(c: boolean, b: string | undefined): readonly U[] {
+  const xs: U[] = []
+  xs.push((c ? { a: 0, ...(b !== undefined ? { b } : {}) } : { a: 1 }))
+  return xs
+}
+export function joinedInParens(us: readonly U[], b: string | undefined): readonly U[] {
+  return us.concat(([{ a: 0, ...(b !== undefined ? { b } : {}) }]))
+}
+export function pushedInBoth(b: string | undefined): readonly U[] {
+  const xs: U[] = []
+  xs.push(((({ a: 0, ...(b !== undefined ? { b } : {}) }) satisfies U) satisfies U))
+  return xs
+}
+/** Below the value too, a value of a tagged union is one variant at a time: only the one with no records with no tag may hold the key
+ * without a value. */
+export function variantsApartBelow(c: boolean, b: string | undefined, p: PairFull): { readonly v: Pair } {
+  return { v: c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } } }
+}
+export function narrowedApart(c: boolean, b: string | undefined, p: PairFull): { readonly v: Pair } {
+  if (p.k === "y") return { v: p }
+  return { v: c ? p : { k: "y", u: { a: 0, ...(b !== undefined ? { b } : {}) } } }
+}

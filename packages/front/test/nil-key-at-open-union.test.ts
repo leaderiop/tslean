@@ -1,6 +1,7 @@
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { describe, expect, it } from "vitest"
+import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { relateArgument, type Relation } from "../src/lower/call-flows.ts"
+import { fieldOrigins, nonRecordFlow, RelatedPairs, type Origin } from "../src/ownership/exact.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind, type Node } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext, withDetachedMapper } from "../src/types.ts"
@@ -31,6 +32,7 @@ const LOST: Readonly<Record<string, string>> = {
   recursiveBelow: "`l.v.l.v.b`",
   twoFields: "`v.b`", secondDefault: "`u.b`", textAlike: "`u.b`", memberAfterSpread: "`[].b`", firstReturn: "`(result).b`", lastReturn: "`(result).b`", castBelow: "`u.b`",
   castName: "`u.b`", variantsAlike: "`u.b`", variantByType: "`u.b`", storedAlike: "`b`", valuesOf: "`y.b`",
+  pushedNameInParens: "`b`", pushedSatisfies: "`b`", narrowedAlike: "`v.u.b`",
 }
 const KEPT = [
   "hasB", "valued", "every", "leftOut", "leftOutInArm", "leftOutOrNone", "leftOutBesideText", "leftOutNested", "overridden", "present",
@@ -41,6 +43,7 @@ const KEPT = [
   "optionalBelow", "armsBelow", "returnedBuild", "returnedBelow", "pushedFull", "pushedFullBelow", "joinedFull", "joinedBelow", "stored",
   "forced", "castBuild", "variantsApart", "variantsByType", "writtenOverByArms", "updatedOver", "tuplesApart", "valuesFull", "generated",
   "writtenOverByArmsBelow", "castOption", "eitherSpread", "generatedFrom", "frozen",
+  "pushedFullInParens", "pushedFullSatisfies", "pushedChoiceInParens", "joinedInParens", "pushedInBoth", "variantsApartBelow", "narrowedApart",
 ]
 
 describe.each([
@@ -65,6 +68,63 @@ describe.each([
 
   it.each(KEPT)("%s is extracted", async (name) => {
     expect(outcome(await extracted(), name)).toMatchObject({ status: "extracted" })
+  })
+})
+
+/** What is known of a value goes down recursive tagged unions with its type. It is a set, and each part of it is asked of a pair of types
+ * once: a list with repetitions grows by the number of variants at each step, and the walk of `large` took all memory. The visits are
+ * counted, not timed. */
+describe("the walk of a flow between recursive tagged unions (T-P6-297)", () => {
+  const extracted = memoInTests(() => extractCached(`${DIR}/recursive/tsconfig.json`, ROOT))
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const program = async () => {
+    const { program: { modules } } = await extracted()
+    const decls = new Map<string, TsirTypeDecl>(modules.flatMap((module) => module.types.map((decl) => [decl.id, decl] as const)))
+    const named = (name: string): TsirType => ({ k: "ref", decl: [...decls.values()].find((decl) => decl.name === name)!.id })
+    return { decls, named }
+  }
+
+  /** The pairs of types one walk meets, and the visits: each origin asked of a pair. */
+  const visitsOf = (from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, origins?: readonly Origin[]) => {
+    const asked = vi.spyOn(RelatedPairs.prototype, "firstVisit")
+    expect(nonRecordFlow(from, to, decls, origins)).toBeUndefined()
+    const first = asked.mock.calls.filter((_, i) => asked.mock.results[i]!.value === true)
+    return { asked: asked.mock.calls.length, pairs: first.filter((call) => call[2] === undefined).length, visits: first.filter((call) => call[2] !== undefined).length }
+  }
+
+  it.each(["small", "medium", "large"])("%s is extracted", async (name) => {
+    expect((await extracted()).outcomes.find((o) => o.decl.endsWith(`#${name}`))).toMatchObject({ status: "extracted" })
+  })
+
+  it.each([["A0", "B0", 3], ["C0", "D0", 4], ["E0", "F0", 6]] as const)("%s into %s: a value nothing is known of is asked once for each pair of types", async (from, to, unions) => {
+    const { decls, named } = await program()
+    const { pairs, visits } = visitsOf(named(from), named(to), decls)
+    expect(pairs).toBeGreaterThan(unions * unions)
+    expect(visits).toBe(pairs)
+  })
+
+  it("a value of many origins is asked with each one, not with each set of them", async () => {
+    const { decls, named } = await program()
+    const origins = ["C0", "C1", "C2", "C3", "A0", "A1", "A2"].map((name): Origin => ({ type: named(name) }))
+    const { asked, pairs, visits } = visitsOf(named("C0"), named("D0"), decls, origins)
+    expect(visits).toBeGreaterThan(pairs)
+    // A pair of two unions is asked with a union, a pair of two variants with a variant.
+    expect(visits).toBeLessThanOrEqual(pairs * origins.length)
+    // Each visit asks the two fields of a variant once more.
+    expect(asked).toBeLessThan(visits * 5)
+  })
+
+  it("what a field may be is a set", async () => {
+    const { decls, named } = await program()
+    const union: Origin = { type: named("A0") }
+    const names = (origins: readonly Origin[]) => origins.map(({ type }) => (type.k === "ref" ? decls.get(type.decl)!.name : type.k === "lit" ? type.value : type.k)).sort()
+    expect(names(fieldOrigins([union], "right", decls))).toEqual(["A0", "A1"])
+    expect(names(fieldOrigins([union, { type: named("A2") }, union], "right", decls))).toEqual(["A0", "A1"])
+    // The record of a variant leaves its tag out.
+    expect(names(fieldOrigins([union], "k", decls))).toEqual(["v0", "v1", "v2", "v3"])
   })
 })
 
