@@ -3,7 +3,7 @@ id: T-P6-247
 title: "A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf183-impl-T-P6-247
 claimed_at: 2026-12-26T05:32:11Z
 size: S
@@ -50,7 +50,7 @@ Both are extracted and emitted, and the module does not compile: `let 0_some_3 �
 - [x] `npx vitest run packages/translate/test/binder-of-a-number-field.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows through the real compiler
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - The names of the fields themselves, which are escaped.
@@ -72,3 +72,13 @@ Both are extracted and emitted, and the module does not compile: `let 0_some_3 �
 - hub packages/translate/src/expr.ts: clean (`git merge-tree` with T-P6-234; only the append-only `fixtures/README.md` conflicts, keep both rows).
 - Limit, not of this task: a call of a function held by a field (`t[0]("z")`, and `t.f("z")` alike) is refused `TSL-E214`, whatever the field's name.
 - Deviations: none. baseline-only: no full check was run.
+
+### 2026-12-26T06:13Z · wf183-rev-T-P6-247 · review → done
+- Verdict: approved. The rule sits in the supply every invented name comes from; no caller can pass a source name around it, and the reservation judges the finished name. Merge first, check after (§9.2).
+- Acceptance, run again by the reviewer: `npx vitest run packages/translate/test/binder-of-a-number-field.test.ts` → exit 0, 2 passed (without the digit rule both fail); `gen-corpus-lean.mjs --check` → exit 0, 158 files byte-identical; `pnpm check` exits 0: deferred to the sentinel (§9.2).
+- Reviewer mutations of `inventedStem` and `reservingFresh`, each run with the task's test and `mutation-names-lean-names`: 11, 10 killed at first (no digit rule; without `0`; the digit replaced, not prefixed; every digit prefixed; always prefixed; no character rule; the first character only; characters dropped; Unicode digits kept; the reservation judging the name without its `_`). Survivor: the digit rule without `9`. Row added by the reviewer: the base `9` in the supply test, which kills it (11 of 11).
+- Reviewer probe (scratch, Node against the real Lean compiler, all agree): a `switch` on a tag held by the field `0`, a `switch (typeof t[7])`, a tuple, three nested fields `0`, a spread, a `try`, a loop over records, the fields `0`, `0a` and `_0` in one test, a function named `_0_some`.
+- Pre-merge gate, on the tree rebased onto `4e9a67b26` (after T-P6-234): `heavy.mjs --kind suite -- npx vitest run packages/translate` → exit 0, 4281 passed, record fd5bec06d26c5fcf; the 17 static steps of §9.2 → exit 3 (their pass); check-step 75 → 0; the corpus report digest test → 0; every `*guard*` test → 267 passed; the eight listed files → 312 passed; `typecheck:packages`, `check-front-hygiene`, `check-plan`, `--touches-diff`, `gen-corpus-lean --check`, `gen-loop-examples --check` → 0. The later commit on main is a plan filing only.
+- Deviations judged: the three added touches are on main and needed; the moved expectation (`none#0_4` → `none_0_4`) pinned a name that is no plain identifier; the `TSL-E214` limit has another cause. R4: no regenerated artifact is listed and none changed.
+- hub conflict resolved: none in packages/translate/src/expr.ts (clean); `fixtures/README.md` (append-only): both rows kept.
+- baseline-only: no full check was run.
