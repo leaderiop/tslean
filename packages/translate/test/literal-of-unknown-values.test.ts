@@ -38,11 +38,12 @@ function carried(v: unknown): string {
 const list = (v: unknown): string => `[${(v as readonly unknown[]).map(carried).join(", ")}]`
 
 /** One value of each kind the carrier holds. */
-const VALUES: readonly unknown[] = [null, undefined, false, true, 0, -3, "", "b", [], [1, "c", null], {}, { k: 1, u: undefined, l: ["d"] }]
+const VALUES: readonly unknown[] = [null, undefined, false, true, 0, -3, "", "b", [], [1, "c", null], [4, 5], {}, { k: 1, u: undefined, l: ["d"] }]
 
 /** The functions over an `unknown` value, and over a list of them: each is run on every value, and on the empty list. */
-const OF_VALUE = ["listOf", "listOfTested", "listOfHalfTested", "listOfString", "listBeside", "listBesideTested", "field", "fieldTested", "shorthand", "nested", "nestedTested", "atField", "atMember", "atRest", "atRestTested", "atRestAfter", "arm", "returned", "checked", "merged", "mergedArms", "mergedOver", "mergedTwice", "asserted", "assertedTested", "annotated"]
-const OF_LIST = ["element", "elementTested", "elementField", "elementFieldUntested", "elementRest", "elementRestTested", "elementRestAfter", "name", "copied", "copiedAlone", "copiedTwice", "copiedField", "spreadRest", "spreadArms", "bound"]
+const OF_VALUE = ["listOf", "listOfTested", "listOfHalfTested", "listOfString", "listBeside", "listBesideTested", "field", "fieldTested", "shorthand", "nested", "nestedTested", "atField", "atMember", "atRest", "atRestTested", "atRestAfter", "arm", "returned", "checked", "merged", "mergedArms", "mergedOver", "mergedTwice", "asserted", "assertedTested", "annotated",
+  "nilItem", "nilField", "nilNested", "kindsItem", "kindsField", "kindsList", "numsItem", "numsField", "numsNested", "nilArms", "kindsArm", "nilAsserted", "nilSpread", "nilReturned", "nilDeclared", "kindsOfProperty"]
+const OF_LIST = ["element", "elementTested", "elementField", "elementFieldUntested", "elementRest", "elementRestTested", "elementRestAfter", "name", "copied", "copiedAlone", "copiedTwice", "copiedField", "spreadRest", "spreadArms", "bound", "kindsOfElement", "kindsOfConst", "nilOfElement"]
 
 type Call = readonly [fn: string, lean: string, args: readonly unknown[]]
 
@@ -120,12 +121,15 @@ describe("a literal of `unknown` values at an `unknown` place (T-P6-218)", () =>
       ["cast", "TSL-E101"],
       ["prototype", "TSL-E214"],
       ["pushed", "TSL-E101"],
+      ["readAtAny", "TSL-E101"],
+      ["readByOperator", "TSL-E101"],
       ["searched", "TSL-E101"],
+      ["typedMember", "TSL-E101"],
       ["writtenInList", "TSL-E313"],
       ["writtenLater", "TSL-E313"],
     ])
     expect(translator.map(([name, code]) => [name, code]).sort()).toEqual(
-      ["conditionalSpread", "functionMember", "literalByName", "otherType", "recordItem", "recordMember", "recordSpread", "setMember"].map((name) => [name, "TSL-E512"]),
+      ["conditionalSpread", "functionMember", "keptKinds", "keptNumbers", "literalByName", "otherType", "recordItem", "recordMember", "recordSpread", "setMember"].map((name) => [name, "TSL-E512"]),
     )
   })
 })

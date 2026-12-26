@@ -83,6 +83,28 @@ export function mergedTwice(x: unknown): string { const a = { v: 1 }; const b = 
 export function asserted(x: unknown): string { return list([x, 1] as const) + list([...([x] as const), 1]) + text({ v: [x] as const }) + text(<const>[x]) }
 export function assertedTested(x: unknown): string { return x !== null && x !== undefined ? box({ v: x } as const) + hold({ b: { v: x } as const }) + pair([x, 1] as const) + list([x] as const) : "nil" }
 export function annotated(x: unknown): string { return annotatedAs(x) + text(result(x)) + text(results(x)) }
+// Tested for several kinds at once, or for a list of one kind: no one kind of the carrier, and each member is the carrier's value.
+function isNums(v: unknown): v is readonly number[] { return Array.isArray(v) && v.every((i) => typeof i === "number") }
+export function nilItem(x: unknown): string { return x === null || x === undefined ? text([x]) : "other" }
+export function nilField(x: unknown): string { return x === null || x === undefined ? text({ v: x }) : "other" }
+export function nilNested(x: unknown): string { return x === null || x === undefined ? box({ v: { x } }) : "other" }
+export function kindsItem(x: unknown): string { return typeof x === "string" || typeof x === "number" ? text([x]) : "other" }
+export function kindsField(x: unknown): string { return typeof x === "string" || typeof x === "number" ? text({ x }) : "other" }
+export function kindsList(x: unknown): string { return typeof x === "boolean" || x === undefined ? list([x, { x }]) : "other" }
+export function numsItem(x: unknown): string { return isNums(x) ? text([x]) : "other" }
+export function numsField(x: unknown): string { return isNums(x) ? text({ v: x }) : "other" }
+export function numsNested(x: unknown): string { return isNums(x) ? list([[x], { x }]) : "other" }
+export function nilArms(x: unknown): string { return x === null || x === undefined ? text([x === null ? x : 1]) + text(x === null ? { a: x } : [[x]]) : "other" }
+export function kindsArm(x: unknown): string { return typeof x === "string" || typeof x === "number" ? text([text(x) === "b" ? 1 : x]) : "other" }
+export function nilAsserted(x: unknown): string { return x === null || x === undefined ? text([x] as const) + pair([x, [x]] as const) + box({ v: { x } } satisfies Box) : "other" }
+export function nilSpread(x: unknown): string { return x === null || x === undefined ? list([...[x], 1]) + text({ ...{ x }, y: [x] }) : "other" }
+export function nilReturned(x: unknown): string { return x === null || x === undefined ? run(() => [x]) + run(() => { return { x } }) : "other" }
+export function nilDeclared(x: unknown): string { if (x !== null && x !== undefined) return "other"; const o: unknown = { v: x }; const l: readonly unknown[] = [[x]]; const r: Record<string, unknown> = { l: [x] }; return text(o) + text(l) + text(r) }
+export function kindsOfProperty(x: unknown): string { return propertyOf({ v: x }) }
+function propertyOf(b: Box): string { return typeof b.v === "string" || typeof b.v === "number" ? text([b.v]) + text({ v: b.v }) : "other" }
+export function kindsOfElement(xs: readonly unknown[]): string { return typeof xs[0] === "string" || typeof xs[0] === "number" ? text({ e: xs[0] }) + text([xs[0]]) + rest(xs[0], [xs[0]]) : "other" }
+export function kindsOfConst(xs: readonly unknown[]): string { const e = xs[0]; return typeof e === "string" || typeof e === "number" ? text({ e }) + text([e]) : "other" }
+export function nilOfElement(xs: readonly unknown[]): string { return xs[0] === null || xs[0] === undefined ? text([xs[0]]) + text({ e: [xs[0]] }) : "other" }
 export function element(xs: readonly unknown[]): string { return text([xs[0]]) }
 export function elementTested(xs: readonly unknown[]): string { return xs[0] !== null ? text([xs[0], 1]) : "nil" }
 export function elementField(xs: readonly unknown[]): string { return xs[0] !== null && xs[0] !== undefined ? text({ v: xs[0] }) : "nil" }
