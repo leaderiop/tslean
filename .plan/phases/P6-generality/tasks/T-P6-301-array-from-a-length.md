@@ -3,7 +3,7 @@ id: T-P6-301
 title: "`Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf193-impl-T-P6-301
 claimed_at: 2026-12-26T11:22Z
 size: S
@@ -59,7 +59,7 @@ The result type of the library declaration is a claim, not a fact: the overload 
 ## Acceptance criteria
 - [x] `npx vitest run packages/front/test/claimed-element-types.test.ts packages/translate/test/claimed-element-types.test.ts` → exit 0, red before the fix
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - A model of `Array.from` over an array-like.
@@ -123,3 +123,15 @@ What was checked and holds:
 - Flakes: none
 - Deviations: the panic rows use `xs.flat()` and `xs.flat<A, 2>()`, not `xs.flat(d)`: the last needs `lower-panic-sweep.ts`, which T-P6-277 holds.
 - Next: review.
+
+### 2026-12-26T15:11Z · wf193-rev-T-P6-301 · review → done (approved)
+- F1, F2 and F3 are closed. F1: `countedDepth` judges the counted `D`, also for the modelled `flat()`. F2: `argumentsOfReplacer` is closed for a search that is no text. F3: unreachable, the reason is in the code.
+- Diff: 20 paths, all inside the touches; no tracker edit. Deviations accepted; T-P6-339 is another cause (`ownership/exact.ts`).
+- Acceptance: `npx vitest run packages/front/test/claimed-element-types.test.ts packages/translate/test/claimed-element-types.test.ts` exit 0 (88 tests).
+- Probes: 43 programs extracted and emitted (generic, enum and spread depths, a closure, `d!`, `?? undefined`, element access, named and enum replacers, a template-literal search, a predicate on the match, union replacers of `JSON.stringify`). None is a type-correct program with a false claim that no located assumption covers.
+- Reviewer mutants (`claimed-element-types` and `regex-match-all` of front): 20 applied, 17 killed. Survivors: `given.length > 0` (in the handoff above); "some counted part is `number`" → "no counted part is a literal", which differs for `D = never` only, refused before (TSL-E116); `isDiagnostic(modelled) ||` removed, which only chooses between two refusals.
+- Pre-merge gate on 6a0e92d20 (§9.2), each exit 0: `node scripts/heavy.mjs --kind suite -- npx vitest run packages/front` (250 files, 11091 tests) and `packages/translate` (322 files, 4507 tests); steps 71 (both), 72, 73; the `--check` of the goldens, the corpus and the loop examples; `typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-registries`, `check-links`, `check-ccr`; the source guards; the eight named test files; `scale-bound` and `pipeline` of cli; `verify.test.ts -t "exits 0, writes a schema-valid report"`. The static steps 10 to 86: exit 3, their pass.
+- The commits of main after 6a0e92d20 change plan files only, so nothing was run again but `check-plan`.
+- R4: no regenerated artifact listed, every `--check` is clean.
+- `pnpm check`: deferred to the sentinel (§9.2), not run.
+- Baseline-only: no (no failure). Flakes: none. train: no (merged directly, §9.2).
