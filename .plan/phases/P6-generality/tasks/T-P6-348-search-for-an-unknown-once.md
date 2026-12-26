@@ -12,7 +12,9 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/unknown-holders.ts"
+  - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/test/mutation-project-core-unknown-holders.test.ts"
+  - "packages/front/test/unknown-search-once.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
