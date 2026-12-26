@@ -3,7 +3,7 @@ id: T-P6-390
 title: "One shared tool that compares the output of every program before and after a change"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf199-impl-T-P6-390
 claimed_at: 2026-12-26T20:05Z
 size: M
@@ -101,3 +101,24 @@ Agents write this script themselves in most tasks and run about 600 programs twi
   4. Lean and Z3 versions are not in the keys: neither stage starts them.
 - Open: `tests/test-tree-purity.test.ts` "holds for every test-side .ts file" fails on main alone too, at `packages/front/test/receiver-mutation.test.ts:660, 661, 670`, since the commits of T-P6-296 (run in the primary checkout at 92f42ee3d). It is the sentinel's (§9.2 rule 5); no file of this task is involved. The one program without an end is T-P6-388.
 - Next: the splits T-P6-360 to T-P6-362 can prove "not one byte of output changed" with `node scripts/compare-outputs.mjs` → exit 0. An agent that changes dependencies sets TMPDIR outside its worktree; the tool says so.
+
+### 2026-12-26T23:30Z · wf199-rev-T-P6-390 · review → in-progress (changes requested)
+- Verdict: changes requested. One defect in the code (finding 1), so §9.2 rule 2 sends it back; findings 2 to 4 go with it. Everything else held.
+- Findings:
+  - [ ] **1. Exit 0 without an answer.** A program whose process dies (or hangs, `it waited without an end`) on both sides is counted as unchanged: `{ died }` twice gives the same outcome text on both sides, `runJobs` marks it unsteady, `main` ignores `unsteady`. Reproduced on the stand-in repository: `packages/front/test/fixtures/a/input.ts` = `!die cat`, committed, then `"dog"` → `"cow"` in the front end. Result: exit 0, last line `0 of 3 programs changed (outcome 0, TSIR 0, Lean 0) … before 3 run, 0 from the store; after 3 run, 0 from the store`. The header promises 2 for a comparison "that cannot be trusted", the handoff cites the last line alone, and the splits T-P6-360 to T-P6-362 take exit 0 as proof. Rule to implement: a program whose last answer on a side is no answer of the program (died, hung, or an error that was another one the first time) was not compared; the exit is 2 and the last line counts it. A program that died once and then answered is compared (the second answer counts) and may stay as it is. Tests: died on both sides, with and without a change of the front end; two different errors that happen to be the same pair on both sides; the last line and the exit through the command.
+  - [ ] **2. The last line is silent on programs that throw on both sides.** They have no TSIR or Lean text to compare, like the ones "without an end on both sides", which it does count. Count them in the same way. An error can also come from the machine (the `tsc` child process killed, no memory to start it) and is then stored when it comes twice.
+  - [ ] **3. `json` of `output-worker.mjs` drops what its comment says it never drops.** An `Error` becomes `{}`, a field that is `undefined` disappears, `[undefined]` equals `[null]`. Reproduced: an outcome with `why: new Error("one")` → `new Error("two")` is reported as no change. No such value occurs in the 77 programs of `fixtures/n*` and `fixtures/e*` today, so no stored result is wrong; the comparison would miss the first one that does. Spell them out (or fail on a value it does not know).
+  - [ ] **4. Surviving mutants** (guards with no test; each needs a row or a reason why it is equivalent): `GIT_*` variables no longer removed in `git()` (the `git` of `compare-outputs.mjs` does not remove them at all: use one); `patches/` taken out of `installationOf`; `.npmrc` taken out of `installationOf`; `INSTALLED.test(file) ||` taken out of `isKnownSource` and out of `isKnownCode`; the branch that ends a hanging process; `neutral` taken out of the outcome text (only the thrown error is covered); `Set`, `function` and not-finite numbers in `json`; `TZ` of a worker.
+- Accepted as equivalent or not testable: `front.text === null ||` in `complete` (only takes the lock for nothing), one lane in place of `parts`, `process.version` in the key.
+- Judged deviations: (1) the claim below 25 % idle: noted, no effect on the result. (2) the entry on the allowlist of `check-extract-callers.mjs`: accepted, the reason holds; the project errors stay in the outcome and nothing is claimed from the output. (3), (4): accepted.
+- Reviewer runs, all in this worktree at d3018a99a:
+  - `npx vitest run tests/compare-outputs.test.ts tests/check-plan.test.ts` → exit 0, 310 passed
+  - `node scripts/compare-outputs.mjs` twice → exit 0 both, 0 run, 611 from the store on both sides, 4.6 s of processor each
+  - one function added to `packages/translate/test/fixtures/regex-match/input.ts` → exit 1, `1 of 611 programs changed`, that one only, 9.7 s
+  - a text of `packages/front/src/ownership/realm.ts` changed, `--filter fixtures/regex` → 8 of 8 changed, TSIR only
+  - `--fresh --filter fixtures/l --base HEAD~3 --head 0a26d767e` (35 and 33 programs) → no stored result was wrong. The 20 commits were not repeated in full.
+  - SIGKILL of the tool with 4 workers and their `tsc` children running → all gone within 5 s; the next run removed the checkout
+  - `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff T-P6-390`, `check-extract-callers` → 0; `npx vitest run` of vitest-projects, suite-record, check-extract-callers and `tests/*guard*` → 251 passed; no tracker on the branch
+- Mutations (independent): 33 run on copies of the tree, 19 killed, 14 survived, of which 3 accepted above and 11 in finding 4.
+- Not run: rebase, R4 and the pre-merge gate (only for an approval).
+- Baseline-only: no full check was run (§9.2)
