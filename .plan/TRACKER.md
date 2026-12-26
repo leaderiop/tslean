@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 70 |
-| `claimed` | 10 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 602 |
+| `done` | 603 |
 | `dropped` | 20 |
 | **total** | **710** |
 
@@ -720,7 +720,7 @@ Sizes: S = 350, M = 277, L = 83 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-244](phases/P6-generality/tasks/T-P6-244-claimed-field-of-no-record.md) | A field that a type predicate claims of a union of literals, a `Date` or a `Set` is emitted as Lean's own projection: `x.toBool` is `TsLean.JsString.toBool` | translate | S | ★ | T-P6-223 |  | `done` | wf183-impl-T-P6-244 |
 | [T-P6-245](phases/P6-generality/tasks/T-P6-245-derived-instance-names.md) | A function named like an instance Lean derives (`instReprRecord_Holder`) is declared twice: Lean rejects the module | translate | S |  | T-P6-211 |  | `done` | wf183-impl-T-P6-245 |
 | [T-P6-246](phases/P6-generality/tasks/T-P6-246-ownership-under-emission-names.md) | A written parameter named by an emitter word (`some`) is refused as not uniquely owned: the renaming for emission leaves the ownership facts at the old id | translate | S |  | — |  | `done` | wf183-impl-T-P6-246 |
-| [T-P6-247](phases/P6-generality/tasks/T-P6-247-binder-of-a-number-field.md) | A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`) | translate | S |  | — |  | `claimed` | wf183-impl-T-P6-247 |
+| [T-P6-247](phases/P6-generality/tasks/T-P6-247-binder-of-a-number-field.md) | A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`) | translate | S |  | — |  | `done` | wf183-impl-T-P6-247 |
 | [T-P6-248](phases/P6-generality/tasks/T-P6-248-union-of-lists-of-unknown.md) | `Array.isArray` on a read that may give a field declared `unknown` or another one leaves a union of lists, and is refused | front | S |  | T-P6-215, T-P6-224 |  | `todo` | — |
 | [T-P6-249](phases/P6-generality/tasks/T-P6-249-spread-argument-of-a-port-operation.md) | A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214 | front | S |  | T-P6-240 |  | `todo` | — |
 | [T-P6-250](phases/P6-generality/tasks/T-P6-250-unknown-parameter-of-a-port-operation.md) | A port with an operation that takes an `unknown` refuses every function that requires the port (TSL-E101) | front | S |  | T-P6-240 |  | `todo` | — |
