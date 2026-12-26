@@ -103,6 +103,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/array-sort.test.ts",
   "packages/translate/test/array-to-sorted.test.ts",
   "packages/translate/test/backward-mode.test.ts",
+  "packages/translate/test/binder-of-a-number-field.test.ts",
   "packages/translate/test/block-lambda.test.ts",
   "packages/translate/test/literal-alias-text.test.ts",
   "packages/translate/test/math-computed-member.test.ts",

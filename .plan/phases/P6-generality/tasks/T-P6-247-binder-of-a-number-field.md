@@ -3,7 +3,7 @@ id: T-P6-247
 title: "A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: wf183-impl-T-P6-247
 claimed_at: 2026-12-26T05:32:11Z
 size: S
@@ -47,9 +47,9 @@ Both are extracted and emitted, and the module does not compile: `let 0_some_3 �
 2. Fix the one place that makes the name, not the callers. Look for other places that build a binder from a source name.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/binder-of-a-number-field.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows through the real compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/binder-of-a-number-field.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows through the real compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -57,3 +57,18 @@ Both are extracted and emitted, and the module does not compile: `let 0_some_3 �
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T05:39Z · wf183-impl-T-P6-247 · in-progress → review
+- Did: the rule moved to the one place every invented name comes from, the fresh supply (`lean-names.ts#inventedStem`, applied by `moduleFresh`): each character outside `[A-Za-z0-9_]` is `_`, as before, and a stem that would start with a digit starts with `_` (`let _0_some_3 ← …`). Its three copies at the callers are gone (`bindMonadic`, `emitSettledCall`, `unknown-match.ts#withMatched`), so no caller can pass a source name unescaped. The reservation (`reservingFresh`) judges the finished name, so a local `_0_some_1` is not captured (`captured.ts`).
+- Other places that build a Lean name from a source name, read and left: `externals.ts` (`ext_…`), `shapes.ts` (`Shape_…`), `declName` (`Record_…`) and the codec's `enc_…`/`dec_…` start with a letter; `unions.ts` and the declarations go through `mangleIdent`.
+- Acceptance:
+  - `npx vitest run packages/translate/test/binder-of-a-number-field.test.ts` → exit 0, 2 passed. With the `src` of `main`: 2 failed, Lean says `unexpected character; expected decimal number`.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, byte-identical (so are the loop examples, `gen-loop-examples.mjs --check` → exit 0)
+  - `pnpm check`: deferred to the sentinel (§9.2)
+- Mutations (run on the draft of the same `lean-names.ts`, before the rebase onto the claim, with `mutation-names-lean-names.test.ts`): no digit rule → both tests of the new file; no character rule, the base taken as it is → both, and the name-supply row of `mutation-names-lean-names`; the digit rule without `0` → both; reserved names not skipped → 6 tests failed. Equivalent: the two replacements in the other order (neither makes nor removes what the other looks for).
+- Affected tests: the new file, `mutation-expr-s01` to `s10`, `lean-names`, `mutation-names-lean-names`, `lean-reserved-names`, `name-capture`, `nullish-binder`, `field-name-capture`, `unknown-field-by-union-key`, every `*guard*` file and `tests/vitest-projects.test.ts` → 635 of 636 passed; the one failure asked for the new file in `SPAWNING_TESTS`. Added, then `vitest-projects` and the new file → 9 passed.
+- Cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `check-plan` → 0; `check-plan --touches-diff T-P6-247` → all inside; check-steps 12, 13, 65, 74, 79, 82, 84, 85, 86 → passed (`86`: the DRT mutation report is fresh).
+- One pinned text moved: `mutation-names-lean-names.test.ts` asked the supply for the base `none#0` and expected `none#0_4`, no identifier; it is `none_0_4`.
+- hub packages/translate/src/expr.ts: clean (`git merge-tree` with T-P6-234; only the append-only `fixtures/README.md` conflicts, keep both rows).
+- Limit, not of this task: a call of a function held by a field (`t[0]("z")`, and `t.f("z")` alike) is refused `TSL-E214`, whatever the field's name.
+- Deviations: none. baseline-only: no full check was run.
