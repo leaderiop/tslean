@@ -42,6 +42,7 @@ Report section 6.3.
 ## Instructions
 1. Match on the variant and read the field; a field with different types has the union type.
 2. Writes to a shared field too (T-P6-296).
+3. The same after a test that leaves several variants: `case "bar": case "box": return s.len`, a `default` that stands for two variants, an `else`. The read is refused `TSL-E500` there too, although each variant left has the field (found by T-P6-324).
 
 ## Acceptance criteria
 - [ ] the forms equal Node
