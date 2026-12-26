@@ -9,7 +9,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-185: an object literal at a string-keyed plain object (`Record<string, V>`, an index signature) is the map of its
  * entries, in the own-key order of JavaScript, and a literal the checker types by itself (below `satisfies`, `as const`, a
@@ -101,11 +101,9 @@ async function fixture(): Promise<Emitted> {
 }
 
 /** The guards compare unions, and records that hold a map or a union, with a `BEq` derived here (for a record, on its shape). */
-const COMPARED = ["Holder", "Opt", "Lists", "ShapeP", "ShapeQ", "U", "Shape"]
-const probe = (e: Emitted, guards: readonly string[]): string => {
-  const compared = COMPARED.map((name) => e.text.match(new RegExp(`^abbrev Record_${name} := (\\S+)$`, "m"))?.[1] ?? `Union_${name}`)
-  return [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for TsLean.JsMap", ...compared.map((name) => `deriving instance BEq for ${name}`), ...guards].join("\n")
-}
+const COMPARED = ["Record_Holder", "Record_Opt", "Record_Lists", "Record_ShapeP", "Record_ShapeQ", "Union_U", "Union_Shape"]
+const probe = (e: Emitted, guards: readonly string[]): string =>
+  [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for TsLean.JsMap", derivingInstance("BEq", COMPARED, e.text), ...guards].join("\n")
 
 function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!

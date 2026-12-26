@@ -5,7 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, canonicalText, declaredAs, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-14: unions discriminated by a common literal-typed property other than `_tag`/`kind`/`type` — `code` and
  * `status` (string literals), `success` (boolean literals, `tsir/0.8`) — are Lean inductives with one constructor per
@@ -181,11 +181,13 @@ type Fn = (...args: unknown[]) => unknown
 
 describe("unions discriminated by any common literal-typed property agree with Node in the real Lean compiler (T-P6-14)", () => {
   it("the boolean-tagged union is an inductive with `true`/`false` constructors and a `Bool` tag", async () => {
-    const emitted = moduleText(await extracted()).join("\n")
-    expect(emitted).toMatch(/inductive Union_SafeParse where\n {2}\| true \(v : [^)]*Record_SafeParseTrue\)\n {2}\| false \(v : [^)]*Record_SafeParseFalse\)/)
-    expect(emitted).toMatch(/def Union_SafeParse\.tsTag : [^\n]*Union_SafeParse → Bool\n {2}\| \.true _ => _root_\.Bool\.true\n {2}\| \.false _ => _root_\.Bool\.false/)
+    const mod = await extracted()
+    const emitted = moduleText(mod).join("\n")
+    const declared = canonicalText(mod, "Union_SafeParse")
+    expect(declared).toContain(`inductive Union_SafeParse where\n  | false (v : ${declaredAs(emitted, "Record_SafeParseFalse")})\n  | true (v : ${declaredAs(emitted, "Record_SafeParseTrue")})\n`)
+    expect(declared).toMatch(/def Union_SafeParse\.tsTag : [^\n]*Union_SafeParse → Bool\n {2}\| \.false _ => _root_\.Bool\.false\n {2}\| \.true _ => _root_\.Bool\.true/)
     // A string-tagged union keeps the string tag function, whatever the discriminant's name.
-    expect(emitted).toMatch(/def Union_Issue\.tsTag : [^\n]*Union_Issue → TsLean\.JsString\n {2}\| \.too_small _ => \(TsLean\.JsString\.ofUtf16 "too_small"\)/)
+    expect(canonicalText(mod, "Union_Issue")).toMatch(/def Union_Issue\.tsTag : [^\n]*Union_Issue → TsLean\.JsString\n(?: {2}[^\n]*\n)*? {2}\| \.too_small _ => \(TsLean\.JsString\.ofUtf16 "too_small"\)/)
     // The structural encoding puts the boolean back as a boolean.
     expect(emitted).toContain(`| .true r => TsLean.Oracle.encTaggedWith "success" (TsLean.TslValue.bool _root_.Bool.true)`)
     expect(emitted).toContain(`| .too_small r => TsLean.Oracle.encTagged "code" "too_small"`)

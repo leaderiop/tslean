@@ -87,7 +87,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4",
-      "leanLine": 38,
+      "leanLine": 30,
       "spanSource": "tsir",
       "ts": {
         "column": 35,
@@ -129,7 +129,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.findReceipt",
-      "leanLine": 129,
+      "leanLine": 121,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -143,7 +143,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.PaymentService.initialPaymentState",
-      "leanLine": 128,
+      "leanLine": 120,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -157,7 +157,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.makeReceipt",
-      "leanLine": 138,
+      "leanLine": 130,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -171,7 +171,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.processPayment",
-      "leanLine": 142,
+      "leanLine": 134,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -185,7 +185,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.withStoredReceipt",
-      "leanLine": 155,
+      "leanLine": 147,
       "spanSource": "tsir",
       "ts": {
         "column": 34,

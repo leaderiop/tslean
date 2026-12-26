@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-139: a value of an alias whose target is a tagged union and `undefined`, `null` or both is an option of the union: a
  * test for either nil, `?.` on the tag, a present value, a returned nil, a field and a recursive alias. Every row runs the
@@ -81,7 +81,7 @@ async function fixture(): Promise<Emitted> {
   return { mod, text: moduleText(mod).join("\n") }
 }
 
-const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for Union_U, Union_Own", ...guards].join("\n")
+const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_U", "Union_Own"], e.text), ...guards].join("\n")
 
 function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!

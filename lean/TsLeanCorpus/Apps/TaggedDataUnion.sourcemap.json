@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Enum_EnumAllowDeny",
-      "leanLine": 79,
+      "leanLine": 50,
       "spanSource": "tsir",
       "ts": {
         "column": 53,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Enum_EnumCircularRoleInheritanceInvalidBoundedPermitsMissingResource",
-      "leanLine": 87,
+      "leanLine": 58,
       "spanSource": "tsir",
       "ts": {
         "column": 11,
@@ -31,7 +31,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Allow",
-      "leanLine": 75,
+      "leanLine": 46,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -45,7 +45,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_CircularRoleInheritance",
-      "leanLine": 71,
+      "leanLine": 42,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -59,7 +59,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow",
-      "leanLine": 52,
+      "leanLine": 31,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -73,7 +73,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny",
-      "leanLine": 54,
+      "leanLine": 33,
       "spanSource": "tsir",
       "ts": {
         "column": 32,
@@ -87,7 +87,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Deny",
-      "leanLine": 77,
+      "leanLine": 48,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -129,7 +129,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_InvalidBoundedPermits",
-      "leanLine": 73,
+      "leanLine": 44,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -143,7 +143,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_MissingResource",
-      "leanLine": 69,
+      "leanLine": 40,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -157,7 +157,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance",
-      "leanLine": 28,
+      "leanLine": 20,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -171,7 +171,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits",
-      "leanLine": 32,
+      "leanLine": 24,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -185,7 +185,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource",
-      "leanLine": 30,
+      "leanLine": 22,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -199,7 +199,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Stamp",
-      "leanLine": 85,
+      "leanLine": 56,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -213,7 +213,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_StampInput",
-      "leanLine": 83,
+      "leanLine": 54,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -227,7 +227,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace",
-      "leanLine": 81,
+      "leanLine": 52,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -241,7 +241,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision",
-      "leanLine": 56,
+      "leanLine": 35,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -269,7 +269,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError",
-      "leanLine": 34,
+      "leanLine": 26,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -283,7 +283,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.errorCode",
-      "leanLine": 276,
+      "leanLine": 247,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -297,7 +297,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.isAllow",
-      "leanLine": 286,
+      "leanLine": 257,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -311,7 +311,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.missingAttribute",
-      "leanLine": 289,
+      "leanLine": 260,
       "spanSource": "tsir",
       "ts": {
         "column": 33,
@@ -325,7 +325,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.stampSubjectId",
-      "leanLine": 292,
+      "leanLine": 263,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -339,7 +339,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.traceLabel",
-      "leanLine": 295,
+      "leanLine": 266,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -353,7 +353,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.tracePolicyTag",
-      "leanLine": 298,
+      "leanLine": 269,
       "spanSource": "tsir",
       "ts": {
         "column": 31,

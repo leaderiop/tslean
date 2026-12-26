@@ -17,34 +17,11 @@ abbrev Record_ValueRefSubjectRef := TsLeanCorpus.Shapes.Shape_path_447c30cb
 abbrev Record_ValueRefResourceRef := TsLeanCorpus.Shapes.Shape_path_447c30cb
 /-- `ValueRefLiteralRef`: the canonical shape `Shape_value_b0489c83` (structural identity, T-P2-09-F4). -/
 abbrev Record_ValueRefLiteralRef := TsLeanCorpus.Shapes.Shape_value_b0489c83
-/-- `ValueRef`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_ValueRef where
-  | SubjectIdRef (v : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef)
-  | ActionRef (v : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef)
-  | SubjectRef (v : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef)
-  | ResourceRef (v : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef)
-  | LiteralRef (v : TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef)
-def Union_ValueRef.tsTag : TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef → TsLean.JsString
-  | .SubjectIdRef _ => (TsLean.JsString.ofUtf16 "SubjectIdRef")
-  | .ActionRef _ => (TsLean.JsString.ofUtf16 "ActionRef")
-  | .SubjectRef _ => (TsLean.JsString.ofUtf16 "SubjectRef")
-  | .ResourceRef _ => (TsLean.JsString.ofUtf16 "ResourceRef")
-  | .LiteralRef _ => (TsLean.JsString.ofUtf16 "LiteralRef")
-def Union_ValueRef.tsAs_SubjectIdRef : TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef → Option TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectIdRef
-  | .SubjectIdRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_ActionRef : TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef → Option TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefActionRef
-  | .ActionRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_SubjectRef : TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef → Option TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefSubjectRef
-  | .SubjectRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_ResourceRef : TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef → Option TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefResourceRef
-  | .ResourceRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_LiteralRef : TsLeanCorpus.Apps.SchemaUnionWidening.Union_ValueRef → Option TsLeanCorpus.Apps.SchemaUnionWidening.Record_ValueRefLiteralRef
-  | .LiteralRef v => some v
-  | _ => none
+/-- `ValueRef`: the canonical shape `Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93` (structural identity, T-P6-295). -/
+abbrev Union_ValueRef := TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93
+namespace Union_ValueRef
+export TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 (SubjectIdRef ActionRef SubjectRef ResourceRef LiteralRef tsTag tsAs_SubjectIdRef tsAs_ActionRef tsAs_SubjectRef tsAs_ResourceRef tsAs_LiteralRef)
+end Union_ValueRef
 /-- `EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef`: a union of string literals (ActionRef | LiteralRef | ResourceRef | SubjectIdRef | SubjectRef). -/
 abbrev Enum_EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef := TsLean.JsString
 /-- `EnumActionRefLiteralRefResourceRefSubjectIdRef`: a union of string literals (ActionRef | LiteralRef | ResourceRef | SubjectIdRef). -/

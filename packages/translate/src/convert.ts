@@ -6,7 +6,7 @@ import { ident, paren, raw } from "./leandoc.ts"
 import { projName } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
-import { shapeOfRecord } from "./shapes.ts"
+import { shapeOf } from "./shapes.ts"
 import { isNeverType, isNilType, isOptionType, leanType, readsCarrierElement, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
@@ -23,7 +23,7 @@ import type { TypeofUnionDecl } from "./typeof-unions.ts"
  *
  * The catalogue:
  *  - identity: the same canonical type, or two types with one Lean spelling (`readonly`, a literal type and its
- *    carrier, an enum and `JsString`, two declarations of one record shape, an alias and its target);
+ *    carrier, an enum and `JsString`, two declarations of one record or union, an alias and its target);
  *  - record → record of another declaration: rebuilt field by field. A slot the source lacks is `none`, and only when
  *    the target slot is optional; those slots are `absent`, the paths where a value's EXCESS own key would be read as
  *    `none` (front `missingOnWidening` reports the same first path, so exactness refuses them unless the value is exact);
@@ -142,7 +142,7 @@ function resolveTraced(decls: ReadonlyMap<string, TsirTypeDecl>, id: string): { 
 }
 
 /** The Lean type a TSIR type is, up to everything Lean treats as one type: an enum is `JsString`, an alias is its
- * target, a record is its canonical shape, a literal type is its carrier. `undefined` when the type mapper throws
+ * target, a record or a union is its canonical shape, a literal type is its carrier. `undefined` when the type mapper throws
  * (since T-P6-56 gave the option that holds both `null` and `undefined` its carrier `TsLean.Nilable`, only an internal
  * error of the record shapes does). An alias is read through the declaration lens (T-VAL-08); `stack` holds every alias being expanded (each alias of each chain on the way), and the first alias of a
  * chain that is already on it stays its name: a type recursive through an alias and a container. */
@@ -165,19 +165,16 @@ export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly
         if (resolved.k === "type") return leanKey(resolved.ty, scope, [...stack, ...chain]) ?? scope.lean.ref(chain.at(-1)!, "alias")
         const decl = resolved.decl
         if (decl.k === "enum") return "TsLean.JsString"
-        if (decl.k === "record") {
-          // A record with no Lean carrier (`shapeOfRecord` throws: an internal error since T-P6-56, which gave the field
-          // option of null and undefined its carrier): reached
-          // through an alias, the type is the chain's last alias (`chain` ends with the record), as each alias of the old
-          // walk caught the throw in its own `leanKey`; a direct reference keeps the throw (the whole key is `undefined`).
-          try {
-            return shapeOfRecord(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(decl.id, "record")
-          } catch (error) {
-            if (chain.length > 1) return scope.lean.ref(chain.at(-2)!, "alias")
-            throw error
-          }
+        // A declaration with no Lean carrier (`shapeOf` throws: an internal error since T-P6-56, which gave the field
+        // option of null and undefined its carrier): reached
+        // through an alias, the type is the chain's last alias (`chain` ends with the declaration), as each alias of the old
+        // walk caught the throw in its own `leanKey`; a direct reference keeps the throw (the whole key is `undefined`).
+        try {
+          return shapeOf(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(decl.id, decl.k)
+        } catch (error) {
+          if (chain.length > 1) return scope.lean.ref(chain.at(-2)!, "alias")
+          throw error
         }
-        return scope.lean.ref(decl.id, decl.k)
       },
     })
   } catch {
@@ -740,7 +737,8 @@ export function restMarks(type: TsirType, scope: DeclarationScope, seen: Readonl
       if (resolved.k === "type") return restMarks(resolved.ty, scope, next)
       const decl = resolved.decl
       if (decl.k === "record") return decl.fields.map((f) => `${f.name}:${restMarks(f.type, scope, next)}`).sort().join(",")
-      if (decl.k === "union") return decl.variants.map((v) => restMarks({ k: "ref", decl: v.record }, scope, next)).join("|")
+      if (decl.k === "union") return decl.variants.map((v) => `${String(v.tag)}:${restMarks({ k: "ref", decl: v.record }, scope, next)}`).sort().join("|")
+      if (decl.k === "typeofUnion") return decl.members.map((m) => restMarks(m, scope, next)).sort().join("|")
       return ""
     }
     default:

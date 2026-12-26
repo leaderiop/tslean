@@ -21,19 +21,11 @@ abbrev Record_PaymentOutcome := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_rece
 abbrev Record_RecordStoredᵤ002D9d33eab881fa := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
 /-- `RecordCharged-9d33eab881fa`: the canonical shape `Shape_chargesIssued_receipt_state_f12a4877` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordChargedᵤ002D9d33eab881fa := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
-/-- `UnionStoredCharged-26d7909d9f6f`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_UnionStoredChargedᵤ002D26d7909d9f6f where
-  | Stored (v : TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa)
-  | Charged (v : TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa)
-def Union_UnionStoredChargedᵤ002D26d7909d9f6f.tsTag : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f → TsLean.JsString
-  | .Stored _ => (TsLean.JsString.ofUtf16 "Stored")
-  | .Charged _ => (TsLean.JsString.ofUtf16 "Charged")
-def Union_UnionStoredChargedᵤ002D26d7909d9f6f.tsAs_Stored : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f → Option TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa
-  | .Stored v => some v
-  | _ => none
-def Union_UnionStoredChargedᵤ002D26d7909d9f6f.tsAs_Charged : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f → Option TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa
-  | .Charged v => some v
-  | _ => none
+/-- `UnionStoredCharged-26d7909d9f6f`: the canonical shape `Union_Charged_Stored_36008826` (structural identity, T-P6-295). -/
+abbrev Union_UnionStoredChargedᵤ002D26d7909d9f6f := TsLeanCorpus.Shapes.Union_Charged_Stored_36008826
+namespace Union_UnionStoredChargedᵤ002D26d7909d9f6f
+export TsLeanCorpus.Shapes.Union_Charged_Stored_36008826 (Stored Charged tsTag tsAs_Stored tsAs_Charged)
+end Union_UnionStoredChargedᵤ002D26d7909d9f6f
 /-- `RecordPaymentIdReceipt-2462a52e5fc4`: the canonical shape `Shape_paymentId_receipt_42c429e9` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4 := TsLeanCorpus.Shapes.Shape_paymentId_receipt_42c429e9
 end TsLeanCorpus.Apps.PaymentService

@@ -19,19 +19,11 @@ abbrev Record_TransferOutcome := TsLeanCorpus.Shapes.Shape_tag_accounts_error_07
 abbrev Record_RecordFailedᵤ002D4b8f0081922d := TsLeanCorpus.Shapes.Shape_accounts_error_2e7057a5
 /-- `RecordTransferred-4b8f0081922d`: the canonical shape `Shape_accounts_error_2e7057a5` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordTransferredᵤ002D4b8f0081922d := TsLeanCorpus.Shapes.Shape_accounts_error_2e7057a5
-/-- `UnionFailedTransferred-340a6276913a`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_UnionFailedTransferredᵤ002D340a6276913a where
-  | Failed (v : TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d)
-  | Transferred (v : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferredᵤ002D4b8f0081922d)
-def Union_UnionFailedTransferredᵤ002D340a6276913a.tsTag : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a → TsLean.JsString
-  | .Failed _ => (TsLean.JsString.ofUtf16 "Failed")
-  | .Transferred _ => (TsLean.JsString.ofUtf16 "Transferred")
-def Union_UnionFailedTransferredᵤ002D340a6276913a.tsAs_Failed : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a → Option TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d
-  | .Failed v => some v
-  | _ => none
-def Union_UnionFailedTransferredᵤ002D340a6276913a.tsAs_Transferred : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a → Option TsLeanCorpus.Apps.LedgerService.Record_RecordTransferredᵤ002D4b8f0081922d
-  | .Transferred v => some v
-  | _ => none
+/-- `UnionFailedTransferred-340a6276913a`: the canonical shape `Union_Failed_Transferred_0a79217e` (structural identity, T-P6-295). -/
+abbrev Union_UnionFailedTransferredᵤ002D340a6276913a := TsLeanCorpus.Shapes.Union_Failed_Transferred_0a79217e
+namespace Union_UnionFailedTransferredᵤ002D340a6276913a
+export TsLeanCorpus.Shapes.Union_Failed_Transferred_0a79217e (Failed Transferred tsTag tsAs_Failed tsAs_Transferred)
+end Union_UnionFailedTransferredᵤ002D340a6276913a
 end TsLeanCorpus.Apps.LedgerService
 
 namespace TsLeanCorpus.Apps.LedgerService.Codec

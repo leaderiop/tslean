@@ -6,8 +6,8 @@ import { translate } from "../src/index.ts"
  * area (T-P2-112; the first pass is `mutation-type-decls.test.ts`, T-P2-65). It spawns no process. Each case states a
  * rule of the emitter's doc comment, observed through `translate()` (D-05 Decision 6): the type block's text, and the
  * line each declaration's outcome points at (its site: the line holding its name, or its refusal comment).
- * - a record that cannot take a canonical shape (it mentions a `typeof` union or a tagged union) is a nominal
- *   `structure`, which derives `Repr`/`BEq` exactly when every field type supports it;
+ * - a record or a union that does not reach itself abbreviates its canonical shape, a union with an alias for each name
+ *   under it; a record that has no canonical shape is a `structure` of the module, which derives nothing;
  * - an enum's doc comment lists its members separated by ` | `; an alias is an `abbrev` of its target;
  * - every type a declaration mentions is emitted before it, inside and outside a recursive group; a reference to
  *   another module's declaration is not this module's to emit;
@@ -47,23 +47,15 @@ const emit = (types: readonly TsirTypeDecl[], others: readonly TsirModule[] = []
   return { block, site, outcome }
 }
 
-/** `S`, a `typeof` union of string and number: it has no canonical shape, so a record mentioning it is nominal. */
+/** `S`, a `typeof` union of string and number, as its module declares it. */
 const SUM = typeofUnion("S", [STR, NUM])
+const SHAPE = "Sum_string_number_4a6c3cd5"
 const SUM_LINES = [
-  "/-- `S`: a union of primitive members (string | number), discriminated by `typeof`; one constructor per member, named by its tag (T-P6-08). -/",
-  "inductive Sum_S where",
-  "  | string (v : TsLean.JsString)",
-  "  | number (v : TsLean.JsNum)",
-  "  deriving Repr, BEq",
-  "def Sum_S.tsTypeof : TsLeanCorpus.M.Sum_S → TsLean.JsString",
-  '  | .string _ => (TsLean.JsString.ofUtf16 "string")',
-  '  | .number _ => (TsLean.JsString.ofUtf16 "number")',
-  "def Sum_S.tsAs_string : TsLeanCorpus.M.Sum_S → Option TsLean.JsString",
-  "  | .string v => some v",
-  "  | _ => none",
-  "def Sum_S.tsAs_number : TsLeanCorpus.M.Sum_S → Option TsLean.JsNum",
-  "  | .number v => some v",
-  "  | _ => none",
+  `/-- \`S\`: the canonical shape \`${SHAPE}\` (structural identity, T-P6-295). -/`,
+  `abbrev Sum_S := TsLeanCorpus.Shapes.${SHAPE}`,
+  "namespace Sum_S",
+  `export TsLeanCorpus.Shapes.${SHAPE} (string number tsTypeof tsAs_string tsAs_number)`,
+  "end Sum_S",
 ]
 const E503 = (name: string): string[] => [
   `-- TSL-E503: type alias ${name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`,
@@ -71,17 +63,22 @@ const E503 = (name: string): string[] => [
 ]
 const LIT_A: TsirType = { k: "lit", value: "a" } as TsirType
 
-describe("nominal records", () => {
-  it("a record mentioning a typeof union is a top-level structure that derives Repr and BEq when every field does", () => {
-    const out = emit([SUM, record("R", [["t", ref("S")], ["n", NUM]])])
-    expect(out.block).toEqual([...SUM_LINES, "structure Record_R where", "  t : TsLeanCorpus.M.Sum_S", "  n : TsLean.JsNum", "  deriving Repr, BEq"])
-    expect(out.site("R")).toBe("structure Record_R where")
-    expect(out.site("S")).toBe("inductive Sum_S where")
+describe("records that hold a union", () => {
+  it("a record of a typeof union and one of a tagged union abbreviate their canonical shapes, after the unions", () => {
+    const out = emit([record("A", [["kind", LIT_A]]), union("U", [["a", "A"]]), record("R", [["t", ref("S")], ["u", ref("U")]]), SUM])
+    expect(out.block).toEqual([
+      expect.stringContaining("`A`"), expect.stringMatching(/^abbrev Record_A := /),
+      expect.stringContaining("`U`"), expect.stringMatching(/^abbrev Union_U := /), "namespace Union_U", expect.stringMatching(/^export TsLeanCorpus\.Shapes\.Union_a_\w+ \(a tsTag tsAs_a\)$/), "end Union_U",
+      ...SUM_LINES,
+      expect.stringContaining("`R`"), expect.stringMatching(/^abbrev Record_R := TsLeanCorpus\.Shapes\.Shape_t_u_[0-9a-f]{8}$/),
+    ])
+    expect(out.site("R")).toMatch(/^abbrev Record_R := /)
+    expect(out.site("S")).toBe(SUM_LINES[1])
   })
 
-  it("a nominal record with one field that cannot derive (a tagged union) derives nothing", () => {
-    const out = emit([record("A", [["kind", LIT_A]]), union("U", [["a", "A"]]), record("R", [["t", ref("S")], ["u", ref("U")]]), SUM])
-    expect(out.block.slice(-3)).toEqual(["structure Record_R where", "  t : TsLeanCorpus.M.Sum_S", "  u : TsLeanCorpus.M.Union_U"])
+  it("a record with no canonical shape is a structure of the module, and derives nothing", () => {
+    const out = emit([SUM, record("R", [["t", ref("S")], ["n", ref("Nowhere")]])])
+    expect(out.block).toEqual([...SUM_LINES, "structure Record_R where", "  t : TsLeanCorpus.M.Sum_S", expect.stringMatching(/^ {2}n : /)])
     expect(out.site("R")).toBe("structure Record_R where")
   })
 })
@@ -94,9 +91,9 @@ describe("enums and aliases", () => {
     expect(out.site("A")).toBe("abbrev Alias_A := TsLean.JsNum")
   })
 
-  it("a non-recursive tagged union's site is its inductive line, after its doc comment", () => {
+  it("a non-recursive tagged union's site is its abbrev line, after its doc comment", () => {
     const out = emit([record("A", [["kind", LIT_A]]), union("U", [["a", "A"]])])
-    expect(out.site("U")).toBe("inductive Union_U where")
+    expect(out.site("U")).toMatch(/^abbrev Union_U := TsLeanCorpus\.Shapes\.Union_a_[0-9a-f]{8}$/)
   })
 })
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-152: a conditional whose arms are one variant of a tagged union, `null` and `undefined` is a value of the
  * declared type. Every row runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on
@@ -69,7 +69,7 @@ async function fixture(): Promise<Emitted> {
   return { mod, text: moduleText(mod).join("\n") }
 }
 
-const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for Union_U, Union_Own, Record_Holder", ...guards].join("\n")
+const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_U", "Union_Own", "Record_Holder"], e.text), ...guards].join("\n")
 
 function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!

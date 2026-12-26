@@ -10,7 +10,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName } from "../src/typeof-unions.ts"
 import { ctorName } from "../src/unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-134: `us.filter((u) => typeof u === "string")`, and `find`, whose callback narrows the element by an inferred or a
  * written type predicate. The row keeps the receiver's element type and the call is typed at the narrowed one: each kept
@@ -151,7 +151,7 @@ function guardFor(row: Row, node: unknown, e: Emitted): string {
 /** The tagged unions derive no `BEq`: the guards compare them with one derived here. */
 const probe = (e: Emitted, guards: readonly string[]): string => {
   const unions = e.mod.types.filter((t) => t.k === "union").map((t) => e.names.ref(t.id, "union"))
-  return `${HEADER([e.mod])}\n${e.text}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\nderiving instance BEq for ${unions.join(", ")}\n${guards.join("\n")}\n`
+  return `${HEADER([e.mod])}\n${e.text}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${derivingInstance("BEq", unions, e.text)}\n${guards.join("\n")}\n`
 }
 
 describe("a filter or find that narrows its elements (T-P6-134)", () => {

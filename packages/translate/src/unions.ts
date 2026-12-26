@@ -3,16 +3,17 @@ import { variantName } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 import { isLeanDerivedName, mangleIdent } from "./names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
-import type { TypeDecls } from "./types.ts"
+import type { TypeDecls, UnionPlace } from "./types.ts"
 
 /* Discriminated unions as Lean inductives (T-P0-29).
  *
  * A TSIR `union` declaration is a genuine sum: one constructor per variant,
  * carrying the variant's record (which does NOT contain the tag field; the
  * tag is the constructor). Before T-P0-29 a union was `abbrev … := TslValue`,
- * uninterpreted, and no function over a union was ever extracted. A union is
- * NOMINAL in Lean (never a shared `Shape_*`): `Union_X` is a new inductive
- * type, and a record that mentions it stays a per-module structure.
+ * uninterpreted, and no function over a union was ever extracted. A union has
+ * ONE inductive in a program, declared in `Shapes.lean` like the shape of a
+ * record, and `Union_X` abbreviates it (`shapes.ts`, T-P6-295); only a
+ * recursive one is an inductive of its module.
  *
  * Three helpers are emitted next to each inductive so that expression
  * emission never pattern-matches inline:
@@ -48,8 +49,6 @@ export function variantOf(
   return undefined
 }
 
-/** The name the union's `inductive` DECLARES (inside its module's namespace). */
-const unionName = (names: LeanNames, union: UnionDecl): string => names.site(union.id, "union")
 /** A REFERENCE to the union: qualified by its module (`LeanNames.ref`, T-P2-55). */
 const unionRef = (names: LeanNames, union: UnionDecl): string => names.ref(union.id, "union")
 
@@ -69,11 +68,13 @@ const spellings = new WeakMap<UnionDecl, UnionSpelling>()
  * a name Lean declares with the inductive ({@link isLeanDerivedName}); the tag function is `tsTag` and the narrowing to
  * `V` is `tsAs_V`, unless a constructor spells it. A name spelled apart takes the first of `n'`, `n''`, … that no tag,
  * no constructor and no other helper spells. A union none of whose tags spells such a name keeps the text it had,
- * since its tags are distinct and `tsTag` is no `tsAs_V`. */
+ * since its tags are distinct and `tsTag` is no `tsAs_V`. The names do not depend on the order of the variants: every
+ * declaration of one union has them (T-P6-295). */
 function unionSpelling(union: UnionDecl): UnionSpelling {
   const known = spellings.get(union)
   if (known !== undefined) return known
-  const tags = union.variants.map((v) => variantName(v.tag))
+  const variants = sortedVariants(union)
+  const tags = variants.map((v) => variantName(v.tag))
   const taken = new Set(tags)
   // No name Lean derives ends in `'`, so a primed name is never one of them.
   const fresh = (base: string): string => {
@@ -88,13 +89,16 @@ function unionSpelling(union: UnionDecl): UnionSpelling {
   for (const name of natural) taken.add(name)
   const helper = (name: string): string => (ctorSet.has(name) ? fresh(name) : name)
   const spelling: UnionSpelling = {
-    ctors: new Map(union.variants.map((v, i) => [v.tag, ctorList[i]!])),
+    ctors: new Map(variants.map((v, i) => [v.tag, ctorList[i]!])),
     tagFn: helper(tsTagSuffix),
-    asFns: new Map(union.variants.map((v, i) => [v.tag, helper(natural[i + 1]!)])),
+    asFns: new Map(variants.map((v, i) => [v.tag, helper(natural[i + 1]!)])),
   }
   spellings.set(union, spelling)
   return spelling
 }
+
+/** The variants of a union in the order of their tags, which a TypeScript union does not fix. */
+export const sortedVariants = (union: UnionDecl): UnionDecl["variants"] => [...union.variants].sort((a, b) => (variantName(a.tag) < variantName(b.tag) ? -1 : 1))
 
 const tagFnIdent = (union: UnionDecl): string => mangleIdent(unionSpelling(union).tagFn)
 const spelled = (names: ReadonlyMap<TsirTag, string>, union: UnionDecl, tag: TsirTag): string => {
@@ -119,16 +123,27 @@ export const tagFnName = (names: LeanNames, union: UnionDecl): string => `${unio
 /** The narrowing function to variant `tag` (a reference). */
 export const asFnName = (names: LeanNames, union: UnionDecl, tag: TsirTag): string => `${unionRef(names, union)}.${asSuffix(union, tag)}`
 
+/** Every name declared under the union's own that the emission writes: its constructors, `tsTag` and the narrowings. */
+export const unionMemberIdents = (union: UnionDecl): readonly string[] => [
+  ...union.variants.map((v) => ctorIdent(union, v.tag)),
+  tagFnIdent(union),
+  ...union.variants.map((v) => asSuffix(union, v.tag)),
+]
+
+/** The place of a union that is an inductive of its module. */
+const modulePlace = (names: LeanNames, union: UnionDecl): UnionPlace => ({ name: names.site(union.id, "union"), ref: unionRef(names, union), typeOf: (type) => names.ref((type as { readonly decl: string }).decl, "record"), derive: false })
+const recordAt = (place: UnionPlace, variant: UnionDecl["variants"][number]): string => place.typeOf({ k: "ref", decl: variant.record })
+
 /** The line of {@link unionInductiveLines} that declares the union (after its doc comment). */
 export const UNION_SITE_LINE = 1
 
 /** The `inductive` declaration lines (no `mutual` wrapper). `indent` prefixes
  * every line, so the same text serves inside a `mutual` block. */
-export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent = ""): readonly string[] {
+export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent = "", place = modulePlace(names, union)): readonly string[] {
   return [
     `${indent}/-- \`${docCommentText(union.name)}\`: tagged union (tag \`${docCommentText(union.tagField)}\`), one constructor per variant (T-P0-29). -/`,
-    `${indent}inductive ${unionName(names, union)} where`,
-    ...union.variants.map((v) => `${indent}  | ${ctorIdent(union, v.tag)} (v : ${names.ref(v.record, "record")})`),
+    `${indent}inductive ${place.name} where`,
+    ...union.variants.map((v) => `${indent}  | ${ctorIdent(union, v.tag)} (v : ${recordAt(place, v)})`),
   ]
 }
 
@@ -149,16 +164,15 @@ function helperScope(union: UnionDecl): { readonly binder: string; readonly opti
 
 /** The helper definitions that follow the inductive (or its `mutual` block):
  * declared under the union's own name, every type they mention qualified. */
-export function unionHelperLines(names: LeanNames, union: UnionDecl): readonly string[] {
-  const name = unionRef(names, union)
+export function unionHelperLines(names: LeanNames, union: UnionDecl, place = modulePlace(names, union)): readonly string[] {
   const { binder, option, some, none } = helperScope(union)
   const lines: string[] = [
-    `def ${unionName(names, union)}.${tagFnIdent(union)} : ${name} → ${tagType(union)}`,
+    `def ${place.name}.${tagFnIdent(union)} : ${place.ref} → ${tagType(union)}`,
     ...union.variants.map((v) => `  | .${ctorIdent(union, v.tag)} _ => ${tagTerm(v.tag)}`),
   ]
   for (const v of union.variants) {
     lines.push(
-      `def ${unionName(names, union)}.${asSuffix(union, v.tag)} : ${name} → ${option} ${names.ref(v.record, "record")}`,
+      `def ${place.name}.${asSuffix(union, v.tag)} : ${place.ref} → ${option} ${recordAt(place, v)}`,
       `  | .${ctorIdent(union, v.tag)} ${binder} => ${some} ${binder}`,
       ...(union.variants.length > 1 ? [`  | _ => ${none}`] : []),
     )

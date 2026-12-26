@@ -5,7 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-184: `||`, `&&` and `??` beside a `T | null | undefined` operand (`TsLean.Nilable`). On the right, the left operand
  * lands in a `Nilable` and was tested as an `Option`; on the left, it was read at its own payload where the result is a wider
@@ -117,8 +117,7 @@ function guard(text: string, fn: string, args: readonly Value[], value: Value): 
 /** The probe's text: the emitted module, equality on the unions its functions return, then `guards`. */
 function probe(mod: TsirModule, emitted: string, guards: readonly string[]): string {
   const unions = new Set(Object.keys(ROWS).flatMap((fn) => /[^\s()]*\bSum_[^\s()]*/.exec(signature(emitted, fn).result) ?? []))
-  const equality = [...unions].map((union) => `deriving instance DecidableEq for ${union}`)
-  return [HEADER([mod]), emitted, ...equality, `open ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}`, ...guards, ""].join("\n")
+  return [HEADER([mod]), emitted, derivingInstance("DecidableEq", [...unions], emitted), `open ${prefixUnder(REL, DEFAULT_LEAN_ROOT)}`, ...guards, ""].join("\n")
 }
 
 describe("`||`, `&&` and `??` beside an operand that may be null and undefined (T-P6-184)", () => {

@@ -7,7 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-180: a module constant whose initialiser casts a union to a member it is not, or claims a nil of a present value, is
  * refused where it is (`TSL-E502`), and no other one is. The real compiler holds both sides: the constants the reference run
@@ -66,8 +66,8 @@ const declarationsOf = (mod: TsirModule): ReadonlyMap<string, DeclarationOutcome
 const elaborated = (mod: TsirModule, node: Readonly<Record<string, unknown>>, names: readonly string[], name: string) => {
   const guards = names.map((n) => `#guard ${n} == ${term(node[n], mod.constants.find((c) => c.name === n)!.type, mod)}`)
   const text = moduleText(mod)
-  const unions = [...text.join("\n").matchAll(/^inductive (Union_\S+)/gm)].map((m) => `deriving instance BEq for ${m[1]!}`)
-  const lines = [HEADER([mod]), ...text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...unions, ...guards].join("\n").split("\n")
+  const unions = [...text.join("\n").matchAll(/^abbrev (Union_\S+)/gm)].map((m) => m[1]!)
+  const lines = [HEADER([mod]), ...text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", unions, text.join("\n")), ...guards].join("\n").split("\n")
   return lean(lines.join("\n") + "\n", { name }).then((outcome) => ({
     outcome,
     // The `def` or the guard each error is in.

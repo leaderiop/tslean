@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-08: unions of primitive members (`string | number`, `string | boolean`, `number | bigint`) are Lean sums with one
  * constructor per `typeof` kind; `typeof` tests, `switch (typeof x)`, strict equality, truthiness and the conversions into
@@ -211,8 +211,9 @@ describe("unions of primitive members agree with Node in the real Lean compiler 
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     // One inductive per union, a constructor per kind; `typeof` reads go through the emitted helper, never a string.
-    expect(emitted).toContain("inductive Sum_StringOrNumber where")
-    expect(emitted).toMatch(/\| string \(v : TsLean\.JsString\)\n {2}\| number \(v : TsLean\.JsNum\)\n {2}deriving Repr, BEq/)
+    const declared = canonicalText(mod, "Sum_StringOrNumber")
+    expect(declared).toContain("inductive Sum_StringOrNumber where")
+    expect(declared).toMatch(/\| string \(v : TsLean\.JsString\)\n {2}\| number \(v : TsLean\.JsNum\)\n {2}deriving Repr, BEq/)
     expect(emitted).toContain("Sum_StringOrNumber.tsTypeof a) != (")
   })
 

@@ -69,6 +69,10 @@ const TYPES: readonly TsirTypeDecl[] = [
   rec("ListArm", [["f", LIST_FN]]),
   union("URest", [["A", "RestArm"]]),
   union("UList", [["A", "ListArm"]]),
+  union("UListRest", [["B", "RestArm"], ["A", "ListArm"]]),
+  union("URestList", [["A", "RestArm"], ["B", "ListArm"]]),
+  typeofUnion("SRest", [STR, R("RestArm")]),
+  typeofUnion("SList", [STR, R("ListArm")]),
   // a union and its variant records (a variant record holds no tag field), and records that hold the tag
   rec("VarA", [["note", STR, true]]),
   rec("VarB", [["other", NUM, true]]),
@@ -204,6 +208,8 @@ describe("a rest function and a one-list-parameter function are two values insid
     ["a function parameter", fn([REST_FN], NUM), fn([LIST_FN], NUM)],
     ["a function result", fn([], REST_FN), fn([], LIST_FN)],
     ["a union's variant record", R("URest"), R("UList")],
+    ["two variants of a union, in another order", R("URestList"), R("UListRest")],
+    ["the record member of a typeof union", R("SRest"), R("SList")],
   ]
 
   it.each(PAIRS)("%s: one Lean type, no conversion either way", (_where, rest, list) => {
@@ -223,7 +229,9 @@ describe("a rest function and a one-list-parameter function are two values insid
     expect(restMarks(tuple(LIST_FN, REST_FN), s)).toBe("(f)(r)")
     expect(restMarks(set(option(array(REST_FN))), s)).toBe("(r)")
     expect(restMarks(R("HoldRest"), s)).toBe("f:(r)")
-    expect(restMarks(R("URest"), s)).toBe("f:(r)")
+    expect(restMarks(R("URest"), s)).toBe("A:f:(r)")
+    expect(restMarks(R("UListRest"), s)).toBe("A:f:(f)|B:f:(r)")
+    expect(restMarks(R("SRest"), s)).toBe("|f:(r)")
     expect(restMarks(NUM, s)).toBe("")
     expect(restMarks(R("Color"), s)).toBe("")
   })
@@ -322,7 +330,7 @@ describe("the identity up to the Lean type (leanKey)", () => {
     expect(conversion(from, to, SITE, scope())).toBeInstanceOf(TranslatorRefusal)
   })
 
-  it("the Lean type it reads: an enum is JsString, a record its canonical shape, an alias its target, a cycle its closing alias", () => {
+  it("the Lean type it reads: an enum is JsString, a record or a union its canonical shape, an alias its target, a cycle its closing alias", () => {
     const s = scope()
     expect(leanKey(R("Color"), s)).toBe("TsLean.JsString")
     expect(leanKey(R("ColorA"), s)).toBe("TsLean.JsString")
@@ -337,8 +345,13 @@ describe("the identity up to the Lean type (leanKey)", () => {
     expect(leanKey(R("Both"), s)).toMatch(/^TsLeanCorpus\.Shapes\.Shape_x_/)
     expect(leanKey(R("BothA"), s)).toBe(leanKey(R("Both"), s))
     expect(leanKey(R("BothAA"), s)).toBe(leanKey(R("Both"), s))
-    expect(leanKey(R("SN"), s)).toBe(`${NS}.Sum_SN`)
-    expect(leanKey(R("Tag"), s)).toBe(`${NS}.Union_Tag`)
+    expect(leanKey(R("SN"), s)).toMatch(/^TsLeanCorpus\.Shapes\.Sum_string_number_[0-9a-f]{8}$/)
+    expect(leanKey(R("SNAlias"), s)).toBe(leanKey(R("SN"), s))
+    expect(leanKey(R("LitN"), s)).toBe(leanKey(R("SN"), s))
+    expect(leanKey(R("Tag"), s)).toMatch(/^TsLeanCorpus\.Shapes\.Union_A_B_[0-9a-f]{8}$/)
+    // A union that reaches itself has no canonical shape: it is a declaration of its module.
+    const loops = scope([...TYPES, rec("Tree", [["of", R("SOrTree")]]), typeofUnion("SOrTree", [STR, R("Tree")]), rec("More", [["next", R("Chain")]]), union("Chain", [["A", "More"], ["B", "VarB"]])])
+    expect([leanKey(R("SOrTree"), loops), leanKey(R("Tree"), loops), leanKey(R("Chain"), loops)]).toEqual([`${NS}.Sum_SOrTree`, `${NS}.Record_Tree`, `${NS}.Union_Chain`])
   })
 })
 

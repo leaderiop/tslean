@@ -53,7 +53,8 @@ const DECLARED = new RegExp(`(?<=\\b(?:def|structure|inductive|abbrev|opaque) )$
 export function freeNames(lean: string): readonly string[] {
   // Each declaration binds its own names: a parameter, a `let`, the names of a `fun` and of a `match` arm's pattern. In a
   // pattern the emission's binders are lower-case; a capitalised word there is a constructor, read.
-  return codeOf(lean).split(/\n(?=\s*(?:partial )?(?:def|structure|inductive|abbrev|opaque) )/).flatMap((chunk) => {
+  // `namespace N`, `export S (a b)` and `end N` name declarations of the emission by their whole name: an alias in `N` for `S.a`.
+  return codeOf(lean).replace(/^(?:namespace|end|export) .*$/gm, " ").split(/\n(?=\s*(?:partial )?(?:def|structure|inductive|abbrev|opaque) )/).flatMap((chunk) => {
     const read = chunk.replace(DECLARED, "«»")
     const bound = new Set([...read.matchAll(new RegExp(`(?<=\\(|let )(${WORD})(?= :| ←)`, "gu"))].map((m) => m[1]!))
     for (const pattern of read.matchAll(/(?:fun|\|) ([^|\n]*?) =>/g)) for (const [name] of pattern[1]!.matchAll(new RegExp(ALONE, "gu"))) if (!/^\p{Lu}/u.test(name)) bound.add(name)

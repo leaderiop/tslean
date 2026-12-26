@@ -100,6 +100,26 @@ export function moduleText(m: TsirModule): string[] {
   return lines.slice(lines.findIndex((l) => l.startsWith("namespace "))).filter((l, i, all) => i < all.length - 1 || l !== "")
 }
 
+/** The declaration that the type `name` (a reference may qualify it) of an emitted module is: the canonical shape its `abbrev`
+ * names (`shapes.ts`), or the type itself when it is declared in the module. */
+export const declaredAs = (text: string, name: string): string =>
+  text.split("\n").find((line) => line.startsWith(`abbrev ${name.slice(name.lastIndexOf(".") + 1)} := `))?.split(" := ")[1] ?? name
+
+/** `deriving instance <cls>` for the types `names` of an emitted module, for guards that compare their values: on what each
+ * one is declared as, once, in the order given (one that holds another comes after it). */
+export const derivingInstance = (cls: string, names: readonly string[], text: string): string =>
+  [...new Set(names.map((name) => declaredAs(text, name)))].map((name) => `deriving instance ${cls} for ${name}`).join("\n")
+
+/** The declaration in `Shapes.lean` of the type `name` of `m`, with the helpers under it, written as `name`. */
+export function canonicalText(m: TsirModule, name: string): string {
+  const translation = translate([m])
+  const shape = declaredAs(moduleText(m).join("\n"), name)
+  const own = shape.slice(shape.lastIndexOf(".") + 1)
+  const block = translation.files[`${translation.root}/Shapes.lean`]!.split("\n\n").find((b) => new RegExp(`^(?:structure|inductive) ${own} where$`, "m").test(b))
+  if (block === undefined) throw new Error(`${name} has no canonical declaration`)
+  return `${block.replaceAll(shape, name).replaceAll(own, name)}\n`
+}
+
 const EXTERNALS = readFileSync(join(REPO, "lean/TsLeanCorpus/External.lean"), "utf8").split("\n").filter((l) => !l.startsWith("import ")).join("\n")
 
 export const HEADER = (modules: readonly TsirModule[]): string => {

@@ -13,7 +13,7 @@ import { translate } from "../src/translation.ts"
 import { typeofCtorName, typeofNarrowing } from "../src/typeof-unions.ts"
 import type { TypeofUnionDecl } from "../src/typeof-unions.ts"
 import { emitTypes } from "../src/type-decls.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 import { probeScope } from "./support/probe-scope.ts"
 
 /** T-P6-108: a union of primitive members, with or without a `Date`, and one record (`string | Options`, tempo's
@@ -177,8 +177,9 @@ describe("a union of primitive members and one record agrees with Node in the re
   it("the record is its own constructor; `instanceof Date` tests the `Date`'s; `Array.isArray` is `false`; a recursive union is in its family's block", async () => {
     const e = await fixture()
     const emitted = moduleText(e.mod).join("\n")
-    expect(emitted).toMatch(/inductive Sum_StringOrDateOrFormatOptions where\n {2}\| string \(v : [^\n]*\)\n {2}\| object \(v : TsLean\.JsDate\.Cell\)\n {2}\| record \(v : [^\n]*Record_FormatOptions\)\n {2}deriving Repr, BEq\n/)
-    expect(emitted).toMatch(/def Sum_StringOrDateOrFormatOptions\.tsTypeof [^\n]*\n {2}\| \.string _ => [^\n]*"string"\)\n {2}\| \.object _ => [^\n]*"object"\)\n {2}\| \.record _ => [^\n]*"object"\)\n/)
+    const declared = canonicalText(e.mod, "Sum_StringOrDateOrFormatOptions")
+    expect(declared).toMatch(/inductive Sum_StringOrDateOrFormatOptions where\n {2}\| string \(v : [^\n]*\)\n {2}\| object \(v : TsLean\.JsDate\.Cell\)\n {2}\| record \(v : TsLeanCorpus\.Shapes\.Shape_\w+\)\n {2}deriving Repr, BEq\n/)
+    expect(declared).toMatch(/def Sum_StringOrDateOrFormatOptions\.tsTypeof [^\n]*\n {2}\| \.string _ => [^\n]*"string"\)\n {2}\| \.object _ => [^\n]*"object"\)\n {2}\| \.record _ => [^\n]*"object"\)\n/)
     expect(emitted).toMatch(/def formatIsDate [^\n]*\n {2}do\n {4}return \([^\n]*tsAs_object x\)\.isSome\n/)
     expect(emitted).toMatch(/def isList [^\n]*\n {2}do\n {4}return false\n/)
     expect(emitted).toMatch(/mutual\n(?: {2}[^\n]*\n)*? {2}structure Record_Tree where\n(?: {2}[^\n]*\n)*end\n/)
@@ -216,12 +217,12 @@ describe("the translator refuses what has no emission, whatever the front end ad
     }
   })
 
-  it("the site of each union is the line that declares its inductive, in a recursive family too", async () => {
+  it("the site of each union is the line that abbreviates it, or in a recursive family the line that declares its inductive", async () => {
     const { mod, names } = await fixture()
     const { lines, sites } = emitTypes(mod, new Map(mod.types.map((t) => [t.id, t])), names)
     const unions = mod.types.filter((t) => t.k === "typeofUnion")
     expect(unions.map((t) => t.name)).toEqual(expect.arrayContaining(["StringOrOptions", "StringOrTree", "NumberOrLeaf"]))
-    for (const t of unions) expect(lines[sites.get(t.id)!], t.name).toContain(`inductive ${names.site(t.id, "typeofUnion")} where`)
+    for (const t of unions) expect(lines[sites.get(t.id)!], t.name).toContain(["StringOrTree", "NumberOrLeaf"].includes(t.name) ? `  inductive ${names.site(t.id, "typeofUnion")} where` : `abbrev ${names.site(t.id, "typeofUnion")} := TsLeanCorpus.Shapes.Sum_`)
   })
 
   it("a narrowing takes the record member for its own record only, and keeps a `Date` a `Date`", async () => {

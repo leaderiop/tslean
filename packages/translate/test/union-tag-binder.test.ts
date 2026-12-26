@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P2-79: the `tsAs_<tag>` narrowing of a union is a match `| .<ctor> <binder> => some <binder>` declared inside the
  * union's own namespace, where a bare identifier that names one of the union's constructors resolves to it. Before, the
@@ -70,23 +70,24 @@ type Fn = (...args: unknown[]) => unknown
 
 describe("a union's narrowing binder never spells one of its constructors (T-P2-79)", () => {
   it("the narrowing of a `v`-tagged variant binds a name no constructor of the union spells", async () => {
-    const emitted = moduleText(await extracted()).join("\n")
+    const mod = await extracted()
+    const declared = (union: string): string => canonicalText(mod, union)
     // The T-P2-51 probe: `v` is a constructor, so the binder is the next fresh name.
-    expect(emitted).toMatch(/inductive Union_Bad where\n {2}\| UP \(v : [^)]*\)\n {2}\| v \(v : [^)]*\)/)
-    expect(emitted).toMatch(/def Union_Bad\.tsAs_v : [^\n]*\n {2}\| \.v v' => some v'\n {2}\| _ => none/)
-    expect(emitted).toMatch(/def Union_Bad\.tsAs_UP : [^\n]*\n {2}\| \.UP v' => some v'\n/)
+    expect(declared("Union_Bad")).toMatch(/inductive Union_Bad where\n {2}\| UP \(v : [^)]*\)\n {2}\| v \(v : [^)]*\)/)
+    expect(declared("Union_Bad")).toMatch(/def Union_Bad\.tsAs_v : [^\n]*\n {2}\| \.v v' => some v'\n {2}\| _ => none/)
+    expect(declared("Union_Bad")).toMatch(/def Union_Bad\.tsAs_UP : [^\n]*\n {2}\| \.UP v' => some v'\n/)
     // `v`, `v'` and `v''` are all constructors: the binder is `v'''`.
-    expect(emitted).toMatch(/def Union_Primes\.tsAs_v : [^\n]*\n {2}\| \.v v''' => some v'''\n/)
+    expect(declared("Union_Primes")).toMatch(/def Union_Primes\.tsAs_v : [^\n]*\n {2}\| \.v v''' => some v'''\n/)
     // A union none of whose constructors shadows a name keeps the text it had (the corpus is unchanged).
-    expect(emitted).toMatch(/def Union_Hole\.tsAs__ : TsLeanCorpus\.[^\n]*\.Union_Hole → Option TsLeanCorpus\.[^\n]*\n {2}\| \.«_» v => some v\n {2}\| _ => none\n/)
-    expect(emitted).toMatch(/def Union_Hole\.tsTag : TsLeanCorpus\.[^\n]* → TsLean\.JsString\n {2}\| \.«_» _ => \(TsLean\.JsString\.ofUtf16 "_"\)\n/)
+    expect(declared("Union_Hole")).toMatch(/def Union_Hole\.tsAs__ : Union_Hole → Option TsLeanCorpus\.[^\n]*\n {2}\| \.«_» v => some v\n {2}\| _ => none\n/)
+    expect(declared("Union_Hole")).toMatch(/def Union_Hole\.tsTag : Union_Hole → TsLean\.JsString\n {2}\| \.«_» _ => \(TsLean\.JsString\.ofUtf16 "_"\)\n/)
     // `some` and `none` are constructors: the arms build the `Option`'s, by their root names.
-    expect(emitted).toMatch(/def Union_Opt\.tsAs_some : [^\n]* → Option [^\n]*\n {2}\| \.some v => _root_\.Option\.some v\n {2}\| _ => _root_\.Option\.none\n/)
+    expect(declared("Union_Opt")).toMatch(/def Union_Opt\.tsAs_some : [^\n]* → Option [^\n]*\n {2}\| \.some v => _root_\.Option\.some v\n {2}\| _ => _root_\.Option\.none\n/)
     // `Option` is a constructor: the narrowing's type names the root `Option`. `TsLean` and the Lean root are
     // constructors too, but a dotted name whose head is one still resolves to the global declaration (the rows below
     // elaborate), so those names keep their text.
-    expect(emitted).toMatch(/def Union_Shadow\.tsTag : TsLeanCorpus\.[^\n]*\.Union_Shadow → TsLean\.JsString\n {2}\| \.Option _ => \(TsLean\.JsString\.ofUtf16 "Option"\)\n/)
-    expect(emitted).toMatch(/def Union_Shadow\.tsAs_TsLean : TsLeanCorpus\.[^\n]* → _root_\.Option TsLeanCorpus\.[^\n]*\.Record_ShadowTsLean\n {2}\| \.TsLean v => some v\n/)
+    expect(declared("Union_Shadow")).toMatch(/def Union_Shadow\.tsTag : Union_Shadow → TsLean\.JsString\n(?: {2}[^\n]*\n)*? {2}\| \.Option _ => \(TsLean\.JsString\.ofUtf16 "Option"\)\n/)
+    expect(declared("Union_Shadow")).toMatch(/def Union_Shadow\.tsAs_TsLean : Union_Shadow → _root_\.Option TsLeanCorpus\.Shapes\.Shape_\w+\n {2}\| \.TsLean v => some v\n/)
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

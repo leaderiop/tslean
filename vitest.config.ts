@@ -322,6 +322,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/void-discards-option-void.test.ts",
   "packages/translate/test/zero-arg-call.test.ts",
   "packages/translate/test/unknown-element-names.test.ts",
+  "packages/translate/test/unnamed-union-across-modules.test.ts",
   "packages/translate/test/unknown-elements-in-constants.test.ts",
   "packages/translate/test/typeof-value-in-constants.test.ts",
   "packages/translate/test/unknown-tuple-member-narrowing.test.ts",

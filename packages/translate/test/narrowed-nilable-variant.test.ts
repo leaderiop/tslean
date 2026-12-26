@@ -5,7 +5,7 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-140: a place declared at an option of a tagged union (`U | undefined`, `U | null`, `U | null | undefined`), read
  * whole or for its tag after the checker narrowed `U` to one variant while a nil is still possible. The Lean value is still
@@ -108,7 +108,7 @@ async function fixture(): Promise<Emitted> {
   return { mod, refused: program.modules.find((m) => m.path === REFUSED) as TsirModule, text: moduleText(mod).join("\n") }
 }
 
-const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for Union_U, Union_Three, Union_Booms", ...guards].join("\n")
+const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_U", "Union_Three", "Union_Booms"], e.text), ...guards].join("\n")
 
 function guardFor(row: Row, node: unknown, e: Emitted): string {
   const fn = e.mod.functions.find((f) => f.name === row.fn)!

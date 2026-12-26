@@ -6,7 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import type { ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-132: `x!` and `x as T` on a `T | null | undefined` read the payload of the `TsLean.Nilable`, with a model failure at
  * either nil. A row whose assertion holds runs the fixture function in Node and becomes a `#guard` on the emitted Lean,
@@ -130,7 +130,7 @@ function standIn(sig: ExternalSignature): string {
 const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
 
 const probe = (e: Emitted, guards: readonly string[]): string =>
-  [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures([e.mod]).map(standIn), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for Union_Shape", ...guards].join("\n")
+  [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures([e.mod]).map(standIn), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_Shape"], e.text), ...guards].join("\n")
 
 const shown = (v: unknown): string => (v instanceof Map ? `Map(${shown([...v])})` : Array.isArray(v) ? `[${v.map(shown).join(", ")}]` : (JSON.stringify(v) ?? "undefined"))
 

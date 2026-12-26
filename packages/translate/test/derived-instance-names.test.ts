@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { idName } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import { DEFAULT_LEAN_ROOT, declLeanName, namespacePrefix } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
@@ -12,11 +12,12 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { ONE_PATH, moduleOf } from "./support/translate-one.ts"
 
 /** T-P6-245: `structure Record_Holder … deriving Repr, BEq` makes Lean declare `instReprRecord_Holder` and
- * `instBEqRecord_Holder` in the namespace of the module. A function or a constant of that name was declared a second time,
- * and Lean rejected the module. Such a declaration is now named apart, by the shape of its name (`lean-names.ts`).
+ * `instBEqRecord_Holder` in the namespace it stands in. In a module's, a function or a constant of that name was declared a
+ * second time, and Lean rejected the module. Every type that derives a class is now declared in `Shapes.lean` (T-P6-295), so
+ * a module's namespace holds no instance and such a function keeps its name.
  *
  * What Lean adds is read from its environment, not from a list: the second test asks Lean for every name of the module's
- * namespace and takes away the ones the translation declares. What is left must be what the rule names apart. */
+ * namespace and takes away the ones the translation declares. Nothing must be left. */
 
 const DIR = "packages/translate/test/fixtures/derived-instance-names"
 const FUNCTIONS = `${DIR}/functions.ts`
@@ -98,7 +99,7 @@ run_cmd do
   }))
 }
 
-describe("a declaration that has the name of an instance Lean derives (T-P6-245)", () => {
+describe("a declaration that has the name of an instance Lean would derive (T-P6-245)", () => {
   it("every name keeps its answer: Node and the real Lean compiler agree, for functions, constants, and reads from other modules", { timeout: 600000 }, async () => {
     const modules = await fixture()
     const translation = translate(modules)
@@ -121,7 +122,7 @@ describe("a declaration that has the name of an instance Lean derives (T-P6-245)
     expect(result.status).toBe(0)
   })
 
-  it("what Lean adds to a module's namespace is what the rule names apart, for every kind of type declaration", { timeout: 600000 }, async () => {
+  it("Lean adds nothing to a module's namespace, for every kind of type declaration", { timeout: 600000 }, async () => {
     const ref = (name: string): TsirType => ({ k: "ref", decl: `t:${ONE_PATH}#${name}` }) as TsirType
     const decl = (k: TsirTypeDecl["k"], name: string, parts: object): TsirTypeDecl => ({ k, id: `t:${ONE_PATH}#${name}`, name, ...parts }) as unknown as TsirTypeDecl
     const record = (name: string, ...fields: readonly TsirType[]): TsirTypeDecl => decl("record", name, { exact: true, fields: fields.map((type, i) => ({ name: `f${i}`, type, optional: i === 1 })) })
@@ -143,31 +144,24 @@ describe("a declaration that has the name of an instance Lean derives (T-P6-245)
     const one = moduleOf(ONE_PATH, { types })
     const synthetic = translate([one])
     const added = (await addedByLean(programText([one], synthetic, [ONE_PATH]), synthetic, [ONE_PATH])).get(ONE_PATH)!
-    const of = (...typeNames: readonly string[]): readonly string[] => typeNames.flatMap((t) => [`instBEq${t}`, `instRepr${t}`]).sort()
-    expect(added.filter((name) => name !== "Alias_Endless")).toEqual(of("Record_Holder", "Record_Holdᵤ20ACr", "Sum_Prim", "Sum_Liᵤ0024ted"))
+    // The placeholder of an alias that is refused.
+    expect(added).toEqual(["Alias_Endless"])
 
     const modules = await fixture()
     const translation = translate(modules)
     const paths = [FUNCTIONS, INNER, CONSTANTS, USE]
     const inFixture = await addedByLean(programText(modules, translation, paths), translation, paths)
-    const both = of("Record_Holder", "Sum_StringOrNumber")
-    expect(inFixture).toEqual(new Map([
-      [FUNCTIONS, [...both, ...of("Record_Paidᵤ0024")].sort()],
-      [INNER, both],
-      [CONSTANTS, both],
-      [USE, []],
-    ]))
-
-    for (const name of [...added, ...[...inFixture.values()].flat()]) expect(declLeanName(name, DEFAULT_LEAN_ROOT), name).toBe(`${name}'`)
+    expect(inFixture).toEqual(new Map(paths.map((path) => [path, []])))
+    // The classes are derived all the same, beside each canonical declaration of the fixture.
+    const shapes = translation.files["TsLeanCorpus/Shapes.lean"]!
+    expect(shapes.match(/^ {2}deriving Repr, BEq$/gm)).toHaveLength(shapes.match(/^(?:structure|inductive) /gm)!.length)
   })
 
-  it("a name of another shape keeps its text", async () => {
+  it("every name keeps its text", async () => {
     const translation = translate(await fixture())
     const names = [...translation.declarations.values()].filter((d) => d.module === FUNCTIONS && d.kind !== "type").map((d) => [idName(d.id), (d as { readonly lean: string }).lean.slice(prefix(FUNCTIONS).length + 1)])
-    expect(names.filter(([ts, leanName]) => ts === leanName).map(([ts]) => ts).sort()).toEqual(["bound", "instHashableRecord_Holder", "instRepr", "instReprHolder", "my_instReprRecord_Holder"])
-    expect(names.filter(([ts, leanName]) => ts !== leanName).every(([ts, leanName]) => leanName === `${ts}'`)).toBe(true)
+    expect(names.filter(([ts, leanName]) => ts !== leanName)).toEqual([])
     expect(names.length).toBe(11)
-    // A parameter and a local are no declarations of the namespace: they keep their text too.
     const file = translation.files[translation.modules.get(FUNCTIONS)!.file]!
     expect(file).toMatch(/\bdef bound \{ε : Type\} \(instReprRecord_Holder : /)
     expect(file).toContain("let instBEqSum_StringOrNumber := ")

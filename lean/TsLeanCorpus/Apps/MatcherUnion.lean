@@ -17,38 +17,15 @@ abbrev Record_ValueRefResourceRef := TsLeanCorpus.Shapes.Shape_path_447c30cb
 abbrev Record_ValueRefActionRef := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 /-- `ValueRefLiteralRef`: the canonical shape `Shape_value_b0489c83` (structural identity, T-P2-09-F4). -/
 abbrev Record_ValueRefLiteralRef := TsLeanCorpus.Shapes.Shape_value_b0489c83
-/-- `ValueRef`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_ValueRef where
-  | SubjectRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef)
-  | SubjectIdRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef)
-  | ResourceRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef)
-  | ActionRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef)
-  | LiteralRef (v : TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef)
-def Union_ValueRef.tsTag : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → TsLean.JsString
-  | .SubjectRef _ => (TsLean.JsString.ofUtf16 "SubjectRef")
-  | .SubjectIdRef _ => (TsLean.JsString.ofUtf16 "SubjectIdRef")
-  | .ResourceRef _ => (TsLean.JsString.ofUtf16 "ResourceRef")
-  | .ActionRef _ => (TsLean.JsString.ofUtf16 "ActionRef")
-  | .LiteralRef _ => (TsLean.JsString.ofUtf16 "LiteralRef")
-def Union_ValueRef.tsAs_SubjectRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectRef
-  | .SubjectRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_SubjectIdRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefSubjectIdRef
-  | .SubjectIdRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_ResourceRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefResourceRef
-  | .ResourceRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_ActionRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefActionRef
-  | .ActionRef v => some v
-  | _ => none
-def Union_ValueRef.tsAs_LiteralRef : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef → Option TsLeanCorpus.Apps.MatcherUnion.Record_ValueRefLiteralRef
-  | .LiteralRef v => some v
-  | _ => none
-structure Record_MatcherEq where
-  ref : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef
-structure Record_MatcherNeq where
-  ref : TsLeanCorpus.Apps.MatcherUnion.Union_ValueRef
+/-- `ValueRef`: the canonical shape `Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93` (structural identity, T-P6-295). -/
+abbrev Union_ValueRef := TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93
+namespace Union_ValueRef
+export TsLeanCorpus.Shapes.Union_ActionRef_LiteralRef_ResourceRef_Subject_2004ba93 (SubjectRef SubjectIdRef ResourceRef ActionRef LiteralRef tsTag tsAs_SubjectRef tsAs_SubjectIdRef tsAs_ResourceRef tsAs_ActionRef tsAs_LiteralRef)
+end Union_ValueRef
+/-- `MatcherEq`: the canonical shape `Shape_ref_4461bd1a` (structural identity, T-P2-09-F4). -/
+abbrev Record_MatcherEq := TsLeanCorpus.Shapes.Shape_ref_4461bd1a
+/-- `MatcherNeq`: the canonical shape `Shape_ref_4461bd1a` (structural identity, T-P2-09-F4). -/
+abbrev Record_MatcherNeq := TsLeanCorpus.Shapes.Shape_ref_4461bd1a
 /-- `MatcherExists`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
 abbrev Record_MatcherExists := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 /-- `MatcherGte`: the canonical shape `Shape_value_ef5b2e46` (structural identity, T-P2-09-F4). -/

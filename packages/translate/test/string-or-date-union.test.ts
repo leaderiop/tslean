@@ -10,7 +10,7 @@ import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { typeofCtorName, typeofNarrowing } from "../src/typeof-unions.ts"
 import type { TypeofUnionDecl } from "../src/typeof-unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-57: a union of primitive members and a `Date` (`string | Date`, tempo's `DateInput`, `tsir/0.17`) is a Lean sum
  * whose `.object` constructor carries the `Date` cell; `x instanceof Date` is the test of that constructor (realm
@@ -160,7 +160,7 @@ describe("`string | Date` agrees with Node in the real Lean compiler (T-P6-57)",
   it("the test is the union's `Date` constructor, constant for a value typed `Date`; `Array.isArray` of the union is `false`", async () => {
     const e = await fixture()
     const emitted = moduleText(e.mod).join("\n")
-    expect(emitted).toMatch(/inductive Sum_StringOrDate where\n {2}\| string \(v : TsLean\.JsString\)\n {2}\| object \(v : TsLean\.JsDate\.Cell\)\n/)
+    expect(canonicalText(e.mod, "Sum_StringOrDate")).toMatch(/inductive Sum_StringOrDate where\n {2}\| string \(v : TsLean\.JsString\)\n {2}\| object \(v : TsLean\.JsDate\.Cell\)\n/)
     expect(emitted).toMatch(/def isDate [^\n]*\n {2}do\n {4}return \([^\n]*Sum_StringOrDate\.tsTypeof x == \(TsLean\.JsString\.ofUtf16 "object"\)\)\n/)
     expect(emitted).toMatch(/def plainIsDate [^\n]*\n {2}do\n {4}return true\n/)
     expect(emitted).toMatch(/def isList [^\n]*\n {2}do\n {4}return false\n/)

@@ -8,7 +8,7 @@ import { codecView, leanDecoder, leanEncoder } from "../src/codec.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, canonicalText, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-22: a union of a string and arrays of strings (`string | string[]`, the census's `string | string[] |
  * RegExpMatchArray`) is a Lean sum with a `.string` and an `.object` constructor (`tsir/0.16`); the reads both members
@@ -135,12 +135,13 @@ function guardFor(row: Row, node: unknown, sums: Sums): string {
   return `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}\n#guard (match ${call}.run with | some (.ok v) => v == ${term(signature.result, node, sums)} | _ => false)`
 }
 
-/** The Lean names of the three sums, read off the emitted inductives by their constructors' carriers. */
-function sumsOf(emitted: string): Sums {
+/** The Lean names of the three sums, read off their canonical inductives by their constructors' carriers. */
+function sumsOf(mod: TsirModule): Sums {
   const named = (first: string, second: string): string => {
-    const match = new RegExp(`inductive (\\S+) where\\n {2}\\| ${first}\\n {2}\\| ${second}\\n`).exec(emitted)
-    if (match === null) throw new Error(`no inductive | ${first} | ${second}`)
-    return match[1]!
+    const shape = new RegExp(`inductive \\S+ where\\n {2}\\| ${first}\\n {2}\\| ${second}\\n`)
+    const name = [...moduleText(mod).join("\n").matchAll(/^abbrev (Sum_\S+) := /gm)].map((m) => m[1]!).find((sum) => shape.test(canonicalText(mod, sum)))
+    if (name === undefined) throw new Error(`no inductive | ${first} | ${second}`)
+    return name
   }
   return {
     SA: named("string \\(v : TsLean\\.JsString\\)", "object \\(v : \\(List TsLean\\.JsString\\)\\)"),
@@ -172,20 +173,20 @@ describe("unions of a string and arrays of strings agree with Node in the real L
     const { mod } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     const emitted = moduleText(mod).join("\n")
-    const sums = sumsOf(emitted)
+    const sums = sumsOf(mod)
     const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(...row.args), sums))
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "StringOrArrayUnionsProbe" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     // `typeof` of the array member is "object"; `Array.isArray` is the test of that constructor, never decided statically.
-    expect(emitted).toContain(`| .object _ => (TsLean.JsString.ofUtf16 "object")`)
+    for (const sum of Object.values(sums)) expect(canonicalText(mod, sum as string)).toContain(`| .object _ => (TsLean.JsString.ofUtf16 "object")`)
     expect(emitted).toMatch(/\.tsTypeof a == \(TsLean\.JsString\.ofUtf16 "object"\)\)/)
   })
 
   it("the value codec of each union decodes a string and a list `{arr}` to their constructors and encodes them back, in Lean", { timeout: 600000 }, async () => {
     const { mod } = await extracted()
     const emitted = moduleText(mod).join("\n")
-    const sums = sumsOf(emitted)
+    const sums = sumsOf(mod)
     const program = indexProgram([mod])
     const view = codecView(program, leanNames(program, DEFAULT_LEAN_ROOT))
     const codec = valueCodec(typeTable(mod.types))
@@ -230,7 +231,7 @@ describe("unions of a string and arrays of strings agree with Node in the real L
   it("control: a guard asserting the other member's read is rejected by the same probe", { timeout: 600000 }, async () => {
     const { mod } = await extracted()
     const emitted = moduleText(mod).join("\n")
-    const sums = sumsOf(emitted)
+    const sums = sumsOf(mod)
     // `segLength(["ab"])` is 1 in Node (the array's length); claiming the string's length 2 must fail.
     const wrong = `#guard (match (segLength (ε := Empty) ${term("SA", ["ab"], sums)}).run with | some (.ok v) => v == ${num(2)} | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${wrong}\n`, { name: "StringOrArrayUnionsControl" })

@@ -3,13 +3,12 @@ import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
-import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
-import { derivable, shapeOfRecord, structureFields } from "./shapes.ts"
+import { shapeOf, structureFields } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
-import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines } from "./unions.ts"
+import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionMemberIdents } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
-import { TYPEOF_UNION_SITE_LINE, typeofUnionHelperLines, typeofUnionInductiveLines } from "./typeof-unions.ts"
+import { TYPEOF_UNION_SITE_LINE, typeofUnionHelperLines, typeofUnionInductiveLines, typeofUnionMemberIdents } from "./typeof-unions.ts"
 
 /** What {@link emitTypes} emits for a module: the lines, the 0-based line of each type declaration (the line holding
  * its site name, or its refusal comment), and the declarations it refused (`TSL-E503`) with why. */
@@ -22,11 +21,12 @@ export interface TypeEmission {
 /** Type declarations for the module (T-P2-09-F3): function parameters,
  * results and fields are emitted with their MAPPED types, so a field
  * projection on a record-typed parameter is an ordinary Lean structure
- * projection. Records become `structure`s (derived `Repr`/`BEq` when every
- * field type supports them), enums are string-literal unions —
+ * projection. Records become `structure`s, enums are string-literal unions —
  * `abbrev Enum_X := TsLean.JsString` — aliases abbreviate their target, and
- * a discriminated union is an `inductive` with one constructor per variant
- * (`unions.ts`, T-P0-29). Declarations are ordered so every referenced type
+ * a union is an `inductive` with one constructor per member (`unions.ts`,
+ * T-P0-29; `typeof-unions.ts`, T-P6-08). A record or a union that does not
+ * reach itself is declared once for the program and abbreviated here
+ * (`shapes.ts`). Declarations are ordered so every referenced type
  * precedes its users; a RECURSIVE or MUTUALLY RECURSIVE group (a strongly
  * connected component of the declaration graph, `@ts-lean/tsir` groups.ts)
  * is emitted at once: a single self-recursive record as a plain recursive
@@ -53,26 +53,31 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   const tctx = { decls, program, names, err: "TsLean.TslValue" }
   const depsOf = (decl: TsirTypeDecl): string[] => declEdges(decl).map((edge) => edge.id)
 
-  const structureLines = (decl: Extract<TsirTypeDecl, { k: "record" }>, indent: string, derive: boolean): string[] => {
+  const structureLines = (decl: Extract<TsirTypeDecl, { k: "record" }>, indent: string): string[] => {
     const out = [`${indent}structure ${names.site(decl.id, "record")} where`]
     for (const field of structureFields(decl.fields, names.root, (type, captured) => leanType(type, { ...tctx, captured }))) out.push(`${indent}  ${field.line}`)
     if (decl.fields.length === 0) out.push(`${indent}  unit : Unit := ()`)
-    if (derive && decl.fields.every((f) => derivable(f.type, decls))) out.push(`${indent}  ${DERIVING_CLAUSE}`)
     return out
+  }
+
+  /** The declaration as an abbreviation of its canonical shape, with an alias for each of the names `under` it; `false` when it has none. */
+  const abbreviated = (decl: Extract<TsirTypeDecl, { k: "record" | "union" | "typeofUnion" }>, under: readonly string[] = []): boolean => {
+    const shape = shapeOf(decl, program, names)
+    if (shape === undefined) return false
+    const name = names.site(decl.id, decl.k)
+    lines.push(`/-- \`${docCommentText(decl.name)}\`: the canonical shape \`${shape.name}\` (structural identity, ${decl.k === "record" ? "T-P2-09-F4" : "T-P6-295"}). -/`)
+    mark(decl.id)
+    lines.push(`abbrev ${name} := ${shape.qualified}`)
+    if (under.length > 0) lines.push(`namespace ${name}`, `export ${shape.qualified} (${under.join(" ")})`, `end ${name}`)
+    return true
   }
 
   const emitDecl = (decl: TsirTypeDecl): void => {
     switch (decl.k) {
       case "record": {
-        const shape = shapeOfRecord(decl, decls, names)
-        if (shape !== undefined) {
-          lines.push(`/-- \`${docCommentText(decl.name)}\`: the canonical shape \`${shape.name}\` (structural identity, T-P2-09-F4). -/`)
-          mark(decl.id)
-          lines.push(`abbrev ${names.site(decl.id, "record")} := ${shape.qualified}`)
-          break
-        }
+        if (abbreviated(decl)) break
         mark(decl.id)
-        pushAll(lines, structureLines(decl, "", true))
+        pushAll(lines, structureLines(decl, ""))
         break
       }
       case "enum":
@@ -85,11 +90,13 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
         lines.push(`abbrev ${names.site(decl.id, "alias")} := ${leanType(decl.target, tctx)}`)
         break
       case "union":
+        if (abbreviated(decl, unionMemberIdents(decl))) break
         mark(decl.id, UNION_SITE_LINE)
         pushAll(lines, unionInductiveLines(names, decl))
         pushAll(lines, unionHelperLines(names, decl))
         break
       case "typeofUnion":
+        if (abbreviated(decl, typeofUnionMemberIdents(decl, program))) break
         mark(decl.id, TYPEOF_UNION_SITE_LINE)
         pushAll(lines, typeofUnionInductiveLines(names, decl, program))
         pushAll(lines, typeofUnionHelperLines(names, decl, program))
@@ -149,12 +156,12 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     const nonAliases = ordered.filter((d) => d.k !== "alias").map((d) => (d.k === "record" ? { ...d, fields: d.fields.map((f) => ({ ...f, type: expandAliases(f.type, aliases) })) } : d))
     if (nonAliases.length === 1 && nonAliases[0]!.k === "record") {
       mark(nonAliases[0]!.id)
-      pushAll(lines, structureLines(nonAliases[0]!, "", false))
+      pushAll(lines, structureLines(nonAliases[0]!, ""))
     } else if (nonAliases.length > 0) {
       lines.push("mutual")
       for (const member of nonAliases) {
         mark(member.id, member.k === "union" ? UNION_SITE_LINE : member.k === "typeofUnion" ? TYPEOF_UNION_SITE_LINE : 0)
-        if (member.k === "record") pushAll(lines, structureLines(member, "  ", false))
+        if (member.k === "record") pushAll(lines, structureLines(member, "  "))
         else if (member.k === "union") pushAll(lines, unionInductiveLines(names, member, "  "))
         else if (member.k === "typeofUnion") pushAll(lines, typeofUnionInductiveLines(names, member, program, "  "))
         else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)

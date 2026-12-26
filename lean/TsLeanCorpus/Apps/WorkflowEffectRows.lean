@@ -11,19 +11,11 @@ namespace TsLeanCorpus.Apps.WorkflowEffectRows
 abbrev Record_LookupErrorNotFound := TsLeanCorpus.Shapes.Shape_key_a114a976
 /-- `LookupErrorTooLarge`: the canonical shape `Shape_key_a114a976` (structural identity, T-P2-09-F4). -/
 abbrev Record_LookupErrorTooLarge := TsLeanCorpus.Shapes.Shape_key_a114a976
-/-- `LookupError`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_LookupError where
-  | NotFound (v : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound)
-  | TooLarge (v : TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorTooLarge)
-def Union_LookupError.tsTag : TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError → TsLean.JsString
-  | .NotFound _ => (TsLean.JsString.ofUtf16 "NotFound")
-  | .TooLarge _ => (TsLean.JsString.ofUtf16 "TooLarge")
-def Union_LookupError.tsAs_NotFound : TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError → Option TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorNotFound
-  | .NotFound v => some v
-  | _ => none
-def Union_LookupError.tsAs_TooLarge : TsLeanCorpus.Apps.WorkflowEffectRows.Union_LookupError → Option TsLeanCorpus.Apps.WorkflowEffectRows.Record_LookupErrorTooLarge
-  | .TooLarge v => some v
-  | _ => none
+/-- `LookupError`: the canonical shape `Union_NotFound_TooLarge_1e807e9f` (structural identity, T-P6-295). -/
+abbrev Union_LookupError := TsLeanCorpus.Shapes.Union_NotFound_TooLarge_1e807e9f
+namespace Union_LookupError
+export TsLeanCorpus.Shapes.Union_NotFound_TooLarge_1e807e9f (NotFound TooLarge tsTag tsAs_NotFound tsAs_TooLarge)
+end Union_LookupError
 /-- `NotFound`: the canonical shape `Shape_tag_key_5434d6f3` (structural identity, T-P2-09-F4). -/
 abbrev Record_NotFound := TsLeanCorpus.Shapes.Shape_tag_key_5434d6f3
 /-- `TooLarge`: the canonical shape `Shape_tag_key_5434d6f3` (structural identity, T-P2-09-F4). -/

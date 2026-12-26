@@ -7,7 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome } from "../src/translation.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-172: a module constant whose initialiser reads a value a written type predicate narrowed falsely is refused where it
  * is (`TSL-E502`), and no other one is. The two sides are held by the real compiler: the constants the reference run lets
@@ -86,8 +86,8 @@ describe("a constant that reads a narrowed value (T-P6-172)", () => {
     expect([node["liedOneOf"], node["liedKind"], node["liedTagChained"], node["trueTag"], node["trueTagSwitched"]]).toEqual([undefined, 1, "b", "b", 3])
     const guards = kept.map((n) => `#guard ${n} == ${term(node[n], mod.constants.find((c) => c.name === n)!.type, mod)}`)
     const text = moduleText(mod)
-    const unions = [...text.join("\n").matchAll(/^inductive (Union_\S+)/gm)].map((m) => `deriving instance BEq for ${m[1]!}`)
-    const outcome = await lean([HEADER([mod]), ...text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, ...unions, ...guards].join("\n") + "\n", { name: "NarrowedConstant" })
+    const unions = [...text.join("\n").matchAll(/^abbrev (Union_\S+)/gm)].map((m) => m[1]!)
+    const outcome = await lean([HEADER([mod]), ...text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", unions, text.join("\n")), ...guards].join("\n") + "\n", { name: "NarrowedConstant" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
   })

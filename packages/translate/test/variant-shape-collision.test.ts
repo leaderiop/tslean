@@ -18,7 +18,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/variant-shape-collision/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/variant-shape-collision/tsconfig.json"
 
-type Kind = "num" | "Outcome" | "OutAlt" | "Safe" | "SafeAlt" | "SF" | "SS" | "Holder" | "MaybeSS" | "BF" | "BS" | "ByTag" | "Wrap" | "WrapFirst"
+type Kind = "num" | "Outcome" | "OutAlt" | "Safe" | "SafeAlt" | "SF" | "SS" | "Holder" | "MaybeSS" | "BF" | "BS" | "ByTag" | "Wrap" | "WrapFirst" | "WrapSecond"
 
 const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly result: Kind }>> = {
   outcomeData: { param: "Outcome", result: "num" },
@@ -41,6 +41,7 @@ const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly resul
   byTagData: { param: "ByTag", result: "num" },
   wrapData: { param: "Wrap", result: "num" },
   wrapFirstData: { param: "WrapFirst", result: "num" },
+  wrapSecondToFirst: { param: "WrapSecond", result: "WrapFirst" },
 }
 
 const OUTCOMES = [{ _tag: "Ok", data: 5 }, { _tag: "Ok", data: -3 }, { _tag: "Err", error: "abc" }]
@@ -68,6 +69,7 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...BY_TAGS.map((arg) => ({ fn: "byTagData", arg })),
   ...WRAPS.map((arg) => ({ fn: "wrapData", arg })),
   ...WRAPS.map((arg) => ({ fn: "wrapFirstData", arg })),
+  ...[...WRAPS.slice(0, 2), { _tag: "Gone", why: "w" }].map((arg) => ({ fn: "wrapSecondToFirst", arg })),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -78,7 +80,7 @@ const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ le
 const UNIONS: Readonly<Partial<Record<Kind, string>>> = {
   Outcome: "Union_Outcome", OutAlt: "Union_OutAlt", Safe: "Union_SafeParse", SafeAlt: "Union_SafeAlt",
   SF: "Union_SharedFirst", SS: "Union_SharedSecond", BF: "Union_BoolFirst", BS: "Union_BoolSecond",
-  ByTag: "Union_ByTag", Wrap: "Union_Wrap", WrapFirst: "Union_WrapFirst",
+  ByTag: "Union_ByTag", Wrap: "Union_Wrap", WrapFirst: "Union_WrapFirst", WrapSecond: "Union_WrapSecond",
 }
 
 function term(kind: Kind, v: unknown): string {
@@ -96,6 +98,8 @@ function term(kind: Kind, v: unknown): string {
       return v === undefined ? "(none : Option Union_SharedSecond)" : `(some ${term("SS", v)})`
     case "Wrap":
     case "WrapFirst":
+    case "WrapSecond":
+      if (o["_tag"] === "Gone") return `(Union_WrapSecond.Gone { why := ${str(o["why"] as string)} })`
       return o["_tag"] === "Has" ? `(${UNIONS[kind] as string}.Has { inner := ${term("Outcome", o["inner"])} })` : `(${UNIONS[kind] as string}.Empty {})`
     case "ByTag": {
       // Discriminated by `_tag`: its variant records hold `kind`.
@@ -133,7 +137,7 @@ describe("a narrowed member shared with an earlier union's variant is the varian
   it("every function is emitted, and a narrowed value of the second union is read through the second union's `tsAs_*`", async () => {
     const emitted = moduleText(await extracted()).join("\n")
     for (const fn of Object.keys(SIGNATURES)) expect(emitted, fn).toMatch(new RegExp(`^def ${fn} `, "m"))
-    expect(emitted.match(/^-- TSL-E\d+: function \w+/gm)).toEqual(["-- TSL-E500: function byKindData", "-- TSL-E500: function bySuccess", "-- TSL-E500: function kindToTag", "-- TSL-E500: function wrapSecondToFirst"])
+    expect(emitted.match(/^-- TSL-E\d+: function \w+/gm)).toEqual(["-- TSL-E500: function byKindData", "-- TSL-E500: function bySuccess", "-- TSL-E500: function kindToTag"])
     // The member shared by declaration: the narrowed `u` of `SharedSecond` is `SharedSecond`'s `Ok` variant, and the
     // field of the holder is narrowed on its path, through `SharedSecond`'s own `tsAs_Ok`.
     expect(emitted).toMatch(/def sharedSecondData [^\n]*\n(?:[^\n]*\n)*? *let u_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_SharedSecond\.tsAs_Ok u\)\.getDM/)
@@ -143,19 +147,17 @@ describe("a narrowed member shared with an earlier union's variant is the varian
     expect(emitted).not.toMatch(/\b(?:u|r|h\.inner)\.(?:data|code|error)\b/)
   })
 
-  it("a shared member whose variant records are two Lean types (discriminated by `_tag` and by `kind` or the boolean `success`; two nominal records) is refused TSL-E500, naming both unions", async () => {
+  it("a shared member whose variant records are two Lean types (discriminated by `_tag` and by `kind` or the boolean `success`) is refused TSL-E500, naming both unions", async () => {
     const translation = translate([await extracted()])
     const refused = [...translation.declarations.values()].flatMap((d) => (d.status === "refused" ? [d] : []))
     expect(refused.map((d) => [d.id, d.code])).toEqual([
       [`v:${REL}#byKindData`, "TSL-E500"],
       [`v:${REL}#bySuccess`, "TSL-E500"],
       [`v:${REL}#kindToTag`, "TSL-E500"],
-      [`v:${REL}#wrapSecondToFirst`, "TSL-E500"],
     ])
     const detailOf = (fn: string): string | undefined => refused.find((d) => d.id === `v:${REL}#${fn}`)?.detail
     const detail = "a value of the union `ByKind` narrowed to its `x` member has no emission: the member is typed at a variant record of the union `ByTag` (a member shared by both unions), which is not the same Lean type as `ByKind`'s own variant record"
     for (const fn of ["byKindData", "kindToTag"]) expect(detailOf(fn), fn).toBe(detail)
-    expect(detailOf("wrapSecondToFirst")).toBe("a value of the union `WrapSecond` narrowed to its `Has` member has no emission: the member is typed at a variant record of the union `WrapFirst` (a member shared by both unions), which is not the same Lean type as `WrapSecond`'s own variant record")
     // Discriminated by the boolean `success` in the second union: the tag is the boolean literal `true` the first union's
     // record holds (`heldTag`'s boolean arm), so the refusal names the `true` member.
     expect(detailOf("bySuccess")).toBe("a value of the union `BySuccess` narrowed to its `true` member has no emission: the member is typed at a variant record of the union `ByTagM` (a member shared by both unions), which is not the same Lean type as `BySuccess`'s own variant record")

@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Enum_EnumNotFoundTooLarge",
-      "leanLine": 32,
+      "leanLine": 24,
       "spanSource": "tsir",
       "ts": {
         "column": 73,
@@ -45,7 +45,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Record_NotFound",
-      "leanLine": 28,
+      "leanLine": 20,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -59,7 +59,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.Record_TooLarge",
-      "leanLine": 30,
+      "leanLine": 22,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -87,7 +87,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.allRow",
-      "leanLine": 89,
+      "leanLine": 81,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
@@ -101,7 +101,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.catchRow",
-      "leanLine": 103,
+      "leanLine": 95,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -115,7 +115,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.catchTagRow",
-      "leanLine": 107,
+      "leanLine": 99,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -129,7 +129,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.failRow",
-      "leanLine": 111,
+      "leanLine": 103,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -143,7 +143,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.flatMapRow",
-      "leanLine": 115,
+      "leanLine": 107,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -157,7 +157,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.genRow",
-      "leanLine": 121,
+      "leanLine": 113,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
@@ -171,7 +171,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.lookup",
-      "leanLine": 95,
+      "leanLine": 87,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
@@ -185,7 +185,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.mapRow",
-      "leanLine": 134,
+      "leanLine": 126,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
@@ -199,7 +199,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.optionRow",
-      "leanLine": 140,
+      "leanLine": 132,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -213,7 +213,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.resultRow",
-      "leanLine": 144,
+      "leanLine": 136,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -227,7 +227,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.succeedRow",
-      "leanLine": 148,
+      "leanLine": 140,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -241,7 +241,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.WorkflowEffectRows.syncRow",
-      "leanLine": 151,
+      "leanLine": 143,
       "spanSource": "tsir",
       "ts": {
         "column": 24,

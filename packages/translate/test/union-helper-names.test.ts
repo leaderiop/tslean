@@ -7,7 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { isLeanDerivedName, mangleIdent } from "../src/names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { asFnName, ctorName, tagFnName } from "../src/unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, lean, moduleText, canonicalText } from "./support/lean-probe.ts"
 
 /** T-P2-93: every declaration under a union's name is distinct. Before, a variant tagged `tsTag` emitted the
  * constructor `Union_X.tsTag` and then `def Union_X.tsTag` (`has already been declared`), a variant `tsAs_x` next to a
@@ -130,22 +130,26 @@ describe("the declarations under a union's name are distinct (T-P2-93)", () => {
   })
 
   it("a helper a constructor spells, and a constructor Lean spells, are spelled apart; other names keep their text", async () => {
-    const emitted = moduleText(await extracted()).join("\n")
+    const mod = await extracted()
+    const emitted = moduleText(mod).join("\n")
+    const declared = (union: string): string => canonicalText(mod, union)
     // `tsTag` and `tsTag'` are constructors: the tag function is `tsTag''`; the narrowings keep their names.
-    expect(emitted).toMatch(/inductive Union_TagFn where\n {2}\| Option \(v : [^)]*\)\n {2}\| tsTag \(v : [^)]*\)\n {2}\| tsTag' \(v : [^)]*\)\n/)
-    expect(emitted).toMatch(/def Union_TagFn\.tsTag'' : [^\n]* → TsLean\.JsString\n {2}\| \.Option _ => /)
-    expect(emitted).not.toMatch(/def Union_TagFn\.tsTag :/)
-    expect(emitted).toMatch(/def Union_TagFn\.tsAs_tsTag : /)
+    expect(declared("Union_TagFn")).toMatch(/inductive Union_TagFn where\n {2}\| Option \(v : [^)]*\)\n {2}\| tsTag \(v : [^)]*\)\n {2}\| tsTag' \(v : [^)]*\)\n/)
+    expect(declared("Union_TagFn")).toMatch(/def Union_TagFn\.tsTag'' : [^\n]* → TsLean\.JsString\n {2}\| \.Option _ => /)
+    expect(declared("Union_TagFn")).not.toMatch(/def Union_TagFn\.tsTag :/)
+    expect(declared("Union_TagFn")).toMatch(/def Union_TagFn\.tsAs_tsTag : /)
     // `tsAs_x` is a constructor: the narrowing to `x` is `tsAs_x'`; the one to `tsAs_x` keeps `tsAs_tsAs_x`.
-    expect(emitted).toMatch(/def Union_AsPair\.tsTag : /)
-    expect(emitted).toMatch(/def Union_AsPair\.tsAs_x' : [^\n]*\n {2}\| \.x v => some v\n/)
-    expect(emitted).toMatch(/def Union_AsPair\.tsAs_tsAs_x : [^\n]*\n {2}\| \.tsAs_x v => some v\n/)
-    expect(emitted).not.toMatch(/def Union_AsPair\.tsAs_x :/)
+    expect(declared("Union_AsPair")).toMatch(/def Union_AsPair\.tsTag : /)
+    expect(declared("Union_AsPair")).toMatch(/def Union_AsPair\.tsAs_x' : [^\n]*\n {2}\| \.x v => some v\n/)
+    expect(declared("Union_AsPair")).toMatch(/def Union_AsPair\.tsAs_tsAs_x : [^\n]*\n {2}\| \.tsAs_x v => some v\n/)
+    expect(declared("Union_AsPair")).not.toMatch(/def Union_AsPair\.tsAs_x :/)
     // Every tag Lean spells names a constructor apart; `rec'` is a tag, so `rec` takes `rec''`. The helpers are named
     // by the tag, not by the constructor.
-    expect(emitted).toMatch(/inductive Union_Derived where\n {2}\| rec'' \(v : [^)]*\)\n {2}\| rec' \(v : [^)]*\)\n {2}\| recOn' \(v : [^)]*\)\n/)
-    expect(emitted).toMatch(/def Union_Derived\.tsAs_rec : [^\n]*\n {2}\| \.rec'' v => some v\n/)
-    expect(emitted).toMatch(/\| \.rec'' _ => \(TsLean\.JsString\.ofUtf16 "rec"\)\n/)
+    expect(declared("Union_Derived")).toMatch(/inductive Union_Derived where\n(?: {2}\| [^\n]*\n)* {2}\| rec'' \(v : [^)]*\)\n {2}\| rec' \(v : [^)]*\)\n {2}\| recOn' \(v : [^)]*\)\n/)
+    expect(declared("Union_Derived")).toMatch(/def Union_Derived\.tsAs_rec : [^\n]*\n {2}\| \.rec'' v => some v\n/)
+    expect(declared("Union_Derived")).toMatch(/\| \.rec'' _ => \(TsLean\.JsString\.ofUtf16 "rec"\)\n/)
+    // The module has an alias of each of those names, so what reads the union in it writes them as before.
+    expect(emitted).toMatch(/^export TsLeanCorpus\.Shapes\.Union_\w+ \(rec'' rec' recOn' [^)]* tsTag tsAs_rec tsAs_rec' tsAs_recOn [^)]*\)$/m)
     // The codec names the same constructors.
     expect(emitted).toMatch(/\| \.rec'' r => TsLean\.TslValue\.variant "rec" /)
     expect(emitted).toMatch(/\| \.variant "rec" r => [^\n]*\.Union_Derived\.rec'' <\$> /)

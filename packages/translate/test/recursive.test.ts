@@ -96,16 +96,18 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
     expect(text).not.toContain("TslValue")
   })
 
-  it("an acyclic union is an inductive without a mutual block", () => {
+  it("an acyclic union is one inductive of the program, abbreviated in its module with an alias for each name under it", () => {
     const flag = record(P, "FlagOn", [["level", NUM]])
     const off = record(P, "FlagOff", [])
-    const text = typeText(mod(P, [union(P, "Flag", [["On", "FlagOn"], ["Off", "FlagOff"]]), flag, off]))
+    const m = mod(P, [union(P, "Flag", [["On", "FlagOn"], ["Off", "FlagOff"]]), flag, off])
+    const text = typeText(m)
     expect(text).not.toContain("mutual")
-    expect(text).toContain("inductive Union_Flag where\n  | On (v : TsLeanCorpus.M.Record_FlagOn)\n  | Off (v : TsLeanCorpus.M.Record_FlagOff)")
-    expect(text.indexOf("Record_FlagOn")).toBeLessThan(text.indexOf("inductive Union_Flag"))
+    expect(text).not.toContain("inductive")
+    expect(text).toMatch(/^abbrev Union_Flag := (TsLeanCorpus\.Shapes\.Union_Off_On_[0-9a-f]{8})\nnamespace Union_Flag\nexport \1 \(On Off tsTag tsAs_On tsAs_Off\)\nend Union_Flag$/m)
+    expect(translate([m]).files["TsLeanCorpus/Shapes.lean"]).toMatch(/^inductive Union_Off_On_[0-9a-f]{8} where\n {2}\| Off \(v : TsLeanCorpus\.Shapes\.Shape_empty_[0-9a-f]{8}\)\n {2}\| On \(v : TsLeanCorpus\.Shapes\.Shape_level_[0-9a-f]{8}\)$/m)
   })
 
-  it("a record that mentions a union is nominal (never a shared Shape_); a record without one is still shared", () => {
+  it("a record of a recursive union is a structure of the module (never a shared Shape_); a record without one is still shared", () => {
     const m = mod(P, [condLeaf, condNot, condRules, weighted, cond])
     const t = translate([m])
     const shapes = t.files["TsLeanCorpus/Shapes.lean"]!

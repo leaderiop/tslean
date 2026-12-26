@@ -11,60 +11,31 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion
 abbrev Record_EvaluationErrorMissingResource := TsLeanCorpus.Shapes.Shape_attribute_0aa36796
 /-- `EvaluationErrorCircularRoleInheritance`: the canonical shape `Shape_cycle_roleName_bc585437` (structural identity, T-P2-09-F4). -/
 abbrev Record_EvaluationErrorCircularRoleInheritance := TsLeanCorpus.Shapes.Shape_cycle_roleName_bc585437
-/-- `EvaluationError`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_EvaluationError where
-  | MissingResource (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource)
-  | CircularRoleInheritance (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance)
-def Union_EvaluationError.tsTag : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → TsLean.JsString
-  | .MissingResource _ => (TsLean.JsString.ofUtf16 "MissingResource")
-  | .CircularRoleInheritance _ => (TsLean.JsString.ofUtf16 "CircularRoleInheritance")
-def Union_EvaluationError.tsAs_MissingResource : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource
-  | .MissingResource v => some v
-  | _ => none
-def Union_EvaluationError.tsAs_CircularRoleInheritance : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance
-  | .CircularRoleInheritance v => some v
-  | _ => none
+/-- `EvaluationError`: the canonical shape `Union_CircularRoleInheritance_MissingResource_d7e8372b` (structural identity, T-P6-295). -/
+abbrev Union_EvaluationError := TsLeanCorpus.Shapes.Union_CircularRoleInheritance_MissingResource_d7e8372b
+namespace Union_EvaluationError
+export TsLeanCorpus.Shapes.Union_CircularRoleInheritance_MissingResource_d7e8372b (MissingResource CircularRoleInheritance tsTag tsAs_MissingResource tsAs_CircularRoleInheritance)
+end Union_EvaluationError
 /-- `QadiErrorCircularRoleInheritance`: the canonical shape `Shape_cycle_roleName_bc585437` (structural identity, T-P2-09-F4). -/
 abbrev Record_QadiErrorCircularRoleInheritance := TsLeanCorpus.Shapes.Shape_cycle_roleName_bc585437
 /-- `QadiErrorMissingResource`: the canonical shape `Shape_attribute_0aa36796` (structural identity, T-P2-09-F4). -/
 abbrev Record_QadiErrorMissingResource := TsLeanCorpus.Shapes.Shape_attribute_0aa36796
 /-- `QadiErrorInvalidBoundedPermits`: the canonical shape `Shape_permits_ad727a43` (structural identity, T-P2-09-F4). -/
 abbrev Record_QadiErrorInvalidBoundedPermits := TsLeanCorpus.Shapes.Shape_permits_ad727a43
-/-- `QadiError`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_QadiError where
-  | CircularRoleInheritance (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance)
-  | MissingResource (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource)
-  | InvalidBoundedPermits (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits)
-def Union_QadiError.tsTag : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → TsLean.JsString
-  | .CircularRoleInheritance _ => (TsLean.JsString.ofUtf16 "CircularRoleInheritance")
-  | .MissingResource _ => (TsLean.JsString.ofUtf16 "MissingResource")
-  | .InvalidBoundedPermits _ => (TsLean.JsString.ofUtf16 "InvalidBoundedPermits")
-def Union_QadiError.tsAs_CircularRoleInheritance : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance
-  | .CircularRoleInheritance v => some v
-  | _ => none
-def Union_QadiError.tsAs_MissingResource : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource
-  | .MissingResource v => some v
-  | _ => none
-def Union_QadiError.tsAs_InvalidBoundedPermits : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits
-  | .InvalidBoundedPermits v => some v
-  | _ => none
+/-- `QadiError`: the canonical shape `Union_CircularRoleInheritance_InvalidBoundedPe_17869c14` (structural identity, T-P6-295). -/
+abbrev Union_QadiError := TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14
+namespace Union_QadiError
+export TsLeanCorpus.Shapes.Union_CircularRoleInheritance_InvalidBoundedPe_17869c14 (CircularRoleInheritance MissingResource InvalidBoundedPermits tsTag tsAs_CircularRoleInheritance tsAs_MissingResource tsAs_InvalidBoundedPermits)
+end Union_QadiError
 /-- `DecisionAllow`: the canonical shape `Shape_durationMillis_subjectId_b3e44954` (structural identity, T-P2-09-F4). -/
 abbrev Record_DecisionAllow := TsLeanCorpus.Shapes.Shape_durationMillis_subjectId_b3e44954
 /-- `DecisionDeny`: the canonical shape `Shape_reason_subjectId_58705b84` (structural identity, T-P2-09-F4). -/
 abbrev Record_DecisionDeny := TsLeanCorpus.Shapes.Shape_reason_subjectId_58705b84
-/-- `Decision`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
-inductive Union_Decision where
-  | Allow (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow)
-  | Deny (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny)
-def Union_Decision.tsTag : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → TsLean.JsString
-  | .Allow _ => (TsLean.JsString.ofUtf16 "Allow")
-  | .Deny _ => (TsLean.JsString.ofUtf16 "Deny")
-def Union_Decision.tsAs_Allow : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow
-  | .Allow v => some v
-  | _ => none
-def Union_Decision.tsAs_Deny : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny
-  | .Deny v => some v
-  | _ => none
+/-- `Decision`: the canonical shape `Union_Allow_Deny_d3211691` (structural identity, T-P6-295). -/
+abbrev Union_Decision := TsLeanCorpus.Shapes.Union_Allow_Deny_d3211691
+namespace Union_Decision
+export TsLeanCorpus.Shapes.Union_Allow_Deny_d3211691 (Allow Deny tsTag tsAs_Allow tsAs_Deny)
+end Union_Decision
 /-- `MissingResource`: the canonical shape `Shape_tag_attribute_27b1cec6` (structural identity, T-P2-09-F4). -/
 abbrev Record_MissingResource := TsLeanCorpus.Shapes.Shape_tag_attribute_27b1cec6
 /-- `CircularRoleInheritance`: the canonical shape `Shape_tag_cycle_roleName_e9b9c0bc` (structural identity, T-P2-09-F4). -/

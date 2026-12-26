@@ -69,15 +69,16 @@ describe("a Lean core name is written from `_root_` (T-P6-211)", () => {
     ]
     const translation = translate([moduleOf(ONE_PATH, { types })])
     const text = besideDeclarations(translation, ONE_PATH)
-    for (const line of [/^structure /m, /^inductive /m, /^mutual$/m, /^ {2}structure /m, /^ {2}inductive /m, /^abbrev /m, /^opaque /m, /^def \S+\.tsTypeof/m, /^def \S+\.tsTag/m, /^ {2}deriving /m]) expect(text).toMatch(line)
-    expect(new Set(freeNames(text))).toEqual(new Set(["TsLean", "Repr", "BEq", "Option", "List", "Bool", "Int", "Unit", "some", "none", "Except", "pure"]))
+    for (const line of [/^mutual$/m, /^ {2}structure /m, /^ {2}inductive /m, /^abbrev /m, /^opaque /m, /^def \S+\.tsTag/m, /^export /m]) expect(text).toMatch(line)
+    expect(new Set(freeNames(text))).toEqual(new Set(["TsLean", "Option", "some", "none", "Except", "pure"]))
     expect(capturableTypeNames(translation, ONE_PATH)).toEqual([])
     const { file } = translation.modules.get(ONE_PATH)!
-    const derivingMore = { ...translation, files: { ...translation.files, [file]: translation.files[file]!.replace("deriving Repr, BEq", "deriving Repr, BEq, Hashable") } }
-    expect(capturableTypeNames(derivingMore, ONE_PATH)).toEqual(["Hashable"])
+    const deriving = { ...translation, files: { ...translation.files, [file]: translation.files[file]!.replace(/^mutual$/m, "deriving instance Hashable for M.N\nmutual") } }
+    expect(capturableTypeNames(deriving, ONE_PATH)).toContain("Hashable")
   })
 
   it("the one-component check: what a declaration reads, and what it declares or binds", () => {
+    expect(freeNames("abbrev Union_U := M.U\nnamespace Union_U\nexport M.U (some later «a b» tsTag)\nend Union_U\nabbrev Alias_A := Later")).toEqual(["Later"])
     expect(freeNames("import TsLean.Value\nopen TsLean\nnamespace M.N\nmutual\n  structure Record_R where\n    f0 : (Option Later)\n    «at» : M.N.T\n    unit : Unit := ()\n    deriving Repr, Hashable\nend\nend M.N")).toEqual(["TsLean", "Option", "Later", "Unit", "Repr", "Hashable"])
     expect(freeNames("/-- `Doc` -/\ninductive Sum_S where\n  | string (v : TsLean.JsString)\n  | Eq (v : Foo)\n  deriving DecidableEq -- Note\nabbrev Alias_A := Bool\nopaque Alias_B : Type")).toEqual(["Foo", "DecidableEq", "Bool"])
     expect(freeNames("def Sum_S.tsAs_x : M.Sum_S → Option Foo\n  | .x v => some v\n  | Later k => k\n  | _ => none")).toEqual(["Option", "Foo", "some", "Later", "none"])

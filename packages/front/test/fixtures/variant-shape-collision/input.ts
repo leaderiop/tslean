@@ -128,9 +128,9 @@ export function kindToTag(u: ByKind): ByTag {
   return { _tag: "B", kind: "x", code: u.note.length }
 }
 
-// A variant record with a field of a union type has no canonical shape (it stays a nominal per-module structure). A
-// value narrowed to its OWN union's such variant is read as before; a member shared by declaration gives two nominal
-// records, two Lean types, so the narrowed value of the second union is refused (TSL-E500), like `byKindData`.
+// A variant record with a field of a union type has a canonical shape, as a union has (T-P6-295; it was a structure of the
+// module before). So a member shared by declaration is one Lean type in both unions, and a value of the second union
+// narrowed to it is a value of the first.
 export type Wrap = { _tag: "Has"; inner: Outcome } | { _tag: "Empty" }
 
 export function wrapData(w: Wrap): number {

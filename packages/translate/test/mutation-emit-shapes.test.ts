@@ -5,7 +5,7 @@ import { collectExternalSignatures, externalSignature, renderExternalsFile } fro
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { collectShapes, derivable, renderShapesFile, shapeOfRecord } from "../src/shapes.ts"
+import { collectShapes, derivable, renderShapesFile, shapeOf, shapeOfRecord } from "../src/shapes.ts"
 import type { TypeDecls } from "../src/types.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
@@ -32,9 +32,9 @@ const record = (name: string, fields: readonly [string, TsirType, boolean?][], p
   ({ k: "record", id: tid(name, path), name, fields: fields.map(([n, type, optional]) => ({ name: n, type, optional: optional === true })), exact: true }) as unknown as RecordDecl
 const alias = (name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: tid(name), name, target }) as unknown as TsirTypeDecl
 const enumOf = (name: string): TsirTypeDecl => ({ k: "enum", id: tid(name), name, members: ["x"] }) as unknown as TsirTypeDecl
-const union = (name: string, variants: readonly [string, string][]): TsirTypeDecl =>
-  ({ k: "union", id: tid(name), name, tagField: "kind", variants: variants.map(([tag, rec]) => ({ tag, record: tid(rec) })) }) as unknown as TsirTypeDecl
-const typeofUnion = (name: string): TsirTypeDecl => ({ k: "typeofUnion", id: tid(name), name, members: [STR, NUM] }) as unknown as TsirTypeDecl
+const union = (name: string, variants: readonly [string | boolean, string][], tagField = "kind"): TsirTypeDecl =>
+  ({ k: "union", id: tid(name), name, tagField, variants: variants.map(([tag, rec]) => ({ tag, record: tid(rec) })) }) as unknown as TsirTypeDecl
+const typeofUnion = (name: string, members: readonly TsirType[] = [STR, NUM]): TsirTypeDecl => ({ k: "typeofUnion", id: tid(name), name, members }) as unknown as TsirTypeDecl
 const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true }) as TsirType
 const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" }) as TsirType
 const fn = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null }) as TsirType
@@ -108,16 +108,17 @@ describe("a record's canonical shape", () => {
     const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
     expect(shape.lines).toEqual([`structure ${shape.name} where`, "  f : (TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.JsNum)"])
   })
-  it("stays nominal when it mentions a union or a typeof union, recurses, or names an unknown declaration", () => {
+  it("stays nominal when it reaches itself, also through a union, or names an unknown declaration", () => {
     const v = record("V", [["n", NUM]])
     const cases: [RecordDecl, TsirTypeDecl[]][] = [
-      [record("R", [["u", ref("U")]]), [v, union("U", [["a", "V"]])]],
-      [record("R", [["u", ref("T")]]), [typeofUnion("T")]],
+      [record("R", [["u", ref("U")]]), [v, union("U", [["a", "V"], ["b", "R"]])]],
+      [record("R", [["u", ref("U")]]), [union("U", [["a", "Missing"]])]],
+      [record("R", [["u", ref("T")]]), [typeofUnion("T", [STR, ref("R")])]],
       [record("R", [["me", ref("R"), true]]), []],
       [record("R", [["x", ref("Missing")]]), []],
       [record("R", [["a", ref("Loop")]]), [alias("Loop", array(ref("Loop")))]],
       [record("R", [["m", ref("M")]]), [record("M", [["r", ref("R")]])]],
-      [record("R", [["m", ref("M")]]), [record("M", [["u", ref("T")]]), typeofUnion("T")]],
+      [record("R", [["m", ref("M")]]), [record("M", [["u", ref("T")]]), typeofUnion("T", [STR, ref("M")])]],
     ]
     for (const [r, others] of cases) {
       const types = [r, ...others]
@@ -136,6 +137,95 @@ describe("a record's canonical shape", () => {
   it("a field of both nils is `TsLean.Nilable` in the shape (T-P6-56; the type mapper threw on it before)", () => {
     const r = record("R", [["o", { k: "option", some: NUM, none: "both" } as TsirType]])
     expect(shapeOfRecord(r, declsOf([r]), namesOf([r]))?.lines.join("\n")).toContain("o : (TsLean.Nilable TsLean.JsNum)")
+  })
+})
+
+describe("a union's canonical shape (T-P6-295)", () => {
+  type Shaped = Parameters<typeof shapeOf>[0]
+  const shape = (decl: TsirTypeDecl, others: readonly TsirTypeDecl[] = []): ReturnType<typeof shapeOf> => shapeOf(decl as Shaped, declsOf([decl, ...others]), namesOf([decl, ...others]))
+  const v = record("V", [["n", NUM]])
+  const w = record("W", [["n", NUM]])
+  const s = record("Text", [["n", STR]])
+  const types = [v, w, s]
+
+  it("a tagged union is an inductive over the shapes of its records, by the order of its tags, with its helpers", () => {
+    const sv = shapeOf(v, declsOf(types), namesOf(types))!.name
+    const st = shapeOf(s, declsOf(types), namesOf(types))!.name
+    const got = shape(union("U", [["b", "V"], ["a", "Text"]]), types)!
+    expect(got.name).toBe(`Union_a_b_${hash8(JSON.stringify(["kind", ["a", `${S}.${st}`], ["b", `${S}.${sv}`]]))}`)
+    expect(got.qualified).toBe(`${S}.${got.name}`)
+    expect(got.deps).toEqual([sv, st].sort())
+    const self = got.qualified
+    expect(got.lines).toEqual([
+      `/-- \`${got.name}\`: tagged union (tag \`kind\`), one constructor per variant (T-P0-29). -/`,
+      `inductive ${got.name} where`,
+      `  | a (v : ${S}.${st})`,
+      `  | b (v : ${S}.${sv})`,
+      `def ${got.name}.tsTag : ${self} → TsLean.JsString`,
+      '  | .a _ => (TsLean.JsString.ofUtf16 "a")',
+      '  | .b _ => (TsLean.JsString.ofUtf16 "b")',
+      `def ${got.name}.tsAs_a : ${self} → Option ${S}.${st}`,
+      "  | .a v => some v",
+      "  | _ => none",
+      `def ${got.name}.tsAs_b : ${self} → Option ${S}.${sv}`,
+      "  | .b v => some v",
+      "  | _ => none",
+    ])
+  })
+
+  it("two tagged unions are one when the tag field, the tags and the shapes agree, whatever their names and order", () => {
+    const name = (decl: TsirTypeDecl): string => shape(decl, types)!.name
+    const base = name(union("U", [["a", "V"], ["b", "Text"]]))
+    expect(name(union("Other", [["b", "Text"], ["a", "W"]]))).toBe(base)
+    const apart = [
+      union("U", [["a", "V"], ["b", "Text"]], "type"),
+      union("U", [["a", "Text"], ["b", "V"]]),
+      union("U", [["a", "V"], ["c", "Text"]]),
+      union("U", [["a", "V"]]),
+      union("U", [["true", "V"], ["false", "V"]]),
+      union("U", [[true, "V"], [false, "V"]]),
+    ].map(name)
+    expect(new Set([base, ...apart]).size).toBe(7)
+  })
+
+  it("a typeof union is one inductive whatever the order of its members, and derives when each of them does", () => {
+    const got = shape(typeofUnion("T", [NUM, STR]))!
+    expect(got.name).toBe(`Sum_string_number_${hash8(JSON.stringify([["string", "TsLean.JsString"], ["number", "TsLean.JsNum"]]))}`)
+    expect(shape(typeofUnion("Twin", [STR, NUM]))).toEqual(got)
+    // A literal and an enum are strings in Lean.
+    expect(shape(typeofUnion("Lit", [{ k: "lit", value: "x" } as TsirType, NUM]))).toEqual(got)
+    expect(got.lines.slice(1, 5)).toEqual([`inductive ${got.name} where`, "  | string (v : TsLean.JsString)", "  | number (v : TsLean.JsNum)", "  deriving Repr, BEq"])
+    expect(shape(typeofUnion("B", [STR, BOOL]))!.name).not.toBe(got.name)
+    const holds = record("Runs", [["f", fn([], NUM)]])
+    const runs = shape(typeofUnion("R", [STR, ref("Runs")]), [holds])!
+    expect(runs.lines.join("\n")).not.toContain("deriving")
+    expect(runs.deps).toEqual([shapeOf(holds, declsOf([holds]), namesOf([holds]))!.name])
+    const plain = shape(typeofUnion("P", [STR, ref("V")]), types)!
+    expect(plain.lines.join("\n")).toContain("deriving Repr, BEq")
+    expect(plain.name).not.toBe(runs.name)
+  })
+
+  it("a record that holds a union has a shape, which names the union's", () => {
+    const u = union("U", [["a", "V"]])
+    const t = typeofUnion("T")
+    const got = shape(record("R", [["u", array(ref("U"))], ["t", option(ref("T"))]]), [u, t, ...types])!
+    const [su, st] = [shape(u, types)!, shape(t)!]
+    expect(got.lines).toEqual([`structure ${got.name} where`, `  t : (Option ${st.qualified})`, `  u : (List ${su.qualified})`])
+    expect(got.deps).toEqual([st.name, su.name].sort())
+  })
+
+  it("the names under it do not depend on the order of the variants, also when a tag spells a helper", () => {
+    const tags = ["x", "x'", "tsAs_x", "tsAs_x'", "rec", "rec'"]
+    const of = (order: readonly string[]): string => shape(union("U", order.map((tag) => [tag, "V"])), types)!.lines.join("\n")
+    expect(of([...tags].reverse())).toBe(of(tags))
+  })
+
+  it("the shapes of a program are collected over its modules: a record of a union of another module has its shape", () => {
+    const u = { ...union("U", [["a", "V"]]) }
+    const other = record("R", [["u", ref("U")]], "b.ts")
+    const modules = [moduleOf(P, { types: [v, u] }), moduleOf("b.ts", { types: [other] })]
+    const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
+    expect(collectShapes(modules, names).map((x) => x.name.replace(/_[0-9a-f]{8}$/, ""))).toEqual(["Shape_n", "Union_a", "Shape_u"])
   })
 })
 
@@ -215,13 +305,14 @@ describe("collectShapes and Shapes.lean", () => {
       "import TsLean.Value",
       "",
       "/-!",
-      "# Canonical record shapes",
+      "# Canonical shapes",
       "",
-      "One `structure` per structural record type (T-P2-09-F4). TypeScript compares",
-      "records by shape, so a record declared in two modules (or twice in one) is one",
-      "type: every module's `Record_X` is an `abbrev` of the shape declared here.",
-      "The name ends in the first 8 hex digits of the SHA-256 of the shape (sorted",
-      "field names with their canonical Lean types). Generated by",
+      "One `structure` per structural record type (T-P2-09-F4) and one `inductive` per",
+      "union (T-P6-295). TypeScript compares types by structure, so a record or a union",
+      "declared in two modules (or twice in one) is one type: every module's `Record_X`,",
+      "`Union_X` and `Sum_X` is an `abbrev` of the declaration here. A name ends in the",
+      "first 8 hex digits of the SHA-256 of the structure (the sorted field names, tags",
+      "or kinds with their canonical Lean types). Generated by",
       "`scripts/gen-corpus-lean.mjs`; do not edit.",
       "-/",
       "",

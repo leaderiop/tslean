@@ -131,11 +131,14 @@ export function leanModuleAndFile(path: string, root: string): { readonly lean: 
 // The vocabulary the emitted Lean uses unqualified
 // ---------------------------------------------------------------------------
 
-/** The classes a structure or an inductive of the emission derives. The ONE list: the clause ({@link DERIVING_CLAUSE}),
- * the vocabulary and the names of the instances ({@link INSTANCE_NAME}) are made from it. */
+/** The classes a structure or an inductive of the emission derives. The ONE list: the clause ({@link DERIVING_CLAUSE})
+ * and the vocabulary are made from it. */
 const DERIVED_CLASSES = ["Repr", "BEq"] as const
 
-/** The `deriving` clause of a type declaration (`type-decls.ts`, `typeof-unions.ts`, `shapes.ts`). */
+/** The `deriving` clause of a type declaration of `Shapes.lean` (`typeof-unions.ts`, `shapes.ts`). A declaration of a module
+ * has none: it reaches itself or an unknown type (`shapes.ts`), and no class is derived for it. So Lean declares no instance
+ * (`instReprRecord_X`) in the namespace of a module, where a function could have its name (`derived-instance-names.test.ts`
+ * reads that from Lean's environment, T-P6-245). */
 export const DERIVING_CLAUSE = `deriving ${DERIVED_CLASSES.join(", ")}`
 
 /** The identifiers the emitted Lean uses unqualified, or as the head of a
@@ -179,12 +182,6 @@ export const EMITTER_VOCABULARY: ReadonlySet<string> = new Set([
  * union helpers live under them (`Union_X.tsTag`, `Sum_X.tsTypeof`). */
 const TYPE_NAME = /^(?:Record|Enum|Alias|Union|Sum|Shape)_/
 
-/** The names of the instances a `deriving` clause makes Lean declare BESIDE the type, in the namespace of the module:
- * `inst<Class><Type>` (`instReprRecord_Holder`). They are all it adds there: any other name it makes is under the type or
- * under an instance (`Record_Holder.rec`, `instBEqSum_S.beq`; `derived-instance-names.test.ts` reads them from Lean's
- * environment, T-P6-245). */
-const INSTANCE_NAME = new RegExp(`^inst(?:${DERIVED_CLASSES.join("|")})${TYPE_NAME.source.slice(1)}`)
-
 /** {@link EMITTER_VOCABULARY} for a translation under `root`: the default
  * root's own spelling is vocabulary only under the default root, and `root` is
  * vocabulary under every root (a cross-module callee is `<Root>.M.f`, so a
@@ -208,12 +205,9 @@ export function isEmitterVocabulary(name: string, root: string): boolean {
  * would shadow it in its module's namespace — Lean prefers the namespace's
  * `none` to the root one, so `return undefined`, emitted `return none`,
  * returned the constant (measured, T-P2-40) — so it is named with a trailing
- * `'`, which no JavaScript identifier contains and no invented name carries.
- * So is one spelled like an instance Lean derives, which would be declared
- * twice (T-P6-245); a local of that spelling is no declaration of the
- * namespace, and the emission never writes the name, so it keeps its text. */
+ * `'`, which no JavaScript identifier contains and no invented name carries. */
 export function declLeanName(name: string, root: string): string {
-  return isEmitterVocabulary(name, root) || INSTANCE_NAME.test(name) ? mangleIdent(`${name}'`) : mangleIdent(name)
+  return isEmitterVocabulary(name, root) ? mangleIdent(`${name}'`) : mangleIdent(name)
 }
 
 /** The name of a type declaration: `Record_<Name>`, `Enum_<Name>`,

@@ -8,7 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-113: `t[1]._tag === "A" ? t[1].a : …` over `t: readonly [number, S]`, and the same read of an array element. The
  * checker narrows the tagged union to one variant, the Lean element stays the declared union, and the read takes it through
@@ -116,7 +116,7 @@ function guardFor(row: Row, node: unknown, e: Emitted): string {
 }
 
 /** The unions a row returns have no `BEq` of their own: the guards compare them with a derived one. */
-const probe = (e: Emitted, guards: readonly string[]): string => `${HEADER([e.mod])}\n${e.text}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\nderiving instance BEq for Union_S, Union_Three\n${guards.join("\n")}\n`
+const probe = (e: Emitted, guards: readonly string[]): string => `${HEADER([e.mod])}\n${e.text}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${derivingInstance("BEq", ["Union_S", "Union_Three"], e.text)}\n${guards.join("\n")}\n`
 
 describe("an index read narrowed to a variant of a tagged union (T-P6-113)", () => {
   it("every row agrees with Node in the real Lean compiler, and every function of the fixture has a row", { timeout: 900000 }, async () => {

@@ -48,6 +48,17 @@ export interface TypeContext {
   readonly captured?: ReadonlySet<string>
 }
 
+/** Where the inductive of a union is declared: in its module, or once for the program in `Shapes.lean` (`shapes.ts`, T-P6-295). */
+export interface UnionPlace {
+  /** The name the declaration has where it stands, and a reference to it. */
+  readonly name: string
+  readonly ref: string
+  /** The Lean type of what a constructor carries. */
+  readonly typeOf: (type: TsirType) => string
+  /** Whether the inductive derives `Repr` and `BEq`. */
+  readonly derive: boolean
+}
+
 /** Does a local name of `captured` take the global `name` over? Lean reads a dotted name whose first component is a local
  * as projections of that local. */
 const isCaptured = (name: string, captured: ReadonlySet<string> | undefined): boolean => captured?.has(name.split(".", 1)[0]!) ?? false

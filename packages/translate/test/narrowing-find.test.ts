@@ -6,7 +6,7 @@ import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { at, arrayOf, big, lambda, lit, option, outcome as runOf, undef, BOOL, NUM, VOID } from "./fixtures/mutation-model-run/harness.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-161: `xs.find(claims)` with a type predicate, typed at the claimed variant while the row gives the receiver's
  * element. The value found is narrowed to the variant: a claim that is false of it is a model failure, never the claimed
@@ -115,7 +115,7 @@ function guardFor(row: Row, node: unknown, e: Emitted): string {
   return `-- ${row.fn}(${JSON.stringify(row.arg)}) Node: ${JSON.stringify(node)}\n#guard (match ${call}.run with | ${arm} | _ => false)`
 }
 
-const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, "deriving instance BEq for Union_S", ...guards].join("\n") + "\n"
+const probe = (e: Emitted, guards: readonly string[]): string => [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_S"], e.text), ...guards].join("\n") + "\n"
 
 /** The emitted definition of `name`. */
 const defOf = (text: string, name: string): string => new RegExp(`^def ${name} [\\s\\S]*?(?=\\n(?:def |end |--))`, "m").exec(text)![0]

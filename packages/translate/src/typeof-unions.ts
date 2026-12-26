@@ -3,17 +3,16 @@ import type { MemberKind, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
-import { derivable } from "./shapes.ts"
 import { leanType } from "./types.ts"
-import type { TypeDecls } from "./types.ts"
+import type { TypeDecls, UnionPlace } from "./types.ts"
 
 /* Unions of primitive members as Lean inductives (T-P6-08, `tsir/0.7`).
  *
  * A TSIR `typeofUnion` declaration (`string | number`, `string | boolean`) is a sum discriminated by `typeof` at run
  * time: one constructor per member, named by the member's `typeof` tag (`.string`, `.number`, `.bigint`, `.boolean`),
- * carrying the member's own Lean carrier. Like a tagged union it is NOMINAL in Lean (a value crossing to another
- * declaration of other members is rebuilt by the conversion catalogue, `convert.ts`), and two helpers are emitted next
- * to the inductive so that expression emission never pattern-matches inline:
+ * carrying the member's own Lean carrier. Like a tagged union it is one inductive of the program (`shapes.ts`,
+ * T-P6-295; a value crossing to a union of other members is rebuilt by the conversion catalogue, `convert.ts`), and two
+ * helpers are emitted next to the inductive so that expression emission never pattern-matches inline:
  *
  *   `Sum_X.tsTypeof : Sum_X → JsString`              `typeof x` (one of the member tags)
  *   `Sum_X.tsAs_<tag> : Sum_X → Option <carrier>`    the narrowing to the member of `<tag>`
@@ -74,7 +73,6 @@ export function memberTags(union: TypeofUnionDecl, decls: TypeDecls): readonly M
   })
 }
 
-const unionName = (names: LeanNames, union: TypeofUnionDecl): string => names.site(union.id, "typeofUnion")
 const unionRef = (names: LeanNames, union: TypeofUnionDecl): string => names.ref(union.id, "typeofUnion")
 
 /** The constructor of the member of `tag` (a reference). */
@@ -84,39 +82,46 @@ export const typeofFnName = (names: LeanNames, union: TypeofUnionDecl): string =
 /** The narrowing function to the member of `tag` (a reference). */
 export const typeofAsFnName = (names: LeanNames, union: TypeofUnionDecl, tag: MemberKind): string => `${unionRef(names, union)}.tsAs_${tag}`
 
+/** Every name declared under the union's own that the emission writes: its constructors, `tsTypeof` and the narrowings. */
+export function typeofUnionMemberIdents(union: TypeofUnionDecl, decls: TypeDecls): readonly string[] {
+  const tags = memberTags(union, decls)
+  return [...tags, "tsTypeof", ...tags.map((tag) => `tsAs_${tag}`)]
+}
+
+/** The place of a union that is an inductive of its module. */
+const modulePlace = (names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls): UnionPlace => ({ name: names.site(union.id, "typeofUnion"), ref: unionRef(names, union), typeOf: (type) => leanType(type, { decls, names }), derive: false })
+
 /** The line of {@link typeofUnionInductiveLines} that declares the inductive (after its doc comment). */
 export const TYPEOF_UNION_SITE_LINE = 1
 
 /** The `inductive` declaration, each line after `indent`. The carrier of a primitive, a string enum, an array of strings
  * (T-P6-22) and a `Date` (T-P6-57) derives `Repr` and `BEq`; the record member's may not (a field typed as a function), and
- * nothing of a recursive group does (`shapes.ts` `derivable`, which answers the same for a record holding the union). */
-export function typeofUnionInductiveLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls, indent = ""): readonly string[] {
+ * nothing of a recursive group does: `shapes.ts#derivable` answers, as for a record holding the union. */
+export function typeofUnionInductiveLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls, indent = "", place = modulePlace(names, union, decls)): readonly string[] {
   const tags = memberTags(union, decls)
   const object = !tags.includes("object") ? [] : hasDateMember(union, decls) ? [["a `Date`", "`instanceof Date`", "T-P6-57"]] : [["an array of strings", "`Array.isArray`", "T-P6-22"]]
   const extra = [...object, ...(tags.includes("record") ? [["a record", "", "T-P6-108"]] : [])]
   const listed = (at: number): string => extra.map((e) => e[at]!).filter((text) => text !== "").map((text) => ` and ${text}`).join("")
   const lines = [
     `/-- \`${docCommentText(union.name)}\`: a union of primitive members${listed(0)} (${tags.join(" | ")}), discriminated by \`typeof\`${listed(1)}; one constructor per member, named by its tag (T-P6-08${extra.map((e) => `, ${e[2]!}`).join("")}). -/`,
-    `inductive ${unionName(names, union)} where`,
-    ...union.members.map((m, i) => `  | ${tags[i]} (v : ${leanType(m, { decls, names })})`),
-    ...(derivable({ k: "ref", decl: union.id }, decls) ? [`  ${DERIVING_CLAUSE}`] : []),
+    `inductive ${place.name} where`,
+    ...union.members.map((m, i) => `  | ${tags[i]} (v : ${place.typeOf(m)})`),
+    ...(place.derive ? [`  ${DERIVING_CLAUSE}`] : []),
   ]
   return lines.map((line) => `${indent}${line}`)
 }
 
 /** The helpers of the inductive: `tsTypeof` and one `tsAs_<tag>` per member. */
-export function typeofUnionHelperLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls): readonly string[] {
+export function typeofUnionHelperLines(names: LeanNames, union: TypeofUnionDecl, decls: TypeDecls, place = modulePlace(names, union, decls)): readonly string[] {
   const tags = memberTags(union, decls)
-  const carrier = (member: TsirType): string => leanType(member, { decls, names })
-  const name = unionName(names, union)
-  const ref = unionRef(names, union)
+  const { name, ref, typeOf } = place
   const lines: string[] = [
     `def ${name}.tsTypeof : ${ref} → TsLean.JsString`,
     ...tags.map((tag) => `  | .${tag} _ => ${jsStringTerm(typeofOfKind(tag))}`),
   ]
   for (const [i, tag] of tags.entries()) {
     lines.push(
-      `def ${name}.tsAs_${tag} : ${ref} → Option ${carrier(union.members[i]!)}`,
+      `def ${name}.tsAs_${tag} : ${ref} → Option ${typeOf(union.members[i]!)}`,
       `  | .${tag} v => some v`,
       "  | _ => none",
     )

@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRef",
-      "leanLine": 55,
+      "leanLine": 32,
       "spanSource": "tsir",
       "ts": {
         "column": 14,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRefResourceRef",
-      "leanLine": 53,
+      "leanLine": 30,
       "spanSource": "tsir",
       "ts": {
         "column": 14,
@@ -31,7 +31,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRefResourceRefSubjectIdRef",
-      "leanLine": 51,
+      "leanLine": 28,
       "spanSource": "tsir",
       "ts": {
         "column": 14,
@@ -45,7 +45,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Enum_EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
-      "leanLine": 49,
+      "leanLine": 26,
       "spanSource": "tsir",
       "ts": {
         "column": 7,
@@ -143,7 +143,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.action",
-      "leanLine": 96,
+      "leanLine": 73,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
@@ -157,7 +157,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.isPathRef",
-      "leanLine": 99,
+      "leanLine": 76,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -171,7 +171,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.literal",
-      "leanLine": 102,
+      "leanLine": 79,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -185,7 +185,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.refText",
-      "leanLine": 105,
+      "leanLine": 82,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -199,7 +199,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.resource",
-      "leanLine": 122,
+      "leanLine": 99,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -213,7 +213,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.subject",
-      "leanLine": 125,
+      "leanLine": 102,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -227,7 +227,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.subjectId",
-      "leanLine": 128,
+      "leanLine": 105,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
