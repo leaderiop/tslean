@@ -30,6 +30,11 @@ import type { ReplayRequest, ReplayRun, TsReplay } from "@ts-lean/smt"
 import { openReplayTarget } from "../src/replay-target.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, NO_QUERY_REASON } from "../src/claims.ts"
 import type { AnalyzeReportView, QueryEvidence, ReplayOutcome } from "../src/claims.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+
+/** The runs whose subject is the report read the fixture's TSIR from its recording (T-P6-370); the ones that start the CLI extract. */
+const recorded = recordings(import.meta.url)
+const extract = (tsconfig: string, root: string) => recorded(tsconfig, { root })
 
 const codec = valueCodec(typeTable([]))
 /** The untyped reading of a tsl-value/0 report value: numbers as numbers, strings as strings. */
@@ -760,7 +765,7 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
       }
     }
     const fixture = join(import.meta.dirname, "fixtures/analyze-bigint/tsconfig.json")
-    const { report } = await runAnalyze({ bench: true, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, project: fixture }, counting)
+    const { report } = await runAnalyze({ bench: true, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, project: fixture }, counting, extract)
     expect(opened).toBe(1)
     expect(closed).toBe(1)
     // The project's own module (f, with the bigint parameter) and the four bench modules went through the same target.
@@ -811,7 +816,7 @@ describe("replayStatus: the TS side of every replay, machine-readable (T-RUN-03,
   ]
   for (const [status, ts, verdict, reason] of CASES) {
     it(`${status}: the row is ${verdict}, its replayStatus is ${status}, its reason keeps its wording`, { timeout: 60000 }, async () => {
-      const { report } = await runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, scripted(ts))
+      const { report } = await runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, scripted(ts), extract)
       const row = (report["functions"] as Array<Record<string, unknown>>).find((r) => r["fn"] === "wrong" && r["query"] === "spec")!
       expect(row["verdict"]).toBe(verdict)
       expect(row["replayStatus"]).toBe(status)
@@ -925,7 +930,7 @@ describe("analyze checks its report with claims.claimInvariants before writing i
     },
     close(): void {},
   })
-  const realRun = async () => runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, scripted({ k: "returned", value: 0 }))
+  const realRun = async () => runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, scripted({ k: "returned", value: 0 }), extract)
   type Doc = { report: Record<string, unknown>; timings: Record<string, unknown>; stdout: string }
   const tamper = (result: Doc, edit: (rows: Array<Record<string, unknown>>, report: Record<string, unknown>) => void): Doc => {
     const report = structuredClone(result.report)

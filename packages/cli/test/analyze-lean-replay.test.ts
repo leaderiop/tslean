@@ -11,11 +11,16 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { openReplayTarget } from "../src/replay-target.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 
 /* T-RUN-03 (D-06 Decisions 6 and 7): `ts-lean analyze` asks the Lean oracle on every replay attempt. A fake JSON-lines
  * oracle (scripted wrong answer for one function) shows the translation-divergence finding with the verdict untouched;
  * the real `tsl-oracle`, built once through the toolchain port, shows `agree`; `--lean-replay off` and an unavailable
  * toolchain are skip reasons, never a change of verdict or exit code. */
+
+/** The runs whose subject is the report read the fixture's TSIR from its recording (T-P6-370); the ones that start the CLI extract. */
+const recorded = recordings(import.meta.url)
+const extract = (tsconfig: string, root: string) => recorded(tsconfig, { root })
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const existsSync = (path: string): boolean => {
@@ -248,8 +253,8 @@ describe("--lean-replay off, an unavailable toolchain, and a project: every skip
       const unavailable = corpusOracle(REPO)
       expect(unavailable).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: .*TSL_LAKE=\/nonexistent/) })
       const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, project: join(LEAN_REPLAY, "tsconfig.json") }
-      const viaToolchain = await runAnalyze(args, (env) => openReplayTarget({ ...env, oracle: () => corpusOracle(REPO) }))
-      const baseline = await runAnalyze({ ...args, leanReplay: "off" })
+      const viaToolchain = await runAnalyze(args, (env) => openReplayTarget({ ...env, oracle: () => corpusOracle(REPO) }), extract)
+      const baseline = await runAnalyze({ ...args, leanReplay: "off" }, undefined, extract)
       const rows = (viaToolchain.report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED")
       expect(rows.length).toBeGreaterThan(0)
       for (const row of rows) expect(row.lean).toMatchObject({ k: "skipped", reason: expect.stringMatching(/^oracle unavailable: /) })

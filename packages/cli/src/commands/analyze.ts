@@ -14,6 +14,7 @@ import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
+import type { CliExtractResult } from "../pipeline/extract.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { CORPUS, projectLayout } from "../pipeline/layout.ts"
@@ -785,6 +786,9 @@ export async function runAnalyze(
   /** The replay target of the run (default: the production one over the given environment, opened once and closed in
    * `finally`). A test seam: it receives the environment (the program's codec, the oracle table, the lazy oracle). */
   openTarget: (env: ReplayTargetOptions) => ReplayTarget & { close(): void } = (env) => openReplayTarget(env),
+  /** The type-valid extraction of the run (default: the pipeline's). A test seam, as `ExtractDeps` of `extract` is: a
+   * test of the report reads recorded TSIR (T-P6-370). */
+  extract: AnalyzeExtract = extractTypeValid,
 ): Promise<AnalyzeRun> {
   // The bound on the oracle build is refused up front when the environment spells it wrongly (a usage error, exit 2).
   let timeoutSeconds: number
@@ -796,11 +800,14 @@ export async function runAnalyze(
   // SIGINT and SIGTERM remove the run's temporary directories (T-RUN-09); installed for the run, removed after it.
   const guard = installInterruptCleanup()
   try {
-    return await analyzeRun(args, openTarget, guard, timeoutSeconds)
+    return await analyzeRun(args, openTarget, extract, guard, timeoutSeconds)
   } finally {
     guard.dispose()
   }
 }
+
+/** What the run asks of an extraction: the program. */
+type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program">>
 
 interface AnalyzeRun {
   readonly report: Record<string, unknown>
@@ -811,6 +818,7 @@ interface AnalyzeRun {
 async function analyzeRun(
   args: AnalyzeArgs,
   openTarget: (env: ReplayTargetOptions) => ReplayTarget & { close(): void },
+  extract: AnalyzeExtract,
   guard: InterruptGuard,
   timeoutSeconds: number,
 ): Promise<AnalyzeRun> {
@@ -825,13 +833,13 @@ async function analyzeRun(
   // One aggregate per analyzed function (the summary's unit; rows are per query).
   const perFunction: FunctionJudgement[] = []
   const specDiagnostics: { readonly code: string; readonly file: string; readonly line: number; readonly column: number; readonly message: string }[] = []
-  // `extractTypeValid` refuses an error-category TypeScript diagnostic
+  // The extraction refuses an error-category TypeScript diagnostic
   // (TSL-E001) or a missing `strict` (TSL-E002) before anything is lowered
   // (ADR-EL-006): a `ProjectRefused` escapes unchanged (B2), everything else
   // is still wrapped as a generic "project refused" error.
   const { program } = await (async () => {
     try {
-      return await extractTypeValid(tsconfig, repoRoot)
+      return await extract(tsconfig, repoRoot)
     } catch (error) {
       if (error instanceof ProjectRefused) throw error
       throw new Error(`analyze: project refused: ${error instanceof Error ? error.message : String(error)}`)
