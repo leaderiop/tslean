@@ -4028,12 +4028,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 97,
+    "extractedTotal": 98,
     "typeOnlyTotal": 351,
-    "refusedTotal": 538,
+    "refusedTotal": 537,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0984,
+    "extractionRate": 0.0994,
     "codeRanking": [
       {
         "code": "TSL-E401",
