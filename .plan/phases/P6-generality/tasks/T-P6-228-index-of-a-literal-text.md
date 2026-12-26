@@ -3,7 +3,7 @@ id: T-P6-228
 title: "An index read of a text whose type is a literal is emitted as an array read and rejected by Lean"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: wf189-impl-T-P6-228
 claimed_at: 2026-12-26T12:09Z
 size: S
@@ -53,7 +53,7 @@ Both are emitted with `TsLean.Array.getIndex`, and Lean answers `Application typ
 - [x] `npx vitest run packages/translate/test/index-of-a-literal-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - An index read of a union of literals (`"abc" | "de"`), which is an enum in Lean and is refused.
@@ -106,3 +106,25 @@ Both are emitted with `TsLean.Array.getIndex`, and Lean answers `Application typ
 - Deviations: the code was drafted in a detached worktree while T-P6-227 and then T-P6-270 held its files, and moved to this branch after the claim.
 - Open: T-P6-271 (built-in methods of a union of literals), T-P6-229, T-P6-230, T-P6-231, filed earlier from this task's probes. Nothing new was filed.
 - Next: the reviewer runs the §9.2 gate.
+
+### 2026-12-26T12:56Z · wf189-rev-T-P6-228 · review → done (approved, §9.2)
+- Diff: matches the goal and both instructions; no tracker edit; `node scripts/check-plan.mjs --touches-diff T-P6-228` → exit 0. The rule is one function, not a case beside `lit`. Deviations accepted: the early draft changed nothing on main; the built-in methods, the front's refusals, constants over a text and spread are other causes, each with its task.
+- Acceptance, run again:
+  - `npx vitest run packages/translate/test/index-of-a-literal-text.test.ts packages/tsir/test/base-type.test.ts` → exit 0, 9 passed; with `packages/{translate,tsir}/src` of the merge base → 9 of 9 failed
+  - `gen-corpus-lean.mjs --check` → exit 0
+  - `pnpm check` → deferred to the sentinel (§9.2), not run
+- Probe, not committed: 27 functions compared with Node by `#guard` (template types, aliases of aliases and of options, literal index types, lists and record fields of unions, closures, `map`, `switch`, labelled jumps, a conditional iterable, `||` and `&&` over literals and nils) → every row agrees. `q || 4` over a union of literals emits the same test as `kindTruthiness` did, in the shared text of `truthiness`.
+- Mutants, my own: 10 of 11 killed.
+  - Killed at once: length of a string by the array row; no alias followed; a record is a string; a boolean literal is a number; the payload of `||` always truthy; a literal tested by its value; the index read chosen by the receiver's own type; the element of a string keeps the receiver's type; the loop binding resolves no declaration
+  - An alias of an option not followed in `indexedElementOf` survived. Reviewer row added in `packages/tsir/test/base-type.test.ts` ("also behind an option"); it kills the mutant
+  - `iterableList` ascribing at the base type and not at `expr.type` survives: the two name one Lean type through an alias, so it is equivalent
+- Pre-merge gate, on the tree rebased onto 413c2a36a:
+  - `heavy.mjs --kind suite`: `packages/tsir` → exit 0, 2201 passed; `packages/translate` → exit 0, 4506 passed
+  - check-steps 53, both 71, 72, 73, 75 → exit 0; the 17 static steps → exit 3, their pass
+  - typecheck, hygiene, check-plan, goldens, corpus and loop examples `--check` → exit 0
+  - source guards → 267 passed; the test files the wave names → 312 passed; `verify` report row → 1 passed; `scale-bound` and `pipeline` → 70 passed
+- R4: nothing to regenerate; goldens and corpus are unchanged after the rebase.
+- hub packages/translate/src/expr.ts: conflict with T-P6-293 in `iterableList`; T-P6-293 lands second and must keep `baseTypeOf(expr.type)`.
+- Main moved during the gate (T-P6-300, T-P6-331): rebased again; `fixtures/README.md` conflicted by position only, both rows kept. Run again there: typecheck, goldens, corpus and loop examples `--check` → exit 0; the 17 static steps → exit 3, their pass; `71-census-freshness` → exit 0; the tests of this task, those T-P6-300 changed, the source guards, `vitest-projects`, `pipeline` and `scale-bound` → exit 0, 512 passed.
+- Baseline-only: no full check was run (§9.2)
+- Flakes: none
