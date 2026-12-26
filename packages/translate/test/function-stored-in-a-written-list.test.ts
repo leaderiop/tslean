@@ -78,7 +78,7 @@ describe("a function stored in a local that is written later (T-P6-270)", () => 
     expect(names.length).toBeGreaterThan(5)
     expect(names.filter((name) => ascribed(name).includes("f"))).toEqual([])
     // One of two locals that would each wait for the other has its type; two error types that meet are both the declared one.
-    const named = { pushed: ["f"], entered: ["f"], reassigned: ["f"], crossed: ["f"], crossedLists: ["fs"], laterList: ["f", "fs"], calledBeforeStore: ["f", "g"], calledBeforeStoreEarlier: ["g", "f"] }
+    const named = { pushed: ["f"], readAndCalled: ["f"], entered: ["f"], reassigned: ["f"], crossed: ["f"], crossedLists: ["fs"], laterList: ["f", "fs"], calledBeforeStore: ["f", "g"], calledBeforeStoreEarlier: ["g", "f"] }
     expect(Object.fromEntries(Object.keys(named).map((name) => [name, ascribed(name)]))).toEqual(named)
   })
 })

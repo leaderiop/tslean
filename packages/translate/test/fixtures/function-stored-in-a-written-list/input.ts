@@ -743,3 +743,26 @@ export function fixedClosureInList(v: number): number {
   const fs = [(n: number): number => f(n)]
   return fs.length + v
 }
+
+export function fixedCopyInClosure(v: number): number {
+  const f = (n: number): number => n + 1
+  const g = f
+  const mk = (n: number): number => g(n)
+  return mk(v)
+}
+
+export function fixedBesideNil(v: number): number {
+  const f = (n: number): number => n + 1
+  let g: Unary | undefined = f
+  g = undefined
+  const mk = (n: number): number => f(n)
+  return mk(v)
+}
+
+export function fixedInCallback(v: number): number {
+  let r = 0
+  const f = (n: number): number => n + 1
+  const hs = [1, 2].map((i) => { const q = f(i); return (n: number): number => n + q })
+  try { r = f(positive(v)) } catch { return hs.length }
+  return r
+}
