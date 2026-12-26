@@ -6,6 +6,7 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram, extractTypeValid } from "../src/extract.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { wholeStack } from "./support/whole-stack.ts"
 
 /** T-P6-208: a type is at one record, whichever place names it and whatever is declared first. An alias that is a member of a union
  * had a record of its own, with the tag, where a value of the same type was at the variant; so had every object type read while the
@@ -263,7 +264,7 @@ describe("a type is at one record (T-P6-208)", () => {
     const extractWithPanic = async (n: number) => {
       let reads = 0
       probeNativeReads(() => {
-        const stack = new Error().stack ?? ""
+        const stack = wholeStack()
         if (!stack.includes("collectTypeDeclsOnce") || !/at (?:Object\.)?typeOfSymbol /.test(stack)) return
         if (++reads === n) throw new Error("injected checker panic")
       })

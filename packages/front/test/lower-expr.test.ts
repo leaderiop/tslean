@@ -10,6 +10,7 @@ import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
+import { wholeStack } from "./support/whole-stack.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -370,7 +371,7 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
       const prototype = Object.getPrototypeOf(union) as { getTypes: (this: unknown) => unknown }
       const original = prototype.getTypes
       prototype.getTypes = function (this: unknown) {
-        if (new Error().stack?.includes("typeNodeMayBeUndefined")) throw new Error("injected checker panic")
+        if (wholeStack().includes("typeNodeMayBeUndefined")) throw new Error("injected checker panic")
         return original.call(this)
       }
       try {

@@ -203,12 +203,12 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(emitted).toMatch(/def recordListThrower/)
   })
 
-  it("a tuple with an optional member (TSL-E115) or no member (TSL-E241, C09.19) is refused by the front end and never reaches the throw encoding (T-VAL-07)", { timeout: 600000 }, async () => {
+  it("a tuple with an optional member or no member (TSL-E115, C09.19) is refused by the front end and never reaches the throw encoding (T-VAL-07)", { timeout: 600000 }, async () => {
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/refused.ts#`))
     expect(refused.length).toBeGreaterThan(0)
-    // [declaration, the refusal code]: the optional member by kind; `[]` is a checker panic contained as TSL-E241 (C09.19)
-    const expected: Record<string, string> = { optionalPairThrower: "TSL-E115", emptyThrower: "TSL-E241" }
+    // [declaration, the refusal code]: the optional member by kind; the type `[]` because the mapper takes no tuple without members (the adapter answers the panic of the checker on its literal, T-P6-326)
+    const expected: Record<string, string> = { optionalPairThrower: "TSL-E115", emptyThrower: "TSL-E115" }
     expect(refused.map((o) => o.decl.split("#")[1]).sort()).toEqual(Object.keys(expected).sort())
     for (const o of refused) {
       expect(o.status, o.decl).toBe("refused")

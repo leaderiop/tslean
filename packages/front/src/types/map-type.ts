@@ -809,7 +809,7 @@ function withoutEmptyLists(ctx: TypeMapContext, members: readonly CheckerType[],
   const checkpoint = checkpointTypeMap(ctx)
   const beside = others.some((part) => {
     const mapped = stringArrayCandidate(ctx, part) ? mapType(ctx, part, at, depth + 1) : undefined
-    return mapped !== undefined && "k" in mapped && mapped.k === "array"
+    return mapped !== undefined && !isDiagnostic(mapped) && mapped.k === "array"
   })
   rollbackTypeMap(ctx, checkpoint)
   return beside ? others : members

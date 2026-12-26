@@ -2407,9 +2407,7 @@ function widenExternals(group: readonly TsirExternal[]): TsirExternal {
  *
  * Rest shapes (T-CHK-18, C09.15), decided with evidence:
  *  - EMPTY tuple rest (`...a: []`): arity 0, NO entry. `tupleElements` answers
- *    `undefined` for the empty tuple (it has no element flags), so the tuple
- *    fact with zero type arguments is the exact test; it is not the array
- *    fallback.
+ *    `[]` for the empty tuple; it is not the array fallback.
  *  - UNION rest with a tuple member (`...a: [number] | [string, boolean]`,
  *    `[number, string] | number[]`, `([number] & Brand) | [string]`): the
  *    positional arity is not one list (overload-like), and an array member's
@@ -2457,14 +2455,8 @@ function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node
     const mapped = type === undefined ? undefined : mapType(ctx.types, type, at, 0)
     return mapped === undefined || "code" in mapped ? opaque : mapped
   }
-  /** The positional members of a tuple type (the empty tuple is `[]`: `tupleElements` has no flags to read for it, but it is a tuple fact of zero type arguments), else `undefined`. Every read is made for any type. */
-  const decodeTuple = (type: TypeRef): readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[] | undefined => {
-    const elements = certain(() => ctx.adapter.tupleElements(type))
-    const isTuple = certain(() => ctx.adapter.typeFacts(type).has("tuple"))
-    const typeArguments = certain(() => ctx.adapter.typeArguments(type))
-    if (elements !== undefined) return elements
-    return isTuple && typeArguments !== undefined && typeArguments.length === 0 ? [] : undefined
-  }
+  /** The positional members of a tuple type (none for the empty tuple), else `undefined`. */
+  const decodeTuple = (type: TypeRef): readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[] | undefined => certain(() => ctx.adapter.tupleElements(type))
   /** A type that is, or intersects, a tuple. */
   const tupleish = (type: TypeRef): boolean => certain(() => ctx.adapter.intersectionParts(type)).some((member) => decodeTuple(member) !== undefined)
   const params: TsirType[] = []
