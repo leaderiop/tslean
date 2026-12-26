@@ -3,6 +3,9 @@ import type { Exit, Option, Result } from "effect"
 /** Unions with members of `effect` that are no `Option` and no `Result`. */
 export type Mixed = Option.None<number> | Option.Some<string>
 export function mixed(o: Mixed): boolean { return o !== undefined }
+/** One channel is the same in both members, the other is not. */
+export type MixedResult = Result.Success<string, number> | Result.Failure<boolean, number>
+export function mixedResult(r: MixedResult): boolean { return r !== undefined }
 export type Beside = Option.Option<string> | { readonly _tag: "X" }
 export function beside(o: Beside): boolean { return o !== undefined }
 export type Half = Option.Some<string> | { readonly _tag: "X" }
