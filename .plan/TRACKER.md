@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 235 |
-| `claimed` | 14 |
+| `claimed` | 13 |
 | `in-progress` | 1 |
 | `blocked` | 9 |
 | `needs-human` | 7 |
 | `review` | 0 |
-| `done` | 631 |
+| `done` | 632 |
 | `dropped` | 20 |
 | **total** | **917** |
 
@@ -799,7 +799,7 @@ Sizes: S = 414, M = 361, L = 142 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-323](phases/P6-generality/tasks/T-P6-323-false-any.md) | A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100) | front | M |  | T-P6-361 |  | `todo` | — |
 | [T-P6-324](phases/P6-generality/tasks/T-P6-324-last-switch-clause.md) | The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235) | front | S |  | — |  | `done` | wf196-impl-T-P6-324 |
 | [T-P6-325](phases/P6-generality/tasks/T-P6-325-small-declarations.md) | Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name | front | M |  | — |  | `todo` | — |
-| [T-P6-326](phases/P6-generality/tasks/T-P6-326-comments-and-checker-panic.md) | `// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker | front | S |  | — |  | `claimed` | wf196-impl-T-P6-326 |
+| [T-P6-326](phases/P6-generality/tasks/T-P6-326-comments-and-checker-panic.md) | `// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker | front | S |  | — |  | `done` | wf196-impl-T-P6-326 |
 | [T-P6-327](phases/P6-generality/tasks/T-P6-327-record-keys-and-index-signatures.md) | `Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused | front | M |  | T-P6-361 |  | `todo` | — |
 | [T-P6-328](phases/P6-generality/tasks/T-P6-328-rows-with-an-unused-model.md) | `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model | translate | S |  | — |  | `todo` | — |
 | [T-P6-329](phases/P6-generality/tasks/T-P6-329-coverage-table-checked.md) | The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test | evidence | M |  | T-P6-296 |  | `todo` | — |
