@@ -3,7 +3,7 @@ id: T-P6-331
 title: "Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf194-impl-T-P6-331
 claimed_at: 2026-12-26T12:30:25Z
 size: M
@@ -59,7 +59,7 @@ D-31 records what was decided; an ADR says what the code must keep. A late chang
 
 ## Acceptance criteria
 - [x] `check-registries` and `check-ccr` pass
-- [x] each ADR says which clause of an older one it changes, and when
+- [ ] each ADR says which clause of an older one it changes, and when
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -95,3 +95,20 @@ D-31 records what was decided; an ADR says what the code must keep. A late chang
   3. The limits of the stop rule in 019 (10 % of the proofs, 1.5 times the build, 3 times a module) are my judgement, written before any measurement. T-P11-04 now points to them (3bb4209df).
 - Open: none.
 - Next: a Proposed ADR is no evidence of behaviour; each is accepted at the exit named in `.plan/decisions/README.md`.
+
+### 2026-12-26T12:40Z · wf194-rev-T-P6-331 · review → in-progress (changes requested)
+- Verdict: changes requested. The findings are in the text and the samples of the decisions, not missing rows or comments, and finding 4 needs a wider `touches`, so the reviewer does not repair them itself (§9.2 rule 2).
+- Findings:
+  - [ ] 1. **018: the sample proves answers that Node contradicts.** `Js.get` says "a property read is JavaScript's own operation" and ends with `| _ => .ok .undefined` and `getD .undefined`. Added to the block, all of these close by `rfl`: `(Js.str "abc").get "length"`, `(Js.arr [.null]).get "length"`, `(Js.arr [.null]).get "0"`, `(Js.obj []).get "toString"` and `(Js.num 5).get "toFixed"` are `.ok .undefined`. Node: `3`, `1`, `null`, a function, a function. This is the kind of false result that the decision forbids. Give the rule in the text: own keys first (`length` and the indices of texts and arrays), then the names of the built-in prototypes; a name that the model does not have there is a model fault; `undefined` only for a name known to be absent. Make the sample follow it and keep examples for a text, an array, an inherited name and an absent name. The sentence "`a.b` of a number is `undefined`" needs the same limit.
+  - [ ] 2. **019: "each operator equals the integer operator under its range condition … `*` needs one condition more" is false for other operators.** `-(0)`, `0 / -5` and `-4 % 2` are `-0` in Node. Lean 4.34.0 proves `-(Float.ofInt 0) ≠ Float.ofInt (-(0:Int))` and `Float.ofInt 0 / Float.ofInt (-5) ≠ Float.ofInt (Int.tdiv 0 (-5))` with `decide +kernel`. State the general rule: an operator whose result is an integer zero needs the condition that the result is not `-0`, or the lemma is about `==`; then name the operators (`*`, unary `-`, `/`, `%`, and the rounding functions). Put unary minus and `/` in the sample. T-P11-03 instruction 1 repeats the old sentence: correct it on `main` in the same way as T-P11-02.
+  - [ ] 3. **020: §1 and §3 disagree on who gets the state carrier.** §1: "Only a function that reads or writes a cell gets this carrier. A function that uses none stays in `JsResult`". §3 threads a supply, and the row for ADR-EL-007 names cells only, with T-P10-01 and T-P10-02. A function that compares two objects and uses no cell cannot stay in `JsResult`: it would be a function of its operands, the form that §3 rejects. Say that drawing a bit (and an unknown external call of 023) needs the carrier, also for every caller, and add T-P10-05 (and T-P11-26) to that row and to the header line of ADR-EL-007.
+  - [ ] 4. **023: a changed clause of ADR-EL-013 is listed as kept.** ADR-EL-013: external "contracts become theorem hypotheses or explicit assumptions". 023 rejects "a contract as an `axiom` or a bare hypothesis" and carries the contract in the type of an `opaque` constant with a witness. So the hypothesis form ends when T-P11-24 lands. EL-BEH text (`spec/behaviors/005-p2-translation.md`, "enters a proof as a theorem hypothesis") rests on that clause. Add the row, correct the "Kept from" line, and give ADR-EL-013 its header line (`touches` on `main` first, §6.3). Say also where the contract's Lean text lives, since 013 has hand-written External files and 023 has a project file. This is why the acceptance line on older clauses is unticked.
+  - [ ] 5. **020: equality of addresses is not enough with one map per class.** With `counters : Nat → Option Counter` and `points : Nat → Option Point`, two objects of different classes can both have address 0, so `===` answers `true`; Node answers `false` for `new C() === new D()`, also when `C` and `D` have equal shapes and TypeScript allows the comparison. Say that an address is unique in the whole heap: it carries its class, or one counter serves all maps.
+  - [ ] 6. **020: the sample does not show the frame that its comment claims.** "Every other address is unchanged" holds by the definition of `Heap.put` only; with `put` changed to write `c` at every address, the block still passes. Add the statement, for example `b ≠ a → (h.put a c).counters b = h.counters b`, so that this edit fails.
+- Deviations judged: 1 (`touches` widened first on `main`) accepted. 2 (clause (d) narrowed at T-P11-20) accepted, D-31 orders it so. 3 (limits of the stop rule) accepted: written before a measurement, and only an amendment before the measurement changes them.
+- Acceptance re-run: `check-registries` 0, `check-links` 0 (332), `check-ccr` 0 (402/402). Clauses of older decisions: read against ADR-EL-001 to 017, fails by finding 4.
+- Samples: extracted again, 8 of 8 exit 0 on 4.34.0; axioms of the named theorems within the standard three. `#print` confirms that `floor`, `ceil`, `round`, `pow` and `toString` are opaque and `sqrt` is a definition.
+- Mutations: 9 edits of the samples, 8 rejected by Lean (018 `null` read answers, 019 `NaN == NaN`, 020 write lost at the throw and bit not renewed, 021 base answer, 022 segment need not keep the invariant, 023 witness breaks the contract, 024 write clears the other copy); 1 survivor, finding 6.
+- Gates: `pnpm typecheck:packages` 0, `check-front-hygiene` 0, `check-plan` 0, `check-plan --touches-diff T-P6-331` 0; tracker diff empty.
+- Pre-merge gate: not run (only for an approval).
+- Next: the implementer answers the six points; the other parts (021, 022, 024, the index and the register entry) need no change.
