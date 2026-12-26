@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P12-06]
+depends_on: [T-P12-06, T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
@@ -66,3 +66,6 @@ zod's namespaces are accepted.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

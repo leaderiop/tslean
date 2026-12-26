@@ -1,0 +1,57 @@
+---
+id: T-P6-375
+title: "Use the results per test file in the pre-merge gate and in the check of main"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-374, T-P6-363]
+human_gate: null
+touches:
+  - "scripts/heavy.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/lib/test-record.mjs"
+  - "tests/test-record.test.ts"
+  - ".plan/PROTOCOL.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-375 — Use the results per test file in the pre-merge gate and in the check of main
+
+> **Filed 2026-12-26 by the orchestrator** on the owner's instruction to apply the recommendations of the speed study first ([D-33](../../../../.tasks/decisions/D-33-architecture-for-speed.md)).
+
+## Goal
+An unchanged test file is not run again on this machine, whoever ran it first.
+
+## Why
+In three days agents ran test files 11,774 times by name, 893 different files.
+
+## Read first
+- [D-33](../../../../.tasks/decisions/D-33-architecture-for-speed.md): the target design, the order and the rules that bind this work
+
+## Instructions
+1. Only after the shadow report shows zero wrong skips over at least 100 merges.
+2. The output says for every file: ran, or reused from which commit.
+3. Once a day the check of main runs everything with no reuse; a difference turns the reuse off and is reported to the owner. CI never reuses.
+4. `TSL_CHECK_FRESH=1` runs everything, as today.
+
+## Acceptance criteria
+- [ ] A planted failure in a leaf file, a fixture, a Lean file and an installed package each turn the right test red
+- [ ] The median time of the check of main before and after, over 10 runs each, is in the handoff
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Pitfalls
+- Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
+- `touches` was derived on 2026-12-26; list files, not globs, in the claim commit (PROTOCOL §5.1), except for a directory this task creates.
+
+## Out of scope
+- Any change of what is accepted, refused, emitted or reported.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

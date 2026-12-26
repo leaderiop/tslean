@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P6-361]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/forms.ts"
@@ -61,3 +61,6 @@ export function held(x: unknown, ns: readonly number[]) { return ns.map(() => ({
 
 ### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
 - `depends_on` −= T-P6-221, which now waits for T-P13-03. The first example and the rule do not need it. The second example (`held`, over an `unknown` value) is a row of T-P13-03; here it only has to stop being an argument of an external.
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

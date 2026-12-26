@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-225]
+depends_on: [T-P6-225, T-P6-360]
 human_gate: null
 touches:
   - "packages/translate/src/externals.ts"
@@ -61,3 +61,6 @@ export function named(b: B): number { const xs = Object.values({ e: b }); return
 
 ### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
 - Scope: two more programs of report section 2.2 have the same cause and no task of their own: `const xs: { a: number }[] = Array.from({ length: 1 })` (after T-P6-301) and `Reflect.getPrototypeOf(o) === null`. Add both as red rows.
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-360: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-206]
+depends_on: [T-P6-206, T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
@@ -66,3 +66,6 @@ The same for `T & Pick<String, "w">` after `interface String extends Added {}`. 
 
 ### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
 - `priority` normal → critical-path: the study could not decide whether the value is wrong. The first step is to decide it by a run in Node against the evaluated Lean term. T-P6-316 waits for the answer.
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

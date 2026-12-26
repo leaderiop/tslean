@@ -1,0 +1,51 @@
+---
+id: T-P6-377
+title: "Trial of Turborepo with a stop rule"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-373, T-P6-374]
+human_gate: null
+touches:
+  - ".plan/reports/P6-build-tool-trial.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-377 — Trial of Turborepo with a stop rule
+
+> **Filed 2026-12-26 by the orchestrator** on the owner's instruction to apply the recommendations of the speed study first ([D-33](../../../../.tasks/decisions/D-33-architecture-for-speed.md)).
+
+## Goal
+A measured yes or no, on a branch that is not merged by this task.
+
+## Why
+Turborepo shares its local cache between worktrees without setup. On the code of 2026-12-26 a tool that decides per package would still run 99 % of the test time, so the trial comes after the split.
+
+## Read first
+- [D-33](../../../../.tasks/decisions/D-33-architecture-for-speed.md): the target design, the order and the rules that bind this work
+
+## Instructions
+1. Set it up on a branch: tasks for types, tests and the check steps, with their inputs.
+2. Replay the last 100 merges with it, and with our own results per file. Try Nx only if Turborepo fails for a reason Nx does not share.
+3. Stop rule: it must skip at least 40 % of the test time, never skip a test that would have failed, and slow a change that affects everything by no more than 5 %. It must also save more than our own results per file, or it is one more thing to maintain.
+
+## Acceptance criteria
+- [ ] The report has the numbers of the stop rule and the decision
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Pitfalls
+- Speed never costs truth: no test is removed, weakened or run less often than before, unless nothing it reads has changed.
+- `touches` was derived on 2026-12-26; list files, not globs, in the claim commit (PROTOCOL §5.1), except for a directory this task creates.
+
+## Out of scope
+- Any change of what is accepted, refused, emitted or reported.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-P12-02, T-P12-01]
+depends_on: [T-P12-02, T-P12-01, T-P6-360, T-P6-361]
 human_gate: null
 touches:
   - "packages/tsir/src/schema.ts"
@@ -79,3 +79,6 @@ A type placed in the heap is translated with addresses.
 ### 2026-12-26T16:39Z · wf196-impl-T-P8-01 · plan amendment (PROTOCOL §6.3)
 - From the memo of T-P8-01 (`.plan/reports/P8-heap-memo.md`, on `main` when that task is done).
 - Where the parts of an object may be shared, the heap function stands alone and no pure version is offered for it. zod's `ParseContext`, whose children share `common`, is of this kind (memo experiment 3).
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-360, T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

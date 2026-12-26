@@ -61,3 +61,27 @@ P5 exit (or at least T-P5-05/06 for async and JSON). H-4 resolved.
 | [T-P6-331](tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | critical-path | — |
 | [T-P6-332](tasks/T-P6-332-ground-gate.md) | Gate 1: one Lean type per type, no accepted program that Lean rejects, honest levels | process | S | critical-path | T-P6-316, T-P6-331, T-P6-317, T-P6-318, T-P6-319, T-P6-320, T-P6-321, T-P6-322, T-P6-323, T-P6-324, T-P6-325, T-P6-326, T-P6-327, T-P6-328, T-P6-329, T-P6-330, T-P6-314, T-P6-208, T-P6-228, T-P6-235, T-P6-241, T-P6-251, T-P6-252, T-P6-256, T-P6-258, T-P6-259, T-P6-262, T-P6-267, T-P6-273, T-P6-274, T-P6-276, T-P6-279, T-P6-281, T-P6-283, T-P6-287, T-P6-291, T-P6-292, T-P6-295, T-P6-296, T-P6-299, T-P6-304, T-P6-305, T-P6-312, T-P6-315, T-P6-333, T-P6-306 |
 | [T-P6-333](tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | critical-path | T-P6-208, T-P6-279, T-P6-283, T-P6-295 |
+
+### Filed 2026-12-26 from the speed study ([D-33](../../../.tasks/decisions/D-33-architecture-for-speed.md))
+
+| ID | Task | Lane | Size | Priority | Depends on |
+|---|---|---|---|---|---|
+| [T-P6-360](tasks/T-P6-360-split-translate-expr.md) | Split `translate/src/expr.ts` (4,350 lines) into one module per kind of expression, without changing one byte of output | translate | L | critical-path | T-P6-293 |
+| [T-P6-361](tasks/T-P6-361-split-front-expr.md) | Split `front/src/lower/expr.ts` (5,334 lines) into one module per kind of expression, without changing one byte of output | front | L | critical-path | T-P6-218, T-P6-263, T-P6-293 |
+| [T-P6-362](tasks/T-P6-362-split-model-run.md) | Split `translate/src/model-run.ts` (2,724 lines, class `Run` 1,123) into modules, without changing one result | translate | L | critical-path | — |
+| [T-P6-363](tasks/T-P6-363-recorded-tsir.md) | Translator tests read a recorded TSIR document instead of starting the TypeScript front end | translate | L | critical-path | — |
+| [T-P6-364](tasks/T-P6-364-recorded-tsir-batch-1.md) | Move translator tests onto recorded TSIR, batch 1 of 6 | translate | M | critical-path | T-P6-363 |
+| [T-P6-365](tasks/T-P6-365-recorded-tsir-batch-2.md) | Move translator tests onto recorded TSIR, batch 2 of 6 | translate | M | critical-path | T-P6-363 |
+| [T-P6-366](tasks/T-P6-366-recorded-tsir-batch-3.md) | Move translator tests onto recorded TSIR, batch 3 of 6 | translate | M | critical-path | T-P6-363 |
+| [T-P6-367](tasks/T-P6-367-recorded-tsir-batch-4.md) | Move translator tests onto recorded TSIR, batch 4 of 6 | translate | M | critical-path | T-P6-363 |
+| [T-P6-368](tasks/T-P6-368-recorded-tsir-batch-5.md) | Move translator tests onto recorded TSIR, batch 5 of 6 | translate | M | critical-path | T-P6-363 |
+| [T-P6-369](tasks/T-P6-369-recorded-tsir-batch-6.md) | Move translator tests onto recorded TSIR, batch 6 of 6 | translate | M | critical-path | T-P6-363 |
+| [T-P6-370](tasks/T-P6-370-cli-drt-recorded-tsir.md) | CLI and DRT tests that only need TSIR read the recording | evidence | M | critical-path | T-P6-363 |
+| [T-P6-371](tasks/T-P6-371-front-import-cycle.md) | Break the import cycle of 19 files in the front end, and keep it broken | front | M | critical-path | T-P6-361 |
+| [T-P6-372](tasks/T-P6-372-translate-import-cycle.md) | Break the import cycle of 7 files in the translator, and keep it broken | translate | M | critical-path | T-P6-360, T-P6-362 |
+| [T-P6-373](tasks/T-P6-373-layer-packages.md) | Turn the layers of the front end and the translator into packages | process | M | normal | T-P6-371, T-P6-372 |
+| [T-P6-374](tasks/T-P6-374-test-file-results-shadow.md) | Know which test files a change can affect: results per test file, in shadow mode | process | L | critical-path | — |
+| [T-P6-375](tasks/T-P6-375-test-file-results-on.md) | Use the results per test file in the pre-merge gate and in the check of main | process | M | critical-path | T-P6-374, T-P6-363 |
+| [T-P6-376](tasks/T-P6-376-stress-test-lane.md) | Run the 11 stress-test files in a lane of their own | process | M | critical-path | — |
+| [T-P6-377](tasks/T-P6-377-build-tool-trial.md) | Trial of Turborepo with a stop rule | process | M | normal | T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-373, T-P6-374 |
+| [T-P6-378](tasks/T-P6-378-speed-measure.md) | Measure the development speed again, and decide the number of agents | process | S | normal | T-P6-360, T-P6-361, T-P6-362, T-P6-364, T-P6-365, T-P6-366, T-P6-367, T-P6-368, T-P6-369, T-P6-375, T-P6-376 |

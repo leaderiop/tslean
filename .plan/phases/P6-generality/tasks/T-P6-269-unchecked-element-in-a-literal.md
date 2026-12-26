@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-217]
+depends_on: [T-P6-217, T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
@@ -66,3 +66,6 @@ One thing is harder than at `unknown`: a place declared as a union is narrowed b
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

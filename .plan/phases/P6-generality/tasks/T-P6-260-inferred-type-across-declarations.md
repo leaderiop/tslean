@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-221, T-P13-03]
+depends_on: [T-P6-221, T-P13-03, T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
@@ -68,3 +68,6 @@ Array.isArray(x) ? show(held({ v: x[0] })) : ""                                 
 
 ### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
 - `depends_on` += T-P13-03, and this task leaves the `depends_on` of T-P6-EXIT. It is a special case of the general rule that T-P13-03 builds; doing it alone would be written twice. Its red samples are acceptance rows of T-P13-03. When that is done, this task needs only a short review that its own acceptance holds.
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

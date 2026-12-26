@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-P11-17]
+depends_on: [T-P11-17, T-P6-360, T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
@@ -72,3 +72,6 @@ These forms are accepted with an answer that is true of every value of the type.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-360, T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.

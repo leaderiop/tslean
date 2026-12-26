@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P12-05, T-P12-03]
+depends_on: [T-P12-05, T-P12-03, T-P6-361]
 human_gate: null
 touches:
   - "packages/front/src/types/classes.ts"
@@ -66,3 +66,6 @@ The remaining members of a class work.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T18:07Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
+- `depends_on` += T-P6-361: the file this task edits is being split into small modules first. After the split the orchestrator puts the right module in `touches`.
