@@ -36,6 +36,8 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/census/generality/**"
+  - "packages/translate/src/program.ts"
+  - "packages/tsir/test/external-operands.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
