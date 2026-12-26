@@ -68,6 +68,7 @@ describe("an element of an `unknown` value narrowed by `Array.isArray` (T-P6-215
     ["boundAfterNil", UNKNOWN_TYPE],
     ["boundUnion", UNKNOWN_TYPE],
     ["boundStated", UNKNOWN_TYPE],
+    ["boundNoType", UNKNOWN_TYPE],
     ["boundKind", { k: "str" }],
     ["boundItems", LIST],
   ] as const)("%s: the name is bound at what it holds", async (name, type) => {

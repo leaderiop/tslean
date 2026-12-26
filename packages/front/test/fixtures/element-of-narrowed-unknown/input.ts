@@ -34,5 +34,8 @@ export function boundPattern(v: unknown): string { if (!Array.isArray(v)) return
 export function boundAfterNil(xs: readonly unknown[]): string { if (xs[0] === null || xs[0] === undefined) return ""; const x = xs[0]; return show(x) }
 export function boundUnion(xs: readonly unknown[]): string { if (typeof xs[0] !== "string" && typeof xs[0] !== "number") return ""; const x = xs[0]; return typeof x }
 export function boundStated(xs: readonly unknown[]): string { if (xs[0] === null || xs[0] === undefined) return ""; const x: {} = xs[0]; return show(x) }
+// A type the test proved and the model does not have (`symbol`): the wider type stated is proven too, and the name holds the carrier.
+function isSymbol(v: unknown): v is symbol { return typeof v === "symbol" }
+export function boundNoType(xs: readonly unknown[]): string { if (!isSymbol(xs[0])) return ""; const x: {} = xs[0]; return show(x) }
 export function boundKind(xs: readonly unknown[]): string { if (typeof xs[0] !== "string") return ""; const x = xs[0]; return x }
 export function boundItems(v: unknown): number { if (!Array.isArray(v)) return 0; const x = v; return x.length }
