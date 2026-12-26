@@ -23,6 +23,7 @@ touches:
   - "packages/translate/test/comments-and-checker-panic.test.ts"
   - "packages/translate/test/fixtures/comments-and-checker-panic/**"
   - "packages/front/test/fixtures/panic/empties.ts"
+  - ".reports/tsl/census/generality/**"
 kpis: []
 adrs: []
 evidence: []
