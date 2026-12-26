@@ -38,6 +38,23 @@ touches:
   - ".reports/tsl/census/generality/**"
   - "packages/translate/src/program.ts"
   - "packages/tsir/test/external-operands.test.ts"
+  - "packages/front/test/adapter-json.test.ts"
+  - "packages/front/test/block-lambda.test.ts"
+  - "packages/front/test/external-and-callback-mutation.test.ts"
+  - "packages/front/test/json-stringify-absent.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/reflection-on-const-object-literals.test.ts"
+  - "packages/translate/test/array-sort.test.ts"
+  - "packages/translate/test/container-of-a-claimed-record.test.ts"
+  - "packages/translate/test/flatmap-result.test.ts"
+  - "packages/translate/test/library-callback-flows.test.ts"
+  - "packages/translate/test/loud-emission-failures.test.ts"
+  - "packages/translate/test/optional-chain-calls.test.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/uncalled-local-function.test.ts"
+  - "packages/translate/test/externals.test.ts"
+  - "packages/translate/test/mutation-expr-s04.test.ts"
+  - "packages/translate/test/nonnull-in-chain.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
