@@ -3,9 +3,9 @@ id: T-P6-294
 title: "`push`, `pop` and `sort` on a sealed or frozen local array complete in the model, and Node throws"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf191-impl-T-P6-294
+claimed_at: 2026-12-26T10:45Z
 size: S
 priority: critical-path
 depends_on: []
@@ -19,7 +19,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-409
 ---
 
 # T-P6-294 — sealed array is no builder
