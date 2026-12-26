@@ -8,7 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-164: a read of a tagged union the checker narrowed to several of its variants (`u` after `u.k !== "b"`) is taken to
  * the union of those variants, a false predicate a model failure; and a value of that union lands at a union that holds
@@ -130,7 +130,7 @@ function guardFor(row: Row, node: unknown, e: Emitted): string {
  * here. */
 const probe = (e: Emitted, guards: readonly string[]): string => {
   const compared = e.mod.types.flatMap((t) => ((t.k === "union" && t.tagField === "k") || t.name === "Whole" ? [e.names.ref(t.id, t.k)] : []))
-  return `${HEADER([e.mod])}\n${e.text}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\nderiving instance BEq for ${compared.join(", ")}\n${guards.join("\n")}\n`
+  return `${HEADER([e.mod])}\n${e.text}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${derivingInstance("BEq", compared, e.text)}\n${guards.join("\n")}\n`
 }
 
 describe("a union narrowed to some of its variants (T-P6-164)", () => {

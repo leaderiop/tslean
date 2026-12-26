@@ -157,6 +157,11 @@ describe("a record's canonical shape", () => {
     expect(at(doubled(40, [record("D0", [["next", option(ref("D0"))]])]))).toBeUndefined()
     expect(reads).toBeLessThan(1000)
   })
+  it("an alias is its target at each field it is written at, also the second time", () => {
+    const types = [alias("Texts", array(STR)), record("R", [["a", ref("Texts")], ["b", ref("Texts")], ["c", option(ref("Texts"))]])]
+    const lines = shapeOfRecord(types[1] as RecordDecl, declsOf(types), namesOf(types))?.lines.slice(1)
+    expect(lines).toEqual(["  a : (List TsLean.JsString)", "  b : (List TsLean.JsString)", "  c : (Option (List TsLean.JsString))", "  deriving Repr, BEq"])
+  })
   it("a declaration has the same answer whether it is asked for first or found on the way", () => {
     const types = [record("A", [["b", ref("B")], ["n", NUM]]), record("B", [["a", option(ref("A"))]]), record("C", [["l", ref("L")], ["b", ref("B")]]), record("L", [["n", NUM]])] as readonly RecordDecl[]
     for (const order of [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1]]) {

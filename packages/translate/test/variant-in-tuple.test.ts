@@ -8,7 +8,7 @@ import type { LeanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { ctorName } from "../src/unions.ts"
-import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-166: a tuple whose members are narrower than the declared tuple's (one variant of a tagged union, alone or beside
  * a nil) lands at the declared tuple, member by member. Every row runs the fixture function in Node (this process
@@ -85,7 +85,7 @@ async function fixture(): Promise<Emitted> {
 /** The unions derive no `BEq`, nor a record that holds one: the guards compare them with one derived here. */
 const probe = (e: Emitted, guards: readonly string[]): string => {
   const compared = e.mod.types.flatMap((t) => (t.k === "union" || t.name === "Holder" ? [e.names.ref(t.id, t.k)] : []))
-  return [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, `deriving instance BEq for ${compared.join(", ")}`, ...guards].join("\n")
+  return [HEADER([e.mod]), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", compared, e.text), ...guards].join("\n")
 }
 
 function guardFor(row: Row, node: unknown, e: Emitted): string {
