@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { programTypeTable, type TsirExpr, type TsirType, type TsirTypeDecl } from "../src/index.ts"
+import { programTypeTable, typeTable, type TsirExpr, type TsirType, type TsirTypeDecl } from "../src/index.ts"
 import { canonicalModelId, catalogueRows, externalFixity, externalOperandRows, externalOperands, type ExternalCall, type JudgedOperand } from "../src/builtins/index.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): what an external may read of its operands that their encoding drops. The programs, and the
@@ -18,6 +18,15 @@ const DECLS = [
   { k: "record", id: "t:a.ts#Two", name: "Two", fields: [{ name: "a", type: NUM, optional: false }, { name: "b", type: NUM, optional: false }], exact: true, span },
   { k: "record", id: "t:a.ts#Maybe", name: "Maybe", fields: [{ name: "a", type: NUM, optional: true }], exact: true, span },
   { k: "record", id: "t:a.ts#Deep", name: "Deep", fields: [{ name: "a", type: list(ref("t:a.ts#Deep")), optional: false }], exact: true, span },
+  { k: "record", id: "t:a.ts#UX", name: "UX", fields: [{ name: "v", type: NUM, optional: false }], exact: true, span },
+  { k: "record", id: "t:a.ts#UY", name: "UY", fields: [{ name: "v", type: NUM, optional: true }], exact: true, span },
+  { k: "union", id: "t:a.ts#U", name: "U", tagField: "k", variants: [{ tag: "x", record: "t:a.ts#UX" }, { tag: "y", record: "t:a.ts#UY" }], span },
+  { k: "record", id: "t:a.ts#BT", name: "BT", fields: [], exact: true, span },
+  { k: "record", id: "t:a.ts#BF", name: "BF", fields: [], exact: true, span },
+  { k: "union", id: "t:a.ts#B", name: "B", tagField: "ok", variants: [{ tag: true, record: "t:a.ts#BT" }, { tag: false, record: "t:a.ts#BF" }], span },
+  // A union told apart by a field its records keep, and one that gives a record another tag.
+  { k: "union", id: "t:a.ts#Kept", name: "Kept", tagField: "a", variants: [{ tag: "a", record: "t:a.ts#One" }], span },
+  { k: "union", id: "t:a.ts#Other", name: "Other", tagField: "ok", variants: [{ tag: true, record: "t:a.ts#BF" }], span },
 ] as unknown as TsirTypeDecl[]
 const TABLE = programTypeTable([{ types: DECLS } as never])
 const call = (ext: string, receiver: TsirExpr | null, ...args: TsirExpr[]): ExternalCall => ({ k: "extCall", ext, ...(receiver === null ? {} : { receiver }), args, type: STR, span }) as unknown as ExternalCall
@@ -99,7 +108,7 @@ describe("externalOperands (T-P6-293)", () => {
     const callback = (params: number, result: TsirType = BOOL, rest = false) => variable({ k: "fn", params: Array.from({ length: params }, () => NUM), result, ...(rest ? { rest } : {}) } as unknown as TsirType)
     const xs = variable(list(NUM))
     const of = (ext: string, i: number, ...args: TsirExpr[]) => judged(ext, xs, ...args).args[i]
-    expect(of("x:es/Array#prototype.findLastIndex", 0, callback(2))).toEqual({ check: { k: "calls", of: "receiver", params: 2 } })
+    expect(of("x:es/Array#prototype.findLastIndex", 0, callback(2))).toEqual({ check: { k: "calls", of: "receiver", params: 2, answer: { k: "none" } } })
     expect(of("x:es/Array#prototype.findLastIndex", 0, callback(1, BOOL, true))).toEqual({ lost: "code" })
     expect(of("x:es/Array#prototype.reduceRight", 0, callback(2, NUM), variable(NUM))).toEqual({ check: { k: "folds", right: true, init: 1, params: 2 } })
     expect(of("x:es/Array#prototype.reduce", 0, callback(4, NUM))).toEqual({ check: { k: "folds", right: false, init: null, params: 4 } })
@@ -113,21 +122,96 @@ describe("externalOperands (T-P6-293)", () => {
     // No other member is known to call a callback that may be absent as it calls one that is there.
     expect(of("x:es/Array#prototype.findLastIndex", 0, maybe)).toEqual({ lost: "code" })
     const from = (items: TsirExpr, f: TsirExpr, ext = "x:es/Array#from") => judged(ext, null, items, f).args[1]
-    expect(from(variable(STR), callback(1))).toEqual({ check: { k: "calls", of: 0, params: 1 } })
+    const [none, whole] = [{ k: "none" }, WHOLE]
+    expect(from(variable(STR), callback(1))).toEqual({ check: { k: "calls", of: 0, params: 1, answer: none } })
     expect(from(variable({ k: "set", elem: ref("t:a.ts#One"), readonly: false } as unknown as TsirType), callback(1))).toEqual({ lost: "code" })
     const tuple = (...elems: TsirType[]) => variable({ k: "tuple", elems, readonly: true } as unknown as TsirType)
-    expect([from(tuple(NUM, NUM), callback(1)), from(tuple(NUM, STR), callback(1)), from(tuple(), callback(1))]).toEqual([{ check: { k: "calls", of: 0, params: 1 } }, { lost: "code" }, { lost: "code" }])
-    // The answer is the key of a group: a fraction would be lost there.
-    expect(from(xs, callback(1, STR), "x:es/Map#groupBy")).toEqual({ check: { k: "calls", of: 0, params: 1 } })
-    expect(from(xs, callback(1, NUM), "x:es/Map#groupBy")).toEqual({ lost: "code" })
+    expect([from(tuple(NUM, NUM), callback(1)), from(tuple(NUM, STR), callback(1)), from(tuple(), callback(1))]).toEqual([{ check: { k: "calls", of: 0, params: 1, answer: none } }, { lost: "code" }, { lost: "code" }])
+    // The answer is the key of a group: the run stops at a fraction there, and has no text for one that is moved.
+    expect([STR, NUM].map((key) => from(xs, callback(1, key), "x:es/Map#groupBy"))).toEqual([none, whole].map((answer) => ({ check: { k: "calls", of: 0, params: 1, answer } })))
+    expect([STR, NUM].map((key) => from(xs, callback(1, key), "x:es/Object#groupBy"))).toEqual([none, whole].map((answer) => ({ check: { k: "calls", of: 0, params: 1, answer } })))
+    expect(from(xs, callback(1, NUM))).toEqual({ check: { k: "calls", of: 0, params: 1, answer: none } })
+    // A `Map` tells two arrays apart by identity, an object has the text of one as its key.
+    expect(["Map", "Object"].map((owner) => from(xs, callback(1, list(STR)), `x:es/${owner}#groupBy`))).toEqual([{ lost: "code" }, { check: { k: "calls", of: 0, params: 1, answer: none } }])
+    expect(from(xs, callback(1, ref("t:a.ts#One")), "x:es/Object#groupBy")).toEqual({ lost: "code" })
     const replace = (pattern: TsirExpr, f: TsirExpr) => judged("x:es/String#prototype.replace", variable(STR), pattern, f).args[1]
     const replacer = (param: TsirType, result: TsirType) => variable({ k: "fn", params: [param], result, throws: null } as TsirType)
-    expect(replace(variable(STR), callback(0, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 0 } })
-    expect(replace(variable(STR), replacer(STR, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 1 } })
+    expect(replace(variable(STR), callback(0, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 0, answer: none } })
+    expect(replace(variable(STR), replacer(STR, STR))).toEqual({ check: { k: "callsOn", of: 0, params: 1, answer: none } })
     // It takes the text as it is: a wider parameter would need a conversion no flow row gives.
     expect(replace(variable(STR), replacer(NUM, STR))).toEqual({ lost: "code" })
     expect(replace(variable(STR), callback(2, STR))).toEqual({ lost: "code" })
     expect(replace(variable({ k: "lib", model: "lib:es/RegExp", args: [] } as unknown as TsirType), replacer(STR, STR))).toEqual({ lost: "code" })
-    expect(replace(variable(STR), replacer(STR, NUM))).toEqual({ lost: "code" })
+    expect(replace(variable(STR), replacer(STR, NUM))).toEqual({ check: { k: "callsOn", of: 0, params: 1, answer: whole } })
+    expect(replace(variable(STR), replacer(STR, ref("t:a.ts#One")))).toEqual({ lost: "code" })
+  })
+
+  const object = (name: string, ...fields: (readonly [name: string, value: TsirExpr])[]): TsirExpr => ({ k: "object", decl: `t:a.ts#${name}`, fields: fields.map(([field, value]) => ({ name: field, value })), type: ref(`t:a.ts#${name}`), span }) as unknown as TsirExpr
+  const [x, one] = [literal("x", STR), literal(1, NUM)]
+
+  it("the tag of a variant is a key its record leaves out: its order is lost, its value is fixed by the type", () => {
+    const at = (ext: string, name: string) => argumentOf(ext, ref(`t:a.ts#${name}`))
+    for (const ext of ["x:es/JSON#stringify", "x:es/Object#keys"]) {
+      expect(at(ext, "UX"), ext).toEqual({ lost: "keys" })
+      expect(at(ext, "BT"), ext).toEqual({ check: { k: "none" }, fixed: '{"ok":true}' })
+      expect(argumentOf(ext, ref("t:a.ts#U")), ext).toEqual({ lost: "keys" })
+    }
+    expect(["UX", "UY"].map((name) => at("x:es/Object#hasOwn", name))).toEqual([{ check: { k: "none" }, fixed: '{"k":"x"}' }, { lost: "keys" }])
+    // Wherever it is held.
+    expect(argumentOf("x:es/JSON#stringify", list(ref("t:a.ts#UX")))).toEqual({ lost: "keys" })
+    expect(argumentOf("x:es/JSON#stringify", list(ref("t:a.ts#BT")))).toEqual({ check: { k: "none" }, fixed: '[{"ok":true}]' })
+    expect(argumentOf("x:es/JSON#stringify", { k: "tuple", elems: [NUM, ref("t:a.ts#BT")], readonly: true } as TsirType)).toEqual({ check: { k: "tuple", items: [WHOLE, { k: "none" }] }, fixed: '[,{"ok":true}]' })
+    // A tag the record keeps is one of its fields; two tags at one key are none that is known.
+    expect(at("x:es/Object#keys", "One")).toEqual(KEPT)
+    expect(["x:es/JSON#stringify", "x:es/Object#hasOwn"].map((ext) => at(ext, "BF"))).toEqual([{ lost: "keys" }, { lost: "keys" }])
+    // A table that only resolves an id cannot say that a record is no variant.
+    const byId = new Map(DECLS.map((d) => [d.id as string, d] as const))
+    expect(externalOperands(call("x:es/Object#keys", null, variable(ref("t:a.ts#One"))), typeTable({ resolve: (id) => byId.get(id) })).args).toEqual([{ lost: "keys" }])
+  })
+
+  it("the tag a written variant has is fixed with its value and its place", () => {
+    const json = (value: TsirExpr) => judged("x:es/JSON#stringify", null, value).args[0]
+    expect(json(object("UX", ["k", x], ["v", one]))).toEqual({ check: { k: "none" }, fixed: '{"k":"x","v":}' })
+    expect(json(object("UX", ["v", variable(NUM)], ["k", x]))).toEqual({ check: { k: "fields", fields: [{ name: "v", check: WHOLE }, { name: "k", check: { k: "none" } }] }, fixed: '{"v":,"k":"x"}' })
+    expect(json(object("UX", ["v", one], ["other", x]))).toEqual({ lost: "keys" })
+    expect(json(object("BF", ["ok", x]))).toEqual({ lost: "keys" })
+    // At the union, or at a place that may be empty, the check is that of the variant or of the value there.
+    const items = (elem: TsirType, value: TsirExpr): TsirExpr => ({ k: "array", items: [{ k: "item", value }], type: list(elem), span }) as unknown as TsirExpr
+    const variant = object("UX", ["k", x], ["v", variable(NUM)])
+    const fields = { k: "fields", fields: [{ name: "k", check: { k: "none" } }, { name: "v", check: WHOLE }] }
+    expect(json(items(ref("t:a.ts#U"), variant))).toEqual({ check: { k: "items", items: [{ k: "variant", union: "t:a.ts#U", tag: "x", check: fields }] }, fixed: '[{"k":"x","v":}]' })
+    expect(json(items({ k: "option", some: ref("t:a.ts#UX"), none: "null" } as TsirType, variant))).toEqual({ check: { k: "items", items: [{ k: "option", some: fields, none: "null" }] }, fixed: '[{"k":"x","v":}]' })
+    expect(json(items(ref("t:a.ts#U"), object("UX", ["k", x], ["v", one])))).toEqual({ check: { k: "none" }, fixed: '[{"k":"x","v":}]' })
+    expect(json(items(ref("t:a.ts#U"), object("Two", ["a", one], ["b", one])))).toEqual({ lost: "keys" })
+  })
+
+  it("`Object.assign` moves the tag of its target and of its sources into the result", () => {
+    const assign = (target: string, source: string) => judged("x:es/Object#assign", null, variable(ref(`t:a.ts#${target}`)), variable(ref(`t:a.ts#${source}`))).args
+    expect(assign("UX", "UX")).toEqual([{ check: { k: "none" }, fixed: '{"k":"x"}' }, { check: { k: "none" }, fixed: '{"k":"x"}' }])
+    // An absent key of the target stays absent; one of a source leaves the target's value.
+    expect(assign("Maybe", "Maybe")).toEqual([KEPT, { lost: "keys" }])
+    const map = (plain: boolean) => variable({ k: "map", key: STR, value: NUM, readonly: false, ...(plain ? { plain } : {}) } as unknown as TsirType)
+    expect([true, false].map((plain) => judged("x:es/Object#assign", null, map(plain)).args[0])).toEqual([KEPT, { lost: "object" }])
+  })
+
+  it("the entries of a `Map` are its keys as property keys and its values, moved", () => {
+    const entries = (key: TsirType, value: TsirType) => argumentOf("x:es/Object#fromEntries", { k: "map", key, value, readonly: false } as TsirType)
+    expect([entries(STR, NUM), entries(STR, ref("t:a.ts#Two"))]).toEqual([KEPT, KEPT])
+    expect(entries(NUM, NUM)).toEqual({ check: { k: "map", key: WHOLE, value: { k: "none" } } })
+  })
+
+  it("the update of a local builder, which is an assignment and no constant, loses nothing", () => {
+    // So the front end needs no exception for one.
+    const receivers = { Array: [list(NUM), list(ref("t:a.ts#Two")), list({ k: "fn", params: [], result: NUM, throws: null })], Map: [{ k: "map", key: NUM, value: ref("t:a.ts#Two"), readonly: false }], Set: [{ k: "set", elem: NUM, readonly: false }] } as unknown as Record<string, TsirType[]>
+    for (const [owner, types] of Object.entries(receivers)) {
+      for (const { ref: row } of catalogueRows().filter((r) => r.ref.owner === owner && r.facts.rebinds !== null)) {
+        for (const type of types) {
+          const element = variable(type.k === "array" ? type.elem : NUM)
+          const args = row.member === "splice" ? [variable(NUM), variable(NUM), element] : row.member === "set" ? [variable(NUM), variable(ref("t:a.ts#Two"))] : row.member === "clear" || row.member === "pop" || row.member === "shift" ? [] : [element]
+          const { receiver, args: judgedArgs } = judged(`x:es/${owner}#prototype.${row.member}`, variable(type), ...args)
+          expect([receiver, ...judgedArgs].filter((o) => o === undefined || "lost" in o), `${owner}#${row.member}`).toEqual([])
+        }
+      }
+    }
   })
 })

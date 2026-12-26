@@ -39,9 +39,9 @@ const bodyOf = (text: string, name: string): string => text.slice(text.indexOf(`
 const constantsOf = (text: string, name: string): string[] => bodyOf(text, name).match(/\bext_\w+/g) ?? []
 
 /** Two calls that give two results in Node, on operands the model has as one. */
-const DIFFERENT = ["sameFixed", "sameText", "sameJoin", "sameJson", "sameOrder", "sameNil", "sameAngle"]
-/** The ones that compare texts: `===` of two numbers is no `true` for two NaN. */
-const PROVABLE = DIFFERENT.filter((name) => name !== "sameAngle")
+const DIFFERENT = ["sameFixed", "sameText", "sameJoin", "sameJson", "sameOrder", "sameNil", "sameAngle", "sameTag", "sameTagOrder", "sameHeldTag", "sameOnlyTag", "sameOwnTag", "sameMergedTag"]
+/** The ones that compare the results: `===` of two numbers is no `true` for two NaN, and `sameMergedTag` reads a field. */
+const PROVABLE = DIFFERENT.filter((name) => name !== "sameAngle" && name !== "sameMergedTag")
 
 /** "Whenever the function answers, it answers `true`", for any value of the external: it holds when both calls are one
  * constant at one operand, and it does not elaborate otherwise. */
@@ -58,8 +58,8 @@ const claim = (name: string): string => `theorem ${name}_true (r : Bool) (h : ${
 type Fault = "nonIntegral" | "signOfZero"
 /** A function of the fixture, two arguments the encoding has as one, the fault of the call there, and one it has whole. */
 const GUARDED: readonly (readonly [fn: string, a: number, b: number, fault: Fault, whole: number])[] = [
-  ...["fixed", "chained", "list", "written", "tuples", "lastOfTuple", "nullables", "nilables", "unions", "record", "writtenRecord", "hasKey", "fromPairs", "locale", "localeOfList"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
-  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "folded", "reduced", "reducedRight"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  ...["fixed", "chained", "list", "written", "tuples", "lastOfTuple", "nullables", "nilables", "unions", "record", "writtenRecord", "hasKey", "fromPairs", "variants", "recordOrNull", "locale", "localeOfList"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
+  ...["found", "foundAt", "foundIn", "foundConstant", "mapped", "mappedWide", "mappedText", "mappedSet", "mappedMap", "mappedPair", "sorted", "grouped", "groupedKey", "folded", "reduced", "reducedRight"].map((fn) => [fn, 0.25, 0.75, "nonIntegral", 2] as const),
   // The answer of a comparator is read by its sign, which a fraction does not have in the model.
   ["sortedAlways", 0.25, -0.75, "nonIntegral", 2],
   ...["locale", "localeOfList", "angle"].map((fn) => [fn, 0, -0, "signOfZero", 2] as const),
@@ -75,6 +75,8 @@ const FAILS = (fault: Fault): string => `some (.error (.model ${FAULT[fault]}))`
 /** An external that answers one value: a run that reaches it succeeds. */
 function answering(sig: ExternalSignature): string {
   const result = sig.decl.slice(sig.decl.lastIndexOf("TsLean.JsResult ε ") + "TsLean.JsResult ε ".length)
+  // A merged record: any type, so no value of it can be written. No run of this file needs one.
+  if (/^α\d+$/.test(result)) return sig.decl
   const value = result === "TsLean.JsString" ? '(TsLean.JsString.ofUtf16 "ok")' : result === "TsLean.JsNum" ? "(.int 1)" : result === "Bool" ? "true" : result.startsWith("(List") ? "[]" : result.startsWith("(Option") ? "none" : "TsLean.JsMap.empty"
   return `${sig.decl.replace(/^opaque /, "def ")} := pure ${value}`
 }
@@ -122,9 +124,14 @@ describe("an external over an operand whose encoding dropped what the member rea
       guard(e, "subset", 2, FAILS("nonIntegral"), " (TsLean.JsSet.ofValues [.num .frac])"),
       guard(e, "subset", 0.25, FAILS("nonIntegral"), " TsLean.JsSet.empty"),
       ...[2, -0].map((x) => guard(e, "subset", x, "some (.ok _)", " (TsLean.JsSet.ofValues [.num (.int 0)])")),
+      // The key of a lookup is read by its value, whatever keys the map has.
+      ...["TsLean.JsNum.frac", "(TsLean.JsNum.int 1)"].map((key) => `#guard (match (fromKeys (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.endsWith("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
+      guard(e, "lookup", 0.25, FAILS("nonIntegral")),
+      guard(e, "lookup", 2, "some (.ok _)"),
+      guard(e, "fromMap", 0, "some (.ok _)"),
       // Both zeros print and compare alike; moved elements and a callback that is never called stop nothing.
       ...["fixed", "list", "record", "found"].map((fn) => guard(e, fn, -0, "some (.ok _)")),
-      ...["moved", "neverCalled"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
+      ...["moved", "neverCalled", "fromMap"].map((fn) => guard(e, fn, 0.25, "some (.ok _)")),
     ]
     const outcome = await lean(probe(e, answering, guards), { name: "LossyExternalsRun" })
     expect(outcome.output).not.toContain("error")
@@ -146,6 +153,11 @@ describe("an external over an operand whose encoding dropped what the member rea
       run(`${E}.called3 ${ten} (fun _ _ xs => if xs = ${ten} then pure true else ${none})`, ok),
       run(`${E}.called0 ([] : List TsLean.JsNum) (fun _ => (${none} : TsLean.JsResult Empty Bool))`, ok),
       run(`${E}.called0 ${ten} (fun _ => (${none} : TsLean.JsResult Empty Bool))`, stop),
+      // A member that reads the answers checks each of them.
+      ...["_", "_", "_ _", "_ _ _"].map((params, i) => run(`${E}.called${i} ${ten} (fun ${params} => pure TsLean.JsNum.frac) ${E}.whole`, "some (.error (.model .nonIntegral))")),
+      ...[0, 1].map((i) => run(`${E}.calledOn${i} ${n(10)} (fun _ => pure TsLean.JsNum.frac) ${E}.whole`, "some (.error (.model .nonIntegral))")),
+      run(`${E}.called1 ${ten} (fun x => pure x) ${E}.whole`, ok),
+      run(`${E}.called1 ${ten} (fun _ => pure TsLean.JsNum.frac)`, ok),
       run(`${E}.calledOn1 ${n(10)} ${only(1, [[10], "true"])}`, ok),
       run(`${E}.calledOn0 ${n(10)} (fun _ => (${none} : TsLean.JsResult Empty Bool))`, stop),
       run(`${E}.folded3 false ${ten} ${acc} ${only(3, [[5, 10, 0], n(6)], [[6, 20, 1], n(7)])}`, ok),

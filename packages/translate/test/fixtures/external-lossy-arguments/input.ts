@@ -1,4 +1,6 @@
 // T-P6-293: calls of an external over an operand whose encoding drops something the member reads. Hand-written.
+type U = { k: "x"; v: number } | { k: "y"; v: number }
+type Only = { k: "x" } | { k: "y" }
 
 // --- two calls the program makes different: two constants ---------------------------------------------------------------
 export const sameFixed = (): boolean => { const a = 0.25; const b = 0.75; return a.toFixed(2) === b.toFixed(2) }
@@ -12,6 +14,18 @@ export const sameNil = (): boolean => {
   return JSON.stringify({ a: a as string | null }, null, 2) === JSON.stringify({ a: b as string | undefined }, null, 2)
 }
 export const sameAngle = (): boolean => Math.atan2(0, -4) === Math.atan2(-0, -4)
+/** The tag of a variant is not in its Lean record. */
+export const sameTag = (): boolean => JSON.stringify({ k: "x", v: 1 } satisfies U, null, 2) === JSON.stringify({ k: "y", v: 1 } satisfies U, null, 2)
+export const sameTagOrder = (): boolean => JSON.stringify({ k: "x", v: 1 } satisfies U, null, 2) === JSON.stringify({ v: 1, k: "x" } satisfies U, null, 2)
+export const sameHeldTag = (): boolean => JSON.stringify([{ k: "x", v: 1 }] satisfies U[], null, 2) === JSON.stringify([{ k: "y", v: 1 }] satisfies U[], null, 2)
+export const sameOnlyTag = (): boolean => { const p: Only = { k: "x" }; const q: Only = { k: "y" }; return JSON.stringify(p, null, 2) === JSON.stringify(q, null, 2) }
+export const sameOwnTag = (): boolean => { const p: U = { k: "x", v: 1 }; const q = { v: 1 }; return Object.hasOwn(p, "k") === Object.hasOwn(q, "k") }
+const tagOf = (o: { k: "x" | "y"; v: number; w: number }): string => o.k
+export const sameMergedTag = (): boolean => {
+  const p: U = { k: "x", v: 1 }
+  const q: U = { k: "y", v: 1 }
+  return tagOf(Object.assign({ w: 1 }, p)) === tagOf(Object.assign({ w: 1 }, q))
+}
 /** Equal calls are still one constant. */
 export const equalFixed = (): boolean => { const a = 0.25; const b = 0.25; return a.toFixed(2) === b.toFixed(2) }
 
@@ -27,6 +41,11 @@ export const nilables = (x: number): string => { const xs: (number | null | unde
 export const unions = (x: number): string => { const xs: (string | number)[] = ["a", x]; return xs.join() }
 export const record = (x: number): string => { const o = { x }; return JSON.stringify(o, null, 2) }
 export const writtenRecord = (x: number): string => JSON.stringify({ b: "b", x, a: [x] }, null, 2)
+export const variants = (x: number): string => JSON.stringify([{ k: "x", v: 1 }, { k: "y", v: x }] satisfies U[], null, 2)
+export const recordOrNull = (x: number): string => JSON.stringify([{ b: 1, a: x }, null], null, 2)
+export const lookup = (x: number): boolean => new Map<number, { a: number }>([[1, { a: 1 }]]).has(x)
+export const fromMap = (x: number): Record<string, number> => Object.fromEntries(new Map([["a", x]]))
+export const fromKeys = (m: ReadonlyMap<number, number>): Record<string, number> => Object.fromEntries(m)
 export const subset = (x: number, ys: Set<number>): boolean => new Set([x]).isSubsetOf(ys)
 export const hasKey = (x: number): boolean => { const m = new Map<number, { a: number }>([[1, { a: 1 }]]); m.set(x, { a: 1 }); return m.has(0.25) }
 export const fromPairs = (x: number): Record<string, number> => { const xs: [number, number][] = [[x, 1]]; return Object.fromEntries(xs) }
@@ -45,6 +64,7 @@ export const mappedText = (x: number): string[] => Array.from("abc", (c) => (c.l
 export const mappedSet = (x: number): string[] => Array.from(new Set([3]), (y) => (y * x > 1 ? "a" : "b"))
 export const mappedMap = (x: number): string[] => Array.from(new Map([["k", 3]]), (e) => (e[1] * x > 1 ? "a" : "b"))
 export const grouped = (x: number): number => Map.groupBy([3, 1], (y) => (y * x > 1 ? "a" : "b")).size
+export const groupedKey = (x: number): Map<number, number[]> => Map.groupBy([3], () => x)
 export const replaced = (x: number, s: string): string => s.replace("a", (m) => (m.length * 3 * x > 1 ? "b" : "c"))
 export const replacedAll = (x: number, s: string): string => s.replaceAll("a", () => (3 * x > 1 ? "b" : "c"))
 export const folded = (x: number): string => [3].reduceRight((a, y) => (y * x > 1 ? "a" : a), "b")

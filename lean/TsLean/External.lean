@@ -86,38 +86,49 @@ def first (check : α → JsResult ε Unit) (entry : α × β) : JsResult ε Uni
 
 /-- One call the member may make of its callback, before the member runs: it
 leaves the model where the callback does, or where the callback has no result
-(JavaScript may never make this call). A thrown exception is an answer. -/
-def answered (call : JsResult ε β) : JsResult ε Unit :=
+(JavaScript may never make this call), and at an answer `check` stops at. A
+thrown exception is an answer. -/
+def answered (check : β → JsResult ε Unit) (call : JsResult ε β) : JsResult ε Unit :=
   match call.run with
+  | some (.ok answer) => check answer
   | some (.error (.model error)) => failModel error
+  | some (.error (.thrown _)) => pure ()
   | none => failModel .unsupported
-  | _ => pure ()
 
-private def eachIndexed (call : α → JsNum → JsResult ε β) : Nat → List α → JsResult ε Unit
+private def eachIndexed (check : β → JsResult ε Unit) (call : α → JsNum → JsResult ε β) :
+    Nat → List α → JsResult ε Unit
   | _, [] => pure ()
   | i, x :: xs => do
-      answered (call x (.int i))
-      eachIndexed call (i + 1) xs
+      answered check (call x (.int i))
+      eachIndexed check call (i + 1) xs
 
 /-- The callback `f` after it answered `call f x i` for each element `x` of `xs`
 with its index `i`. A member that stops early makes some of these calls, and
-its result is a function of the answers. `called<n>` is the callback that takes
-`n` of the element, the index and the array. -/
-private def called (xs : List α) (f : γ) (call : γ → α → JsNum → JsResult ε β) : JsResult ε γ := do
-  eachIndexed (call f) 0 xs
+its result is a function of the answers. `check` is what a member needs that
+reads an answer (the key of a group). `called<n>` is the callback that takes `n`
+of the element, the index and the array. -/
+private def called (xs : List α) (f : γ) (check : β → JsResult ε Unit)
+    (call : γ → α → JsNum → JsResult ε β) : JsResult ε γ := do
+  eachIndexed check (call f) 0 xs
   pure f
 
-def called0 (xs : List α) (f : Unit → JsResult ε β) := called xs f fun f _ _ => f ()
-def called1 (xs : List α) (f : α → JsResult ε β) := called xs f fun f x _ => f x
-def called2 (xs : List α) (f : α → JsNum → JsResult ε β) := called xs f fun f x i => f x i
-def called3 (xs : List α) (f : α → JsNum → List α → JsResult ε β) := called xs f fun f x i => f x i xs
+def called0 (xs : List α) (f : Unit → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) := called xs f check fun f _ _ => f ()
+def called1 (xs : List α) (f : α → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) := called xs f check fun f x _ => f x
+def called2 (xs : List α) (f : α → JsNum → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) := called xs f check fun f x i => f x i
+def called3 (xs : List α) (f : α → JsNum → List α → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) := called xs f check fun f x i => f x i xs
 
 /-- The callback of a member that calls it on the one value `a`. -/
-def calledOn0 (_ : α) (f : Unit → JsResult ε β) : JsResult ε (Unit → JsResult ε β) := do
-  answered (f ())
+def calledOn0 (_ : α) (f : Unit → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) : JsResult ε (Unit → JsResult ε β) := do
+  answered check (f ())
   pure f
-def calledOn1 (a : α) (f : α → JsResult ε β) : JsResult ε (α → JsResult ε β) := do
-  answered (f a)
+def calledOn1 (a : α) (f : α → JsResult ε β)
+    (check : β → JsResult ε Unit := exact) : JsResult ε (α → JsResult ε β) := do
+  answered check (f a)
   pure f
 
 private def fold (call : β → α → JsNum → JsResult ε β) : List (α × Nat) → β → JsResult ε Unit
@@ -177,11 +188,7 @@ private def comparedWith (f : γ) (call : γ → α → α → JsResult ε JsNum
     List α → JsResult ε Unit
   | [] => pure ()
   | y :: ys => do
-      match (call f x y).run with
-      | some (.ok order) => whole order
-      | some (.error (.thrown _)) => pure ()
-      | some (.error (.model error)) => failModel error
-      | none => failModel .unsupported
+      answered whole (call f x y)
       comparedWith f call x ys
 
 /-- The comparator `f` of a sort after it answered every pair of `xs`: which pairs

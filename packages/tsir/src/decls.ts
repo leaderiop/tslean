@@ -1,4 +1,4 @@
-import type { TsirModule, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
+import type { TsirModule, TsirTag, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
 
 export type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 export type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
@@ -13,6 +13,12 @@ export type Resolved =
   | { readonly k: "decl"; readonly ty: Extract<TsirType, { readonly k: "ref" }>; readonly decl: RecordDecl | UnionDecl | EnumDecl | TypeofUnionDecl }
   | { readonly k: "unresolved"; readonly reason: "unknown-id" | "alias-cycle"; readonly detail: string }
 
+/** A key every value of a variant has and its record declaration leaves out: the `tagField` of the union, and the tag. */
+export interface VariantTag {
+  readonly field: string
+  readonly tag: TsirTag
+}
+
 export interface TypeTable {
   /** Follows alias chains of any length; never returns an alias. An alias whose target is structural
    *  resolves to `{ k: "type" }`; one ending at a record/union/enum/typeofUnion resolves to `{ k: "decl" }` whose
@@ -20,6 +26,9 @@ export interface TypeTable {
   resolve(ty: TsirType): Resolved
   /** The raw declaration of an id (aliases included), or undefined. */
   decl(id: TypeId | string): TsirTypeDecl | undefined
+  /** The tags a value of the record `id` has as the variant of each union that has it, once each; none for a record that is
+   *  no variant. `undefined` when the table is only a resolver by id: it cannot say whether a union has the record. */
+  variantTags(id: TypeId | string): readonly VariantTag[] | undefined
 }
 
 /** A table is a resolver only when its `resolve` is a function: a map that carries another `resolve` value is a map. */
@@ -55,10 +64,25 @@ const followAliases = (decls: DeclTable, ty: TsirType): Resolved => {
 
 export function typeTable(decls: DeclTable | Iterable<TsirTypeDecl>): TypeTable {
   const table = toDeclTable(decls)
+  // Read when first asked for: most tables never are.
+  let tags: ReadonlyMap<string, readonly VariantTag[]> | undefined
   return {
     resolve: (ty) => followAliases(table, ty),
     decl: (id) => lookup(table, id),
+    variantTags: (id) => (table instanceof Map ? ((tags ??= variantTagsOf(table)).get(id) ?? []) : undefined),
   }
+}
+
+function variantTagsOf(decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, readonly VariantTag[]> {
+  const out = new Map<string, VariantTag[]>()
+  for (const decl of decls.values()) {
+    if (decl.k !== "union") continue
+    for (const { record, tag } of decl.variants) {
+      const known = out.get(record) ?? []
+      if (!known.some((own) => own.field === decl.tagField && own.tag === tag)) out.set(record, [...known, { field: decl.tagField, tag }])
+    }
+  }
+  return out
 }
 
 /** Union of every module's `types`. The same id declared twice with different content is a front-end

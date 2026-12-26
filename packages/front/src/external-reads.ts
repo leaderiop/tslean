@@ -36,13 +36,6 @@ const LOSSES: Readonly<Record<OperandLoss, string>> = {
   uninterpreted: "holds a value the model does not look into",
 }
 
-/** Is the call the update of a local builder (`out.push(x)`), which the translator emits as an assignment and never as a
- * constant (T-P2-31)? An update of any other local is refused before (`TSL-E313`), and by the translator. */
-function isRebinding(call: ExternalCall): boolean {
-  const receiver = call.receiver
-  return builtinCallOf(call)?.row.facts.rebinds != null && receiver?.k === "var" && receiver.ref.startsWith("l:")
-}
-
 /** Why the call has no value in the model, or `null` when its operands, as the model holds them, fix its result. */
 function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable): string | null {
   const fixity = externalFixity(call.ext)
@@ -51,7 +44,6 @@ function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable
     const why = fixity === "varies" ? "gives a result its arguments do not determine" : "is an external the model knows nothing about: its result may differ between two calls with the same arguments"
     return `\`${name}\` ${why}, and the model would hold it as one fixed function of them, so two calls would be provably equal (T-P6-89)`
   }
-  if (isRebinding(call)) return null
   const operands = externalOperands(call, types)
   const judged = [...(operands.receiver === undefined ? [] : [{ what: "its receiver", operand: operands.receiver }]), ...operands.args.map((operand, i) => ({ what: `argument ${i + 1}`, operand }))]
   for (const { what, operand } of judged) {

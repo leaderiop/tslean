@@ -23,6 +23,17 @@ const enumDecl = (id: string, name: string, members: readonly string[]): TsirTyp
 const alias = (id: string, name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: id as never, name, target })
 
 describe("decls — table cases", () => {
+  it("the tags a record has as a variant, once each, of every union that has it", () => {
+    const [x, r] = [record("v:a.ts#X", "X", []), record("v:a.ts#R", "R", [])]
+    const one = union("v:a.ts#U", "U", "k", [{ tag: "x", record: "v:a.ts#X" }])
+    const same = union("v:a.ts#V", "V", "k", [{ tag: "x", record: "v:a.ts#X" }])
+    const other = union("v:a.ts#W", "W", "k", [{ tag: "y", record: "v:a.ts#X" }])
+    const table = typeTable([x, r, one, same, other])
+    expect(table.variantTags("v:a.ts#X")).toEqual([{ field: "k", tag: "x" }, { field: "k", tag: "y" }])
+    expect(table.variantTags("v:a.ts#R")).toEqual([])
+    expect(typeTable({ resolve: () => x }).variantTags("v:a.ts#X")).toBeUndefined()
+  })
+
   it("a structural type resolves to itself", () => {
     const table = typeTable(new Map())
     expect(table.resolve({ k: "num" })).toEqual({ k: "type", ty: { k: "num" } })

@@ -10,6 +10,7 @@ import { mangleIdent } from "./names.ts"
 import { refuse } from "./refusal.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { memberTagOf, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
+import { asFnName, unionOf } from "./unions.ts"
 
 type Operands = ReturnType<typeof externalOperands>
 
@@ -60,6 +61,11 @@ function checkTerm(check: OperandCheck, ctx: DeclarationScope): string {
       return `(TsLean.External.entries ${keyTerm(check.key, ctx)} ${term(check.value)})`
     case "set":
       return `(TsLean.External.values ${keyTerm(check.key, ctx)})`
+    case "variant": {
+      const union = unionOf({ k: "ref", decl: check.union } as TsirType, ctx.program.facts.types)!
+      const value = ctx.names.fresh("u")
+      return `(fun ${value} => TsLean.External.present ${term(check.check)} (${asFnName(ctx.lean, union, check.tag)} ${value}))`
+    }
     case "sum": {
       const decls = ctx.program.facts.types
       const union = typeofUnionOf({ k: "ref", decl: check.union } as TsirType, decls)!
@@ -106,10 +112,11 @@ export function checkedOperands(call: ExternalCall, operands: Operands, terms: {
     if (type.k === "tuple") return `[${type.elems.map((_, i) => tuplePart(values[index]!, i, type.elems.length)).join(", ")}]`
     return iteratedList(values[index]!, type.k === "lit" ? { k: "str" } : type)
   }
+  const answer = (check: OperandCheck): string => (check.k === "none" ? "" : ` ${checkTerm(check, ctx)}`)
   const args = checks.map((check, i) => {
     const f = values[i]!
-    if (check.k === "calls") return bind("callback", `TsLean.External.called${check.params} ${listAt(check.of)} ${f}`)
-    if (check.k === "callsOn") return bind("callback", `TsLean.External.calledOn${check.params} ${at(check.of)} ${f}`)
+    if (check.k === "calls") return bind("callback", `TsLean.External.called${check.params} ${listAt(check.of)} ${f}${answer(check.answer)}`)
+    if (check.k === "callsOn") return bind("callback", `TsLean.External.calledOn${check.params} ${at(check.of)} ${f}${answer(check.answer)}`)
     if (check.k === "folds") return bind("callback", `TsLean.External.${check.init === null ? "reduced" : "folded"}${check.params} ${check.right} ${at("receiver")} ${check.init === null ? "" : `${at(check.init)} `}${f}`)
     if (check.k === "compares") return bind("callback", check.optional ? `TsLean.External.given ${f} (TsLean.External.compared${check.params} ${at("receiver")})` : `TsLean.External.compared${check.params} ${at("receiver")} ${f}`)
     return f

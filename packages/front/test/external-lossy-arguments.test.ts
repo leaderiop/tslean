@@ -28,11 +28,18 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ["heldFunction", "es/Array#prototype.join", "its receiver", CODE],
   ["frozen", "es/ObjectConstructor#isFrozen", "argument 1", OBJECT],
   ["frozenList", "es/ObjectConstructor#isFrozen", "argument 1", OBJECT],
-  ["fractionKeys", "es/MapConstructor#groupBy", "argument 2", CODE],
+  ["tagOrder", "es/JSON#stringify", "argument 1", KEYS],
+  ["tagValue", "es/JSON#stringify", "argument 1", KEYS],
+  ["booleanTag", "es/JSON#stringify", "argument 1", KEYS],
+  ["heldTag", "es/JSON#stringify", "argument 1", KEYS],
+  ["tagKeys", "es/ObjectConstructor#keys", "argument 1", KEYS],
+  // A tuple is a product in the model, not a list: no call on it has an emission (`TSL-E500` of the translator).
+  ["tuple", "es/ReadonlyArray#prototype.findLastIndex", "argument 1", CODE],
   ["replacer", "es/JSON#stringify", "argument 2", CODE],
 ]
 const ACCEPTED = [
   "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed", "optionalComparator",
+  "groupedByNumber", "groupedByChoice", "entriesOfMap", "writtenTag", "writtenTags", "writtenOrNull", "onlyTag", "ownTag", "mergedTag",
 ]
 
 describe("an external over an operand whose encoding drops what it may read (T-P6-293)", () => {

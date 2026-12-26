@@ -380,7 +380,8 @@ encodings are one Lean term, so "equal operands" above must mean equal in all
 the external reads. The encoding of a value drops details of it: every
 fraction is `JsNum.frac` and both zeros are `int 0` (ADR-EL-008), an object
 has no identity, no frozen state and no key order, and an absent key is one
-that holds `undefined` (ADR-EL-012), a function has no text, and all functions
+that holds `undefined` (ADR-EL-012), the record of a variant of a tagged union
+has no tag, neither the key nor its value, a function has no text, and all functions
 that leave the model at an argument are one there. One table says, by member
 and with its ECMA-262 clause, what a member does not read
 (`packages/tsir/src/builtins/external-operands.ts`); what the table does not
@@ -388,10 +389,10 @@ say is read. For a detail that is read, wherever in the operand it is held:
 
 | The detail | Example | Decision |
 | --- | --- | --- |
-| the call itself fixes it | `(0.25).toFixed(2)`, `[0.5, x].join()`, `JSON.stringify({ b: 1, a: 1 }, null, 2)`, `Math.atan2(-0, y)` | part of the constant's name: two calls that differ in it are two constants |
+| the call itself fixes it | `(0.25).toFixed(2)`, `[0.5, x].join()`, `JSON.stringify({ b: 1, a: 1 }, null, 2)`, `Math.atan2(-0, y)`; the tag of a variant, which its type says: `Object.hasOwn(p, "k")` with `p` narrowed to `{ k: "x"; v: number }` | part of the constant's name: two calls that differ in it are two constants |
 | the run has it, as a value that lost it | a fraction in `x.toFixed(2)`; a zero in `x.toLocaleString()` or `Math.atan2(x, y)`, which tell `-0` from `0` | the run leaves the model at the call (`nonIntegral`, `signOfZero`), as the interpreted operations do (`lean/TsLean/External.lean`) |
-| a callback cannot be run in the model on some argument | `xs.findLastIndex((x) => x * 0.25 > 1)` | the callback is run on every call the member can make (the elements of the iterable, the steps of a fold, the pairs of a sort, the pattern of `replace`) before the constant is applied, and the run ends as the callback does |
-| nothing has it | the sign of `const z = -0`; the keys of an object with two declared keys, or an optional one, in `JSON.stringify(o, null, 2)`; `f.toString()`; `Object.isFrozen(o)`; a callback whose calls are not known (a `JSON.stringify` replacer, one with a rest parameter) | refused `TSL-E214` at the call; the translator refuses the same call in a TSIR from elsewhere (`TSL-E500`) |
+| a callback cannot be run in the model on some argument | `xs.findLastIndex((x) => x * 0.25 > 1)` | the callback is run on every call the member can make (the elements of the iterable, the steps of a fold, the pairs of a sort, the pattern of `replace`) before the constant is applied, and the run ends as the callback does. Where the member reads the answer (the sign a comparator gives, the key of a group), a fraction there ends the run too: `Map.groupBy(xs, (x) => x / 2)` |
+| nothing has it | the sign of `const z = -0`; the keys of an object with two declared keys (the tag of a variant is one), or an optional one, in `JSON.stringify(o, null, 2)`; `f.toString()`; `Object.isFrozen(o)`; a callback whose calls are not known (a `JSON.stringify` replacer, one with a rest parameter) | refused `TSL-E214` at the call; the translator refuses the same call in a TSIR from elsewhere (`TSL-E500`) |
 
 A callback is run on more calls than a member that stops early makes, so such a
 run can leave the model where JavaScript answers; it never answers otherwise.
