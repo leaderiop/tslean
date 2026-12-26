@@ -1,6 +1,8 @@
+import { Checker } from "typescript/unstable/sync"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { probeNativeReads } from "../src/tsapi.ts"
+import { SyntaxKind, probeNativeReads } from "../src/tsapi.ts"
+import type { Node } from "../src/tsapi.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -36,6 +38,21 @@ async function extract(dir: string, at?: number): Promise<Result & { readonly tr
     return { ...(await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() })), trustReads }
   } finally {
     probeNativeReads(undefined)
+  }
+}
+
+/** Runs one extraction in which the checker panics on the type of every array literal, for a cause the adapter does not know. */
+async function extractWithPanic(dir: string): Promise<Result> {
+  const checker = Checker.prototype as unknown as { getTypeAtLocation: (nodes: Node | readonly Node[]) => unknown }
+  const original = checker.getTypeAtLocation
+  checker.getTypeAtLocation = function (nodes) {
+    if ([nodes].flat().some((node) => (node as Node).kind === SyntaxKind.ArrayLiteralExpression)) throw new Error("injected checker panic")
+    return original.call(this, nodes)
+  }
+  try {
+    return await extract(dir)
+  } finally {
+    checker.getTypeAtLocation = original
   }
 }
 
@@ -85,10 +102,10 @@ const repeat = (names: readonly string[], times: number): (readonly string[])[] 
  * others had no outcome row at all), and a trust-scan unknown in one declarator refused every sibling (they all carry the
  * statement's span). Each declarator is now its own boundary on both sides. */
 describe("a sibling declarator is not collateral (T-CHK-37)", () => {
-  /** `[]` typed `[]` is the T-CHK-20 shape: the checker panics on the type of the empty-tuple expression, a real input. */
+  /** The panic of the checker on `[]` typed `[]` was the real input here; the adapter answers it since T-P6-326 (the last test). */
   it("panic in the middle declarator: m and n are extracted, e alone is refused, located at e and naming it", async () => {
     const dir = `${DIR}/panic-middle`
-    const result = await extract(dir)
+    const result = await extractWithPanic(dir)
     expect(rows(result, dir)).toEqual({ m: "extracted:", e: "refused:TSL-E241", n: "extracted:", after: "extracted:" })
     expect(constants(result)).toEqual(["m", "n", "after"])
     const refusals = result.program.diagnostics.filter((d) => d.code === "TSL-E241")
@@ -102,12 +119,17 @@ describe("a sibling declarator is not collateral (T-CHK-37)", () => {
 
   it("panic in the first declarator: e is refused, k is extracted", async () => {
     const dir = `${DIR}/panic-first`
-    const result = await extract(dir)
+    const result = await extractWithPanic(dir)
     expect(rows(result, dir)).toEqual({ e: "refused:TSL-E241", k: "extracted:", after: "extracted:" })
     expect(constants(result)).toEqual(["k", "after"])
     const refusals = result.program.diagnostics.filter((d) => d.code === "TSL-E241")
     expect(refusals.map((d) => [d.span.start, d.span.end])).toEqual([[13, 23]])
     expect(refusals[0]?.message).toContain("the lowering of e failed")
+  })
+
+  it("with no panic, the empty tuple is refused for its type, and alone", async () => {
+    const dir = `${DIR}/panic-middle`
+    expect(rows(await extract(dir), dir)).toEqual({ m: "extracted:", e: "refused:TSL-E115", n: "extracted:", after: "extracted:" })
   })
 
   it("control: an ordinary refusal of one declarator was already per declarator, and stays so", async () => {
@@ -201,7 +223,7 @@ describe("a sibling declarator is not collateral (T-CHK-37)", () => {
    * `n`: the scan must not refuse them (it compares by declarator, not by the shared statement span). */
   it("natural []: the scan's unknown in e does not refuse m or n", async () => {
     const dir = `${DIR}/panic-middle`
-    const result = await extract(dir)
+    const result = await extractWithPanic(dir)
     expect(result.program.diagnostics.filter((d) => /is not trusted/.test(d.message))).toEqual([])
     expect(rows(result, dir).m).toBe("extracted:")
     expect(rows(result, dir).n).toBe("extracted:")

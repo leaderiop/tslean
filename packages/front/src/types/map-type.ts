@@ -790,7 +790,7 @@ function recordName(ctx: TypeMapContext, member: TsirType): string {
  * checker gives the literal `[]`. */
 function isEmptyList(ctx: TypeMapContext, part: CheckerType): boolean {
   const facts = ctx.adapter.typeFacts(part)
-  // Both are references; the test costs no question to the checker.
+  // Both are references, which the handle says without a query.
   if (!facts.has("reference")) return false
   const shape = certain(() => (facts.has("tuple") ? "tuple" : facts.has("array") ? "array" : undefined))
   if (shape === "tuple") return certain(() => ctx.adapter.tupleElements(part))?.length === 0
