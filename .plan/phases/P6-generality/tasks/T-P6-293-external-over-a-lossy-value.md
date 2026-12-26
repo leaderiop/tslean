@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -196,3 +196,24 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - Found, not of this task: the result of `Object.assign` read by a field at once (`Object.assign({ w: 1 }, { v: n }).w`) does not elaborate, because the constant's result type is a free variable. `main` emits the same; T-P6-241 has it.
 - Baseline-only: no
 - Next: against `main` at 92b264b9e the branch conflicts only in the change histories of `spec/README.md` and `spec/components/008-tsl-diagnostics.md` (append-only, §8: keep both, renumber the revision). T-P6-243 and T-P6-301 were merged after the base of this branch; the suites have not run on the merged tree.
+
+### 2026-12-26T16:18Z · wf191-rev-T-P6-293 · review → in-progress (changes requested, second review)
+- F1 to F5 of the first review are fixed, and I found no new false theorem (about 75 probe programs: tags through spreads, casts, conditions, narrowing, maps and nested records; both nils through aliases; written and computed fractions; callbacks). The rule is sound. What stops the merge is over-refusal: calls whose callback calls are known are refused, among them the form that EL-COMP-008 itself recommends. The pre-merge gate on the rebased tree shows it (18 failures).
+- The branch is rebased by me onto `main` at 53ab2fbe2 (histories: spec 1.418, EL-COMP-008 1.126). Work from this head. Reviewer commits: the row `fromWritten` (kills the mutant that drops `items !== "entries"` in `judge`), and `expected-failures.json` of T-P6-309 without the twenty rows of this task (all twenty are right now; `touches` amended on main, 53ab2fbe2).
+- Findings:
+  - [ ] **F6 (code; `callbackCheck`). A callback whose calls the member's algorithm fixes is refused as "calls not known".** Instruction 3: a loss the run sees stops the run, it does not refuse. Each form is `extracted` on `main` and has a test there. In one general rule (what the callback is given, per member and operand type), not one case each:
+    - `Array.from({ length: n }, () => 0)`, `(_, i) => i`, `(x: number | undefined) => …`, `(x: number = 5) => …`, `(x: void) => …`: an exact array-like calls it with `undefined` and each index below ToLength(`length`) (ECMA-262 §23.1.2.1). A fraction as `length` ends the run (`nonIntegral`). This is the "How to fix" text of `TSL-E214` in EL-COMP-008 since T-P6-301 (`Array.from({ length: n }, () => 0)`), so the branch refuses its own advice. `packages/front/src/lower/claimed-results.ts` (T-P6-301) already says what each of these callbacks is given: use the same facts, no second table.
+    - `s.replace("a", (m, at, all) => …)` and `replaceAll`: the three arguments of a string pattern are the match, its position and the text (§22.1.3.19, §22.1.3.20).
+    - `JSON.stringify(v, (k, x) => …)` with a primitive `v`: one call, with `""` and `v` (§25.5.2).
+    - a rest callback (`ys.map((...p) => …)`, `every`, `sort((...p: number[]) => …)`, `replace("a", (...xs) => …)`): the emission adapts it to the calling type, which has a fixed arity (T-CHK-25), so `fn.rest` is no reason to refuse; run the adapted callback.
+    - If one of these cannot be run, say why by the algorithm, and correct the advice in EL-COMP-008.
+  - [ ] **F7 (tests). Pins of `main` are red** and no handoff names them; run the whole `packages/front`, `packages/translate` and `packages/cli` suites before the next handoff, not a chosen list. After F6, change only the ones that are unsafe, each with its reason:
+    - front: `choice-width` (`sameWidthKeys`), `claimed-element-types` (the `ok*` rows), `flag-dependent-types` (8 tests: `keysOf*`, `hasOwn*`, `namesOfOptional`, `propertyIsEnumerableOfOptional`), `rest-function-types` (`okReplaceRest`), `rest-params` (`Array.map`, `Array.every`), and this task's own `overwrites` (no diagnostic has the message the test expects on the rebased tree, though the code is still `TSL-E214`; T-P6-301 refuses `Object.assign` of claimed types: check which rule speaks first).
+    - translate: `claimed-element-types` (`filled`, `counted`, `absent`, `defaulted`, `replaced`, `replacedEither`), `rest-params` (the rest comparator of `sort`).
+    - cli: `reliance-id-collision` (`keys`; the declaration is gone from the report).
+    - The key-order and optional-key ones (`Object.keys` of two keys, `hasOwn` of an optional key) look rightly refused. Give the tests of the other subject (the flags, the reliance ids, the width) a program that stays accepted, so that they still test it. Amend `touches` for these files.
+- Reviewer runs before the rebase: the three acceptance files with `external-operands`, `decls`, `builtins-flow-facts`: exit 0, 127 passed. `tsl-census --corpus generality --check`: exit 0. `--touches-diff`: exit 0. Tracker diff empty.
+- Gate after the rebase: `typecheck:packages`, front hygiene, `check-plan`, `--touches-diff`, `check-lean-axioms TsLean`, the three spec checks, the guards, the listed files, the census and the four generators with `--check`: exit 0. Static steps: exit 3 (their pass). Steps 50, 51, 53, 71 (both), 72, 73, 75, 76, 80 (both), 81, 88, 89-unsound-programs, 90: exit 0. Suites: tsir 2217 passed; front 15 failed of 11138; translate 2 failed of 4569; cli 1 failed of 995.
+- Mutations: 21 applied to the new code, 20 killed; the survivor is killed by the added row.
+- hub packages/translate/src/expr.ts: clean with T-P6-251.
+- Baseline-only: no
