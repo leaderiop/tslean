@@ -17,10 +17,13 @@ touches:
   - "packages/translate/test/constant-held-function-call.test.ts"
   - "packages/translate/test/fixtures/constant-held-function-call/**"
   - "fixtures/README.md"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/011-effect-adapter.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-418
 ---
 
 # T-P6-259 — a call of a function a constant holds
