@@ -322,8 +322,8 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
   })
 
   it("a module that re-declares a toolchain axiom as a theorem is refused, though the environment calls it the toolchain's", () => {
-    red("Redeclare", /Lean\.trustCompiler \(module RedeclareBase\): redeclares a constant of module Init\.Core/)
-    expect(results.get("Redeclare")!.stderr).not.toMatch(/forbidden Lean token/)
+    // The scan names the qualified constant too (T-P6-315); the re-declaration is the kernel audit's finding.
+    red("Redeclare", /Lean\.trustCompiler \(module RedeclareBase\): redeclares a constant of module Init\.Core/, /RedeclareBase\.lean:4: forbidden Lean token "trustCompiler"/)
   })
 
   it("every copy of a theorem two modules declare is replayed, not only the one the environment kept", () => {

@@ -333,10 +333,10 @@ function isWholeWord(text: string, at: number, truncated: boolean, source: strin
 }
 
 /** The parts before the last one of the dotted name whose last part starts at
- * `at` (window offset), `«…»` parts without their guillemets; `null` when what
- * is before the `.` is no name (`(e).f`, `.f`). A name holds no string
+ * `at` (window offset), `«…»` parts without their guillemets, and `""` first
+ * when what is before the `.` is no name (`(e).f`, `.f`). A name holds no string
  * literal, so one that ends in a window's new text starts in it too. */
-function qualifierOf(text: string, base: number, at: number, source: string): string[] | null {
+function qualifierOf(text: string, base: number, at: number, source: string): string[] {
   const parts: string[] = []
   let start = at
   while (start > 0 && text[start - 1] === ".") {
@@ -351,7 +351,6 @@ function qualifierOf(text: string, base: number, at: number, source: string): st
         if (!isIdRest(cp)) break
         start = before
       }
-      if (start === end) return null
       parts.unshift(text.slice(start, end))
     }
   }
@@ -361,8 +360,7 @@ function qualifierOf(text: string, base: number, at: number, source: string): st
 /** Can the dotted name ending in a refused constant be the toolchain's? The
  * constant alone (under `open Lean`), or under `Lean`. A name of the program
  * under another namespace, or a field of a value (`cfg.setEnv`), is its own. */
-function namesToolchainConstant(qualifier: readonly string[] | null): boolean {
-  if (qualifier === null) return false
+function namesToolchainConstant(qualifier: readonly string[]): boolean {
   const parts = qualifier[0] === "_root_" ? qualifier.slice(1) : qualifier
   return parts.length === 0 || parts[0] === "Lean"
 }
