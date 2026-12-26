@@ -1,0 +1,64 @@
+---
+id: T-P6-334
+title: "A literal with an empty list as the right side of `&&`, or returned by a callback without a result type, is refused TSL-E116"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-263]
+human_gate: null
+touches:
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/empty-list-below-an-operator.test.ts"
+  - "packages/translate/test/empty-list-below-an-operator.test.ts"
+  - "packages/translate/test/fixtures/empty-list-below-an-operator/**"
+  - "packages/translate/test/fixtures/spread-with-an-empty-array/refused.ts"
+  - "packages/front/test/spread-with-an-empty-array.test.ts"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-334 — an empty list below `&&`, or in the result of a callback
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf190-impl-T-P6-263, from its probes. Loud: a located refusal, the same before that task, with a spread and without one.
+
+## Goal
+A literal that holds an empty list is typed by its place also where an operator or the result of a generic call stands between the two.
+
+## Why
+```ts
+export interface F { readonly kids: readonly number[]; readonly n: number }
+export const and = (o: F | undefined): F | undefined => o && { n: 1, kids: [] }                    // TSL-E116; accepted with kids: [1]
+export const andList = (o: F | undefined): readonly number[] | undefined => o && []                 // TSL-E116
+export const callback = (qs: readonly F[]): readonly F[] => qs.map((q) => ({ n: q.n, kids: [] }))   // TSL-E116; accepted with kids: [1]
+export const lists = (qs: readonly F[]): readonly (readonly number[])[] => qs.map(() => [])         // TSL-E116
+```
+Since T-P6-263 a literal, a list, a conditional and a function that hold such a literal have the type their place demands (`LANDED`). Two holders do not:
+1. `&&`: the literal itself is lowered at its place, but the result of the operator has the checker's type (`{ n: number; kids: never[] } | undefined`), which has no TSIR type. `||` and `??` are accepted.
+2. A call: the checker infers the type argument of `map` from the callback (`{ n: number; kids: never[] }`), so neither the contextual type of the literal nor the type of the call has a TSIR type.
+
+## Read first
+- `packages/front/src/lower/expr.ts`: `LANDED`, `landedType`, `landedFunctionType`, `literalRecordType`, the lowering of `&&`
+
+## Instructions
+1. Red first, against Node: each form above, with a spread, under a nil, in a block body, and as an argument.
+2. `&&`: the result is typed by its place where its right side is landed, as a conditional is.
+3. The callback: the type parameter that only the callback fixes is the element the place of the call demands, when the call has such a place. Without one it stays refused. If the two parts have no common rule, split the task.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/empty-list-below-an-operator.test.ts packages/translate/test/empty-list-below-an-operator.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A literal that no place types. `[]` at a union that holds a list: T-P6-306.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
