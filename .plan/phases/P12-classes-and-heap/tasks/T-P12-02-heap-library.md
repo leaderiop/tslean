@@ -66,3 +66,8 @@ A 65-line experiment connected a flat object with its pure version; a nested one
 - The invariant of a reachable heap needs a third clause beside the two of ADR-EL-020: every address inside a held object is held. Without it a method that Node runs "leaves the model" on a heap no program reaches (memo experiment 1). Prove that allocation and a write keep it.
 - The border theorem has a hypothesis that the parts of the tree are different objects; without it the statement is false. It is part of the printed claim, never a silent note.
 - The store of a class is sealed over `Std.ExtTreeMap`, not a function: 4000 objects took 24 s against 0.1 s when run.
+
+### 2026-12-26T16:58Z · wf196-impl-T-P8-01 · plan amendment (PROTOCOL §6.3)
+- From the review of T-P8-01 (memo section 5, rule 6, and experiment 2).
+- "What is outside the parts is unchanged" is not enough for a method that allocates, because its object can get new parts. Its border theorem also says: the counter does not go down; in every other store, only the objects it worked on changed; every part it has now is an old part or a new address.
+- With these clauses a caller keeps a second object of the same class and knows that the two are still apart. `Frame`, `Frame.keep`, `Frame.trans` and `bumpBoth_border` in `.plan/reports/P8-heap-memo/Registry.lean` prove it for two registries. The library needs the same three pieces for any class.
