@@ -91,6 +91,18 @@ describe("the programs whose type says something false", () => {
     expect(again.reverse().map((r) => [r.key, r.node])).toEqual(rows.map((r) => [r.key, r.node]))
   })
 
+  it("a run does not start from what a direct import of the module left", async () => {
+    type Z1 = { readonly leak: () => { v: number } }
+    ;(await load<Z1>(`${DIR}/src/z1.ts`)).leak().v = 5
+    expect(await inNode<Z1>(`${DIR}/src/z1.ts`, (m) => m.leak().v)).toEqual({ k: "ok", value: { k: "int", digits: "0" } })
+  })
+
+  it("each function of a module that throws while it loads is a run that throws", () => {
+    const names = exportedFunctions(suite.files.get("h15b.ts")!)
+    expect(names.length).toBeGreaterThan(0)
+    expect(rows.filter((r) => r.key.startsWith("h15b.ts#")).map((r) => [r.key, r.node])).toEqual(names.map((n) => [`h15b.ts#${n}`, expect.objectContaining({ k: "threw", name: "ReferenceError" })]))
+  })
+
   it("a run whose outcome is no value of the model is an error, and the runs after it take place", async () => {
     type Z1 = { readonly leak: () => { v: number } }
     const write = (m: Z1): number => ++m.leak().v
