@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -158,3 +158,22 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - Lost declarations, all in test fixtures, and why each was unsafe: `JSON.stringify`, `Object.keys`, `values` and `entries` of a record of two or more keys, or of an optional key (the Lean record has no order, and no difference between an absent key and one that holds `undefined`); a one-key record that holds `null` or `undefined`; a function replacer, a callback with a rest parameter or with more parameters than the member is known to pass (the model cannot say what it does); a numeric key of `groupBy` (a fraction); a sort by default text of records (each may have its own `toString`); a call of a package function without a contract on an object or a function (it may read anything). `fromTuples` (`Array.from` of tuples to a callback that takes a list) has no conversion: `TSL-E512`.
 - Open: A union of string literals as the first argument of `Array.from` with a callback is refused, not typed (sound; no declaration of the corpora has it).
 - Next: a new ES member reads everything until it has a row in `GROUPS`; the row cites the clause of its algorithm.
+
+### 2026-12-26T14:44Z · wf191-rev-T-P6-293 · review → in-progress (changes requested)
+- Reviewed at 9e65b6d25 (base 4c6cb212b). The design holds, but a loss is missing from the list: **the tag of a union variant is not in its Lean structure** (`Record_UX` is `{ v }`, an abbreviation of the shared `Shape_v_…`). Five false theorems of the form "whenever it answers, it answers `true`" elaborate in real Lean on this branch, with no `sorry` (axioms `propext`, `Quot.sound`), by the `twice` lemma of the test; Node answers `false` for each. With `type U = { k: "x"; v: number } | { k: "y"; v: number }` and `type V = { ok: true; v: number } | { ok: false; e: string }`:
+  - `const p: U = { k: "x", v: 1 }; const q: U = { v: 1, k: "x" }; JSON.stringify(p, null, 2) === JSON.stringify(q, null, 2)` (key order; `Object.keys(p)` has the same form);
+  - the same with `q: U = { k: "y", v: 1 }` (the value of the tag);
+  - `JSON.stringify({ k: "x", v: 1 } satisfies U, null, 2) === JSON.stringify({ k: "y", v: 1 } satisfies U, null, 2)` (written at the call: `fixed` has the key `k`, not its value);
+  - `const p: U = { k: "x", v: 1 }; const q = { v: 1 }; Object.hasOwn(p, "k") === Object.hasOwn(q, "k")`;
+  - `const p: V = { ok: true, v: 1 }; const q: V = { v: 1, ok: true }`, `JSON.stringify` of both.
+- Findings:
+  - [ ] **F1 (soundness).** `judgeRecord` counts `decl.fields`, which leaves the tag of a variant out: a variant with one other field passes as a one-key object. Count the tag as a key (its order against the others is lost, its presence and its value are not in the encoding), for `json`, `own` and `members`, and wherever the record is nested. In `judge`, a field of an object literal that its declaration does not have (the tag) must put its **value** in `fixed`. A variant without another field needs the tag's value too. Add the five programs to the `DIFFERENT` list or the refused list, with their false theorems.
+  - [ ] **F2 (instruction 3).** `Map.groupBy(xs, (x, i) => i % 2)` and `(x) => (x > 1 ? 1 : 0)` are refused `TSL-E214` because the key `may` be a fraction. That is a loss the run sees: such a call must fail the model at a fraction (`nonIntegral`), as `compares` already does with the answer of a comparator. `main` accepts them. The same check of the answer fits the replacer of a string pattern (`answers("text")`).
+  - [ ] **F3.** `Object.fromEntries(m)`, `m: Map<string, { a: number }>`, is refused for "keys of an object" although the use `entries` is documented as "each key through ToPropertyKey, each value moved"; and for `Map<string, number>` the emission checks the moved values with `signed`, so a value 0 fails the model. In `judgeType` a `Map` read as `entries` needs its keys as `text` and its values as `carry`, as the array of pairs has.
+  - [ ] **F4.** `p.findLastIndex((x) => x > 1)` on `p: readonly [number, number]` is refused because the callback's "calls are not known", while `Array.from(p, f)` lists the same tuple (`isListed`, `listAt`). Extend the receiver to it. If the translator refuses a tuple receiver anyway (`TSL-E500`, as for `p.join()`), say so here and leave it.
+  - [ ] **F5 (test row).** Surviving mutant: the row `delete get getOrInsert has set` with `args: ["carry"]`. No test looks up a fraction in a map without one (`m.has(x)` at 0.25, `m` with the key 1). Also show which test kills the removal of `if (isRebinding(call)) return null`: none of the task's files does.
+- Reviewer runs: the three acceptance files with `external-operands` and `builtins-flow-facts`: exit 0, 85 passed. `tsl-census --corpus generality --check` exit 0. `--touches-diff`, front hygiene, `typecheck:packages`, the three spec checks exit 0. Tracker diff empty. Pre-merge gate not run (§9 step 2).
+- Mutations: 14 applied, 11 killed; survivors: the two of F5, and `terms.args[i]` for `values[i]` in `checkedOperands`, which is equivalent (a callback has no value check).
+- Deviations 1 to 5: accepted. Over-refusal (F2, F3) is not covered by them.
+- Checked and found right: written key order through `satisfies`, fractional indent, `null` and `undefined` fields, spreads (`spreadMerge` is refused), numeric enums (no value in the subset), string enums and literal unions, a `Date` beside a number, `Set` and regular expressions as text, literal unions of fractions, chains with a callback, monomorphised callers.
+- Baseline-only: no
