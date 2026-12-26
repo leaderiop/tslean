@@ -3,7 +3,7 @@ id: T-P6-227
 title: "The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel"
 phase: P6
 lane: translate
-status: review
+status: in-progress
 owner: wf185-impl-T-P6-227
 claimed_at: 2026-12-26T00:21Z
 size: M
@@ -179,3 +179,36 @@ So the limit is time, not depth, and it differs by form. `sort()` is refused wit
 - Rebase: conflicts in `spec/README.md` (1.409), `008-tsl-diagnostics.md` (1.123) and `SPAWNING_TESTS`, both sides kept. `git rerere` offered an old resolution that dropped other tasks' lines; it is forgotten.
 - Filed: T-P6-283 (a field that nested spreads give twice fails in Lean) and T-P6-287 (a spread of one of two literals crashes the translator), both met by the generated loops, both older than this task.
 - Hubs: none held. Deviations: no whole package suite and no full check (§9.2).
+
+### 2026-12-26T06:45Z · wf185-rev-T-P6-227 · review → in-progress
+- Verdict: **changes requested** (one defect in the code, F7: two constants, each within the budget, are emitted, and Lean's kernel rejects the one that reads the other, so the module fails). Not merged, no pre-merge gate (§9.2). F1 to F6 are closed.
+- Minimal case (300 distinct numbers in `N`), plain `lean` 4.34.0 on the emitted text: `(kernel) deep recursion detected` at `SECOND`. `main` refuses `FIRST` (TSL-E502) and so `SECOND`, so the failed module is new with this branch.
+
+```ts
+function trims(xs: ReadonlyArray<number>, t0: string): string { let t = t0; for (const x of xs) { t = t.trim() } return t }
+function size(xs: ReadonlyArray<number>, t0: string): number { return trims(xs, t0).length + 1 }
+const FIRST: string = String(size(N, "a"))
+export const SECOND: number = size(N, FIRST)
+```
+
+- Cause: `Run.constantValue` keeps the `work` and the `text` of a constant and only what is put off on its VALUE (`deferred`, 0 here: the text of a number is settled). A reference to a constant is not its value: the kernel unfolds it where something needs it, at the bottom of what the reader put off on it, and evaluates its whole run there. The depth that evaluation takes (the `peak` of its run) is counted nowhere; `peak` is not even kept apart from the reader's.
+- Probed at the largest size the translator emits, 58 forms over constants and lists, 50 statement and `reduce` forms:
+
+| Reader (n iterations) | Constant it reads | Emitted up to | Lean |
+|---|---|---|---|
+| `t = t.trim()` | text of a number, itself 300 trims | 309 | rejects |
+| `t = t.trim()` | the same through `function K() { return C }`, or as `C.trim()` | 309, 308 | rejects |
+| `new Set([C]).has("2")` picks the text, then `t = t.trim()` | the same | 307 | rejects |
+| `t = t + "a"` | the same | 841 | rejects |
+| `t = t.trim()` | `WS.filter((y) => y === "zz")[0] ?? "a"`, `WS` a constant `map` of 1400 and 2000 texts | 306, 304 | rejects |
+| `t = t.trim()` | `WS.find((y) => y === "zz") ?? "a"`, 1400 texts | 307 | rejects |
+| three constants, 300, 200 and 200 trims, each read by the next | | the second already | rejects |
+
+  The same forms written inline, in one constant, pass: the kernel evaluates the argument first. Readers that look at the value in each iteration (`Math.abs(t)`) pass too. The statement forms (`if`, `switch`, `continue`, `break`, nested loops, field updates, records, calls, `reduce` with a record) all pass at their edge: no finding.
+- Findings:
+  - [ ] F7. Count the depth of a constant's own run where it is read. Tried here and taken back: `peak` saved, set to 0 and restored beside `work` in `constantValue`, and `this.peak` (`run.peak` in `runConstant`) recorded in place of `deferred`. With it every form above is refused past the sum or passes in Lean, and the 858 tests of the seven `model-run` / `constant-kernel-budget` files stay green. It refuses more than it must where the reader evaluates the constant at once (`Math.abs` over a constant of 690 `Math.abs`: 105 iterations instead of 797): measure whether an operation that settles or looks at its operand can take the constant's depth apart from what is put off after it, or record the cost.
+  - [ ] F8. Rows for F7 in `input.ts` (a constant reading a constant, at the edge) and `refused.ts` (one past it), with one chain of three constants; and the DEPTH comment of `model-run.ts` and the `TSL-E502` row say that a constant is evaluated where it is read. No test tells the two rules apart today.
+- Re-run on 283c24828: `constant-kernel-budget.test.ts` → exit 0, 172 passed; `gen-corpus-lean --check` → exit 0; `check-registries`, `check-links`, `check-ccr` → exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan`, `check-plan --touches-diff` → exit 0. Tracker diff empty. The `pnpm check` line stays unticked.
+- Mutations: 19 of my own (18 in `model-run.ts` over the seven files, 1 in `funs.ts`, `TSL_LEAN_PROBE=skip`), all killed.
+- Read and accepted: the depths per operation and per form, `SETTLED`, `choose`, the `logic` and `cond` forms, `Seeds.seeds`, the `ownRead` clean-up, the resolution of the rebase.
+- Scripts kept, in the worktree: `.tmp/rev2/` (`mini.mjs` is the case above; `edge.mjs` with `a` to `g`: `BL=650 BLOCKS=2 MAX=1300 PLAIN=1 PAR=5 CHUNK=3 node --experimental-strip-types .tmp/rev2/edge.mjs d`).
