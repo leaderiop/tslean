@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -101,8 +102,10 @@ const stored = (area: string) => {
 }
 
 beforeEach(() => {
-  dir = realpathSync(mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "tsl-outputs-")))
+  dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-outputs-")))
   root = path.join(dir, "repo")
+  vi.stubEnv("TMPDIR", path.join(dir, "tmp"))
+  mkdirSync(path.join(dir, "tmp"))
   mkdirSync(root)
   put(".gitignore", "node_modules/\n")
   put("package.json", JSON.stringify({ name: "demo", scripts: { check: "x" } }))
@@ -113,6 +116,8 @@ beforeEach(() => {
   }
   put("node_modules/.pnpm/lock.yaml", "")
   put("node_modules/dep/index.js", "1")
+  // The start scripts of pnpm name the worktree.
+  put("node_modules/.bin/dep", `exec ${root}/node_modules/dep/index.js`)
   fixture(A, "a cat\n")
   fixture(B, "b\n")
   fixture(C, "c\n")
@@ -209,6 +214,7 @@ describe("a result is used again only when nothing that made it changed", () => 
     const other = path.join(dir, "other")
     git("worktree", "add", "-q", other)
     spawnSync("cp", ["-a", path.join(root, "node_modules"), other])
+    writeFileSync(path.join(other, "node_modules/.bin/dep"), `exec ${other}/node_modules/dep/index.js`)
     expect(await ran({ root: other })).toEqual([0, 0])
     // A text names no checkout, and neither does the content hash made over it.
     expect(await compare({ root: other, fresh: true })).toMatchObject({ changed: [], unlike: [], before: { ran: 3 }, after: { ran: 3 } })
@@ -351,6 +357,17 @@ describe("a result is used again only when nothing that made it changed", () => 
     put("pnpm-lock.yaml", "two\n")
     expect(await ran()).toEqual([3, 0])
     expect(readFileSync(path.join(dir, "pnpm.log"), "utf8")).toBe("install --offline --frozen-lockfile --ignore-scripts\n")
+    // The usual TMPDIR of an agent is in its worktree: the commit's programs would find the packages of the worktree above them.
+    vi.stubEnv("TMPDIR", path.join(root, ".tmp"))
+    mkdirSync(path.join(root, ".tmp"))
+    await expect(compare()).rejects.toThrow("set TMPDIR")
+    put("pnpm-lock.yaml", "one\n")
+    expect(await ran({ fresh: true })).toEqual([3, 3])
+    // Those of any other directory are never the right ones.
+    vi.stubEnv("TMPDIR", path.join(dir, "elsewhere", "tmp"))
+    mkdirSync(path.join(dir, "elsewhere", "tmp"), { recursive: true })
+    mkdirSync(path.join(dir, "elsewhere", "node_modules"))
+    await expect(compare({ fresh: true })).rejects.toThrow("set TMPDIR")
   })
 })
 
@@ -480,7 +497,7 @@ describe("the command", () => {
     await ended
     while (workers().length > 0) await sleep(50)
     if (signal === "SIGKILL") await compare({ filters: [B] })
-    expect(readdirSync(path.join(store(), "scratch"))).toEqual([])
+    expect(readdirSync(path.join(dir, "tmp"))).toEqual([])
   })
 })
 

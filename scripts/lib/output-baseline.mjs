@@ -22,7 +22,7 @@
  */
 import { fork, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { acquireSlot } from "./check-slots.mjs"
@@ -40,6 +40,8 @@ const HANGS_MS = 10 * 60_000
 
 /** The programs that make a result, in every key: a new version of them starts a new store. */
 const CODE = [import.meta.filename, WORKER].map((file) => sha256(readFileSync(file)))
+
+const SCRATCH = "tsl-compare-outputs-"
 
 /** The comparison cannot be made, or cannot be trusted. */
 export class CannotCompare extends Error {}
@@ -131,7 +133,17 @@ function worktree(root) {
   return side
 }
 
-/** The side of a commit. Its checkout is made when a program has to run, below the store, with the packages of the worktree. */
+/**
+ * TypeScript looks for packages in every directory above a program. Above a checkout it may find those of the worktree when they
+ * are the same ones, and what the worktree finds above itself, but nothing else.
+ */
+function refusePackagesAbove(checkout, root, sameInstallation) {
+  for (let dir = path.dirname(checkout); !isUnder(root, dir) || dir === root; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, "node_modules")) && !(dir === root && sameInstallation)) throw new CannotCompare(`a program of another commit would find the packages of ${dir}: set TMPDIR to a directory outside it`)
+  }
+}
+
+/** The side of a commit. Its checkout is made when a program has to run, with the packages of the worktree when it has the same. */
 function commitSide(commit, here, root, scratch) {
   const files = filesOfCommit(root, commit)
   const side = { label: commit.slice(0, 9), files, unchanged: () => true }
@@ -139,7 +151,9 @@ function commitSide(commit, here, root, scratch) {
   side.read = (file) => texts().get(file)
   const sameInstallation = once(() => installationOf(side) === installationOf(here))
   side.checkout = once(() => {
-    const dir = mkdtempSync(path.join(scratch(), `${commit.slice(0, 9)}-`))
+    const dir = path.join(scratch(), `checkout-${readdirSync(scratch()).length}`)
+    refusePackagesAbove(dir, root, sameInstallation())
+    mkdirSync(dir)
     const run = (command, args, options = {}) => {
       const result = spawnSync(command, args, { cwd: dir, encoding: "utf8", ...options })
       if (result.error !== undefined || result.status !== 0) throw new CannotCompare(`${command} ${args.join(" ")}: ${String(result.error ?? result.stderr + result.stdout).trim()}`)
@@ -150,7 +164,7 @@ function commitSide(commit, here, root, scratch) {
     if (sameInstallation()) {
       const modules = ["node_modules", ...readdirSync(path.join(dir, "packages")).map((name) => `packages/${name}/node_modules`)]
       for (const name of modules) if (existsSync(path.join(root, name))) run("cp", ["-a", "--reflink=auto", path.join(root, name), path.join(dir, name)])
-      if (installedPackages(dir) !== here.installed()) throw new CannotCompare("the installed packages changed during the run: start it again")
+      if (installedPackages(root) !== here.installed()) throw new CannotCompare("the installed packages changed during the run: start it again")
     } else run("pnpm", ["install", "--offline", "--frozen-lockfile", "--ignore-scripts"])
     return dir
   })
@@ -418,13 +432,7 @@ async function outputsOf(side, programs, context) {
 export async function compareOutputs({ root, base, head = null, filters = [], stage = null, parts, fresh = false, limits = LIMITS, store = storeDirectory(), log = () => {} }) {
   const children = new Set()
   let temporary = null
-  const scratch = () => {
-    if (temporary === null) {
-      mkdirSync(path.join(store, "scratch"), { recursive: true })
-      temporary = mkdtempSync(path.join(store, "scratch", `${process.pid}-`))
-    }
-    return temporary
-  }
+  const scratch = () => (temporary ??= realpathSync(mkdtempSync(path.join(os.tmpdir(), `${SCRATCH}${process.pid}-`))))
   const cleanUp = () => {
     children.closed = true
     for (const child of children) child.kill("SIGKILL")
@@ -432,7 +440,7 @@ export async function compareOutputs({ root, base, head = null, filters = [], st
   }
   process.on("exit", cleanUp)
   try {
-    sweepScratch(store)
+    sweepScratch()
     const here = worktree(root)
     const before = commitSide(base, here, root, scratch)
     const after = head === null ? here : commitSide(head, here, root, scratch)
@@ -475,8 +483,8 @@ export async function compareOutputs({ root, base, head = null, filters = [], st
 }
 
 /** Removes the checkouts of runs that were killed. */
-function sweepScratch(store) {
-  const dir = path.join(store, "scratch")
-  if (!existsSync(dir)) return
-  for (const name of readdirSync(dir)) if (processorTime(Number.parseInt(name, 10)) === null) rmSync(path.join(dir, name), { recursive: true, force: true })
+function sweepScratch() {
+  for (const name of readdirSync(os.tmpdir())) {
+    if (name.startsWith(SCRATCH) && processorTime(Number.parseInt(name.slice(SCRATCH.length), 10)) === null) rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true })
+  }
 }

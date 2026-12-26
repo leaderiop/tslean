@@ -75,7 +75,7 @@ export function prune(store, now = Date.now()) {
   const mark = path.join(store, "pruned")
   if (now - (statSync(mark, { throwIfNoEntry: false })?.mtimeMs ?? 0) < MAX_AGE_MS / 7) return
   writeWhole(mark, "")
-  for (const area of ["texts", "records", "locks", "scratch"]) {
+  for (const area of ["texts", "records", "locks"]) {
     const top = path.join(store, area)
     if (!existsSync(top)) continue
     for (const dir of readdirSync(top)) {
