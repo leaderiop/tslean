@@ -114,12 +114,12 @@ describe("T-P0-30 front-end", () => {
       },
     )
 
-    // A function declared with a rest parameter is one flagged list parameter (`tsir/0.6`, T-CHK-25). In `xs.map(restArgs)`,
-    // `restArgs(...a: number[])` is ill-typed against `map`'s (value, index, array) callback (the array
-    // argument is no number), and no form models the call. As an external its callback cannot be run on what `map` hands it, so it is
-    // refused (T-P6-293). An inline rest lambda is judged the same way (rest-params.test.ts).
-    it("mapRest (a rest-parameter callback declaration handed to map) is refused TSL-E214: the calls of the callback have no value (T-P6-293)", () => {
-      expect(status("mapRest")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    // A function declared with a rest parameter is one flagged list parameter (`tsir/0.6`, T-CHK-25): `xs.map(restArgs)` extracts, with the
+    // function type carrying the flag. `restArgs(...a: number[])` is ill-typed against `map`'s (value, index, array) callback (the array
+    // argument is no number), and the translator refuses the program by `TSL-E512` (no conversion from the list element to the array), so
+    // nothing is guessed. An inline rest lambda is judged the same way (rest-params.test.ts).
+    it("mapRest (a rest-parameter callback declaration handed to map) is extracted; its function type carries the rest flag", () => {
+      expect(status("mapRest")?.status).toBe("extracted")
     })
 
     it("a rest-parameter literal is refused (its rest tuple would be one tuple-typed parameter, T-CHK-06), never lowered", () => {

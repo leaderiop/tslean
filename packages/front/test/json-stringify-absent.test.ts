@@ -169,14 +169,12 @@ describe("a call that always answers a string is unchanged", () => {
     ["textUnion", EXTERNAL, [on.textUnion(true), on.textUnion(false)]],
     ["textKeys", EXTERNAL, [on.textKeys(1)]],
     ["textMaybeKeys", EXTERNAL, [on.textMaybeKeys(1, null), on.textMaybeKeys(1, ["a"])]],
+    ["textReplacer", EXTERNAL, [on.textReplacer(1)]],
+    ["textReplacerNull", EXTERNAL, [on.textReplacerNull(1)]],
   ])("%s", async (name, lowered, texts) => {
     for (const text of texts) expect(text).toBeTypeOf("string")
     const outcome = (await extracted(FIXTURE)).outcomes.find((o) => o.decl.endsWith(`#${name}`))
     expect([outcome?.status, outcome?.codes]).toEqual(["extracted", []])
     expect(await calls(FIXTURE, name)).toEqual(lowered)
-  })
-  it.each(["textReplacer", "textReplacerNull"])("%s: the calls of a replacer are not known, so it is refused TSL-E214 (T-P6-293)", async (name) => {
-    const outcome = (await extracted(FIXTURE)).outcomes.find((o) => o.decl.endsWith(`#${name}`))
-    expect([outcome?.status, outcome?.codes]).toEqual(["refused", ["TSL-E214"]])
   })
 })
