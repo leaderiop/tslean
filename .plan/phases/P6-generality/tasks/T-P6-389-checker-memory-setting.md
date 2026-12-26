@@ -3,9 +3,9 @@ id: T-P6-389
 title: "Start the TypeScript checker with a setting that spends less processor time on memory cleaning"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf201-impl-T-P6-389
+claimed_at: 2026-12-26T20:25Z
 size: S
 priority: critical-path
 depends_on: [T-P6-326]
