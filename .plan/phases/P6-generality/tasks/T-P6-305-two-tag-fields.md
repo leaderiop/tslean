@@ -1,0 +1,60 @@
+---
+id: T-P6-305
+title: "Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found`"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/tsir/src/flows.ts"
+  - "packages/front/test/two-tag-fields.test.ts"
+  - "packages/front/test/fixtures/two-tag-fields/**"
+  - "fixtures/README.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-305 — two unions with different tag fields that share their variant records
+
+> **Filed 2026-12-26 by wf191-impl-T-P6-295**, found while writing the fixture of T-P6-295 (that task changes no file of the front end or of `packages/tsir`).
+
+## Goal
+A module that has two unions discriminated by different fields, with variants that are equal without the tag, is extracted.
+
+## Why
+```ts
+export function makeTagged(n: number): { readonly k: "a"; readonly n: number } | { readonly k: "b" } {
+  return n > 1 ? { k: "a", n } : { k: "b" }
+}
+export function byKindOf(v: { readonly t: { readonly kind: "a"; readonly n: number } | { readonly kind: "b" } }): number {
+  return v.t.kind === "a" ? v.t.n : -2
+}
+```
+
+`extractTypeValid` throws `ts-lean internal error: record slot k not found in {"k":"ref","decl":"…#RecordA-c0673b76f27a"}` (`Enumeration.slotOf`, `packages/tsir/src/flows.ts`). A variant record holds no tag field, so both unions have the record `RecordA-c0673b76f27a`. `programFlowContext` keeps ONE tag field per record (`tags.set(variant.record, decl.tagField)`): the last union wins, and the tag of the other one is looked up as a field. The exception takes the whole program with it.
+
+## Read first
+- `packages/tsir/src/flows.ts`: `variantTag`, `slotOf`, `programFlowContext`
+- `packages/front/src/types/context.ts`: `variantTagFields`, which keeps every tag field of a record
+
+## Instructions
+1. Red first: the program above, both orders of the declarations, named unions, and the two unions in two modules.
+2. Keep the set of the tag fields of a record. A name that is a tag of one union and a field of the record stays a field of it.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/two-tag-fields.test.ts` → exit 0, red before the fix
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The Lean types of the two unions: they are two shapes already (T-P6-295).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
