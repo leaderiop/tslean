@@ -170,17 +170,24 @@ or a constant. For a member of a declared union that record is the union's varia
 
 The declarations decide it, not their order:
 
-- A member of several declared unions is a variant of the first in the source that maps. A member
-  is compared as a checker type, so a type literal of the same shape in another union does not
-  take it.
-- The records of a union's variants are chosen before its fields map. A field of one member that
-  names another, or the member itself, is at the variant: `type Fork = { k: "fork"; left: Leaf }`
-  with `type Tree = Fork | Leaf` holds the variant of `Leaf`, and `type A = { k: "a"; next?: A }`
-  is admitted when a declared union has the member `A`.
+- A member of several declared unions is a variant of the first in the source that is not
+  refused. The order of the unions decides this, and nothing else. A member is compared as a
+  checker type, so a type literal of the same shape in another union does not take it.
+- The name of every declared union and the records of its variants are chosen before any alias or
+  interface of the module maps. They depend on the alias and the tags alone. So whatever names a
+  member or the union refers to that declaration, wherever the union is declared: a list
+  (`type Forest = { trees: readonly Tree[] }`), another member
+  (`type Fork = { k: "fork"; left: Leaf }` with `type Tree = Fork | Leaf`), an object that a member
+  holds, and the member itself (`type A = { k: "a"; next?: A }` is admitted when a declared union
+  has the member `A`).
+- When two tags of a union spell one name (`"a"` and `"A"`), the first the alias spells keeps the
+  readable one; members that one type of the alias brings (`Exclude<U, A>`) come from
+  the last tag in code-unit order.
 - An object type that no declaration names, with the fields of a variant or of one interface, is
   that declaration, also when it is mapped before it or inside it.
 
-A union that is refused has no variants: its members are records of their own, with the tag.
+A union that is refused has no variants: its members are records of their own, with the tag, or
+variants of the next declared union that has them. A later use of it is refused with the same cause.
 
 ## What refuses
 

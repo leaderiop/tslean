@@ -85,7 +85,7 @@ describe("T-P6-237 an alias of a type of `effect`", () => {
     const { outcomes } = await extracted()
     const codes = (name: string) => outcomes.find((o) => o.decl === `v:${DIR}/refused.ts#${name}`)
     expect(codes("mixed")).toMatchObject({ status: "refused", codes: ["TSL-E401"] })
-    expect(codes("mixedResult")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
+    expect(codes("mixedResult")).toMatchObject({ status: "refused", codes: ["TSL-E401"] })
     expect(codes("beside")).toMatchObject({ status: "refused", codes: ["TSL-E401"] })
     expect(codes("half")).toMatchObject({ status: "refused", codes: ["TSL-E401"] })
     expect(codes("two")).toMatchObject({ status: "refused", codes: ["TSL-E103"] })

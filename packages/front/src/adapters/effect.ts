@@ -635,7 +635,7 @@ const EFFECT_UNIONS: readonly { readonly model: LibModelId; readonly module: str
 /** The `Result` or the `Option` a union is, given by its members without the nils: exactly the two members `effect` declares for it,
  * of the same channels. The members decide it, never the name the type is reached by: the checker gives the union the alias
  * that named it last (`type OS = Option.Option<string>` is `OS`, and `OS | undefined` is no alias). */
-function effectUnionOf(ctx: TypeMapContext, members: readonly CheckerType[]): { readonly model: LibModelId; readonly channels: readonly CheckerType[] } | undefined {
+export function effectUnionOf(ctx: TypeMapContext, members: readonly CheckerType[]): { readonly model: LibModelId; readonly channels: readonly CheckerType[] } | undefined {
   if (members.length !== 2) return undefined
   const names = members.map((member) => factsOf(ctx.adapter, member).name)
   for (const union of EFFECT_UNIONS) {

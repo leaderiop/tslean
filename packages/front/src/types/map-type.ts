@@ -5,8 +5,9 @@ import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } 
 import type { Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { refuse } from "../diagnostics.ts"
+import { spanOf } from "../span.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
-import { dataClassOfType, mapEffectType, mapEffectUnion } from "../adapters/effect.ts"
+import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from "../adapters/effect.ts"
 import { caches, checkpointTypeMap, declareType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
@@ -290,8 +291,8 @@ function splitNils(ctx: TypeMapContext, given: readonly CheckerType[]): { readon
 /** A type alias of the module whose type is a union of object types, beside nils or not (T-P6-154). */
 interface UnionAlias {
   readonly name: string
-  /** Its place among the union aliases of the module, in source order. */
-  readonly rank: number
+  /** The members of its union that are no nil, in the checker's order. */
+  readonly members: readonly CheckerType[]
   /** The type node the alias names. */
   readonly target: Node
   readonly nilable: boolean
@@ -304,10 +305,10 @@ const unionAliasesOf = new WeakMap<TypeMapContext, ReadonlyMap<string, readonly 
 
 /** The identity of a union's members without the nils: their checker type ids, in no order. `undefined` unless there are two or
  * more and each is an object type: no other union has a declaration that an alias names. */
-function membersKey(ctx: TypeMapContext, parts: readonly CheckerType[]): { readonly key: string; readonly nilable: boolean } | undefined {
+function membersKey(ctx: TypeMapContext, parts: readonly CheckerType[]): { readonly key: string; readonly nilable: boolean; readonly rest: readonly CheckerType[] } | undefined {
   const { rest, none } = splitNils(ctx, parts)
   if (rest.length < 2 || !rest.every((part) => ctx.adapter.typeFacts(part).has("object"))) return undefined
-  return { key: rest.map((part) => ctx.adapter.typeId(part)).sort((a, b) => a - b).join(), nilable: none !== undefined }
+  return { key: rest.map((part) => ctx.adapter.typeId(part)).sort((a, b) => a - b).join(), nilable: none !== undefined, rest }
 }
 
 /** The union aliases of the module by their members, read once. A panic refuses the declaration being mapped (`certain`), as a
@@ -318,7 +319,6 @@ function unionAliases(ctx: TypeMapContext): ReadonlyMap<string, readonly UnionAl
   const known = unionAliasesOf.get(ctx)
   if (known !== undefined) return known
   const table = new Map<string, UnionAlias[]>()
-  let rank = 0
   for (const statement of ctx.sourceFile.statements ?? []) {
     if (statement.kind !== SyntaxKind.TypeAliasDeclaration) continue
     const { name: nameNode, type: target } = statement as unknown as TypeAliasDeclaration
@@ -327,20 +327,22 @@ function unionAliases(ctx: TypeMapContext): ReadonlyMap<string, readonly UnionAl
     if (!caches(ctx).namedAliases.has(name)) continue
     const type = certain(() => ctx.adapter.typeAt(target))
     const members = type === undefined ? undefined : membersKey(ctx, certain(() => ctx.adapter.unionParts(type)))
-    if (members !== undefined) table.set(members.key, [...(table.get(members.key) ?? []), { name, rank: rank++, target, nilable: members.nilable }])
+    if (members !== undefined) table.set(members.key, [...(table.get(members.key) ?? []), { name, members: members.rest, target, nilable: members.nilable }])
   }
   unionAliasesOf.set(ctx, table)
   return table
 }
 
+/** The nodes a union alias spells, through unions and parentheses, in source order: each is a member, or a type with several. */
+const memberNodesOf = (node: Node): readonly Node[] =>
+  node.kind === SyntaxKind.UnionType ? (node as UnionTypeNode).types.flatMap(memberNodesOf)
+  : node.kind === SyntaxKind.ParenthesizedType ? memberNodesOf((node as unknown as { readonly type: Node }).type)
+  : [node]
+
 /** Whether the target of a union alias spells the members: no one node of it, through unions and parentheses, already holds them
  * all, as `U` does in `U | undefined`, and as `Maybe<U>` and `NonNullable<M>` do. */
 function spellsMembers(ctx: TypeMapContext, target: Node, key: string): boolean {
-  const leaves = (node: Node): readonly Node[] =>
-    node.kind === SyntaxKind.UnionType ? (node as UnionTypeNode).types.flatMap(leaves)
-    : node.kind === SyntaxKind.ParenthesizedType ? leaves((node as unknown as { readonly type: Node }).type)
-    : [node]
-  return !leaves(target).some((node) => {
+  return !memberNodesOf(target).some((node) => {
     const leaf = certain(() => ctx.adapter.typeAt(node))
     return leaf !== undefined && membersKey(ctx, certain(() => ctx.adapter.unionParts(leaf)))?.key === key
   })
@@ -367,45 +369,64 @@ function declaringAlias(ctx: TypeMapContext, key: string): UnionAlias | undefine
   return named.find((alias) => !alias.nilable) ?? named[0]!
 }
 
-/** The declared unions of a module by each of their members' type ids, in source order: a function of the source alone, as
- * {@link unionAliases} is. */
-const unionsByMember = new WeakMap<TypeMapContext, ReadonlyMap<number, readonly string[]>>()
-
-/** The names of the declared unions the type is a member of, in source order. */
-function unionsOfMember(ctx: TypeMapContext, type: CheckerType): readonly string[] {
-  const aliases = unionAliases(ctx)
-  if (aliases === undefined) return []
-  let table = unionsByMember.get(ctx)
-  if (table === undefined) {
-    const found = new Map<number, string[]>()
-    const declaring = [...aliases.keys()].map((key) => ({ key, alias: declaringAlias(ctx, key)! }))
-    for (const { key, alias } of declaring.sort((a, b) => a.alias.rank - b.alias.rank)) {
-      for (const member of key.split(",").map(Number)) found.set(member, [...(found.get(member) ?? []), alias.name])
+/** Chooses the declaration of the union that the alias `alias` of the module declares, and the record of each of its variants,
+ * before any alias or interface of the module maps (T-P6-208), as the names of the interfaces are. They depend on the alias and
+ * the tags alone, so a field that names the union or a member of it refers to the declaration it will be, wherever the union is
+ * declared and whatever is in flight. Nothing is chosen for an alias that declares no union, or one that is no tagged union the
+ * mapper declares: a union of the library, records without a tag, or members whose tag the checker does not show. */
+export function chooseVariants(ctx: TypeMapContext, alias: string, id: TypeId, at: Node): void {
+  const [key] = [...(unionAliases(ctx) ?? [])].find(([, aliases]) => aliases.some((one) => one.name === alias)) ?? []
+  const declaring = key === undefined ? undefined : declaringAlias(ctx, key)
+  if (declaring?.name !== alias) return
+  const { members, target } = declaring
+  if (effectUnionOf(ctx, members) !== undefined) return
+  for (const tagField of discriminantCandidates(ctx, members).candidates) {
+    const found = memberTags(ctx, members, tagField, () => undefined)
+    if (found === undefined) continue
+    caches(ctx).ids.set(alias, id)
+    // An earlier pass refused it after a type was at one of its variants, or after it took the name of another's: it has none.
+    if (caches(ctx).unclaimableUnions.has(id)) return
+    const tagOf = new Map(members.map((member, index) => [ctx.adapter.typeId(member), found[index]!]))
+    const records = new Map<TsirTag, { readonly id: TypeId; readonly name: string }>()
+    for (const tag of spelledTags(ctx, target, tagOf)) {
+      // The name may be free after all: the union that took it is one of these, and may be refused.
+      if (caches(ctx).reservedNames.has(`${alias}${capitalize(variantName(tag))}`)) {
+        for (const earlier of caches(ctx).chosenVariants.keys()) caches(ctx).claimedUnions.add(caches(ctx).ids.get(earlier)!)
+      }
+      const identity = namedVariantIdentity(ctx, alias, id, tag, at)
+      // The union is refused with it when it maps.
+      if (isDiagnostic(identity)) return
+      records.set(tag, identity)
     }
-    unionsByMember.set(ctx, (table = found))
+    caches(ctx).chosenVariants.set(alias, { tagField, records })
+    for (const [member, tag] of tagOf) {
+      caches(ctx).variantRecords.set(member, [...(caches(ctx).variantRecords.get(member) ?? []), { union: id, record: records.get(tag)!.id }])
+    }
+    return
   }
-  return table.get(ctx.adapter.typeId(type)) ?? []
+}
+
+/** The tags of a union in the order its alias spells the members, so that of two tags that spell one name (`b` and `B`) the first
+ * in the source keeps it. A node with several members (`Exclude<U, A>`, another alias) gives theirs from the last in code-unit
+ * order (`a` before `A`): the checker's order may depend on their names or places. */
+function spelledTags(ctx: TypeMapContext, target: Node, tagOf: ReadonlyMap<number, TsirTag>): readonly TsirTag[] {
+  return [...new Set(memberNodesOf(target).flatMap((node) => {
+    const spelled = certain(() => ctx.adapter.typeAt(node))
+    const tags = spelled === undefined ? [] : splitNils(ctx, certain(() => ctx.adapter.unionParts(spelled))).rest.flatMap((part) => tagOf.get(ctx.adapter.typeId(part)) ?? [])
+    return tags.sort((a, b) => (a < b ? 1 : -1))
+  }))]
 }
 
 /** The variant record of an object type that is a member of a union the module declares (T-P6-208): that of the first such
- * union, in source order, that maps. The declarations decide it, never the way or the moment the type is reached: a union the
- * collection has not mapped yet is mapped first, and one in flight has chosen the records of its members already, so an alias,
- * a field of another member and a value of the type are at one record. `undefined` when no declared union has the member. */
+ * union, in source order, that the collection does not refuse. The declarations decide it, never their order, nor the way or
+ * the moment the type is reached: every record was chosen before a field mapped ({@link chooseVariants}), and a union refused
+ * after a member was read as its variant runs the collection again without it (`claimedUnions`). So an alias, a field and a
+ * value of the type are at one record. `undefined` when no declared union has the member. */
 export function declaredVariantOf(ctx: TypeMapContext, type: CheckerType): TypeId | undefined {
-  for (const name of unionsOfMember(ctx, type)) {
-    const pending = [...caches(ctx).pendingUnionAliases].find(([id]) => idName(id) === name)
-    if (pending !== undefined) {
-      caches(ctx).pendingUnionAliases.delete(pending[0])
-      pending[1]()
-    }
-    const union = caches(ctx).ids.get(name)
-    if (union === undefined || caches(ctx).unclaimableUnions.has(union)) continue
-    const record = caches(ctx).variantRecords.get(ctx.adapter.typeId(type))?.get(union)
-    if (record === undefined) continue
-    caches(ctx).claimedUnions.add(union)
-    return record
-  }
-  return undefined
+  const variants = caches(ctx).variantRecords.get(ctx.adapter.typeId(type)) ?? []
+  const own = variants.find(({ union }) => caches(ctx).ids.get(idName(union)) === union)
+  if (own !== undefined) caches(ctx).claimedUnions.add(own.union)
+  return own?.record
 }
 
 /** A union, given by its members, whose members without the nils are those of the alias `union`: the declaration of that alias
@@ -413,8 +434,10 @@ export function declaredVariantOf(ctx: TypeMapContext, type: CheckerType): TypeI
 export function mapNamedUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number, union: string): TsirType | Diagnostic {
   const declared = caches(ctx).ids.get(union)
   if (declared === undefined) {
-    // A declaration the collection refused (a cycle through a `Map`, `TSL-E109`) or set aside is not in `ids`: its union is refused
-    // with it, never declared again.
+    // A declaration the collection refused (a field, a cycle through a `Map`, `TSL-E109`) or set aside is not in `ids`: its union is
+    // refused with it, never declared again, as its members are at records of their own.
+    const unmapped = caches(ctx).refusedUnions.get(union)
+    if (unmapped !== undefined) return { ...unmapped, span: spanOf(at, ctx.sourceFile, ctx.repoRoot) }
     const refused = caches(ctx).aliases.get(union)
     return refused !== undefined && isDiagnostic(refused) ? refused : mapUnion(ctx, parts, at, depth, union)
   }
@@ -893,6 +916,20 @@ function noteClassMembers(ctx: TypeMapContext, union: TypeId, tags: readonly Tsi
   }
 }
 
+/** The tag of each member of a union at `tagField`, or `undefined` unless every member has its own literal and all are of one kind
+ * (all strings or all booleans, T-P6-14). `hidden` gives the tag of a member whose property table does not show it. */
+function memberTags(ctx: TypeMapContext, members: readonly CheckerType[], tagField: string, hidden: (member: CheckerType) => TsirTag | undefined): readonly TsirTag[] | undefined {
+  const tags: TsirTag[] = []
+  for (const member of members) {
+    const props = certain(() => ctx.adapter.properties(member))
+    const tagSymbol = props.find((p) => ctx.adapter.symbolName(p) === tagField)
+    const tag = (tagSymbol === undefined ? undefined : tagOfSymbol(ctx, tagSymbol)) ?? hidden(member)
+    if (tag === undefined || tags.includes(tag) || (tags.length > 0 && typeof tags[0] !== typeof tag)) return undefined
+    tags.push(tag)
+  }
+  return tags
+}
+
 function mapDiscriminatedUnion(
   ctx: TypeMapContext,
   members: readonly CheckerType[],
@@ -905,34 +942,23 @@ function mapDiscriminatedUnion(
     return typeDiagnostic(ctx, "TSL-E103", at, "union without members")
   }
   const discriminant = discriminantCandidates(ctx, members)
-  for (const tagField of discriminant.candidates) {
+  // The tag field and the records a declared union's collection chose for it (T-P6-208).
+  const chosen = union === undefined ? undefined : caches(ctx).chosenVariants.get(union)
+  for (const tagField of chosen === undefined ? discriminant.candidates : [chosen.tagField]) {
     // Pass 1 — tag scan only: every member must carry a unique literal tag of
     // one kind (all strings or all booleans, T-P6-14). Knowing the union is discriminable BEFORE mapping fields
     // lets the union's own name pre-register, so a member field that
     // references the union itself (Matcher.matcher, Predicate.predicates)
     // maps to the self ref instead of re-expanding (T-P1-15): its members are
     // the union's (`declaredUnionOf`).
-    const tagValues: TsirTag[] = []
-    for (const member of members) {
-      const props = certain(() => ctx.adapter.properties(member))
-      const tagSymbol = props.find((p) => ctx.adapter.symbolName(p) === tagField)
-      let tagValue: TsirTag | undefined
-      if (tagSymbol !== undefined) tagValue = tagOfSymbol(ctx, tagSymbol)
-      if (tagValue === undefined) {
-        // Schema-wrapper members hide the tag from the property table: read
-        // it from the declaration text (T-P1-17).
-        const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
-        const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()
-        const shape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
-        tagValue = shape?.tag
-      }
-      if (tagValue === undefined || tagValues.includes(tagValue) || (tagValues.length > 0 && typeof tagValues[0] !== typeof tagValue)) {
-        tagValues.length = 0
-        break
-      }
-      tagValues.push(tagValue)
-    }
-    if (tagValues.length === 0) continue
+    const tagValues = memberTags(ctx, members, tagField, (member) => {
+      // Schema-wrapper members hide the tag from the property table: read
+      // it from the declaration text (T-P1-17).
+      const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
+      const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()
+      return memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)?.tag
+    })
+    if (tagValues === undefined) continue
 
     const name = union ?? synthesizedName("Union", tagValues.map(variantName))
     // A NAMED union (an alias) has its declaration name, hence its id, before
@@ -946,22 +972,6 @@ function mapDiscriminatedUnion(
     // the union then fails to map, none of that may survive.
     const preRegistration = checkpointTypeMap(ctx)
     if (namedId !== undefined) caches(ctx).ids.set(name, namedId)
-
-    // The records of a named union's variants are chosen before any field maps, as its own name is (T-P6-208): a member
-    // that a field refers to is the variant it will be. The names depend on the union and the tag alone.
-    const chosen: { readonly id: TypeId; readonly name: string }[] = []
-    if (namedId !== undefined) {
-      for (const [index, member] of members.entries()) {
-        const identity = namedVariantIdentity(ctx, name, namedId, tagValues[index]!, at)
-        if (isDiagnostic(identity)) {
-          rollbackTypeMap(ctx, preRegistration)
-          return identity
-        }
-        chosen.push(identity)
-        const memberId = ctx.adapter.typeId(member)
-        caches(ctx).variantRecords.set(memberId, new Map([...(caches(ctx).variantRecords.get(memberId) ?? []), [namedId, identity.id]]))
-      }
-    }
 
     // Pass 2 — fields, with the self ref already registered. A member whose
     // checker property table hides its fields (schema wrappers) falls back
@@ -1019,11 +1029,10 @@ function mapDiscriminatedUnion(
             break
           }
           const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
-          if (propType === undefined) {
-            usable = false
-            break
-          }
-          const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
+          const mapped =
+            propType === undefined
+              ? typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
+              : mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
           if (isDiagnostic(mapped)) {
             usable = false
             memberFailure = { ...mapped, message: `union ${name} is refused, member ${memberTag}, field ${fieldName}: ${mapped.message}` }
@@ -1040,7 +1049,7 @@ function mapDiscriminatedUnion(
         break
       }
       const tagValue = memberTag
-      const variantRecord = chosen[memberIndex] ?? variantRecordIdentity(ctx, union, namedId, tagValue, fields, at)
+      const variantRecord = chosen?.records.get(tagValue) ?? variantRecordIdentity(ctx, union, namedId, tagValue, fields, at)
       if (isDiagnostic(variantRecord)) {
         rollbackTypeMap(ctx, preRegistration)
         return variantRecord

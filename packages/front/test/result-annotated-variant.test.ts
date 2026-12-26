@@ -1,4 +1,6 @@
-import { resolve } from "node:path"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram, extractTypeValid } from "../src/extract.ts"
@@ -29,6 +31,7 @@ const fixture = memoInTests(async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return {
     modules: new Map(program.modules.map((m) => [m.path.slice(DIR.length + 1), m])),
+    diagnostics: program.diagnostics,
     refused: outcomes.filter((o) => o.codes.length > 0).map((o) => `${o.decl.slice(o.decl.lastIndexOf("/") + 1)} ${o.codes.join()}`),
   }
 })
@@ -122,13 +125,122 @@ describe("a type is at one record (T-P6-208)", () => {
     expect((await fixture()).refused).toContain("data-class.ts#message TSL-E401")
   })
 
+  /** Modules by their declarations: each is extracted with the declarations in every order that keeps the order of the unions, which
+   * decides the union of a shared member. `records` is where each type is, whatever the order; a type not listed is refused. */
+  const ORDERS: readonly { readonly name: string; readonly types: Readonly<Record<string, string>>; readonly records: Readonly<Record<string, string>> }[] = [
+    {
+      name: "a list of the union",
+      types: { Forest: "{ readonly trees: readonly Tree[] }", Leaf: '{ readonly k: "leaf"; readonly n: number }', Fork: '{ readonly k: "fork"; readonly left: Leaf }', Tree: "Fork | Leaf" },
+      records: { Forest: "RecordTrees-…", Leaf: "TreeLeaf", Fork: "TreeFork", Tree: "Tree" },
+    },
+    {
+      name: "an object that a member holds, with another member in it",
+      types: { Kids: "{ readonly kids: readonly Leaf[]; readonly label: string }", Tree: "Leaf | Branch", Branch: '{ readonly k: "b"; readonly node: Kids }', Leaf: '{ readonly k: "l"; readonly n: number }' },
+      records: { Kids: "RecordKidsLabel-…", Tree: "Tree", Branch: "TreeB", Leaf: "TreeL" },
+    },
+    {
+      name: "the same in a type literal",
+      types: { Doc: "{ readonly head: { readonly first: Leaf } }", Tree: "Leaf | Branch", Branch: '{ readonly k: "b"; readonly doc: Doc }', Leaf: '{ readonly k: "l"; readonly n: number }' },
+      records: { Doc: "RecordHead-…", Tree: "Tree", Branch: "TreeB", Leaf: "TreeL" },
+    },
+    {
+      name: "an object that a member holds, with the union in it",
+      types: { Spot: "{ readonly of: Tree }", Tree: "Leaf | Pin", Pin: '{ readonly k: "p"; readonly spot: Spot }', Leaf: '{ readonly k: "l"; readonly n: number }' },
+      records: { Spot: "RecordOf-…", Tree: "Tree", Pin: "TreeP", Leaf: "TreeL" },
+    },
+    {
+      name: "an object between two unions",
+      types: { Step: '{ readonly k: "step"; readonly n: number }', Move: '{ readonly k: "move"; readonly by: { readonly step: Step } }', Action: 'Move | { readonly k: "stop" }', Plan: 'Step | Move | { readonly k: "none" }' },
+      records: { Step: "PlanStep", Move: "ActionMove", Action: "Action", Plan: "Plan" },
+    },
+    {
+      name: "a union that takes its members from another",
+      types: { Held: "{ readonly a: A }", A: '{ readonly k: "a"; readonly n: number }', Some: 'Exclude<Every, { readonly k: "c" }>', Every: 'A | { readonly k: "b"; readonly held: Held } | { readonly k: "c" }' },
+      records: { Held: "RecordA-…", A: "SomeA", Some: "Some", Every: "Every" },
+    },
+    {
+      name: "a member of a union refused for a field, and of the next",
+      types: { Held: "{ readonly a: A }", Lists: "readonly Bad[]", A: '{ readonly k: "a"; readonly n: number }', Bad: 'A | { readonly k: "x"; readonly s: symbol }', Good: 'A | { readonly k: "g"; readonly held: Held }' },
+      records: { Held: "RecordA-…", A: "GoodA", Good: "Good" },
+    },
+    {
+      name: "a member of a union refused for a cycle, and of the next",
+      types: { Lists: "readonly Bad[]", A: '{ readonly k: "a"; readonly n: number }', Bad: 'A | { readonly k: "x"; readonly m: ReadonlyMap<string, Bad> }', Good: 'A | { readonly k: "g" }' },
+      records: { A: "GoodA", Good: "Good" },
+    },
+    {
+      name: "two tags that spell one name",
+      types: { Lower: '{ readonly k: "a"; readonly n: number }', Upper: '{ readonly k: "A"; readonly s: string }', Both: "Lower | Upper", Turned: 'Exclude<Upper | Lower | { readonly k: "c" }, { readonly k: "b" }>' },
+      records: { Lower: "BothA", Upper: "BothA-…", Both: "Both", Turned: "Turned" },
+    },
+    {
+      name: "the same, in a union that takes them from another",
+      types: { Big: '{ readonly k: "A"; readonly s: string }', Small: '{ readonly k: "a"; readonly n: number }', Turned: 'Exclude<Both, { readonly k: "c" }>', Both: 'Big | Small | { readonly k: "c" }' },
+      records: { Small: "TurnedA", Big: "TurnedA-…", Turned: "Turned", Both: "Both" },
+    },
+    {
+      name: "an alias that adds a nil to a union names no variant",
+      types: { T: "Pair | undefined", Pair: '{ readonly k: "rA" } | { readonly k: "b" }', TR: 'A | { readonly k: "c" }', A: '{ readonly k: "a"; readonly n: number }' },
+      records: { T: "Pair?", Pair: "Pair", TR: "TR", A: "TRA" },
+    },
+    {
+      name: "an instantiation that holds a refused union",
+      types: { A: '{ readonly k: "a"; readonly v: Box<Bad> }', Bad: 'A | { readonly k: "x"; readonly m: ReadonlyMap<string, Bad> }', Plain: "{ readonly n: number }", "Box<T>": "{ readonly v: T }" },
+      records: { Plain: "RecordN-…" },
+    },
+  ]
+
+  /** Every order of `names` that keeps the order of those that `kept` holds. */
+  function orders(names: readonly string[], kept: ReadonlySet<string>): readonly (readonly string[])[] {
+    if (names.length === 0) return [[]]
+    const first = names.find((name) => kept.has(name))
+    return names.filter((name) => !kept.has(name) || name === first).flatMap((name) => orders(names.filter((other) => other !== name), kept).map((rest) => [name, ...rest]))
+  }
+
+  it("in every order of the declarations, a parameter and a result are at one record, the variant of the first union with the member", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-one-record-"))
+    try {
+      const files: { readonly file: string; readonly row: (typeof ORDERS)[number] }[] = []
+      for (const [index, row] of ORDERS.entries()) {
+        const names = Object.keys(row.types)
+        const unions = new Set(names.filter((name) => / \| |^Exclude</.test(row.types[name]!)))
+        for (const [place, order] of orders(names, unions).entries()) {
+          const file = `r${index}o${place}.ts`
+          const uses = names.filter((name) => !name.includes("<")).map((name) => `export function of${name}(x: ${name}): ${name} { return x }`)
+          writeFileSync(join(dir, file), [...order.map((name) => (name.includes("<") ? `interface ${name} ${row.types[name]}` : `type ${name} = ${row.types[name]}`)), ...uses].join("\n"))
+          files.push({ file, row })
+        }
+      }
+      expect(files).toHaveLength(5 * 24 + 5 * 12 + 60 + 4)
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", types: [] }, files: files.map(({ file }) => file) }))
+      const { program, outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const modules = new Map(program.modules.map((m) => [m.path, m]))
+      for (const { file, row } of files) {
+        const module = modules.get(file)!
+        const at = `${row.name}: ${file}`
+        for (const f of module.functions) expect(f.result, `${at} ${f.name}`).toEqual(f.params[0]!.type)
+        expect(Object.fromEntries(module.functions.map((f) => [f.name.slice(2), shown(f.result)])), at).toEqual(row.records)
+        const refused = outcomes.filter((o) => o.decl.startsWith(`t:${file}#`) && o.codes.length > 0).map((o) => o.decl.slice(o.decl.indexOf("#") + 1))
+        expect(refused.sort(), at).toEqual(Object.keys(row.types).filter((name) => !name.includes("<") && !(name in row.records)).sort())
+        const ids = new Set<string>(module.types.map((t) => t.id))
+        expect([...JSON.stringify([module.types, module.functions]).matchAll(/"k":"ref","decl":"([^"]+)"/g)].map((m) => m[1]!).filter((id) => !ids.has(id)), at).toEqual([])
+        declared(module)
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("a refused union has no variants, and an accessor is refused in a member of a union as in any record", async () => {
     const module = await moduleOf("refused.ts")
-    expect(signatures(module)).toEqual({ kept: "RecordKN-… -> RecordKN-…", shaped: "RecordAt-… -> RecordKN-…" })
+    expect(signatures(module)).toEqual({ kept: "RecordKN-… -> RecordKN-…", shaped: "RecordAt-… -> RecordKN-…", cell: "Cell__num -> num" })
     expect(declared(module)["RecordAt-…"]).toBe("at: RecordKN-…")
     expect(signatures(await moduleOf("refused-member.ts"))).toEqual({ kept: "RecordKN-… -> RecordKN-…" })
     // The alias `Got` is not refused: a literal with a member that is no property is mapped where it is used.
-    expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#bad TSL-E109", "refused.ts#got TSL-E310", "refused.ts#lone TSL-E310"])
+    expect((await fixture()).refused.filter((r) => r.startsWith("refused")).sort()).toEqual(["refused-member.ts#Bad TSL-E109", "refused.ts#Bad TSL-E109", "refused.ts#Cells TSL-E102", "refused.ts#HoldsCells TSL-E102", "refused.ts#bad TSL-E109", "refused.ts#cells TSL-E102", "refused.ts#got TSL-E310", "refused.ts#lone TSL-E310"])
+    // A use of a refused union is refused where it is written, with the union's own cause.
+    const cells = (await fixture()).diagnostics.filter((d) => d.span.file.endsWith("/refused.ts") && d.code === "TSL-E102").map((d) => `${d.span.line} ${d.message.slice(0, d.message.indexOf(", member"))}`)
+    expect(cells.sort()).toEqual(["17 union Cells is refused", "18 interface HoldsCells is refused, field cells: union Cells is refused", "20 union Cells is refused"])
   })
 
   it("whichever read of the collection panics, once, no record is at a declaration that is set aside", async () => {

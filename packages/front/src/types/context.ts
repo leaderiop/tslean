@@ -271,9 +271,8 @@ class TypeMapCaches {
    * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
    * and is never mapped around the hole. Empty unless a panic was contained, so the hot path reads nothing extra. */
   readonly unreadable: Set<string> = new JournaledSet<string>(this.#journal)
-  /** Names a named union in flight chose for its variant records before registering them (T-P2-51): a union, or an enum,
-   * mapped while it is in flight (a field of a later variant) must not choose one of them. A refused union's reservations
-   * are rolled back with it. */
+  /** Names chosen for the variant records of a named union before it registers them (T-P2-51): another union, or an enum, mapped
+   * in between must not choose one of them. */
   readonly reservedNames: Set<string> = new JournaledSet<string>(this.#journal)
   /** The admitted record classes (T-P6-05): the record's id `t:<file>#<Class>` → the class name and the keys of its readonly
    * fields, the only members the record holds (a method is the function `Class.method` over `self`). */
@@ -295,12 +294,12 @@ class TypeMapCaches {
   /** The registered declarations of recursive generic instantiations (T-P0-31): checker type id → declaration id, so a
    * later mention of the same instantiation is a `ref`, never a second expansion. */
   readonly instances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
-  /** The union aliases the alias pass of `collectTypeDecls` has not mapped yet, in declaration order, each with the step
-   * that maps it (T-P2-77). An object type that is a member of one maps it first (`declaredVariantOf`, T-P6-208), so the
-   * record of a member does not depend on whether its union is declared before or after the use. Keyed by declaration id.
-   * Empty outside the alias pass. */
-  readonly pendingUnionAliases: Map<TypeId, () => void> =
-    new JournaledMap<TypeId, () => void>(this.#journal)
+  /** What the collection chose for each tagged union an alias of the module declares, by the alias's name, before any field maps
+   * (T-P6-208): the tag field, and the record of the variant of each tag (`chooseVariants`). */
+  readonly chosenVariants: Map<string, { readonly tagField: string; readonly records: ReadonlyMap<TsirTag, { readonly id: TypeId; readonly name: string }> }> = new JournaledMap(this.#journal)
+  /** The refusal of each alias that did not map, by its name (T-P6-208). A later use of the union it declares is refused with it,
+   * never mapped again: its members have no variant. */
+  readonly refusedUnions: Map<string, Diagnostic> = new JournaledMap<string, Diagnostic>(this.#journal)
   /** The records that their fields alone decided, by id, and whether each is an instantiation of a generic interface, which
    * is a union's variant but never another interface (T-P6-208). A later declaration may have the same fields
    * (`unsettledRecords`). */
@@ -309,7 +308,8 @@ class TypeMapCaches {
    * variant of a union it kept, or the interface, with the same fields. It is refused in no later pass: it refers to what the
    * record in its place referred to. Not journaled: it outlives the rollback of the pass that found it. */
   readonly settledRecords: Map<TypeId, TypeId> = new Map<TypeId, TypeId>()
-  /** The unions whose variant record an object type has claimed (`variantRecordOf`, T-P2-77). After a collection pass,
+  /** The unions whose variant record an object type has claimed (`variantRecordOf`, T-P2-77), or chosen before a union with
+   * a variant whose name was taken (`chooseVariants`, T-P6-208). After a collection pass,
    * one that the pass refused (positivity, a transitive refusal) makes `collectTypeDecls` run the pass again with it
    * unclaimable. */
   readonly claimedUnions: Set<TypeId> = new JournaledSet<TypeId>(this.#journal)
@@ -323,11 +323,10 @@ class TypeMapCaches {
    * member of the same shape. The symbol, not the type object, keys it: the checker may hand out a distinct type object
    * per acquisition path. */
   readonly memberUnions: Map<number, readonly TypeId[]> = new JournaledMap<number, readonly TypeId[]>(this.#journal)
-  /** The variant record of each member of a named union (T-P6-208): the member's checker type id → the union's id → the
-   * record. Written before the members' fields map, as the union's own name is, so a member met while its union is in
-   * flight has its record (`declaredVariantOf`). An entry of a union the collection refused stays: the union has left
-   * `ids`. */
-  readonly variantRecords: Map<number, ReadonlyMap<TypeId, TypeId>> = new JournaledMap<number, ReadonlyMap<TypeId, TypeId>>(this.#journal)
+  /** The variant record of each member of a declared union (T-P6-208): the member's checker type id → the unions of
+   * `chosenVariants` that have it, in source order, each with the record of its variant. An entry of a union the collection refused
+   * stays: the union has left `ids` (`declaredVariantOf`). */
+  readonly variantRecords: Map<number, readonly { readonly union: TypeId; readonly record: TypeId }[]> = new JournaledMap(this.#journal)
   /** Where each registered declaration comes from (T-P0-27, EL-COMP-005 §2): decl id → its site ({@link noteDeclSite}).
    * Kept beside `decls`, never in a declaration: the mapper compares declarations by content (an instantiation mapped
    * twice, a re-mapped union), and a span is a location, not content. */

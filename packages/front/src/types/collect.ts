@@ -4,7 +4,7 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { declarationGroups } from "@ts-lean/tsir"
 import type { TsirTypeDecl, TsirField, TypeId } from "@ts-lean/tsir"
 import type { ClassDeclaration, EnumDeclaration, InterfaceDeclaration, Node, SourceFile, TypeAliasDeclaration } from "../tsapi.ts"
-import type { SymbolRef, TypeNode } from "../tsapi.ts"
+import type { SymbolRef } from "../tsapi.ts"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "../tsapi.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { dataClassOf, registerDataClassRecord, serviceTable } from "../adapters/effect.ts"
@@ -17,8 +17,7 @@ import { declIdOrRefusal, declRefs, declarationNames, declaredName, exactPropert
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, unsettledRecords } from "./structural.ts"
 import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./classes.ts"
 import type { RecordClassShape } from "./classes.ts"
-import { qualifiedTextOf, schemaConstTextOf } from "./schema.ts"
-import { declaredUnionOf } from "./map-type.ts"
+import { chooseVariants } from "./map-type.ts"
 
 /** Pre-pass: collect the named top-level declarations (interfaces, enums,
  * type aliases, classes) of the mapped files into the context caches, so
@@ -44,7 +43,7 @@ export function collectTypeDecls(
       const collected = collectTypeDeclsOnce(ctx, files, aside, progress)
       // A union refused by this pass after an object type claimed one of its variants (T-P2-77: positivity, a transitive
       // refusal) left that object on a record the checker path no longer gives it: the pass runs again with the union
-      // unclaimable, so the object maps as if the union were never declared, whichever was declared first. Each retry
+      // unclaimable, so the object maps as if the union were never declared (and a name it took is free, T-P6-208), whichever was declared first. Each retry
       // makes at least one more union unclaimable, so the loop ends.
       const refusedClaims = [...caches(ctx).claimedUnions].filter((id) => !caches(ctx).decls.has(id) && !caches(ctx).unclaimableUnions.has(id))
       if (refusedClaims.length > 0) {
@@ -152,19 +151,6 @@ function mergeableEnums(ctx: TypeMapContext, name: string): readonly Node[] {
   return ctx.sourceFiles
     .flatMap((file) => (file.statements ?? []).flatMap((statement) => [statement, ...augmented(statement)]))
     .filter((statement) => statement.kind === SyntaxKind.EnumDeclaration && declarationNames(statement).includes(name))
-}
-
-/** True when an alias target can be a tagged union whose member an object type of another alias may be (T-P2-77): a union
- * type node, or a `typeof X.Type` query (a `Schema.Union` const's type, mapped from its text). */
-function isUnionAliasTarget(ctx: TypeMapContext, target: TypeNode | undefined, name: string): boolean {
-  if (target === undefined) return false
-  if (target.kind === SyntaxKind.UnionType) return true
-  // An alias that takes its members from another type (`Exclude<U, A>`) and declares their union (T-P6-208).
-  const type = certain(() => ctx.adapter.typeAt(target))
-  if (type !== undefined && declaredUnionOf(ctx, certain(() => ctx.adapter.unionParts(type))) === name) return true
-  if (target.kind !== SyntaxKind.TypeQuery) return false
-  const exprText = qualifiedTextOf((target as unknown as { exprName?: Node }).exprName) ?? ""
-  return exprText.endsWith(".Type") && schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))?.startsWith("Schema.Union(") === true
 }
 
 function collectTypeDeclsOnce(
@@ -393,11 +379,18 @@ function collectTypeDeclsOnce(
   // Pass 5 — aliases: the target is mapped once here and cached under the
   // alias name (collection-position refusals surface as diagnostics and
   // cache entries). Aliases are transparent: they never become decls.
-  // A union alias may be mapped EARLIER, on demand, by a member of it that an
-  // alias declared before it uses (`declaredVariantOf`, T-P6-208); its turn
-  // then finds it mapped.
-  const mapAlias = (entry: Gathered): void => {
-    const asking = progress.current
+  // The union an alias declares, and the records of its variants, are chosen
+  // before any of them maps (`chooseVariants`, T-P6-208), so an alias refers
+  // to a union declared after it as to an interface.
+  const refused = new Map<TypeId, Diagnostic>()
+  // A generic alias has no one target (T-P6-13): its body maps at each use, with the use's type arguments
+  // (`namedInstanceRecord`), so mapping it here would only refuse its unbound parameters (TSL-E111) at its declaration.
+  const aliasEntries = gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration))
+  for (const entry of aliasEntries) {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    chooseVariants(ctx, entry.name, entry.id, entry.declaration)
+  }
+  for (const entry of aliasEntries) {
     progress.current = { statement: entry.declaration, file: entry.file }
     // The gathered union is narrowed by the kind guard of the caller.
     const targetNode = (entry.declaration as TypeAliasDeclaration).type
@@ -416,29 +409,19 @@ function collectTypeDeclsOnce(
     }
     // A union alias is a declaration under its own id: its statement is its site (T-P0-27).
     if (caches(ctx).decls.has(entry.id)) noteDeclSite(ctx, entry.id, entry.declaration, true)
-    // Restored only on a normal return: a contained checker panic leaves the culprit current (`collectTypeDecls`).
-    progress.current = asking
-  }
-  const pending = caches(ctx).pendingUnionAliases
-  // A generic alias has no one target (T-P6-13): its body maps at each use, with the use's type arguments
-  // (`namedInstanceRecord`), so mapping it here would only refuse its unbound parameters (TSL-E111) at its declaration.
-  const aliasEntries = gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration))
-  const unionAliases = new Set(aliasEntries.filter((entry) => {
-    progress.current = { statement: entry.declaration, file: entry.file }
-    return isUnionAliasTarget(ctx, (entry.declaration as TypeAliasDeclaration).type, entry.name)
-  }))
-  for (const entry of unionAliases) pending.set(entry.id, () => mapAlias(entry))
-  for (const entry of aliasEntries) {
-    // Already mapped on demand: no longer pending.
-    if (unionAliases.has(entry) && !pending.delete(entry.id)) continue
-    mapAlias(entry)
+    // A union that does not map leaves its name, so whatever maps from here on is refused as it is; what referred to it before
+    // is refused as a dependent below (T-P6-208).
+    if (mapped !== undefined && isDiagnostic(mapped)) {
+      refused.set(entry.id, mapped)
+      caches(ctx).ids.delete(entry.name)
+      caches(ctx).refusedUnions.set(entry.name, mapped)
+    }
   }
 
   // Pass 5 — interfaces: fields map against the (already registered) decl
   // ids, so self-references resolve to refs. A record whose field cannot be
   // mapped is REFUSED as a whole (T-P0-28): emitting it without the field
   // would make every proof about the record a proof about another type.
-  const refused = new Map<TypeId, Diagnostic>()
   const interfaces: Gathered[] = []
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
@@ -587,6 +570,8 @@ function collectTypeDeclsOnce(
   // Publish the refusals: the declaration leaves the decl table and the
   // name resolves to the refusal at every later reference site.
   for (const [name, id] of [...caches(ctx).ids]) if (refused.has(id)) caches(ctx).ids.delete(name)
+  // Nor is an instantiation a reference to it: a later use maps the type again, and is refused by what refused it (T-P6-208).
+  for (const [type, id] of [...caches(ctx).instances]) if (refused.has(id)) caches(ctx).instances.delete(type)
   for (const [id, diagnostic] of refused) {
     retractType(ctx, id)
     const entry = nameOf.get(id)

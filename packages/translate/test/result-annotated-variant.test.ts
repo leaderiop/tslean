@@ -39,6 +39,17 @@ const MEMBERS: Rows = {
   inHolder: [{ p: { m: 8 } }],
 }
 
+const item = { k: "item", n: 2 }
+const HOLDERS: Rows = {
+  ...over("asTree forest asShape group firstKid pin asPlan asAction taken", NUMBERS),
+  firstOf: [{ trees: [] }, { trees: [{ k: "leaf", n: 5 }] }, { trees: [{ k: "fork", left: { k: "leaf", n: 6 } }] }],
+  page: [{ head: { first: item } }],
+  pinned: [{ of: item, at: 1 }, { of: { k: "pin", spot: { of: item, at: 3 } }, at: 1 }],
+}
+
+/** An answer that is not Node's for the argument 3, per table: the control. */
+const CONTROLS = { places: ["asUnion", { k: "a", n: 7 }], members: ["asIts", { k: "o", n: 7 }], holders: ["asTree", { k: "leaf", n: 7 }] } as const
+
 /** The Lean term of a value at a TSIR type. */
 function term(v: unknown, type: TsirType, mod: TsirModule): string {
   switch (type.k) {
@@ -107,6 +118,8 @@ describe("the alias of a union's member is the variant (T-P6-208)", () => {
     ["alias-first.ts", PLACES],
     ["union-first.ts", PLACES],
     ["members.ts", MEMBERS],
+    ["holders-first.ts", HOLDERS],
+    ["holders-last.ts", HOLDERS],
   ])("%s: Node's value, in the real Lean compiler", { timeout: 900000 }, async (file, rows) => {
     const path = `${DIR}/${file}`
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -125,7 +138,7 @@ describe("the alias of a union's member is the variant (T-P6-208)", () => {
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
     // Control: another value is not the answer.
-    const [name, wrong] = file === "members.ts" ? ["asIts", { k: "o", n: 7 }] as const : ["asUnion", { k: "a", n: 7 }] as const
+    const [name, wrong] = CONTROLS[rows === MEMBERS ? "members" : rows === HOLDERS ? "holders" : "places"]
     const rejected = await lean([...text, guard(name, 3, wrong, mod, emitted)].join("\n"), { name: "ResultVariantControl", runTimeoutMs: 600000 })
     expect(rejected.output).toContain("did not evaluate to `true`")
   })

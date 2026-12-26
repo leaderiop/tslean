@@ -727,17 +727,17 @@ export function mapAliasTargetNode(
   alias: string,
 ): TsirType | Diagnostic | undefined {
   // A union of object types is at the declaration of its members, whatever node names it (T-P6-154): `U | undefined`, `Maybe<U>`,
-  // `M & {}` and the type of an Effect `Schema.Union` constant. A union type node that declares the union is mapped below, from its
-  // member nodes.
+  // `M & {}` and the type of an Effect `Schema.Union` constant. The alias that declares the union maps it: from the member nodes
+  // below when it is a union type node, else (`Exclude<U, A>`) from the members.
   const whole = certain(() => ctx.adapter.typeAt(targetNode))
   const parts = whole === undefined ? [] : certain(() => ctx.adapter.unionParts(whole))
   const union = declaredUnionOf(ctx, parts)
-  const declares = targetNode.kind === SyntaxKind.UnionType && union === alias
-  if (union !== undefined && !declares) return mapNamedUnion(ctx, parts, at, depth, union)
+  if (union !== undefined && union !== alias) return mapNamedUnion(ctx, parts, at, depth, union)
+  if (union !== undefined && targetNode.kind !== SyntaxKind.UnionType) return mapUnion(ctx, parts, at, depth, union)
   if (targetNode.kind === SyntaxKind.UnionType || targetNode.kind === SyntaxKind.IntersectionType) {
     const unionNode = targetNode as UnionTypeNode
     const members = typeArgumentsOfNodes(ctx, (targetNode as UnionTypeNode | IntersectionTypeNode).types)
-    if (members === undefined) return undefined
+    if (members === undefined) return union === undefined ? undefined : mapUnion(ctx, parts, at, depth, union)
     if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => ctx.adapter.typeFacts(member).has("union"))) {
       // A member naming another union alias (`QadiError = EvaluationError |
       // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member

@@ -11,3 +11,10 @@ type Got = { readonly k: "g"; get now(): number }
 type Gets = Got | { readonly k: "h" }
 export function got(x: Got): number { return x.now }
 export function lone(x: { readonly n: number; get now(): number }): number { return x.n }
+
+// No declaration names the member, so the first to read it is a function, after its union is refused.
+interface Cell<T> { readonly k: "cell"; readonly v: T }
+type Cells = Cell<number> | { readonly k: "none"; readonly why: symbol }
+interface HoldsCells { readonly cells: Cells }
+export function cell(x: Cell<number>): number { return x.v }
+export function cells(x: Cells): string { return x.k }
