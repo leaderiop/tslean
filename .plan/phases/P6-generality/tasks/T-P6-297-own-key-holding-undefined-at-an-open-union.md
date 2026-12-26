@@ -3,14 +3,15 @@ id: T-P6-297
 title: "An own key that holds `undefined` or `null` is lost where a record flows into a union of records with no tag, so the `in` test gives another answer than Node"
 phase: P6
 lane: front
-status: blocked
+status: claimed
 owner: wf195-impl-T-P6-297
 claimed_at: 2026-12-26T10:55Z
 size: S
 priority: critical-path
-depends_on: [T-P6-293]
+depends_on: []
 human_gate: null
 touches:
+  - "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/test/nil-key-at-open-union.test.ts"
@@ -64,3 +65,6 @@ It type-checks under every strict flag and has no cast. The emitted term is `{ a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-26T16:43Z · orchestrator · blocked → claimed
+- `expected-failures.json` is a shared list now (PROTOCOL §8, append-only files): each fix removes its own key. `depends_on` −= T-P6-293, `touches` += the list. Next: delete the key `T-P6-297`, rebase, hand off for review.

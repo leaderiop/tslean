@@ -42,6 +42,8 @@ export const APPEND_ONLY = [
   "packages/tsir/src/index.ts",
   // D-03 / T-BLT-09: the import block of the ES built-in catalogue's area files (`builtins/es/<area>.ts`).
   "packages/tsir/src/builtins/es/index.ts",
+  // The rows a fix closes: each task removes its own key only (T-P6-309).
+  "packages/translate/test/fixtures/unsound-programs/expected-failures.json",
 ]
 
 /** D-11: deterministic outputs of in-repo generators whose staleness a `pnpm check` gate catches. Listed in
