@@ -16,10 +16,16 @@ touches:
   - "packages/front/test/comments-and-checker-panic.test.ts"
   - "packages/front/test/fixtures/comments-and-checker-panic/**"
   - "fixtures/README.md"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/test/empty-tuple.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - "packages/translate/test/comments-and-checker-panic.test.ts"
+  - "packages/translate/test/fixtures/comments-and-checker-panic/**"
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-421
 ---
 
 # T-P6-326 — `// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker
