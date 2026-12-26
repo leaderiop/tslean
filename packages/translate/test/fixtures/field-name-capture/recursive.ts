@@ -40,6 +40,31 @@ export const late = (n: number): number => {
   const k: Late = { ...leaf, _root_: [leaf, leaf] }
   return k._root_.length * 10 + k.TsLeanCorpus
 }
+/** The own Lean names of the types of `_root_` are names of fields too: a union, an enum and a record that are declared
+ * before this record, and the record itself, whose own name is free. */
+export type Choice = { readonly kind: "p"; readonly n: number } | { readonly kind: "q"; readonly s: string }
+export type Level = "low" | "high"
+export interface OwnNames {
+  readonly TsLeanCorpus: number
+  readonly Union_Choice: number
+  readonly Enum_EnumHighLow: number
+  readonly Record_Tree: number
+  readonly _root_: readonly (readonly [Choice, Level, Tree, readonly OwnNames[]])[]
+}
+export const ownNames = (n: number): number => {
+  const leaf: OwnNames = { TsLeanCorpus: n, Union_Choice: 2, Enum_EnumHighLow: 3, Record_Tree: 4, _root_: [] }
+  const choice: Choice = { kind: "p", n: 1 }
+  const level: Level = "low"
+  const t: Tree = { Option: 1, List: 1, kids: [], text: "" }
+  const o: OwnNames = { ...leaf, _root_: [[choice, level, t, [leaf, leaf]]] }
+  return o._root_.length * 100 + o.TsLeanCorpus + o.Union_Choice + o.Enum_EnumHighLow + o.Record_Tree
+}
+/** The same in a record that is not recursive. */
+export interface OwnName { readonly TsLeanCorpus: number; readonly Union_Choice: number; readonly _root_: Choice }
+export const ownName = (n: number): number => {
+  const o: OwnName = { TsLeanCorpus: n, Union_Choice: 2, _root_: { kind: "p", n: 5 } }
+  return o.TsLeanCorpus + o.Union_Choice + (o._root_.kind === "p" ? o._root_.n * 10 : 0)
+}
 /** The type of its `_root_` is another module's. */
 export interface Abroad { readonly TsLeanCorpus: number; readonly tail?: Abroad; readonly _root_: Other }
 export const abroad = (n: number): number => {

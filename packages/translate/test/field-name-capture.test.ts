@@ -51,6 +51,8 @@ const OF_A_NUMBER: readonly (readonly [string, string, number | boolean, number 
   [RECURSIVE, "rooted", 5, 14],
   [RECURSIVE, "knot", 2, 5],
   [RECURSIVE, "late", 21, 24],
+  [RECURSIVE, "ownNames", 110, 113],
+  [RECURSIVE, "ownName", 53, 56],
   [RECURSIVE, "abroad", 5, 8],
   [RECURSIVE, "group", 54, 57],
   [RECURSIVE, "holds", 0, 7],
@@ -120,11 +122,13 @@ describe("a field that has the name of a type the emission writes (T-P6-242)", (
     expect(written([field("App", n), field(DEFAULT_LEAN_ROOT, n), field("z", n)], "App")).toEqual([`${DEFAULT_LEAN_ROOT} : TsLean.JsNum`, "z : TsLean.JsNum", "App : TsLean.JsNum"])
   })
 
-  it("a reference captured at the root namespace is the own name of a declaration of the module, and rooted for another module's", () => {
+  it("a reference captured at the root namespace is the own name of a declaration of the module, and rooted for another module's or where the own name is captured too", () => {
     const decls = new Map([["t:m.ts#A", { k: "record" } as TsirTypeDecl]])
     const names = { ref: (id: string) => `App.${id.slice(2, 3).toUpperCase()}.Record_${id.at(-1)!}`, site: (id: string) => `Record_${id.at(-1)!}` } as unknown as LeanNames
     const at = (id: string, ...captured: readonly string[]): string => leanType({ k: "ref", decl: id } as TsirType, { names, decls, captured: new Set(captured) })
     expect([at("t:m.ts#A"), at("t:m.ts#A", "App"), at("t:n.ts#B"), at("t:n.ts#B", "App")]).toEqual(["App.M.Record_A", "Record_A", "App.N.Record_B", "_root_.App.N.Record_B"])
+    // One captured name alone leaves the other spelling: the own name is written only where it helps.
+    expect([at("t:m.ts#A", "App", "Record_A"), at("t:m.ts#A", "Record_A"), at("t:m.ts#A", "App", "Record_B")]).toEqual(["_root_.App.M.Record_A", "App.M.Record_A", "Record_A"])
   })
 
   it("no enclosing module captures a type written by its own name: the module declares it, and the guard still sees another module's", { timeout: 60000 }, async () => {

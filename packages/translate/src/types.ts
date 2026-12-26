@@ -78,9 +78,11 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
       if (ctx.refLean !== undefined) return ctx.refLean(type.decl)
       const decl = ctx.decls?.get(type.decl) ?? ctx.program?.get(type.decl)
       const ref = ctx.names.ref(type.decl, decl?.k)
+      if (!isCaptured(ref, ctx.captured) || ctx.decls?.has(type.decl) !== true) return global(ref)
       // A type that is still being declared (a recursive one) is itself a local, which `_root_` does not reach. The
-      // declarations of the module are in scope by their own names.
-      return isCaptured(ref, ctx.captured) && ctx.decls?.has(type.decl) === true ? ctx.names.site(type.decl, decl?.k) : global(ref)
+      // declarations of the module are in scope by their own names, where no field captures that name too.
+      const own = ctx.names.site(type.decl, decl?.k)
+      return isCaptured(own, ctx.captured) ? global(ref) : own
     }
     case "array":
       return `(${global("List")} ${leanType(type.elem, ctx)})`
