@@ -3,7 +3,7 @@ id: T-P6-293
 title: "An external is applied to values the model has already simplified (every fraction is one `frac`, no key order, no -0, no function text), so false equalities are proved"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf202-impl-T-P6-293
 claimed_at: 2026-12-26T10:45Z
 size: M
@@ -177,3 +177,22 @@ T-P6-89 asks whether JavaScript fixes the result from the operands. Nobody asks 
 - Deviations 1 to 5: accepted. Over-refusal (F2, F3) is not covered by them.
 - Checked and found right: written key order through `satisfies`, fractional indent, `null` and `undefined` fields, spreads (`spreadMerge` is refused), numeric enums (no value in the subset), string enums and literal unions, a `Date` beside a number, `Set` and regular expressions as text, literal unions of fractions, chains with a callback, monomorphised callers.
 - Baseline-only: no
+
+### 2026-12-26T15:22Z · wf191-impl-T-P6-293 · in-progress → review
+- Did, by finding:
+  - **F1.** A type table answers the tags a record has as a variant (`TypeTable.variantTags`, `packages/tsir/src/decls.ts`; a table that only resolves ids answers "not known", which is read as lost). `judgeRecord` counts the tag as a key for `json`, `own` and `members`, wherever the record is held: with another field its order is lost, so the call is refused `TSL-E214`. Where the order does not matter (`Object.hasOwn`, a source of `Object.assign`) or the tag is the only key, the type says the key and its value, and both are in the constant's name. In an object literal the tag is fixed with its value and its place; any other key the declaration does not have is lost. Programs (a), (b), (e) and `Object.keys(p)`: refused (`tagOrder`, `tagValue`, `booleanTag`, `tagKeys`, `heldTag` of the front test). (c) and (d): two constants (`sameTag`, `sameOwnTag`), with `sameTagOrder`, `sameHeldTag`, `sameOnlyTag`. Each false theorem fails in real Lean, and holds once the two constants are made one.
+  - The same cause at the target of `Object.assign`: the row read it as `carry`, but the tag becomes an ordinary field of the merged result. New use `merge`: the values are moved, the tag is fixed (`sameMergedTag`).
+  - A variant or a record written where a union or an optional value is held (`JSON.stringify([{ k: "x", v: n }, { k: "y", v: n }] satisfies U[], null, 2)`, `[{ b: n, a: n }, null]`) was refused, although the program fixes all of it. It is judged as written now (check `variant`, `option`).
+  - **F2.** `calls` and `callsOn` carry a check of the answer. A fraction as a key of `groupBy` ends the run (`nonIntegral`), and so does one a replacer answers. `Map.groupBy` reads its key as a value (two arrays are two keys, so an object key is refused), `Object.groupBy` as a text. In `External.lean`, `answered` takes the check, and the comparator check of the sorts is the same function now. `fromGrouped` (`container-of-a-claimed-record`), lost in the first round, is accepted again.
+  - **F3.** A `Map` read as `entries` has its keys read as text and its values moved: `Map<string, { a: number }>` is accepted, a value 0 or a fraction stops nothing, a fraction as a key does.
+  - **F4.** Not extended. The translator has no emission of any external on a tuple receiver (`expr.ts`, `TSL-E500`: "a tuple is a product, not a list"; run again for `p.join()`), so the call would only be refused one step later. The front test pins the refusal (`tuple`).
+  - **F5.** The `args: ["carry"]` mutant is killed by the new `lookup` guard (`has(0.25)` on a map with the key 1). `isRebinding` is deleted: no test can kill its removal, because no update of a local builder loses anything (moved elements, integer indices, primitive keys; the `Date` setters are library calls). A test of `external-operands.test.ts` states that for every rebinding member of `Array`, `Map` and `Set`, so a new row that would need an exception is red.
+- Acceptance: the three files of the first criterion, with `external-operands` and `decls`: exit 0. `node scripts/tsl-census.mjs --corpus generality --check`: exit 0, committed census unchanged. `pnpm check`: deferred to the sentinel (§9.2).
+- Tests: affected front and tsir list (99 files) 8007 passed; affected translate and cli list (93 files) 1611 passed, 1 failed: `container-of-a-claimed-record.test.ts` still expected `fromGrouped` to be refused. Its row is changed and the file passes (5 of 5). Guards, `packages/tsir/test` and `tests/vitest-projects.test.ts`: 61 files, 2478 passed.
+- Check-steps, exit 0: 10, 11, 50, 51, 70, 71 (both), 72 to 77, 79, 80 (both), 81 to 86, 88, 90. `typecheck:packages`, front hygiene, `check-plan`, `--touches-diff T-P6-293`, the three spec checks, `gen-lean-tokens --check`, `gen-loop-examples --check`, `check-lean-axioms TsLean`: exit 0. No generated artifact changes.
+- Mutations: 42 applied by hand to the new code, 36 killed at first. Of the 6 survivors, 4 are killed by added rows (the target of `Object.assign`, three; the answer of a replacer, one). The other 2 were conditions that decide nothing; both are deleted.
+- Tree: 81e644710e0b04344bde17debb9bcf3d63d8774c (before this entry)
+- Deviations: `touches` +`packages/tsir/src/decls.ts`, +`packages/tsir/test/decls.test.ts` (plan commit 303aa698d). No other holder.
+- Found, not of this task: the result of `Object.assign` read by a field at once (`Object.assign({ w: 1 }, { v: n }).w`) does not elaborate, because the constant's result type is a free variable. `main` emits the same; T-P6-241 has it.
+- Baseline-only: no
+- Next: against `main` at 92b264b9e the branch conflicts only in the change histories of `spec/README.md` and `spec/components/008-tsl-diagnostics.md` (append-only, §8: keep both, renumber the revision). T-P6-243 and T-P6-301 were merged after the base of this branch; the suites have not run on the merged tree.
