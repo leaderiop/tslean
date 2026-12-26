@@ -732,6 +732,9 @@ export function restMarks(type: TsirType, scope: DeclarationScope, seen: Readonl
       return restMarks(type.key, scope, seen) + restMarks(type.value, scope, seen)
     case "tuple":
       return type.elems.map((e) => restMarks(e, scope, seen)).join("")
+    // What a library value holds (`Effect<(...xs: number[]) => void>`, T-P6-255).
+    case "lib":
+      return type.args.map((e) => restMarks(e, scope, seen)).join("")
     case "ref": {
       const { resolved, chain } = resolveTraced(decls, type.decl)
       if (chain.some((step) => seen.has(step)) || resolved.k === "unresolved") return ""

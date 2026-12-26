@@ -3,7 +3,7 @@ id: T-P6-255
 title: "A function that a type predicate claims takes a rest list is called with one Lean list: `f(1, 2)` gives another value than Node"
 phase: P6
 lane: translate
-status: claimed
+status: in-progress
 owner: wf186-impl-T-P6-255
 claimed_at: 2026-12-26T05:57:51Z
 size: S

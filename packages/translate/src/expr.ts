@@ -13,7 +13,7 @@ import { asFnName, ctorName, tagFnName, tagTerm, unionOf, variantOf } from "./un
 import { shapeOfRecord } from "./shapes.ts"
 import { hasDateMember, hasRecordMember, memberOfTag, memberTagOf, memberTags, typeofAsFnName, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
-import { applyConversion, conversion, leanKey, NARROW_FAIL, siteOf, spreadPresentAt, spreadReadAt } from "./convert.ts"
+import { applyConversion, conversion, leanKey, NARROW_FAIL, restMarks, siteOf, spreadPresentAt, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -30,7 +30,7 @@ import type { FormId } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { unaliased } from "@ts-lean/tsir"
-import { claimedType, keepsFields, lackedByCall, lackedField, namesOf, present, valueBranches } from "./held-types.ts"
+import { claimedType, functionType, isUnplaced, keepsFields, lackedByCall, lackedField, namesOf, present, valueBranches } from "./held-types.ts"
 import { effectCallLift, emitEffectCall, emitYieldStar, isEffectScope } from "./effect.ts"
 import { handsFunctionOn, holdsFunction, onlyThrows, opensErrorType } from "./open-functions.ts"
 
@@ -486,7 +486,7 @@ function classNarrowing(declared: UnionDecl, useType: TsirType, ctx: Declaration
   const variantRecord = decls.get(variant.record)
   if (record?.k !== "record" || variantRecord?.k !== "record") return undefined
   const data = record.fields.filter((f) => f.name !== declared.tagField)
-  const same = (a: (typeof data)[number], b: (typeof data)[number]): boolean => a.optional === b.optional && tyOf(a.type, ctx) === tyOf(b.type, ctx)
+  const same = (a: (typeof data)[number], b: (typeof data)[number]): boolean => a.optional === b.optional && sameTypeText(a.type, b.type, ctx)
   if (data.length !== variantRecord.fields.length) return undefined
   if (!data.every((f) => variantRecord.fields.some((g) => g.name === f.name && same(f, g)))) return undefined
   return { tag: variant.tag, asFn: asFnName(ctx.lean, declared, variant.tag), asRecord: { decl: record, tagField: declared.tagField } }
@@ -546,7 +546,7 @@ function memberFieldReceiver(expr: Extract<TsirExpr, { readonly k: "field" }>, c
   if (m === undefined) return undefined
   const own = m.variantRecord.fields.find((f) => f.name === expr.name)
   const typed = m.record.fields.find((f) => f.name === expr.name)
-  if (own === undefined || typed === undefined || own.optional !== typed.optional || tyOf(own.type, ctx) !== tyOf(typed.type, ctx)) {
+  if (own === undefined || typed === undefined || own.optional !== typed.optional || !sameTypeText(own.type, typed.type, ctx)) {
     return refuse("TSL-E500", `\`.${expr.name}\` of a value of ${memberNarrowed(m)} has no emission: the Lean value is the union's, which holds only the \`${String(m.narrowing.tag)}\` member's fields, and the member holds no field \`${expr.name}\` of the narrowed record's optionality and type`)
   }
   if (obj.k === "var") return narrowedVariant(ctx.lean.local(String(obj.ref)), ctx.lean.ref(String(obj.ref)), m.narrowing, [], ctx)
@@ -586,7 +586,8 @@ function sameShape(a: string, b: string | undefined, ctx: DeclarationScope): boo
     return decl?.k === "record" ? shapeOfRecord(decl, decls, ctx.lean)?.qualified : undefined
   }
   const left = shape(a)
-  return left !== undefined && left === shape(b) && !claimsTag({ k: "ref", decl: a as TypeId }, { k: "ref", decl: b as TypeId }, ctx)
+  const [x, y] = [{ k: "ref", decl: a as TypeId }, { k: "ref", decl: b as TypeId }] as const
+  return left !== undefined && left === shape(b) && sameCalls(x, y, ctx) && !claimsTag(x, y, ctx)
 }
 
 /** `read` (a value of a union) narrowed to the variant `narrowing` names, after `before`: bound through the union's
@@ -729,7 +730,7 @@ function landingClaims(expr: TsirExpr, site: ReturnType<typeof siteOf>, override
   const own = checkHeldRecord(expr, landing, override.named === true || override.held === true ? "named" : site?.rule === "self" ? "operand" : undefined, ctx)
   // A value that is only tested or compared is still one Lean value: its branches are one record.
   if (override.held === true && valueBranches(expr) !== undefined) heldRecord(expr, ctx)
-  const asStored = claim !== undefined && landing !== undefined && override.listed !== true && tyOf(claim.held, ctx) === tyOf(landing, ctx)
+  const asStored = claim !== undefined && landing !== undefined && override.listed !== true && sameTypeText(claim.held, landing, ctx)
   const converts = site === undefined ? undefined : (type: TsirType): ReturnType<typeof conversion> => {
     // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
     // A library callee's argument is the exception ({@link emitArgs}).
@@ -1192,6 +1193,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "call": {
       const callee = String(expr.callee)
       const name = ctx.lean.local(callee)
+      if (isUnplaced(expr)) return refuse("TSL-E500", `the call of \`${name}\` has no emission: a type predicate or a type claims that it takes its arguments in another way than it is declared, and they have no place in the parameters it declares`)
       // A local callee (`l:f`, a lambda bound in the body) is never a module
       // function, even when one has the same spelling (T-P0-54).
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
@@ -1931,7 +1933,7 @@ function narrowedNil(expr: TsirExpr, stored: TsirType, read: Emission, nil: NilK
  * A record that only gains fields (`b is Box & { extra: string }`) is as it is: no field it holds is claimed to be another. A use of
  * one it does not hold is refused where it is made ({@link heldRecord}). */
 function claimedContainer(expr: TsirExpr, ctx: DeclarationScope): { readonly held: TsirType; readonly narrow: (read: Emission) => Emission } | undefined {
-  const stored = storedValue(expr, ctx)
+  const stored = storedValue(expr, ctx) ?? claimedFunction(expr, ctx)
   if (stored === undefined) return undefined
   const types = declResolver(declsOf(ctx))
   const at = types.resolve(stored)
@@ -1963,9 +1965,31 @@ function isContainer(type: TsirType, ctx: DeclarationScope): boolean {
   return ["array", "set", "map", "tuple", "fn"].includes(type.k) || recordOf(type, declsOf(ctx)) !== undefined
 }
 
+/** Is a Lean value of the one type a value of the other, called in the same way ({@link sameCalls})? */
 function sameLeanType(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
   const key = leanKey(a, ctx)
-  return key !== undefined && key === leanKey(b, ctx)
+  return key !== undefined && key === leanKey(b, ctx) && sameCalls(a, b, ctx)
+}
+
+/** {@link sameLeanType} by the text of the types. */
+function sameTypeText(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
+  return tyOf(a, ctx) === tyOf(b, ctx) && sameCalls(a, b, ctx)
+}
+
+/** Are the functions inside two types of one Lean type called in the same way (T-P6-255)? One that takes a rest list and one that takes a
+ * list have the same Lean type, and the callers of the one hand it their arguments one by one, those of the other in one list. */
+function sameCalls(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
+  return restMarks(a, ctx) === restMarks(b, ctx)
+}
+
+/** The type the function of the module that `expr` names is declared with, where it is read at one called in another way: a type
+ * predicate claims it, or the constant the function initialises has a type of its own (`const f: (...xs: number[]) => number = (x) => …`).
+ * `undefined` for any other expression. */
+function claimedFunction(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
+  const declared = expr.k === "var" ? ctx.program.declaration(String(expr.ref)) : undefined
+  if (declared?.kind !== "function") return undefined
+  const type = functionType(declared.node)
+  return sameCalls(type, expr.type, ctx) ? undefined : type
 }
 
 /** Is a Lean value of `held` one of `claimed` as it is: the same Lean type, and no tag that only `claimed` says ({@link claimsTag})? */
@@ -2277,7 +2301,7 @@ function heldNilLands(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): bool
   const types = declResolver(declsOf(ctx))
   const read = types.resolve(expr.type)
   const stored = read.k === "null" || read.k === "undef" ? storedType(expr, ctx) : undefined
-  return stored !== undefined && types.resolve(stored).k === "option" && tyOf(stored, ctx) === tyOf(to, ctx)
+  return stored !== undefined && types.resolve(stored).k === "option" && sameTypeText(stored, to, ctx)
 }
 
 /** `read` (a value of a union of primitive members) taken through `member`, its function to the kinds the checker narrowed

@@ -31,6 +31,7 @@ import { unionOf, variantOf } from "./unions.ts"
 
 type FnType = Extract<TsirType, { readonly k: "fn" }>
 type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
+type CallExpr = Extract<TsirExpr, { readonly k: "call" }>
 type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
 
 /** Which type each claimed declaration is replaced by: `Extra` by `B`. */
@@ -73,6 +74,31 @@ export interface Lacked {
  * the value has. */
 type HandingCall = TsirExpr & { readonly lacks?: Lacked }
 export const lackedByCall = (expr: TsirExpr): Lacked | undefined => (expr as HandingCall).lacks
+
+/** A call whose arguments have no place in the parameters its callee is stored with ({@link passedTo}). */
+type UnplacedCall = TsirExpr & { readonly unplaced?: true }
+export const isUnplaced = (expr: TsirExpr): boolean => (expr as UnplacedCall).unplaced === true
+
+/** Is `arg` one the front-end made for `call`: the list of its trailing arguments, or the `undefined` of an optional parameter that is
+ * omitted before an empty one? It has the place of the call, all of it, which no argument that is written has, nor the receiver of a method. */
+const isMade = (arg: TsirExpr, call: CallExpr): boolean => call.span.end > call.span.start && arg.span.start === call.span.start && arg.span.end === call.span.end
+
+/** The arguments of `call` for a callee stored as `fn` (T-P6-255). A call names no type for its callee, and the front-end passes the
+ * arguments as the type the callee is read at says: one list for its rest parameter, or one for one. JavaScript passes the same values
+ * whatever a type predicate claims of the function, so they are taken back one by one, and given as `fn` takes them.
+ * `undefined` where that is not known: a spread at a parameter that is no list, more arguments than `fn` has parameters (they are
+ * evaluated and dropped), and none for a parameter before the rest list. */
+function passedTo(fn: FnType, call: CallExpr): readonly TsirExpr[] | undefined {
+  const last = call.args.at(-1)
+  const packed = last?.k === "array" && isMade(last, call)
+  const { fixed, elem } = restSplit(fn)
+  if (packed === (elem !== undefined) && (packed ? call.args.length === fn.params.length : call.args.length <= fn.params.length)) return call.args
+  const items = [...call.args.filter((arg) => !isMade(arg, call)).map((value): ArrayItem => ({ k: "item", value })), ...(packed ? last.items : [])]
+  const [own, rest] = [items.slice(0, fixed.length), items.slice(fixed.length)]
+  if (own.some((item) => item.k === "spread") || (elem === undefined ? rest.length > 0 : own.length < fixed.length)) return undefined
+  const args = own.map((item) => item.value)
+  return elem === undefined ? args : [...args, { k: "array", items: rest, type: fn.params.at(-1)!, span: call.span }]
+}
 
 /** A field that `claimed` says a record inside the value has, that the record it is held at, in `held`, lacks, and that the place `to`
  * the value lands in declares. `open` holds the records being compared: one met again is recursive. */
@@ -149,9 +175,10 @@ function recordMemberOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>
 export function atHeldTypes(modules: readonly TsirModule[]): HeldProgram {
   const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
   const constantTypes = new Map<string, TsirType>(modules.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const)))
+  const functionTypes = new Map<string, FnType>(modules.flatMap((m) => m.functions.map((f) => [f.id as string, functionType(f)] as const)))
   const added = new Set<string>()
   const held = modules.map((module) => {
-    const holder = new Holder(module, decls, constantTypes)
+    const holder = new Holder(module, decls, constantTypes, functionTypes)
     const functions = mapped(module.functions, (fn) => holder.fn(fn))
     const constants = mapped(module.constants, (c) => {
       const value = holder.expr(c.value, new Map()).expr
@@ -161,6 +188,11 @@ export function atHeldTypes(modules: readonly TsirModule[]): HeldProgram {
     return functions === module.functions && constants === module.constants ? module : { ...module, types: [...module.types, ...holder.added], functions, constants }
   })
   return held.every((m, i) => m === modules[i]) ? { modules, added } : { modules: held, added }
+}
+
+/** The type of the function `fn` of a module, as it is declared. */
+export function functionType(fn: TsirFunction): FnType {
+  return { k: "fn", params: fn.params.map((p) => p.type), result: fn.result, throws: fn.throws, ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}) }
 }
 
 /** `list` with `f` of each item; `list` itself when no item changes. */
@@ -207,7 +239,8 @@ function sameType(a: TsirType, b: TsirType, decls: ReadonlyMap<string, TsirTypeD
   if (x.k === "map" && y.k === "map") return all([x.key, x.value], [y.key, y.value])
   if (x.k === "tuple" && y.k === "tuple") return all(x.elems, y.elems)
   if (x.k === "option" && y.k === "option") return x.none === y.none && all([x.some], [y.some])
-  if (x.k === "fn" && y.k === "fn") return all([...x.params, x.result], [...y.params, y.result])
+  // A function that takes a rest list is called in another way than one that takes a list (T-P6-255).
+  if (x.k === "fn" && y.k === "fn") return x.rest === y.rest && all([...x.params, x.result], [...y.params, y.result])
   return JSON.stringify(x) === JSON.stringify(y)
 }
 
@@ -240,15 +273,18 @@ class Holder {
   readonly #decls: Map<string, TsirTypeDecl>
   /** The types the constants of the program are declared at. */
   readonly #constants: ReadonlyMap<string, TsirType>
+  /** The types of the functions of the program. */
+  readonly #functions: ReadonlyMap<string, FnType>
   /** The pairs of a claimed and a stored record that {@link #heldRecord} met inside themselves. */
   readonly #recursive = new Set<string>()
   /** The declarations this module gains. */
   readonly added: TsirTypeDecl[] = []
 
-  constructor(module: TsirModule, decls: Map<string, TsirTypeDecl>, constants: ReadonlyMap<string, TsirType>) {
+  constructor(module: TsirModule, decls: Map<string, TsirTypeDecl>, constants: ReadonlyMap<string, TsirType>, functions: ReadonlyMap<string, FnType>) {
     this.#module = module
     this.#decls = decls
     this.#constants = constants
+    this.#functions = functions
   }
 
   fn(fn: TsirFunction): TsirFunction {
@@ -518,7 +554,10 @@ class Holder {
         const callee = env.get(String(expr.callee)) ?? this.#constants.get(String(expr.callee))
         const fn = callee === undefined ? undefined : present(callee, this.#decls)
         const held = fn?.k === "fn" ? this.#heldAt(recorded, fn.result) : recorded
-        return { expr: this.#as(keep(expr, { args }), held), recorded, held }
+        const call = keep(expr, { args })
+        const takes = fn?.k === "fn" ? fn : this.#functions.get(String(expr.callee))
+        const passed = takes === undefined ? args : passedTo(takes, call)
+        return { expr: this.#as(passed === undefined ? ({ ...call, unplaced: true } as UnplacedCall) : keep(call, { args: passed }), held), recorded, held }
       }
       case "libCall":
       case "extCall":

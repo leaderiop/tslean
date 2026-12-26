@@ -257,8 +257,9 @@ export function violationsIn(file: string, source: string): string[] {
  * violation, and a named import outside this list is too. */
 const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   // T-P6-134: `leanKey` tells whether a type predicate narrows the elements of a `filter` to another Lean type (a
-  // type-identity query, as in `effect.ts`: the narrowing converts nothing).
-  "expr.ts": ["applyConversion", "conversion", "leanKey", "NARROW_FAIL", "siteOf", "spreadPresentAt", "spreadReadAt", "ConversionSite"],
+  // type-identity query, as in `effect.ts`: the narrowing converts nothing). T-P6-255: `restMarks` is the other half of that query: whether
+  // two functions of one Lean type take their arguments in the same way.
+  "expr.ts": ["applyConversion", "conversion", "leanKey", "NARROW_FAIL", "restMarks", "siteOf", "spreadPresentAt", "spreadReadAt", "ConversionSite"],
   "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],
   // T-P5-03b: the Effect adapter asks whether two channels are one Lean type (a type-identity query, not the conversion
   // API: it embeds a channel only when it is the same type or `never`, and the success value converts at its flow site).

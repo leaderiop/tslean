@@ -325,6 +325,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/void-element-reads.test.ts",
   "packages/translate/test/array-of-nils-into-unknown.test.ts",
   "packages/translate/test/container-of-a-claimed-record.test.ts",
+  "packages/translate/test/claimed-rest-parameter.test.ts",
   "packages/translate/test/set-spread-beside-a-nil.test.ts",
   "packages/translate/test/unknown-inspection.test.ts",
   "packages/translate/test/unknown-holder-loop.test.ts",
