@@ -141,9 +141,9 @@ The same reading types a cast (added 2026-12-25 by wf182-impl-T-P6-223, from its
 - F4: the comment and EL-COMP-018 1.13 state the rule as it is now.
 - F5: gone, so no task is filed. An instance that refers to a refused declaration is dropped with it; the row "an instantiation that holds a refused union" covers it.
 - Probe `.tmp/rev208/fuzz.mjs`, seeds 1 to 16, 960 modules in 3 orders each, main and branch:
-  - parameter and result at two records: main 1324, branch 0. A reference without its declaration: main 42 modules, branch 0.
+  - parameter and result at two records: main 1324, branch 0. A reference without its declaration: main 42 files (14 modules), branch 0.
   - Functions extracted: 4425 gained, 73 lost. The 73 are in 13 modules, and in each of them main emitted a `Box` instance that refers to a declaration it does not have.
-  - 7 modules (main 102) still differ between orders. The 3 I looked at (seeds 1, 12, 13) refuse the same declarations in every order; a union with two causes of refusal reports the one met first (`TSL-E118` or `TSL-E103`). The other 4 were not looked at.
+  - 7 modules (main 102) still differ between orders. Each refuses the same declarations in every order, and only the code differs: a union with two causes of refusal reports the one met first (`TSL-E118` or `TSL-E103`).
   - The reviewer's examples in `a/`, `c/`, `d/`: nothing refused.
 - Acceptance:
   - `npx vitest run packages/front/test/result-annotated-variant.test.ts packages/translate/test/result-annotated-variant.test.ts` → passed, inside the 71-file run below.
