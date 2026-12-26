@@ -176,10 +176,15 @@ describe("heavy.mjs --kind suite: reuse", () => {
       ["--kind", "suite", "--part", "first", "--", "pnpm", "check"],
       ["--kind", "suite", "--part", "stress", "--", "npx", "vitest", "run", "packages/smt"],
       ["--kind", "suite", "--part", "first", "--", ...front, "packages/smt/"],
+      // Packages with stress tests of their own: the rule of --parts knows nothing about their sources.
+      ...["first", "stress"].flatMap((part) =>
+        [["packages/translate"], ["packages/cli"], ["packages/front", "packages/translate"], ["packages/translate", "packages/front"], ["packages/front-end"]].map((names) => ["--kind", "suite", "--part", part, "--", "npx", "vitest", "run", ...names]),
+      ),
     ]
     for (const args of refused) expect(heavy(args).status, args.join(" ")).toBe(2)
-    expect(heavy(refused.at(-1)!).stderr).toContain("packages/smt/ has no stress test, so its suite has one part")
+    expect(heavy(refused.at(-1)!).stderr).toMatch(/^heavy: --part first\|stress is for `--kind suite -- npx vitest run packages\/front` alone; every other suite runs whole/)
     expect(runs()).toBe(0)
+    expect(heavy(["--kind", "suite", "--part", "first", "--", "npx", "vitest", "run", "packages/front/"]).status).toBe(0)
   })
   it("--fresh runs it anyway", () => {
     suite()
@@ -224,7 +229,12 @@ describe("heavy.mjs --parts: may the change merge on the first part (T-P6-376)",
     put(inRoot("packages/front/src/lower/stmt.ts"), "export const a = 2\n")
     commit()
     const result = parts("base")
-    expect([result.status, result.stdout]).toEqual([0, expect.stringMatching(/^heavy: FIRST PART: 1 changed files since /)])
+    expect([result.status, result.stdout]).toEqual([0, expect.stringMatching(/^heavy: FRONT SUITE, FIRST PART: 1 changed files since /)])
+  })
+  it("the answer names the front suite, so a change of another package is not taken for judged", () => {
+    put(inRoot("packages/translate/src/new.ts"), 'throw new Error("ts-lean internal error: probe")\n')
+    const result = parts("base")
+    expect([result.status, result.stdout]).toEqual([0, expect.stringMatching(/Of the suite of packages\/front the merge waits for `--part first` only; .* This says nothing about another package: its suite runs whole\.\n$/)])
   })
   it.each<[string, () => void]>([
     ["committed", () => (put(inRoot("packages/front/src/lower/stmt.ts"), "certain(() => a)\n"), commit())],
@@ -236,7 +246,7 @@ describe("heavy.mjs --parts: may the change merge on the first part (T-P6-376)",
     change()
     const result = parts("base")
     expect(result.status).toBe(3)
-    expect(result.stdout).toMatch(/^heavy: BOTH PARTS: .*\n {2}packages\/front\/src\/lower\/\w+\.ts: a line that reads the checker/)
+    expect(result.stdout).toMatch(/^heavy: FRONT SUITE, WHOLE: .* run the suite of packages\/front whole, without --part\.\n {2}packages\/front\/src\/lower\/\w+\.ts: a line that reads the checker/)
   })
   it("reads the diff whatever the settings of git, the name of the file and the directory it is started in", () => {
     put(inRoot("packages/front/src/lower/größe.ts"), "certain(() => a)\n")
@@ -523,6 +533,10 @@ describe("what counts as a package suite", () => {
       expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ").filter(Boolean)]), args).toBe(false)
     }
     for (const command of ["npx vitest packages/cli", "pnpm vitest run packages/cli", "npx other run packages/cli", "npx vitest watch packages/cli"]) expect(isPackageSuite(command.split(" ")), command).toBe(false)
+    for (const args of ["packages/front --project=!stress", "packages/front/ --project=stress"]) expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ")]), args).toBe(true)
+    for (const args of ["packages/translate --project=stress", "packages/front packages/cli --project=stress", "packages/cli packages/front --project=!stress", "--project=stress", "packages/front --project=stress --project=!stress", "packages/front --project=unit"]) {
+      expect(isPackageSuite(["npx", "vitest", "run", ...args.split(" ")]), args).toBe(false)
+    }
   })
   it("no source, test or fixture of a package names .plan/ or .tasks/ outside a comment: the key leaves both out", () => {
     const files = spawnSync("git", ["ls-files", "-z", "packages"], { encoding: "utf8" }).stdout.split("\0").filter((file) => /\.(?:[cm]?[jt]s|json|toml|sh)$/.test(file))

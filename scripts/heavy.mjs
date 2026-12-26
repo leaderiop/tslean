@@ -18,11 +18,11 @@
  * same code, tools and environment then prints `REUSED` with that record and exits 0 without a slot; `--fresh` runs it
  * anyway. A full check has no record and always runs.
  *
- * `--part` runs one of the two parts of a package suite (T-P6-376, scripts/lib/stress-lane.mjs): `stress` its sweep, panic and
- * scale files, `first` all the others. Each part has its own result and record. A waiting stress part lets every other run pass
- * for 15 min, so nobody waits for it first.
- * `--parts` says whether the changes since <base> (main) may merge on the first part alone (exit 0) or need both (exit 3); PROTOCOL §9.2
- * rule 3 has the rule.
+ * `--parts` is asked first, and is about the suite of packages/front only (T-P6-376, scripts/lib/stress-lane.mjs, PROTOCOL §9.2 rule 3):
+ * exit 3, the merge of the changes since <base> (main) waits for all of that suite, which then runs whole; exit 0, it waits
+ * for the first part only. Every other suite runs whole.
+ * `--part` runs one of the two parts of the front suite: `stress` its sweep, panic and scale files, `first` all the others. Each
+ * part has its own result and record. A waiting stress part lets every other run pass for 15 min, because no merge waits for it.
  *
  * The exit code is the command's. A signal that ends the command ends this process too. SIGINT, SIGTERM and SIGHUP are
  * passed to the command's whole process group. If this process is killed outright, a watchdog ends that group, and the
@@ -34,7 +34,7 @@ import { readFileSync } from "node:fs"
 import os from "node:os"
 import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_WAIT_MS, MIN_START_IDLE, processStart, readAvailableMemory, readCpuTimes, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY } from "./lib/check-slots.mjs"
-import { changesOf, PARTS, partArgument, STRESS_PACKAGES, waitsForStress } from "./lib/stress-lane.mjs"
+import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
 
 const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
@@ -61,10 +61,9 @@ function parse(argv) {
   }
   if (!RUN_KINDS.includes(kind) || command.length === 0 || (fresh && kind !== "suite")) fail(2, USAGE)
   if (part === undefined) return { kind, train, fresh, command, stress: false }
-  if (kind !== "suite" || !PARTS.includes(part) || !isPackageSuite(command)) fail(2, `--part first|stress is for \`--kind suite -- npx vitest run packages/<pkg>\`\n${USAGE}`)
-  const whole = command.slice(3).filter((name) => !STRESS_PACKAGES.includes(name.replace(/\/$/, "")))
-  if (whole.length > 0) fail(2, `${whole.join(", ")} has no stress test, so its suite has one part: run it without --part`)
-  return { kind, train, fresh, command: [...command, partArgument(part)], stress: part === "stress" }
+  const partOfSuite = [...command, partArgument(part)]
+  if (kind !== "suite" || !PARTS.includes(part) || !isPackageSuite(partOfSuite)) fail(2, `--part first|stress is for \`--kind suite -- npx vitest run ${SPLIT_PACKAGE}\` alone; every other suite runs whole, without --part\n${USAGE}`)
+  return { kind, train, fresh, command: partOfSuite, stress: part === "stress" }
 }
 
 /** A guard knob for the tests: read only with a private slot directory, so the shared queue always has the real guard. */
@@ -150,7 +149,7 @@ if (argv.length === 1 && argv[0] === "--status") {
   process.exit(0)
 }
 
-/** Prints whether the working tree may merge on the first part of its suite, and gives the exit code: 0 the first part, 3 both. */
+/** Prints how much of the front suite the merge of the working tree waits for, and gives the exit code: 0 its first part, 3 all of it. */
 function whichParts(base) {
   const git = (...args) => {
     const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 })
@@ -165,8 +164,8 @@ function whichParts(base) {
     ...untracked.map((file) => ({ file, lines: readFileSync(file, "utf8").split("\n") })),
   ]
   const reasons = waitsForStress(changes)
-  if (reasons.length === 0) console.log(`heavy: FIRST PART: ${changes.length} changed files since ${from.slice(0, 9)}, none of them something the stress tests aim at. Merge when the first part is green; the stress part still has to run.`)
-  else console.log(`heavy: BOTH PARTS: the merge waits for the stress part too.\n${reasons.map((reason) => `  ${reason}`).join("\n")}`)
+  if (reasons.length === 0) console.log(`heavy: FRONT SUITE, FIRST PART: ${changes.length} changed files since ${from.slice(0, 9)}, none of them something the stress tests of the front end aim at. Of the suite of ${SPLIT_PACKAGE} the merge waits for \`--part first\` only; \`--part stress\` still has to run. This says nothing about another package: its suite runs whole.`)
+  else console.log(`heavy: FRONT SUITE, WHOLE: the merge waits for the stress tests too, so run the suite of ${SPLIT_PACKAGE} whole, without --part.\n${reasons.map((reason) => `  ${reason}`).join("\n")}`)
   return reasons.length === 0 ? 0 : 3
 }
 if (argv[0] === "--parts" && argv.length <= 2) process.exit(whichParts(argv[1] ?? "main"))

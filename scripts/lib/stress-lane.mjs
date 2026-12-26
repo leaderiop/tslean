@@ -1,12 +1,13 @@
 /**
  * The lane of the stress tests (T-P6-376): the list of their files, and which changes have to wait for them.
  *
- *   node scripts/heavy.mjs --parts [<base>]     may the working tree merge on the first part alone? (base: main)
+ *   node scripts/heavy.mjs --parts [<base>]     does the merge wait for the whole front suite, or for its first part? (base: main)
  *
  * The sweeps, the contained-panic tests and the scale tests take half of the time of the front suite. They are
- * a vitest project of their own (`stress`, vitest.config.ts), so a full check runs all of them as before, and the suite of
+ * a vitest project of their own (`stress`, vitest.config.ts), so a full check runs all of them as before, and the front suite of
  * the pre-merge gate can run in two parts with two results: `node scripts/heavy.mjs --kind suite --part first|stress`.
- * PROTOCOL §9.2 rule 3 says when a merge waits for both.
+ * PROTOCOL §9.2 rule 3 says when. Only the front suite has two parts: the rule below knows what the stress tests of the front
+ * end aim at, and nothing about the source of another package, so every other suite runs whole.
  *
  * What a change does to a sweep cannot be read from its import graph: the sweeps extract whole programs, so every module of
  * the front end is reachable. `waitsForStress` asks instead whether the change touches what they AIM at, and answers "wait"
@@ -35,8 +36,8 @@ export const STRESS_TESTS = [
 export const PARTS = ["first", "stress"]
 /** The vitest argument that selects a part. The two parts are complements: a test file is in exactly one of them. */
 export const partArgument = (part) => (part === "stress" ? "--project=stress" : "--project=!stress")
-/** The packages with a stress test: only their suites have two parts. */
-export const STRESS_PACKAGES = [...new Set(STRESS_TESTS.map((file) => file.split("/").slice(0, 2).join("/")))]
+/** The one package whose suite has two parts: the one `waitsForStress` can judge. */
+export const SPLIT_PACKAGE = "packages/front"
 
 /** What decides how any test runs: the test runner, the installed packages, the compiler options. A fixture has files of the same names. */
 const RUNS_THE_TESTS = /^(?:vitest\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|patches\/.*|(?:packages\/(?:[^/]+\/)?)?(?:package|tsconfig[^/]*)\.json|scripts\/test-time-budgets\.json|scripts\/lib\/(?:stress-lane|check-profile)\.mjs)$/
@@ -72,8 +73,8 @@ export function stressAims(root = process.cwd()) {
 }
 
 /**
- * Why a change has to wait for the stress part too, one reason per file; empty when the first part is enough. `changes` has the
- * path of each changed file and its added and removed lines.
+ * Why a merge has to wait for the stress part of the front suite too, one reason per file; empty when the first part of that
+ * suite is enough. It says nothing about another suite. `changes` has the path of each changed file and its added and removed lines.
  */
 export function waitsForStress(changes, aims = stressAims()) {
   return changes.flatMap(({ file, lines }) => {

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { changesOf, JUDGED, partArgument, STRESS_PACKAGES, STRESS_TESTS, stressAims, waitsForStress } from "../scripts/lib/stress-lane.mjs"
+import { changesOf, JUDGED, partArgument, SPLIT_PACKAGE, STRESS_TESTS, stressAims, waitsForStress } from "../scripts/lib/stress-lane.mjs"
 
 /** Which changes wait for the stress part of a suite before the merge (T-P6-376, PROTOCOL §9.2 rule 3). */
 
@@ -78,9 +78,9 @@ describe("the lists", () => {
     expect([...tests].filter((file) => file.includes("/support/")).length).toBeGreaterThanOrEqual(3)
     expect([...tests].filter((file) => file.includes("/src/"))).toEqual([])
   })
-  it("the two parts are complements, and the packages with two parts are those with a stress test", () => {
+  it("the two parts are complements, and only the front suite has them", () => {
     expect([partArgument("first"), partArgument("stress")]).toEqual(["--project=!stress", "--project=stress"])
-    expect(STRESS_PACKAGES).toEqual(["packages/cli", "packages/front", "packages/translate"])
+    expect(SPLIT_PACKAGE).toBe("packages/front")
   })
 })
 
