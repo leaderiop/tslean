@@ -41,6 +41,8 @@ export function e(x: string[] | undefined): string | string[] { return x ?? [] }
 
 `[]` has the checker's type `never[]`, so `lowerArrayLiteral` types it by its context, and `literalListContext` gives the context back when it is a union: the literal is recorded at the union itself.
 
+Since T-P6-326 a union that also writes the empty tuple (`(): string | string[] | [] => []`) is typed as `string | string[]`, where it was refused `TSL-E103`: the same defect, and a row of this task.
+
 ## Read first
 - `packages/front/src/lower/expr.ts`: `lowerArrayLiteral`, `builtTypeAt`, `literalListContext`
 

@@ -1,0 +1,58 @@
+---
+id: T-P6-356
+title: "The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`)"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-326]
+human_gate: null
+touches:
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/test/match-array-as-strings.test.ts"
+  - "packages/translate/test/fixtures/match-array-as-strings/**"
+  - "packages/translate/test/comments-and-checker-panic.test.ts"
+  - "packages/translate/test/fixtures/comments-and-checker-panic/**"
+  - "fixtures/README.md"
+  - "spec/README.md"
+  - "spec/components/012-jsstring-semantics.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-356 — a match array where strings are expected
+
+> **Filed 2026-12-26 under PROTOCOL §6 step 5** by wf196-impl-T-P6-326, from its probes. Loud, never a wrong value.
+
+## Goal
+A match array is accepted at `string[]`, with the value Node has, and a capture that took no part never becomes a string.
+
+## Why
+```ts
+export function k0(s: string): readonly string[] { const m = s.match(/a/g); return m === null ? ["n"] : m }          // TSL-E512
+export function k3(s: string): readonly number[] { const m = s.match(/a/g); return m === null ? [] : m.map((x) => x.length) } // TSL-E512
+```
+`str | undefined[] → str[] has no conversion`. The library types the elements `string`, and the model keeps `string | undefined` (EL-COMP-012, *Match arrays*), since a capture that took no part is `undefined`. An element read has the narrowing of the option, which fails the model where the value is `undefined`; the list, a callback over it and a spread of it have none.
+
+## Read first
+- `packages/translate/src/convert.ts`: the conversions of lists and of functions
+- `spec/components/012-jsstring-semantics.md`: *Match arrays (T-P6-44)*
+
+## Instructions
+1. Red first, against Node: the result, a declared local, an argument, a field, a spread, `map`, `filter`, `join`; with `g` and without, a capture that took no part, no match.
+2. One rule for the conversion: each element is narrowed as `m[i]` is, and an `undefined` one fails the model. A list that is written in place afterwards keeps its own rules.
+3. The rows of `refused.ts` of T-P6-326 follow.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/translate/test/match-array-as-strings.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [ ] Hand-applied mutants of the changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
