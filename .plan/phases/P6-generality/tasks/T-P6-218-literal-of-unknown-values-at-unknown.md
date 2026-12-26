@@ -4,7 +4,7 @@ title: "A list or object literal that holds an `unknown` value is refused at a p
 phase: P6
 lane: front
 status: claimed
-owner: wf177-impl-T-P6-218
+owner: wf186-impl-T-P6-218
 claimed_at: 2026-12-26T02:35Z
 size: M
 priority: normal
@@ -23,6 +23,10 @@ touches:
   - "packages/front/test/fixtures/unknown-inspection/**"
   - "packages/front/test/fixtures/unknown-passthrough-params/**"
   - "packages/front/test/fixtures/unknown-record-entries/**"
+  - "packages/translate/test/array-of-nils-into-unknown.test.ts"
+  - "packages/translate/test/fixtures/array-of-nils-into-unknown/**"
+  - "packages/translate/test/unknown-elements-in-constants.test.ts"
+  - "packages/translate/test/fixtures/unknown-elements-in-constants/**"
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "fixtures/README.md"
