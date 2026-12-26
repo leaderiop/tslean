@@ -625,11 +625,50 @@ function factsOf(adapter: CheckerAdapter, type: CheckerType): TypeFacts {
   return facts
 }
 
+/** The two types `effect` declares as a union, by the declarations of their members: the model, the member whose type arguments are
+ * the channels, and the other one. */
+const EFFECT_UNIONS: readonly { readonly model: LibModelId; readonly module: string; readonly members: readonly [string, string] }[] = [
+  { model: RESULT_TYPE, module: "result", members: ["Success", "Failure"] },
+  { model: OPTION_TYPE, module: "option", members: ["Some", "None"] },
+]
+
+/** The `Result` or the `Option` a union is, given by its members without the nils: exactly the two members `effect` declares for it,
+ * of the same channels. The members decide it, never the name the type is reached by: the checker gives the union the alias
+ * that named it last (`type OS = Option.Option<string>` is `OS`, and `OS | undefined` is no alias). */
+function effectUnionOf(ctx: TypeMapContext, members: readonly CheckerType[]): { readonly model: LibModelId; readonly channels: readonly CheckerType[] } | undefined {
+  if (members.length !== 2) return undefined
+  const names = members.map((member) => factsOf(ctx.adapter, member).name)
+  for (const union of EFFECT_UNIONS) {
+    const [holder, other] = union.members.map((member) => members[names.findIndex((name) => name?.module === union.module && name.name === member)])
+    if (holder === undefined || other === undefined) continue
+    const channels = typeArgumentsOf(ctx, holder)
+    const same = typeArgumentsOf(ctx, other)
+    if (channels === undefined || same === undefined) return undefined
+    return channels.every((channel, i) => ctx.adapter.typeId(channel) === ctx.adapter.typeId(same[i]!)) ? { model: union.model, channels } : undefined
+  }
+  return undefined
+}
+
+/** The mapping of a union that is a `Result` or an `Option` of `effect` ({@link effectUnionOf}); undefined for any other. */
+export function mapEffectUnion(ctx: TypeMapContext, members: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
+  const union = effectUnionOf(ctx, members)
+  if (union === undefined) return undefined
+  const args: TsirType[] = []
+  for (const channel of union.channels) {
+    const mapped = mapChannel(ctx, channel, at, depth)
+    if (isDiagnostic(mapped)) return mapped
+    args.push(mapped)
+  }
+  return { k: "lib", model: union.model, args }
+}
+
 /** The adapter's type mapping, consulted first by `mapType`: undefined when
  * the type is not the adapter's (the ordinary mapping applies). */
 export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic | undefined {
   const { name, identity, ungoverned } = factsOf(ctx.adapter, type)
   if (ungoverned !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the type ${ungoverned.name}`, ungoverned.found))
+  const union = mapEffectUnion(ctx, unionMembers(ctx.adapter, type) ?? [], at, depth)
+  if (union !== undefined) return union
   if (name === undefined) {
     // A class-form service tag used as a value TYPE (its instance type).
     if (identity !== undefined) {
@@ -650,24 +689,6 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
     const r = mapRequirements(ctx, args[2]!, at, depth)
     if (isDiagnostic(r)) return r
     return { k: "lib", model: EFFECT_TYPE, args: [a, e, r] }
-  }
-  if (name.module === "result" && name.name === "Result" && name.alias) {
-    const success = unionMembers(ctx.adapter, type)?.find((t) => effectTypeName(ctx.adapter, t)?.name === "Success")
-    const args = success === undefined ? undefined : typeArgumentsOf(ctx, success)
-    if (args === undefined || args.length !== 2) return typeRefusal(ctx, "TSL-E401", at, "a Result type whose channels do not resolve")
-    const a = mapChannel(ctx, args[0]!, at, depth)
-    if (isDiagnostic(a)) return a
-    const e = mapChannel(ctx, args[1]!, at, depth)
-    if (isDiagnostic(e)) return e
-    return { k: "lib", model: RESULT_TYPE, args: [a, e] }
-  }
-  if (name.module === "option" && name.name === "Option" && name.alias) {
-    const some = unionMembers(ctx.adapter, type)?.find((t) => effectTypeName(ctx.adapter, t)?.name === "Some")
-    const args = some === undefined ? undefined : typeArgumentsOf(ctx, some)
-    if (args === undefined || args.length !== 1) return typeRefusal(ctx, "TSL-E401", at, "an Option type whose value type does not resolve")
-    const a = mapChannel(ctx, args[0]!, at, depth)
-    if (isDiagnostic(a)) return a
-    return { k: "lib", model: OPTION_TYPE, args: [a] }
   }
   if (name.module === "layer" && name.name === "Layer") return { k: "lib", model: LAYER_TYPE, args: [] }
   if (name.module === "context") {

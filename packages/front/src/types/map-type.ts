@@ -2,11 +2,11 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { MEMBER_KINDS, UNKNOWN_TYPE, idName, isArrayMember, isDateMember, isUnknownType, typeofTagOfMember, variantName } from "@ts-lean/tsir"
 import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { Node, SymbolRef, TypeAliasDeclaration, UnionTypeNode } from "../tsapi.ts"
+import type { Node, SymbolRef, TypeAliasDeclaration, TypeReferenceNode, UnionTypeNode } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { refuse } from "../diagnostics.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
-import { dataClassOfType, mapEffectType } from "../adapters/effect.ts"
+import { dataClassOfType, mapEffectType, mapEffectUnion } from "../adapters/effect.ts"
 import { caches, checkpointTypeMap, declareType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
@@ -92,7 +92,7 @@ export function mapType(
   // or a parameter `T` read beside `type x`/`type T` took the alias.
   if (referenceName !== "" && namesAType(adapter, at)) {
     const aliased = caches(ctx).aliases.get(referenceName)
-    if (aliased !== undefined) {
+    if (aliased !== undefined && namesTypeAt(ctx, type, at)) {
       if (!isDiagnostic(aliased)) noteReusedSites(ctx, aliased, at)
       return aliased
     }
@@ -200,6 +200,19 @@ export function mapType(
   }
 
   return mapObject(ctx, type, at, depth)
+}
+
+/** Whether the alias the text of `at` keys is the type `type` is (T-P6-237): `at` refers to the module's own top-level
+ * declaration, and `type` is the whole type `at` names. A part of a type is mapped at the node of the whole (a channel of an
+ * `Effect`, the awaited type of a `Promise`), and the name there is the whole's; and a type parameter may share the name of an
+ * alias. */
+function namesTypeAt(ctx: TypeMapContext, type: CheckerType, at: Node): boolean {
+  const { adapter } = ctx
+  const name = at.kind === SyntaxKind.TypeReference ? (at as unknown as TypeReferenceNode).typeName : at
+  const symbol = certain(() => adapter.symbolAt(name))
+  if (symbol === undefined || !isOwnTopLevel(ctx, symbol)) return false
+  const named = certain(() => adapter.typeAt(at))
+  return named !== undefined && adapter.typeId(named) === adapter.typeId(type)
 }
 
 /** The declarations whose own type parameter can reach `mapType` unbound, as a TSL-E111 detail names them (T-P6-16). A generic
@@ -417,6 +430,10 @@ export function mapUnion(
     if (isDiagnostic(inner)) return inner
     return { k: "option", some: inner, none }
   }
+
+  // `Option.Option<A> | undefined`: the nils of the program beside a union `effect` declares (T-P6-237).
+  const library = mapEffectUnion(ctx, rest, at, depth)
+  if (library !== undefined) return library
 
   // T-CHK-26: a union member that is a member literal of a refused enum (the checker flattens
   // `Many | undefined` into the enum's member literals) refuses by kind, like the enum itself.

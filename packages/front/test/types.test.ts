@@ -392,8 +392,8 @@ describe("mapType intersections and recursion", () => {
 
 describe("mapType refusals", () => {
   it("refuses any and symbol (TSL-E100/E102); an interface field typed unknown is the carrier (T-P0-46, was TSL-E101)", () => {
-    typesFixture(({ mapFieldType }) => {
-      expect(expectDiag(mapFieldType("TakesAny", "a"), "TSL-E100").message).toBe("interface TakesAny is refused, field a: A value typed `any` cannot be verified: explicit `any`")
+    typesFixture(({ mapDeclared, mapFieldType }) => {
+      expect(expectDiag(mapDeclared("TakesAny"), "TSL-E100").message).toBe("interface TakesAny is refused, field a: A value typed `any` cannot be verified: explicit `any`")
       expect(mapFieldType("TakesUnknown", "a")).toEqual(UNKNOWN_TYPE)
       expectDiag(mapFieldType("TakesSymbol", "s"), "TSL-E102")
     })

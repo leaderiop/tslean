@@ -161,6 +161,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/flow-conversions.test.ts",
   "packages/translate/test/flag-dependent-types.test.ts",
   "packages/translate/test/effect-gen-emission.test.ts",
+  "packages/translate/test/effect-type-alias.test.ts",
   "packages/translate/test/gen-type-arguments.test.ts",
   "packages/translate/test/index-eval-order.test.ts",
   "packages/translate/test/index-semantics.test.ts",
