@@ -107,7 +107,7 @@ export function failVariant(n: number): Effect.Effect<number, Fault> {
 }
 
 /** A `catchTag` handler that reads its variant, over a union of interfaces: the handler takes the declared interface
- * (with its tag), not the union's variant record (v0 limit). */
+ * (with its tag), to which the union's variant record is converted. Emitted (T-P6-258). */
 export function catchTagNamed(ea: Effect.Effect<number, Fault>): Effect.Effect<number, Fault> {
   return Effect.catchTag(ea, "Missing", (e) => Effect.succeed(e.key))
 }
